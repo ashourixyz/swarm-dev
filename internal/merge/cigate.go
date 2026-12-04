@@ -1,0 +1,87 @@
+package merge
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/iface"
+)
+
+// ciError is ci_gate.py's CI_ERROR: the exit of a run that ends in error, whatever its mode.
+const ciError = 3
+
+// mainMode is the mode that runs a name with no mode of its own, as ci_gate.py's last arm runs
+// main_ci for every name the arms before it do not take.
+const mainMode = "main"
+
+// Deps is what a mode works through. ci_gate.py reads time.time() and sleeps with time.sleep, which
+// neither a test's pinned clock nor the sleep scale reaches, so the wiring passes the real clock and
+// an unscaled sleep. A mode writes only the paths its caller names, as ci_gate.py does; the refusal of
+// the project the tests forbid is the frame's (bin/swarm.sh), which every bash caller passes first.
+type Deps struct {
+	Host   iface.CodeHost
+	Store  iface.Store
+	Getenv func(key string) string // the environment, as os.Getenv reads it
+	Now    func() time.Time
+	Sleep  func(time.Duration)
+}
+
+// Mode is one ci_gate subcommand. It runs on repo, the <owner/repo> argument, with the arguments
+// after it, and writes what it prints to out. It returns its exit code, or an error, which ends the
+// run as ci_gate.py's except arm ends it.
+type Mode func(d Deps, repo string, args []string, out io.Writer) (int, error)
+
+// modes is the registry, by mode name. Each mode's file adds its mode from an init with
+// registerMode, so a port adds a file and edits no shared line.
+var modes = map[string]Mode{}
+
+// registerMode adds m to the registry as name. It panics when the registry already holds name: two
+// files that claim one name would leave the mode to whichever init ran last.
+func registerMode(name string, m Mode) {
+	if _, held := modes[name]; held {
+		panic("merge: two modes register the name " + name)
+	}
+	modes[name] = m
+}
+
+// CIGate runs ci_gate.py's command line, <mode> <owner/repo> [<arg>...], through the registry, and
+// returns its exit code. What the run prints goes to out, as ci_gate.py prints everything on stdout.
+func CIGate(d Deps, args []string, out io.Writer) int {
+	return runMode(modes, d, args, out)
+}
+
+// runMode runs args[0]'s mode of reg, or reg's main mode when args[0] has none. With fewer than two
+// arguments, with neither mode, or when the mode returns an error, it prints `error <text>` and
+// returns ciError. ci_gate.py prints its IndexError's text for the missing arguments; no bash caller
+// leaves them out, so the text here is the Go's own.
+func runMode(reg map[string]Mode, d Deps, args []string, out io.Writer) int {
+	if len(args) < 2 {
+		return fail(out, errors.New("ci_gate takes <mode> <owner/repo> [<arg>...]"))
+	}
+	m, ok := reg[args[0]]
+	if !ok {
+		m, ok = reg[mainMode]
+	}
+	if !ok {
+		return fail(out, fmt.Errorf("ci_gate has no mode '%s', and no %s mode to run in its place", args[0], mainMode))
+	}
+	code, err := m(d, args[1], args[2:], out)
+	if err != nil {
+		return fail(out, err)
+	}
+	return code
+}
+
+// fail prints err as ci_gate.py's except arm does, `error <text>` on one line, and returns ciError.
+// An error with no text prints its type, as the arm prints the exception's class name.
+func fail(out io.Writer, err error) int {
+	msg := err.Error()
+	if msg == "" {
+		msg = fmt.Sprintf("%T", err)
+	}
+	// The exit code already says the run failed; a stream that cannot take the line cannot change it.
+	_, _ = fmt.Fprintln(out, "error "+msg)
+	return ciError
+}

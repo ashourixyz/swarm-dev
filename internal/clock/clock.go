@@ -74,6 +74,12 @@ func Real() time.Time {
 	return time.Now()
 }
 
+// Sleep sleeps d on the real clock, whatever scaleVar says: for a port of a Python helper that sleeps
+// with time.sleep, which no scale reaches. Nap is the scaled sleep.
+func Sleep(d time.Duration) {
+	time.Sleep(d)
+}
+
 // Scale is scaleVar as a number, or defaultScale when it is unset or empty. A value that fails
 // bin/swarm.sh's check is an error with its message, word for word. One so long that it overflows a
 // float64 fails here too, though awk's check would pass it as inf.

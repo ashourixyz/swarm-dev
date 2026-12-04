@@ -29,6 +29,7 @@ tests/board_only_test.sh	py	rewrite-from-outside		helpers-ci-gate
 tests/board_pr_kinds_test.sh	lib	rewrite-from-outside		port-board-pr
 tests/board_pr_test.sh	lib	rewrite-from-outside		port-board-pr
 tests/board_state_test.sh	lib,py	rewrite-from-outside		helpers-shared
+tests/ci_gate_cases_test.sh	py	rewrite-from-outside		helpers-ci-gate-switch
 tests/close_test.sh	lib,text	rewrite-from-outside	retired-with: port-close	port-close
 tests/codex_rate_limit_test.sh	py	rewrite-from-outside		helpers-shared
 tests/codex_retry_test.sh	py	rewrite-from-outside		helpers-shared
