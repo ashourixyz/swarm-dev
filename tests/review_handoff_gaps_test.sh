@@ -12,7 +12,7 @@
 # 7. review-agent starts again, up to 3 starts, when a start ran nothing;
 # 8. a round whose dropped-lines finding went to the builder wakes no no-review: line;
 # 9. review_verify: round 1 may run tests only under full, and later rounds (review-agent --next) trust CI;
-# 10. codex-review runs with the PR (SWARM_PR), and a decline the builder gave a reason for is logged with --because;
+# 10. a decline the builder gave a reason for is logged with --because;
 # 11. the round cap: from round 2 (CAP_ROUND) the brief and review-agent --next send only regressions and
 #     false lines and defer the rest, and finding_rule logs a deferred finding proved real as escaped.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
@@ -417,7 +417,7 @@ check "8 the same rows with the start failed: a no-review: line for s1 (the cont
 rm -f "${ROOT}/bin/gh" "${F%.md}.head"; rm -rf "${ROOT}/proj-wt"; : > "${P}/.swarm/events.tsv"; : > "${ROOT}/agents"; : > "${P}/.swarm/state/tab"
 
 # --- 9. review_verify: only round 1 under full may run tests; every other round trusts CI.
-TRUST='read the diff and trust CI for the tests; run no local test suite and no mutation run.'
+TRUST='trust CI for the tests; run no local test suite and no mutation run.'
 CI_LINE="Tests (review_verify = ci): ${TRUST}"
 LATER_LINE="Tests (review_verify = full, round 2): from round 2 on, ${TRUST}"
 FULL_LINE='Tests (review_verify = full): on this round, round 1, you may run the project'"'"'s tests for the files the PR changes'
@@ -445,11 +445,8 @@ check "9 review-agent --next's round 2 under review_verify = full trusts CI unde
   "$(has "Review round 2 of story s1" "${o}")|$(has "${LATER_LINE}" "${o}")|$(has "${CI_LINE}" "${o}")|$(has "${FULL_LINE}" "${o}")"
 rm -f "${F}" "${F}.prev" "${F%.md}.head"
 
-# --- 10. codex sees the PR's earlier declines: review_brief's codex command names the PR, and each line
-# that logs a finding the builder declined passes the builder's reason with --because.
+# --- 10. Each line that logs a finding the builder declined passes the builder's reason with --because.
 b="$(vbrief "" 1)"
-check "10 review_brief's codex command carries SWARM_STORY and SWARM_PR=<the PR URL>" yes \
-  "$(has "SWARM_STORY=s1 SWARM_PR=${URL} SWARM_PROJECT=" "${b}")"
 check "10 both builder-decline logging lines carry --because with the builder's reason" "yes|yes" \
   "$(has 'log each as declined, with `--because "<the builder'"'"'s reason, one line>"`' "${b}")|$(has 'as declined, with the reason that fits and `--because "<the builder'"'"'s reason, one line>"`, when the builder declined it' "${b}")"
 
@@ -483,9 +480,10 @@ check "11 review-agent --next's round 2 carries the cap line, exactly as review_
 # --- 12. demote_kinds: unset, rounds 1 and 2 print exactly today's round line; set, round 1 adds one
 # line that defers the listed kinds unless a regression or a now-false line, and the brief's fix rule and
 # deferred reason follow it; round 2 has the cap line alone.
-TESTS_CI='Tests (review_verify = ci): read the diff and trust CI for the tests; run no local test suite and no mutation run.'
-R1="This is review round 1 of the story: run codex alone. ${TESTS_CI} "
-R2="This is review round 2 of the story: run codex alone. ${TESTS_CI} "
+TESTS_CI='Tests (review_verify = ci): trust CI for the tests; run no local test suite and no mutation run.'
+GATES="its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."
+R1="This is review round 1 of the story: ${GATES} ${TESTS_CI} "
+R2="This is review round 2 of the story: ${GATES} ${TESTS_CI} "
 check "12 unset, round 1's line is exactly today's" "${R1}" "$(flat "$(lib 'CFG_review_verify=ci; review_round_line 1 '"${URL}")")"
 check "12 unset, round 2's line is exactly today's: round 1's form and the cap line" \
   "${R2}${CAP} " "$(flat "$(lib 'CFG_review_verify=ci; review_round_line 2 '"${URL}")")"
