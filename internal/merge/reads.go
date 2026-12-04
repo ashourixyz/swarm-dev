@@ -12,7 +12,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -27,8 +26,8 @@ func (h hostCalls) docs(ctx context.Context, path string) ([]any, error) {
 }
 
 // splitDocs reads s, what gh printed for path, as ci_gate.py's docs does: one JSON document after
-// another, skipping between them what Python's str.isspace calls space, which is more than JSON's
-// whitespace. A document json.loads cannot read is the Err "unreadable answer for <path>", and an s
+// another, skipping between them what Python's str.isspace calls space (pySpace), which is more than
+// JSON's whitespace. A document json.loads cannot read is the Err "unreadable answer for <path>", and an s
 // with no document is the Err "no answer for <path>". A document nested past the decoder's depth is an
 // error that is not an Err, as Python's RecursionError is not one.
 func splitDocs(path, s string) ([]any, error) {
@@ -58,10 +57,6 @@ func splitDocs(path, s string) ([]any, error) {
 	}
 	return out, nil
 }
-
-// pySpace reports whether Python's str.isspace is true of r: Go's unicode.IsSpace counts the same
-// characters but U+001C to U+001F.
-func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
 
 // pages gives every page's items under key, as ci_gate.py's pages does (see pageItems).
 func (h hostCalls) pages(ctx context.Context, path, key string) ([]*Object, error) {
