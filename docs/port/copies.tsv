@@ -69,7 +69,6 @@ events_outcome	tests/watch_opened_test.sh	test
 gh_cache	bin/lib/flow_ci_health.py	py
 gh_cache	bin/lib/flow_merge_ins.py	py
 gh_cache	bin/lib/report.py	py
-gh_cache	bin/lib/board.sh:non_fix_cache	site
 gh_cache	tests/flow_test.sh	test
 report	bin/lib/dataset.py	py
 report	bin/lib/flow_ci_health.py	py

@@ -41,8 +41,9 @@ printf '#!/bin/sh\necho "$*" >> "%s/git.log"\nexec "%s" "$@"\n' "${ROOT}" "$(com
 chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/git"
 
 # nf.sh <board> <owner/repo> <from> <ref> — non_fix_change in the project in the cwd, board.sh loaded
-# under set -euo pipefail as swarm.sh loads it, with swarm.sh's own lines for PROJECT_IS_GIT,
-# BOARD_IN_REPO and board_rel, and BOARD as swarm.sh config board_dir resolves it.
+# under set -euo pipefail as swarm.sh loads it (binary.sh too, for non_fix_cache's binary_run), with
+# swarm.sh's own lines for PROJECT_IS_GIT, BOARD_IN_REPO and board_rel, and BOARD as swarm.sh config
+# board_dir resolves it.
 cat > "${ROOT}/nf.sh" <<'NF'
 set -euo pipefail
 PROJECT_DIR="$(pwd -P)"; SWARM_HOME="${NF_HOME}"; BOARD="$1"; shift
@@ -57,6 +58,11 @@ declare -F board_rel > /dev/null && [[ -n "${PROJECT_IS_GIT:-}" && -n "${BOARD_I
 . "${SWARM_HOME}/bin/lib/board.sh"
 # shellcheck source=/dev/null
 . "${SWARM_HOME}/bin/lib/merge.sh"
+# non_fix_cache runs the binary's _non-fix-cache entry through binary_run, which reads swarm.sh's die
+# file and settings; none apply here.
+# shellcheck source=/dev/null
+. "${SWARM_HOME}/bin/lib/binary.sh"
+DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
 non_fix_change "$@"
 NF
 
