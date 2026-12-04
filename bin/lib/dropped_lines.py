@@ -70,25 +70,34 @@ from collections import Counter
 # A line the PR's own commits edited is no drop either (own_edits): a printed L of EXTENDED_WORDS or more
 # words that no head line extends does not print when one of the PR's own commits (`git log --no-merges
 # <base>..<head>`, so never a merge of the base) changed a line X of F to X' in one hunk, X being the line
-# of those the hunk removed that is most like X', and the head's F holds L with that same edit made at the
-# same place (rebased), from the spare lines the extended check draws on. L must be X with only the part
-# the edit changed changed: it starts and ends as X does around that part. Where X is L, the head line is
-# X' itself, and the merge base of the merge's parents must have no copy of L, as when the PR reworded a
-# line that the base also has by a squash of the same change (#1169): a copy that merge base has is one
-# the count above already lets the PR remove. Where X is not L, the hunk of the base side's change to F
-# (`git diff` of F at that merge base and at the base side, base_edits) that added L must have removed X,
-# X being the line of those that hunk removed most like L, so the base changed X into L, and that merge
-# base must hold more copies of X than the two sides together, so the copy the PR edited is the one the
-# base changed, and the head line is the base's L with the PR's edit in it, as when both sides added a
-# word to one list (#1042). A resolution that kept X' alone and lost the base's edit still prints, as do a
-# line the base added beside an X it kept or in place of an X it removed elsewhere, a line dropped by a
-# merge alone, which no commit of the PR's own changed, one the PR's commits deleted outright, and one
-# edited twice over. Either way the PR side of the merge must hold more copies of X', beyond those that
-# merge base holds, than edits that made X' have already stood for, so no later commit of the PR's own
-# undid the edit before the merge, in one step or more. Each copy of X the PR's commits edited stands for
-# one dropped line, however many lines the hunk made of it, and an edit a later commit of its own made the
-# other way stands for none. The edit is read under the commit's own name for F, which must be the head's,
-# and a hunk of either change with more than OWN_HUNK_LINES removed or added lines edits nothing.
+# of those the hunk removed that is most like X' (their first LIKE_BYTES bytes compared), and the head's F
+# holds L with that same edit made at the same place (rebased), from the spare lines the extended check
+# draws on. L must be X with only the part the edit changed changed: it starts and ends as X does around
+# that part. Where X is L, the head line is X' itself, the merge base of the merge's parents must have no
+# copy of L, and the merge's PR side must hold fewer copies of L than its base side, by more than the
+# dropped copies edits of L already stood for, so a copy a merge put back is one no edit stands for, as
+# when the PR reworded a line that the base also has by a squash of the same change (#1169): a copy that
+# merge base has is one the count above already lets the PR remove. Where X is not L, the hunk of the base
+# side's change to F (`git diff` of F at that merge base and at the base side, base_edits) that added L
+# must have removed X, X being the line of those that hunk removed most like L, so the base changed X into
+# L, and the copies of X each side edited (a copy a hunk paired with an added line, not one it deleted;
+# the PR's no more than the copies the merge base had that its side no longer holds) must together be more
+# than that merge base's copies, by more than the dropped lines edits of X already stood for this way, so
+# the copy the PR edited is one the base changed, and the head line is the base's L with the PR's edit in
+# it, as when both sides added a word to one list (#1042). A resolution that kept X' alone and lost the
+# base's edit still prints, as do a line the base added beside an X it kept or in place of an X it removed
+# elsewhere, a line dropped by a merge alone, which no commit of the PR's own changed, one the PR's
+# commits deleted outright, and one edited twice over. Either way a commit the PR side of the merge holds
+# must have made the edit, never one made after the merge, and that side must hold more copies of X',
+# beyond those that merge base holds, than edits that made X' have already stood for, so no later commit
+# of the PR's own undid the edit before the merge, in one step or more. Each copy of X the PR's commits
+# edited stands for one dropped line, however many lines the hunk made of it and whether the line clears
+# by this check or by extending L with the edit made in it (or a longer line that extends that), and an
+# edit whose X' a later commit of its own removed (reverting it, editing it again or deleting it), or that
+# one undid by adding X back in any hunk, stands for none; a merge of the PR's own (its first-parent diff)
+# retires an edit the same way, though no merge makes one. The edit is read under the commit's own name
+# for F, which must be the head's, and a hunk of either change with more than OWN_HUNK_LINES removed or
+# added lines edits nothing.
 # Each side's F is read
 # under that side's own name for it: a file renamed on one side is found through `git diff -M`
 # against the merge. Inside a conflict section a line's side is the section's (the first parent's
@@ -111,6 +120,8 @@ EXTENDED_WORDS = 3  # the fewest words a printed line needs for a longer head li
                     # an `exit 1` is in many lines a PR writes for itself (`} else {`, `|| exit 1`)
 EXTENDED_SHARE = 0.5  # a printed line's words must be more than this share of the words of a head line
                       # that clears it, so that line is the printed one with words added
+LIKE_BYTES = 160  # the most of a line like compares: its time grows with the square of a line's length, and a
+                  # hunk compares up to OWN_HUNK_LINES squared pairs, so long repetitive lines would stall the check
 OWN_HUNK_LINES = 50  # the most removed, or added, lines a hunk of the PR's own commits may have for its
                      # edits to clear a printed line: each added line is weighed against every removed
                      # one, so a rewrite of a whole file would cost its square
@@ -247,8 +258,8 @@ def scan(m, pr, base_side, ours, holds, held):
     """(head key, copies the head owes, copies it holds, the head file's spare lines, `<sha7> <file>: <text>`,
     its origin) per base line merge m's resolution dropped (owing); holds and held are sides'. The origin is
     whether the merge base of m's parents lacks the line, a call that gives the lines it replaced in the base
-    side's change (base_edits), and the lines of the PR side's file, of that merge base's and of the base
-    side's, which the PR's own edits need (extended)"""
+    side's change (base_edits), the lines of the PR side's file, of that merge base's and of the base side's,
+    and the PR side, which the PR's own edits need (extended)"""
     rc, out, err = git("show", "--remerge-diff", "--format=", "--no-color", "--no-ext-diff", "--no-textconv",
                        "--src-prefix=a/", "--dst-prefix=b/", "--end-of-options", m)
     if rc != 0:
@@ -349,14 +360,33 @@ def scan(m, pr, base_side, ours, holds, held):
             mosts[tuple(revs), path, after] = top if got else None
         return mosts[tuple(revs), path, after]
 
-    added = {}   # (file, its name in m): the base side's hunks of it; with a text too, base_edits' answer
+    added = {}   # (file, its name in m): the base side's hunks of it; with a text, base_edits' answer for it;
+                 # with an old line and None, base_edited's
     def base_edits(path, after, text):
         """the lines text replaced in the base side's change to the file: per hunk that added it, the line of
         those the hunk removed that is most like it (like, as own_edits pairs them), from `git diff` of the
         file at the merge base of m's parents and at the base side, each read under its own name for it
-        (named); none where either has no such file, and none from a hunk past OWN_HUNK_LINES on either side"""
-        if (path, after, text) in added:
-            return added[path, after, text]
+        (named); none where either has no such file, and none from a hunk past OWN_HUNK_LINES on either side
+        (base_hunks)"""
+        if (path, after, text) not in added:
+            added[path, after, text] = frozenset(max(cut, key=lambda o: like(o, text))
+                                                 for cut, put in base_hunks(path, after) if text in put)
+        return added[path, after, text]
+
+    def base_edited(path, after, old):
+        """how many copies of line old the base side's change to the file edited: per hunk (base_hunks) that
+        removed it, as many of its copies there as the hunk's added lines that are most like it, not those it
+        deleted outright"""
+        if (path, after, old, None) not in added:
+            added[path, after, old, None] = sum(
+                min(cut.count(old), sum(max(cut, key=lambda o: like(o, n)) == old for n in put))
+                for cut, put in base_hunks(path, after) if old in cut)
+        return added[path, after, old, None]
+
+    def base_hunks(path, after):
+        """(removed, added) per hunk of `git diff` of the file at the merge base of m's parents and at the base
+        side, each read under its own name for it (named), with lines on both sides and no more than
+        OWN_HUNK_LINES on either; none where either commit has no such file"""
         if (path, after) not in added:
             got, a, b = [], named(mb, path, after)[0] if mb else None, named(base_side, path, after)[0]
             if a is not None and b is not None:
@@ -368,13 +398,11 @@ def scan(m, pr, base_side, ours, holds, held):
                 got = [(cut, put) for _, cut, put in hunks(diff)
                        if cut and put and len(cut) <= OWN_HUNK_LINES and len(put) <= OWN_HUNK_LINES]
             added[path, after] = got
-        added[path, after, text] = frozenset(max(cut, key=lambda o: like(o, text))
-                                             for cut, put in added[path, after] if text in put)
-        return added[path, after, text]
+        return added[path, after]
 
     origins = {}   # (file, text): (whether the merge base of m's parents lacks text, a call that gives base_edits'
                    # lines for it, read only when an edit needs them, the PR side's lines, that merge base's, the
-                   # base side's)
+                   # base side's, the PR side, a call that gives base_edited's count for a line)
     sections = (OUTSIDE, ours, FIRST) if held else (OUTSIDE, ours)
     for path, after, section, text in removed(out):
         if not text.strip() or section not in sections or (OWN_GONE and OWN in (path, after)):
@@ -395,7 +423,8 @@ def scan(m, pr, base_side, ours, holds, held):
             counts[path, text] = after, kept[text], max(0, root[text] - side[text])
             if short[path, text] > 0:   # what the PR's own edits need to stand for it (extended)
                 origins[path, text] = (not root[text], lambda p=path, a=after, t=text: base_edits(p, a, t), side,
-                                       root, copies(base_side, path, after) or Counter())
+                                       root, copies(base_side, path, after) or Counter(), pr,
+                                       lambda x, p=path, a=after: base_edited(p, a, x))
             # In the PR side's own part of a conflict, a copy its own commits added (beyond the most its merge
             # base with the base side, or a base commit it holds, has) cannot be told from the base's.
             if short[path, text] > 0 and held and section == FIRST \
@@ -434,17 +463,67 @@ def extends(text, head):
     return all(word in rest for word in wanted)
 
 class Edits:
-    """the edits the PR's own commits made in one file (own_edits): pairs counts each (old, new), less the times
-    the commits made it the other way, so an edit a later commit reverted counts for nothing; cuts counts the
-    copies of each old the hunks removed with a line paired to them, so one removed copy edited into two lines
-    stands for one dropped line"""
+    """the edits the PR's own commits made in one file (own_edits), one (commit, pairs, cut, put, gone) per
+    hunk, newest first: pairs is each (old, new) the hunk made, cut the copies of each old it removed with a
+    line paired to them, so one removed copy edited into two lines stands for one dropped line, put the lines
+    it added and gone the lines it removed; used counts what dropped lines have spent of each (old, new) and
+    each old"""
     def __init__(self):
-        self.pairs, self.cuts = Counter(), Counter()
+        self.hunks, self.used, self.sides = [], Counter(), {}
+
+    def made(self, side):
+        """(pairs, cuts) that the hunks of commits side holds made, before what dropped lines spent (used): each
+        (old, new) and each old counted over the copies those edits cut that still stand, read a commit at a
+        time, oldest first. A copy is an old line a hunk cut, with the new lines paired to it; it stands while
+        one of them does. A later commit that removes such a new line ends the copy whose old line that commit
+        adds back (each added line matched once), else takes it, when copies of more than one old line hold it,
+        from one copy of each, as which went is not known, else from the one copy; so an edit whose line a later
+        commit reverted, edited again or deleted counts for nothing. A commit that adds an old line back, in any
+        hunk, and has not matched that line to a copy so, ends a copy of it that stands, its own or an earlier
+        one's, so an edit undone that way counts for nothing either. So an edit made after a merge counts for
+        none of its dropped lines"""
+        if side not in self.sides:
+            copies, commits = [], {}   # copies: [old, Counter of its new lines still standing], oldest first
+            for commit, made, cut, put, gone in self.hunks:
+                commits.setdefault(commit, []).append((made, cut, put, gone))
+            for commit in reversed(list(commits)):   # oldest first
+                if not ancestor(commit, side):
+                    continue
+                put = Counter(line for _, _, lines, _ in commits[commit] for line in lines)
+                back = Counter(put)   # the commit's added lines not yet matched to an edit it undid
+                for line in (line for _, _, _, lines in commits[commit] for line in lines):
+                    held = [c for c in copies if c[1][line] > 0]   # an earlier edit's new line, removed
+                    undone = next((c for c in held if back[c[0]] > 0), None)
+                    if undone is not None:   # the copy whose old line this commit adds back: it ends
+                        back[undone[0]] -= 1
+                        undone[1].clear()
+                    elif len({c[0] for c in held}) > 1:   # copies of different lines held it: which went is not known
+                        for old in {c[0] for c in held}:
+                            next(c for c in held if c[0] == old)[1][line] -= 1
+                    elif held:
+                        held[0][1][line] -= 1
+                for made, cut, _, _ in commits[commit]:
+                    for old, n in cut.items():   # n copies of old, its new lines dealt among them in turn
+                        outs = [new for o, new in made if o == old]
+                        copies.extend([old, Counter(outs[i::n])] for i in range(n))
+                for line, times in back.items():   # an old line added back, not yet matched, ends a copy of it
+                    for _ in range(times):
+                        copy = next((c for c in copies if c[0] == line and +c[1]), None)
+                        if copy is None:
+                            break
+                        copy[1].clear()
+            pairs, cuts = Counter(), Counter()
+            for old, outs in copies:
+                if +outs:
+                    cuts[old] += 1
+                    pairs.update({(old, n): k for n, k in (+outs).items()})
+            self.sides[side] = pairs, cuts
+        return self.sides[side]
 
 def hunks(diff):
-    """(file, lines removed, lines added) per hunk of a -U0 diff, the file as its +++ line names it (None for
-    a deletion); a context line, which a config's diff.interHunkContext can still put in, is neither"""
-    path, header, old, new, cut, put = None, False, 0, 0, [], []
+    """(file, lines removed, lines added) per hunk of a -U0 diff, the file as its +++ line names it, or its ---
+    line for a deletion; a context line, which a config's diff.interHunkContext can still put in, is neither"""
+    path, before, header, old, new, cut, put = None, None, False, 0, 0, [], []
     for line in diff.split(b"\n"):
         if old > 0 or new > 0:
             tag = line[:1]
@@ -460,10 +539,13 @@ def hunks(diff):
                 yield path, cut, put
             continue
         if line.startswith(b"diff --git "):
-            path, header = None, True
-        elif header and line.startswith(b"+++ "):
+            path, before, header = None, None, True
+        elif header and line.startswith((b"--- ", b"+++ ")):
             name = unquote(line[4:].rstrip(b"\t"))
-            path = name[2:] if name.startswith(b"b/") else None
+            if line.startswith(b"--- "):
+                before = name[2:] if name.startswith(b"a/") else None
+            else:
+                path = name[2:] if name.startswith(b"b/") else before   # /dev/null: a deletion
         elif header or path is not None:
             m = HUNK.match(line)
             if m:
@@ -477,31 +559,41 @@ def own_edits(paths):
     """{file: Edits}: each line new that a hunk of the PR's own commits (`git log --no-merges <base>..<head>`,
     its merges of the base left out) added, beside the line old of those the hunk removed that is most like it
     (difflib's ratio, the first of a tie), under the commit's name for the file, for the files in paths; a hunk
-    past OWN_HUNK_LINES on either side is left out. So a line the hunk deleted outright beside one it edited
-    pairs with nothing"""
-    rc, out, err = git("--literal-pathspecs", "log", "--no-merges", "-p", "-M", "-U0", "--inter-hunk-context=0",
-                       "--format=", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/",
-                       "--dst-prefix=b/", "--end-of-options", BASE + ".." + HEAD, "--", *paths)
+    past OWN_HUNK_LINES on either side pairs nothing, and every hunk's added lines are kept, for Edits.made. So
+    a line the hunk deleted outright beside one it edited pairs with nothing. The PR's merges (the first-parent
+    ones in <base>..<head>, against their first parent) add their hunks too, pairing nothing, so a line a merge
+    removed or added back retires an edit as an own commit's would, and no merge makes one. Hunks go in
+    `git rev-list --topo-order` order, newest first"""
+    rc, out, err = git("rev-list", "--topo-order", "--end-of-options", BASE + ".." + HEAD, "--")
     if rc != 0:
-        stop("cannot read the PR's own commits in %s..%s: %s" % (BASE, HEAD, err))
-    edits = {}
-    for path, cut, put in hunks(out):
-        if path is None or not cut or not put or len(cut) > OWN_HUNK_LINES or len(put) > OWN_HUNK_LINES:
-            continue
-        made = edits.setdefault(path, Edits())
-        pairs = [(max(cut, key=lambda o: like(o, n)), n) for n in put]
-        made.pairs.update(pairs)
-        for o, partners in Counter(o for o, _ in pairs).items():
-            made.cuts[o] += min(cut.count(o), partners)
-    for made in edits.values():
-        each = dict(made.pairs)
-        for (o, n), times in each.items():
-            made.pairs[o, n] = times - each.get((n, o), 0) if o != n else 0
+        stop("cannot list the PR's commits in %s..%s: %s" % (BASE, HEAD, err))
+    order = {sha: n for n, sha in enumerate(out.decode().split())}
+    edits, found = {}, []
+    for which in ("--no-merges", "--merges"):
+        args = [which, "-p", "-M", "-U0", "--inter-hunk-context=0", "--format=%x00%H", "--no-color", "--no-ext-diff",
+                "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"]
+        if which == "--merges":
+            args += ["--first-parent", "--diff-merges=first-parent"]
+        rc, out, err = git("--literal-pathspecs", "log", *args, "--end-of-options", BASE + ".." + HEAD, "--", *paths)
+        if rc != 0:
+            stop("cannot read the PR's own commits in %s..%s: %s" % (BASE, HEAD, err))
+        for commit in out.split(b"\0")[1:]:   # each commit's SHA on its first line, then its diff
+            sha, _, diff = commit.partition(b"\n")
+            sha = sha.decode().strip()
+            for path, cut, put in hunks(diff):
+                if path is None:
+                    continue
+                pairs = [] if which == "--merges" or not cut or len(cut) > OWN_HUNK_LINES \
+                    or len(put) > OWN_HUNK_LINES else [(max(cut, key=lambda o: like(o, n)), n) for n in put]
+                cuts = Counter({o: min(cut.count(o), k) for o, k in Counter(o for o, _ in pairs).items()})
+                found.append((order.get(sha, len(order)), path, (sha, pairs, cuts, put, cut)))
+    for _, path, hunk in sorted(found, key=lambda f: f[0]):   # stable, so a commit's hunks keep their order
+        edits.setdefault(path, Edits()).hunks.append(hunk)
     return edits
 
 def like(a, b):
-    """how alike lines a and b are, from 0 to 1 (difflib's ratio)"""
-    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+    """how alike lines a and b are, from 0 to 1 (difflib's ratio), from their first LIKE_BYTES bytes"""
+    return difflib.SequenceMatcher(None, a[:LIKE_BYTES], b[:LIKE_BYTES], autojunk=False).ratio()
 
 def common(a, b):
     """how many leading bytes a and b share"""
@@ -540,39 +632,57 @@ def extended(left, found):
         pools[key[:-1]].pop(key[-1], None)
     edits = None   # own_edits of the head files left, read once a line needs them
     spent = Counter()   # (head file, an edit's new line): the dropped lines edits that made it stood for
+    shared = Counter()  # (head file, an edit's old line): the dropped lines other than it that its edits stood for
+    itself = Counter()  # (head file, a dropped line): the copies of it that edits of it stood for
 
     def ours(name, made, pair, text, origin):
         """whether edit pair of the PR's own can stand for dropped line text, given its origin (scan): text is the
-        line the edit changed, and the merge base of the merge's parents had no copy of it, as a copy it had is
-        one the merge's count already lets the PR remove; or the base side's hunk that added text removed the
-        line the edit changed, so the base changed that line into text, and the two sides removed one copy of it
-        between them, as that merge base has more copies than the two sides together. Either way the merge's PR
-        side holds more
-        copies of the edit's new line, beyond those its merge base has, than edits that made it have stood for,
-        so no later commit of the PR's own undid the edit before the merge"""
-        if made.pairs[pair] <= 0 or made.cuts[pair[0]] <= 0 \
+        line the edit changed, the merge base of the merge's parents had no copy of it, as a copy it had is one
+        the merge's count already lets the PR remove, and the merge's PR side holds fewer copies of it than its
+        base side by more than edits of it already stood for, so a copy a merge put back is no copy the PR's
+        edit still stands for; or the base side's hunk that added text removed the line the edit changed, so the
+        base changed that line into text, and the copy the PR edited is one the base edited too: the copies of
+        that line each side edited (not those it deleted) are more than the merge base's copies, by more than
+        such dropped lines edits of that line already stood for. Either way commits the merge's PR
+        side holds made the edit and some of it is unspent (Edits.made), so an edit made after the merge counts
+        for nothing, and that side holds more copies of the edit's new line, beyond those its merge base has,
+        than edits that made it have stood for, so no later commit of the PR's own undid the edit before the
+        merge"""
+        pairs, cuts = made.made(origin[5])
+        if pairs[pair] - made.used[pair] <= 0 or cuts[pair[0]] - made.used[pair[0]] <= 0 \
                 or spent[name, pair[1]] >= origin[2][pair[1]] - origin[3][pair[1]]:
             return False
-        side, root, base = origin[2:]
-        if pair[0] == text:
-            return origin[0]
-        return root[pair[0]] > side[pair[0]] + base[pair[0]] and pair[0] in origin[1]()
+        side, root, base, old = origin[2], origin[3], origin[4], pair[0]
+        if old == text:
+            return origin[0] and base[text] - side[text] > itself[name, text]
+        # the copies of old both sides edited: the PR's edits of copies the merge base had (no more than the
+        # copies it no longer holds) and the base's (base_edited), less the merge base's copies
+        both = min(cuts[old], root[old] - side[old]) + origin[6](old) - root[old]
+        return both > shared[name, old] and old in origin[1]()
 
     lines = []
     for key, _, _, _, line, origin in left:
         pool, text = pools[key[:-1]], key[-1]
         enough = len(text.split()) >= EXTENDED_WORDS
         head = next((h for h in pool if pool[h] > 0 and extends(text, h)), None) if enough else None
-        if head is None and enough and key[0] is not None:
+        edit = None
+        if enough and key[0] is not None:
             if edits is None:
                 edits = own_edits(sorted({k[0] for k, _, _, _, _, _ in left if k[0] is not None}))
             made = edits.get(key[0], Edits())
-            edit, head = next(((pair, h) for pair in list(made.pairs) if ours(key[0], made, pair, text, origin)
-                               for h in rebased(pair[0], pair[1], text) if pool[h] > 0), (None, None))
+            every = list(dict.fromkeys(pair for _, pairs, _, _, _ in made.hunks for pair in pairs))   # log order
+            if head is not None:   # a head line that is, or extends, text with an edit made in it spends the edit
+                edit = next((pair for pair in every if ours(key[0], made, pair, text, origin)
+                             and any(r == head or extends(r, head) for r in rebased(pair[0], pair[1], text))), None)
+            else:
+                edit, head = next(((pair, h) for pair in every if ours(key[0], made, pair, text, origin)
+                                   for h in rebased(pair[0], pair[1], text) if pool[h] > 0), (None, None))
             if edit is not None:   # each copy the PR edited stands for one dropped line
-                made.pairs[edit] -= 1
-                made.cuts[edit[0]] -= 1
+                made.used[edit] += 1
+                made.used[edit[0]] += 1
                 spent[key[0], edit[1]] += 1
+                shared[key[0], edit[0]] += edit[0] != text
+                itself[key[0], text] += edit[0] == text
         if head is None:
             lines.append(line)
         else:
