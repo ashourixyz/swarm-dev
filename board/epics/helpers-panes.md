@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [foundation-exit, helpers-shared]
+depends_on: [foundation-exit, helpers-shared-base, helpers-shared-report]
 ---
 
 # The helpers that read panes and sessions run as Go: panes, session_mtime, longest_child, herdr_events, log_turn_over, usage_estimate, goal_entry, tidy_panes and status_report
@@ -20,7 +20,7 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Go checks to build, from docs/port/tests.tsv (agreed by the user on 2026-11-20): tests/agent_state_test.sh. Each keeps the assertion its go_check column names.
 - Port rules P1 to P6 and P8.
 - The inline sites embed Python that imports a helper through SWARM_LIB: contradiction 2. Each becomes a call to the binary, so this epic edits loop code that stage 3 ports later. The list in port-inventory says which sites are this epic's; readers-exit checks that none is left anywhere.
-- Four sites also import report.session_log (bin/lib/agents.sh:1237,1251; bin/lib/lifecycle.sh:1178,4011), which is why this depends on helpers-shared.
+- Four sites also import report.session_log (bin/lib/agents.sh:1237,1251; bin/lib/lifecycle.sh:1178,4011), which is why this depends on helpers-shared-report, the helpers-shared child that ports report.py.
 - panes.py has 6 Python importers, dash helpers among them, and is on exception 3's list (HLD:278-281): its Python copy stays until its last Python importer is ported. stall.py is not on the list, and dash_age.py and dash_render.py import it. So stall.py, its entry stall_py.py and the site at dash.sh:700 leave this epic for helpers-dash: contradiction 24.
 - These read herdr and session logs: they go through the agent runner interface, and herdr 0.9.2 stays the floor (bin/lib/agents.sh:174).
 - No builder reads ~/.claude/projects or a session log by hand (rules.md:33); tests use fixtures.
