@@ -37,6 +37,8 @@ own terminal pane, so you can watch any of them at work.
    green CI, checks that no line of the base was lost in a merge, and checks that the PR body records
    the codex review. The builder fixes what they find. From the second round, only regressions and
    false statements go back, so a review does not loop for ever.
+   A repo that already has a review bot can set `codex = off`: the review agent then triages the
+   bot's comments in codex's place.
 5. **It merges.** By default you merge each green, reviewed PR. You can let the agents merge too.
    A PR that touches CI, hooks or the build always waits for you.
 

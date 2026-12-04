@@ -82,6 +82,7 @@ Useful while it runs:
   It waits for green, runs the dropped-lines check, and checks that the PR body records the builder's codex loop.
   It runs no codex of its own: codex reviews each story in its builder alone, before the builder commits.
   It never reads the diff itself, not even when the PR body says `codex skipped:`.
+  With `codex = off`, for a repo that already has a review bot, the builder runs no codex and the review agent triages the bot's comments in codex's place.
   It decides which findings to fix and which to decline.
   It sends the ones to fix to the builder, then reviews the builder's next head in the same session.
   From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.

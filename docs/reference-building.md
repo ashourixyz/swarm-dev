@@ -1183,6 +1183,21 @@ breaks the fix in place and restores it with cp; after the PR opens it breaks th
 the worktree without `.git`, made outside the worktree, and deletes the copy, so the worktree stays
 clean for the review agent.
 
+**With `codex = off`.** A project whose PRs already have a review bot can turn codex off.
+The builder's brief then names no `codex-review`, and its PR body says `codex: off (review bot)` where the record of its codex loop would go.
+`swarm.sh codex-review` prints `codex skipped: off`, starts no codex and exits 0, so a call no brief asks for does nothing.
+Its own `events.tsv` line then says `codex=off`.
+That holds for every caller: the planning passes (`/hld`, `/epic`, `/plan-epic`, `/plan-hld`) run the same command, so they get no codex review either.
+The review agent's last gate is then the review bot, in place of the PR body's codex loop.
+It waits in the background for a review of the round's head by a bot (GitHub's user type `Bot`), reading the PR's reviews every 30 seconds until `codex_minutes` have passed.
+It never sleeps past that time, though a read of GitHub still running then can take it past.
+Then it reads both of GitHub's comment stores, `issues/<n>/comments` and `pulls/<n>/comments`, and the bot reviews' bodies.
+The agent treats each bot comment that raises a point about the PR's code as any finding: the builder fixes it or the agent declines it, and the agent logs it with `log-finding --reviewer ci`.
+One it logged as fixed or declined in an earlier round is done, and one it sent the builder that is still open is a finding again.
+A bot comment that raises no point about the code, such as a summary or a status notice, is no finding.
+A failed read of GitHub is never taken for no review: the agent stops with no pass when the wait fails every read on two runs, or a comment store fails twice.
+When no bot review comes in time, the round goes on without one, and the review file's second line and the agent's reply say `no review bot review on <sha>`.
+
 Every codex review a builder, a conductor or the lead runs goes through `swarm.sh codex-review
 <base>`, in the worktree, with `SWARM_PROJECT` set to the project so a worktree of another repo still
 reads its config. It runs `codex exec review --base origin/<base>` with no prompt (codex refuses one
