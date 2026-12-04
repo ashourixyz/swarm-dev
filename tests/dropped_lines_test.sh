@@ -799,6 +799,25 @@ on "${R}" main; lines "${WORDED}" three | put "${R}" f; on "${R}" pr
 M="$(printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
 check "a reword an earlier merge put back, then deleted by a PR commit, a later merge dropping the line main then added: it prints" \
   "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# pr adds WORDED twice and a later pr commit rewords the first; main adds WORDED once, and the merge drops
+# both sides' WORDED. pr's side holds as many WORDED as main's, so the reword stands for none, and it prints.
+R="$(new_repo ownkepttwice)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" "${BASE0[@]:2:5}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'; on "${R}" pr
+M="$(printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a line the PR added twice, its own commit rewording one copy, main adding one, the merge dropping both sides': it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# pr adds WORDED three times and a later pr commit rewords two; main adds WORDED twice, and the merge drops
+# every WORDED. pr's side holds one fewer than main's, so the two rewords stand for one of main's, and one prints.
+R="$(new_repo ownkeptcount)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" six seven eight "${WORDED}" "${BASE0[@]:8}" | put "${R}" f
+printf '%s\n' one two "${REWORDED}" three four five "${REWORDED}" six seven eight "${WORDED}" "${BASE0[@]:8}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'; on "${R}" pr
+M="$(printf '%s\n' one two "${REWORDED}" three four five "${REWORDED}" six seven eight "${BASE0[@]:8}" | merge "${R}" main -)"
+check "a line the PR added three times, its own commit rewording two, main adding two, the merge dropping every one: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
 # Both sides add WORDED and WRITES; pr rewords WORDED into REWORDED, then WRITES into REWORDED, then puts WRITES
 # back. The last commit undid the second edit, not the first, so the first stands for the WORDED the merge
 # drops while keeping pr's REWORDED: nothing.
@@ -881,6 +900,25 @@ printf '%s\n' one two "${LIST_MAIN}" "${BASE0[@]:2:5}" "${BASE0[@]:7}" | put "${
 on "${R}" pr; printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | put "${R}" f
 M="$(printf '%s\n' one two "${LIST_BOTH}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | merge "${R}" main -)"
 check "a copy main edited and one it deleted, the PR's own commit editing the deleted one, the merge making the PR's edit in main's: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same in one hunk: f holds LIST twice in a row, main makes one LIST_MAIN of both, a pr commit edits the
+# second. main's hunk edited one copy and deleted the other, so pr's edit may not be main's, and it prints.
+R="$(new_repo ownmainjoin)"; printf '%s\n' one two "${LIST}" "${LIST}" "${BASE0[@]:2}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${LIST_MAIN}" "${BASE0[@]:2}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${LIST}" "${LIST_PR}" "${BASE0[@]:2}" | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_BOTH}" "${BASE0[@]:2}" | merge "${R}" main -)"
+check "two copies main made one line of in one hunk, the PR's own commit editing one, the merge making that edit in main's: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# f holds LIST once and main edits it into LIST_MAIN; a pr commit adds a LIST of its own after seven, the next
+# edits that copy into LIST_PR. pr edited no copy the merge base had, so it prints.
+R="$(new_repo ownowncopy)"; printf '%s\n' one two "${LIST}" "${BASE0[@]:2}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${LIST_MAIN}" "${BASE0[@]:2}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_BOTH}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a copy main edited, the PR's own commits adding a copy of their own and editing it, the merge making that edit in main's: it prints" \
   "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
 RUN='run the old checks' RUN_SLOW='run the old slow checks' RUN_FAST='run the old fast checks' RUN_NEW='run the new checks'
 # The mirror: f holds RUN twice; main edits the first into RUN_SLOW, pr deletes the first and rewords the second
