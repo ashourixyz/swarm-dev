@@ -5,7 +5,11 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -37,6 +41,33 @@ func runReg(reg map[string]Mode, args ...string) printed {
 	var stdout, stderr bytes.Buffer
 	code := runMode(reg, Deps{Stdout: &stdout, Stderr: &stderr}, args)
 	return printed{code: code, stdout: stdout.String(), stderr: stderr.String()}
+}
+
+// pyFixedWalk finds FIXED_WALK's assignment in ci_gate.py.
+var pyFixedWalk = regexp.MustCompile(`(?m)^FIXED_WALK = ([0-9]+)\b`)
+
+// If fixedWalk and ci_gate.py's FIXED_WALK drifted apart, the Go port of fixed steps would walk back
+// over a different number of board-only commits than the Python does: this goes red. It goes red too
+// when both move to a new value together, so a change to the walk's length is made on purpose.
+func TestFixedWalkMatchesPython(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "bin", "lib", "ci_gate.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := pyFixedWalk.FindSubmatch(b)
+	if m == nil {
+		t.Fatal("ci_gate.py has no FIXED_WALK = <number> line")
+	}
+	py, err := strconv.Atoi(string(m[1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fixedWalk != py {
+		t.Errorf("fixedWalk is %d, ci_gate.py's FIXED_WALK is %d", fixedWalk, py)
+	}
+	if fixedWalk != 20 {
+		t.Errorf("fixedWalk is %d, want 20", fixedWalk)
+	}
 }
 
 // If a mode's error stopped printing `error <text>` on its own line of stdout, or stopped exiting
