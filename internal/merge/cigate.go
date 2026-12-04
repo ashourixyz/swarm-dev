@@ -9,9 +9,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// ciError is ci_gate.py's CI_ERROR: the exit of a run that ends in error, whatever its mode.
-const ciError = 3
-
 // mainMode is the mode that runs a name with no mode of its own, as ci_gate.py's last arm runs
 // main_ci for every name the arms before it do not take.
 const mainMode = "main"
