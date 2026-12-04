@@ -324,11 +324,17 @@ no sign that an agent is alive.
 ## Flow and features
 
 `swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]` prints the project's
-numbers in sections, one per `bin/lib/flow_<name>.py` in name order, each under a `## <name>` line:
+numbers in sections, one per section in name order, each under a `## <name>` line:
 `ci_health`, `cost`, `epic_totals`, `features`, `gh_calls`, `holds`, `idle_slots`, `incidents`, `lead_queue`, `merge_ins`, `merges`, `model_fit`, `panes`, `predictions`, `review_loops`, `reviewers`, `run_times`, `start_failures`, `tell_refusals`, `test_runs`, `throughput` and `time_in_state`. Each section gets the window (`--since` and
 `--until`, which must be real dates, and `--epic`), the log paths and the `outcomes` rows, and calls
 `gh` itself if it needs to. A new section is a new file, so adding one changes neither `flow` nor
-the others. `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
+the others.
+A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, a folder that holds no marker yet.
+`flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
+When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+A name that is both a `.py` file and a marker fails the run before any section runs.
+With no marker, `flow` needs no binary and starts nothing new.
+`flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 
 GitHub history that is finished never changes, so `flow`
