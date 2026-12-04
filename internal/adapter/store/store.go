@@ -1,7 +1,8 @@
 // Package store is the one implementation of iface.Store: the files under .swarm/, the board's
 // files and the files bin/swarm.sh hands the binary (the die file and the fields file), and a file
 // bash names in an argument, such as .claude.json. It reads, lists, writes and removes them itself and
-// runs no program. It also says whether a pid runs, for a lock's holder.
+// runs no program.
+// It also says whether a pid runs, for a lock's holder.
 package store
 
 import (
