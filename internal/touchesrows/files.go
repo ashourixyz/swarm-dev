@@ -358,5 +358,5 @@ func parseTime(s string) (int64, bool) {
 	if year < 1 || date.Day() != day {
 		return 0, false
 	}
-	return date.Unix() + int64(vals[3]*hourSecs+vals[4]*minuteSecs+vals[5]), true
+	return date.Unix() + int64(vals[3]*hourSecs+vals[4]*minuteSecs+vals[5]), true // outcome-scan: ok vals holds parseTime's time fields, not a row of events.tsv
 }
