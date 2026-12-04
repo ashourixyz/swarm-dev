@@ -23,8 +23,8 @@ const fileMode = 0o600
 // appendMode is the mode AppendLine makes a file with, before the umask, as bash's >> makes it.
 const appendMode = 0o666
 
-// dirMode is the mode AppendLine and MkdirAll make a folder with, before the umask, as mkdir -p and
-// Python's os.makedirs make it.
+// dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it.
+// MkdirAll makes a folder with it too, as Python's os.makedirs does.
 const dirMode = 0o777
 
 // tempPattern names WriteAtomic's temp file as Python's tempfile.mkstemp(suffix=".tmp") does: tmp, a
