@@ -17,6 +17,7 @@
 # A new test that reaches inside gets its row in the same PR. A row stays when its test stops reaching or does not exist yet, because the list is the record.
 # agreed by the user on 2026-11-20: every mark and owner as proposed (story port-tests-agree).
 internal/config/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/events/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/frontmatter/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/agent_liveness_test.sh	lib,py	rewrite-from-outside		helpers-shared
@@ -32,6 +33,7 @@ tests/board_only_test.sh	py	rewrite-from-outside		helpers-ci-gate
 tests/board_pr_kinds_test.sh	lib	rewrite-from-outside		port-board-pr
 tests/board_pr_test.sh	lib	rewrite-from-outside		port-board-pr
 tests/board_state_test.sh	lib,py	rewrite-from-outside		helpers-shared
+tests/ci_gate_cases_test.sh	py	rewrite-from-outside		helpers-ci-gate-switch
 tests/close_test.sh	lib,text	rewrite-from-outside	retired-with: port-close	port-close
 tests/codex_rate_limit_test.sh	py	rewrite-from-outside		helpers-shared
 tests/codex_retry_test.sh	py	rewrite-from-outside		helpers-shared

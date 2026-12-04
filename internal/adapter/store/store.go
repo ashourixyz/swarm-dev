@@ -1,14 +1,18 @@
 // Package store is the one implementation of iface.Store: the files under .swarm/, the board's
 // files and the files bin/swarm.sh hands the binary (the die file and the fields file), and a file
-// bash names in an argument, such as .claude.json. It reads and writes them itself and runs no program.
+// bash names in an argument, such as .claude.json. It reads, lists, writes and removes them itself and
+// runs no program.
 package store
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -19,10 +23,18 @@ const fileMode = 0o600
 // appendMode is the mode AppendLine makes a file with, before the umask, as bash's >> makes it.
 const appendMode = 0o666
 
-// dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it.
+// dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it. MkdirAll makes one with it too, as Python's os.makedirs does.
 const dirMode = 0o777
 
-// Files reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary.
+// tempPattern names WriteAtomic's temp file as Python's tempfile.mkstemp(suffix=".tmp") does: tmp, a
+// random part, then .tmp, the suffix the pane-state readers skip.
+const tempPattern = "tmp*.tmp"
+
+// globMeta holds the bytes that make a level of a Glob pattern a pattern rather than a name: the three
+// Python's glob takes as magic, and the backslash, which filepath.Match takes as an escape.
+const globMeta = `*?[\`
+
+// Files reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It also lists and removes them.
 type Files struct{}
 
 var _ iface.Store = Files{}
@@ -149,4 +161,158 @@ func (Files) AppendLines(path string, lines []string) error {
 		return werr
 	}
 	return cerr
+}
+
+// Glob returns the paths under dir that pattern matches, sorted, as Python's
+// sorted(glob.glob(os.path.join(glob.escape(dir), pattern))) lists them. dir is taken literally: a
+// folder named with [, ], *, ? or \ is that folder, not a pattern. Each path is dir, a separator and
+// the names each level matched, joined as os.path.join joins them and never cleaned, so a .. after a
+// symlink in dir stays the folder it names. pattern is filepath.Match's syntax, and may name more than
+// one level (*/x.jsonl). As in Python, a level of pattern that does not start with a dot matches no
+// name that does, and a level with no *, ?, [ or \ is a name, found without listing its folder. No
+// match, a missing dir or one that cannot be read gives no paths and no error. The one error is
+// filepath.ErrBadPattern: for a malformed level, and for an empty, . or .. level, which no folder lists.
+func (Files) Glob(dir, pattern string) ([]string, error) {
+	levels := strings.Split(pattern, string(filepath.Separator))
+	for _, level := range levels {
+		if !wellFormed(level) || level == "" || level == "." || level == ".." {
+			return nil, filepath.ErrBadPattern
+		}
+	}
+	paths := []string{dir}
+	for _, level := range levels {
+		var next []string
+		for _, base := range paths {
+			next = append(next, globLevel(base, level)...)
+		}
+		paths = next
+	}
+	sort.Strings(paths)
+	return paths, nil
+}
+
+// wellFormed reports whether filepath.Match takes level without filepath.ErrBadPattern. Match stops at
+// the first part that fails to match and checks no part after it, so Match(level, "") passes x*[. This
+// checks each part on its own: level split at each * outside a [ ] class, as Match's scanChunk splits
+// it, a backslash keeping the byte after it.
+func wellFormed(level string) bool {
+	inClass, start := false, 0
+	for i := 0; i < len(level); i++ {
+		switch c := level[i]; {
+		case c == '\\' && i+1 < len(level):
+			i++
+		case c == '[':
+			inClass = true
+		case c == ']':
+			inClass = false
+		case c == '*' && !inClass:
+			if !matchTakes(level[start:i]) {
+				return false
+			}
+			start = i + 1
+		}
+	}
+	return matchTakes(level[start:])
+}
+
+// matchTakes reports whether filepath.Match takes part, a level with no * outside a class, without
+// filepath.ErrBadPattern: Match checks all of such a part, even once it fails to match.
+func matchTakes(part string) bool {
+	_, err := filepath.Match(part, "") // loose-match: ok only checks the caller's pattern is well formed
+	return err == nil
+}
+
+// globLevel returns the paths in folder base that level, one level of a Glob pattern, matches: a name
+// that exists, for a level that is a name, or each name in base that level matches, skipping a dot
+// name unless level starts with a dot. A base that is no folder, or cannot be read, gives none.
+func globLevel(base, level string) []string {
+	if !strings.ContainsAny(level, globMeta) {
+		path := joinRaw(base, level)
+		if _, err := os.Lstat(path); err != nil {
+			return nil
+		}
+		return []string{path}
+	}
+	list := base
+	if list == "" {
+		list = "."
+	}
+	entries, err := os.ReadDir(list)
+	if err != nil {
+		return nil
+	}
+	var paths []string
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") && !strings.HasPrefix(level, ".") {
+			continue
+		}
+		if ok, _ := filepath.Match(level, name); ok { // loose-match: ok level is a level of the caller's pattern, checked in Glob
+			paths = append(paths, joinRaw(base, name))
+		}
+	}
+	return paths
+}
+
+// joinRaw joins base and name as Python's os.path.join does: with one separator, none added after a
+// base that ends in one, name alone after an empty base, and nothing cleaned.
+func joinRaw(base, name string) string {
+	switch {
+	case base == "":
+		return name
+	case strings.HasSuffix(base, string(filepath.Separator)):
+		return base + name
+	}
+	return base + string(filepath.Separator) + name
+}
+
+// IsFile reports whether path, its symlinks followed, is a regular file, as Python's os.path.isfile
+// does: false for a folder, a missing path or one that cannot be stat'ed. A caller that must tell those
+// apart uses Stat, which returns the error.
+func (Files) IsFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// MkdirAll makes path and each missing folder above it, as mkdir -p and Python's
+// os.makedirs(exist_ok=True) do, 0777 before the umask. A path that is already a folder is no error;
+// one that is a file is. It returns the os error, so errors.Is tells fs.ErrPermission apart.
+func (Files) MkdirAll(path string) error {
+	return os.MkdirAll(path, dirMode)
+}
+
+// WriteAtomic makes path hold data and nothing else, so a reader sees the old file or the new one,
+// never a part of either. As Python's gh_cache.put does, it writes a temp file (0600, named by
+// tempPattern) in path's own folder, which must exist, then renames it over path. When any step
+// fails it removes the temp file, leaves path as it was and returns the step's os error, joined with
+// the remove's error if that fails too.
+func (Files) WriteAtomic(path string, data []byte) (err error) {
+	f, err := os.CreateTemp(rawParent(path), tempPattern)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			if rerr := os.Remove(f.Name()); rerr != nil {
+				err = errors.Join(err, rerr)
+			}
+		}
+	}()
+	if _, err = f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+// Remove deletes the file or symlink path, as Python's os.remove does, and never a folder, which
+// os.Remove would take when empty. It returns the os error, so errors.Is tells fs.ErrNotExist apart.
+func (Files) Remove(path string) error {
+	if err := syscall.Unlink(path); err != nil {
+		return &fs.PathError{Op: "remove", Path: path, Err: err}
+	}
+	return nil
 }

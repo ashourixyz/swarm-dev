@@ -2,6 +2,7 @@
 kind: code
 status: ready
 risk: high
+fix: true
 touches: [bin/lib/build.sh:review_brief, bin/lib/build.sh:review_round_line, bin/lib/build.sh:review_pass, docs/reference-building.md:review, docs/method.md:review, README.md:review, AGENTS.md:review-agent, commands/swarm.md:review, skills/swarm-dev/SKILL.md:review, tests/review_agent_test.sh]
 estimate_lines: 300
 easy: false
