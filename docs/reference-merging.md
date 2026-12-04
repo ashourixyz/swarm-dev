@@ -324,7 +324,29 @@ the dropped lines. A base line the resolution kept never clears another, and whe
 commits has no such file under any name git finds, no line stands in. Each head line stands in for one
 dropped line, so two base lines joined into one still print one. A dropped line of fewer than three
 words, such as `}` or `exit 1`, never clears this way, since many lines a PR writes contain one. A line
-with a word changed, taken out or moved still prints. When
+with a word changed, taken out or moved still prints.
+A line the PR's own commits edited does not count either.
+The check reads the PR's own commits, never its merges of the base.
+When one of them changed a line of the file, and the head's file holds the dropped line with that same edit made at the same place, the dropped line is not printed.
+That covers a PR that rewords a line the base also got through a squash of the same change ([#1169](https://github.com/redscaresu/swarm-dev/pull/1169)).
+It also covers both sides adding a word to the same list line ([#1042](https://github.com/redscaresu/swarm-dev/pull/1042)).
+The dropped line must start and end the way the edited line did around the part the edit changed.
+When the PR edited the dropped line itself, the merge base of the merge's two parents must have no copy of it, since the count above already lets the PR remove a copy that merge base has.
+Edits of the dropped line clear no more copies of it than the PR's side of the merge holds fewer than the base's side, so a copy an earlier merge put back is one no edit clears.
+When the PR edited another line, the base's change must have turned that line into the dropped line: of the lines removed by the hunk that added the dropped line, the edited line is the one most like it.
+The PR and the base must also have edited the same copy of that line: the copies each side edited are together more than the merge base's copies, counting only copies a hunk paired with an added line, not those it deleted.
+That difference is also the most dropped lines that edits of that line can clear this way.
+In either case the edit must come from a commit the PR's side of the merge holds, not one made after the merge.
+That side must also still hold the PR's new version of the line, so no later commit of the PR's own undid the edit before the merge, in one step or several.
+That new version clears no more dropped lines than the copies of it the PR's side holds beyond the merge base.
+In a hunk that changes several lines, each added line counts as an edit of the removed line most like it.
+Each copy of a line the PR's commits edited clears one dropped line, however many lines the edit made of it, and an edit that a later commit of the PR's own undid clears none, whether it removed the edit's new line (reverting it, editing it again or deleting it) or added the old line back.
+An earlier merge of the PR's that undid an edit counts as such a commit, though a merge's own changes are never an edit that clears a line.
+A dropped line that clears by extending itself with one of those edits made in it, or a longer line that extends that, uses up that edit too.
+A resolution that kept the PR's line and lost the base's edit still prints.
+So does a line that only a merge changed, which no commit of the PR's own touched, as all eight of [#1068](https://github.com/redscaresu/swarm-dev/pull/1068)'s were, and a line the PR's commits deleted outright.
+The same limits apply as for an extended line: a line of fewer than three words never clears, and each head line the PR added stands in for one dropped line.
+When
 `dropped-lines` prints lines, `merge` holds the PR for you, with the count and the first
 line: `held: <slug> (dropped base lines: <n>, first <file>: <text>); the builder restores them in a
 commit of its own, or the user reads the PR's answer and merges by hand`. When the check cannot run, it
@@ -453,7 +475,7 @@ Between v0.30.3 and v0.31.1, 7 of the 35 merges stalled here without it: #914 fo
 The review agent refused to start on a worktree behind the PR's head, and the lead pulled the worktree or told the builder by hand.
 
 **Waiting for the new head.** Once it has a new head, `merge` waits for that head's CI itself, with
-`swarm.sh wait-pr`'s own loop: every 20 seconds (`MERGE_POLL`), for up to 30 minutes
+`swarm.sh wait-pr`'s own loop: every 20 seconds (`MERGE_POLL`, longer while every check is queued), for up to 30 minutes
 (`MERGE_CI_SECONDS`), it reads the head's check runs and commit statuses, and the runs of each workflow
 that a pull request into the base runs with the PR's files. A spent rate limit is waited out to its
 reset, and a conflict with the base ends the wait, as in wait-pr. Its grace for no check runs, or for
@@ -1398,6 +1420,12 @@ A rate limit while the budget is not spent is GitHub's secondary, per-minute lim
 It is retried after the retry pause plus up to half again, so waits started together spread out, and the budget is not read again once the one reset wait is spent or the error says `secondary rate limit`.
 The no-check grace moves with the reset wait.
 It polls every 20 seconds (`SWARM_MERGE_POLL`), so run it in the background.
+While every pending check run and workflow run is `queued` (no runner has it yet), it polls less often.
+Each read that finds the same pending checks as the read before, all of them queued, waits twice as long as the last before the next, up to 120 seconds (`WAIT_PR_POLL_MAX`).
+A check that starts, finishes or appears, a pending commit status, or no check runs at all brings it back to 20 seconds.
+Once a check is read in progress, its red ends the wait within one 20-second poll.
+One that goes from queued to red between two reads is seen at the next read, up to 120 seconds later.
+A longer wait that would reach the deadline is cut to a second before it, so the wait still reads once more before it times out.
 Concurrent waits on one head, such as a builder's, its review agent's and the lead's, share each poll's reads.
 A wait keeps each check-runs, commit-status and workflow-runs read it makes in `.swarm/poll-cache/` for under one poll: one second less than the poll or the retry pause, whichever is shorter (19 seconds by default).
 Another wait on that head takes a read that recent instead of asking GitHub, and two waits that need it at once make one read between them.
