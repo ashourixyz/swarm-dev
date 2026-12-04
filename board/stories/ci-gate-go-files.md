@@ -1,8 +1,8 @@
 ---
 kind: code
-status: ready
+status: blocked
 epic: helpers-ci-gate-modes
-depends_on: []
+depends_on: [ci-gate-go-gh, ci-gate-go-reads, ci-gate-go-entry]
 touches: [internal/merge/files.go, internal/merge/files_test.go, tests/ci_gate_cases/files.cases, tests/ci_gate_cases/files-status.cases]
 estimate_lines: 260
 risk: high
