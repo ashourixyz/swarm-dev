@@ -36,10 +36,10 @@ var judgedNames = map[string][]string{
 	},
 }
 
-// wiringNames is what wiring may use beyond judgedNames: the process's arguments, its exit and the
-// standard streams.
+// wiringNames is what wiring may use beyond judgedNames: the process's arguments, its exit, the
+// standard streams, and the type of the signals cmd/swarm's signals.go catches.
 var wiringNames = map[string][]string{
-	"os":  {"Args", "Exit", "Stdin", "Stdout", "Stderr"},
+	"os":  {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal"},
 	"fmt": {"Print", "Printf", "Println", "Scan", "Scanf", "Scanln"},
 }
 
