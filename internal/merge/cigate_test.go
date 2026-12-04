@@ -15,24 +15,31 @@ type ran struct {
 	args       []string
 }
 
-// fakeMode is a mode that records its call in *calls, prints a line naming itself, and returns code
-// and err.
+// fakeMode is a mode that records its call in *calls, prints a line naming itself on stdout and a
+// warning on stderr, and returns code and err.
 func fakeMode(name string, calls *[]ran, code int, err error) Mode {
-	return func(_ Deps, repo string, args []string, out io.Writer) (int, error) {
+	return func(d Deps, repo string, args []string) (int, error) {
 		*calls = append(*calls, ran{name: name, repo: repo, args: slices.Clone(args)})
-		_, _ = io.WriteString(out, name+" ran\n")
+		_, _ = io.WriteString(d.Stdout, name+" ran\n")
+		_, _ = io.WriteString(d.Stderr, "warning: "+name+" warns\n")
 		return code, err
 	}
 }
 
-// runReg runs args through reg and returns the exit code and what the run printed.
-func runReg(reg map[string]Mode, args ...string) (int, string) {
-	var out bytes.Buffer
-	code := runMode(reg, Deps{}, args, &out)
-	return code, out.String()
+// printed is what one run left: its exit code, stdout and stderr.
+type printed struct {
+	code           int
+	stdout, stderr string
 }
 
-// If a mode's error stopped printing `error <text>` on its own line, or stopped exiting
+// runReg runs args through reg with a stdout and a stderr of their own, and returns what it printed.
+func runReg(reg map[string]Mode, args ...string) printed {
+	var stdout, stderr bytes.Buffer
+	code := runMode(reg, Deps{Stdout: &stdout, Stderr: &stderr}, args)
+	return printed{code: code, stdout: stdout.String(), stderr: stderr.String()}
+}
+
+// If a mode's error stopped printing `error <text>` on its own line of stdout, or stopped exiting
 // CI_ERROR, bash's callers would read a failed read as the mode's answer: this goes red. A mode
 // that returns no error keeps its own code and output.
 func TestModeErrorPrintsErrorAndExits3(t *testing.T) {
@@ -41,16 +48,27 @@ func TestModeErrorPrintsErrorAndExits3(t *testing.T) {
 		"base": fakeMode("base", &calls, 1, errors.New("gh api repos/o/r: HTTP 502")),
 		"head": fakeMode("head", &calls, 2, nil),
 	}
-	code, out := runReg(reg, "base", "o/r", "abc")
-	if want := "base ran\nerror gh api repos/o/r: HTTP 502\n"; code != 3 || out != want {
-		t.Errorf("a mode's error: exit %d, printed %q; want 3, %q", code, out, want)
+	got := runReg(reg, "base", "o/r", "abc")
+	if want := (printed{3, "base ran\nerror gh api repos/o/r: HTTP 502\n", "warning: base warns\n"}); got != want {
+		t.Errorf("a mode's error: %+v; want %+v", got, want)
 	}
-	code, out = runReg(reg, "head", "o/r", "abc")
-	if code != 2 || out != "head ran\n" {
-		t.Errorf("a mode with no error: exit %d, printed %q; want 2, %q", code, out, "head ran\n")
+	got = runReg(reg, "head", "o/r", "abc")
+	if want := (printed{2, "head ran\n", "warning: head warns\n"}); got != want {
+		t.Errorf("a mode with no error: %+v; want %+v", got, want)
 	}
 	if want := []ran{{"base", "o/r", []string{"abc"}}, {"head", "o/r", []string{"abc"}}}; !slices.EqualFunc(calls, want, sameRun) {
 		t.Errorf("the modes ran as %v; want %v", calls, want)
+	}
+}
+
+// If a mode's stderr line landed on stdout, or were lost, main's warnings would read as part of its
+// answer, or go unseen, as ci_gate.py prints them to sys.stderr: this goes red. So does a run that
+// hands a mode its stderr as stdout.
+func TestModeStderrStaysOnStderr(t *testing.T) {
+	var calls []ran
+	got := runReg(map[string]Mode{mainMode: fakeMode(mainMode, &calls, 0, nil)}, "main", "o/r")
+	if want := (printed{0, "main ran\n", "warning: main warns\n"}); got != want {
+		t.Errorf("a mode that warns: %+v; want %+v", got, want)
 	}
 }
 
@@ -58,10 +76,9 @@ func TestModeErrorPrintsErrorAndExits3(t *testing.T) {
 // ci_gate.py prints the exception's class name then. This goes red.
 func TestErrorWithNoTextPrintsItsType(t *testing.T) {
 	var calls []ran
-	reg := map[string]Mode{"base": fakeMode("base", &calls, 0, errors.New(""))}
-	code, out := runReg(reg, "base", "o/r")
-	if want := "base ran\nerror *errors.errorString\n"; code != 3 || out != want {
-		t.Errorf("an error with no text: exit %d, printed %q; want 3, %q", code, out, want)
+	got := runReg(map[string]Mode{"base": fakeMode("base", &calls, 0, errors.New(""))}, "base", "o/r")
+	if want := (printed{3, "base ran\nerror *errors.errorString\n", "warning: base warns\n"}); got != want {
+		t.Errorf("an error with no text: %+v; want %+v", got, want)
 	}
 }
 
@@ -70,29 +87,29 @@ func TestErrorWithNoTextPrintsItsType(t *testing.T) {
 func TestUnknownNameRunsMain(t *testing.T) {
 	var calls []ran
 	reg := map[string]Mode{mainMode: fakeMode(mainMode, &calls, 4, nil), "base": fakeMode("base", &calls, 0, nil)}
-	code, out := runReg(reg, "wait", "o/r", "abc", "main", "")
-	if code != 4 || out != "main ran\n" {
-		t.Errorf("an unknown name with main registered: exit %d, printed %q; want 4, %q", code, out, "main ran\n")
+	got := runReg(reg, "wait", "o/r", "abc", "main", "")
+	if want := (printed{4, "main ran\n", "warning: main warns\n"}); got != want {
+		t.Errorf("an unknown name with main registered: %+v; want %+v", got, want)
 	}
 	if want := []ran{{mainMode, "o/r", []string{"abc", "main", ""}}}; !slices.EqualFunc(calls, want, sameRun) {
 		t.Errorf("an unknown name ran %v; want %v", calls, want)
 	}
 }
 
-// If a name with neither its own mode nor main ran nothing and exited 0, or printed no error line,
-// a call to a mode not yet ported would read as a pass: this goes red. So does a run with fewer
-// than two arguments that runs a mode.
+// If a name with neither its own mode nor main ran nothing and exited 0, or printed no error line on
+// stdout, a call to a mode not yet ported would read as a pass: this goes red. So does a run with
+// fewer than two arguments that runs a mode.
 func TestNoModeExits3(t *testing.T) {
 	var calls []ran
-	code, out := runReg(map[string]Mode{"head": fakeMode("head", &calls, 0, nil)}, "base", "o/r", "abc")
-	if want := "error ci_gate has no mode 'base', and no main mode to run in its place\n"; code != 3 || out != want {
-		t.Errorf("no mode and no main: exit %d, printed %q; want 3, %q", code, out, want)
+	got := runReg(map[string]Mode{"head": fakeMode("head", &calls, 0, nil)}, "base", "o/r", "abc")
+	if want := (printed{3, "error ci_gate has no mode 'base', and no main mode to run in its place\n", ""}); got != want {
+		t.Errorf("no mode and no main: %+v; want %+v", got, want)
 	}
 	reg := map[string]Mode{mainMode: fakeMode(mainMode, &calls, 0, nil)}
 	for _, args := range [][]string{nil, {"head"}} {
-		code, out := runReg(reg, args...)
-		if want := "error ci_gate takes <mode> <owner/repo> [<arg>...]\n"; code != 3 || out != want {
-			t.Errorf("the arguments %q: exit %d, printed %q; want 3, %q", args, code, out, want)
+		got := runReg(reg, args...)
+		if want := (printed{3, "error ci_gate takes <mode> <owner/repo> [<arg>...]\n", ""}); got != want {
+			t.Errorf("the arguments %q: %+v; want %+v", args, got, want)
 		}
 	}
 	if len(calls) != 0 {
