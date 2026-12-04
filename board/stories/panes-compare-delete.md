@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [bg-running-binary, goal-entry-binary, login-site-binary, panes-records-go, panes-screen-go, prompt-lines-binary, prompt-took-binary, resend-site-binary, restart-took-binary, screen-sites-binary, session-mtime-binary, session-sites-binary, sessions-go, sign-blocked-binary, status-agents-binary, test-running-binary, tidy-panes-binary, watch-prs-binary, where-binary, helpers-shared-base, helpers-shared-report]
 needs: Nothing from helpers-shared. panes-records-go, panes-screen-go and sessions-go: the three comparison tests. The importer ports: no Python importer of panes.py left.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

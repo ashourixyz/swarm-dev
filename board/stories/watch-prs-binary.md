@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [panes-records-go, sessions-go, ci-gate-switch, helpers-shared-base, helpers-shared-report, codex-declines-binary]
 needs: codex-declines-binary (it edits the same docs/port/swarm-names.tsv SWARM_LIB row first); panes-records-go: internal/panes.AgentState and cmd/swarm/panes_env.go. sessions-go: internal/sessions.SessionState. ci-gate-switch: no package; the shared touches part bin/lib/merge.sh:watch_prs.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

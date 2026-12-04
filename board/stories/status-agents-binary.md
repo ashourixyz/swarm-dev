@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [panes-records-go, panes-screen-go, sessions-go, panes-runner-methods, usage-status-tests-outside, helpers-shared-base, helpers-shared-report]
 needs: panes-records-go: internal/panes.PaneRecords, HerdrLabels, PaneWhere, AgentState and cmd/swarm/panes_env.go. panes-screen-go: internal/screen.UsageLimit. sessions-go: internal/sessions.SessionState and LoginExpired. panes-runner-methods: AgentRunner.ReadPane. usage-status-tests-outside: tests/status_time_limit_test.sh driving swarm.sh status.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

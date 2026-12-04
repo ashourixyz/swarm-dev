@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [usage-go, store-session-reads, usage-status-tests-outside, go-report-logs, helpers-shared-base, helpers-shared-report]
 needs: go-report-logs (not started, no PR): report.Prices, through internal/usage. usage-go: internal/usage. store-session-reads: Store.WalkFiles. usage-status-tests-outside: tests/usage_estimate_test.sh driving wait --lead.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

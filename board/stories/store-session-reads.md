@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [ci-gate-go-cache-store, ci-gate-go-records, helpers-shared-base, helpers-shared-report]
 needs: Nothing open from helpers-shared: go-store-files has merged (f2b2a06f, https://github.com/redscaresu/swarm-dev/pull/1209). ci-gate-go-cache-store (https://github.com/redscaresu/swarm-dev/pull/1231) and ci-gate-go-records (https://github.com/redscaresu/swarm-dev/pull/1240): no package of theirs, only the clash on internal/iface/iface.go:Store.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

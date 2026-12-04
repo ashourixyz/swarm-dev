@@ -3,7 +3,6 @@ kind: code
 status: blocked
 epic: helpers-panes
 risk: high
-costs: none
 port: true
 depends_on: [helpers-shared-base, helpers-shared-report]
 needs: Nothing open from helpers-shared: Store.Glob and IsFile are on main, since go-store-files has merged (f2b2a06f, https://github.com/redscaresu/swarm-dev/pull/1209).; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

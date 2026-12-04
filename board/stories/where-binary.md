@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [panes-records-go, helpers-shared-base, helpers-shared-report]
 needs: panes-records-go: internal/panes.PaneRecords, HerdrLabels, PaneWhere, and cmd/swarm/panes_env.go's SWARM_TABS.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

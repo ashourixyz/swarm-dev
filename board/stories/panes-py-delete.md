@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [agent-state-go-check, bg-running-binary, go-resend-rows, goal-entry-binary, herdr-events-binary, login-site-binary, panes-records-go, panes-screen-go, prompt-lines-binary, prompt-took-binary, resend-site-binary, restart-took-binary, screen-sites-binary, session-mtime-binary, session-sites-binary, sessions-go, sign-blocked-binary, status-agents-binary, test-running-binary, tidy-panes-binary, watch-prs-binary, where-binary, helpers-shared-base, helpers-shared-report]
 needs: go-resend-rows (https://github.com/redscaresu/swarm-dev/pull/1226, open, helpers-shared-events): internal/resend statusOf, which the anchor test names. agent-state-go-check: internal/layers/agentstatus_test.go. herdr-events-binary: internal/herdrwait's agentStatus and paneEvent. session-mtime-binary: internal/stuckrows listedStatus, and session_mtime.py's import gone. panes-records-go: herdrState, tidyPanes and tidy_panes.py's import gone. The other ports: their panes.py imports gone.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [panes-runner-methods, herdr-events-tests-outside, helpers-shared-base, helpers-shared-report]
 needs: Nothing from helpers-shared. panes-runner-methods: AgentRunner.Events. herdr-events-tests-outside: tests/herdr_events_test.sh rewritten to drive swarm.sh wait.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

@@ -2,7 +2,6 @@
 kind: code
 status: blocked
 epic: helpers-panes
-costs: none
 port: true
 depends_on: [sessions-go, lib-tests-frame, helpers-shared-base, helpers-shared-report]
 needs: sessions-go: internal/sessions.LoginExpired and SessionID. lib-tests-frame: binary_run's frame in the tests that source bin/lib and reach login_expired, through wait_agent.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

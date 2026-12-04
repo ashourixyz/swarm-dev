@@ -3,7 +3,6 @@ kind: code
 status: blocked
 epic: helpers-panes
 risk: high
-costs: none
 port: true
 depends_on: [sign-go, signer-run, sign-tests-outside, lib-tests-frame, helpers-shared-base, helpers-shared-report]
 needs: Nothing from helpers-shared: Store.Stat (internal/iface/iface.go:53), register (2f44d126, https://github.com/redscaresu/swarm-dev/pull/1212) and the git adapter are on main. sign-go: internal/signing. signer-run: Repo.RunSigner and Repo.LookPath. sign-tests-outside: the rewritten sign checks and stall_scene. lib-tests-frame: binary_run's frame in the tests that source bin/lib and reach sign_held, through agent_stalled.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land

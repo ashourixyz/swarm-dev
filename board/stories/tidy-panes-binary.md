@@ -3,7 +3,6 @@ kind: code
 status: blocked
 epic: helpers-panes
 risk: high
-costs: none
 port: true
 depends_on: [panes-records-go, helpers-shared-base, helpers-shared-report]
 needs: panes-records-go (internal/panes: the records and agent state); helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
