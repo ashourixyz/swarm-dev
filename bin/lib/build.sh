@@ -160,22 +160,21 @@ base_merge_rule() {
   printf '%s' "Merge origin/$1 into your branch only when the PR is CONFLICTING or a swarm.sh line tells you to (a Stacked line, a merge refusal, a nudge); never because the base moved: \`swarm.sh merge\` brings the base in at merge time, and each merge-in reruns CI."
 }
 
-# codex_review_cmd <base> [slug] [pr-url] — how a brief runs codex: through codex-review, which stops it after
+# codex_review_cmd <base> [slug] — how a brief runs codex: through codex-review, which stops it after
 # codex_minutes. SWARM_PROJECT, as in finding_rule, so a sibling repo's worktree reads this config;
-# SWARM_STORY, given a slug, so codex reviews against that story; SWARM_PR, given the story's PR, so
-# codex also sees the findings declined on it before (codex_story_prompt).
+# SWARM_STORY, given a slug, so codex reviews against that story. A builder's brief runs it, once per
+# story; a review agent's brief runs no codex (review_brief).
 codex_review_cmd() {
   [[ -z "${2:-}" ]] || printf 'SWARM_STORY=%q ' "$2"
-  [[ -z "${3:-}" ]] || printf 'SWARM_PR=%q ' "$3"
   printf 'SWARM_PROJECT=%q %q codex-review %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "$1"
 }
-# codex_rule — how to run codex-review, and what a usage or rate limit, an unreachable codex or a timeout means, for a builder, a
-# conductor and the lead alike. In the background, because a foreground Bash call ends sooner (Claude
+# codex_rule — how to run codex-review, and what a usage or rate limit, an unreachable codex or a timeout means, for a
+# builder (story_brief): a skip goes in the PR body, which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
 codex_rule() {
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
-  printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, whoever reviews the PR reads the diff itself, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
+  printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
   printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped.'
 }
 # finding_rule — every fixed finding feeds the outer loop (outcomes' recurring block); declined ones
@@ -200,8 +199,8 @@ it is real but not worth the change, wrong when it is mistaken, and deferred whe
 it back (from review round ${CAP_ROUND}) or demote_kinds did (a kind it lists, before that round).
 <who> is the reviewer that first raised it, whoever passed it on: codex for a finding from
 \`swarm.sh codex-review\` (fallback when it printed "reviewed by fallback"), ci for the PR review bot's or a
-\`swarm.sh findings\` note's, conductor for one from your own reading of the diff (a review agent's
-own reading keeps the conductor's old value), and lead only for one from the lead's own reading.
+\`swarm.sh findings\` note's, conductor for a line the dropped-lines check printed (the review
+agent's check keeps the conductor's old value), and lead only for one from the lead's own reading.
 When a fix finds a defect in work that already merged, log it as \`--reviewer escaped\` against the
 PR that merged it, not the PR that fixes it.
 A finding declined as deferred that a later round or a fix finds real, and fixes, is logged as
@@ -222,8 +221,8 @@ dropped_lines_cmd() {
   path="${path#*/}"
   printf 'SWARM_PROJECT=%q %q dropped-lines %s %s %s %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "${path%/pull/*}" "${1##*/}" "$2" "$3"
 }
-# dropped_lines_rule <PR URL> <head> <base> <findings file> — the review agent's check, before it reads
-# the diff, that the PR's own merges dropped no base line, each round on that round's head (round 1's is
+# dropped_lines_rule <PR URL> <head> <base> <findings file> — the review agent's check, after the green
+# step, that the PR's own merges dropped no base line, each round on that round's head (round 1's is
 # <head>; review_next prints the command on its own), run in the background: its gh read, fetch and git
 # calls can outlast a foreground Bash call. dropped_lines.py counts the head's copies of each line a merge
 # dropped, so a line a later commit put back no longer prints. Each line of an exit 1 is a finding to fix
@@ -235,7 +234,7 @@ dropped_lines_rule() {
   local sw
   sw="$(printf 'SWARM_PROJECT=%q %q' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh")"
   cat <<EOF
-Before you read the diff, check that the PR's own merges dropped no line of the base: run
+Once the head is green, check that the PR's own merges dropped no line of the base: run
 \`$(dropped_lines_cmd "$1" "$2" "$3")\` on this first round, and after each
 \`review-agent --next\` the command it prints, on the head it names. Run it in the background (Bash
 run_in_background) and wait for it to exit: its reads of GitHub and git can outlast a foreground Bash
@@ -769,7 +768,7 @@ review_agent() {
     || die "review-agent: ${out} is a pass of ${head}, the PR's head, and ${slug} is no longer ready, so its hand-off (review, then merge or the user's merge) has the PR; nothing was started: a conductor starts nothing for this head, and the lead moves ${out} aside first to review it again"
   # Before the state checks below, which would read another story's review agent as this one.
   name_clash review-agent "review-${slug}"
-  # An open review-<slug> with no findings file is still reviewing (idle while its codex runs), and
+  # An open review-<slug> with no findings file is still reviewing (idle while a background wait runs), and
   # free_agent_name would retire it as finished.
   [[ -f "${out}" || -z "$(agent_field "$(agent_name "review-${slug}")" pane_id)" ]] \
     || die "review-agent: review-${slug} is still reviewing (no ${out} yet); nothing was started: it still has the PR, so a conductor starts nothing; the lead may wait for it with swarm.sh wait review-${slug}, close it, then start the review again"
@@ -963,7 +962,7 @@ review_at_head() {
       || die "${REVIEW_CMD}: $1's worktree is at ${at}, not the PR's head ${REVIEW_HEAD}, which is GitHub's merge of the base into the PR (events.tsv's base-merged ${REVIEW_HEAD}); ${REVIEW_UNDONE}: the swarm.sh merge that made it waits on it and merges it, so start no review for it"
     die "${REVIEW_CMD}: $1's worktree is at ${at}, not the PR's head ${REVIEW_HEAD}; ${REVIEW_UNDONE}: wait for its builder, then ${REVIEW_AGAIN}"
   fi
-  # Uncommitted work would be reviewed with the head (codex's story prompt includes it).
+  # Uncommitted work means the builder is still at it: the head it will push is not this one.
   [[ -z "$(git -C "${REVIEW_WT}" status --porcelain)" ]] \
     || die "${REVIEW_CMD}: $1's worktree has uncommitted changes, so it is not the PR's head ${REVIEW_HEAD}; ${REVIEW_UNDONE}: wait for its builder to commit and push, then ${REVIEW_AGAIN}"
 }
@@ -1063,7 +1062,7 @@ review_next() {
     || lead="Review round ${round} of story ${slug} again: ${pr}'s head moved from ${REVIEW_FROM} to ${REVIEW_HEAD} with no findings sent since this round started, so the round stays ${round};"
   echo "${lead} review ${pr} at its new head ${REVIEW_HEAD}, as your brief says, but with ${REVIEW_HEAD} in place of every head the brief names: when the review is done, check that \`git rev-parse HEAD\` still prints ${REVIEW_HEAD}; write this round's findings to fix to ${out%.md}.round.md, and ${out} only on a pass or a stop, each afresh with \`head: ${REVIEW_HEAD}\` as its first line. If the worktree moved, write neither: follow the new head as your brief says, with the green step on it, then review-agent --next again."
   review_round_line "${round}"
-  echo "Before you read this round's diff, run \`$(dropped_lines_cmd "${pr}" "${REVIEW_HEAD}" "${base}")\` in the background and act on its exit as your brief's dropped-lines check says."
+  echo "This round's dropped-lines check: run \`$(dropped_lines_cmd "${pr}" "${REVIEW_HEAD}" "${base}")\` in the background and act on its exit as your brief's dropped-lines check says."
 }
 
 RECHECK_CI_SECONDS=60   # how long --recheck's read of the new head's CI may take (SWARM_RECHECK_CI_SECONDS)
@@ -1216,17 +1215,18 @@ recheck_hunks() {
 CAP_ROUND=2   # the review round from which the round cap holds findings back (review_round_line)
 
 # review_round_line <round> — what review round <round> runs, for review_brief and review_next:
-# codex alone, on every round. Then whether the
+# its gates (the green step, the dropped-lines check and the PR body's codex loop), and no codex of the
+# review agent's own on any round, since the builder ran it (review_brief). Then whether the
 # round may run tests (review_verify): with full, round 1 may run the project's tests for the changed files
 # and check the builder's mutation proofs, leaving the worktree clean; any other round, and every round
-# with ci, reads the diff and trusts CI, its line naming which of the two it is. From round CAP_ROUND on,
+# with ci, trusts CI, its line naming which of the two it is. From round CAP_ROUND on,
 # the round cap: only a regression the PR introduces or a line now false about the code goes to the
 # builder, and the rest is declined as deferred, with no --because (the call is the review agent's).
 # Before CAP_ROUND, demote_kinds (when set) does the same for the kinds it lists; from CAP_ROUND on the
 # cap line covers them, so it prints no line of its own there.
 review_round_line() {
-  echo "This is review round $1 of the story: run codex alone."
-  local trust="read the diff and trust CI for the tests; run no local test suite and no mutation run."
+  echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."
+  local trust="trust CI for the tests; run no local test suite and no mutation run."
   if [[ "${CFG_review_verify:-ci}" != full ]]; then
     echo "Tests (review_verify = ci): ${trust}"
   elif [[ "$1" == 1 ]]; then
@@ -1273,7 +1273,7 @@ stop_back() { [[ -z "${1:-}" || -e "$1" || ! -f "$1.prev" ]] || mv "$1.prev" "$1
 # Returns, so review_agent records the head, only when the start was unclear and the agent runs: <err>
 # says the brief may have gone out (deliver_prompt's sent or unread tries) and read_state calls it busy
 # or waiting (herdr's working or blocked for codex), or idle with its session log showing the brief
-# (a review agent sits idle while its codex runs) and no expired login after it. The file stays
+# (a review agent sits idle while a background wait runs) and no expired login after it. The file stays
 # aside. Dies otherwise. When the
 # brief may have reached an agent that is not running, or herdr cannot list its agents, the file stays
 # aside and the message says what to do. In any other case (herdr surely sent nothing, no pane, a
@@ -1415,8 +1415,9 @@ user_decisions() {
     }' "$@"
 }
 
-# review_checklist [story file] — the checks the lead learned by hand, one line each, for the review
-# agent's and the fallback reviewer's briefs; the generic ones live in rules.md (project_rules). With
+# review_checklist [story file] — the checks the lead learned by hand, one line each, for the fallback
+# reviewer's brief alone (a review agent reads no diff, so review_brief carries none); the generic ones
+# live in rules.md (project_rules). With
 # a story file, also the check on the user's decisions and each decision its story and its epic mark
 # (user_decisions).
 review_checklist() {
@@ -1520,8 +1521,8 @@ head, as for merge's above. Any other \`base merged, <cause>:\` refusal is one o
 When merge refuses with \`held:\`, the user merges the PR: the review is the handoff. Send the
 conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
 Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
-reply with ${3}, what the last command printed, and \`codex skipped: <why>\` when codex was, then
-stop. On any other refusal or failure (a merge \`dequeued\` or \`unconfirmed\`, CI on the base red
+reply with ${3}, what the last command printed, and the PR body's \`codex skipped: <why>\` line when
+it has one, then stop. On any other refusal or failure (a merge \`dequeued\` or \`unconfirmed\`, CI on the base red
 or timed out after the merge, a story held until its parents merge, a story with a PR you did not
 review), first send the conductor the stop note, leaving ${3} as it is: after \`rm -f ${stop}\`, write
 ${stop} with the Write tool holding one line, \`review-$1 stopped on <the PR's head>: <the line that
@@ -1535,8 +1536,12 @@ EOF
 # and code-scanning alerts, each real one, red check or conflict sent to the builder as a
 # nudge, GitHub's runner-migration notice none of them, and wait-pr again on the head it pushes; bounded at two nudges and two red heads, past which,
 # or when the builder stops pushing, it writes a findings file with the red check as its one finding,
-# sent to the builder as any finding), the dropped-lines check on the round's head (dropped_lines_rule), codex-review with the slug and the PR (which shows codex the findings declined on it before), and no
-# other reviewer, whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
+# sent to the builder as any finding), the dropped-lines check on the round's head (dropped_lines_rule), and
+# the PR body check: the body records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed
+# by fallback`), or a nudge, no round, asks the builder to add it, and the agent stops when it is still missing.
+# It runs no codex and reads no diff, not even for a body that says `codex skipped:`: the builder ran codex
+# before it committed (story_brief), and a skip is passed on, in the review file and the reply, to whoever
+# merges. The lead's checklist (review_checklist) is the fallback reviewer's alone. Then whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
 # (from round CAP_ROUND, the round cap, and before it for demote_kinds' kinds: only a regression or a line
 # now false is to fix, the rest deferred), logs each
 # with log-finding --round (finding_rule), and writes the absolute <findings file> (the agent's cwd is
@@ -1561,13 +1566,14 @@ EOF
 # the start head before any findings, a worktree whose HEAD moved by the review's end, or review --head's
 # refusal) is followed instead (follow_moved): the green step on it, then review-agent --next, in the
 # same session; --next refused twice on one head for the worktree ends it with a head moved: stop. A
-# worktree with uncommitted changes at the start head is no moved head, but its review may have read
-# them (codex-review reads the worktree, committed or not), so the agent drops it, all but what the
-# dropped-lines check found (it reads the PR's merges, never the worktree), waits for the builder and
+# worktree with uncommitted changes at the start head is no moved head, and the builder is still at
+# work in it. What the gates found stands (they read GitHub and the PR's merges, never the worktree),
+# but round 1's tests under review_verify = full, which the agent runs in the worktree, may have read
+# those changes, so the agent drops what they found, waits for the builder and
 # checks again: it reviews that head again, as the same round, when the worktree is clean at it,
 # follows when HEAD moved, and stops with head moved: otherwise. Only merge's moved-head refusal, a
 # step-up and those stops still write head moved:.
-# Its swarm.sh calls name the project (SWARM_PROJECT), as codex_review_cmd's.
+# Its swarm.sh calls name the project (SWARM_PROJECT), as finding_rule's.
 review_brief() {
   local story="${BOARD}/stories/$1.md" rules cr sw nudge="${4%.md}.nudge.md" round="${4%.md}.round.md" stop="${4%.md}.stop.md" repo ladder="" stepped="" stepnote="" agent cond
   local fix="One that is real and inside the story is to fix: the builder fixes it, never you."
@@ -1622,7 +1628,7 @@ The story touches: $(fm "${story}" touches)
 Its **Done when:**
 $(story_items "${story}" 'Done when')
 
-Judge the PR against these touches and items. ${SCOPE_RULE}
+Judge each finding against these touches and items. ${SCOPE_RULE}
 $(review_stack_note "$1" "$3")
 To wait for the builder, run \`${sw} wait --stall $1\` in the background and wait for it to exit,
 never a loop of your own. It prints \`idle\`, or \`done\` for a builder with no Claude session, once
@@ -1684,7 +1690,7 @@ A head that moves under a round you are in is followed in this session instead, 
 brief says to follow it. To follow a moved head, write no review file for the head you were on, run the
 green step below on the new head, then \`review-agent --next\`, which prints this round again on
 the new head (or the next round, when findings went out since), and do that round: its dropped-lines
-check and codex again, then triage. When --next refuses because the worktree is not at the PR's
+check and PR body check again, then triage. When --next refuses because the worktree is not at the PR's
 head or has uncommitted changes, the builder is still at work: wait for its fix with
 \`${sw} wait --stall --past <the head the green step ran on> $1\`, as above, then follow again from
 the green step. A second such refusal on the same head ends the follow: write ${4} with
@@ -1735,34 +1741,36 @@ first, as below.
 
 $(dropped_lines_rule "$2" "$5" "$3" "$4")
 
-Run \`$(codex_review_cmd "$3" "$1" "$2")\` in the background (Bash run_in_background) and wait for it to
-finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback
-reviews in its place), longer than a foreground Bash call may last.
-Wait for it to exit, and act on what it prints last: a usage or rate limit it prints early may be
-followed by a fallback's review. If it ends on codex's usage or rate limit or on "codex skipped: ...",
-do not run it again: you report \`codex skipped: usage limit\`, \`codex skipped: rate limit\` or
-\`codex skipped: timed out\`, or \`codex skipped: unreachable\` when codex could not reach its provider, and
-you read the diff yourself in codex's place, so the round is never a pass
-on no review at all. When it prints
-\`reviewed by fallback <model>: codex usage limit\` (or \`codex rate limit\`, \`codex unreachable\` or
-\`codex timeout\`), a fallback agent reviewed in codex's place: report
-its findings as codex's, under that line, and log each with \`--reviewer fallback\`, as below. ${cr}
-
-$(review_checklist "${story}")
+Then check the PR body, the round's last gate. The builder ran codex on the diff before it committed,
+fixed or declined its findings until a run came back clean, and recorded that loop in the PR body, so
+you run no codex of your own and never read the diff. Read the body with
+\`gh pr view $2 --json body --jq .body\`. When that read fails, run it once more: a second failure
+is no missing loop, so stop with \`stopped: could not read the PR body: <gh's last line>\`, as above.
+It records the loop when it names a codex run that came back clean, a \`codex skipped: <why>\` line or
+a \`reviewed by fallback <model>: <why>\` line.
+When it has none of them, nudge the builder, which is no round: write ${nudge} as the green step says,
+asking it to add its codex loop to the PR body with \`gh pr edit $2 --body-file <file>\` and to
+change no code, run \`${sw} tell $1 nudge ${nudge}\`, and wait for it with
+\`${sw} wait --stall --past <HEAD before the tell> $1\`, as above. On \`pushed <sha>\`, the head
+moved: $(follow_moved "$1" "$2" "${sw}"). Otherwise read the body again: with the loop there now, go
+on. Send this nudge once in this session: when the body still records no loop after it, on that head
+or one pushed since, stop with \`stopped: the PR body records no codex loop\`, as above.
+A \`codex skipped: <why>\` line passes this gate too, though no codex reviewed the diff: you still do
+not read it, and pass the line on instead, as your review's second line and in your reply, so whoever
+merges sees it.
+${cr}
 
 When the review is done, check that \`git rev-parse HEAD\` still prints $5 and \`git status --porcelain\`
 prints nothing. If HEAD moved, the worktree moved under you, so this review is of a head the PR no
 longer has: drop its findings, wait for the builder as above, and
 $(follow_moved "$1" "$2" "${sw}").
 If HEAD is still $5 but the worktree has uncommitted changes, the PR's head has not moved: the builder
-is at work in it. This review may have read those changes, since codex-review reads the worktree,
-committed or not, so it is no review of $5: drop its verdict and every finding but the dropped-lines
-check's. That check reads the PR's merges, never the worktree, so what it printed for $5 still holds.
-Wait for the builder as above, then check again. If HEAD moved by then, follow it as just said. If the
-worktree is clean at $5, review $5 again in this session, as the same round: run codex-review once
-more, as above, and what this round's line has you run with it, then make this check again. Otherwise
-write ${4} with the Write tool holding two lines, \`head: $5\` and \`head moved: <what changed>\`,
-then stop.
+is at work in it. The gates read GitHub and the PR's merges, never the worktree, so what they found
+for $5 still holds. The tests this round's line may let you run read the worktree, so drop what they
+found. Wait for the builder as above, then check again. If HEAD moved by then, follow it as just said.
+If the worktree is clean at $5, review $5 again in this session, as the same round: read the PR body
+again and run what this round's line has you run, then make this check again. Otherwise write ${4} with the Write tool holding two lines,
+\`head: $5\` and \`head moved: <what changed>\`, then stop.
 
 Otherwise, fix or decline each finding. ${fix} Decline the rest, each with its reason: nit for a nit, an edge case or a
 low-value point, wrong for a mistaken one, out-of-scope for a point only a change to a file outside
@@ -1773,9 +1781,10 @@ below; log each one to fix only once the builder has pushed, as below. A finding
 this first review, then the round \`review-agent --next\` prints.
 
 Then write the review with the Write tool, in one go.
-Its first line is \`head: $5\`; when codex was skipped, its second is \`codex skipped: <why>\`.
-Under a \`## Findings\` heading,
-one line per finding to fix: its reviewer (codex or fallback), file:line, and the finding; with
+Its first line is \`head: $5\`; when the PR body says codex was skipped, its second is that
+\`codex skipped: <why>\` line. Under a \`## Findings\` heading,
+one line per finding to fix: its reviewer (ci, or conductor for a dropped line), file:line, and the
+finding; with
 none, say so. Under a \`## Handled by the review agent\` heading, the same for each finding you
 declined, with its reason, and for each point a reviewer raised that only a change to a file
 outside the touches can fix, marked out of scope; with none, say so. Use no \`## Declined\` or
@@ -1814,10 +1823,11 @@ reason, and do the pass step above on that head, its review listing them under
 above on it, with wait-pr --head as there: its first line names the head it waits on, so once it
 has run on that head the PR has it (a push that did not land ends it with \`the PR's head is <X>,
 not <sha>\`, as there). Log nothing before then: a fix in this worktree is not on the PR until the
-push lands. With the PR at that head, read the new diff (\`git diff <the head you reviewed>
-HEAD\`) and log each finding you sent: as fixed when the diff fixes it, and as declined, with the
-reason that fits and \`--because "<the builder's reason, one line>"\`, when the builder declined it
-with a reason you accept; rebut those in the PR as
+push lands. With the PR at that head, log each finding you sent from the gates on it, never from its
+diff: a red check or a conflict as fixed once the green step finds that head green, and a dropped line
+as fixed once a later round's dropped-lines check no longer prints it, as that check says. Log one as
+declined, with the reason that fits and \`--because "<the builder's reason, one line>"\`, when the
+builder declined it with a reason you accept; rebut those in the PR as
 above, in one comment with each finding and the builder's reason. One it did neither to, or
 declined with a reason you do not accept, is not logged; the next round raises it again if it still
 holds. Once that head is green and triaged with nothing to nudge, after a wording nudge run
@@ -1827,7 +1837,7 @@ names: do the pass step above from \`Then hand the PR on\`, with that head in pl
 says CI has not finished or to run it again, do that. When it refuses naming \`review-agent --next\`
 (the diff changes more than those lines, say), a full round is due, and the refusal counts the
 round the nudge did not. Then, or after a findings tell, run
-\`${sw} review-agent --next $1 $2\` and do the round it prints (codex alone from round 2):
+\`${sw} review-agent --next $1 $2\` and do the round it prints (its gates again, and no codex):
 review, check the head, triage, and send its findings as above, until a round passes or you stop.
 
 $(finding_rule)
