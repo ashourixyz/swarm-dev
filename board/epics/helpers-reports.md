@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [foundation-exit, helpers-shared]
+depends_on: [foundation-exit, helpers-shared-base, helpers-shared-sections]
 ---
 
 # The helpers behind outcomes, dataset, retro and handover run as Go: outcomes_join, outcomes_rows, dataset, retro_report, the five retro_<name>.py files, handover.py and recurring.py
