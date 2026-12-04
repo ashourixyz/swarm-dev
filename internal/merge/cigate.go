@@ -1,7 +1,6 @@
 package merge
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -27,21 +26,14 @@ type Deps struct {
 	Getenv func(key string) string // the environment, as os.Getenv reads it
 	Now    func() time.Time
 	Sleep  func(time.Duration)
-	// StopContext and IgnoreStops are functions because this package imports no os/signal: the
-	// wiring's signals.go is the one file that may. StopContext returns a context that the first
-	// TERM, HUP or INT cancels, with the signal's name (SIGTERM, SIGHUP or SIGINT) as its cause's
-	// text, as ci_gate.py's Stopped carries it, and a release. From that signal on the three are
-	// ignored, so the stop it starts runs to the end. queued waits under it.
-	StopContext func(parent context.Context) (context.Context, context.CancelFunc)
-	// IgnoreStops runs f with TERM, HUP and INT ignored, and they stay ignored until the process
-	// exits, as stop_pr never undoes its SIG_IGN. stop runs inside it.
-	IgnoreStops func(f func())
+	Stdout io.Writer // what ci_gate.py prints, its answer and its error line among them
+	Stderr io.Writer // what it prints to sys.stderr: main's warnings
 }
 
 // Mode is one ci_gate subcommand. It runs on repo, the <owner/repo> argument, with the arguments
-// after it, and writes what it prints to out. It returns its exit code, or an error, which ends the
+// after it, and prints to d.Stdout and d.Stderr. It returns its exit code, or an error, which ends the
 // run as ci_gate.py's except arm ends it.
-type Mode func(d Deps, repo string, args []string, out io.Writer) (int, error)
+type Mode func(d Deps, repo string, args []string) (int, error)
 
 // modes is the registry, by mode name. Each mode's file adds its mode from an init with
 // registerMode, so a port adds a file and edits no shared line.
@@ -57,35 +49,36 @@ func registerMode(name string, m Mode) {
 }
 
 // CIGate runs ci_gate.py's command line, <mode> <owner/repo> [<arg>...], through the registry, and
-// returns its exit code. What the run prints goes to out, as ci_gate.py prints everything on stdout.
-func CIGate(d Deps, args []string, out io.Writer) int {
-	return runMode(modes, d, args, out)
+// returns its exit code.
+func CIGate(d Deps, args []string) int {
+	return runMode(modes, d, args)
 }
 
 // runMode runs args[0]'s mode of reg, or reg's main mode when args[0] has none. With fewer than two
-// arguments, with neither mode, or when the mode returns an error, it prints `error <text>` and
-// returns ciError. ci_gate.py prints its IndexError's text for the missing arguments; no bash caller
-// leaves them out, so the text here is the Go's own.
-func runMode(reg map[string]Mode, d Deps, args []string, out io.Writer) int {
+// arguments, with neither mode, or when the mode returns an error, it prints `error <text>` on
+// d.Stdout and returns ciError. ci_gate.py prints its IndexError's text for the missing arguments;
+// no bash caller leaves them out, so the text here is the Go's own.
+func runMode(reg map[string]Mode, d Deps, args []string) int {
 	if len(args) < 2 {
-		return fail(out, errors.New("ci_gate takes <mode> <owner/repo> [<arg>...]"))
+		return fail(d.Stdout, errors.New("ci_gate takes <mode> <owner/repo> [<arg>...]"))
 	}
 	m, ok := reg[args[0]]
 	if !ok {
 		m, ok = reg[mainMode]
 	}
 	if !ok {
-		return fail(out, fmt.Errorf("ci_gate has no mode '%s', and no %s mode to run in its place", args[0], mainMode))
+		return fail(d.Stdout, fmt.Errorf("ci_gate has no mode '%s', and no %s mode to run in its place", args[0], mainMode))
 	}
-	code, err := m(d, args[1], args[2:], out)
+	code, err := m(d, args[1], args[2:])
 	if err != nil {
-		return fail(out, err)
+		return fail(d.Stdout, err)
 	}
 	return code
 }
 
-// fail prints err as ci_gate.py's except arm does, `error <text>` on one line, and returns ciError.
-// An error with no text prints its type, as the arm prints the exception's class name.
+// fail prints err to out, the run's stdout, as ci_gate.py's except arm does: `error <text>` on one
+// line. It returns ciError. An error with no text prints its type, as the arm prints the exception's
+// class name.
 func fail(out io.Writer, err error) int {
 	msg := err.Error()
 	if msg == "" {
