@@ -19,7 +19,7 @@ own terminal pane, so you can watch any of them at work.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/swarm-flow-dark.png">
-  <img alt="How the swarm turns a design into merged PRs. You write a design with /swarm-dev:hld; /swarm-dev:swarm plans it into epics and stories; you agree each epic and approve the stories; the board holds them; a conductor starts builders, each PR gets a review agent with codex, and green, reviewed PRs merge. The lead watches with swarm.sh wait --lead." src="docs/assets/swarm-flow-light.png">
+  <img alt="How the swarm turns a design into merged PRs. You write a design with /swarm-dev:hld; /swarm-dev:swarm plans it into epics and stories; you agree each epic and approve the stories; the board holds them; a conductor starts builders, each builder has codex review its change, each PR gets a review agent, and green, reviewed PRs merge. The lead watches with swarm.sh wait --lead." src="docs/assets/swarm-flow-light.png">
 </picture>
 
 [See the same flow animated](docs/assets/swarm-flow.gif).
@@ -32,9 +32,11 @@ own terminal pane, so you can watch any of them at work.
    epic and approve its stories. Nothing is built until you do.
 3. **Agents build it.** A conductor starts one builder per story, each in its own git worktree.
    Stories that do not touch the same code are built at the same time.
-4. **Agents review it.** Every PR gets a review agent, plus codex, a second reviewer from a
-   different model family. The builder fixes what they find. From the second round, only
-   regressions and false statements go back, so a review does not loop for ever.
+4. **Agents review it.** Each builder has codex, a second reviewer from a different model
+   family, review its change before it commits. Every PR then gets a review agent. It waits for
+   green CI, checks that no line of the base was lost in a merge, and checks that the PR body records
+   the codex review. The builder fixes what they find. From the second round, only regressions and
+   false statements go back, so a review does not loop for ever.
 5. **It merges.** By default you merge each green, reviewed PR. You can let the agents merge too.
    A PR that touches CI, hooks or the build always waits for you.
 

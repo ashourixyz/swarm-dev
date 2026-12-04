@@ -57,6 +57,10 @@ hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_
 # nopy_test.sh runs the fx_trusted_* fixtures with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# ci_gate's Go and its entry: ci_gate_cases_test.sh runs each mode's case file on the Python and, for a
+# file marked go, on the binary, so a change to the Go, the entry or a case file runs it. The Go row's
+# tests are its floor, since a path takes this row and not that one.
+internal/merge/** cmd/swarm/cigate*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
