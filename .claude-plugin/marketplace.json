@@ -9,7 +9,7 @@
       "name": "swarm-dev",
       "source": {
         "source": "url",
-        "url": "https://github.com/redscaresu/swarm-dev.git",
+        "url": "https://github.com/ashourixyz/swarm-dev.git",
         "ref": "stable"
       },
       "description": "HLD → epics → stories → parallel builds in visible herdr panes"
