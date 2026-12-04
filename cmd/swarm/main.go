@@ -1,8 +1,9 @@
 // Command swarm is the Go port of bin/swarm.sh. It runs one entry of its table by dispatch name,
 // inside the frame bin/swarm.sh hands it (frame.go), and hands a form still in bash back to swarm.sh
-// (bridge.go). No command is ported yet. The table holds two helper entries, which bash runs in place
-// of Python: _require-trusted (trusted.go) and _declines (declines.go). wrapper-fixture and
-// _wrapper-fixture are for the wrapper's tests.
+// (bridge.go). Each entry registers into the table from its own file (register, in frame.go), such
+// as the helper entry _require-trusted (trusted.go), which bash runs in place of a Python helper.
+// _declines (declines.go) is another, which bash runs in place of inline Python.
+// wrapper-fixture and _wrapper-fixture, in frame.go, are for the wrapper's tests.
 package main
 
 import (

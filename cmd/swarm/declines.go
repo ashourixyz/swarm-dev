@@ -16,7 +16,7 @@ const declinesFailed = 1
 
 func init() {
 	// bash's codex_story_prompt runs it in place of the inline Python it replaced.
-	entries["_declines"] = entry{needsFrame: true, run: declines}
+	register("_declines", entry{needsFrame: true, run: declines})
 }
 
 // declines is the _declines entry, which bash's codex_story_prompt (bin/swarm.sh) runs as
