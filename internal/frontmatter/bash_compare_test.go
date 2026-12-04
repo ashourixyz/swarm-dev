@@ -6,7 +6,6 @@ package frontmatter
 // It reaches inside the bash, so docs/port/tests.tsv lists it, and bash-retired deletes it.
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -486,26 +485,18 @@ func runHarness(t *testing.T, bash, prelude, boardSh, spec, tmp string) {
 // readStatuses reads a pass's rc file: "<i> <call> <status>" per read.
 func readStatuses(t *testing.T, dir string) map[string]int {
 	t.Helper()
-	f, err := os.Open(filepath.Join(dir, "rc"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
+	data := readOut(t, dir, "rc")
 	rcs := map[string]int{}
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		fields := strings.Fields(sc.Text())
+	for _, l := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
+		fields := strings.Fields(l)
 		if len(fields) != 3 {
-			t.Fatalf("%s/rc: bad line %q", dir, sc.Text())
+			t.Fatalf("%s/rc: bad line %q", dir, l)
 		}
 		rc, err := strconv.Atoi(fields[2])
 		if err != nil {
 			t.Fatal(err)
 		}
 		rcs[fields[0]+"."+fields[1]] = rc
-	}
-	if err := sc.Err(); err != nil {
-		t.Fatal(err)
 	}
 	return rcs
 }
