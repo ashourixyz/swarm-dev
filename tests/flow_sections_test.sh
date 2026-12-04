@@ -22,11 +22,12 @@ cp -R "${REPO}/bin" "${REPO}/docs" "${dir}/plugin/"
 git -C "${dir}/repo" init -q
 printf 'print(f"zz_test saw since {since}, until {until}, epic {epic!r}, {len(rows)} rows")\n' > "${dir}/plugin/bin/lib/flow_zz_test.py"
 
-out="$(cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT bash "${dir}/plugin/bin/swarm.sh" flow --since 2026-10-01 --epic e1)"
+out="$(cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT bash "${dir}/plugin/bin/swarm.sh" flow --since 2026-10-01 --epic e1)" && code=0 || code=$?
 fails=0
 check() { # <name> <output> <exact expected output>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2") || true; fails=$((fails + 1)); fi
 }
+check "with no marker and every section passing, flow exits 0" "${code}" 0
 check "the dropped-in section prints its line, with the window, under its name, last" "$(tail -2 <<< "${out}")" \
   "$(printf '%s\n' "## zz_test" "zz_test saw since 2026-10-01, until 9999-12-30, epic 'e1', 0 rows")"
 check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
@@ -63,8 +64,7 @@ flow_all() { (cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "$
 block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
 missing="${dir}/no-such-binary"
 epic=e1
-nomarker="$(flow_all)" && code=0 || code=$?
-check "with no marker, flow exits 0" "${code}" 0
+nomarker="$(flow_all)" || true   # its exit is checked on the first run above
 nobin="$(flow_all SWARMDEV_BIN="${missing}")" && code=0 || code=$?
 check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
 check "with no marker, a missing binary still exits 0" "${code}" 0
