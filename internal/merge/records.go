@@ -276,12 +276,13 @@ func (s *sharedWait) keepWant(want []string) {
 // recorded runs wait as main_ci runs main_wait with a records folder (ci_gate.py:796-818). It writes
 // mine's record first. When it cannot, it warns on stderr, naming the folder and the os error's text,
 // which is Go's (Python's OSError prints as [Errno 13] Permission denied: '<path>'), and wait runs
-// with no record, so no newer merge's wait can cover it. Once wait returns, the record, its temp and
-// the folder, when that is left empty, are removed, each best effort, so another wait's record stays.
+// with no record, so no newer merge's wait can cover it. A warning that cannot be written is dropped.
+// Once wait returns, the record, its temp and the folder, when that is left empty, are removed, each
+// best effort, so another wait's record stays.
 func (w mainWaits) recorded(mine *waitRecord, stderr io.Writer, wait func(*sharedWait)) {
 	path, err := w.write(mine)
 	if err != nil {
-		fmt.Fprintf(stderr, "warning: cannot record this wait in %s (%s), so no newer merge's wait can cover it\n", w.dir, err)
+		_, _ = fmt.Fprintf(stderr, "warning: cannot record this wait in %s (%s), so no newer merge's wait can cover it\n", w.dir, err)
 	} else {
 		defer w.tidy(path)
 	}
