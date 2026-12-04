@@ -16,8 +16,7 @@
 # nothing and says so; it never runs every test. --functions names the bin/ functions and dispatch arms a change reaches,
 # from both sides of the diff, and the functions that run a changed .py; a line in no function, or a
 # .py no function runs, gives full. A Go file under cmd/ selects the Go row's tests, one under internal/merge/
-# or the _poll-cache entry ci_gate_cases_test.sh and poll_cache_lock_test.sh beside them, and a marker
-# under bin/ported/ the tests that read the markers. Last,
+# or the _poll-cache entry ci_gate_cases_test.sh and poll_cache_lock_test.sh beside them, and a marker under bin/ported/ the tests that read the markers. Last,
 # --check-map: it names each unmapped path under bin/, scripts/, commands/, hooks/ and docs/, and each
 # unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test, and passes the
 # real repo's ls-files.

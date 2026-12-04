@@ -79,7 +79,10 @@ Useful while it runs:
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on <sha>; exit 0 green, 1 red, 2 on a gh error, a conflict with the base, no check runs or an expected workflow that never started within 5 minutes, a head that is still not <sha> by then, or the timeout. Without `--head` it waits on the head GitHub reports first, and right after a push that can still be the old one. Every CI wait goes through it; the guard refuses a hand-written `gh pr checks` loop.
 - `swarm.sh review-agent <slug> <pr-url>`: a review agent for one PR, scoped to its story's `touches` and **Done when**.
   It never edits the PR's code.
-  It waits for green, runs codex alone every round, and decides which findings to fix and which to decline.
+  It waits for green, runs the dropped-lines check, and checks that the PR body records the builder's codex loop.
+  It runs no codex of its own: codex reviews each story in its builder alone, before the builder commits.
+  It never reads the diff itself, not even when the PR body says `codex skipped:`.
+  It decides which findings to fix and which to decline.
   It sends the ones to fix to the builder, then reviews the builder's next head in the same session.
   From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
   A round with nothing to fix, because the agent declines every finding as a nit, low value, out of scope, wrong or deferred, is a pass: the review agent merges the PR with `merge = agent` or an HLD `merge` grant, and otherwise hands it to the user.
@@ -176,8 +179,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
                       wrapper-fixture in frame.go is for the wrapper's tests
                       bridge.go runs a form still in bash as `bash bin/swarm.sh _<name>`
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
-                      the store's methods for the frame's files and for reading, stating, resolving and appending to a file, and the store's types
-                      the store also lists, writes and removes a file and makes a folder
+                      the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file

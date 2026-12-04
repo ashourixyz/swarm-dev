@@ -15,9 +15,14 @@ func init() {
 }
 
 // ciGate is the _ci-gate entry: bin/lib/ci_gate.py's command line, `_ci-gate <mode> <owner/repo>
-// [<arg>...]`, run by merge.CIGate with the real code host, store, environment and clock, and a sleep
-// no scale reaches. Nothing runs it yet: every caller still starts ci_gate.py.
+// [<arg>...]`, run by merge.CIGate. Nothing runs it yet: every caller still starts ci_gate.py.
 func ciGate(c *call) int {
-	d := merge.Deps{Host: gh.Host{}, Store: c.store, Getenv: os.Getenv, Now: clock.Real, Sleep: clock.Sleep}
-	return merge.CIGate(d, c.args, c.stdout)
+	return merge.CIGate(ciGateDeps(c), c.args)
+}
+
+// ciGateDeps is what the modes work through: the real code host, store, environment and clock, a sleep
+// no scale reaches, and the call's stdout and stderr.
+func ciGateDeps(c *call) merge.Deps {
+	return merge.Deps{Host: gh.Host{}, Store: c.store, Getenv: os.Getenv, Now: clock.Real, Sleep: clock.Sleep,
+		Stdout: c.stdout, Stderr: c.stderr}
 }
