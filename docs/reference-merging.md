@@ -898,7 +898,9 @@ call. Outside a swarm project the guard allows everything else.
 
 The hook also refuses commands that can lose work. In every session in a swarm project, yours
 included, it refuses a `cd <dir>` followed by `;` outside a `$( )`: when the `cd` fails, the rest
-runs in the folder the session was in, so write `cd <dir> || exit 1 &&`. A `cd` in the condition of
+runs in the folder the session was in, so write `cd <dir> || exit 1 &&`.
+When the call is a lone `cd <dir>; <rest>` (one argument, the call's only `;`, a rest on one line that is no comment, has no backslash and backgrounds nothing with `&`), the refusal ends with the call rewritten, `cd <dir> || exit 1 && <rest>`, on a line of its own, to run as it is.
+Any other call keeps the plain refusal. A `cd` in the condition of
 a `while`, `until` or `if` is not read as one: it passes, and the commands after it are checked
 where the call runs. It refuses a `git checkout`
 that would overwrite uncommitted changes: unstaged ones, and staged ones too when it checks out from
@@ -922,7 +924,9 @@ project's main checkout, whether the command runs there from the session's folde
 through `git -C`. `git stash list`, `git stash show` and `git clean -n` change nothing, so they pass.
 It also refuses an agent's `pkill`, `killall`, `kill $(pgrep ...)` or `kill $(pidof ...)`, and a
 `kill` of PID `0` or a negative PID (`kill -9 -1` signals every process you own): any of them can kill
-another session's process. `kill $!` and `kill <pid>` pass. It refuses an agent's `gh pr checks --watch` and
+another session's process.
+The refusal says to kill by PID, the one you started (`$!`), or with `stop_test_group` from `tests/test_helpers.sh` in a test.
+`kill $!` and `kill <pid>` pass. It refuses an agent's `gh pr checks --watch` and
 any `while` or `until` loop around `gh pr checks` (a `while read` loop that checks each PR once
 passes), and names `swarm.sh wait-pr`, which stops on a red
 check, a conflict or a deadline. A single `gh pr checks` passes.
@@ -946,7 +950,9 @@ the builder pushes past `<sha>`) and `swarm.sh wait-pr`, with `--head` after the
 conductor's are its own `swarm.sh watch --epic <epic>` (or `--backlog`) and `swarm.sh wait`, since
 it never waits on CI. Text that mentions a merge goes through the Write tool, or into a `gh pr`
 command as a quoted heredoc (`--body "$(cat <<'EOF' ... EOF)"`). A `gh api` call that carries it is
-refused. The brief also shows a delete that auto mode ran for a builder with no permission prompt:
+refused.
+The brief also says never to run `pkill` or `killall`, and to kill by PID.
+The brief also shows a delete that auto mode ran for a builder with no permission prompt:
 `rm -rf` on a scratch path spelled out in full. A path built from variables, `rm -rf "$SP/$m"`,
 stopped a builder on a prompt. `tests/guard_forms_test.sh` feeds each of those Bash forms to the
 guard.
