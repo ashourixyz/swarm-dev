@@ -20,7 +20,7 @@ const resendRowsUsage = "_resend-rows takes <events> <resent> <briefs> <panes> <
 const markerGlob = "*.unsent"
 
 func init() {
-	// resend_pass (bin/lib/lifecycle.sh) runs it for its rows.
+	// resend_pass (bin/lib/lifecycle.sh) will run it in place of its inline Python program.
 	register("_resend-rows", entry{needsFrame: true, run: resendRows})
 }
 
@@ -39,7 +39,8 @@ func resendRows(c *call) int {
 	if len(c.args) != resendRowsArgs {
 		return c.die(exitUsage, resendRowsUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	events, resent, briefs, panes, backlog, max := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5] // outcome-scan: ok reads the argv bash passes, where [4] is the backlog conductor, not a file's column
+	events, resent, briefs, panes := c.args[0], c.args[1], c.args[2], c.args[3]
+	backlog, max := c.args[4], c.args[5] // outcome-scan: ok c.args[4] is the <backlog> argument; this line reads no file's column
 	nameMax, err := strconv.Atoi(max)
 	if err != nil || nameMax < 0 {
 		return c.die(exitUsage, "_resend-rows: <name-max> takes a whole number, not '"+max+"'")
