@@ -334,7 +334,11 @@ Repeat until a step below says stop:
      `prompt: <agent> (<kind>), exit: <exit>` line means an agent herdr shows blocked, idle or done
      is stuck, and no agent can clear it. For `(prompt)`, a permission prompt or dialog, tell the
      user to answer it in the pane the exit names. For `(login)`, tell the user to run `/login`,
-     then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`. For
+     then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`.
+     On Bedrock the exit is different, because `/login` renews nothing there and a resume keeps the
+     dead token. Run that exit. For a ready story's builder it closes the pane, then restarts or
+     holds the story. A builder whose story is not ready goes to the user, since no command starts a
+     fresh one. Start any other agent again by the restart rule under "More rules for the lead". For
      `(api-error)`, which comes only once no `wait` is resuming the agent, read the pane with
      `herdr agent read <agent>` and tell the user what it shows. For `(manual)`, run the exit: for
      a ready story's builder it closes the pane and then restarts or holds the story, as a

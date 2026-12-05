@@ -4049,7 +4049,12 @@ sign_seen() {
 # builder in it answering prompts wakes no one again, and while it works (no candidate) its manual
 # record and line are kept (key carry), so a poll that sees it working does not end the state. A pane
 # resend_pass sent Enter to this poll (<pane>.sent in LEAD_READS) is not classified: its read is gone. The exit: for a prompt, the user answers it in
-# its pane; for login, the user runs /login, then a resume tell; for api-error, read the pane and tell
+# its pane; for login, the user runs /login, then a resume tell, except on Bedrock (bedrock_on), where
+# /login renews nothing and a resumed agent keeps its dead token: a ready story's builder has its pane
+# closed and then no_agent_exit's restart, so the new builder takes the lead's live token; any other
+# builder goes to the user, since restart refuses a story that is not ready and a resume keeps the token;
+# any other agent is started again by the lead's restart rule (commands/swarm.md), whose every route for
+# it closes its pane first; for api-error, read the pane and tell
 # the user; for manual, a ready story's builder has its pane closed and then no_agent_exit's restart
 # (restart refuses a builder herdr still lists; cut_record finds its story), which starts a fresh
 # session for a builder its manual line marked (manual_mark), and any other agent has the user turn
@@ -4110,6 +4115,9 @@ manual_marked() {
 # prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
 # stop already seen stays seen.
 prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || true; }
+# bedrock_on — true when the session running swarm.sh uses Bedrock: CLAUDE_CODE_USE_BEDROCK is 1 or true,
+# the same rule agent_env_names passes Bedrock's token on by.
+bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
   local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
@@ -4219,7 +4227,9 @@ for f in sys.argv[1:]:
     if [[ "${kind}" == *:m ]]; then kind="${kind%:m}"; mfoot=1; fi
     # A prompt over the manual-mode footer: manual for a ready story's builder, whose restart clears both;
     # for any other agent a prompt the user answers, turning manual mode off too, so each new one reminds.
-    slug=""; footer=""; [[ "${kind}" != manual* ]] || slug="$(manual_slug "${name}")"
+    # A login on Bedrock needs the slug too: its exit restarts a ready story's builder.
+    slug=""; footer=""
+    if [[ "${kind}" == manual* ]] || { [[ "${kind}" == login ]] && bedrock_on; }; then slug="$(manual_slug "${name}")"; fi
     if [[ "${kind}" == manual-prompt ]]; then if [[ -n "${slug}" ]]; then kind=manual; else kind=prompt; footer=1; fi; fi
     # A ready story's builder in manual mode is marked for a fresh restart; only a read this poll whose
     # pane shows no manual-mode footer drops an agent's mark. One not read (at work, skipped, taken as
@@ -4238,7 +4248,11 @@ for f in sys.argv[1:]:
     [[ -z "${hid}" ]] || kind=unread
     case "${kind}" in
       prompt) out="the user answers it in pane ${pane}${footer:+, and turns manual mode off there}" ;;
-      login) out="the user runs /login, then swarm.sh tell ${name} resume <file>" ;;
+      login)
+        if ! bedrock_on; then out="the user runs /login, then swarm.sh tell ${name} resume <file>"
+        elif [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
+        elif is_builder "${name}"; then out="tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready"
+        else out="start ${name} again by the restart rule in commands/swarm.md, which closes its pane first"; fi ;;
       api-error) out="herdr agent read ${name}, then tell the user what it shows" ;;
       manual)
         if [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
