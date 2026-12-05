@@ -4,6 +4,7 @@
 codex_declines
 flow_sections
 next
+resend_delivery
 status
 trusted_git
 usage
