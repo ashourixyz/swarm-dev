@@ -71,8 +71,9 @@ type GitResult struct {
 }
 
 // Store reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It
-// also reads a file bash names in an argument, such as .claude.json, and says whether a lock's
-// holder still runs. internal/adapter/store is its one implementation.
+// also reads a file bash names in an argument, such as .claude.json. internal/adapter/store is its one
+// implementation.
+// It also says whether a lock's holder still runs.
 type Store interface {
 	// ReadFile returns all of path's bytes, or the error the read returned.
 	ReadFile(path string) ([]byte, error)
