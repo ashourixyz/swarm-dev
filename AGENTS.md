@@ -81,6 +81,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 
 - A review agent never edits the PR's code: it sends fixes to the builder and reviews the builder's next head in the same session.
 - It runs no codex of its own, and never reads the diff itself, not even when the PR body says `codex skipped:`: codex reviews each story in its builder alone, before the builder commits.
+- With `codex = off`, for a repo that already has a review bot, the builder runs no codex and the review agent triages the bot's comments in codex's place.
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).

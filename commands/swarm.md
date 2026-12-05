@@ -289,7 +289,9 @@ Repeat until a step below says stop:
      from the story's worktree (`<repo>-wt/<slug>`, beside its repo), in the background:
      `cd <repo>-wt/<slug> || exit 1 && SWARM_STORY=<slug> SWARM_PROJECT=<this project> swarm.sh codex-review <base>`
      (`swarm.sh base <repo>` prints the base). It runs codex, or at codex's usage or rate limit, an unreachable codex or a timeout the model
-     `fallback_reviewer` names. Write its findings to a file and send them with
+     `fallback_reviewer` names.
+     With `codex = off` it prints `codex skipped: off` and reviews nothing: triage the PR's review bot comments yourself in its place, from both comment stores (`issues/<n>/comments` and `pulls/<n>/comments`), as a review agent does.
+     Write its findings to a file and send them with
      `swarm.sh tell <slug> findings <file>`: that tell is a round under way, and the line goes quiet.
      If it finds nothing, the PR has passed, and no conductor acts on that: hand it on yourself, as a
      review agent does, with `swarm.sh review <slug> --head <the head you reviewed> <PR URL>` and,

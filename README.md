@@ -81,6 +81,7 @@ You can ask your agent "how do I use swarm-dev?" or "why did /swarm-dev:swarm st
    Each PR then gets a review agent.
    It waits for green CI and checks the PR body records the codex review.
    The builder fixes what they find.
+   A repo that already has a review bot can set `codex = off`: the review agent then triages the bot's comments in codex's place.
 5. **It merges.** By default you merge each green, reviewed PR.
    You can let the agents merge instead.
    Even then, a PR that touches CI, hooks or the build waits for you, unless `merge_protected` is `on`.

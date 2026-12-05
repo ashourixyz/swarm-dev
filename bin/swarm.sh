@@ -50,7 +50,7 @@
 #   swarm.sh config [key]                                   the project's settings and where each came from, or one value
 #   swarm.sh init [--auto-mode-done]                        from a git repo's root: add the board, .claude/swarm/ and the .gitignore lines, and print the Claude Code steps left to you; --auto-mode-done: record (in .swarm/auto-mode-done) that you ran /auto-mode-setup, writing nothing outside .swarm/
 #   swarm.sh base <repo>                                    the base branch a repo's stories start from and its PRs go into
-#   swarm.sh codex-review <base>                            codex's review of this directory against origin/<base>, stopped after codex_minutes; with SWARM_STORY=<slug>, against that story's touches and Done when, and with SWARM_PR=<its PR URL> also shown the findings declined on that PR before
+#   swarm.sh codex-review <base>                            codex's review of this directory against origin/<base>, stopped after codex_minutes; with SWARM_STORY=<slug>, against that story's touches and Done when, and with SWARM_PR=<its PR URL> also shown the findings declined on that PR before; with codex = off, prints codex skipped: off and starts no codex
 #   swarm.sh review-agent <slug> <pr-url>                   start review-<slug>, an agent in the story's worktree that reviews its PR against the story's touches and Done when, writes .swarm/reviews/<slug>.md, and returns at once; it never edits the code, and on a pass it runs review --head on the head it reviewed, then merges the PR (merge = agent, or an HLD that grants merge) or leaves it for the user
 #   swarm.sh review-agent --next <slug> <pr-url>            from review-<slug>'s own pane, its next round in the same session, or the same round again when the PR's head moved with no findings sent since that round started: once the worktree is at the PR's head, move the last findings aside, record the head, and print the round and what it runs; starts no agent
 #   swarm.sh review-agent --recheck <slug> <pr-url> <old head> <file:line>...   from review-<slug>'s own pane, after a wording fix: pass when the PR's new head is green and its diff from <old head> rewrites each named line (as at <old head>) and nothing else, the lines the old head's .round.md names, writing the new head's findings file, a pass, and .head; else refuse, writing nothing, and name --next, which that refusal counts the round for, when the old head, its findings, the diff or a red head rule the recheck out
@@ -390,6 +390,7 @@ CFG_step_up_findings=3  # with escalate_ladder set, the findings round of a buil
 CFG_top_rung_rounds=2   # with escalate_ladder set, the findings round on its top rung that holds the story for the lead
 CFG_builder_subagent_model=""  # empty: building roles' subagents keep Claude Code's choice; else forced to this model
 CFG_goal=off            # N > 0: each builder gets a goal condition (.swarm/briefs/<slug>.goal.md) bounded at N turns
+CFG_codex=on            # off: no codex review of story code; the review agent triages the PR's review bot in its place
 CFG_codex_minutes=10    # codex-review stops a codex review that runs this long, a rate-limit retry included
 CFG_fallback_reviewer="" # empty: a codex usage or rate limit, unreachable codex or timeout skips codex's review; else a review agent on this model reviews in its place
 # shellcheck disable=SC2034 # lead: nothing reads it since dash was deleted; a config that sets it still loads
@@ -404,7 +405,7 @@ CFG_lead_epics=off      # on: the lead may set an epic active on its own; off: a
 CFG_commit_trailers=""  # empty: none; else trailers every builder adds to each commit, ; between several
 CFG_agent_env=""        # empty: none; else variable names every agent gets with the session's values, such as a provider's key
 CFG_usage_warn_percent="" # empty: off; else a percent, 1 to 100: wait --lead warns once a usage week when the usage estimate reaches it
-CONFIG_KEYS="board_dir repos_dir base_branches sign_commits merge stall_minutes queue_minutes sonnet_share risky_effort escalate_after escalate_ladder step_up_findings top_rung_rounds builder_subagent_model goal codex_minutes fallback_reviewer lead merge_admin merge_protected review_verify demote_kinds lead_epics commit_trailers agent_env usage_warn_percent"
+CONFIG_KEYS="board_dir repos_dir base_branches sign_commits merge stall_minutes queue_minutes sonnet_share risky_effort escalate_after escalate_ladder step_up_findings top_rung_rounds builder_subagent_model goal codex codex_minutes fallback_reviewer lead merge_admin merge_protected review_verify demote_kinds lead_epics commit_trailers agent_env usage_warn_percent"
 for _key in ${CONFIG_KEYS}; do printf -v "SRC_${_key}" default; done
 # Keys an older swarm-dev read: a config that sets one still loads, with a warning, whatever its value.
 REMOVED_KEYS="pr_per finished review_bot keep_panes"
@@ -466,6 +467,8 @@ load_config() {
         [[ "${value}" == off || "${value}" == on ]] || die "${where}: merge_admin must be off or on, not '${value}'" ;;
       merge_protected)
         [[ "${value}" == off || "${value}" == on || "${value}" == code ]] || die "${where}: merge_protected must be off, on or code, not '${value}'" ;;
+      codex)
+        [[ "${value}" == off || "${value}" == on ]] || die "${where}: codex must be off or on, not '${value}'" ;;
       review_verify)
         [[ "${value}" == ci || "${value}" == full ]] || die "${where}: review_verify must be ci or full, not '${value}'" ;;
       demote_kinds)
@@ -1044,24 +1047,29 @@ codex_story_prompt() {
 # empty it dies "codex skipped: unreachable". On the timeout, with fallback_reviewer set, codex_fallback
 # reviews after the reap line with a whole codex_minutes of its own, since codex used all of the first.
 # codex-review's own events.tsv line carries slug=, role= and codex=<how the run ended> (codex_end).
+# With codex = off it starts no codex, for any caller: it prints "codex skipped: off" and exits 0, its
+# line saying codex=off, so a call a brief no longer asks for does nothing.
 codex_review() {
   local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck
   [[ -n "$1" ]] || die "usage: swarm.sh codex-review <base>"
   args=(--base "origin/$1")
   [[ -z "${SWARM_PR:-}" || "${SWARM_PR}" =~ ^https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+$ ]] \
     || die "SWARM_PR: not a PR URL '${SWARM_PR}'"
+  [[ -z "${SWARM_STORY:-}" || "${SWARM_STORY}" =~ ^[a-z0-9-]+$ ]] || die "SWARM_STORY: bad slug '${SWARM_STORY}'"
+  # The incident and reap lines' slug= and role=: the story, and the role of the agent running it; with
+  # no SWARM_STORY, role= alone, never a slug read from the agent's name.
+  read -r -a kv <<< "$(agent_fields "${SWARM_AGENT:-}" "${SWARM_STORY:-}")"
+  for f in "${kv[@]+"${kv[@]}"}"; do [[ -z "${SWARM_STORY:-}" && "${f}" == slug=* ]] || fields+=("${f}"); done
+  # codex = off: the PR's review agent triages the review bot in codex's place (review_brief), and no
+  # call runs codex, the planning passes' included.
+  if [[ "${CFG_codex}" == off ]]; then codex_end off; echo "codex skipped: off"; return 0; fi
   if [[ -n "${SWARM_STORY:-}" ]]; then
-    [[ "${SWARM_STORY}" =~ ^[a-z0-9-]+$ ]] || die "SWARM_STORY: bad slug '${SWARM_STORY}'"
     story="${BOARD}/stories/${SWARM_STORY}.md"
     [[ -f "${story}" ]] || die "SWARM_STORY=${SWARM_STORY}: no story file ${story}"
     prompt="$(codex_story_prompt "$1" "${story}")" \
       || die "SWARM_STORY=${SWARM_STORY}: ${story} has no **Done when** with an item under it"
     args=("${prompt}")
   fi
-  # The incident and reap lines' slug= and role=: the story, and the role of the agent running it; with
-  # no SWARM_STORY, role= alone, never a slug read from the agent's name.
-  read -r -a kv <<< "$(agent_fields "${SWARM_AGENT:-}" "${SWARM_STORY:-}")"
-  for f in "${kv[@]+"${kv[@]}"}"; do [[ -z "${SWARM_STORY:-}" && "${f}" == slug=* ]] || fields+=("${f}"); done
   left=$((CFG_codex_minutes * 60))
   [[ ! "${SWARM_CODEX_SECONDS:-}" =~ ^[1-9][0-9]*$ ]] || left="${SWARM_CODEX_SECONDS}"
   budget="${left}"
@@ -1157,7 +1165,8 @@ codex_review() {
 # ends): the incident lines' slug= and role= (codex_review's local fields, which codex_fallback and
 # fallback_skip see as they run inside it) and codex=<how>, how the run ended: reviewed (codex reviewed),
 # fallback (the fallback reviewer reviewed in codex's place), skipped (neither did, after a limit, an
-# unreachable codex or the timeout) or failed (codex exited non-zero for none of those). Called once,
+# unreachable codex or the timeout), failed (codex exited non-zero for none of those) or off (codex = off,
+# so no codex started). Called once,
 # where the run ends. flow's reviewers section reads it to list the PRs that merged with no codex review.
 codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1"; }
 

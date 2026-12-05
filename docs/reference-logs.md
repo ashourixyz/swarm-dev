@@ -96,6 +96,7 @@ The stall rule skips those lines, because none is a sign of life.
   Both take the incidents' tail.
   `codex-review`'s `slug=` is `SWARM_STORY`, absent when that is unset, and its `role=` that of the agent running it.
   Its own `codex-review` line carries the same `slug=` and `role=`, and `codex=`, how the run ended: `reviewed` (codex reviewed), `fallback`, `skipped` or `failed` (codex exited non-zero with no limit, timeout or unreachable output); flow's `reviewers` section reads it.
+  With `codex = off`, every run says `codex=off`: it started no codex.
   `make test` writes `slug=<slug> role=builder` when the run's branch is `story/<slug>`, and neither on any other branch.
   Its `version=` is the one in the checkout's `.claude-plugin/plugin.json`, left out when that cannot be read.
   A command that finishes in time writes no `reap` line.

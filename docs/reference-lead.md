@@ -591,7 +591,9 @@ is quiet. When no review agent can start, the exit's `or the fallback reviewer` 
 reviews the PR itself with `swarm.sh codex-review`, run from the story's worktree (codex-review
 reviews the directory it runs in) with `SWARM_STORY=<slug>`: codex, or at codex's usage or rate limit, an unreachable codex or a timeout the
 model `fallback_reviewer` names. The lead runs it only while the worktree is at the PR's head with
-nothing uncommitted, as `review-agent` checks; otherwise the builder is still at work. Its findings
+nothing uncommitted, as `review-agent` checks; otherwise the builder is still at work.
+With `codex = off`, that run prints `codex skipped: off` and reviews nothing, so the lead triages the PR's review bot comments in its place, from both comment stores, as a review agent does (reference-building.md § Building).
+Its findings
 go to the builder with `swarm.sh tell <slug> findings <file>`, which is a round under way, so the
 line goes quiet. A clean run clears nothing: the line stays in `status` until a
 review agent starts on the PR, findings go to the builder, or the PR merges and the story leaves the

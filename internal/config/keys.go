@@ -25,6 +25,7 @@ var keys = []key{
 	{name: "top_rung_rounds", def: "2"},
 	{name: "builder_subagent_model", def: ""},
 	{name: "goal", def: "off"},
+	{name: "codex", def: "on"},
 	{name: "codex_minutes", def: "10"},
 	{name: "fallback_reviewer", def: ""},
 	{name: "lead", def: "off"},

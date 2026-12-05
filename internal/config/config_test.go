@@ -27,6 +27,7 @@ var validSample = map[string]string{
 	"top_rung_rounds":        "3",
 	"builder_subagent_model": "haiku",
 	"goal":                   "20",
+	"codex":                  "off",
 	"codex_minutes":          "12",
 	"fallback_reviewer":      "opus[1m]",
 	"lead":                   "session",
@@ -69,7 +70,7 @@ func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 	_, _, err := Parse(path, []byte("# a comment\nnosuchkey = 1\n"), "/home/u")
 	want := path + ":2: unknown key 'nosuchkey' (known: board_dir repos_dir base_branches sign_commits merge " +
 		"stall_minutes queue_minutes sonnet_share risky_effort escalate_after escalate_ladder step_up_findings " +
-		"top_rung_rounds builder_subagent_model goal codex_minutes fallback_reviewer lead merge_admin " +
+		"top_rung_rounds builder_subagent_model goal codex codex_minutes fallback_reviewer lead merge_admin " +
 		"merge_protected review_verify demote_kinds lead_epics commit_trailers agent_env usage_warn_percent)"
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v\nwant %s", err, want)
@@ -208,7 +209,7 @@ func TestDefaults(t *testing.T) {
 	want := map[string]string{
 		"board_dir": "docs", "sign_commits": "false", "merge": "human", "stall_minutes": "30",
 		"queue_minutes": "30", "sonnet_share": "0", "risky_effort": "xhigh", "escalate_after": "2",
-		"step_up_findings": "3", "top_rung_rounds": "2", "goal": "off", "codex_minutes": "10",
+		"step_up_findings": "3", "top_rung_rounds": "2", "goal": "off", "codex": "on", "codex_minutes": "10",
 		"lead": "off", "merge_admin": "off", "merge_protected": "off", "review_verify": "ci", "lead_epics": "off",
 	}
 	for _, s := range Defaults().Settings {

@@ -64,8 +64,7 @@ Three parties do the work, and the plan decides which one does each step, not th
 A story is `kind: lead`, never an agent's, when it:
 
 - changes real cloud, uses credentials, or changes permissions;
-- is hard to undo (deletes data, turns something off, a production change): its **Done when** names
-  your go-ahead;
+- is hard to undo (deletes data, turns something off, a production change): its **Done when** names your go-ahead;
 - needs a person: a decision, a portal click, another team's approval, a network only you can reach,
   or the answer to an open question, which the board's **Waiting on you** view then lists. That step
   is a **You:** line in the story, and the lead does the rest around it.
@@ -129,6 +128,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 | `top_rung_rounds` | `2` | `N`: with `escalate_ladder` set, the Nth round of review findings on its top rung holds the story for the lead instead; at least `2` (reference-models.md § Settings) |
 | `builder_subagent_model` | empty | a model such as `haiku` that builders' subagents run on. Empty leaves Claude Code's choice (reference-models.md § Settings) |
 | `goal` | `off` | `N`: each builder gets a `/goal` condition and N more turns to meet it. Needs Claude Code 2.1.269 or later (reference-building.md § Building) |
+| `codex` | `on` | `off`: for a project whose PRs already have a review bot. Builders run no codex review, and each story PR's review agent triages the bot's comments in codex's place, waiting up to `codex_minutes` for its review. `swarm.sh codex-review` runs no codex for any caller, so the planning passes get no codex review either (reference-building.md § Building) |
 | `codex_minutes` | `10` | `swarm.sh codex-review` stops codex after this many minutes. A retry after a rate limit counts inside it (reference-building.md § Building) |
 | `fallback_reviewer` | empty | a model such as `sonnet` that reviews in codex's place when codex hits its usage or rate limit, cannot reach its provider or times out. Empty skips the review (reference-building.md § Building) |
 | `lead` | `off` | read by nothing since the terminal dashboard was deleted; a config that sets it still loads (reference-models.md § Settings) |
