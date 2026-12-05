@@ -69,7 +69,7 @@ case "${a}" in
   *actions/runs*) sha="${a#*head_sha=}"; sha="${sha%%&*}"
     printf '{"total_count":1,"workflow_runs":[{"id":1,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"%s","status":"completed","conclusion":"success"}]}\n' "${sha}" ;;
   *actions/workflows*) echo '{"total_count":0,"workflows":[]}' ;;
-  *commits/refs/pull/1/merge) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *commits/refs/pull/1/merge*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"contents/.github/workflows?ref="*) echo '[{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]' ;;
   *contents/.github/workflows/ci.yml*) printf 'name: ci\non: pull_request\njobs: {}\n' ;;
   *compare/main...*) echo '{"files":[{"filename":"bin/swarm.sh","status":"modified"}]}' ;;

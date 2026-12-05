@@ -13,6 +13,10 @@ import (
 // ciError is ci_gate.py's CI_ERROR: the exit of a run that ends in error, whatever its mode.
 const ciError = 3
 
+// fixedWalk is ci_gate.py's FIXED_WALK: the board-only commits fixed steps back over to the commit it
+// judges. No mode reads it yet.
+const fixedWalk = 20
+
 // mainMode is the mode that runs a name with no mode of its own, as ci_gate.py's last arm runs
 // main_ci for every name the arms before it do not take.
 const mainMode = "main"

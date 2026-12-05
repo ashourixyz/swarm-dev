@@ -39,7 +39,7 @@ head="$(cat "$F/head")"
 case "$*" in
   "repo view"*) echo o/svc ;;
   "pr list"*) echo "3 ${head} story/s1" ;;
-  "api --paginate repos/o/svc/pulls?"*) echo "3 ${head} story/s1 0" ;;
+  "api --paginate repos/o/svc/pulls?"*) echo "3 ${head} story/s1 $(date +%s)" ;;
   "api repos/o/svc/pulls/3 "*) echo MERGEABLE ;;
   "api --paginate repos/o/svc/commits/${head}/check-runs"*)
     DONE="$(perl -MPOSIX=strftime -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - 40 * 60))')"
