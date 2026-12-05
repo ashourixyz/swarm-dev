@@ -64,6 +64,13 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | a retro before a minor release (`retro v<x.y.z>`) | do the `retro-v<x-y-z>` lead story's **You:** steps with the lead: pick the version, decide what becomes of each item `swarm.sh retro` lists, and land `retros/v<version>.md` by board PR. Then `next` offers `release v<version>` |
 | a `blocked` or `later` item | nothing, or set it `ready` / `active` to start it. For a `later` epic, say go and the lead sets it `active` with `agreed: <today>` |
 | an agent's login expired | run `/login`, then tell `/swarm-dev:swarm` it's done |
+| an agent says "Not logged in · run /login" on Bedrock or Foundry | close the pane and start a fresh session: `/login` does nothing there, and a resume keeps the dead token |
+| `swarm.sh review` refuses with "also has <url>" after a repo move | run `swarm.sh review <slug>` again with both PR URLs |
+| "API rate limit exceeded" (HTTP 403) | wait for the reset `gh api rate_limit` names; with REST spent, create the PR through the GraphQL budget |
+| "Your computer went to sleep mid-response" on an agent | resume it with `swarm.sh tell <agent> resume <file>` |
+| `swarm.sh merge` refuses with "the read failed on the network after 3 tries" | run `swarm.sh merge <url>` again: the head was never read as red |
+| a reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`) | pull, merge origin/main into its branch, keep both sides of the list, push |
+| the guard refuses a merge as "joined to another command" or "written to a file" | run `swarm.sh merge <url>` alone in its Bash call, and write text that quotes a merge with the Write tool |
 | an agent waiting on a prompt or a dialog, or in manual mode | answer the prompt in the pane the lead names, or turn manual mode off there. The lead hears of most within a poll. Manual mode turned on, or a dialog opened, at an idle box can take up to 5 minutes, and a slow pane read ahead of it can add a poll. A ready story's builder in manual mode it handles itself: it closes the pane, then restarts or holds the story |
 | an agent stuck | read its pane (`herdr agent read <agent>`), then type into it or close it (`swarm.sh close <agent>` keeps its open PR and puts the story in review with it; add `--drop` to close the PR and build the story again) |
 
@@ -147,6 +154,8 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   If the base moves again during the wait, it does all this again, for 3 rounds at most. When GitHub cannot merge
   the base in (a conflict, say), the builder does, and the new head is reviewed before it merges
   ([reference-merging.md § Merging](reference-merging.md#merging)).
+  A conflict that is only rows both sides added to an append-only list file, such as `docs/port/*.tsv`, is the exception.
+  `swarm.sh merge` keeps both sides itself, in a signed commit it pushes, and goes on as after GitHub's merge.
 - Only a plan or agreement board PR gets a codex review. A board PR that edits a story's scope,
   holds a story or finishes an item lands on green CI alone. `swarm.sh board-pr open` prints the
   PR's kind ([reference-lead.md § The lead](reference-lead.md#the-lead)).
