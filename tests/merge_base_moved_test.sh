@@ -5,6 +5,9 @@
 # (merge_base_update_test.sh and merge_base_update_wait_test.sh have the rest of that). A board-only
 # gain, an up-to-date head and a base with a merge queue merge the head as it is. A
 # transient compare error is read again; any other, and a board repo it cannot read, refuse naming it.
+# A conflict GitHub will not merge in that is only in append-only list files, where both sides only
+# added rows, merge resolves itself, keeping both sides in a signed commit; any other conflict goes to
+# the builder, as before (the cases at the end, on a real origin).
 # On merge_fixture.sh, whose stub serves that compare from ${FX}/behind (nothing behind without one).
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
@@ -16,6 +19,9 @@ tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
 trap 'chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
+# No user or system git config, for W and for swarm.sh alike: no signing but the stub's, and git's own
+# merge settings.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
 # Merging the base in waits for the new head's CI, whose first read also reads its workflows: 60 s for it.
@@ -207,5 +213,137 @@ is "sh_on, a board at the root: a retro file is on the board's paths; a script b
 is "sh_on, a board folder named notes*: its * is literal, and only the retro glob's * matches" \
   "notes*/retros/v1.0.0.md=True notes-x/retros/v1.0.0.md=False notes-other/Board.base=False notes*/Board.base=True notes*/retros/x.sh=False" \
   "$(sh_on 'notes*/' 'notes*/retros/v1.0.0.md' notes-x/retros/v1.0.0.md notes-other/Board.base 'notes*/Board.base' 'notes*/retros/x.sh')"
+
+# --- A conflict GitHub will not merge in (its update-branch answers 422 at the head), on a real origin:
+# o/r's clone ${ROOT}/r beside the project (repos_dir is the project's parent), whose bare origin
+# ${ROOT}/o/r.git takes W's pushes. Its post-receive hook does what GitHub does when story/s moves: the
+# stub's PR head and refs/pull/7/head follow it, with green checks, no pull_request workflow, gh's list
+# of the PR's commits, and for a merge an up-to-date compare with main. The clone signs with a stub gpg,
+# which logs each call and fails while ${ROOT}/sign/fail is there.
+OR="${ROOT}/o/r.git"; W="${ROOT}/w"; SIGN="${ROOT}/sign"; LIST=docs/port/swarm-names.tsv
+wg() { git -c user.name=t -c user.email=t@t "$@"; }
+# wput <file> <line>... — W's <file> holds the lines, committed on the branch checked out; prints the commit.
+wput() { mkdir -p "$(dirname "${W}/$1")"; printf '%s\n' "${@:2}" > "${W}/$1"; wg -C "${W}" add -A; wg -C "${W}" commit -qm "$1"; wg -C "${W}" rev-parse HEAD; }
+row() { printf '%s\t%s' "$1" "$2"; }
+wg init -q -b main "${W}"; mkdir -p "${ROOT}/o" "${SIGN}"; wg init -q --bare "${OR}"
+wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" > /dev/null
+wput bin/x.sh x > /dev/null; B0="$(wput bin/y.sh y)"
+# pr1 adds two rows; pr2 changes SWARM_B's row and adds one; pr3 adds a row, and a line to bin/y.sh.
+wg -C "${W}" checkout -q -b pr1 "${B0}"; P1="$(wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" "$(row SWARM_P2 bin/p2.sh)")"
+wg -C "${W}" checkout -q -b pr2 "${B0}"; P2="$(wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b2.sh)" "$(row SWARM_P1 bin/p1.sh)")"
+wg -C "${W}" checkout -q -b pr3 "${B0}"; wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" > /dev/null
+P3="$(wput bin/y.sh y y-pr)"
+# main then adds a row of its own and a line to bin/y.sh, and changes bin/x.sh.
+wg -C "${W}" checkout -q main; wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_M1 bin/m1.sh)" > /dev/null
+wput bin/y.sh y y-main > /dev/null; M1="$(wput bin/x.sh x-main)"; wg -C "${W}" push -q "${OR}" main
+wg clone -q "${OR}" "${ROOT}/r"
+git -C "${ROOT}/r" config user.name "Swarm Test"; git -C "${ROOT}/r" config user.email swarm@example.com
+git -C "${ROOT}/r" config gpg.format openpgp; git -C "${ROOT}/r" config gpg.program "${SIGN}/gpg"
+printf '#!/bin/sh\nD="%s"\n' "${SIGN}" > "${SIGN}/gpg"
+cat >> "${SIGN}/gpg" <<'GPG'
+echo "$*" >> "$D/log"; cat > /dev/null
+[ ! -e "$D/fail" ] || { echo "gpg: signing failed: No secret key" >&2; exit 2; }
+printf '[GNUPG:] KEY_CONSIDERED STUB 0\n[GNUPG:] SIG_CREATED D 1 8 00 1 STUB\n' >&2
+printf -- '-----BEGIN PGP SIGNATURE-----\n\nc3R1Yg==\n-----END PGP SIGNATURE-----\n'
+GPG
+printf '#!/bin/sh\nFX="%s"\n' "${FX}" > "${OR}/hooks/post-receive"
+cat >> "${OR}/hooks/post-receive" <<'HOOK'
+while read -r _ new ref; do
+  [ "${ref}" = refs/heads/story/s ] || continue
+  git update-ref refs/pull/7/head "${new}"; echo "${new}" > "${FX}/head"
+  cp "${FX}/pushed.checks" "${FX}/${new}.checks"; cp "${FX}/pushed.status" "${FX}/${new}.status"; echo '[]' > "${FX}/workflows.${new}"
+  [ "$(git rev-list --parents -n 1 "${new}" | wc -w)" -ne 3 ] || echo '{"ahead_by":0,"files":[]}' > "${FX}/behind.${new}"
+  json="["; sep=""
+  for c in $(git rev-list --reverse "refs/heads/main..${new}"); do
+    ps="$(git rev-list --parents -n 1 "${c}" | cut -d' ' -f2- | sed -E 's/([0-9a-f]+)/{"sha":"\1"}/g; s/ /,/g')"
+    json="${json}${sep}{\"sha\":\"${c}\",\"parents\":[${ps}]}"; sep=,
+  done
+  echo "${json}]" > "${FX}/prcommits"
+done
+HOOK
+chmod +x "${SIGN}/gpg" "${OR}/hooks/post-receive"
+TRAILER="Co-Authored-By: Test Bot <bot@example.com>"
+printf '# Brief\n\nEnd every commit with %s.\n' "${TRAILER}" > "${P}/.claude/swarm/brief.md"
+# pr_head <commit> — fresh, and PR 7 at <commit>: o/r's story/s is deleted first, so the push always
+# moves it and the hook always runs.
+pr_head() {
+  fresh; checks "${FX}/pushed.checks" "$(run test completed success)"; statuses "${FX}/pushed.status"
+  git -C "${OR}" update-ref -d refs/heads/story/s 2>/dev/null || true
+  wg -C "${W}" push -q "${OR}" "$1:refs/heads/story/s"
+}
+# pr_case <head> — PR 7 at <head> (pr_head), the base gained ${LIST} since its CI, and GitHub answers the
+# request to merge main in with a 422, as for a conflict.
+pr_case() {
+  pr_head "$1"; rm -f "${SIGN}/log" "${SIGN}/fail"
+  gained 1 "${LIST}"; echo "merge conflict between base and head" > "${FX}/update.422"
+}
+# kept <name> <head> <why> — the conflict went to the builder as before: today's refusal, a not resolved:
+# line naming <why> before it, origin's story/s still <head>, and no fetched ref left in the clone.
+kept() {
+  refused "$1" "the base main moved past ${2:0:7}'s CI (1 commits it lacks), and GitHub cannot merge it in, a conflict (HTTP 422: merge conflict between base and head), which only the builder can resolve: merge origin/main in, push, and merge the new head"
+  check "$1: says why merge did not resolve it" said "not resolved: ${URL}'s conflict with main: $3"
+  is "$1: origin's story/s is still the PR's head" "${2}" "$(git -C "${OR}" rev-parse story/s)"
+  is "$1: no fetched ref left in the clone" "" "$(git -C "${ROOT}/r" for-each-ref refs/swarm)"
+}
+
+# Only ${LIST} conflicts, and both sides only added rows: merge keeps both, ours then theirs, in a signed
+# merge of main with the brief's trailer, pushes it to story/s, waits for its CI and merges it.
+pr_case "${P1}"; merge "${URL}"; NEW="$(git -C "${OR}" rev-parse story/s)"
+is "list rows on both sides: exits 0" 0 "${rc}"
+is "list rows on both sides: one request to merge main in, and the resolved head merged" "1|yes" \
+  "$(grep -c '/update-branch' "${ROOT}/gh.log")|$(grep -qF -- "--match-head-commit ${NEW}" "${ROOT}/gh.log" && echo yes)"
+is "list rows on both sides: the merge's parents are the PR's head, then main" "${P1} ${M1}" "$(git -C "${OR}" rev-list --parents -n 1 "${NEW}" | cut -d' ' -f2-)"
+is "list rows on both sides: the list has the base's rows, then the PR's, then main's" \
+  "$(printf '%s\n' "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" "$(row SWARM_P2 bin/p2.sh)" "$(row SWARM_M1 bin/m1.sh)")" \
+  "$(git -C "${OR}" show "${NEW}:${LIST}")"
+is "list rows on both sides: main's clean change to bin/x.sh is in the merge" x-main "$(git -C "${OR}" show "${NEW}:bin/x.sh")"
+check "list rows on both sides: says what it resolved" said \
+  "resolved: ${URL}'s conflict with main was only in ${LIST}, where both sides only added lines: merge kept both sides (ours, then theirs) in ${NEW:0:7}, a signed commit it pushed to story/s"
+check "list rows on both sides: says base merged" said "base merged: ${URL} is now ${NEW:0:7} (${P1:0:7} with main merged in)"
+is "list rows on both sides: logs base-resolved, then base-merged" "merge s base-resolved ${NEW}|merge s base-merged ${NEW} from ${P1}" \
+  "$(events | grep -E '^merge s base-(resolved|merged) ' | paste -sd'|' -)"
+is "list rows on both sides: the merge is signed, by the clone's signer" "yes|yes" \
+  "$(grep -q '^gpgsig ' <<< "$(git -C "${OR}" cat-file commit "${NEW}")" && echo yes)|$(grep -q -- '-bsau' "${SIGN}/log" && echo yes)"
+is "list rows on both sides: the message ends with the brief's trailer" "${TRAILER}" "$(git -C "${OR}" log -1 --format=%B "${NEW}" | sed '/^$/d' | tail -n 1)"
+is "list rows on both sides: dropped-lines read the resolved head's merges (one scan), leaving no ref" "1|" \
+  "$(grep -cF -- '--jq .[].sha' "${ROOT}/gh.log")|$(git -C "${ROOT}/r" for-each-ref refs/swarm)"
+
+# The PR's side changed a base row in the conflict hunk: the builder's, as before.
+pr_case "${P2}"; merge "${URL}"
+kept "the PR changed a base row" "${P2}" "${LIST}: conflict hunk 1 is not only added lines: a side changed or deleted the base line \"SWARM_B bin/b.sh\""
+is "the PR changed a base row: nothing was signed" "" "$(cat "${SIGN}/log" 2>/dev/null)"
+# A conflict in ${LIST} and in bin/y.sh, which is no list file, though both sides only added a line to it
+# too: the builder's, as before.
+pr_case "${P3}"; merge "${URL}"
+kept "a list file and bin/y.sh conflict" "${P3}" "bin/y.sh conflicts too, and it is not one of the append-only list files"
+is "a list file and bin/y.sh conflict: nothing was signed" "" "$(cat "${SIGN}/log" 2>/dev/null)"
+# The signer fails: merge pushes no unsigned commit, and the conflict is the builder's.
+pr_case "${P1}"; touch "${SIGN}/fail"; merge "${URL}"
+kept "the signer fails" "${P1}" "git cannot make the signed merge commit: "
+# A fork's PR, though origin has a branch of the same name at the PR's head: merge pushes nowhere.
+pr_case "${P1}"; echo true > "${FX}/cross"; merge "${URL}"
+kept "a fork's PR" "${P1}" "the PR's branch is in a fork, not o/r, so merge does not push to it"
+is "a fork's PR: nothing was signed" "" "$(cat "${SIGN}/log" 2>/dev/null)"
+
+# --- swarm.sh dropped-lines scans merge's own resolution (a base-resolved line) as any merge, and skips
+# only GitHub's (base-merged alone). D merges main into pr1 by hand and drops main's SWARM_M1 row.
+wg -C "${W}" checkout -q -b d "${P1}"; wg -C "${W}" merge -q --no-ff --no-commit main > /dev/null 2>&1 || true
+D="$(wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" "$(row SWARM_P2 bin/p2.sh)")"
+# dropped [resolved] — swarm.sh dropped-lines --story s at D (pr_head), events.tsv saying merge made D
+# (base-merged), and with [resolved] that merge made it itself (base-resolved, as merge writes it, first);
+# rc its exit, ${ROOT}/out its output, where a dropped row's tab is gone.
+dropped() {
+  pr_head "${D}"; mkdir -p "${P}/.swarm"
+  : > "${P}/.swarm/events.tsv"
+  [[ -z "${1:-}" ]] || printf '2026-12-05T00:00:00Z\tmerge\ts\t-\tbase-resolved %s\n' "${D}" >> "${P}/.swarm/events.tsv"
+  printf '2026-12-05T00:00:00Z\tmerge\ts\t-\tbase-merged %s from %s\n' "${D}" "${P1}" >> "${P}/.swarm/events.tsv"
+  rc=0; (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" \
+    bash "${SWARM}" dropped-lines --story s o/r 7 "${D}" main > "${ROOT}/out" 2>&1) || rc=$?
+}
+dropped resolved
+is "dropped-lines, merge's own resolution: scanned, and main's dropped row found" "1|yes" \
+  "${rc}|$(grep -qxF "${D:0:7} ${LIST}: SWARM_M1bin/m1.sh" "${ROOT}/out" && echo yes)"
+dropped ""
+is "dropped-lines, GitHub's merge of the base: skipped" "0|" "${rc}|$(cat "${ROOT}/out")"
 
 finish "merge base-moved"
