@@ -9,14 +9,19 @@ import (
 	"io"
 	"maps"
 	"slices"
+
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // Input is what one run of a section gets: the arguments its runner passes after the section's name,
-// the runner's environment, read through Getenv, and the streams it writes to.
+// the runner's environment, read through Getenv, the streams it writes to, and the code host and store
+// it calls gh and reads files through.
 type Input struct {
 	Args           []string
 	Getenv         func(string) string
 	Stdout, Stderr io.Writer
+	Host           iface.CodeHost
+	Store          iface.Store
 }
 
 // Section is one section of a runner.
