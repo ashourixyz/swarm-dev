@@ -300,7 +300,8 @@ is "list rows on both sides: main's clean change to bin/x.sh is in the merge" x-
 check "list rows on both sides: says what it resolved" said \
   "resolved: ${URL}'s conflict with main was only in ${LIST}, where both sides only added lines: merge kept both sides (ours, then theirs) in ${NEW:0:7}, a signed commit it pushed to story/s"
 check "list rows on both sides: says base merged" said "base merged: ${URL} is now ${NEW:0:7} (${P1:0:7} with main merged in)"
-check "list rows on both sides: logs base-merged, resolved=lists" grep -qF "base-merged ${NEW} from ${P1} ~~ resolved=lists" "${P}/.swarm/events.tsv"
+is "list rows on both sides: logs base-resolved, then base-merged" "merge s base-resolved ${NEW}|merge s base-merged ${NEW} from ${P1}" \
+  "$(events | grep -E '^merge s base-(resolved|merged) ' | paste -sd'|' -)"
 is "list rows on both sides: the merge is signed, by the clone's signer" "yes|yes" \
   "$(grep -q '^gpgsig ' <<< "$(git -C "${OR}" cat-file commit "${NEW}")" && echo yes)|$(grep -q -- '-bsau' "${SIGN}/log" && echo yes)"
 is "list rows on both sides: the message ends with the brief's trailer" "${TRAILER}" "$(git -C "${OR}" log -1 --format=%B "${NEW}" | sed '/^$/d' | tail -n 1)"
@@ -324,19 +325,22 @@ pr_case "${P1}"; echo true > "${FX}/cross"; merge "${URL}"
 kept "a fork's PR" "${P1}" "the PR's branch is in a fork, not o/r, so merge does not push to it"
 is "a fork's PR: nothing was signed" "" "$(cat "${SIGN}/log" 2>/dev/null)"
 
-# --- swarm.sh dropped-lines scans merge's own resolution (resolved=lists) as any merge, and skips only
-# GitHub's (base-merged alone). D merges main into pr1 by hand and drops main's SWARM_M1 row.
+# --- swarm.sh dropped-lines scans merge's own resolution (a base-resolved line) as any merge, and skips
+# only GitHub's (base-merged alone). D merges main into pr1 by hand and drops main's SWARM_M1 row.
 wg -C "${W}" checkout -q -b d "${P1}"; wg -C "${W}" merge -q --no-ff --no-commit main > /dev/null 2>&1 || true
 D="$(wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" "$(row SWARM_P2 bin/p2.sh)")"
-# dropped <tail> — swarm.sh dropped-lines --story s at D (pr_head), events.tsv saying merge made D (with
-# " ~~ <tail>" when not empty); rc its exit, ${ROOT}/out its output, where a dropped row's tab is gone.
+# dropped [resolved] — swarm.sh dropped-lines --story s at D (pr_head), events.tsv saying merge made D
+# (base-merged), and with [resolved] that merge made it itself (base-resolved, as merge writes it, first);
+# rc its exit, ${ROOT}/out its output, where a dropped row's tab is gone.
 dropped() {
   pr_head "${D}"; mkdir -p "${P}/.swarm"
-  printf '2026-12-05T00:00:00Z\tmerge\ts\t-\tbase-merged %s from %s%s\n' "${D}" "${P1}" "${1:+ ~~ $1}" > "${P}/.swarm/events.tsv"
+  : > "${P}/.swarm/events.tsv"
+  [[ -z "${1:-}" ]] || printf '2026-12-05T00:00:00Z\tmerge\ts\t-\tbase-resolved %s\n' "${D}" >> "${P}/.swarm/events.tsv"
+  printf '2026-12-05T00:00:00Z\tmerge\ts\t-\tbase-merged %s from %s\n' "${D}" "${P1}" >> "${P}/.swarm/events.tsv"
   rc=0; (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" \
     bash "${SWARM}" dropped-lines --story s o/r 7 "${D}" main > "${ROOT}/out" 2>&1) || rc=$?
 }
-dropped resolved=lists
+dropped resolved
 is "dropped-lines, merge's own resolution: scanned, and main's dropped row found" "1|yes" \
   "${rc}|$(grep -qxF "${D:0:7} ${LIST}: SWARM_M1bin/m1.sh" "${ROOT}/out" && echo yes)"
 dropped ""

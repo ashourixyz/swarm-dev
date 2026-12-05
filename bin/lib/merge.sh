@@ -593,7 +593,7 @@ base_moved() {
 # merge read it, or GitHub's merge for another merge of this PR) sends that head through the same
 # checks. A conflict goes to base_union first, with merge_pr's local branch, the PR's branch: when it
 # resolves the conflict (every conflicted file an append-only list file, every hunk only added lines),
-# it logs `base-merged <new head> from <head>` with resolved=lists in the tail (base_resolved), prints a
+# it logs `base-resolved <new head>` (base_resolved), then `base-merged <new head> from <head>`, prints a
 # `resolved:` line and the `base merged:` line, and sets BASE_NEW and BASE_RESOLVED. Otherwise it prints
 # a `not resolved:` line naming why, and refuses ending in the builder's merge of the base, the one
 # failure here that needs it; with <merged> set, <head> is GitHub's earlier merge, which the builder's
@@ -676,7 +676,8 @@ merge_base_update() {
 
 # base_union_try <owner/repo> <pr> <head> <base> — merge_base_update's step on a conflict GitHub would
 # not merge in: base_union, on merge_pr's local branch (the PR's branch). When it pushed its merge, log
-# `merge <slug> base-merged <new> from <head>` with resolved=lists in the tail (base_resolved), print a
+# `merge <slug> base-resolved <new>` (base_resolved), then `merge <slug> base-merged <new> from <head>`
+# (base_merged: merge's own head, which it waits on and merges), print a
 # `resolved:` line naming the files, the new commit and the branch, then the `base merged:` line, set
 # BASE_NEW and BASE_RESOLVED, and succeed. Otherwise print `not resolved: <PR URL>'s conflict with
 # <base>: <why>` and fail, so merge_base_update refuses the conflict as before.
@@ -691,7 +692,9 @@ base_union_try() {
     return 1
   fi
   ok="${ok#union: }"; new="${ok%% *}"; files="${ok#* }"
-  record_event merge "${MERGE_TARGET}" "base-merged ${new} from $3" resolved=lists
+  # base-resolved first: a reader of a slug's last merge line (merge_refused) still finds base-merged.
+  record_event merge "${MERGE_TARGET}" "base-resolved ${new}"
+  record_event merge "${MERGE_TARGET}" "base-merged ${new} from $3"
   echo "resolved: ${url}'s conflict with $4 was only in ${files// /, }, where both sides only added lines: merge kept both sides (ours, then theirs) in ${new:0:7}, a signed commit it pushed to ${branch}"
   echo "base merged: ${url} is now ${new:0:7} (${3:0:7} with $4 merged in); waiting up to ${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}s for its CI"
   BASE_NEW="${new}"; BASE_RESOLVED=1
@@ -1010,11 +1013,11 @@ base_merged_from() {
 }
 
 # base_resolved <sha> — succeed when events.tsv records <sha> as a head merge base_union made, keeping both
-# sides of a conflict in list files: a `base-merged <sha> from <head>` line (base_merged) with
-# resolved=lists in its tail. It is merge's own commit, not GitHub's, so dropped_lines scans it.
+# sides of a conflict in list files (base_union_try's `merge <slug> base-resolved <sha>`, read without its
+# key=value tail). It is merge's own commit, not GitHub's, so dropped_lines scans it.
 base_resolved() {
-  awk -F'\t' -v o="base-merged $1 from " -v sep="${EVENT_SEP}" "${EVENT_OUTCOME_AWK}"'
-    $2 == "merge" && index(outcome($5), o) == 1 && (i = index($5, sep)) && index(" " substr($5, i + length(sep)) " ", " resolved=lists ") { f = 1; exit }
+  awk -F'\t' -v o="base-resolved $1" "${EVENT_OUTCOME_AWK}"'
+    $2 == "merge" && outcome($5) == o { f = 1; exit }
     END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
 }
 
