@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [foundation-exit, helpers-shared]
+depends_on: [foundation-exit, helpers-shared-base, helpers-shared-sections]
 ---
 
 # The flow sections about waiting and health run as Go: ci_health, lead_queue, idle_slots, holds, panes, start_failures, tell_refusals, time_in_state, run_times, test_runs, gh_calls and incidents
