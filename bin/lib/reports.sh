@@ -478,7 +478,8 @@ dataset_report() {
 #     ready_wait's median and p90 minutes over the first builds dated in the window, merged or not;
 #     then green_to_review's median and p90 minutes over the row's merged PRs that have one; then
 #     review_wait's median and p90 minutes over the same merged PRs, from their review_wait_min phase.
-# A new section is a new flow_<name>.py; neither this nor flow_report.py changes. It writes nothing but
+# A new section is a new flow_<name>.py, or a Go section with its marker bin/sections/flow/<name>;
+# neither this nor flow_report.py changes. It writes nothing but
 # its gh calls' lines in .swarm/gh-calls.tsv (bin/gh-shim's log), its cache of finished GitHub records
 # (GH_CACHE, bin/lib/gh_cache.py; --no-cache reads them all from gh again and rewrites them), the PR heads merge_ins
 # fetches and the trees and blobs its git merge-tree writes into each repo.
@@ -512,7 +513,8 @@ flow_report() {
 # over the window, with each windowed slug's depends_on, and its estimate_lines and touches (read with
 # story_text, so merged stories count); <lead session> (empty for none) is the calling session, counted as lead.
 # SWARM_REPO_DIRS gives each windowed slug's repo, as repo_dir resolves its repo: (or `!<why>` when it
-# cannot), for merge_ins.
+# cannot), for merge_ins. SWARM_SECTION_BIN is section_bin's answer for flow, the binary a Go section
+# runs in.
 flow_sections() {
   local since="$1" until="$2" epic="$3" rows="$4" lead="$5" deps="" stories="" repos="" dir slug text own="${CLAUDE_PROJECTS}/${PROJECT_DIR//[^A-Za-z0-9]/-}"
   shift 5
@@ -526,9 +528,28 @@ flow_sections() {
     repos+="${slug}"$'\t'"${dir//[$'\t\n']/ }"$'\n'
   done <<< "$(awk -F'\t' -v s="${since}" -v u="${until}" 'NR > 1 && $1 >= s && $1 <= u { print $2 }' <<< "${rows}" | sort -u)"
   # shellcheck disable=SC2154 # assigned in another file
-  SWARM_BOARD="${BOARD}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" SWARM_REPOS_DIR="${REPOS_DIR}" SWARM_AGENT_KINDS="${AGENT_KINDS}" SWARM_NO_AGENT_STARTS="${NO_AGENT_STARTS}" SWARM_AGENT_NAME_MAX="${AGENT_NAME_MAX}" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_LADDER="${CFG_escalate_ladder}" SWARM_ROWS="${rows}" SWARM_DEPS="${deps}" SWARM_STORIES="${stories}" SWARM_REPO_DIRS="${repos}" SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" python3 "${SWARM_HOME}/bin/lib/flow_report.py" \
+  SWARM_BOARD="${BOARD}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" SWARM_REPOS_DIR="${REPOS_DIR}" SWARM_AGENT_KINDS="${AGENT_KINDS}" SWARM_NO_AGENT_STARTS="${NO_AGENT_STARTS}" SWARM_AGENT_NAME_MAX="${AGENT_NAME_MAX}" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_LADDER="${CFG_escalate_ladder}" SWARM_ROWS="${rows}" SWARM_DEPS="${deps}" SWARM_STORIES="${stories}" SWARM_REPO_DIRS="${repos}" SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" SWARM_SECTION_BIN="$(section_bin flow)" python3 "${SWARM_HOME}/bin/lib/flow_report.py" \
     "${since}" "${until}" "${epic}" "${AGENTS_LOG}" "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" \
     "${SWARM_FEATURES:-${PROJECT_DIR}/docs/features.tsv}" "${BUILDER_ROLES}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "${lead}" "${own}" "$@"
+}
+
+# section_bin <runner> — the binary <runner>'s Go sections run in: nothing when
+# SWARM_HOME/bin/sections/<runner>/ holds no marker, found with a glob, so it starts no process and
+# needs no binary; otherwise binary_path's answer (./<name> for a bare name, as binary_run runs it), or
+# ! and the first line of why there is none, which each Go section then prints as its error. It always
+# returns 0, so a missing binary fails only the Go sections, never the run.
+section_bin() {
+  local m bin
+  for m in "${SWARM_HOME}/bin/sections/$1/"*; do
+    [[ -e "${m}" ]] || return 0
+    if bin="$(binary_path "${SWARM_HOME}" 2>&1)"; then
+      [[ "${bin}" == */* ]] || bin="./${bin}"
+      printf '%s\n' "${bin}"
+    else
+      printf '!%s\n' "${bin%%$'\n'*}"
+    fi
+    return 0
+  done
 }
 
 # retro [--since <tag>] [--memory <dir>] — the release retro's report, read-only, with no gh call.
