@@ -6,10 +6,9 @@
 // Each interface holds only the methods a ported command calls: a port adds the ones it needs.
 package iface
 
-import (
-	"context"
-	"io/fs"
-)
+import "context"
+
+import "io/fs"
 
 import "time"
 
