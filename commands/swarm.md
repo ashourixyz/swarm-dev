@@ -344,7 +344,9 @@ Repeat until a step below says stop:
      holds the story. A builder whose story is not ready goes to the user, since no command starts a
      fresh one. Start any other agent again by the restart rule under "More rules for the lead". For
      `(api-error)`, which comes only once no `wait` is resuming the agent, read the pane with
-     `herdr agent read <agent>` and tell the user what it shows. For `(manual)`, run the exit: for
+     `herdr agent read <agent>` and tell the user what it shows.
+     For `(sleep)`, the machine slept mid-turn and `wait --lead` has already resumed the agent: do nothing, unless the exit names the tell to run.
+     For `(manual)`, run the exit: for
      a ready story's builder it closes the pane and then restarts or holds the story, as a
      `no-agent:` line would; for any other agent it asks the user to turn manual mode off in its
      pane. That restart starts the builder in a fresh session, since a resumed one comes back in
