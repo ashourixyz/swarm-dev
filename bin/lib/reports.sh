@@ -655,11 +655,12 @@ for a in json.load(sys.stdin):
   fail_lines "${full}" "$2"
 }
 
-# fail_lines <owner/repo> <pr> — a rules-unchecked line for each test named on a line the PR's diff
-# adds (Go func TestX, Python def test_x, a check line in tests/*_test.sh, a JS it or test call) when
-# no line of the PR body holds both FAIL and its name: the builder's proof that the test can fail.
-# A moved test is not new: an added test line that matches a test line the diff removes, leading and
-# trailing whitespace aside, is skipped, one removed line for each added one.
+# fail_lines <owner/repo> <pr> — a rules-unchecked line for each test the PR creates (Go func TestX,
+# Python def test_x, a check line in tests/*_test.sh, a JS it or test call, named on a line the diff
+# adds) when no line of the PR body holds both FAIL and its name: the builder's proof that the test
+# can fail. A test whose name is on a test line the diff removes is not new: the PR changed its lines
+# or moved it. A new tests/*_test.sh file is one test, named by its path; a FAIL line that names the
+# file or one of its checks covers it.
 fail_lines() {
   local pr diff
   pr="$(gh pr view "$2" --repo "$1" --json body,url)" || die "findings: cannot read the body of $1#$2"
@@ -667,7 +668,7 @@ fail_lines() {
   diff="$(gh pr diff "$2" --repo "$1")" \
     || { echo "  FAIL lines: not checked, gh pr diff failed on $1#$2 (a diff over 20,000 lines or 300 files is refused)"; return 0; }
   PR="${pr}" python3 -c '
-import collections, json, os, re, sys
+import json, os, re, sys
 pr = json.loads(os.environ["PR"])
 body = [l for l in (pr.get("body") or "").splitlines() if "FAIL" in l]
 tests = [  # (path pattern, pattern whose group n is the test name)
@@ -676,13 +677,34 @@ tests = [  # (path pattern, pattern whose group n is the test name)
     (r"(^|/)tests/[^/]*_test\.sh$", r"\s*check\s+\x22(?P<n>(\\.|[^\x22\\])*)\x22"),
     (r"\.(test|spec)\.[cm]?[jt]sx?$", r".*?\b(it|test)\(\s*(?P<q>[\x22\x27`])(?P<n>(\\.|(?!(?P=q))[^\\])*)(?P=q)"),
 ]
-def named(diff, side):
-    """(name, stripped line) for each test named on a line on one side of the diff, + or -."""
-    path, end, out = "", None, []
+SH = 2  # a new file of this kind is one test, named by its path
+def kind(path):
+    return next((k for k, (p, _) in enumerate(tests) if path and re.search(p, path)), None)
+def side_path(p):
+    p = p.rstrip("\t")
+    return None if p == "/dev/null" else p[2:] if p[:2] in ("a/", "b/") else p
+def split(diff):
+    """{old, new, lines} for each file of the diff: its paths (None for /dev/null) and its hunks."""
+    out = []
     for line in diff:
-        if line.startswith(side * 3 + " "):
-            path, end = line[4:], None  # a/ or b/<path>: each pattern ends at $ or starts at (^|/)
-        elif line.startswith("@@"):
+        if line.startswith("diff --git "):
+            out.append({"old": None, "new": None, "lines": [], "head": True})
+        elif not out:
+            continue
+        elif out[-1]["head"] and line.startswith(("--- ", "+++ ")):
+            out[-1]["old" if line[0] == "-" else "new"] = side_path(line[4:])
+        else:
+            out[-1]["head"] = out[-1]["head"] and not line.startswith("@@")
+            if not out[-1]["head"]:
+                out[-1]["lines"].append(line)
+    return out
+def named(path, lines, side):
+    """(kind, name) for each test named on a line on one side of a file of the diff, + or -."""
+    k, end, out = kind(path), None, []
+    if k is None:
+        return out
+    for line in lines:
+        if line.startswith("@@"):
             end = None  # ponytail: a hunk that opens inside a heredoc reads its fixture as tests
         elif line[:1] in (side, " "):
             # A heredoc in a shell file is a fixture, not tests: skip to its end word, on context
@@ -693,29 +715,35 @@ def named(diff, side):
             if path.endswith(".sh"):
                 h = re.search(r"(?<!<)<<(?!<)-?\s*[\x22\x27]?([A-Za-z_]\w*)", line[1:])  # not 1<<3
                 end = h and h[1]
-            if line[0] != side:
-                continue
-            for p, t in tests:
-                m = re.search(p, path) and re.match(t, line[1:])
-                if m:
-                    out.append((m["n"], line[1:].strip()))
+            m = line[0] == side and re.match(tests[k][1], line[1:])
+            if m:
+                out.append((k, m["n"]))
     return out
-diff = sys.stdin.read().splitlines()
-# A test line the diff removes, as a test (not a fixture or a doc), pays for one added twin: moved.
-removed = collections.Counter(l for _, l in named(diff, "-"))
-names = []
-for n, l in named(diff, "+"):
-    if removed[l] > 0:
-        removed[l] -= 1
-    elif n not in names:
-        names.append(n)
-for n in names:
+def name_pat(n):
     # The whole name as the test prints it: each unescaped expansion (a dollar sign, \x24, then a
     # word, braces or parentheses) stands for what it expands to, maybe nothing, and the rest is
     # unescaped.
     parts = re.split(r"(?<!\\)\x24(?:\{[^}]*\}|\([^)]*\)|\w+)", n)
     parts = [re.escape(re.sub(r"\\(\W)", r"\1", x)) for x in parts]
-    pat = r"(?<!\w)" + ".*".join(parts) + r"(?!\w)"
-    if not any(re.search(pat, l) for l in body):
+    return r"(?<!\w)" + ".*".join(parts) + r"(?!\w)"
+files = split(sys.stdin.read().splitlines())
+# A test line the diff removes, as a test (not a fixture or a doc), names a test the base has.
+base = set()
+for f in files:
+    base.update(named(f["old"], f["lines"], "-"))
+need = []  # (what the line names, the patterns of which a FAIL line may match one)
+for f in files:
+    added = named(f["new"], f["lines"], "+")
+    if f["old"] is None and kind(f["new"]) == SH:
+        # Its path, maybe after ./, or its bare file name, but not the tail or head of another path:
+        # a full stop may end the sentence, never start an extension.
+        file_pat = r"(?<![\w./-])(\./)?(%s|%s)(?![\w/-]|\.\w)" % (re.escape(f["new"]), re.escape(os.path.basename(f["new"])))
+        need.append((f["new"], [file_pat] + [name_pat(n) for _, n in added]))
+        continue
+    for k, n in added:
+        if (k, n) not in base and n not in [w for w, _ in need]:
+            need.append((n, [name_pat(n)]))
+for n, pats in need:
+    if not any(re.search(pat, l) for pat in pats for l in body):
         print("  rules-unchecked: %s has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked %s …)" % (n, pr["url"]))' <<< "${diff}"
 }

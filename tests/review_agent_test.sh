@@ -223,6 +223,16 @@ check "the brief reads the PR body for the builder's codex loop (a failed read t
 bbrief="$(run _brief s1 | tr -s '[:space:]' ' ')"
 check "the builder's brief still runs codex-review against its story before it commits, and records the loop in the PR body" "yes" \
   "$(has "Run \`SWARM_STORY=s1 SWARM_PROJECT=${p} ${SWARM} codex-review main\` before committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the loop in the PR body." "${bbrief}")"
+# A builder pushes once the test files for its change pass, or once its run reaches stall_minutes
+# (the config's value, 30 by default), and leaves the rest of the run going. If review_tests_rule drops
+# the sentence, or stops reading stall_minutes from the config, builders wait hours on a mapped run
+# again: this goes red.
+pushsoon() { echo "Run them in the background. Once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` ($1 minutes), push and open the PR without waiting for the rest, and leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a later file fails, fix it and push."; }
+echo "stall_minutes = 45" > "${p}/.claude/swarm/config"
+bbrief45="$(run _brief s1 | tr -s '[:space:]' ' ')"
+: > "${p}/.claude/swarm/config"
+check "the builder's brief pushes once the change's test files pass or the run reaches stall_minutes, naming the config's value, and leaves the rest of the run going" "yes|yes" \
+  "$(has "$(pushsoon 30)" "${bbrief}")|$(has "$(pushsoon 45)" "${bbrief45}")"
 # The sentence finding_rule gives every review agent: which --reviewer value names which reviewer.
 MAPPING="<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from \`swarm.sh codex-review\` (fallback when it printed \"reviewed by fallback\"), ci for the PR review bot's or a \`swarm.sh findings\` note's, conductor for a line the dropped-lines check printed (the review agent's check keeps the conductor's old value), and lead only for one from the lead's own reading."
 # logs_findings <brief> — the brief's log-finding lines, filled in with --reviewer codex, a kind, a PR
@@ -1127,7 +1137,7 @@ cat > "${FLOWBIN}/gh" <<EOF
 case "\$*" in
   *"--jq .headRefOid"*) cat "${FXH}/head"; exit ;;
   *"--json body"*) echo "body \$(git rev-parse HEAD)" >> "${FLOWLOG}"; echo "codex: one run, no findings left: a clean pass"; exit ;;
-  *"/check-runs"*) for a in "\$@"; do p="\${a}"; done; s="\${p#*/commits/}"; echo "ci \${s%%/*}" >> "${FLOWLOG}" ;;
+  *"/check-runs"*) for a in "\$@"; do [ "\${a}" = -i ] || p="\${a}"; done; s="\${p#*/commits/}"; echo "ci \${s%%/*}" >> "${FLOWLOG}" ;;   # the gh shim appends -i to a conditional read
 esac
 exec "${MGH}/gh" "\$@"
 EOF
