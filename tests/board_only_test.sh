@@ -229,13 +229,13 @@ for wf, names in GATED.items():
         check("%s: a checkout before the gate fetches the base" % at,
               any((field(s, "uses") or "").startswith("actions/checkout@")
                   and re.search(r"^\s*fetch-depth:\s*0\b", "\n".join(s), re.M) for s in steps[:g]))
-        # Go before the gate, on every run: the base's copy of the gate may build and run the binary.
+        # Go before the gate, on every run the gate makes: the base's copy of the gate may build and run the binary.
         early = [s for s in steps[:g] if sets_go(s)]
         check("%s: one step before the gate sets Go up" % at, len(early) == 1)
         for s in early:
             body = "\n".join(s)
-            check("%s: '%s' runs on every run, reads go.mod and pins setup-go by SHA with cache: false" % (at, field(s, "name")),
-                  field(s, "if") is None and re.match(r"actions/setup-go@[0-9a-f]{40}(\s|$)", field(s, "uses")) is not None
+            check("%s: '%s' runs whenever the gate does, reads go.mod and pins setup-go by SHA with cache: false" % (at, field(s, "name")),
+                  field(s, "if") == field(steps[g], "if") and re.match(r"actions/setup-go@[0-9a-f]{40}(\s|$)", field(s, "uses")) is not None
                   and re.search(r"^\s*go-version-file:\s*go\.mod\s*$", body, re.M) is not None
                   and re.search(r"^\s*cache:\s*false\s*$", body, re.M) is not None)
         late = ["'%s'" % field(s, "name") for s in steps[g + 1:] if sets_go(s)]

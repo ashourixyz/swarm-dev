@@ -1,8 +1,7 @@
 # The method
 
 Work is planned top-down, you approve each level before the next is made, and every agent at every
-level runs in its own herdr pane so you can watch it. This is the short guide. The detail behind
-each step is in the reference files that [`reference.md`](reference.md) lists.
+level runs in its own herdr pane so you can watch it. This is the short guide. The detail behind each step is in the reference files that [`reference.md`](reference.md) lists.
 
 ## The planning chain
 
@@ -20,7 +19,7 @@ each step is in the reference files that [`reference.md`](reference.md) lists.
    `ready` stories in parallel panes and starts a review agent on each PR as it opens. The review
    agent merges the PR, or hands it to you to merge (reference-building.md § Building, reference-merging.md § Merging). With a
    merge queue each reviewed PR is enqueued at once, else they merge one at a time. A PR whose base gained code since its CI ran gets the base merged in on GitHub
-   (by its builder on a conflict) and runs CI again before it merges. Two stories clash only when their `touches` name the same file in the same repo and the same first word of a part (`file:part`), or when both name the bare file. A bare
+   (by its builder on a conflict, unless it is only rows both sides added to a list file, which `swarm.sh merge` keeps both of itself) and runs CI again before it merges. Two stories clash only when their `touches` name the same file in the same repo and the same first word of a part (`file:part`), or when both name the bare file. A bare
    file does not clash with a part of it. A part's first word skips a leading `§`, `#`, "the", "a" or "an". Otherwise both build at once. A builder whose PR conflicts with its base merges its base in, resolves it, reruns
    the tests and pushes; a conflict never sends a story back to `ready`. Codex reviews each story in its builder alone, before the
    builder commits; the review agent runs no codex, and each of its rounds (one review whose findings went back to the builder) runs its gates: green CI, the dropped-lines check and a PR body that records the builder's codex loop. From round 2 (the round cap) the review agent sends the builder only a regression the PR introduces or a line now false about the code, and declines the rest as `deferred`. A review on the latest head whose findings are all declined is a pass: the review agent
@@ -64,8 +63,7 @@ Three parties do the work, and the plan decides which one does each step, not th
 A story is `kind: lead`, never an agent's, when it:
 
 - changes real cloud, uses credentials, or changes permissions;
-- is hard to undo (deletes data, turns something off, a production change): its **Done when** names
-  your go-ahead;
+- is hard to undo (deletes data, turns something off, a production change): its **Done when** names your go-ahead;
 - needs a person: a decision, a portal click, another team's approval, a network only you can reach,
   or the answer to an open question, which the board's **Waiting on you** view then lists. That step
   is a **You:** line in the story, and the lead does the rest around it.
@@ -129,21 +127,23 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 | `top_rung_rounds` | `2` | `N`: with `escalate_ladder` set, the Nth round of review findings on its top rung holds the story for the lead instead; at least `2` (reference-models.md § Settings) |
 | `builder_subagent_model` | empty | a model such as `haiku` that builders' subagents run on. Empty leaves Claude Code's choice (reference-models.md § Settings) |
 | `goal` | `off` | `N`: each builder gets a `/goal` condition and N more turns to meet it. Needs Claude Code 2.1.269 or later (reference-building.md § Building) |
+| `codex` | `on` | `off`: for a project whose PRs already have a review bot. Builders run no codex review, and each story PR's review agent triages the bot's comments in codex's place, waiting up to `codex_minutes` for its review. `swarm.sh codex-review` runs no codex for any caller, so the planning passes get no codex review either (reference-building.md § Building) |
 | `codex_minutes` | `10` | `swarm.sh codex-review` stops codex after this many minutes. A retry after a rate limit counts inside it (reference-building.md § Building) |
 | `fallback_reviewer` | empty | a model such as `sonnet` that reviews in codex's place when codex hits its usage or rate limit, cannot reach its provider or times out. Empty skips the review (reference-building.md § Building) |
 | `lead` | `off` | read by nothing since the terminal dashboard was deleted; a config that sets it still loads (reference-models.md § Settings) |
 | `merge_admin` | `off` | `on`: `swarm.sh merge` passes `--admin` to `gh pr merge`, for a repo whose ruleset requires an approving review, but only once its own checks pass and the base has no other rule `--admin` would skip (reference-models.md § Settings) |
-| `merge_protected` | `off` | `on`: under `merge = agent`, `swarm.sh merge` merges a reviewed story PR that changes a protected path instead of holding it for you, and says so. Every other hold and gate stays (reference-merging.md § Merging) |
+| `merge_protected` | `off` | `on`: under `merge = agent`, `swarm.sh merge` merges a reviewed story PR on a protected path instead of holding it, and says so. `code`: only on swarm-dev's protected Go packages. Other holds stay (reference-merging.md § Merging) |
+| `merge_costs` | `off` | `on`: under `merge = agent`, `swarm.sh merge` merges a PR whose story, or a story it stacks on, has `costs: money`, and a board PR that changes a `costs:` line, instead of holding them for you. It says so when it does. Every other hold and gate stays (reference-merging.md § Merging) |
 | `review_verify` | `ci` | `full`: a review agent's first round may run the project's tests for the changed files and check the builder's mutation proofs; later rounds trust CI. `ci`: every round trusts CI (reference-models.md § Settings) |
 | `demote_kinds` | empty | finding kinds, comma-separated, such as `duplicate-code,efficiency`: on round 1, a review agent sends the builder a finding of one of them only when it is a regression the PR introduces or a line now false about the code, and declines the rest as `deferred`. Empty: off (reference-models.md § Settings) |
 | `lead_epics` | `off` | `on`: the lead may set an epic `active` on its own. `off`: an epic that is not `active` yet (new, draft, `later`, `split`, `review` or `done`) goes `active` only with your agreement (`agreed:`), a `parent:`, or an HLD that grants `epics` (`swarm.sh grants`; reference-models.md § Settings), and `swarm.sh board-pr` refuses a board PR that sets one `active` with none of them |
+| `lead_stop` | `on` | `off`: the lead's Stop hook lets every turn end at once, and reads no step. It suits a lead that `/loop` drives, which wakes on its own schedule. `on`: the hook blocks a turn's end while `next`'s step has not started, and reuses a step it read in the last minute (reference-lead.md § The lead) |
 | `commit_trailers` | empty | trailers such as `Co-Authored-By: Name <email>`, `;` between several, that every builder's brief tells it to end each commit with (reference-models.md § Settings) |
 | `agent_env` | empty | variable names, separated by spaces, that every agent of every role gets with your session's values, such as a provider's key and endpoint (reference-models.md § Settings) |
 | `usage_warn_percent` | empty | a whole number from 1 to 100: `wait --lead` prints one `usage:` line the first time a usage week's estimate reaches it. It is only an estimate, from the session logs, and it counts Fable low until you give it a `/usage` reading; `/usage` is the only truth. A warning, never a gate. Empty is off (reference-models.md § Settings) |
 
 In swarm-dev's own repo, `merge = agent` also holds for you a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/`, `internal/layers/` (whose Go checks keep those four packages' rules inside them) or `.claude-plugin/` (reference-merging.md § Merging).
-The project is `$SWARM_PROJECT` if set, else the nearest directory up with `.claude/swarm/config`, else the git repo you are in; a worktree resolves to its main checkout. It need not be a git repo: a board in a notes vault works if every story names its `repo:`.
-When the board is not in the story's repo, the builder leaves the story file alone and the lead runs `swarm.sh finish <slug>` on merge.
+The project is `$SWARM_PROJECT` if set, else the nearest directory up with `.claude/swarm/config`, else the git repo you are in; a worktree resolves to its main checkout. It need not be a git repo: a board in a notes vault works if every story names its `repo:`. When the board is not in the story's repo, the builder leaves the story file alone and the lead runs `swarm.sh finish <slug>` on merge.
 
 ## Where the rest is
 

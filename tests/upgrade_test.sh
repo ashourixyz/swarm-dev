@@ -28,7 +28,12 @@
 # --foreground upgrade runs detached, outlives the shell that started it, is named by a second
 # upgrade (which starts nothing) and by status, and moves a builder busy at first once it is idle;
 # every run ends on one line per agent. A conductor skipped as closed after its handover stays skipped
-# on a TERM, told nothing. A builder whose Claude review agent is busy waits for it; one
+# on a TERM, told nothing. The run ends at its end (its limit plus its stop), however long a herdr
+# call takes: a start that hangs through a TERM is KILLed there, and the last line says time limit and
+# names the agents not moved; a TERM or an INT while one hangs ends every process of the run within a
+# few seconds; either way the project is let go. A KILL to the worker's process group still ends the
+# rounds' group. A restart is not begun with less than a round left
+# before the end. A builder whose Claude review agent is busy waits for it; one
 # still busy at the end is named, and so is its builder, for it; one skipped as closed holds nothing,
 # whatever Claude Code's list reads at the hold. docs/reference*.md and
 # commands/swarm.md describe it. An empty version record reads as unknown, and no message file is
@@ -42,7 +47,8 @@
 # while ${H}/pifail exists, and claude ignores ctrl+c while ${H}/noexit does), pane run keeps the launch file it runs as ${H}/launch-<pane>,
 # pane wait-output fails while ${H}/envfail exists, and an agent prompt asking for a handover writes
 # its file (not while ${H}/nohandover exists) and runs ${H}/onhandover if there is one; agent start
-# hangs while ${H}/slowstart exists; agent list fails three times once ${H}/listfail exists, and
+# hangs while ${H}/slowstart exists, and while ${H}/hangstart does, for 2 minutes at most, ignoring a TERM, as a prompt telling a
+# conductor the upgrade stopped before it moved it does while ${H}/hangprompt exists; agent list fails three times once ${H}/listfail exists, and
 # always while ${H}/listdown does, and once while ${H}/listfail1 does; agent list runs ${H}/onlist once, after printing, once the claude
 # stub's call numbered in ${H}/arm has made ${H}/armed (each claude call logs "claude <n>"); a prompt
 # telling an agent it was restarted fails while ${H}/promptfail exists, and one telling it upgrade could not
@@ -130,9 +136,11 @@ case "$1 $2" in
   "pane run") p="$3"; eval "set -- $4"; for f; do :; done; cp "$f" "$H/launch-$p" ;;   # the launch file, its last word
   "agent start") read -r -t 1 _ 2>/dev/null || true   # takes a line of its stdin, as a real command may
                  i=0; while [ -e "$H/slowstart" ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
+                 [ ! -e "$H/hangstart" ] || { trap '' TERM; i=0; while [ -e "$H/hangstart" ] && [ "$i" -lt 1200 ]; do sleep 0.1; i=$((i + 1)); done; }
                  n="$3"; shift 2; while [ "$1" != --pane ]; do shift; done; rm -f "$H/exited-$2"
                  [ ! -x "$H/onstart-$n" ] || "$H/onstart-$n" ;;
   "agent prompt") case "$4" in *"restarted you on"*) [ -e "$H/promptfail" ] && exit 1 ;; *"could not restart you"*) [ -e "$H/sayfail" ] && exit 1 ;; esac
+                  case "$4" in *"before it moved you"*) [ ! -e "$H/hangprompt" ] || { trap '' TERM; i=0; while [ -e "$H/hangprompt" ] && [ "$i" -lt 1200 ]; do sleep 0.1; i=$((i + 1)); done; } ;; esac
                   f="$(printf '%s' "$4" | grep -o '/[^:]*/\.swarm/handover-[^ :]*\.md' | head -1)"
                   case "$4" in *"Write a handover"*) [ -e "$H/nohandover" ] || [ -z "$f" ] || echo "PRs and rounds" > "$f"
                                                      [ ! -x "$H/onhandover" ] || "$H/onhandover" ;; esac
@@ -160,10 +168,13 @@ claude_list idle idle idle
 mkdir -p "${H}/tmp"
 ENVV=(TMPDIR="${H}/tmp" SWARM_PROJECT="${P}" PROVIDER_KEY=provider-key HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_SLEEP_SCALE=0.01 PATH="${H}/bin:${H}/old/0.21.0/bin:${H}/shared:${PATH}")
 echo 0 > "${H}/run"; echo 0 > "${H}/runs"   # run: 0 between runs, so no call is the case's own; runs: the last number given
-upgrade() { # [epic] — run upgrade --foreground from the project, its output in ${H}/out and exit code in rc
+upgrade() { # [epic] — run upgrade --foreground from the project, its output in ${H}/out and exit code in rc.
+  # WAIT_MS, GRACE_MS and STOP_MS set the run's limit, conductor grace and stop (STOP_MS 10 minutes by default,
+  # so the run's end never cuts a case's first round short), SCALE the sleeps' scale.
   : > "${LOG}"; rc=0; rm -f "${H}/claude.count" "${P}/.swarm/inbox/conduct-e.md"
   RUN=$(($(cat "${H}/runs") + 1)); echo "${RUN}" > "${H}/runs"; echo "${RUN}" > "${H}/run"   # a file, so a call in a subshell numbers its run too
   (cd "${P}" && env "${ENVV[@]}" UPGRADE_TEST_RUN="${RUN}" SWARM_UPGRADE_GRACE_MS="${GRACE_MS:-200}" SWARM_UPGRADE_WAIT_MS="${WAIT_MS:-60000}" \
+    SWARM_UPGRADE_STOP_MS="${STOP_MS:-600000}" SWARM_SLEEP_SCALE="${SCALE:-0.01}" \
     bash "${SWARM}" upgrade "$@" --foreground > "${H}/out" 2>&1) || rc=$?
   echo 0 > "${H}/run"
 }
@@ -224,7 +235,7 @@ check "it is named as left on its old version" "yes" "$(has 'b1: left on 0.21.0:
 check "the conductor already on this version is paused for the restarts, then told to carry on, never restarted" "1|1|yes|" \
   "$(calls 'agent prompt w:c' | grep -c 'Write a handover')|$(calls 'agent prompt w:c' | grep -c "Builders restarted on swarm-dev ${NEW}: b2. Left on their old version: b1.")|$(has "conduct-e: already on ${NEW}, told to carry on" "$(cat "${H}/out")")|$(calls 'pane send-keys w:c')"
 check "b1's version is still the old one" "0.21.0" "$(cat "${P}/.swarm/versions/b1")"
-check "the tally counts b2 as moved, not the conductor only told to carry on" "upgrade done: 1 moved, 1 left (exit 1)" "$(tail -1 "${H}/out")"
+check "the tally counts b2 as moved, not the conductor only told to carry on, and says the time limit ended the run" "upgrade stopped (time limit): 1 moved, 1 left (exit 1); not moved: b1" "$(tail -1 "${H}/out")"
 
 # --- b1 reads busy (background shells), but its log says its turn is over: restarted, and told to
 # start its background commands again. A log ending in a tool call with no result, and a session
@@ -551,7 +562,7 @@ for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 echo '[{"sessionId":"sc","status":"idle"},{"sessionId":"s1","status":"busy"},{"sessionId":"s2","status":"idle"},{"sessionId":"s4","status":"idle"}]' > "${H}/claude.json"; rm -f "${H}/flip" "${H}/flip2" "${H}/took-sc"
 echo 1 > "${H}/arm"
 WAIT_MS=300 upgrade e
-check "a ready conductor gone at the end is skipped as closed, never told to give up, not left" "yes|1|0|0|yes|upgrade done: 1 moved, 1 left (exit 1)" \
+check "a ready conductor gone at the end is skipped as closed, never told to give up, not left" "yes|1|0|0|yes|upgrade stopped (time limit): 1 moved, 1 left (exit 1); not moved: b1" \
   "$([[ -e "${H}/took-sc" ]] && echo yes || echo no)|$(grep -cx 'skipped (closed): conduct-e' "${H}/out")|$(grep -c '^conduct-e: ' "${H}/out")|$(calls 'agent prompt w:c' | grep -c 'gave up waiting')|$(has 'b1: left on 0.21.0: still busy at the end of the wait' "$(cat "${H}/out")")|$(tail -1 "${H}/out")"
 # Busy after its handover (b2's start makes it so, and it stays busy), then gone at the end: the run
 # moves both builders and succeeds.
@@ -565,7 +576,7 @@ chmod +x "${H}/onstart-b2"
 echo 1 > "${H}/arm"
 WAIT_MS=2000 upgrade e
 rm -f "${H}/onstart-b2" "${H}/onlist" "${H}/arm" "${H}/armed"
-check "a busy conductor gone at the end after its handover is skipped as closed, and the run succeeds" "yes|0|1|0|0|no|upgrade done: 2 moved, 0 left (exit 0)" \
+check "a busy conductor gone at the end after its handover is skipped as closed, and the run succeeds" "yes|0|1|0|0|no|upgrade stopped (time limit): 2 moved, 0 left (exit 0); not moved: none" \
   "$([[ -e "${H}/took-sc" ]] && echo yes || echo no)|${rc}|$(grep -cx 'skipped (closed): conduct-e' "${H}/out")|$(grep -c '^conduct-e: ' "${H}/out")|$(calls 'agent prompt w:c' | grep -c 'gave up waiting')|$(grep -qs 'gave up waiting' "${P}/.swarm/inbox/conduct-e.md" && echo yes || echo no)|$(tail -1 "${H}/out")"
 rm -f "${H}/took-sc"
 
@@ -679,7 +690,7 @@ kill -TERM "${UPID:-0}" 2>/dev/null || true
 for _ in $(seq 150); do kill -0 "${UPID:-0}" 2>/dev/null || break; sleep 0.2; done
 kill -0 "${UPID:-0}" 2>/dev/null && { echo "the stopped upgrade never ended" >&2; kill -9 "${UPID}" 2>/dev/null || true; }
 check "the stopped run named b1, told the conductor which builders moved, let it go, and logged its stop" \
-  "yes|1|no|upgrade stopped: 1 moved, 2 left (exit 143)|no" \
+  "yes|1|no|upgrade stopped: 1 moved, 2 left (exit 143); not moved: b1 conduct-e|no" \
   "$(has 'b1: left on 0.21.0: the upgrade was stopped' "$(cat "${ULOG}")")|$(calls 'agent prompt w:c' | grep -c "was stopped before it moved you. Builders restarted on swarm-dev ${NEW}: b2. Left on their old version: b1.")|$([[ -e "${P}/.swarm/inbox/conduct-e.upgrade" ]] && echo yes || echo no)|$(tail -1 "${ULOG}")|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)"
 
 # --- A conductor whose handover is in and whose session goes by its restart's own idle check (b2's
@@ -702,7 +713,7 @@ kill -TERM "${UPID:-0}" 2>/dev/null || true
 for _ in $(seq 300); do kill -0 "${UPID:-0}" 2>/dev/null || break; sleep 0.2; done
 kill -0 "${UPID:-0}" 2>/dev/null && { echo "the stopped upgrade never ended" >&2; kill -9 "${UPID}" 2>/dev/null || true; }
 rm -f "${H}/onstart-b2"
-check "a conductor skipped as closed after its handover stays skipped on a TERM: told nothing, named once, not left" "yes|1|0|no|upgrade stopped: 2 moved, 1 left (exit 143)" \
+check "a conductor skipped as closed after its handover stays skipped on a TERM: told nothing, named once, not left" "yes|1|0|no|upgrade stopped: 2 moved, 1 left (exit 143); not moved: x1" \
   "${closed_seen}|$(grep -cx 'skipped (closed): conduct-e' "${ULOG}")|$(grep -c '^conduct-e: ' "${ULOG}")|$(grep -qs 'was stopped before it moved you' "${P}/.swarm/inbox/conduct-e.md" && echo yes || echo no)|$(tail -1 "${ULOG}")"
 
 # --- A TERM while a restart is under way names that builder as left, with how to resume it.
@@ -716,8 +727,112 @@ kill -TERM "${UPID:-0}" 2>/dev/null || true
 for _ in $(seq 150); do kill -0 "${UPID:-0}" 2>/dev/null || break; sleep 0.2; done
 kill -0 "${UPID:-0}" 2>/dev/null && { echo "the stopped upgrade never ended" >&2; kill -9 "${UPID}" 2>/dev/null || true; }
 rm -f "${H}/slowstart" "${H}/exited-w:b1"; echo "b1 w:b1 s1" >> "${H}/agents"
-check "the builder cut off mid-restart is left with its resume hint, the tally counts it" "1|upgrade stopped: 0 moved, 3 left (exit 143)" \
+check "the builder cut off mid-restart is left with its resume hint, the tally counts it" "1|upgrade stopped: 0 moved, 3 left (exit 143); not moved: b1 b2 conduct-e" \
   "$(grep -cx "b1: left on 0.21.0: the upgrade was stopped; not started again; if pane w:b1 shows a shell, claude --resume s1, run in ${H}/wt w:b1, brings the session back" "${ULOG}")|$(tail -1 "${ULOG}")"
+
+# The hang cases below each start a detached run of epic e whose b1 start hangs (hangstart), a call
+# a TERM does not end, and read the process groups of the worker's tree once that start is under way.
+tree_pids() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do tree_pids "${c}"; done; echo "$1"; }
+hang_start() { # [env assignments] — start the run, with these after ENVV, and wait for b1's start: UPID,
+  # started, pgids (the process groups of the worker's tree) and hung (the hung call's pid)
+  for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
+  claude_list idle idle idle; : > "${LOG}"; rm -f "${ULOG}"; touch "${H}/hangstart"
+  (cd "${P}" && env "${ENVV[@]}" SWARM_UPGRADE_WAIT_MS=120000 "$@" bash "${SWARM}" upgrade e) > "${H}/out" 2>&1
+  UPID="$(sed -n 's/.*: pid \([0-9]*\), log .*/\1/p' "${H}/out")"
+  for _ in $(seq 300); do grep -q '^agent start b1 ' "${LOG}" && break; sleep 0.2; done
+  started="$(grep -c '^agent start b1 ' "${LOG}")" || started=0   # none: the checks say so, set -e would not
+  pgids="$(for p in $(tree_pids "${UPID:-1}"); do ps -o pgid= -p "${p}" 2>/dev/null || true; done | tr -d ' ' | sort -u | paste -sd, -)"
+  hung="$(pgrep -f "${H}/bin/herdr agent start" | paste -sd' ' -)" || hung=""
+}
+hang_wait() { # <seconds> [<signal> <target>] — send the run's worker (<target>, its pid, or -pid for its
+  # process group) <signal>, from t0, else wait from the caller's t0; then wait up to <seconds> for every
+  # process of pgids to end: took, left and hung_after. It kills nothing, so a run that has not ended
+  # still holds the project for what comes next.
+  local polls=$(($1 * 5)) i
+  if [[ -n "${2:-}" ]]; then
+    t0="$(date +%s)"
+    if [[ "${UPID}" =~ ^[1-9][0-9]*$ ]]; then kill "$2" -- "$3" 2>/dev/null || true; fi   # never kill 0: the test's own group
+  fi
+  for ((i = 0; i < polls; i++)); do [[ -z "$(pgrep -g "${pgids:-1}" 2>/dev/null)" ]] && break; sleep 0.2; done
+  took=$(($(date +%s) - t0)); left="$(pgrep -g "${pgids:-1}" 2>/dev/null | paste -sd' ' -)" || left=""
+  hung_after="$(pgrep -f "${H}/bin/herdr agent start" | paste -sd' ' -)" || hung_after=""
+}
+hang_clean() { # KILL what is left of the run, and clear the hangs
+  local p
+  for p in $(pgrep -g "${pgids:-1}" 2>/dev/null) $(pgrep -f "${H}/bin/herdr agent start" 2>/dev/null); do kill -KILL "${p}" 2>/dev/null || true; done
+  rm -f "${H}/hangstart" "${H}/hangprompt" "${H}/exited-w:b1"
+}
+second_upgrade() { # <what> — before anything of the run is killed: a second upgrade, its agents already
+  # on this version, starts at once, so no run holds the project; one still running would be named
+  for n in conduct-e b1 b2; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
+  upgrade e
+  check "a second upgrade after $1 starts at once" "0|0|yes" \
+    "${rc}|$(grep -c 'already runs here' "${H}/out")|$(has "swarm.sh upgrade e to ${NEW}: pid" "$(cat "${H}/out")")"
+}
+
+# --- The run ends at its end (its limit plus SWARM_UPGRADE_STOP_MS, from its start), however long a
+# herdr call takes. The run stops the hung start there, KILLing what the TERM left, names the agents it
+# had not moved (b1 with how to resume it), tells the conductor it paused to carry on, and lets the
+# project go, so a second upgrade starts at once. Without the alarm, the run would last as long as the
+# hung call; without the KILL, the call would outlive the run.
+t0="$(date +%s)"
+hang_start SWARM_UPGRADE_WAIT_MS=15000 SWARM_UPGRADE_STOP_MS=2000 SWARM_UPGRADE_GRACE_MS=200   # time for a slow first round to reach b1
+hang_wait 60
+check "a start that hangs past the run's end is cut off there: the run ends within its end and a few seconds" "1|yes|||yes" \
+  "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15 + 2 + 20)) && echo yes || echo "no, ${took}s")"
+check "its last line says it reached its time limit and names the agents it had not moved" \
+  "upgrade stopped (time limit): 0 moved, 3 left (exit 1); not moved: b1 b2 conduct-e" "$(tail -1 "${ULOG}")"
+check "b1, cut off mid-restart, is left with how to resume it; the conductor is told to carry on; the project is let go" "1|1|no|no" \
+  "$(grep -cx "b1: left on 0.21.0: the upgrade reached its time limit; not started again; if pane w:b1 shows a shell, claude --resume s1, run in ${H}/wt w:b1, brings the session back" "${ULOG}")|$(calls 'agent prompt w:c' | grep -c 'reached its time limit before it moved you')|$([[ -e "${P}/.swarm/inbox/conduct-e.upgrade" ]] && echo yes || echo no)|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)"
+second_upgrade "the time limit"
+hang_clean
+
+# --- A TERM, or an INT, to the run's pid while a herdr call hangs stops every process of the run
+# within a few seconds: those in the process groups of the worker's tree, read just before, the hung
+# call's included. The run logs its stop, naming the agents it had not moved, and lets the project go,
+# so a second upgrade starts at once. Without the stop of the rounds' group, the hung call would hold
+# the run until it ended; an INT would not reach a worker that ignores it.
+for sig in TERM INT; do
+  hang_start
+  hang_wait 30 "-${sig}" "${UPID}"
+  check "a ${sig} while a herdr call hangs ends every process of the run within a few seconds, the hung call's too" "1|yes|||yes" \
+    "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
+  check "after the ${sig} it logs its stop, naming the agents it had not moved, and lets the project go" \
+    "upgrade stopped: 0 moved, 3 left (exit 143); not moved: b1 b2 conduct-e|no" "$(tail -1 "${ULOG}")|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)"
+  second_upgrade "the ${sig}"
+  hang_clean
+done
+
+# --- A stop whose own prompt hangs too (the conductor's, which a TERM does not end) gives it 10 seconds:
+# the run still ends within seconds, removes the conductor's pause marker, names it to tell by hand, and
+# lets the project go. Without that bound the stop would wait as long as the prompt hangs.
+hang_start; touch "${H}/hangprompt"
+hang_wait 30 -TERM "${UPID}"
+check "a stop whose prompt to the conductor hangs still ends within seconds" "1|yes|||yes|1" \
+  "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 30)) && echo yes || echo "no, ${took}s")|$(calls 'agent prompt w:c' | grep -c 'was stopped before it moved you')"
+check "the conductor it could not tell is named to tell by hand, its pause marker gone, the project let go" \
+  "1|no|no|upgrade stopped: 0 moved, 3 left (exit 143); not moved: b1 b2 conduct-e" \
+  "$(grep -cx 'conduct-e: left on 0.21.0: the upgrade was stopped, and it could not be told to carry on in time: tell it by hand' "${ULOG}")|$([[ -e "${P}/.swarm/inbox/conduct-e.upgrade" ]] && echo yes || echo no)|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)|$(tail -1 "${ULOG}")"
+hang_clean
+
+# --- A KILL to the worker's process group runs no trap, yet the rounds' own group still ends within a
+# few seconds, the hung call's included: its guard KILLs it once the shell that started it is gone.
+# Without the guard the rounds would run on, the hung call with them.
+hang_start
+hang_wait 30 -KILL "-${UPID}"
+check "a KILL to the worker's process group ends the rounds' group too, the hung call's included" "1|yes|||yes" \
+  "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
+hang_clean
+rm -f "${P}/.swarm/upgrade.pid" "${P}/.swarm/inbox/conduct-e.upgrade"   # a KILLed run leaves both, as the docs say
+
+# --- A restart is not begun with less than a round left before the run's end: its ctrl+c cannot be
+# taken back. With nap's scale at 0.5 a round is 30 s, past this run's end, so no agent is sent a key,
+# and each is named; the conductor, its restart refused before its claude exited, is told to carry on.
+for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
+claude_list idle idle idle
+SCALE=0.5 WAIT_MS=1000 STOP_MS=20000 upgrade e
+check "no restart begins too near the run's end: nothing is sent a key, each agent is named" "1||1|1|1" \
+  "${rc}|$(calls 'pane send-keys')|$(grep -cx 'b1: left on 0.21.0: too near the end of the run to restart it' "${H}/out")|$(grep -cx 'b2: left on 0.21.0: too near the end of the run to restart it' "${H}/out")|$(calls 'agent prompt w:c' | grep -c 'could not restart you')"
 
 # --- A conductor idle with its handover in that turns busy again (a watch woke it) holds its
 # builders: b1, idle only once the conductor is busy, is not restarted, and is named for it.
@@ -761,7 +876,7 @@ check "a list still down at the end fails the run, names b1 and the conductor, a
 for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 claude_list idle busy idle
 printf '#!/bin/sh\nsed -i.bak "/^b1 /d" "%s/agents"\n' "${H}" > "${H}/onstart-b2"; chmod +x "${H}/onstart-b2"
-WAIT_MS=3000 upgrade e
+WAIT_MS=20000 upgrade e   # ends once b1 is left, a round later; a limit a slow first round passes would end it on the time-limit line
 rm -f "${H}/onstart-b2"; echo "b1 w:b1 s1" >> "${H}/agents"
 check "b1, gone from herdr's list, is left and counted" "1|1|upgrade done: 2 moved, 1 left (exit 1)" \
   "${rc}|$(grep -cx "b1: left on 0.21.0: it left herdr's agent list before it was moved" "${H}/out")|$(tail -1 "${H}/out")"
@@ -794,7 +909,7 @@ for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 claude_list idle idle idle; touch "${H}/listdown"
 WAIT_MS=500 upgrade e
 rm -f "${H}/listdown"
-check "it exits 1 and says so" "1|1|upgrade done: 0 moved, 0 left (exit 1)" \
+check "it exits 1 and says so" "1|1|upgrade stopped (time limit): 0 moved, 0 left (exit 1); not moved: not known, as herdr's agent list was never read" \
   "${rc}|$(grep -cx "herdr's agent list could not be read during the run, so no agent was moved" "${H}/out")|$(tail -1 "${H}/out")"
 
 # --- A conductor on its old version first seen at the end of the wait (the one round's read failed)
@@ -811,7 +926,7 @@ check "it is left, never asked, and the run exits 1" "1|1|0" \
 echo "${NEW}" > "${P}/.swarm/versions/conduct-e"; echo "${NEW}" > "${P}/.swarm/versions/b1"; echo 0.21.0 > "${P}/.swarm/versions/b2"
 claude_list idle idle idle; touch "${H}/nohandover"
 WAIT_MS=300 upgrade e
-check "it is kept on its version, its builder left, and nothing counts it as moved" "1|1|0|upgrade done: 0 moved, 1 left (exit 1)" \
+check "it is kept on its version, its builder left, and nothing counts it as moved" "1|1|0|upgrade stopped (time limit): 0 moved, 1 left (exit 1); not moved: b2" \
   "${rc}|$(grep -cx "conduct-e: already on ${NEW}: no handover by the end of the wait, told to carry on as before" "${H}/out")|$(grep -c '^conduct-e: left on' "${H}/out")|$(tail -1 "${H}/out")"
 rm -f "${H}/nohandover"
 
