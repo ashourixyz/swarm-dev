@@ -193,8 +193,10 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Off, `swarm.sh merge` never passes `--admin` and reads none of these
 - `merge_protected` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a reviewed story PR that changes a protected path (`.claude/`, `.github/`, `hooks/`, a root makefile, and in swarm-dev's own repo its four Go rule packages, `internal/layers/` and `.claude-plugin/`).
   It prints `protected path: <path>, merged under merge_protected = on`, logs that line, and merges the PR as it does any other.
+  `code` does the same only for a PR whose protected paths are all under swarm-dev's own Go packages (`internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `internal/layers/`), and the line it prints ends `merge_protected = code`.
+  It holds a PR that also changes any other protected path, `.claude-plugin/` included, as `off` does, and the `held:` line names that path.
   It lifts only that hold: the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a file list it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
-  Under `merge = human` it changes nothing. A value other than `off` or `on` is refused, naming the key and its line
+  Under `merge = human` it changes nothing. A value other than `off`, `on` or `code` is refused, naming the key and its line
 - `merge_costs` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a PR whose story, or a story it stacks on, has `costs: money` or any other value but `none`, nor a `--board` PR that changes a `costs:` line.
   It prints `costs: <slug> has costs: <value>, merged under merge_costs = on` (for the board PR, `costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on`), logs that line, and merges the PR as it does any other.
   It lifts only that hold: the protected-path hold (unless `merge_protected` is on too), the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a board story it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
