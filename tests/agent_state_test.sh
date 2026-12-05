@@ -44,7 +44,7 @@ turn_ended      an API-error or auto-denied stop: herdr's done or idle, while op
 resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks whose pane to read; the session log (turn_since) decides
 prompt_lines    wait --lead's prompt: lines: herdr's blocked, idle or done in the poll's one list picks whose pane to read; the pane (stuck_kind) decides
 prompt_wanted   wait --lead's skip of prompt_lines: herdr's blocked, idle or done on this project's panes says whether to look at all
-plan_lines      wait --lead's plan-missing: lines: herdr's idle or done in the poll's one list says a plan agent ended (no session read, as the story that added it asks), unless bg_running sees a background task
+plan_lines      wait --lead's plan-missing: lines: herdr's idle or done in the poll's one list says a plan agent ended (no session read, as the story that added it asks), unless bg_running sees a background task; its plan-stalled: lines: herdr's working says a plan agent is still in its turn
 stuck_lines     wait --lead's stuck: lines: read_state's herdr fallback over the poll's one list, for a builder no session answers for (codex, or no session recorded)
 "
 # Allowed anywhere, with no list entry:
