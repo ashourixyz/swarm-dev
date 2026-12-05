@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-panes
 port: true
 depends_on: [helpers-shared-base, helpers-shared-report]
-needs: Nothing open from helpers-shared: Store.Glob is on main, since go-store-files has merged (f2b2a06f, https://github.com/redscaresu/swarm-dev/pull/1209).; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
+needs: Nothing open from helpers-shared: Store.Glob is on main, since go-store-files has merged (f2b2a06f, https://github.com/ashourixyz/swarm-dev/pull/1209).; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/sessions/sessions.go, internal/sessions/sessions_test.go, internal/sessions/compare_test.go]
 estimate_lines: 290
 easy: false

@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-panes
 port: true
 depends_on: [panes-screen-go, sessions-go, resend-pass-binary, helpers-shared-base, helpers-shared-report]
-needs: resend-pass-binary (https://github.com/redscaresu/swarm-dev/pull/1230, open, helpers-shared-events): resend_pass running _resend-rows, and tests/diff_fixtures_resend.sh. panes-screen-go: internal/screen.UnsentBrief. sessions-go: internal/sessions.SessionID and TurnSince.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
+needs: resend-pass-binary (https://github.com/ashourixyz/swarm-dev/pull/1230, open, helpers-shared-events): resend_pass running _resend-rows, and tests/diff_fixtures_resend.sh. panes-screen-go: internal/screen.UnsentBrief. sessions-go: internal/sessions.SessionID and TurnSince.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
 touches: [cmd/swarm/resend_box.go, bin/ported/_resend-box, bin/lib/lifecycle.sh:resend_pass, bin/lib/lifecycle.sh:resend_pass comment, docs/port/sites.tsv:resend_pass row, tests/unsent_brief_test.sh:python3 stub, bin/swarm.sh:_resend-box in READ_ONLY_COMMANDS, tests/events_test.sh:_resend-box in RO_EXPECTED, tests/diff_fixtures_resend_box.sh, tests/nopy_list.txt:fx_resend_box_body line, tests/speed_list.txt:resend_box line]
 estimate_lines: 170
 easy: false

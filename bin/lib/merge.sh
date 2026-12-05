@@ -2524,6 +2524,9 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # (bin/lib/poll_cache.py). A pending read that took one N seconds old (the age note) pauses N seconds less, so the waits poll in step and each sees a change within a
 # poll. Merge's gates, its own wait on a head it made by merging the base in (base_ci sets WAIT_PR_FRESH,
 # which turns the cache off) and review-agent --recheck read GitHub every time.
+# The ci_gate call's REST reads are conditional (SWARM_GH_ETAG, .swarm/gh-etag: bin/gh-shim/gh), so a
+# read of a head whose checks have not changed since the last read is GitHub's 304, which costs no rate
+# limit, and prints what a plain read would. The head read is GraphQL, which has no such form.
 # While every pending check run and workflow run is queued (no runner yet), nothing changes faster than a
 # runner picks one up: each read that finds the same pending line as the read before, all of it queued,
 # pauses twice as long as the last, from MERGE_POLL up to WAIT_PR_POLL_MAX (SWARM_WAIT_PR_POLL_MAX). Any
@@ -2615,7 +2618,8 @@ wait_pr() {
       (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
       # The age note is emptied and read with builtins: no process more per poll.
       aged=0; (( share == 0 )) || : > "${WAIT_PR_TMP}.age"
-      why="$(within "${left}" env ${cache[@]+"${cache[@]}"} python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" \
+      why="$(within "${left}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" ${cache[@]+"${cache[@]}"} \
+        python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" \
         ${expect[@]+"${expect[@]}"})" || rc=$?
       (( share == 0 )) || read -r aged 2>/dev/null < "${WAIT_PR_TMP}.age" || true
       [[ "${aged}" =~ ^[0-9]+$ ]] || aged=0
@@ -3276,13 +3280,15 @@ watch_repos() {
 # green by ci_gate's rule for queue_minutes or more (ci_gate age). The file
 # checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell.
 # With WATCH_SHARE set (watch_prs, and next_queued for next's queued: lines), ci_gate age's check-runs and
-# status reads go through the poll cache, so concurrent watches and next share them.
+# status reads go through the poll cache, so concurrent watches and next share them. Under watch_prs
+# (WATCH_ETAG) they are conditional reads too (watch_gh).
 queued_line() {
   local slug="${4#story/}" m share_dir=""
   if [[ -f "${BOARD}/stories/${slug}.md" ]] && ! agent_kind "$(fm "${BOARD}/stories/${slug}.md" kind)"; then return 0; fi
   if review_on_head "${slug}" "$3"; then return 0; fi
   if (( ${WATCH_SHARE:-0} > 0 )); then share_dir="${PROJECT_DIR}/.swarm/poll-cache"; fi
-  m="$(SWARM_POLL_CACHE="${share_dir}" SWARM_POLL_CACHE_SECONDS="${WATCH_SHARE:-0}" ci_gate age "$1" "$3" 2>/dev/null)" || return 0
+  m="$(SWARM_POLL_CACHE="${share_dir}" SWARM_POLL_CACHE_SECONDS="${WATCH_SHARE:-0}" SWARM_GH_ETAG="${WATCH_ETAG:-}" \
+    ci_gate age "$1" "$3" 2>/dev/null)" || return 0
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${m}" =~ ^[0-9]+$ ]] && (( m >= CFG_queue_minutes )); then echo "queued: $1 #$2 $4 green ${m}m with no review on ${3:0:7}"; fi
 }
@@ -3338,6 +3344,9 @@ queued_sent() {
 # shared read can be up to that old, so a change can take a poll longer to be seen. The mergeable read
 # (watch_mergeable) is never shared: it is keyed by PR number, not head, and a kept MERGEABLE would hide
 # a new conflict.
+# Those reads, the mergeable one too, are conditional (WATCH_ETAG, bin/gh-shim/gh's SWARM_GH_ETAG): a
+# read GitHub finds unchanged since the last is its 304, which costs no rate limit, and gives the answer
+# a plain read would, so it is never stale. The ladder's reads (ci_red_scan) stay plain.
 # A conductor's `watch --epic <slug>`, with no repos named, prints `epic-done: <slug> has no agent work
 # left` and exits 0 on a poll that lists every repo, finds no open PR of the epic's stories
 # (epic_pr) and no agent work left in the epic (agent_work_left, the rule of conductor_note's finish:
@@ -3347,6 +3356,8 @@ queued_sent() {
 # sees only those, so it never says it.
 watch_prs() {
   local WATCH_HEADS WATCH_NAMES WATCH_REPOS repo WATCH_SHARE epic="" listed epic_open
+  # The folder watch's polling reads (watch_gh, watch_mergeable, queued_line's) keep their ETags in.
+  local WATCH_ETAG="${PROJECT_DIR}/.swarm/gh-etag"
   [[ "${1:-}" != --epic || $# -ne 2 ]] || epic="$2"
   watch_scope "$@"; watch_repos die
   WATCH_SHARE="$(watch_share)"
@@ -3544,11 +3555,12 @@ watch_share() { awk -v s="$(scaled "${WATCH_POLL}")" 'BEGIN { n = int(s) - 1; pr
 
 # watch_gh <gh args...> — gh <args>, for watch: through the poll cache's command form while WATCH_SHARE
 # is on (watch_prs), which prints a kept read's output or runs gh, keeping it only when gh exits 0; a
-# failed read prints gh's stdout, then its stderr, and exits as gh did.
+# failed read prints gh's stdout, then its stderr, and exits as gh did. A conditional read (bin/gh-shim/gh)
+# under watch_prs, which sets WATCH_ETAG.
 watch_gh() {
   if (( ${WATCH_SHARE:-0} > 0 )); then
-    python3 -I "${SWARM_HOME}/bin/lib/poll_cache.py" "${PROJECT_DIR}/.swarm/poll-cache" "${WATCH_SHARE}" -- gh "$@"
-  else gh "$@"; fi
+    SWARM_GH_ETAG="${WATCH_ETAG:-}" python3 -I "${SWARM_HOME}/bin/lib/poll_cache.py" "${PROJECT_DIR}/.swarm/poll-cache" "${WATCH_SHARE}" -- gh "$@"
+  else SWARM_GH_ETAG="${WATCH_ETAG:-}" gh "$@"; fi
 }
 
 # opened_due <slug> <sha> — true when a scoped watch says <slug>'s PR, its head at <sha>, opened: its
@@ -3570,21 +3582,27 @@ opened_due() {
 # <seconds since its last update>` (0 when the local clock is behind GitHub's), through REST, whose budget
 # is apart from GraphQL's (gh pr list spent that dry under a swarm). A row that does not parse is left
 # out. When gh fails it fails, printing gh's output, its last line the error. Read through watch_gh, so
-# concurrent watches share it.
+# concurrent watches share it. gh prints each PR's last update as epoch seconds, and the age is taken
+# from the local clock here: a filter that read the clock (jq's now) would make a conditional read's kept
+# answer an old age. The list is the most recently updated first, so a PR that opens or reopens (which
+# updates it) heads the first page and changes it: sorted by creation, an old PR reopened on a list of
+# exactly 100 would land on a second page while the first stayed the same, and a conditional read, whose
+# 304 names no second page, would never show it.
 watch_rows() {
-  local list
-  list="$(watch_gh api --paginate "repos/$1/pulls?state=open&per_page=100" \
-    -q '.[]|select(.head.ref|startswith("story/"))|"\(.number) \(.head.sha) \(.head.ref) \([now - (.updated_at|fromdateiso8601), 0] | max | floor)"' 2>&1)" \
+  local list now
+  list="$(watch_gh api --paginate "repos/$1/pulls?state=open&per_page=100&sort=updated&direction=desc" \
+    -q '.[]|select(.head.ref|startswith("story/"))|"\(.number) \(.head.sha) \(.head.ref) \(.updated_at|fromdateiso8601|floor)"' 2>&1)" \
     || { printf '%s\n' "${list}"; return 1; }
-  awk '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && NF == 4' <<< "${list}"
+  now="$(date +%s)"
+  awk -v now="${now}" '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && NF == 4 { a = now - $4; print $1, $2, $3, (a > 0 ? a : 0) }' <<< "${list}"
 }
 
-# watch_mergeable — watch's read of the PR it is on (repo, n), through REST: sets its mergeable to
-# MERGEABLE, CONFLICTING or UNKNOWN (null: GitHub still computing it). A failed read, or another answer,
+# watch_mergeable — watch's read of the PR it is on (repo, n), through REST, a conditional read (WATCH_ETAG,
+# watch_gh): sets its mergeable to MERGEABLE, CONFLICTING or UNKNOWN (null: GitHub still computing it). A failed read, or another answer,
 # is UNKNOWN, said once a poll (warned): a state kept from an earlier read could be a stale MERGEABLE on a
 # head that now conflicts.
 watch_mergeable() {
-  mergeable="$(gh api "repos/${repo}/pulls/${n}" -q 'if .mergeable == null then "UNKNOWN" elif .mergeable then "MERGEABLE" else "CONFLICTING" end' 2>/dev/null)" \
+  mergeable="$(SWARM_GH_ETAG="${WATCH_ETAG:-}" gh api "repos/${repo}/pulls/${n}" -q 'if .mergeable == null then "UNKNOWN" elif .mergeable then "MERGEABLE" else "CONFLICTING" end' 2>/dev/null)" \
     && [[ "${mergeable}" =~ ^(MERGEABLE|CONFLICTING|UNKNOWN)$ ]] && return 0
   mergeable=UNKNOWN
   [[ -n "${warned}" ]] || echo "swarm: watch: gh cannot read ${repo} #${n}'s mergeable state; reading it as UNKNOWN this poll" >&2
