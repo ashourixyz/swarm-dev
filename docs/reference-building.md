@@ -848,7 +848,9 @@ findings, logs a finding, closes the agent or merges. The command returns straig
 in `.swarm/reviews/<slug>.head`. The agent, `review-<slug>`, never edits the PR's code and runs in the story's worktree and tab.
 Before it reviews, it waits for the PR's checks with `swarm.sh wait-pr`, and a head counts green only
 once it has also triaged `swarm.sh findings`: the notes on every check run and
-the PR's open code-scanning alerts. Each real finding, a red check or a conflict goes to the builder
+the PR's open code-scanning alerts.
+findings also prints a `rules-unchecked` line for each test the PR creates whose FAIL line the PR body lacks ([reference-logs.md § The outer loop](reference-logs.md#the-outer-loop)).
+Each real finding, a red check or a conflict goes to the builder
 as `swarm.sh tell <slug> nudge`; the rest get a reason in a PR comment.
 GitHub's runner-migration notice (a runner image such as `ubuntu-latest` moving to a new version) is not about the PR and is not a finding: the agent nudges, rebuts and logs nothing for it.
 After a nudge the agent waits
