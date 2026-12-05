@@ -24,6 +24,12 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - The `base` command is not in the HLD's stage list: contradiction 8.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone; the story that deletes it lists the test.
+
+**Planned ahead (2026-12-05):** the user asked to plan this epic before board-store and the helper epics land. Every story is blocked on them as well as its own dependencies.
+
 **Your part:**
 - Carve-out (HLD:480-485): the story that carries the protected-paths list and the HLD over a PR (pr_hld) is listed, since both are rules of merge, and so is any story that edits merge_pr's own calls. You clear them on the board PR.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
