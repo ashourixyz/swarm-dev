@@ -3293,7 +3293,12 @@ mark_review() {
   for url in "$@"; do
     [[ "${url}" =~ ^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$ ]] || die "review: not a PR URL: ${url}"
   done
-  [[ -z "${want}" ]] || review_heads "${f}" "${want}" "$@"
+  if [[ -n "${want}" ]]; then
+    review_heads "${f}" "${want}" "$@"
+    # One URL for a PR named under both its repo's former and current owner (review_heads).
+    # shellcheck disable=SC2086 # REVIEW_NAMED is a space-separated list of URLs
+    set -- ${REVIEW_NAMED}
+  fi
   review_state "${f}" "" "$@"; held="${REVIEW_HELD}"
   slug="$(basename "${f}" .md)"
   [[ "${f}" != "${BOARD}/stories/"* ]] || round="$(review_round "${slug}")"
@@ -3355,10 +3360,59 @@ handed_review() {
 
 REVIEW_HEAD_SECONDS=60   # how long review --head's read of one PR's head may take
 
+# repo_now <owner/repo> — sets REPO_IS to the repo's name now: gh repo view's nameWithOwner, which
+# GitHub gives for a former owner it redirects (a repo that moved owner). gh is asked once per repo per
+# run (REPO_NOW, one `<asked> <answer>` line each), within REVIEW_HEAD_SECONDS; a read that fails or
+# gives no repo name sets <owner/repo> itself, so nothing counts as moved.
+REPO_NOW=""
+repo_now() {
+  local k v
+  while read -r k v; do [[ "${k}" != "$1" ]] || { REPO_IS="${v}"; return 0; }; done <<< "${REPO_NOW}"
+  v="$(within "${REVIEW_HEAD_SECONDS}" gh repo view "$1" --json nameWithOwner --jq .nameWithOwner < /dev/null 2>/dev/null)" || v=""
+  [[ "${v}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || v="$1"
+  REPO_NOW+="$1 ${v}"$'\n'; REPO_IS="${v}"
+}
+
+# moved_twin <pr-url> <pr-url>... — true when one of the later URLs is <pr-url> itself, or the same PR
+# under another owner: the same repo name and PR number, where one URL's owner/repo is now the other's
+# (repo_now: GitHub redirects the former owner to the current one). SAME_PR is the URL it matched.
+# Only a pair with the same repo name and number and two owners asks gh, so two repos or two PR numbers
+# stay two PRs with no gh call.
+moved_twin() {
+  local url="$1" o r n u uo
+  shift
+  SAME_PR=""
+  [[ "${url}" =~ ^https://github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] || return 1
+  o="${BASH_REMATCH[1]}"; r="${BASH_REMATCH[2]}"; n="${BASH_REMATCH[3]}"
+  for u in "$@"; do
+    [[ "${u}" != "${url}" ]] || { SAME_PR="${u}"; return 0; }
+    [[ "${u}" =~ ^https://github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] || continue
+    [[ "${BASH_REMATCH[2]}" == "${r}" && "${BASH_REMATCH[3]}" == "${n}" ]] || continue
+    uo="${BASH_REMATCH[1]}"
+    repo_now "${o}/${r}"; [[ "${REPO_IS}" != "${uo}/${r}" ]] || { SAME_PR="${u}"; return 0; }
+    repo_now "${uo}/${r}"; [[ "${REPO_IS}" != "${o}/${r}" ]] || { SAME_PR="${u}"; return 0; }
+  done
+  return 1
+}
+
+# swap_current <list> <url> — sets SWAPPED to <list>, space-separated URLs, with SAME_PR (moved_twin's
+# match) replaced by <url> when <url> is under its repo's current owner (repo_now); else to <list> as it is.
+swap_current() {
+  local l=" $1 " repo
+  SWAPPED="$1"
+  [[ "$2" != "${SAME_PR}" && "$2" =~ ^https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/ ]] || return 0
+  repo="${BASH_REMATCH[1]}"; repo_now "${repo}"
+  [[ "${REPO_IS}" == "${repo}" ]] || return 0
+  l="${l/ ${SAME_PR} / $2 }"; l="${l# }"; SWAPPED="${l% }"
+}
+
 # review_heads <item file> <sha> <pr-url>... — dies, changing nothing, unless every PR of the item is
 # one named here: each its prs: line lists, and, for a story, each open PR from its branch story/<slug>
 # in each named PR's repo (one review agent passes one PR, and prs: is often empty until review: a
-# review naming one of two would let the story finish without the other). Then gh must read each named
+# review naming one of two would let the story finish without the other). A URL under a repo's former
+# owner is the same PR as the one under its current owner (moved_twin), and the refusal names the
+# current owner's URL when it has both. REVIEW_NAMED is the named URLs for mark_review to put on prs:,
+# as named but for a PR named under both owners, which is there once, under the current one. Then gh must read each named
 # PR's head as <sha>: a head pushed since the review passed has had no review. One exception: a head
 # that adds to <sha> only git's own clean merges of the PR's base (base_merges_only, as merge --head
 # reads it) brings no code the review did not read, so it is taken, with a line `<pr-url> <head> <base>
@@ -3371,6 +3425,7 @@ REVIEW_HEAD_SECONDS=60   # how long review --head's read of one PR's head may ta
 # second gh read. Each gh read stops after REVIEW_HEAD_SECONDS; one that fails or runs out says to run
 # review again.
 REVIEW_ACCEPTED=""
+REVIEW_NAMED=""
 review_heads() {
   local f="$1" want="$2" slug url head info base changed why n merges rc ci others="" repos="" repo open secs="${REVIEW_HEAD_SECONDS}"
   slug="$(basename "${f}" .md)"; shift 2
@@ -3387,8 +3442,20 @@ review_heads() {
       open+="${open:+ }${url}"
     done
   fi
+  # A URL under the repo's former owner is the same PR as under its current one (moved_twin). A review
+  # that names both URLs of one PR names it once, under the current owner (swap_current).
+  REVIEW_NAMED=""
+  # shellcheck disable=SC2086 # REVIEW_NAMED and others are space-separated lists of URLs
+  for url in "$@"; do
+    if moved_twin "${url}" ${REVIEW_NAMED}; then swap_current "${REVIEW_NAMED}" "${url}"; REVIEW_NAMED="${SWAPPED}"; continue; fi
+    REVIEW_NAMED+="${REVIEW_NAMED:+ }${url}"
+  done
+  # shellcheck disable=SC2086 # REVIEW_NAMED and others are space-separated lists of URLs
   for url in ${open}; do
-    [[ " $* " == *" ${url} "* || " ${others} " == *" ${url} "* ]] || others+="${others:+ }${url}"
+    # A named URL stays as named, even under the former owner: the review agent's merge names it too.
+    ! moved_twin "${url}" ${REVIEW_NAMED} || continue
+    if moved_twin "${url}" ${others}; then swap_current "${others}" "${url}"; others="${SWAPPED}"; continue; fi
+    others+="${others:+ }${url}"
   done
   [[ -z "${others}" ]] \
     || die "review: ${slug} also has ${others}, which this review did not cover; ${slug} is unchanged: once each has passed its own review, run swarm.sh review ${slug} with every PR URL"
