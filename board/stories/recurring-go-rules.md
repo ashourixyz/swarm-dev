@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-reports
 port: true
 depends_on: [go-report-findings, helpers-shared-base, helpers-shared-sections]
-needs: go-report-findings (helpers-shared-report, https://github.com/redscaresu/swarm-dev/pull/1228): report.FixedRows. report.PRKey is on main (internal/report/text.go:75).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
+needs: go-report-findings (helpers-shared-report, https://github.com/ashourixyz/swarm-dev/pull/1228): report.FixedRows. report.PRKey is on main (internal/report/text.go:75).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/recurring/recurring.go, internal/recurring/recurring_test.go, internal/recurring/testdata/rules.json]
 estimate_lines: 280
 easy: false
