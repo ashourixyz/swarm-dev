@@ -52,6 +52,14 @@ MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the sam
 # words against the error with every word holding a / (a URL, a repo path) taken out, so a repo
 # named geofabrik or timeout does not make Bad credentials transient.
 WAIT_PR_TRANSIENT='rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (408|429|50[0234])'
+# A gh error on the network (net_error): a timeout, a connection reset or refused, an EOF, a TLS
+# handshake, a DNS lookup that failed (gh's own line for one is "check your internet connection"), a
+# broken stream. Matched as WAIT_PR_TRANSIENT is, and only in an error that names no HTTP status.
+NET_ERRORS='timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|server misbehaving|check your internet connection|network is unreachable|stream error'
+NET_TRIES=3             # tries of a read net_read retries, when each fails on the network
+NET_WAITS="2 5"         # seconds before the second and the third of those tries, scaled (nap)
+NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
+CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (ci_gate.py's CI_ERROR)
 
 # ci_gate head <owner/repo> <sha> — succeed when <sha> is green: at least one check run, every
 # run completed as success, skipped or neutral, and every commit status success, printing each check.
@@ -145,6 +153,57 @@ WAIT_PR_TRANSIENT='rate limit|timeout|timed out|connection reset|connection refu
 ci_gate() {
   python3 "${SWARM_HOME}/bin/lib/ci_gate.py" "$@"
 }
+
+# net_error <text> — succeed when <text>, gh's error line or ci_gate's line naming one, is a failure on
+# the network: it names one of NET_ERRORS, as whole words in any case, and no HTTP status. A 404, a 422
+# or a 403 rate limit names its status, so none of them is one. Every word holding a / (a URL, a repo
+# path) is taken out first, as merge_files does, so a repo named timeout makes no error a network one.
+net_error() {
+  local t
+  t="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "$1")"
+  ! grep -qwE 'HTTP [0-9]{3}' <<< "${t}" && grep -qiwE "${NET_ERRORS}" <<< "${t}"
+}
+
+# net_read <seconds> <code> <command>... — run <command> with stdin from /dev/null, print its stdout and
+# then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first (within's
+# @ deadline, at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try
+# the deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0
+# and 142) on a network error (net_error over its last line of stderr, or of stdout when it wrote none)
+# runs again after a nap of the next of NET_WAITS, NET_TRIES tries in all. When the last of them fails
+# on the network too, it prints one line on stdout in place of that try's output, "the read failed on
+# the network after <n> tries: <that line>", and exits NET_FAILED. merge_gh and ci_green read through it.
+net_read() {
+  local secs="$1" code="$2" i rc out err msg naps=() run=()
+  shift 2
+  read -r -a naps <<< "${NET_WAITS}"
+  [[ "${secs}" == - ]] || run=(within "@$(($(date +%s) + (secs > 0 ? secs : 1)))")
+  err="$(mktemp)" || { echo "cannot make a temp file for the error of $1" >&2; return 1; }
+  for ((i = 1; ; i++)); do
+    rc=0; out="$(${run[@]+"${run[@]}"} "$@" < /dev/null 2> "${err}")" || rc=$?
+    [[ ${rc} -ne 0 && ${rc} -ne 142 && ( "${code}" == - || ${rc} -eq ${code} ) ]] || break
+    msg="$(awk 'NF { l = $0 } END { print l }' "${err}")"; [[ -n "${msg}" ]] || msg="${out##*$'\n'}"
+    net_error "${msg}" || break
+    if [[ ${i} -ge ${NET_TRIES} ]]; then
+      rm -f "${err}"; echo "the read failed on the network after ${i} tries: ${msg}"; return "${NET_FAILED}"
+    fi
+    nap "${naps[i - 1]}"
+  done
+  [[ -z "${out}" ]] || printf '%s\n' "${out}"
+  cat "${err}" >&2; rm -f "${err}"
+  return "${rc}"
+}
+
+# merge_gh <seconds> <gh args>... — gh <args> as net_read runs it, every try within <seconds> of the
+# first: merge's reads of a PR's commits for the dropped-lines check (dropped_hold, dropped_lines,
+# merged_parent), whose callers name a failure by its last line, so one on the network after
+# NET_TRIES tries says so.
+merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
+
+# ci_green <owner/repo> <sha> <base> <pr> <changed> — merge's read of whether its head is green: ci_gate
+# head with those arguments, its lines and exit as ci_gate gives them, except that an error
+# (CI_GATE_ERROR) on the network is read again, the whole read, through net_read with no time bound,
+# as the read had none before. A red or pending head is never read again: its line is no error.
+ci_green() { net_read - "${CI_GATE_ERROR}" ci_gate head "$@"; }
 
 # merge_caller <pr-url> [--board|--release] — why the pane running this may not merge <pr-url>, or
 # nothing when it may. Outside herdr it is the lead's own session, which merges under merge = human
@@ -1037,7 +1096,8 @@ base_accepted_from() {
 # `--own <path>`, and counts no line of it when <head> deletes it, as a story PR does (v0.31.2's holds
 # on #1003, #1006 and #1008, each a line a board PR added to the file). A story PR in another repo, or
 # one gh cannot name the project's repo for, counts that file as any other. It stops unless gh lists <head>
-# among the PR's commits (every page, within BASE_MOVED_WAIT; GitHub lists at most 250). Then
+# among the PR's commits (every page, within BASE_MOVED_WAIT, a read that fails on the network tried
+# again within it: merge_gh; GitHub lists at most 250). Then
 # pr_fetch fetches the PR's head and <base> into refs of this run's own in <owner/repo>'s clone, kept
 # through the scan so git cannot prune what it reads, and deleted on exit by swarm.sh's trap; the
 # fetched head must be <head>, else it stops naming both. The merges on <head>'s
@@ -1063,7 +1123,7 @@ dropped_lines() {
   [[ $# -eq 4 && "${repo}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && "${n}" =~ ^[0-9]+$ && "${head}" =~ ^[0-9a-f]{40}$ \
      && "${base}" =~ ^[A-Za-z0-9._/-]+$ ]] || die "${usage}"
   url="https://github.com/${repo}/pull/${n}"
-  shas="$(within "${limit}" gh api --paginate "repos/${repo}/pulls/${n}/commits?per_page=100" --jq '.[].sha' < /dev/null 2>&1)" || rc=$?
+  shas="$(merge_gh "${limit}" api --paginate "repos/${repo}/pulls/${n}/commits?per_page=100" --jq '.[].sha' 2>&1)" || rc=$?
   [[ ${rc} -ne 142 ]] || die "dropped-lines: gh did not list ${url}'s commits within ${limit}s"
   [[ ${rc} -eq 0 ]] || die "dropped-lines: gh cannot list ${url}'s commits: ${shas##*$'\n'}"
   grep -qxF "${head}" <<< "${shas}" || die "dropped-lines: ${head} is not among ${url}'s commits as gh lists them: the PR's head moved"
@@ -1109,7 +1169,7 @@ dropped_lines() {
 # Nothing for any other merge, which dropped_lines.py scans or refuses as before. gh's
 # commits/<sha>/pulls is GitHub's record of the PRs whose commits hold <sha>, a merged PR's commits too,
 # so no branch name or story is guessed at. When gh fails or does not answer within BASE_MOVED_WAIT, it
-# prints why and returns 1.
+# prints why and returns 1; a read that fails on the network is tried again within it (merge_gh).
 merged_parent() {
   local repo="$1" m="$2" src="${DROPPED_DIR}" tip="${DROPPED_TIP}" out sha rc=0 ps=()
   local limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
@@ -1117,8 +1177,8 @@ merged_parent() {
   [[ ${#ps[@]} -eq 3 ]] || return 0
   ! git -C "${src}" merge-base --is-ancestor "${ps[1]}" "${tip}" 2>/dev/null || return 0
   ! git -C "${src}" merge-base --is-ancestor "${ps[2]}" "${tip}" 2>/dev/null || return 0
-  out="$(within "${limit}" gh api "repos/${repo}/commits/${ps[2]}/pulls?per_page=100" \
-    --jq '.[] | select(.merged_at != null) | .merge_commit_sha' < /dev/null 2>&1)" || rc=$?
+  out="$(merge_gh "${limit}" api "repos/${repo}/commits/${ps[2]}/pulls?per_page=100" \
+    --jq '.[] | select(.merged_at != null) | .merge_commit_sha' 2>&1)" || rc=$?
   if [[ ${rc} -eq 142 ]]; then echo "gh did not list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent, within ${limit}s"; return 1; fi
   if [[ ${rc} -ne 0 ]]; then echo "gh cannot list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent: ${out##*$'\n'}"; return 1; fi
   for sha in ${out}; do
@@ -1219,7 +1279,8 @@ dropped_refs_drop() {
 
 # dropped_hold — merge's hold on a PR whose own merges of the base dropped base lines (#693), on the
 # pinned head, on the story and --board routes (merge_pr's locals repo, n, head, base, url and f). It
-# lists the PR's commits through gh first, every page within BASE_MOVED_WAIT: when the list holds the
+# lists the PR's commits through gh first, every page within BASE_MOVED_WAIT, a read that fails on the
+# network tried again within it (merge_gh), and one that fails so every time says so: when the list holds the
 # pinned head, none has two parents and there are fewer than PR_COMMITS_MAX, the PR has no merge to
 # scan, and it passes with no fetch. A list without the head passes too when gh pr view now reads
 # another head (the PR moved: the merge, pinned with --match-head-commit, refuses it), and otherwise
@@ -1238,8 +1299,8 @@ dropped_hold() {
   # dropped_lines' two lines for a moved head: the fetched refs/pull/<n>/head, and gh's list.
   local moved_ref='\(refs/pull/[0-9]+/head\) is ([0-9a-f]{40}), not [0-9a-f]{40}: the PR moved'
   local moved_list="^[0-9a-f]{40} is not among .+'s commits as gh lists them: the PR's head moved\$"
-  out="$(within "${limit}" gh api --paginate --jq '.[] | "\(.sha) \(.parents | length)"' \
-    "repos/${repo}/pulls/${n}/commits?per_page=100" < /dev/null 2>&1)" || rc=$?
+  out="$(merge_gh "${limit}" api --paginate --jq '.[] | "\(.sha) \(.parents | length)"' \
+    "repos/${repo}/pulls/${n}/commits?per_page=100" 2>&1)" || rc=$?
   if [[ ${rc} -eq 142 ]]; then why="gh did not list ${url}'s commits within ${limit}s"
   elif [[ ${rc} -ne 0 ]]; then why="gh cannot list ${url}'s commits: ${out##*$'\n'}"
   elif [[ -z "${out}" ]] || grep -Evq '^[0-9a-f]{40} [0-9]+$' <<< "${out}"; then why="gh listed ${url}'s commits in a form merge cannot read"
@@ -1376,7 +1437,9 @@ short_shas() {
 # with merge = human release_check also finds at least one story merged since the last tag, each
 # under an agreed HLD granting release), and ci_gate head passes on the head with the PR's base, number
 # and changed file count, as wait-pr reads it: a workflow a pull_request runs there with no run on the
-# head, or one not finished, is pending, so the merge refuses it as not green. A story PR on the direct path
+# head, or one not finished, is pending, so the merge refuses it as not green. That read goes through
+# ci_green, so one that fails on the network is read again, NET_TRIES tries in all, and after the last
+# the refusal says the head's CI could not be read, not that it is red. A story PR on the direct path
 # (it joins no merge queue: the base has none, or merge_admin = on, which never reads one) is refused
 # too when its base has commits the head lacks that change a path off the board (base_moved): the
 # head's CI never ran with them. Then merge_base_update has GitHub merge the base into the PR's branch,
@@ -1497,8 +1560,13 @@ merge_pr() {
   fi
   # With the base, number and file count, as wait-pr passes them: a workflow the PR's pull_request should
   # start, with no run on the head yet, is pending, not green. ci_gate's "not waited on:" line joins the
-  # first in a refusal, and is printed on its own on a green head, as wait-pr prints it.
-  why="$(ci_gate head "${repo}" "${head}" "${base}" "${n}" "${changed}")" || merge_fail "the head ${head:0:7} is not green: ${why//$'\n'/; }"
+  # first in a refusal, and is printed on its own on a green head, as wait-pr prints it. A read that
+  # failed on the network every try (ci_green) says the head's CI is unknown, never that it is red.
+  why="$(ci_green "${repo}" "${head}" "${base}" "${n}" "${changed}")" || {
+    rc=$?
+    [[ ${rc} -ne ${NET_FAILED} ]] || merge_fail "cannot tell whether the head ${head:0:7} is green: ${why}; run swarm.sh merge again"
+    merge_fail "the head ${head:0:7} is not green: ${why//$'\n'/; }"
+  }
   [[ "${why}" != *$'\n'* ]] || echo "${why#*$'\n'}"
   # An epic set active with no ticket is the user's under either merge mode: after the head's CI check,
   # so a red PR costs no reads; before the grant, so the grant's refusal cannot hide this one.
