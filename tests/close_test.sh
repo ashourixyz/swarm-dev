@@ -947,6 +947,26 @@ echo "w:p116 un7" > "${P}/.swarm/state/un7"; echo "un7 w:p116" >> "${ROOT}/agent
 close un7
 is "close un7, clean on a base only origin's unfetched new main reaches, clears its build and counts it" "|0|1" \
   "$(left un7)|$(grep -c 'kept its worktree' "${ROOT}/close.out")|$(attempts un7)"
+# un8's commit is not on origin's story/un8, but a stacked child (or a step-up) built on it in another
+# clone pushed it, with a commit on top, to story/un8-child, which this clone has never fetched.
+# Fetched, that head reaches the commit, so the clean build clears; a fetch of story/un8 alone keeps it.
+item un8 "status: ready" "kind: code"; started un8 w:p117
+"${GIT[@]}" -C "${ROOT}/proj-wt/un8" commit -q --allow-empty -m "un8, not on story/un8"
+"${GIT[@]}" clone -q -b story/un8 "${ROOT}/origin.git" "${ROOT}/other-un8"
+git -C "${ROOT}/other-un8" fetch -q "${ROOT}/proj-wt/un8" HEAD && git -C "${ROOT}/other-un8" reset -q --hard FETCH_HEAD
+"${GIT[@]}" -C "${ROOT}/other-un8" commit -q --allow-empty -m "the child's" && git -C "${ROOT}/other-un8" push -q origin HEAD:refs/heads/story/un8-child
+close un8
+is "close un8, its commit only under origin's unfetched story/un8-child, clears its build and counts it" "|0|1" \
+  "$(left un8)|$(grep -c 'kept its worktree' "${ROOT}/close.out")|$(attempts un8)"
+# un9's child head was cut from origin's story/un9 before un9's last commit: fetched, it does not reach
+# that commit, so the build is kept as it would be with the head already fetched.
+item un9 "status: ready" "kind: code"; started un9 w:p118
+"${GIT[@]}" clone -q -b story/un9 "${ROOT}/origin.git" "${ROOT}/other-un9"
+"${GIT[@]}" -C "${ROOT}/other-un9" commit -q --allow-empty -m "the child's" && git -C "${ROOT}/other-un9" push -q origin HEAD:refs/heads/story/un9-child
+"${GIT[@]}" -C "${ROOT}/proj-wt/un9" commit -q --allow-empty -m "un9, on no origin head"
+close un9
+is "close un9, origin's unfetched story/un9-child not reaching its last commit, keeps its build" "worktree branch origin|1|" \
+  "$(left un9)|$(kept_line un9 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed')|$(attempts un9)"
 
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

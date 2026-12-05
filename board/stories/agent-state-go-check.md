@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-panes
 port: true
 depends_on: [helpers-shared-base, helpers-shared-report]
-needs: Nothing from helpers-shared. It names internal/resend statusOf from go-resend-rows (https://github.com/redscaresu/swarm-dev/pull/1226, open), which it allows before it lands.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
+needs: Nothing from helpers-shared. It names internal/resend statusOf from go-resend-rows (https://github.com/ashourixyz/swarm-dev/pull/1226, open), which it allows before it lands.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/layers/agentstatus_test.go, internal/layers/testdata/agentstatus]
 estimate_lines: 170
 easy: false
