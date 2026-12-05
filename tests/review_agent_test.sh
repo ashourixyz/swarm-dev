@@ -1137,7 +1137,7 @@ cat > "${FLOWBIN}/gh" <<EOF
 case "\$*" in
   *"--jq .headRefOid"*) cat "${FXH}/head"; exit ;;
   *"--json body"*) echo "body \$(git rev-parse HEAD)" >> "${FLOWLOG}"; echo "codex: one run, no findings left: a clean pass"; exit ;;
-  *"/check-runs"*) for a in "\$@"; do p="\${a}"; done; s="\${p#*/commits/}"; echo "ci \${s%%/*}" >> "${FLOWLOG}" ;;
+  *"/check-runs"*) for a in "\$@"; do [ "\${a}" = -i ] || p="\${a}"; done; s="\${p#*/commits/}"; echo "ci \${s%%/*}" >> "${FLOWLOG}" ;;   # the gh shim appends -i to a conditional read
 esac
 exec "${MGH}/gh" "\$@"
 EOF

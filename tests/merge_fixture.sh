@@ -123,7 +123,7 @@ case "$1 $2" in
       else get h "${FX}/head"; out="[{\"sha\":\"${h}\",\"parents\":[{\"sha\":\"0000000000000000000000000000000000000000\"}]}]"; fi
       printf '%s\n' "${out}" | jq -r "${q}"; exit ;;
     esac
-    for a in "$@"; do path="${a}"; done
+    for a in "$@"; do [ "${a}" = -i ] || path="${a}"; done   # the gh shim appends -i to a conditional read
     sha="${path#*/commits/}"; sha="${sha%%/*}"
     case "${path}" in
       # The merge queue's read of the PR (api graphql); a read that says merged marks the PR so.
