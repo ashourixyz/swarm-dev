@@ -330,8 +330,9 @@ binary_build() {
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
 # Only binary_run calls it, for a marked command or a helper entry a command's bash runs (require_trusted
-# runs _require-trusted), so no other command starts a find. A hook that needs the binary uses
-# binary_find, which never builds.
+# runs _require-trusted), and section_bin (bin/lib/reports.sh), for a runner with a Go section's marker
+# under bin/sections/ (flow's and retro's run their Go sections in the binary), so no other command starts a find. A
+# hook that needs the binary uses binary_find, which never builds.
 binary_path() {
   local root="${1:-}" built
   if [[ -n "${SWARMDEV_BIN+set}" || -z "${root}" || ! -e "${root%/}/.git" ]]; then

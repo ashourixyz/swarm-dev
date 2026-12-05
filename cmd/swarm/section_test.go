@@ -1,0 +1,285 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/sections"
+)
+
+// sectionsDir is bin/sections/ from this package's directory, where go test runs.
+const sectionsDir = "../../bin/sections"
+
+// flowReport is the real flow runner, which the tests copy into a tree of their own.
+const flowReport = "../../bin/lib/flow_report.py"
+
+// ctxSection is a .py section that prints its context as the fixture section does, line for line.
+const ctxSection = `import sys
+for k in "since until epic agents events findings features roles projects archive lead own".split():
+    print(f"{k} = {globals()[k]}")
+print(f"rows = {len(rows)}")
+for r in rows:
+    print("row = " + "\t".join(f"{k}={v}" for k, v in r.items()))
+for s, d in deps.items():
+    print(f"dep {s} = {' '.join(d)}")
+for s, (e, t) in stories.items():
+    print(f"story {s} = {e}\t{t}")
+`
+
+// flowTree builds a plugin tree under a temp dir: the real flow_report.py, the .py sections pys (name
+// to source) and an empty marker bin/sections/flow/<name> for each of markers. It returns the
+// runner's path.
+func flowTree(t *testing.T, pys map[string]string, markers ...string) string {
+	t.Helper()
+	root := t.TempDir()
+	lib := filepath.Join(root, "bin", "lib")
+	flow := filepath.Join(root, "bin", "sections", "flow")
+	for _, d := range []string{lib, flow} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := os.ReadFile(flowReport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{filepath.Join(lib, "flow_report.py"): string(src)}
+	for name, body := range pys {
+		files[filepath.Join(lib, "flow_"+name+".py")] = body
+	}
+	for _, m := range markers {
+		files[filepath.Join(flow, m)] = ""
+	}
+	for path, body := range files {
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return filepath.Join(lib, "flow_report.py")
+}
+
+// flowEnv is a context's environment, with rows, deps and stories that exercise how Python reads
+// them: a CRLF and a U+2028 line break, a row with too few columns, a header that repeats a column, a
+// slug named twice, a U+001F between two deps (space to str.split, no line break to splitlines), a
+// blank line and a story line with too few fields.
+var flowEnv = []string{
+	"SWARM_ROWS=slug\tpr\tslug\r\na\t1\tA\nshort\n b\t2\tB\u2028c\t3\tC\n",
+	"SWARM_DEPS=s1\tx y\ns2\ns1\tz\x1fw\n\ns3\t  q  ",
+	"SWARM_STORIES=s1\t40\tbin/a.sh, docs/b.md\ns2\t\t\nbad\t1\ns1\t50\tc\n",
+}
+
+// flowArgs are the twelve context arguments, with epic as given.
+func flowArgs(epic string) []string {
+	return []string{"2026-10-01", "9999-12-30", epic, "/l/agents.tsv", "/l/events.tsv", "/l/findings.tsv",
+		"/p/docs/features.tsv", "builder", "/c/projects", "/s/sessions", "", "/c/projects/-p"}
+}
+
+// runFlow runs the runner at report with args and env, and this test binary as SWARM_SECTION_BIN,
+// and returns its exit code and output.
+func runFlow(t *testing.T, report string, env []string, args ...string) (int, string, string) {
+	t.Helper()
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("no python3 on PATH, so flow_report.py cannot run")
+	}
+	cmd := exec.Command(py, append([]string{report}, args...)...)
+	base := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARM") })
+	cmd.Env = append(append(base, runMainEnv+"=1", "SWARM_SECTION_BIN="+os.Args[0]), env...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err = cmd.Run()
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		return 0, stdout.String(), stderr.String()
+	case errors.As(err, &exitErr):
+		return exitErr.ExitCode(), stdout.String(), stderr.String()
+	}
+	t.Fatalf("running %s: %v", report, err)
+	return 0, "", ""
+}
+
+// blocks splits a runner's output into its sections: the names in order, and each one's lines.
+func blocks(out string) ([]string, map[string]string) {
+	var names []string
+	body := map[string]string{}
+	for _, b := range strings.Split(strings.TrimSuffix(out, "\n"), "\n\n") {
+		head, rest, _ := strings.Cut(b, "\n")
+		name := strings.TrimPrefix(head, "## ")
+		names = append(names, name)
+		body[name] = rest
+	}
+	return names, body
+}
+
+// If flow_report.py stops running a section that has a marker and no .py file, runs it out of name
+// order, hands it another context than a .py section gets, or reads SWARM_ROWS, SWARM_DEPS or
+// SWARM_STORIES unlike flow.go does, this goes red.
+func TestFlowRunsAGoSectionAsAPySection(t *testing.T) {
+	report := flowTree(t, map[string]string{"aa_context": ctxSection, "zz_last": `print("last ran")` + "\n"}, "fixture")
+	code, out, stderr := runFlow(t, report, flowEnv, flowArgs("e1")...)
+	if code != 0 {
+		t.Fatalf("flow_report.py: exit %d, want 0; stdout:\n%s\nstderr:\n%s", code, out, stderr)
+	}
+	names, body := blocks(out)
+	if want := []string{"aa_context", "fixture", "zz_last"}; !slices.Equal(names, want) {
+		t.Errorf("sections %q, want %q, in name order; output:\n%s", names, want, out)
+	}
+	if body["fixture"] != body["aa_context"] {
+		t.Errorf("the Go section's context differs from the .py section's:\nGo:\n%s\n.py:\n%s", body["fixture"], body["aa_context"])
+	}
+	// Written out here, so a change in how either side reads the context goes red even when both
+	// change alike.
+	wantTail := "rows = 3\nrow = slug=A\tpr=1\nrow = slug=B\tpr=2\nrow = slug=C\tpr=3\n" +
+		"dep s1 = z w\ndep s2 = \ndep  = \ndep s3 = q\n" +
+		"story s1 = 50\tc\nstory s2 = \t"
+	if !strings.HasSuffix(body["fixture"], wantTail) {
+		t.Errorf("the Go section's context ends:\n%s\nwant it to end:\n%s", body["fixture"], wantTail)
+	}
+	if body["zz_last"] != "last ran" {
+		t.Errorf("the section after the Go one printed %q, want %q", body["zz_last"], "last ran")
+	}
+}
+
+// If a Go section's failing exit stops showing as its error, stops failing the run, or stops the
+// sections after it, this goes red.
+func TestFlowGoSectionExitIsItsError(t *testing.T) {
+	report := flowTree(t, map[string]string{"aa_context": ctxSection, "zz_last": `print("last ran")` + "\n"}, "fixture")
+	code, out, _ := runFlow(t, report, flowEnv, flowArgs("exit-3")...)
+	_, body := blocks(out)
+	if code != 1 || !strings.HasSuffix(body["fixture"], "\nerror: fixture: exit 3") || body["zz_last"] != "last ran" {
+		t.Errorf("epic exit-3: exit %d, fixture's block:\n%s\nzz_last's %q; want exit 1, the block to end in "+
+			"error: fixture: exit 3, and last ran", code, body["fixture"], body["zz_last"])
+	}
+}
+
+// If SWARM_SECTION_BIN's ! line stops being the Go section's error, or a missing binary stops the .py
+// sections, this goes red.
+func TestFlowGoSectionWithNoBinary(t *testing.T) {
+	report := flowTree(t, map[string]string{"zz_last": `print("last ran")` + "\n"}, "fixture")
+	code, out, _ := runFlow(t, report, []string{"SWARM_SECTION_BIN=!binary: no swarm binary here"}, flowArgs("e1")...)
+	want := "## fixture\nerror: fixture: binary: no swarm binary here\n\n## zz_last\nlast ran\n"
+	if code != 1 || out != want {
+		t.Errorf("no binary: exit %d, output:\n%s\nwant exit 1 and:\n%s", code, out, want)
+	}
+}
+
+// If a name that is both a .py section and a marker runs either of them, or the run passes, this goes
+// red.
+func TestFlowFailsANameThatIsBoth(t *testing.T) {
+	report := flowTree(t, map[string]string{"fixture": `print("py ran")` + "\n", "zz_last": `print("last ran")` + "\n"}, "fixture")
+	code, out, stderr := runFlow(t, report, nil, flowArgs("e1")...)
+	want := "flow: fixture: both bin/lib/flow_<name>.py and a Go section's marker bin/sections/flow/<name>; a section is one or the other\n"
+	if code != 1 || out != "" || stderr != want {
+		t.Errorf("a name both ways: exit %d, stdout %q, stderr %q; want 1, nothing, %q", code, out, stderr, want)
+	}
+}
+
+// If _section runs anything for a runner or name with no section, or for too few arguments, this goes
+// red.
+func TestSectionEntryRefusesAnUnknownSection(t *testing.T) {
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"_section", "flow"}, "swarm: _section takes <runner> <name> [args...]\n"},
+		{[]string{"_section", "flow", "nope"}, "swarm: _section: the runner 'flow' has no section 'nope'\n"},
+		{[]string{"_section", "retro", "nope"}, "swarm: _section: the runner 'retro' has no section 'nope'\n"},
+		{[]string{"_section", "none", "fixture"}, "swarm: _section: the runner 'none' has no section 'fixture'\n"},
+	}
+	for _, tc := range cases {
+		code, stdout, stderr := runMain(t, nil, "", tc.args...)
+		if code != 2 || stdout != "" || stderr != tc.want {
+			t.Errorf("%q: code %d, stdout %q, stderr %q; want 2, nothing, %q", tc.args, code, stdout, stderr, tc.want)
+		}
+	}
+}
+
+// sectionMarkerMismatch lists each section of table, fixtures aside, with no marker
+// <dir>/<runner>/<name>, and each marker under dir with no section. A missing dir has no markers.
+func sectionMarkerMismatch(table map[string]map[string]sections.Section, dir string) ([]string, error) {
+	markers := map[string]map[string]bool{}
+	runners, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	for _, r := range runners {
+		names, err := os.ReadDir(filepath.Join(dir, r.Name()))
+		if err != nil {
+			return nil, err
+		}
+		markers[r.Name()] = map[string]bool{}
+		for _, n := range names {
+			markers[r.Name()][n.Name()] = true
+		}
+	}
+	var bad []string
+	for runner, secs := range table {
+		for name, s := range secs {
+			if !s.Fixture && !markers[runner][name] {
+				bad = append(bad, "the section "+runner+" "+name+" has no marker "+filepath.Join(dir, runner, name))
+			}
+		}
+	}
+	for runner, names := range markers {
+		for name := range names {
+			if _, ok := table[runner][name]; !ok {
+				bad = append(bad, "the marker "+filepath.Join(dir, runner, name)+" names no section")
+			}
+		}
+	}
+	slices.Sort(bad)
+	return bad, nil
+}
+
+// If the Go sections and bin/sections/ name different sections, a runner skips a Go section or runs
+// one the binary lacks: this goes red.
+func TestSectionsMatchMarkers(t *testing.T) {
+	table := map[string]map[string]sections.Section{}
+	for _, r := range sections.Runners() {
+		table[r] = sections.Of(r)
+	}
+	bad, err := sectionMarkerMismatch(table, sectionsDir)
+	if err != nil || len(bad) != 0 {
+		t.Errorf("the sections and %s differ (%v):\n%s", sectionsDir, err, strings.Join(bad, "\n"))
+	}
+}
+
+// If the check stops catching a section with no marker or a marker with no section, or counts a
+// fixture or a missing directory against the sections, this goes red.
+func TestSectionMarkerCheckCatchesEachSide(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "flow"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "flow", "marked"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	noop := func(sections.Input) int { return 0 }
+	sec, fix := sections.Section{Run: noop}, sections.Section{Fixture: true, Run: noop}
+	cases := []struct {
+		name  string
+		table map[string]map[string]sections.Section
+		dir   string
+		want  []string
+	}{
+		{"matched", map[string]map[string]sections.Section{"flow": {"marked": sec, "fix": fix}}, dir, nil},
+		{"section with no marker", map[string]map[string]sections.Section{"flow": {"marked": sec, "new": sec}}, dir,
+			[]string{"the section flow new has no marker " + filepath.Join(dir, "flow", "new")}},
+		{"marker with no section", map[string]map[string]sections.Section{}, dir,
+			[]string{"the marker " + filepath.Join(dir, "flow", "marked") + " names no section"}},
+		{"missing dir", map[string]map[string]sections.Section{"flow": {"fix": fix}}, filepath.Join(dir, "none"), nil},
+	}
+	for _, tc := range cases {
+		bad, err := sectionMarkerMismatch(tc.table, tc.dir)
+		if err != nil || !slices.Equal(bad, tc.want) {
+			t.Errorf("%s: sectionMarkerMismatch = %q (%v), want %q", tc.name, bad, err, tc.want)
+		}
+	}
+}

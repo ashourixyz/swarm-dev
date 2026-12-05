@@ -3,7 +3,11 @@
 # bin/lib prints its line in flow's output, under its own `## <name>` line and after the others in
 # name order, with no other file changed. A section that raises prints its error under its heading,
 # the sections after it still run, and flow exits 1. So does one that calls sys.exit(3); one that
-# calls sys.exit(0) only ends itself.
+# calls sys.exit(0) only ends itself. A Go section, the fixture section given its marker
+# bin/sections/flow/fixture, runs through the binary (SWARMDEV_BIN, which make test sets) in name
+# order and prints the context a .py section gets; its exit 3 is its error. With SWARMDEV_BIN naming a
+# missing file it prints the binary's line as its error and the .py sections still run; with no marker
+# a missing binary changes nothing. A name that is both a .py file and a marker fails the run.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -18,11 +22,12 @@ cp -R "${REPO}/bin" "${REPO}/docs" "${dir}/plugin/"
 git -C "${dir}/repo" init -q
 printf 'print(f"zz_test saw since {since}, until {until}, epic {epic!r}, {len(rows)} rows")\n' > "${dir}/plugin/bin/lib/flow_zz_test.py"
 
-out="$(cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT bash "${dir}/plugin/bin/swarm.sh" flow --since 2026-10-01 --epic e1)"
+out="$(cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT bash "${dir}/plugin/bin/swarm.sh" flow --since 2026-10-01 --epic e1)" && code=0 || code=$?
 fails=0
 check() { # <name> <output> <exact expected output>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2") || true; fails=$((fails + 1)); fi
 }
+check "with no marker and every section passing, flow exits 0" "${code}" 0
 check "the dropped-in section prints its line, with the window, under its name, last" "$(tail -2 <<< "${out}")" \
   "$(printf '%s\n' "## zz_test" "zz_test saw since 2026-10-01, until 9999-12-30, epic 'e1', 0 rows")"
 check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
@@ -38,6 +43,58 @@ check "the sections after it still run" "$(grep '^## ' <<< "${out}" | tr '\n' ' 
 check "a section's sys.exit(3) is its error, under its heading" "$(sed -n '/^## ab_exit$/,/^## /p' <<< "${out}")" "$(printf '%s\n' "## ab_exit" "error: ab_exit: exit 3" "" "## ac_done")"
 check "a section's sys.exit(0) ends it with no error" "$(sed -n '/^## ac_done$/,/^## /p' <<< "${out}")" "$(printf '%s\n' "## ac_done" "done early" "" "## ci_health")"
 check "flow exits 1 when a section raised" "${code}" 1
+
+# Go sections. zz_test now prints the context as the fixture does, so the two blocks must match.
+[[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
+rm -f "${dir}/plugin/bin/lib/flow_aa_boom.py" "${dir}/plugin/bin/lib/flow_ab_exit.py" "${dir}/plugin/bin/lib/flow_ac_done.py"
+cat > "${dir}/plugin/bin/lib/flow_zz_test.py" <<'SECTION'
+for k in "since until epic agents events findings features roles projects archive lead own".split():
+    print(f"{k} = {globals()[k]}")
+print(f"rows = {len(rows)}")
+for r in rows:
+    print("row = " + "\t".join(f"{k}={v}" for k, v in r.items()))
+for s, d in deps.items():
+    print(f"dep {s} = {' '.join(d)}")
+for s, (e, t) in stories.items():
+    print(f"story {s} = {e}\t{t}")
+SECTION
+flow() { (cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "${dir}/plugin/bin/swarm.sh" flow --since 2026-10-01 --epic "${epic}" 2>/dev/null); }
+# flow_all: flow's stdout and stderr together, so a binary lookup that fails where none was needed shows.
+flow_all() { (cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "${dir}/plugin/bin/swarm.sh" flow --since 2026-10-01 --epic "${epic}" 2>&1); }
+block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
+missing="${dir}/no-such-binary"
+epic=e1
+nomarker="$(flow_all)" || true   # its exit is checked on the first run above
+nobin="$(flow_all SWARMDEV_BIN="${missing}")" && code=0 || code=$?
+check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
+check "with no marker, a missing binary still exits 0" "${code}" 0
+
+mkdir -p "${dir}/plugin/bin/sections/flow"
+: > "${dir}/plugin/bin/sections/flow/fixture"
+out="$(flow)" && code=0 || code=$?
+check "the Go section runs in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## cost ## epic_totals ## features ## fixture ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
+check "the Go section prints the context a .py section gets" "$(block fixture "${out}")" "$(block zz_test "${out}")"
+check "the Go section's context names the window" "$(block fixture "${out}" | sed -n 1,3p)" "$(printf '%s\n' "since = 2026-10-01" "until = 9999-12-30" "epic = e1")"
+check "flow exits 0 with a Go section" "${code}" 0
+
+epic=exit-3
+out="$(flow)" && code=0 || code=$?
+check "a Go section's exit 3 is its error, under its heading" "$(block fixture "${out}" | tail -1)" "error: fixture: exit 3"
+check "the sections after a failing Go section still run" "$(block zz_test "${out}" | sed -n 3p)" "epic = exit-3"
+check "flow exits 1 when a Go section failed" "${code}" 1
+
+epic=e1
+out="$(flow SWARMDEV_BIN="${missing}")" && code=0 || code=$?
+check "with no binary, the Go section prints the binary's line as its error" "$(block fixture "${out}")" \
+  "error: fixture: binary: SWARMDEV_BIN names '${missing}', which is not a file"
+check "with no binary, the .py sections still run" "$(block zz_test "${out}" | sed -n 3p)" "epic = e1"
+check "flow exits 1 with no binary for its Go section" "${code}" 1
+
+printf 'print("py ran")\n' > "${dir}/plugin/bin/lib/flow_fixture.py"
+out="$(cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT bash "${dir}/plugin/bin/swarm.sh" flow 2>&1)" && code=0 || code=$?
+check "a name both a .py file and a marker fails the run, running no section" "${out}" \
+  "flow: fixture: both bin/lib/flow_<name>.py and a Go section's marker bin/sections/flow/<name>; a section is one or the other"
+check "flow exits 1 on a name both ways" "${code}" 1
 
 [[ ${fails} -eq 0 ]] || { echo "${out}"; echo "${fails} failed"; exit 1; }
 echo "all passed"
