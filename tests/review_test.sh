@@ -357,15 +357,18 @@ CHECKLIST=(
   "- For each wait, external call (gh, herdr, curl) and status the diff adds, name its timeout, its failure, what clears it and what a second concurrent run does; a missing answer is a finding."
   "- A change that contradicts a decision marked \`(user, <date>)\` in the epic or story is a finding, even when it is stricter."
 )
+# The fallback reviewer reads the diff, so its brief carries the lead's checklist. The review agent never
+# reads the diff (it runs gates only), so its brief carries none: a checklist there would have it read the
+# diff against it. If review_brief calls review_checklist again, or fallback_brief stops, this goes red.
 for l in "${CHECKLIST[@]}"; do
-  check "the review agent's and the fallback's briefs carry: ${l:2:40}..." "yes|yes|yes" \
-    "$(has "${l}" "${brief}")|$(has "${l}" "${fbrief}")|$( (( ${#l} < 200 )) && echo yes || echo "no, ${#l} bytes")"
+  check "the fallback's brief carries, and the review agent's does not: ${l:2:40}..." "0|yes|yes" \
+    "$(grep -cF -- "${l}" <<< "${brief}" || true)|$(has "${l}" "${fbrief}")|$( (( ${#l} < 200 )) && echo yes || echo "no, ${#l} bytes")"
 done
 # checklist_of <brief> — the checklist's "- " lines under its heading, up to the first other line.
 checklist_of() { awk '/^Hold the PR to these as well:$/ { on = 1; next } on && /^- / { print; next } on { exit }' <<< "$1"; }
 WANT="$(printf '%s\n' "${CHECKLIST[@]}")"
-check "both briefs' checklists are CHECKLIST, line for line: the re-read line is the builder's now, the exception line stays" \
-  "${WANT}|${WANT}" "$(checklist_of "${brief}")|$(checklist_of "${fbrief}")"
+check "the fallback's checklist is CHECKLIST, line for line, and the review agent's brief has none" \
+  "|${WANT}" "$(checklist_of "${brief}")|$(checklist_of "${fbrief}")"
 # swarm-dev's rules.md: the review agent's brief and the fallback's (with a story and without) carry
 # every line of it, on this project with no brief of its own. If project_rules stops printing it, or
 # review_brief or fallback_brief stops calling project_rules, this goes red.
@@ -380,16 +383,16 @@ check "neither brief still says work outside the touches is not a finding" "0|0"
   "$(grep -ci 'outside them is not a finding' <<< "${brief}" || true)|$(grep -ci 'outside them is not a finding' <<< "${fbrief}" || true)"
 check "the review brief's Out of scope holds only what a change outside the touches can fix" "yes" \
   "$(has "raised that only a" "${brief}")"
-check "the review agent's brief has the checklist among what to check, before When the review is done" "yes" \
-  "$(awk '/^Hold the PR to these/ { h = NR } /^When the review is done/ { w = NR } END { print (h && w && h < w) ? "yes" : "no" }' <<< "${brief}")"
+check "the review agent's brief has no checklist heading, and still its end-of-review check" "0|1" \
+  "$(grep -c '^Hold the PR to these' <<< "${brief}" || true)|$(grep -c '^When the review is done' <<< "${brief}" || true)"
 # marked_at <file> <text> — the line a brief should show for <file>'s line holding <text>: "- <file>:<n>: <line>",
 # <file> relative to the project.
 marked_at() { local n; n="$(grep -nF -- "$2" "$1" | head -1 | cut -d: -f1)"; printf -- '- %s:%s: %s' "${1#"${p}"/}" "${n}" "$(sed -n "${n}p" "$1")"; }
 for l in "$(marked_at "${b}/epics/rv.md" RV-DECISION)" "$(marked_at "${b}/epics/rv.md" "Fewer parts")"; do
-  check "both briefs carry the epic's marked line verbatim with its project-relative path:line: ${l}" "yes|yes" "$(has "${l}" "${brief}")|$(has "${l}" "${fbrief}")"
+  check "only the fallback's brief carries the epic's marked line verbatim with its project-relative path:line: ${l}" "0|yes" "$(grep -cF -- "${l}" <<< "${brief}" || true)|$(has "${l}" "${fbrief}")"
 done
 READ="Read each decision in full at that line (it may continue on the following lines or list items) before you judge the PR against it."
-check "both briefs tell the reviewer to read each decision in full at its line" "yes|yes" "$(has "${READ}" "${brief}")|$(has "${READ}" "${fbrief}")"
+check "only the fallback's brief tells the reviewer to read each decision in full at its line" "0|yes" "$(grep -cF -- "${READ}" <<< "${brief}" || true)|$(has "${READ}" "${fbrief}")"
 for w in RV-SUB-ONE RV-CODE RV-FENCE RV-FILLER; do
   check "neither brief carries ${w}: an unmarked line, a mark in code or a fence, or past the 2000 bytes" "0|0" \
     "$(grep -c "${w}" <<< "${brief}" || true)|$(grep -c "${w}" <<< "${fbrief}" || true)"
@@ -397,11 +400,11 @@ done
 check "a mark in the story's Done when is not a decision: RV-DW-QUOTE is only in the Done when each brief quotes" "1|1" \
   "$(grep -c RV-DW-QUOTE <<< "${brief}" || true)|$(grep -c RV-DW-QUOTE <<< "${fbrief}" || true)"
 NOTE="1 more decision is left out of this brief (past 2000 bytes): read ${b#"${p}"/}/stories/rv1.md."
-check "both briefs say how many decisions were left out and where they are" "yes|yes" "$(has "${NOTE}" "${brief}")|$(has "${NOTE}" "${fbrief}")"
+check "only the fallback's brief says how many decisions were left out and where they are" "0|yes" "$(grep -cF -- "${NOTE}" <<< "${brief}" || true)|$(has "${NOTE}" "${fbrief}")"
 utf8() { python3 -c 'import sys; sys.stdin.buffer.read().decode("utf-8"); print("yes")' 2>/dev/null || echo no; }
 check "a 2000-byte marked line of two-byte characters is cut at 1500 bytes on a character boundary, with an ellipsis: both briefs stay valid UTF-8" "yes|yes|yes|1|0" \
-  "$(utf8 <<< "${brief}")|$(utf8 <<< "${fbrief}")|$(has "$(marked_at "${b}/stories/rv1.md" Accents | cut -c1-200)" "${brief}")|$(
-  grep -c 'Accents (user, 2026-10-17): x.*…$' <<< "${brief}" || true)|$(grep -c "$(printf 'é%.0s' $(seq 1000))" <<< "${brief}" || true)"
+  "$(utf8 <<< "${brief}")|$(utf8 <<< "${fbrief}")|$(has "$(marked_at "${b}/stories/rv1.md" Accents | cut -c1-200)" "${fbrief}")|$(
+  grep -c 'Accents (user, 2026-10-17): x.*…$' <<< "${fbrief}" || true)|$(grep -c "$(printf 'é%.0s' $(seq 1000))" <<< "${fbrief}" || true)"
 for l in "${CHECKLIST[@]:0:${#CHECKLIST[@]}-1}"; do
   check "a fallback brief with no story still carries: ${l:2:40}..." "yes" "$(has "${l}" "${fbare}")"
 done

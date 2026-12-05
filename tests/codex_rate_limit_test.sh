@@ -168,7 +168,9 @@ NOSTORY=1 review
 check "with no SWARM_STORY, a rate limit's last lines go to .swarm/codex/main.tail, ending in codex's line" "1|${RATE_MSG}" \
   "${rc}|$(tail -1 "${p}/.swarm/codex/main.tail" 2>/dev/null)"
 
-# --- The briefs: codex_rule (in a builder's brief) and review_brief say "usage or rate limit".
+# --- The briefs: codex_rule (in a builder's brief) says "usage or rate limit". review_brief runs no codex:
+# it takes the builder's skip line from the PR body, so a limit's run-time lines are not in it. If either
+# drifts, this goes red.
 brief="$(cd "${p}" && env -u SWARM_PROJECT -u HERDR_ENV PATH="${BIN}:${PATH}" bash "${SWARM}" _brief s1 2>&1 | tr -s '[:space:]' ' ')"
 check "the builder brief's codex rule says usage or rate limit, and names both skip lines" "yes|yes|yes" \
   "$(has "a usage or rate limit it prints early" "${brief}")|$(has "If it ends on codex's usage or rate limit or on" "${brief}")|$(
@@ -176,9 +178,9 @@ check "the builder brief's codex rule says usage or rate limit, and names both s
 rbrief="$(cd "${p}" && env -u SWARM_PROJECT -u HERDR_ENV PATH="${BIN}:${PATH}" bash "${SWARM}" _review-brief s1 https://github.com/o/r/pull/1 main \
   "${p}/.swarm/reviews/s1.md" 0123456789abcdef0123456789abcdef01234567 2>&1 | tr -s '[:space:]' ' ')"
 # shellcheck disable=SC2016 # the backquotes are the brief's own
-check "the review brief says usage or rate limit, and names both skip lines" "yes|yes|yes" \
-  "$(has "a usage or rate limit it prints early" "${rbrief}")|$(has "If it ends on codex's usage or rate limit or on" "${rbrief}")|$(
-    has '`codex skipped: usage limit`, `codex skipped: rate limit` or `codex skipped: timed out`' "${rbrief}")"
+check "the review brief takes the builder's codex skipped: line from the PR body, and names no limit of a codex run of its own" "yes|0|0" \
+  "$(has 'A `codex skipped: <why>` line passes this gate too, though no codex reviewed the diff' "${rbrief}")|$(
+    grep -cF "a usage or rate limit it prints early" <<< "${rbrief}" || true)|$(grep -cF "If it ends on codex's usage or rate limit or on" <<< "${rbrief}" || true)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

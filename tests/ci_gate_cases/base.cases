@@ -1,0 +1,146 @@
+# base.cases — ci_gate's base mode, `base <owner/repo> <sha>` (bin/lib/ci_gate.py, the "base" arm):
+# head's rule for a base's head. A commit status alone counts, but with no check run and no status
+# nothing has concluded. A red head prints its red checks alone; exit 1 is red, 2 waiting.
+# tests/ci_gate_cases_test.sh says how to read this file.
+sides: python
+
+case a green check run is green
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out test (success)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a commit status alone is green, as on main
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":0,"check_runs":[]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/build","state":"success","target_url":"https://ci.example/1"}]}
+want out ci/build (success)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case skipped and neutral runs are green, beside a green status
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"a","status":"completed","conclusion":"skipped"},{"name":"b","status":"completed","conclusion":"neutral"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/build","state":"success"}]}
+want out a (skipped); b (neutral); ci/build (success)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a red head prints its red runs and statuses alone, with their links
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":3,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/1/job/2"},{"name":"lint","status":"in_progress","conclusion":null},{"name":"vet","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":2,"statuses":[{"context":"deploy","state":"error","target_url":"https://ci.example/3"},{"context":"docs","state":"pending"}]}
+want out test (failure) https://github.com/o/r/actions/runs/1/job/2; deploy (error) https://ci.example/3
+want exit 1
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a red run with no link prints None for it
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"cancelled"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out test (cancelled) None
+want exit 1
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a queued run and a pending status wait, and the green run is not printed
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"queued"},{"name":"vet","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"deploy","state":"pending"}]}
+want out test (queued); deploy (pending)
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case no check run and no status has not concluded
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":0,"check_runs":[]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out no check runs or statuses
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case the check runs come on two pages
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"a","status":"completed","conclusion":"success"}]}
+  out {"total_count":2,"check_runs":[{"name":"b","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out a (success); b (success)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case fewer runs than the total count is an error
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":3,"check_runs":[{"name":"a","status":"completed","conclusion":"success"}]}
+want out error repos/o/r/commits/abc1234/check-runs?per_page=100: read 1 of 3
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+
+case a failed gh call is an error naming the call and gh's last stderr line
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  exit 1
+  err first line
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/commits/abc1234/check-runs?per_page=100)
+want out error gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100: HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/commits/abc1234/check-runs?per_page=100)
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+
+case a failed gh call with no stderr is an error naming its exit code
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":0,"check_runs":[]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  exit 4
+want out error gh api --paginate repos/o/r/commits/abc1234/status?per_page=100: exit 4
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case an answer that is not JSON is an error
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out <html>rate limited</html>
+want out error unreadable answer for repos/o/r/commits/abc1234/check-runs?per_page=100
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+
+case an empty answer is an error
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want out error no answer for repos/o/r/commits/abc1234/check-runs?per_page=100
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+
+case an answer whose runs are not a list is an error
+args base o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":{"name":"test"}}
+want out error unreadable answer for repos/o/r/commits/abc1234/check-runs?per_page=100
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100

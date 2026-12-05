@@ -42,7 +42,7 @@ trap cleanup EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test file
 # The repo (binary_repo's), the signer and an asset name as fetch-ensure passes them, from
 # scripts/build.sh --list, and a version.
-GH_REPO=redscaresu/swarm-dev
+GH_REPO=ashourixyz/swarm-dev
 SIGNER=.github/workflows/release.yml
 ASSET=swarm-linux-amd64
 VERSION=0.31.91
