@@ -483,8 +483,10 @@ archive_session() {
   [[ -n "${session}" && "${session}" != - ]] || return 0
   dir="${SESSIONS_DIR}"
   for f in "${dir}"/*-"${session}".jsonl.gz; do [[ ! -e "${f}" ]] || return 0; done
-  src="$(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c 'import os, sys; sys.path.insert(0, os.environ["SWARM_LIB"]); from report import *; print(session_log(*sys.argv[1:3]))' \
-    "${CLAUDE_PROJECTS}" "${session}" 2>/dev/null || true)"
+  # The binary's _session-log entry (cmd/swarm/session_log.go). With no binary, binary_run's die ends
+  # only the $(...); the || true outside it keeps that from stopping a caller under set -e, and src
+  # stays empty, so nothing is archived.
+  src="$(binary_run _session-log "${CLAUDE_PROJECTS}" "${session}" 2>/dev/null)" || true
   [[ -n "${src}" ]] || return 0
   # Readable by this user only: the copy may hold secrets.
   ( umask 077 && mkdir -p "${dir}" && gzip -c "${src}" > "${dir}/.${session}.tmp" \

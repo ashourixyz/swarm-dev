@@ -99,7 +99,6 @@ report	bin/lib/touches_rows.py	py
 report	bin/lib/usage_estimate.py	py
 report	bin/lib/agents.sh:session_mark	site
 report	bin/lib/agents.sh:session_took	site
-report	bin/lib/lifecycle.sh:archive_session	site
 report	bin/lib/lifecycle.sh:prompt_lines	site
 report	bin/lib/lifecycle.sh:restart_took	site
 report	tests/flow_test.sh	test
