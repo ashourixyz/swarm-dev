@@ -1,6 +1,7 @@
 ---
 kind: code
 status: blocked
+port: true
 epic: helpers-ci-gate-core
 depends_on: [ci-gate-go-entry]
 needs: ci-gate-go-entry: the _ci-gate entry and internal/merge/cigate.go deps that the signal functions are passed through.
