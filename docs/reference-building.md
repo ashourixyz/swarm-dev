@@ -618,6 +618,10 @@ A failed read is never kept, so the next watch reads again.
 A shared read can be up to 59 seconds old, so a change can take one poll longer to show.
 A watch running alone never reads its own entries.
 The mergeable read is never shared: it is read by PR number, not head, so a kept `MERGEABLE` could hide a new conflict.
+Each of watch's reads, the mergeable one included, is a conditional request, as wait-pr's are ([§ Commands](reference-merging.md#commands)): when nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and watch gets the answer a plain read gives, so a kept `MERGEABLE` is never stale.
+Their replies leave GitHub's REST budget in `.swarm/gh-rate`, and while it is low watch polls every two or four minutes, or waits until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
+The list gives each PR's last update as a time, and watch takes the PR's age from the local clock, so a kept list never holds an old age.
+The list asks for the most recently updated PRs first, so a PR that opens or reopens heads the first page and changes it, and a 304 never hides it on a second page.
 `swarm.sh next`'s `queued:` lines use the same cached check-run and status reads: a `next` run within 59 seconds of a watch's poll takes that poll's reads of a head instead of asking GitHub, and a watch takes `next`'s.
 A head that moved since is read fresh, as its reads are kept by head.
 The open, mergeable PR list that `next` reads first is never shared, for the same reason.
@@ -813,7 +817,8 @@ with no session recorded, and retired panes.
 The builder's brief is the story file plus the standing rules (never merge, no real cloud, the
 codex loop through `swarm.sh codex-review <base>`, before it pushes re-read the comments, error text and docs that name each function, flag or error message its diff changes and fix the stale ones, reply with the PR URL when CI is green,
 before its first push and after review fixes run only the tests for the change (`scripts/select-tests.sh --run` when its worktree has it), push once they pass and leave the full suite to CI, run a long test run in the background (Bash `run_in_background`) so its end wakes it and act on the result when it ends,
-before it pushes stop any test run of its own still going (by its background task or its PID, since the guard refuses `pkill` and `killall`; where the worktree has `scripts/select-tests.sh`, a `kill` of the `select-tests.sh` or `make` it started, which `scripts/test.sh` turns into a stop of every job and test of the run),
+push and open the PR once the test files for what it changed have passed or the run has gone on for `stall_minutes`, leaving that run going and saying in the PR body which files had passed, then fix and push if a later file fails,
+before it pushes stop any other test run of its own still going (by its background task or its PID, since the guard refuses `pkill` and `killall`; where the worktree has `scripts/select-tests.sh`, a `kill` of the `select-tests.sh` or `make` it started, which `scripts/test.sh` turns into a stop of every job and test of the run),
 after the PR opens push what is ready and put further points in the PR body, and keep any load it starts on purpose within 4 CPUs in all, remove it when the check ends and never poll for it with a `pgrep -f` pattern that matches the poll itself), the epic's `check:` command when it has one
 (the builder runs it before opening the PR), then swarm-dev's own rules from the plugin's
 [`rules.md`](../rules.md), then the project's own rules from
@@ -845,7 +850,9 @@ findings, logs a finding, closes the agent or merges. The command returns straig
 in `.swarm/reviews/<slug>.head`. The agent, `review-<slug>`, never edits the PR's code and runs in the story's worktree and tab.
 Before it reviews, it waits for the PR's checks with `swarm.sh wait-pr`, and a head counts green only
 once it has also triaged `swarm.sh findings`: the notes on every check run and
-the PR's open code-scanning alerts. Each real finding, a red check or a conflict goes to the builder
+the PR's open code-scanning alerts.
+findings also prints a `rules-unchecked` line for each test the PR creates whose FAIL line the PR body lacks ([reference-logs.md § The outer loop](reference-logs.md#the-outer-loop)).
+Each real finding, a red check or a conflict goes to the builder
 as `swarm.sh tell <slug> nudge`; the rest get a reason in a PR comment.
 GitHub's runner-migration notice (a runner image such as `ubuntu-latest` moving to a new version) is not about the PR and is not a finding: the agent nudges, rebuts and logs nothing for it.
 After a nudge the agent waits
@@ -865,7 +872,7 @@ has not moved, so the conductor waits on the new builder, as for its own step-up
 builder pushes gets a new review agent when `watch` reports its checks finished. One whose step-up
 failed after closing the builder ends the agent with that `step-up failed:` line as the one
 finding; the line itself says to leave the story alone, as `wait --lead` tells the lead, whose exit
-is `step-up --resume`. Before it reads the diff, each round, it runs `swarm.sh dropped-lines
+is `step-up --resume`. Each round, once the head is green, it runs `swarm.sh dropped-lines
 <owner/repo> <n> <head> <base>` in the background on the round's head: the head its brief names on
 round 1, and from round 2, or on a moved head it follows, the command `review-agent --next` prints, on the head that round pins. A
 run that is killed, or that exits with anything but 0 or 1, counts as exit 2. On exit 1, each line
@@ -879,9 +886,17 @@ builder answers in the PR that the drop is meant, the agent may accept that as a
 on the pass then names the drop and the answer, so whoever merges sees it. An exit 2 (it could not
 check) is run once more, since a GitHub or fetch error can clear. On a second, the agent nudges the
 builder with the line and stops with no pass: its review file holds `head:`,
-`dropped-lines unchecked: <the line>` and a `stopped:` line, and the stop note goes to the conductor. It
-runs `codex-review` with `SWARM_STORY=<slug>` and `SWARM_PR=<PR URL>`, so codex also sees the
-findings declined on this PR in earlier rounds. It runs codex alone on every round, with no `/code-review`. It runs no tests of its own
+`dropped-lines unchecked: <the line>` and a `stopped:` line, and the stop note goes to the conductor.
+It runs no codex and no `/code-review`, on any round: codex reviews each story in its builder alone,
+before the builder commits, and the builder records that loop in the PR body. So the round's last gate
+is the PR body (`gh pr view <PR URL> --json body`): it must name a codex run that came back clean, a
+`codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line. With none of them, the
+agent nudges the builder to add it, which is no round, and stops with
+`stopped: the PR body records no codex loop` when the nudge adds nothing. A read of the body that
+fails twice stops it with `stopped: could not read the PR body: <gh's last line>`. The agent never
+reads the diff itself, not even when the body says `codex skipped:`: it passes that line on, second in
+its review file and in its reply, so whoever merges sees that no codex reviewed the PR. Its only
+findings are the gates': red checks, conflicts and dropped lines. It runs no tests of its own
 and trusts CI, unless `review_verify = full`: then round 1 may also run the project's tests for the
 changed files and check the builder's mutation proofs, and later rounds still trust CI (reference-models.md
 § Settings). `review-agent` counts the round
@@ -900,10 +915,11 @@ introduces or a line now false about the code, and decline the rest as `deferred
 builder as before (reference-models.md § Settings). A deferral carries no `--because`, since the builder gave no reason and the call is the agent's. Each declined
 finding gets a reason (nit, wrong, out-of-scope, deferred, or the reason an earlier round gave), and
 the agent rebuts them all in one PR comment. It logs each declined finding at once, with
-`log-finding --declined <reason> --reviewer <who> --round <n>`; a finding a fallback reviewer raised
-in codex's place is logged with `--reviewer fallback`. It logs the ones to fix once the
+`log-finding --declined <reason> --reviewer <who> --round <n>`; a dropped-lines finding is logged
+with `--reviewer conductor`. It logs the ones to fix once the
 builder has pushed and `wait-pr --head` has found the PR at that head, never from the worktree's
-commit alone: from the builder's reply and the new diff, each one fixed as fixed, and each one
+commit alone: from the builder's reply and the gates on that head, never its diff (a red check fixed once
+the head is green, a dropped line once a later round's check no longer prints it), each one fixed as fixed, and each one
 the builder declined with a reason the agent accepts as declined, with the builder's reason in
 `--because "<one line>"`, rebutted in the PR; one declined
 with a reason it rejects is not logged and comes up again next round. Then it writes the review. A round with nothing
@@ -1013,15 +1029,15 @@ How each kind of stop reaches an owner:
   HEAD moved; and on `review --head`'s refusal. It writes no review file for the old head, runs the green
   step on the new head (`wait-pr --head <that head>`), then `swarm.sh review-agent --next <slug>
   <PR URL>`, and does the round that prints: the same round on the new head, with its dropped-lines
-  check and codex again. When `--next` refuses because the worktree is not at the PR's head or has
+  check and PR body check again. When `--next` refuses because the worktree is not at the PR's head or has
   uncommitted changes, the builder is still at work: the agent waits for it and follows again. A
   second such refusal on the same head ends the agent with `head moved:` and a stop note. A worktree
   that has uncommitted changes at the review's end, with HEAD still at the head it reviewed, is no
-  moved head. The review may have read those changes, since `codex-review` reads the worktree,
-  committed or not, so the agent drops its verdict and every finding but the dropped-lines check's,
-  which reads the PR's merges and never the worktree. It waits for the builder and checks again. It
-  follows HEAD if HEAD moved by then. If the worktree is clean at that head, it reviews the
-  head again in the same session and round, with codex again. Otherwise it ends with `head moved:`
+  moved head. The gates read GitHub and the PR's merges, never the worktree, so what they found
+  stands. Round 1's tests under `review_verify = full` run in the worktree and may have read those
+  changes, so the agent drops what they found. It waits for the builder and checks again. It follows
+  HEAD if HEAD moved by then. If the worktree is clean at that head, it reviews the head again in the
+  same session and round: the PR body again, and the tests its round line lets it run. Otherwise it ends with `head moved:`
   and a stop note. Besides those two, only `merge`'s moved-head refusal and a step-up still end the
   agent with `head moved:`.
   The merge one sends the conductor the stop note, its why that `head moved:` line, and the
@@ -1051,29 +1067,29 @@ How each kind of stop reaches an owner:
   written, or started again since), `wait --lead` prints `stopped: <slug> (<the note>), exit: ...`
   until a review agent starts on the story again or it leaves the board. A story in review that
   waits on the user's merge gets none, and a note younger than 120 seconds waits for its tell.
-It judges the PR against the story's touches and **Done when**. A point that only a change to a file
+It judges each finding against the story's touches and **Done when**. A point that only a change to a file
 outside the touches can fix is out of scope; a gap in the PR's own code is a finding, even where the
-touches do not name it. There are two exceptions, and both are findings even when the file to fix
-is outside the touches. A comment, doc or error-text line that the changed code no longer matches
+touches do not name it. Its brief also carries the rules a builder gets, in the same order:
+swarm-dev's [`rules.md`](../rules.md) first, then the project's own. It carries no checklist, since
+the agent reads no diff. The fallback reviewer, which reads the diff in codex's place, gets the same
+scope rule and rules, and the checks the lead used to make by hand. Two of them are exceptions to the
+scope rule, and both are findings even when the file to fix is outside the touches. A comment, doc or error-text line that the changed code no longer matches
 is reported at its `file:line`. A PR that changes what a user runs, sees or must do, and does not
 update README.md, AGENTS.md, docs/ or the command text to match, is reported at the stale doc's
 `file:line`, or at the change when no doc covers it yet. The brief's example is swarm-dev's own
-`env:` line, which kept describing the old env allowlist after the code changed. Its brief
-carries the checks the lead used to make by hand, and so does the fallback reviewer's brief. Both
-also carry the rules a builder gets, in the same order: swarm-dev's [`rules.md`](../rules.md) first,
-then the project's own. After the checks come the
-lines of the story and its epic that hold a `(user, <date>)` mark. Each is printed as it stands, with
-its `path:line`, cut at 1500 bytes on a character boundary, and the brief tells the reviewer to read
+`env:` line, which kept describing the old env allowlist after the code changed. After the checks, the
+fallback's brief carries the lines of the story and its epic that hold a `(user, <date>)` mark. Each is printed as it stands, with
+its `path:line`, cut at 1500 bytes on a character boundary, and that brief tells the fallback to read
 each decision in full at that line. Together they take at most 2000 bytes; past that, the brief says
 how many were left out and which files hold them. A mark inside code or a fenced block, or in the
 story's own **Done when** (which the brief already quotes), is not a decision. A PR that contradicts
 a decision is a finding, even when the PR is stricter. The fallback reviewer gets the decisions
-only when codex-review knows the story (`SWARM_STORY`). It writes to the absolute
+only when codex-review knows the story (`SWARM_STORY`). The review agent writes to the absolute
 path `<project>/.swarm/reviews/<slug>.md` (its working directory is the worktree, outside the
-project), and replies with that path. It writes the file in one go once both reviews are done,
+project), and replies with that path. It writes the file in one go once the round's gates are done,
 after `review-agent` has removed the one from an earlier head. The file starts with `head: <SHA>`,
 the PR's head, which `review-agent` reads from `gh` and puts in the brief, then `codex skipped:
-<why>` when codex was skipped. Under them go the findings to fix,
+<why>` when the PR body says codex was skipped. Under them go the findings to fix,
 each with its reviewer and file:line, then, under one `## Handled by the review agent` heading, the
 findings it declined with their reasons and the points raised outside the story, marked out of
 scope. It uses no `## Declined` or `## Out of scope` heading, since it has logged and rebutted
@@ -1085,8 +1101,8 @@ review file is written only on a pass or a stop (above).
 `review-<slug>` (whose builder would hold the same agent name), when the worktree is not at the PR's
 head or has uncommitted changes, when its findings file is a pass of the PR's head and the story is
 no longer `ready`, when another agent of the project runs under `review-<slug>`'s agent name, or when
-`review-<slug>` is still working or still open with no findings file (idle while its codex runs, not
-finished). Agent names are compared at herdr's 32-character cut. herdr refuses a longer name, so
+`review-<slug>` is still working or still open with no findings file (idle while a background wait
+runs, not finished). Agent names are compared at herdr's 32-character cut. herdr refuses a longer name, so
 swarm.sh cuts every name to its first 32 characters. Two slugs that share those characters then share
 one herdr agent: `review-review-pane-closes-after-merge` and `review-review-pane-closes-after-handover`
 were both `review-review-pane-closes-after-`, and the second story's review read the first one's agent
@@ -1097,7 +1113,7 @@ before the new agent's brief goes, puts it back if herdr cannot start the agent,
 the agent has started. When the start fails, `review-agent` first reads the error. If herdr may
 have sent the brief (its reply could not be read, or the brief was sent and not taken up) and
 `review-<slug>`'s session reads busy or waiting (herdr's working or blocked for codex), or reads idle
-with the brief in its log (a review agent sits idle while its codex runs) and its login has not
+with the brief in its log (a review agent sits idle while a background wait runs) and its login has not
 expired since, it says the
 agent is running, records the head, keeps the file aside as `<slug>.md.prev` and exits 0; `wait
 review-<slug>` then waits for a new file. If herdr may have sent the brief to an agent that is not
@@ -1110,10 +1126,10 @@ parents, the brief names their branches: their code is in the diff against the b
 lists it neither as a finding nor as out of scope. A wait on a review agent, `swarm.sh wait
 review-<slug>` in the background, is the lead's, for a kept story; the conductor runs one only to
 start a review again after a stop note on a moved head, once the agent that sent it ends its turn. A review
-agent goes idle while its codex runs in the background, so for an agent agents.tsv records as role
+agent goes idle while its waits run in the background, so for an agent agents.tsv records as role
 `review`, that wait, like a wait on a conductor, holds on until the findings file exists, and fails if
 it times out without one. That wait's limit is an hour by default (`swarm.sh wait review-<slug> [ms]`);
-a review agent that spans rounds (a builder's fix, CI, a codex run each) can outlive it. The review
+a review agent that spans rounds (a builder's fix and CI each) can outlive it. The review
 agent sends its own findings to the builder with `swarm.sh tell <slug> findings`, and logs them. A
 round is one review whose findings went to the builder; a review started again (head moved, no
 findings section, a review agent that timed out or crashed) is not one. A review on the latest head
@@ -1174,6 +1190,21 @@ breaks the fix in place and restores it with cp; after the PR opens it breaks th
 the worktree without `.git`, made outside the worktree, and deletes the copy, so the worktree stays
 clean for the review agent.
 
+**With `codex = off`.** A project whose PRs already have a review bot can turn codex off.
+The builder's brief then names no `codex-review`, and its PR body says `codex: off (review bot)` where the record of its codex loop would go.
+`swarm.sh codex-review` prints `codex skipped: off`, starts no codex and exits 0, so a call no brief asks for does nothing.
+Its own `events.tsv` line then says `codex=off`.
+That holds for every caller: the planning passes (`/hld`, `/epic`, `/plan-epic`, `/plan-hld`) run the same command, so they get no codex review either.
+The review agent's last gate is then the review bot, in place of the PR body's codex loop.
+It waits in the background for a review of the round's head by a bot (GitHub's user type `Bot`), reading the PR's reviews every 30 seconds until `codex_minutes` have passed.
+It never sleeps past that time, though a read of GitHub still running then can take it past.
+Then it reads both of GitHub's comment stores, `issues/<n>/comments` and `pulls/<n>/comments`, and the bot reviews' bodies.
+The agent treats each bot comment that raises a point about the PR's code as any finding: the builder fixes it or the agent declines it, and the agent logs it with `log-finding --reviewer ci`.
+One it logged as fixed or declined in an earlier round is done, and one it sent the builder that is still open is a finding again.
+A bot comment that raises no point about the code, such as a summary or a status notice, is no finding.
+A failed read of GitHub is never taken for no review: the agent stops with no pass when the wait fails every read on two runs, or a comment store fails twice.
+When no bot review comes in time, the round goes on without one, and the review file's second line and the agent's reply say `no review bot review on <sha>`.
+
 Every codex review a builder, a conductor or the lead runs goes through `swarm.sh codex-review
 <base>`, in the worktree, with `SWARM_PROJECT` set to the project so a worktree of another repo still
 reads its config. It runs `codex exec review --base origin/<base>` with no prompt (codex refuses one
@@ -1182,7 +1213,7 @@ beside `--base`) and stdin from `/dev/null`, and stops it after `codex_minutes`.
 against `origin/<base>`, uncommitted changes and untracked files included, so a builder's review
 before its first commit sees its work. It lists the story's touches with its **Done when** and **From review** items,
 and holds out of scope only a point that a change to a file outside the touches alone can fix. With
-`SWARM_PR=<PR URL>` too, as the review agent runs it, the prompt ends with the findings declined on
+`SWARM_PR=<PR URL>` too (no brief passes it now, but codex-review still reads it when set by hand), the prompt ends with the findings declined on
 that PR before: each `.swarm/findings.tsv` declined row whose PR is the same PR (a URL or `owner/repo#N`,
 never one whose number only starts the same), with its round, its reason and its `--because`. A line
 over them says each reason is the builder's claim, not a fact, and that codex ignores none of them.
@@ -1197,11 +1228,12 @@ background (Bash `run_in_background`) and wait for it: Claude Code stops a foreg
 minutes by default and 10 at most, before the limit could apply. Whoever runs it waits for it to
 exit and acts on what it prints last, since a usage or rate limit printed early may be followed by a
 fallback's review. When it ends on codex's usage or rate limit or on `codex skipped: ...`, no one runs it again: a
-builder carries on, a story's review agent or the lead reviews the diff itself, and the PR says `codex
+builder carries on, and the PR says `codex
 skipped: usage limit`, `codex skipped: rate limit` or `codex skipped: timed out`. When codex could not
-reach its provider, it says `codex skipped: unreachable`. A review agent says `codex skipped: <why>` in
-its reply and on its review file's second line, and reads the
-diff itself in codex's place. codex-review sends codex's
+reach its provider, it says `codex skipped: unreachable`. The story's review agent reads that line in
+the PR body and never the diff: it says `codex skipped: <why>` in its reply and on its review file's
+second line, so whoever merges sees that no codex reviewed the PR. The lead reviews the diff itself
+when its own run is skipped. codex-review sends codex's
 output, stderr merged into stdout, to the screen and to a log in a temp directory of its own (mode
 700, so no other user can make or read it first), removed when it exits. Once codex exits,
 it waits a few seconds for the output to finish, and on any way out (the timeout and an interrupt
@@ -1315,7 +1347,7 @@ On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head i
 
 **`swarm.sh review-agent --next <slug> <PR URL>`**
 Run by `review-<slug>` from its own pane: its next review round, in the same session, with no new agent.
-Once the worktree is at the PR's head with nothing uncommitted, it moves the last findings to `.swarm/reviews/<slug>.md.prev`, records the head, and prints the round and what it runs (from round 2, codex alone and no tests of its own, whatever `review_verify` says; round 1 again, after a follow, prints round 1's line), then the `swarm.sh dropped-lines` command on the head it records, against the story's base (`base_for`).
+Once the worktree is at the PR's head with nothing uncommitted, it moves the last findings to `.swarm/reviews/<slug>.md.prev`, records the head, and prints the round and what it runs (its gates and no codex, on every round, and from round 2 no tests of its own, whatever `review_verify` says; round 1 again, after a follow, prints round 1's line), then the `swarm.sh dropped-lines` command on the head it records, against the story's base (`base_for`).
 It refuses, changing nothing, in these cases:
 - when it cannot tell that base
 - from any other pane

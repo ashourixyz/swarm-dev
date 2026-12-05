@@ -617,9 +617,10 @@ conductor_busy() {
 # (clear_build) would delete work origin does not have: commits on story/<slug>, or on its worktree's
 # HEAD, that no branch on origin reaches, or tracked files changed in the worktree, staged or not.
 # Untracked files do not count. Origin's branches are read from origin itself (ls-remote), never the
-# clone's remote-tracking refs, which can name a branch origin no longer has. A branch whose tip this
-# clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>) may
-# still reach those commits, so when the count is not 0 those branches are fetched and it counts
+# clone's remote-tracking refs, which can name a branch origin no longer has. Any branch whose tip this
+# clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>, a
+# stacked child's or a step-up's branch pushed from another clone) may still reach those commits, so
+# when the count is not 0 every such branch is fetched, not story/<slug> alone, and it counts
 # again; a close with nothing unpushed in a clone that is current fetches nothing. When origin or the
 # worktree cannot be read, or that fetch fails, what is pushed is not known, and it succeeds too (fail
 # closed). It fails when nothing would be lost, or the story's repo is not found (clear_build then
@@ -2153,7 +2154,8 @@ live_agents() {
 # live_line <pane> <name> <why> <agent> — one line of LIVE.
 live_line() { LIVE+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\n'; }
 
-# tidy [--yes] — the panes this script opened that hold nothing to read any more: no agent in them
+# tidy [--yes] — tidy's first half (tidy_worktrees is the second): the panes this script opened that
+# hold nothing to read any more: no agent in them
 # (a start that failed) or a retired agent (<name>-done, left open by retire_agent). Lists them; with
 # --yes, closes them, drops them from the tab records and logs a pane-closed line for each it closed
 # (pane_closed). Working, waiting and idle agents are never
@@ -2165,7 +2167,7 @@ tidy_panes() {
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
   closable=$(SWARM_OWN="$(own_panes)" python3 "${SWARM_HOME}/bin/lib/tidy_panes.py" "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
-  if [[ -z "${closable}" ]]; then echo "nothing to tidy"; return 0; fi
+  if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do
@@ -2179,6 +2181,183 @@ tidy_panes() {
   done <<< "${closable}"
   echo "closed ${n}"
 }
+
+# tidy_worktrees [--yes] — tidy's second half: the worktrees of the project's repo under <repo>-wt/
+# (worktree_for) that hold nothing to lose. One is removable when, checked in this order:
+# - its folder name is no story on the board (stories/<name>.md)
+# - git has not locked it
+# - no herdr pane is open in it or in a folder under it
+# - its branch has no open PR (close_heads), so a board-pr or release worktree still in use stays
+# - `git status --porcelain` in it prints nothing
+# - its HEAD is on origin: origin/<its branch> as this clone last saw it contains it (a push from the
+#   worktree sets that ref, and a branch GitHub deleted once its PR merged leaves it behind), or
+#   origin's base branch (base_for, fetched once) does
+# It lists each removable one, then each kept one with the first reason that kept it. With --yes it
+# removes the removable ones with `git worktree remove` (never --force, so git refuses one that has
+# gained uncommitted changes since), runs `git worktree prune`, and prints how many it removed and
+# the space freed. The main checkout is never in <repo>-wt/, so it is never listed. Local branches
+# stay, and so do the worktrees of a story's other repo (repo:). herdr's pane list, the open PRs and
+# the fetch happen only once a worktree gets that far; the pane list is read after tidy_panes closed
+# its panes.
+tidy_worktrees() {
+  local yes="${1:-}" wtdir real list path head branch locked name why st kb rc where panes="" read_panes="" base="" fetched="" go="" kept="" n=0 m=0 freed=0
+  [[ ${PROJECT_IS_GIT} == 1 ]] || { echo "worktrees: the project is not a git repo, so none were looked at"; return 0; }
+  wtdir="$(dirname "$(worktree_for "${PROJECT_DIR}" x)")"; real="${wtdir}"
+  [[ ! -d "${wtdir}" ]] || real="$(cd "${wtdir}" && pwd -P)"
+  # One <path>\t<HEAD>\t<branch, or - when detached>\t<1 when locked> line per worktree whose folder is
+  # in <repo>-wt/, as git names it or through any symlink in the way.
+  # shellcheck disable=SC2016 # $0 and $2 are awk's
+  list="$(git -C "${PROJECT_DIR}" worktree list --porcelain | awk -v d="${wtdir}" -v r="${real}" '
+    function emit(  up) { if (p == "") return; up = p; sub(/\/[^\/]*$/, "", up); if (up == d || up == r) print p "\t" h "\t" b "\t" l; p = "" }
+    /^worktree / { emit(); p = substr($0, 10); h = ""; b = "-"; l = 0 }
+    /^HEAD / { h = $2 }
+    /^branch refs\/heads\// { b = substr($0, 19) }
+    /^locked/ { l = 1 }
+    END { emit() }')" || { echo "worktrees: git could not list the worktrees of ${PROJECT_DIR}"; return 1; }
+  [[ -n "${list}" ]] || { echo "worktrees: none under ${wtdir}"; return 0; }
+  echo "worktrees under ${wtdir}:"
+  CLOSE_HEADS=""; CLOSE_HEAD_SRCS=""
+  while IFS=$'\t' read -r path head branch locked <&3; do
+    name="${path##*/}"; why=""
+    # A folder removed by hand: git worktree prune drops its record, and there is nothing to remove.
+    [[ -d "${path}" ]] || continue
+    if [[ -f "${BOARD}/stories/${name}.md" ]]; then why="its story is on the board"
+    elif [[ "${locked}" == 1 ]]; then why="it is locked (git worktree unlock it first)"
+    fi
+    if [[ -z "${why}" ]]; then
+      if [[ -z "${read_panes}" ]]; then
+        read_panes=1
+        panes="$(herdr pane list 2>/dev/null </dev/null | json "'\n'.join('%s\t%s' % (p.get('pane_id') or '-', (p.get('cwd') or '').rstrip('/')) for p in d['result']['panes'])" 2>/dev/null)" \
+          || { echo "worktrees: herdr gave no pane list, so none were removed"; return 1; }
+      fi
+      why="$(A="${path}" B="${wtdir}/${name}" awk -F'\t' '$2 != "" && ($2 == ENVIRON["A"] || index($2, ENVIRON["A"] "/") == 1 || $2 == ENVIRON["B"] || index($2, ENVIRON["B"] "/") == 1) { print "pane " $1 " is open in it"; exit }' <<< "${panes}")"
+    fi
+    if [[ -z "${why}" && "${branch}" != - ]]; then
+      rc=0; close_heads "${PROJECT_DIR}" || rc=$?
+      case ${rc} in
+        0) ! grep -qxF -- "${PROJECT_DIR}"$'\t'"${branch}" <<< "${CLOSE_HEADS}" || why="its branch ${branch} has an open PR" ;;
+        2) why="gh could not list the open PRs, so whether ${branch} has one is unknown" ;;
+      esac
+    fi
+    if [[ -z "${why}" ]]; then
+      if ! st="$(git -C "${path}" status --porcelain 2>/dev/null)"; then why="git status fails in it"
+      elif [[ -n "${st}" ]]; then why="it has uncommitted work"
+      fi
+    fi
+    if [[ -z "${why}" ]] && ! { [[ "${branch}" != - ]] && git -C "${PROJECT_DIR}" merge-base --is-ancestor "${head}" "refs/remotes/origin/${branch}" 2>/dev/null; }; then
+      [[ -n "${fetched}" ]] || { fetched=1; base="$(base_for "${PROJECT_DIR}" </dev/null)" || base=""; }
+      where="its detached HEAD ${head:0:7} is not on origin/${base}"
+      [[ "${branch}" == - ]] || where="its HEAD ${head:0:7} is on neither origin/${branch} nor origin/${base}"
+      if [[ -z "${base}" ]]; then why="origin's base branch could not be fetched, so whether its HEAD ${head:0:7} is on origin is unknown"
+      elif ! git -C "${PROJECT_DIR}" merge-base --is-ancestor "${head}" "refs/remotes/origin/${base}" 2>/dev/null; then
+        why="it has commits not on origin (${where})"
+      fi
+    fi
+    if [[ -n "${why}" ]]; then kept+="  keep    ${name}  ${why}"$'\n'; continue; fi
+    go+="${path}"$'\t'"${name}"$'\n'; m=$((m + 1))
+    where="${branch}"; [[ "${where}" != - ]] || where="detached HEAD"
+    echo "  remove  ${name}  (${where}: nothing uncommitted, HEAD on origin)"
+  done 3<<< "${list}"
+  printf '%s' "${kept}"
+  if [[ ${m} -eq 0 ]]; then echo "no worktree to remove"; return 0; fi
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes removes the ${m} marked remove)"; return 0; fi
+  while IFS=$'\t' read -r path name <&3; do
+    [[ -n "${path}" ]] || continue
+    # du fails on a file it cannot read, but still prints the total it could.
+    kb="$( { du -sk "${path}" 2>/dev/null || true; } | awk 'NR == 1 { print $1 }')"
+    if why="$(git -C "${PROJECT_DIR}" worktree remove "${path}" 2>&1 </dev/null)"; then
+      n=$((n + 1)); freed=$((freed + ${kb:-0}))
+    else
+      echo "could not remove ${name}: ${why%%$'\n'*}"
+    fi
+  done 3<<< "${go}"
+  git -C "${PROJECT_DIR}" worktree prune || echo "worktrees: git worktree prune failed in ${PROJECT_DIR}"
+  echo "removed ${n} of ${m} worktrees, freed $(kb_size "${freed}")"
+}
+
+# TIDY_BOARD_DAYS: how long a later or blocked story's file goes unchanged in git before tidy --board
+# lists it.
+TIDY_BOARD_DAYS=30
+
+# tidy_board — tidy --board: the stories and epics on the board for the lead to go through with the
+# user, one line each with every reason that names it and the day git last changed its file:
+# - a story whose status is later or blocked and whose file no commit changed in TIDY_BOARD_DAYS
+# - a story whose epic: names an epic not on the board
+# - a story whose depends_on names a slug that is neither a story or epic on the board nor a file
+#   under stories/ or epics/ in the board's git history (a hand step such as operator:<x> is no slug,
+#   so it is skipped)
+# - an epic whose stories have all left the board but that is still there (epic_built: a missed
+#   finish)
+# It changes no file and makes no gh call. The dates come from one git log over the board's stories/
+# and epics/, so a file with uncommitted changes, or none committed yet, counts as changed today. On a
+# board outside git it can read no dates or history, so it says so, judges no age and reads every
+# depends_on not on the board as gone.
+tidy_board() {
+  local now hist="" dirty="" ingit=1 f slug st ep why line="" n=0 total=0 d dep when
+  now="$(date +%s)"
+  board_snapshot "${TMPDIR:-/tmp}/swarm-tidy-board.$$.written" || true
+  if git -C "${BOARD}" rev-parse -q --verify HEAD >/dev/null 2>&1; then
+    # One "<path><TAB><commit time><TAB><day>" line per file under stories/ or epics/ that git ever had,
+    # from its newest commit: the log runs newest first, so the first time a path shows is its last
+    # change. A commit's own line is "<time><TAB><day>"; a path starts with stories/ or epics/.
+    # shellcheck disable=SC2016 # $0 is awk's
+    hist="$(git -C "${BOARD}" log --relative --no-renames --format='%ct%x09%cs' --name-only -- stories/ epics/ \
+      | awk '/^[0-9]+\t/ { t = $0; next } $0 != "" && !($0 in s) { s[$0] = 1; print $0 "\t" t }')" \
+      || die "tidy --board: git could not read the history of ${BOARD}"
+    # Changed since the last commit, or untracked: a slug made again after its old file was deleted
+    # is untracked, and must not take the old file's date.
+    dirty="$(git -C "${BOARD}" diff --relative --name-only HEAD -- stories/ epics/ \
+      && git -C "${BOARD}" ls-files --others --exclude-standard -- stories/ epics/)" \
+      || die "tidy --board: git could not read the uncommitted changes in ${BOARD}"
+  else
+    ingit=0
+    echo "board: ${BOARD} has no git history, so no age is judged and every depends_on not on the board reads as gone"
+  fi
+  while IFS= read -r f <&3; do
+    slug="${f##*/}"; slug="${slug%.md}"; why=""; total=$((total + 1))
+    when="$(tidy_board_when "stories/${slug}.md")"
+    st="$(fm "${f}" status)"
+    if [[ ${ingit} == 1 && ( "${st}" == later || "${st}" == blocked ) ]]; then
+      d=$(( (now - ${when%% *}) / 86400 ))
+      (( d < TIDY_BOARD_DAYS )) || why+="; ${st}, and unchanged for ${d} days"
+    fi
+    ep="$(fm "${f}" epic)"
+    [[ -z "${ep}" || -f "${BOARD}/epics/${ep}.md" ]] || why+="; its epic ${ep} is not on the board"
+    for dep in $(story_deps "${f}"); do
+      [[ "${dep}" =~ ^[a-z0-9-]+$ ]] || continue
+      [[ ! -f "${BOARD}/stories/${dep}.md" && ! -f "${BOARD}/epics/${dep}.md" ]] || continue
+      ! awk -F'\t' -v a="stories/${dep}.md" -v b="epics/${dep}.md" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' <<< "${hist}" \
+        || continue
+      why+="; its depends_on ${dep} is neither on the board nor in its git history"
+    done
+    [[ -n "${why}" ]] || continue
+    line+="  story  ${slug}  ${why#; }  (last changed ${when#* })"$'\n'; n=$((n + 1))
+  done 3< <(board stories)
+  while IFS= read -r f <&3; do
+    slug="${f##*/}"; slug="${slug%.md}"; total=$((total + 1))
+    epic_built "${slug}" || continue
+    when="$(tidy_board_when "epics/${slug}.md")"
+    line+="  epic   ${slug}  every story of it has left the board, but it is still here: finish it with swarm.sh finish ${slug}  (last changed ${when#* })"$'\n'
+    n=$((n + 1))
+  done 3< <(board epics)
+  if [[ ${n} -eq 0 ]]; then echo "board: nothing to go through (${total} stories and epics looked at)"; return 0; fi
+  echo "board: ${n} of ${total} stories and epics to go through with the user:"
+  printf '%s' "${line}"
+  echo "(tidy --board changes nothing. For each line the user drops, take it off the board in a board PR, or with swarm.sh drop <slug> <reason> for an escalated story; a keep needs nothing.)"
+}
+
+# tidy_board_when <path under the board> — "<commit time> <day>" for the file's last change, read from
+# tidy_board's now, ingit, hist and dirty: today's, marked uncommitted, for a file changed since its
+# last commit or never committed, and "unknown, no git history" for its day on a board outside git.
+tidy_board_when() {
+  local t=""
+  if [[ ${ingit} == 0 ]]; then echo "${now} unknown, no git history"; return; fi
+  grep -qxF -- "$1" <<< "${dirty}" || t="$(awk -F'\t' -v p="$1" '$1 == p { print $2 " " $3; exit }' <<< "${hist}")"
+  if [[ -n "${t}" ]]; then echo "${t}"; else echo "${now} $(date +%Y-%m-%d) (uncommitted)"; fi
+}
+
+# kb_size <KB> — a size in KB for a person: KB under 1 MB, MB under 1 GB, else GB to one decimal.
+kb_size() { awk -v k="$1" 'BEGIN { if (k < 1024) printf "%d KB\n", k; else if (k < 1048576) printf "%d MB\n", k / 1024; else printf "%.1f GB\n", k / 1048576 }'; }
 
 # CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
 # (a conductor's, and the lead's collect of it) once the command that started the wait has exited,
@@ -3431,29 +3610,37 @@ stop_lines() {
 PLAN_START_MARGIN=60
 PLAN_START_GRACE=$(( (2 * ENV_READY_MS + 2 * HERDR_START_MS \
   + (SLOW_PROMPT_TIMEOUT_MS > 4 * PROMPT_TIMEOUT_MS ? SLOW_PROMPT_TIMEOUT_MS : 4 * PROMPT_TIMEOUT_MS)) / 1000 + PLAN_START_MARGIN ))
+# PLAN_STALL_MINUTES: how long a working plan agent's start mark, output and .partial may all stay unchanged
+# before plan_lines calls it stalled. The line names this number, never the minutes elapsed: LEAD_SEEN
+# dedupes whole lines, so a count would wake the lead every poll.
+PLAN_STALL_MINUTES=60
 
 # plan_lines — `planned: <epic> (<names> done), exit: /swarm-dev:plan-epic <epic>` for each plan swarm whose
 # agents have all written their output, and `plan-missing: <epic> <name> ended without its output, exit:
 # /swarm-dev:plan-epic <epic> (it starts that agent again)` for each agent of its attempt that has ended
-# without one. A swarm is a tab record scope-<epic> (has_records' overflow scope-<epic>-<n> too) of an epic
+# without one, and `plan-stalled: <epic> <name> (output unchanged <PLAN_STALL_MINUTES> min, working), exit:
+# herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)` for
+# each one herdr shows working in <pane> whose start mark, output and .partial (those that exist) are all
+# PLAN_STALL_MINUTES or more old. A swarm is a tab record scope-<epic> (has_records' overflow scope-<epic>-<n> too) of an epic
 # on the board, or plan-<hld> of an HLD on it, with `/swarm-dev:plan-hld <hld>` as the exit, or a
 # .swarm/<slug>/started directory of such an epic or HLD that no record names; planned: only with a record
 # that lists an agent and no plan board PR worktree (plan_pr_open; _board-plan-<hld> for an HLD). Its agents are the record's `<pane>
 # <name>` lines and the attempt's start marks, .swarm/<epic>/started/<name> (plan_mark), newer than the
-# reference below: next_pane prunes a failed or closed pane from the record, never from the marks. Each
-# <name>, less a trailing -<epic>, writes .swarm/<epic>/<name>.json, which counts only when it is newer
+# reference below: next_pane prunes a failed or closed pane from the record, never from the marks. The
+# planners name each agent <name>-<epic>, so two plans' agents never share a name; a plan started before
+# that names it <name> alone, and is read the same way. Each <name>, less a trailing -<epic>, writes .swarm/<epic>/<name>.json, which counts only when it is newer
 # than its planner's resume reference and parses as JSON. The reference is the epic file; for
 # split-critic the scope worktree, so a split critic counts, and can be missing, only while that exists;
 # for an HLD .swarm/<hld>/base-rev, or the HLD file on a board outside the repo. A missing
 # reference counts nothing. planned: needs every agent counted. plan-missing: names a
 # marked agent with no counted output whose mark is PLAN_START_GRACE seconds old and that the poll's
 # herdr list (LEAD_AGENTS) shows in no pane of the swarm's own tab records, or shows idle or done with no background
-# task in flight (bg_running, over its session log); a poll with no herdr list keeps the plan-missing: lines
-# LEAD_SEEN has, as stop_lines does. Board and .swarm files, one python3 for a swarm's fresh outputs' JSON,
+# task in flight (bg_running, over its session log); a poll with no herdr list keeps the plan-missing: and
+# plan-stalled: lines LEAD_SEEN has, as stop_lines does. Board and .swarm files, one python3 for a swarm's fresh outputs' JSON,
 # one for the herdr list once an agent may have ended, and bg_running's per idle agent; no gh.
 plan_lines() {
   local f label kind slug item groups="" names listed name n ref out exit done_list files rows seen bad mark started fresh
-  local live live_read hname age wt panes
+  local live live_read hname age quiet ages st pane wt panes
   for f in "${STATE_DIR}"/scope-?* "${STATE_DIR}"/plan-?*; do
     [[ -f "${f}" ]] || continue
     label="${f##*/}"
@@ -3530,26 +3717,39 @@ for p in sys.argv[1:]:
       fi
       done_list="-"   # an agent without its output: no planned: line
       [[ ${started} == 1 ]] || continue
-      age="$(perl -e 'print time - (stat shift)[9]' "${PROJECT_DIR}/.swarm/${slug}/started/${name}" 2>/dev/null)" || age=0
+      # The mark's age, then the newest of the mark, the output and its .partial: how long the agent wrote nothing.
+      ages="$(perl -e 'my ($m, @o) = @ARGV; my $n = (stat $m)[9] // exit 1; my $s = $n;
+for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s, " ", time - $n' \
+        "${PROJECT_DIR}/.swarm/${slug}/started/${name}" "${PROJECT_DIR}/.swarm/${slug}/${n}.json" \
+        "${PROJECT_DIR}/.swarm/${slug}/${n}.json.partial" 2>/dev/null)" || ages="0 0"
+      age="${ages% *}"; quiet="${ages#* }"
       (( ${age:-0} >= PLAN_START_GRACE )) || continue
       if [[ -z "${live_read}" ]]; then
         live_read=1
         [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-        # "<name> <status>" for each agent in a pane of this swarm's own tab records: another plan's
-        # agent of the same bare name (critic, lead) says nothing about this one.
+        # "<name> <status> <pane>" for each agent in a pane of this swarm's own tab records: another plan's
+        # agent of the same bare name (critic, lead, in a plan started before names carried the epic) says
+        # nothing about this one.
         [[ -n "${LEAD_AGENTS_OK}" ]] \
-          && live="$(SWARM_PANES="${panes}" json "'\n'.join('%s %s' % (a.get('name') or '-', a.get('agent_status') or 'unknown') for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
+          && live="$(SWARM_PANES="${panes}" json "'\n'.join('%s %s %s' % (a.get('name') or '-', a.get('agent_status') or 'unknown', a.get('pane_id')) for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
           || live_read=none
       fi
       if [[ "${live_read}" == none ]]; then
-        grep -F "plan-missing: ${slug} ${n} ended without its output, " "${LEAD_SEEN}" 2>/dev/null || true; continue
+        grep -F -e "plan-missing: ${slug} ${n} ended without its output, " -e "plan-stalled: ${slug} ${n} (" "${LEAD_SEEN}" 2>/dev/null || true; continue
       fi
       no_agent_name hname "${name}"
-      case "$(awk -v n="${hname}" '$1 == n { print $2; exit }' <<< "${live}")" in
+      st=""; pane=""; read -r st pane <<< "$(awk -v n="${hname}" '$1 == n { print $2, $3; exit }' <<< "${live}")" || true
+      case "${st}" in
         "") ;;   # in no pane of this swarm's records: its pane closed, it never started, or another holds the name
         # A turn that ended with a background task in flight still waits on it (bg_running: one whose process
         # still runs, launched less than TEST_RUN_STALLS times stall_minutes ago or a swarm.sh wait at any age).
         idle|done) ! bg_running "${hname}" || continue ;;
+        # A turn that wrote nothing for an hour: a tell queues behind it, so only closing the pane frees the agent.
+        working)
+          if (( ${quiet:-0} >= PLAN_STALL_MINUTES * 60 )); then
+            out+="plan-stalled: ${slug} ${n} (output unchanged ${PLAN_STALL_MINUTES} min, working), exit: herdr pane close ${pane}, then ${exit} (it starts that agent again from its .partial)"$'\n'
+          fi
+          continue ;;
         *) continue ;;
       esac
       out+="plan-missing: ${slug} ${n} ended without its output, exit: ${exit} (it starts that agent again)"$'\n'
@@ -3578,7 +3778,8 @@ for p in sys.argv[1:]:
 # whose start was cut short with tries left (no_review_line's restart). Then stop_lines' `stopped: <slug>
 # (<note>), exit: ...` for a review agent's stop note no running conductor has, off the same list, and plan_lines'
 # `planned: <epic> (<names> done), exit: ...` for a plan swarm whose agents have all written their output and
-# `plan-missing: <epic> <name> ended without its output, exit: ...` for one of its agents that ended without it. wait --lead adds `unsent brief:
+# `plan-missing: <epic> <name> ended without its output, exit: ...` for one of its agents that ended without it,
+# and `plan-stalled: <epic> <name> (output unchanged <N> min, working), exit: ...` for one that wrote nothing for that long. wait --lead adds `unsent brief:
 # <stem>, exit: <exit>` lines (unsent_lines) after its resend pass, which writes their .unsent markers,
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
@@ -4022,7 +4223,8 @@ sign_seen() {
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
 # (own_panes) that the poll's herdr list (lead_agents) shows blocked, idle or done, and whose pane
 # panes.py's stuck_kind finds stuck: on a prompt or dialog (prompt), an expired login (login), an API
-# error (api-error) or manual mode (manual). A prompt with the manual-mode footer under it is manual
+# error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
+# sleep mid-response" is sleep, which it resumes itself (wait_lead_resume). A prompt with the manual-mode footer under it is manual
 # for a ready story's builder (manual_slug), whose restart clears both, and for any other agent a
 # prompt whose exit also turns manual mode off. Skipped: a retired agent (<name>-done), one whose agents.tsv role is in CO_WRITER_ROLES, and
 # one a swarm.sh command is delivering to (resend_busy, over the poll's one ps read, poll_ps: the list
@@ -4037,7 +4239,7 @@ sign_seen() {
 # A pane last found clear is read again only when its key changed or STUCK_RECHECK seconds have passed;
 # one last found stuck is read every poll, as a user can clear it with no turn. Agents are read in the
 # order of their last read, oldest first, so slow reads that use up the budget leave the rest first in
-# line for the next poll; its first read goes even past the deadline, so each poll reads at least one. An api-error line comes only while no `swarm.sh wait` naming the agent runs
+# line for the next poll; its first read goes even past the deadline, so each poll reads at least one. An api-error or sleep line comes only while no `swarm.sh wait` naming the agent runs
 # (resend_busy's wait mode, the same ps): a running wait resumes it, and ends once it stops resuming;
 # meanwhile a line already in LEAD_SEEN stays, and the record keeps the key it had before the wait, so
 # once the wait ends the stop is new only when the agent did own work since. An agent skipped, unread or whose read failed keeps its
@@ -4049,8 +4251,15 @@ sign_seen() {
 # builder in it answering prompts wakes no one again, and while it works (no candidate) its manual
 # record and line are kept (key carry), so a poll that sees it working does not end the state. A pane
 # resend_pass sent Enter to this poll (<pane>.sent in LEAD_READS) is not classified: its read is gone. The exit: for a prompt, the user answers it in
-# its pane; for login, the user runs /login, then a resume tell; for api-error, read the pane and tell
-# the user; for manual, a ready story's builder has its pane closed and then no_agent_exit's restart
+# its pane; for login, the user runs /login, then a resume tell, except on Bedrock (bedrock_on), where
+# /login renews nothing and a resumed agent keeps its dead token: a ready story's builder has its pane
+# closed and then no_agent_exit's restart, so the new builder takes the lead's live token; any other
+# builder goes to the user, since restart refuses a story that is not ready and a resume keeps the token;
+# any other agent is started again by the lead's restart rule (commands/swarm.md), whose every route for
+# it closes its pane first; for api-error, read the pane and tell
+# the user; for sleep, none: a new stop, or one with no resume on record, gets one resume (wait_lead_resume)
+# and the line says so, or names the tell when the resume could not start, rebuilt the same way on each
+# later poll of that stop; for manual, a ready story's builder has its pane closed and then no_agent_exit's restart
 # (restart refuses a builder herdr still lists; cut_record finds its story), which starts a fresh
 # session for a builder its manual line marked (manual_mark), and any other agent has the user turn
 # manual mode off in its pane.
@@ -4110,8 +4319,11 @@ manual_marked() {
 # prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
 # stop already seen stays seen.
 prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || true; }
+# bedrock_on — true when the session running swarm.sh uses Bedrock: CLAUDE_CODE_USE_BEDROCK is 1 or true,
+# the same rule agent_env_names passes Bedrock's token on by.
+bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
-  local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now
+  local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
@@ -4196,10 +4408,13 @@ for _, n, p, k in sorted(rows, key=lambda r: r[0]):
   if [[ ${n} -gt 0 ]]; then
     while IFS= read -r i; do kinds+=("${i}"); done < <(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
 import os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE
+sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE, STOP_LINE, turn_lines
 for f in sys.argv[1:]:
     t = open(f, encoding="utf-8", errors="replace").read()
     k = stuck_kind(t) or "-"
+    # An API error stop that is Claude Code saying "Your computer went to sleep mid-response": wait --lead resumes it.
+    if k == "api-error" and "Your computer went to sleep mid-response" in ([""] + [l for l in turn_lines(t.splitlines()) if STOP_LINE.match(l)])[-1]:
+        k = "sleep"
     if k == "prompt":
         lines = t.splitlines()
         reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
@@ -4214,21 +4429,24 @@ for f in sys.argv[1:]:
   : > "${LEAD_STUCK}.tmp" 2>/dev/null || true
   while IFS=$'\t' read -r name pane key kind at lkey lkind; do
     [[ -n "${name}" ]] || continue
-    mfoot=""; readk=""
-    if [[ "${kind}" == @* ]]; then kind="${kinds[$((${kind#@} - 1))]:-unread}"; readk=1; fi
+    mfoot=""; readk=""; readf=""
+    if [[ "${kind}" == @* ]]; then readf="${dir}/${kind}"; kind="${kinds[$((${kind#@} - 1))]:-unread}"; readk=1; fi
     if [[ "${kind}" == *:m ]]; then kind="${kind%:m}"; mfoot=1; fi
     # A prompt over the manual-mode footer: manual for a ready story's builder, whose restart clears both;
     # for any other agent a prompt the user answers, turning manual mode off too, so each new one reminds.
-    slug=""; footer=""; [[ "${kind}" != manual* ]] || slug="$(manual_slug "${name}")"
+    # A login on Bedrock needs the slug too: its exit restarts a ready story's builder.
+    slug=""; footer=""
+    if [[ "${kind}" == manual* ]] || { [[ "${kind}" == login ]] && bedrock_on; }; then slug="$(manual_slug "${name}")"; fi
     if [[ "${kind}" == manual-prompt ]]; then if [[ -n "${slug}" ]]; then kind=manual; else kind=prompt; footer=1; fi; fi
     # A ready story's builder in manual mode is marked for a fresh restart; only a read this poll whose
     # pane shows no manual-mode footer drops an agent's mark. One not read (at work, skipped, taken as
     # last found clear, its read failed) keeps it.
     if [[ "${kind}" == manual && -n "${slug}" ]]; then manual_mark "${name}"
     elif [[ -n "${readk}" && -z "${mfoot}" && "${kind}" != unread && -e "${LEAD_MANUAL}/${name}" ]]; then rm -f "${LEAD_MANUAL}/${name}"; fi
-    # An api-error a running wait naming the agent hides: that wait is still resuming it. Its record keeps
-    # the old key, so the stop it hides is judged against the one before the wait once the wait ends.
-    hid=""; if [[ "${kind}" == api-error ]] && resend_busy "${name}" "" wait; then hid=1; fi
+    # An api-error or sleep stop a running wait naming the agent hides: that wait is still resuming it (it
+    # reads a sleep stop as an API error). Its record keeps the old key, so the stop it hides is judged
+    # against the one before the wait once the wait ends.
+    hid=""; if [[ "${kind}" == api-error || "${kind}" == sleep ]] && resend_busy "${name}" "" wait; then hid=1; fi
     if [[ "${kind}" == unread ]]; then
       [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
     else
@@ -4236,20 +4454,44 @@ for f in sys.argv[1:]:
       printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
     fi
     [[ -z "${hid}" ]] || kind=unread
+    # A new stop: no record for this pane, or a stuck pane read again after a turn. A status change alone
+    # (done, then idle) is the same stop, and manual mode is no stop.
+    new=""
+    if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
+         || [[ "${lkind}" =~ ^(prompt|login|api-error|sleep|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then new=1; fi
     case "${kind}" in
       prompt) out="the user answers it in pane ${pane}${footer:+, and turns manual mode off there}" ;;
-      login) out="the user runs /login, then swarm.sh tell ${name} resume <file>" ;;
+      login)
+        if ! bedrock_on; then out="the user runs /login, then swarm.sh tell ${name} resume <file>"
+        elif [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
+        elif is_builder "${name}"; then out="tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready"
+        else out="start ${name} again by the restart rule in commands/swarm.md, which closes its pane first"; fi ;;
       api-error) out="herdr agent read ${name}, then tell the user what it shows" ;;
+      # Resumed once per stop: one with no resume on record for it (wait_lead_resumed: the same own-work
+      # time and the same pane and stop, sleep_sum; a new stop after a resume ends a turn that resume
+      # started, and a stop a
+      # running wait hid has none). The line is rebuilt from that record each poll, so for the same stop
+      # it reads the same and wakes the lead once; once the resume's tell has ended without saying it sent
+      # it (wait_lead_resume_outcome), it names the tell, or, when herdr may have sent it, the pane read.
+      sleep)
+        sum="$(sleep_sum "${readf}" "${pane}")" || sum=""
+        # A resume on record for this own-work time but another stop (a resumed turn that hit the error
+        # again before any work of its own) makes this stop new to the lead's queue too.
+        had=""; rc=0; [[ -n "${new}" || "${lkind}" != sleep ]] || wait_lead_resumed "${name}" "${key#*:}" "${sum}" || rc=$?
+        if [[ -z "${new}" && "${lkind}" == sleep ]]; then [[ ${rc} -ne 0 ]] || had=1; [[ ${rc} -ne 2 ]] || new=1; fi
+        if [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == failed ]]; then
+          out="swarm.sh tell ${name} resume <file>, since wait --lead's resume did not go (${LEAD_RESUME}/${name}.out)"
+        elif [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == unsure ]]; then
+          out="herdr agent read ${name}, then swarm.sh tell ${name} resume <file> only if it is still on the sleep stop, since wait --lead's resume may have reached it (${LEAD_RESUME}/${name}.out)"
+        elif [[ -n "${had}" ]] || wait_lead_resume "${name}" "${key#*:}" "${sum}"; then out="none, wait --lead resumed it (swarm.sh tell ${name} resume <file>)"
+        else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi ;;
       manual)
         if [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
         else out="the user turns manual mode off in pane ${pane}"; fi ;;
       unread) awk -v p="prompt: ${name} (" 'index($0, p) == 1 { print; exit }' "${LEAD_SEEN}" 2>/dev/null || true; continue ;;
       *) continue ;;
     esac
-    # A new stop: no record for this pane, or a stuck pane read again after a turn. A status change alone
-    # (done, then idle) is the same stop, and manual mode is no stop.
-    if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
-         || [[ "${lkind}" =~ ^(prompt|login|api-error|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then
+    if [[ -n "${new}" ]]; then
       if awk -v p="prompt: ${name} (" 'index($0, p) != 1' "${LEAD_SEEN}" > "${LEAD_SEEN}.drop" 2>/dev/null; then
         mv -f "${LEAD_SEEN}.drop" "${LEAD_SEEN}" 2>/dev/null || true
       fi
@@ -4258,6 +4500,90 @@ for f in sys.argv[1:]:
     echo "prompt: ${name} (${kind}), exit: ${out}"
   done <<< "${state}"
   mv -f "${LEAD_STUCK}.tmp" "${LEAD_STUCK}" 2>/dev/null || true
+}
+
+# LEAD_RESUME: wait --lead's resumes of agents whose turn the machine's sleep cut off (wait_lead_resume),
+# one set of files an agent: <agent>.md, the text its tell sends; <agent>.out, that tell's output;
+# <agent>.pid, its pid, the stop it resumes and the pane read's sleep_sum; and <agent>.lock, held
+# while a resume is started.
+LEAD_RESUME="${LEAD_DIR}/resume"
+# SLEEP_RESUME_MSG: what wait_lead_resume tells the agent.
+SLEEP_RESUME_MSG="wait --lead: the machine this swarm runs on went to sleep mid-response, which cut your last turn off, so what it printed may be incomplete. Before you repeat any step, check again the state you were acting on (the files, the branch, the PR and its checks), then carry on from where you stopped."
+# wait_lead_resume <agent> <stop> <sum> — prompt_lines' resume of <agent>, whose turn ended on Claude
+# Code's "API Error: Your computer went to sleep mid-response" (its sleep kind), <stop> the time of its
+# newest own work (its LEAD_STUCK key past the status) and <sum> the pane read's sleep_sum: write
+# SLEEP_RESUME_MSG and the time to LEAD_RESUME/<agent>.md and run
+# `swarm.sh tell <agent> resume` with it, detached, as review_restart runs its start, so the poll never
+# waits on it. The tell logs its own tell:resume line. Under <agent>'s lock (mkdir, tried once), as two
+# polls overlap while a new wait --lead takes over: while the last such tell still runs (its pid alive),
+# it starts none, and succeeds only when that tell was for <stop>. One that has ended succeeds too, starting
+# none, when it was for <stop> and the same stop (same_sleep): a poll that overlapped it read the same
+# stop. A new stop after a resume ends the turn that resume's prompt began, so its sum differs even when
+# that turn wrote no own work. False, starting nothing, when the lock
+# is held, a tell for an earlier stop still runs, or the file cannot be written: the lead's line then
+# names the tell to run.
+wait_lead_resume() {
+  local f="${LEAD_RESUME}/$1" lock="${LEAD_RESUME}/$1.lock" pid="" stop="" psum="" rc=1
+  mkdir -p "${LEAD_RESUME}" 2>/dev/null || return 1
+  perl -e 'mkdir shift or exit 1' "${lock}" 2>/dev/null || return 1
+  read -r pid stop psum 2>/dev/null < "${f}.pid" || { pid=""; stop=""; psum=""; }
+  if [[ "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2>/dev/null; then [[ "${stop}" != "$2" ]] || rc=0
+  elif [[ "${pid}" =~ ^[0-9]+$ && "${stop}" == "$2" ]] && same_sleep "${psum}" "$3"; then rc=0
+  elif printf '%s (%s)\n' "${SLEEP_RESUME_MSG}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "${f}.md" 2>/dev/null; then
+    SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+      "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "$1" resume "${f}.md" </dev/null > "${f}.out" 2>&1 &
+    echo "$! $2 $3" > "${f}.pid" 2>/dev/null || true
+    rc=0
+  fi
+  rmdir "${lock}" 2>/dev/null || true
+  return "${rc}"
+}
+# sleep_sum <file> <pane> — the sleep stop a pane read shows, as <pane>/<stop_id>: stop_id's checksums of
+# the turn, from the last prompt above the stop (pane_stop) to the stop, and of the stop's line. Neither
+# the input box and footer under it, whose text changes with no new turn, nor lines that scroll off above
+# that prompt count. A stop in a new pane (the agent started again) is a new one, and so is one after a
+# resume, whose prompt starts a new turn and carries the resume's time. Fails, printing nothing, when the
+# read shows no stop.
+sleep_sum() {
+  local n k p line
+  IFS=$'\t' read -r n k p line <<< "$(pane_stop < "$1" 2>/dev/null)" || return 1
+  [[ "${n}" =~ ^[1-9][0-9]*$ && "${p}" =~ ^[0-9]+$ ]] || return 1
+  printf '%s/%s\n' "$2" "$(stop_id "$(cat "$1")" "${n}" "${p}" "${line}")"
+}
+# same_sleep <recorded> <current> — true when two sleep_sum values name the same stop, as pane_check
+# tells one stop from the next: the same pane, and the same turn or, with no prompt in either read (its
+# turn is -, the window scrolled), the same stop line. True when either is empty: a sum that could not
+# be read is no sign of a new stop.
+same_sleep() {
+  [[ -n "$1" && -n "$2" ]] || return 0
+  local rpane="${1%%/*}" cpane="${2%%/*}" rturn rline cturn cline
+  rturn="${1#*/}"; rline="${rturn#*/}"; rturn="${rturn%%/*}"
+  cturn="${2#*/}"; cline="${cturn#*/}"; cturn="${cturn%%/*}"
+  [[ "${rpane}" == "${cpane}" ]] || return 1
+  if [[ "${cturn}" != - && "${rturn}" != - ]]; then [[ "${cturn}" == "${rturn}" ]]; else [[ "${cline}" == "${rline}" ]]; fi
+}
+# wait_lead_resumed <agent> <stop> <sum> — 0 when wait_lead_resume's last tell to <agent> was for
+# <stop> and the same stop as <sum> (same_sleep); 2 when it was for <stop> but another stop; else 1.
+wait_lead_resumed() {
+  local pid="" stop="" psum=""
+  read -r pid stop psum 2>/dev/null < "${LEAD_RESUME}/$1.pid" || return 1
+  [[ "${pid}" =~ ^[0-9]+$ && "${stop}" == "$2" ]] || return 1
+  same_sleep "${psum}" "$3" || return 2
+}
+# wait_lead_resume_outcome <agent> — once wait_lead_resume's last tell to <agent> has ended (its pid gone),
+# print what its output says of the resume: nothing when it sent or queued it (tell's `told <agent>`, a
+# `queued:` line the queue sends, a `replaced:` line for a newer tell of its kind, or deliver_prompt's
+# warning that herdr sent it); unsure when it failed after herdr may have sent it (sent_note's "herdr sent
+# it the brief" or "herdr's reply to the brief could not be read", or "may or may not have the brief");
+# failed for any other end, which sent nothing. Nothing while it runs, or with no pid on record.
+wait_lead_resume_outcome() {
+  local f="${LEAD_RESUME}/$1" pid=""
+  read -r pid _ 2>/dev/null < "${f}.pid" || return 0
+  [[ "${pid}" =~ ^[0-9]+$ ]] || return 0
+  ! kill -0 "${pid}" 2>/dev/null || return 0
+  if grep -qxF "told $1" "${f}.out" 2>/dev/null || grep -qE "^(queued|replaced|warning): " "${f}.out" 2>/dev/null; then return 0; fi
+  if grep -qE "herdr sent it the brief|herdr's reply to the brief could not be read|may or may not have the brief" "${f}.out" 2>/dev/null; then echo unsure
+  else echo failed; fi
 }
 
 # lead_agents — read `herdr agent list` once into LEAD_AGENTS, for everything in this poll that asks
@@ -4841,7 +5167,7 @@ poll_ps() {
 # with backlog set (the backlog conductor); for a conductor, also any swarm.sh next or merge, which
 # start conductors in their own process (conduct_ready). Reads NO_AGENT_PS; a command line may hold a
 # token, so none is ever printed.
-# With wait set, true instead while a `swarm.sh wait` naming <name> runs (prompt_lines' api-error check).
+# With wait set, true instead while a `swarm.sh wait` naming <name> runs (prompt_lines' api-error and sleep check).
 resend_busy() {
   awk -v n="$1" -v bl="${2:-}" -v wait="${3:-}" -v max="${AGENT_NAME_MAX}" -v asks=" ${NO_AGENT_ASKS} conduct " '
     function nm(x) { x = tolower(x); gsub(/[^a-z0-9_-]/, "-", x); if (x !~ /^[a-z]/) x = "s" x; return substr(x, 1, max) }
@@ -5377,8 +5703,9 @@ lead_poll() {
 }
 
 # wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It reads the lead's
-# queue every LEAD_POLL seconds and returns 0 as soon as it holds an item that LEAD_SEEN does not
-# (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
+# queue every LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset
+# while it is nearly spent: rate_backoff, never past the timeout) and returns 0 as soon as it holds an
+# item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
 # lines, and the base heads behind its main-red: lines are read only in a heads pass (lead_heads,
 # open_story_prs, lead_bases), on its first read, then at most once every LEAD_HEADS_EVERY seconds, and
 # on the poll after events.tsv gains a merge line (lead_events). The first read of a run reports what
@@ -5401,7 +5728,7 @@ lead_poll() {
 # clear_red_main) and, through a detached run, to write a red base head's fix-main story (main_red_fix), and
 # nudges no one but to submit an unsent brief (resend_pass).
 wait_lead() {
-  local timeout="${1:-3600000}" start left
+  local timeout="${1:-3600000}" start left pause
   lead_traps
   [[ "${timeout}" =~ ^[0-9]+$ ]] || die "wait --lead: the timeout is in milliseconds, not '${timeout}'"
   timeout=$((10#${timeout}))   # 090000 is not octal
@@ -5413,7 +5740,10 @@ wait_lead() {
   if [[ -f "${LEAD_SEEN}" ]]; then ! lead_poll || return 0; else ! lead_poll quiet || return 0; fi
   while (( (SECONDS - start) * 1000 < timeout )); do
     left=$(( (timeout + 999) / 1000 - (SECONDS - start) ))
-    lead_sleep $(( left < LEAD_POLL ? left : LEAD_POLL ))
+    # A low REST budget stretches the poll, or waits for its reset (rate_backoff), never past the timeout.
+    rate_backoff "wait --lead"
+    pause=$(( RATE_WAIT > 0 ? RATE_WAIT : LEAD_POLL * RATE_TIMES ))
+    lead_sleep $(( left < pause ? left : pause ))
     ! lead_poll || return 0
   done
   LEAD_ENDED=1
@@ -5421,11 +5751,23 @@ wait_lead() {
   return 1
 }
 
-# UPGRADE_WAIT_MS: how long upgrade works in rounds before it names the agents still on an old version.
+# UPGRADE_WAIT_MS: the run's time limit, from its start: no round starts after it, and the end
+# (upgrade_end) names the agents still on an old version.
 UPGRADE_WAIT_MS="${SWARM_UPGRADE_WAIT_MS:-7200000}"
 # UPGRADE_GRACE_MS: how much longer it waits for a conductor it gave up on to go idle, to withdraw
-# the request by prompt.
-UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-300000}"
+# the request by prompt; less than UPGRADE_STOP_MS, so the end has time left to send it.
+UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-60000}"
+# UPGRADE_STOP_MS: how long past the limit the work under way may still take before the run is
+# stopped there, whatever a herdr call or a round takes (UPGRADE_HALT, upgrade_stopped): a restart
+# begun before the limit, whose herdr agent start may take UPGRADE_START_MS, and the end's prompts and
+# conductor restarts. SWARM_UPGRADE_STOP_MS sets it when it is a whole number of milliseconds.
+UPGRADE_STOP_MS=120000
+[[ ! "${SWARM_UPGRADE_STOP_MS:-}" =~ ^[1-9][0-9]*$ ]] || UPGRADE_STOP_MS="${SWARM_UPGRADE_STOP_MS}"
+# UPGRADE_KILL_SECONDS: how long a stopped process group has to end on a TERM before it gets a KILL.
+UPGRADE_KILL_SECONDS=1
+# UPGRADE_UNWIND_SECONDS: how long a stop has, once the rounds are stopped, to tell the conductors it
+# paused to carry on (upgrade_unwind), so a herdr that hangs then holds the run a few seconds at most.
+UPGRADE_UNWIND_SECONDS=10
 # UPGRADE_PID: the running upgrade's pid, scope (its epic, - for every agent) and log, one upgrade
 # per project. UPGRADE_DIR: that run's own records, a file per agent name: epic- (upgrade_epic), hand-
 # (its handover file), asked- (prompt or note), ready- (idle with its handover in, this round), done-
@@ -5435,12 +5777,17 @@ UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-300000}"
 # resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
 # session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
 # skip it); summary, the lines it prints at the end; closed, the names skipped as closed; checked,
-# made once the closed check ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how
+# made once the closed check ran (upgrade_reread); why, a failed restart's; limit, made when the
+# rounds reach UPGRADE_WAIT_MS; and ended, made when they ran to their end (upgrade_work). UPGRADE_SAID: how
 # upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's agent list, read once per
 # round (upgrade_herdr).
 # UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
 # UPGRADE_REOPENED: the conductors the last reread reopened (upgrade_reopen), space-separated.
 # UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+# UPGRADE_HALT: the run's end, in milliseconds since the epoch: its start plus UPGRADE_WAIT_MS and
+# UPGRADE_STOP_MS. UPGRADE_WORK: the pid of the rounds (upgrade_work), which
+# leads their process group. UPGRADE_ALARM: the pid of the alarm that stops them at UPGRADE_HALT.
+# UPGRADE_GUARD: the pid of the guard of the group upgrade_group started last (upgrade_guard).
 UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
 UPGRADE_DIR=""
 UPGRADE_SAID=""
@@ -5450,6 +5797,10 @@ UPGRADE_REOPENED=""
 UPGRADE_WANT=""
 UPGRADE_NEW=""
 UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+UPGRADE_HALT=""
+UPGRADE_WORK=""
+UPGRADE_ALARM=""
+UPGRADE_GUARD=""
 
 # upgrade_agents [<epic>|backlog] [--foreground] — after `claude plugin update`, move <epic>'s Claude
 # agents (its conductor, builders and review agents; backlog's, the stories with no epic; with
@@ -5457,15 +5808,17 @@ UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_min
 # with --resume, so it keeps its context. Unless --foreground (or as the detached worker,
 # SWARM_UPGRADE_WORKER=1), it runs itself again detached (upgrade_detach) and prints that run's pid
 # and log; while an upgrade runs here, it starts nothing
-# and names that one, failing when that one's scope does not cover this one's. It works in rounds
-# (upgrade_round) until no agent waits, or until UPGRADE_WAIT_MS has passed (upgrade_end), then prints
+# and names that one, failing when that one's scope does not cover this one's. Its rounds run in a
+# process group of their own (upgrade_work) while this shell waits: until no agent waits, or until
+# UPGRADE_WAIT_MS has passed (upgrade_end). It then prints
 # one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or already on this
 # version, then one `skipped (closed):` line naming the agents it skipped as closed (upgrade_closed),
-# and last a tally (upgrade_tally), so a log that stops before it was cut off. A TERM or HUP
-# names the agents it had not moved and tells each conductor it paused, but one skipped as closed, to
-# carry on first (upgrade_stopped). A run that never read herdr's list fails, saying no agent was moved. Worktrees are never touched. Fails when any agent was left on its old version.
+# and last a tally (upgrade_tally), so a log that stops before it was cut off. At the run's end
+# (UPGRADE_HALT, an alarm's USR1), on a TERM or an INT, or when the rounds fail, it stops that whole
+# group at once, however long a herdr call or a round takes, names the agents it had not moved and
+# tells each conductor it paused, but one skipped as closed, to carry on (upgrade_stopped). A run that never read herdr's list fails, saying no agent was moved. Worktrees are never touched. Fails when any agent was left on its old version.
 upgrade_agents() {
-  local epic="" fg="" a new log end name pane role cur f rc=0
+  local epic="" fg="" a new log end rc=0
   [[ "${SWARM_UPGRADE_WORKER:-}" != 1 ]] || fg=1
   unset SWARM_UPGRADE_WORKER
   for a in "$@"; do
@@ -5487,32 +5840,61 @@ upgrade_agents() {
   upgrade_lock "${log}" "${epic}" || { [[ $? -eq 1 ]] && return 0; return 1; }
   UPGRADE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/swarm-upgrade-run.XXXXXX")" || { upgrade_unlock; die "upgrade: cannot make a folder in ${TMPDIR:-/tmp}"; }
   UPGRADE_NEW="${new}"; UPGRADE_WANT="$(upgrade_want "${epic}")"
-  # Both act only in this shell (upgrade_mine): a subshell bash has just forked, a pipeline's included,
-  # can run a trap it inherited before it resets them, and must neither clean up nor report the run.
-  # TERM only: the worker runs under nohup, which ignores HUP for good, and a --foreground run's
-  # swarm.sh turns a HUP into a TERM to it.
+  # The traps act only in this shell (upgrade_mine): a subshell bash has just forked, a pipeline's
+  # included, can run a trap it inherited before it resets them, and must neither clean up nor report
+  # the run. Each cuts the wait below short at once. No HUP: the worker runs under nohup, which ignores
+  # HUP for good, and a --foreground run's swarm.sh turns a HUP, and an INT, into a TERM to this shell
+  # (main_signal), which as a background job ignores INT itself.
   # Its own output on fds 7 and 8 too: a trap runs with the redirections of the command it cut into
   # (a 2>/dev/null, a > list), and upgrade_stopped writes the summary back here.
   exec 7>&1 8>&2
   UPGRADE_SHELL="$(exec sh -c 'echo "${PPID}"')"
-  trap 'upgrade_mine || exit; rm -rf "${UPGRADE_DIR}"; upgrade_unlock' EXIT
-  trap 'upgrade_mine || exit 143; upgrade_stopped 143' TERM
+  trap 'upgrade_mine || exit; upgrade_halt; rm -rf "${UPGRADE_DIR}"; upgrade_unlock' EXIT
+  trap 'upgrade_mine || exit 143; upgrade_stopped "was stopped" stopped 143' TERM INT
+  trap 'upgrade_mine || exit 143; upgrade_stopped "reached its time limit" "stopped (time limit)"' USR1
   echo "swarm.sh upgrade${epic:+ ${epic}} to ${new}: pid $$, started $(date '+%F %T')"
   end=$(($(now_ms) + UPGRADE_WAIT_MS))
-  until upgrade_round "${UPGRADE_WANT}" "${new}" "${end}"; do
-    if (($(now_ms) >= end)); then upgrade_end "${UPGRADE_WANT}" "${new}"; break; fi
+  UPGRADE_HALT=$((end + UPGRADE_STOP_MS))
+  upgrade_alarm "${UPGRADE_HALT}" USR1 "${UPGRADE_SHELL}" &
+  UPGRADE_ALARM=$!
+  upgrade_group upgrade_work "${new}" "${end}"
+  UPGRADE_WORK="${UPGRADE_GROUP}"
+  wait "${UPGRADE_WORK}" 2>/dev/null || rc=$?   # stderr off: bash prints no "Terminated" line for a killed job
+  if [[ ! -e "${UPGRADE_DIR}/ended" ]]; then
+    # A signal to the rounds themselves is a stop too: main_signal's kill_tree reaches them before this shell.
+    ((rc <= 128)) || upgrade_stopped "was stopped" stopped 143
+    upgrade_stopped "failed (exit ${rc})" "stopped (failed)" "${rc}"
+  fi
+  trap '' TERM INT USR1   # the rounds ran to their end: what is left only prints
+  UPGRADE_WORK=""   # and what they left running (a tell's wake check) is not the run's to stop
+  upgrade_halt
+  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
+  rc="$(upgrade_rc)"
+  if [[ -e "${UPGRADE_DIR}/limit" ]]; then upgrade_tally "stopped (time limit)" "${rc}"; else upgrade_tally "done" "${rc}"; fi
+  return "${rc}"
+}
+
+# upgrade_work <version> <end-ms> — the run's rounds, in a process group of their own: upgrade_round
+# until no agent waits or <end-ms> has passed, then the end (upgrade_end), its mark limit made first;
+# then one line per agent of the run already on <version> that the run did not touch, and last the mark
+# ended, so upgrade_agents tells rounds that ran to their end from rounds that were cut off.
+upgrade_work() {
+  local name pane role cur
+  until upgrade_round "${UPGRADE_WANT}" "$1" "$2"; do
+    if (($(now_ms) >= $2)); then : > "${UPGRADE_DIR}/limit"; upgrade_end "${UPGRADE_WANT}" "$1"; break; fi
     nap 5
   done
-  trap - TERM
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && "${cur}" == new ]] || continue
-    [[ -e "${UPGRADE_DIR}/done-${name}" || -e "${UPGRADE_DIR}/left-${name}" || -e "${UPGRADE_DIR}/kept-${name}" || -e "${UPGRADE_DIR}/closed-${name}" ]] || echo "${name}: already on ${new}"
-  done <<< "$(upgrade_list "${UPGRADE_WANT}" "${new}")"
-  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
-  for f in "${UPGRADE_DIR}"/left-*; do [[ ! -e "${f}" ]] || rc=1; break; done
-  [[ -e "${UPGRADE_DIR}/list" ]] || rc=1   # herdr's list never read: nothing was moved
-  upgrade_tally "done" "${rc}"
-  return "${rc}"
+    upgrade_pending "${name}" || continue
+    echo "${name}: already on $1"
+  done <<< "$(upgrade_list "${UPGRADE_WANT}" "$1")"
+  : > "${UPGRADE_DIR}/ended"
+}
+
+# upgrade_pending <name> — succeed while this run has neither moved, left, kept nor skipped <name>.
+upgrade_pending() {
+  [[ ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/left-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" ]]
 }
 
 # upgrade_mine — succeed in the shell that set the run's traps (UPGRADE_SHELL): bash 3.2 has no
@@ -5520,54 +5902,178 @@ upgrade_agents() {
 # the parent of a process it execs.
 upgrade_mine() { [[ "$(exec sh -c 'echo "${PPID}"')" == "${UPGRADE_SHELL}" ]]; }
 
-# upgrade_tally <done|stopped> <exit> — the log's last line: how many agents this run moved to a new
-# version (their `<old> -> <new>` lines) and how many it left on an old one. The agents it skipped as
-# closed (upgrade_closed) count as neither: they are named on one line just before it.
-upgrade_tally() {
-  local f moved left=0
-  [[ ! -s "${UPGRADE_DIR}/closed" ]] || echo "skipped (closed):$(cat "${UPGRADE_DIR}/closed")"
-  moved="$(grep -c ' -> ' "${UPGRADE_DIR}/summary" 2>/dev/null)" || moved=0
-  for f in "${UPGRADE_DIR}"/left-*; do [[ ! -e "${f}" ]] || left=$((left + 1)); done
-  echo "upgrade $1: ${moved} moved, ${left} left (exit $2)"
+# upgrade_group <function> [args] — run <function> in the background, in a process group of its own
+# (set -m) and with stdin from /dev/null, so one kill reaches every process it starts, one a dead
+# parent left behind too; UPGRADE_GROUP is its pid, which is the group's id, and UPGRADE_GUARD the pid
+# of its guard (upgrade_guard). TERM and INT go back to their defaults in it: a stop ignores them
+# (upgrade_stopped), and every process it starts would too.
+upgrade_group() {
+  set -m
+  ( set +m; trap - TERM INT; "$@" ) </dev/null &
+  UPGRADE_GROUP=$!
+  set +m
+  upgrade_guard "${UPGRADE_GROUP}" "${UPGRADE_SHELL}" &
+  UPGRADE_GUARD=$!
 }
 
-# upgrade_stopped <exit> — on a TERM (143): each agent in the run still on its old version and not
-# paused is left, with its resume hint when its restart was cut off (a hint- file names it even when
-# herdr no longer lists it); then each
-# conductor this run asked for a handover and has neither moved nor been skipped as closed is told
-# which of its builders were restarted and to carry on as before, and its pause marker removed, so
-# none stays paused with nobody to wake it. One skipped as closed (upgrade_closed) is told nothing,
-# and stays skipped. Then the summary and the tally, and it exits <exit>. A KILL or a reboot leaves
-# them paused: the marker stops holding back tell's wake prompt once it is an hour old.
+# upgrade_guard <pgid> <pid> — run in the background, as a child of <pid>, this run's shell: join
+# process group <pgid>, and KILL that whole group once <pid> is no longer its parent, read every
+# second. A KILL to that shell, or to the process group it runs in, runs no trap, and would leave the
+# group running on its own. A TERM ends the guard with exit 0, as does a group already gone.
+upgrade_guard() {
+  exec perl -e '$SIG{TERM} = sub { exit 0 };
+    my ($g, $p) = @ARGV;
+    setpgrp(0, $g) or exit 0;
+    sleep 1 while getppid == $p;
+    kill "KILL", -$g' -- "$@"
+}
+
+# upgrade_alarm <at-ms> <signal> <pid> [kill-seconds] — run in the background: send <pid> (a process
+# group, as -<pgid>) <signal> once <at-ms>, in milliseconds since the epoch, has passed, and with
+# [kill-seconds] a KILL that much later, for what did not end on <signal>. It reads the clock at least
+# every 5 seconds, so a machine that slept fires it on waking; a TERM ends it with exit 0, so killing
+# it prints no "Terminated" line.
+upgrade_alarm() {
+  exec perl -MTime::HiRes=time,sleep -e '$SIG{TERM} = sub { exit 0 };
+    my ($at, $sig, $pid, $after) = @ARGV;
+    while ((my $t = $at / 1000 - time) > 0) { sleep($t < 5 ? $t : 5) }
+    kill $sig, $pid;
+    if (defined $after) { sleep $after; kill "KILL", $pid }
+    exit 0' -- "$@"
+}
+
+# upgrade_halt — stop the run's alarm (UPGRADE_ALARM) and the guard of its rounds (UPGRADE_GUARD),
+# then every process of its rounds while they run (UPGRADE_WORK's group, upgrade_end_group).
+upgrade_halt() {
+  upgrade_quit "${UPGRADE_ALARM}"; UPGRADE_ALARM=""
+  upgrade_quit "${UPGRADE_GUARD}"; UPGRADE_GUARD=""
+  [[ -z "${UPGRADE_WORK}" ]] || { upgrade_end_group "${UPGRADE_WORK}"; UPGRADE_WORK=""; }
+}
+
+# upgrade_quit [pid] — TERM an alarm or guard of this shell's, which exits 0 on it, and reap it.
+upgrade_quit() {
+  [[ -n "${1:-}" ]] || return 0
+  kill "$1" 2>/dev/null || true
+  { wait "$1"; } 2>/dev/null || true
+}
+
+# upgrade_end_group <pgid> — TERM process group <pgid>; KILL what is still in it after
+# UPGRADE_KILL_SECONDS (a call that does not end on a TERM), and return once it is empty, read every
+# tenth of a second, or UPGRADE_KILL_SECONDS after that. Its leader, a job of this shell, is reaped
+# with stderr off, so bash prints no "Terminated" line for it.
+upgrade_end_group() {
+  local i n=$((UPGRADE_KILL_SECONDS * 10))
+  kill -TERM -- "-$1" 2>/dev/null || true
+  for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
+  kill -KILL -- "-$1" 2>/dev/null || true
+  for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
+  { wait "$1"; } 2>/dev/null || true
+}
+
+# upgrade_rc — the run's exit code: 1 when it left an agent on its old version, or never read herdr's
+# list and so moved none; else 0.
+upgrade_rc() {
+  local f
+  [[ -e "${UPGRADE_DIR}/list" ]] || { echo 1; return; }
+  for f in "${UPGRADE_DIR}"/left-*; do [[ ! -e "${f}" ]] || { echo 1; return; }; done
+  echo 0
+}
+
+# upgrade_tally <label> <exit> — the log's last line, `upgrade <label>: <n> moved, <m> left (exit
+# <exit>)`: how many agents this run moved to a new version (their `<old> -> <new>` lines) and how many
+# it left on an old one. A label but done (a stop) adds `; not moved: <names>`, those it left: none
+# when it left none, not known when herdr's list was never read. The agents it skipped as closed
+# (upgrade_closed) count as neither: they are named on one line just before it.
+upgrade_tally() {
+  local f moved left=0 unmoved=""
+  [[ ! -s "${UPGRADE_DIR}/closed" ]] || echo "skipped (closed):$(cat "${UPGRADE_DIR}/closed")"
+  moved="$(grep -c ' -> ' "${UPGRADE_DIR}/summary" 2>/dev/null)" || moved=0
+  for f in "${UPGRADE_DIR}"/left-*; do [[ -e "${f}" ]] || continue; left=$((left + 1)); unmoved+=" ${f##*/left-}"; done
+  if [[ "$1" == "done" ]]; then echo "upgrade done: ${moved} moved, ${left} left (exit $2)"; return; fi
+  if [[ -z "${unmoved}" && -e "${UPGRADE_DIR}/list" ]]; then unmoved=" none"
+  elif [[ -z "${unmoved}" ]]; then unmoved=" not known, as herdr's agent list was never read"; fi
+  echo "upgrade $1: ${moved} moved, ${left} left (exit $2); not moved:${unmoved}"
+}
+
+# upgrade_stopped <phrase> <label> [exit] — end the run early, however long a herdr call or a round
+# takes: on a TERM or an INT (`was stopped`, exit 143), at the run's end (UPGRADE_HALT, `reached its
+# time limit`) or when the rounds failed. Every process of the rounds is stopped first (upgrade_halt).
+# Then each agent in the last round's list still on its old version and not paused is left, for "the
+# upgrade <phrase>", with its resume hint when its restart was cut off (a hint- file names it even when
+# the list does not). The reads and prompts that follow run in a process group of their own, stopped
+# after UPGRADE_UNWIND_SECONDS, or at once on another TERM or INT (upgrade_unwind): herdr's list read again, for an agent the last round's list
+# missed, then each conductor this run asked for a handover that has neither moved nor been skipped as
+# closed is told which of its builders were restarted and to carry on as before, and its pause marker
+# removed, so none stays paused with nobody to wake it. One not told by then loses its marker too, and
+# is named, to tell by hand. One skipped as closed (upgrade_closed) is told nothing, and stays skipped.
+# Then the summary and the tally (upgrade_tally <label>), and it exits [exit], by default upgrade_rc's.
+# A KILL or a reboot leaves them paused: the marker stops holding back tell's wake prompt once it is
+# an hour old.
 upgrade_stopped() {
+  local f n name pane role cur u a g rc=0
+  trap '' TERM INT USR1   # one stop at a time
+  exec 1>&7 2>&8   # the run's own output, not that of the command the signal cut into
+  set +e   # a signal can land where errexit holds; a stop must run to its end regardless
+  upgrade_halt
+  if [[ -f "${UPGRADE_DIR}/list" ]]; then
+    while IFS=$'\t' read -r name pane role cur; do
+      [[ -n "${name}" && "${cur}" == old && ! -e "${UPGRADE_DIR}/hand-${name}" ]] || continue
+      upgrade_epic "${name}" "${role}" >/dev/null
+      upgrade_left "${name}" "the upgrade $1$(upgrade_hint "${name}")"
+    done <<< "$(upgrade_open < "${UPGRADE_DIR}/list")"
+  fi
+  for f in "${UPGRADE_DIR}"/hint-*; do
+    n="${f##*/hint-}"
+    [[ -e "${f}" && ! -e "${UPGRADE_DIR}/hand-${n}" ]] || continue
+    upgrade_pending "${n}" || continue
+    upgrade_left "${n}" "the upgrade $1$(upgrade_hint "${n}")"
+  done
+  upgrade_group upgrade_unwind "$1"
+  u="${UPGRADE_GROUP}"; g="${UPGRADE_GUARD}"; UPGRADE_GUARD=""
+  upgrade_alarm $(($(now_ms) + UPGRADE_UNWIND_SECONDS * 1000)) TERM "-${u}" "${UPGRADE_KILL_SECONDS}" &
+  a=$!
+  trap : TERM INT   # another stop cuts the wait short, and the wind-down with it
+  wait "${u}" 2>/dev/null || rc=$?
+  trap '' TERM INT
+  upgrade_quit "${a}"; upgrade_quit "${g}"
+  ((rc <= 128)) || upgrade_end_group "${u}"   # cut off: KILL what did not end on the TERM
+  for f in "${UPGRADE_DIR}"/hand-*; do
+    n="${f##*/hand-}"
+    [[ -e "${f}" ]] || continue
+    upgrade_pending "${n}" || continue
+    rm -f "$(upgrade_paused "${n}")"
+    upgrade_left "${n}" "the upgrade $1, and it could not be told to carry on in time: tell it by hand$(upgrade_hint "${n}")"
+  done
+  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
+  rc="${3:-$(upgrade_rc)}"
+  upgrade_tally "$2" "${rc}"
+  exit "${rc}"
+}
+
+# upgrade_unwind <phrase> — a stop's reads and prompts, which upgrade_stopped bounds: each agent of the
+# run in herdr's list now, still on its old version, not paused and not yet left, is left for "the
+# upgrade <phrase>"; then each conductor this run asked for a handover that has neither moved nor been
+# skipped as closed is told which of its builders were restarted and to carry on as before, and its
+# pause marker removed.
+upgrade_unwind() {
   local f n name pane role cur about
-  trap - TERM
-  exec 1>&7 2>&8   # the run's own output, not that of the command the TERM cut into
-  set +e   # a TERM can land where errexit holds (between rounds); a stop must run to its end regardless
   UPGRADE_HERDR=""
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && "${cur}" == old && ! -e "${UPGRADE_DIR}/hand-${name}" ]] || continue
     upgrade_epic "${name}" "${role}" >/dev/null
-    upgrade_left "${name}" "the upgrade was stopped$(upgrade_hint "${name}")"
-  done <<< "$(upgrade_list "${UPGRADE_WANT}" "${UPGRADE_NEW}" </dev/null | upgrade_open)"
-  for f in "${UPGRADE_DIR}"/hint-*; do
-    n="${f##*/hint-}"
-    [[ -e "${f}" && ! -e "${UPGRADE_DIR}/done-${n}" && ! -e "${UPGRADE_DIR}/left-${n}" && ! -e "${UPGRADE_DIR}/kept-${n}" && ! -e "${UPGRADE_DIR}/closed-${n}" && ! -e "${UPGRADE_DIR}/hand-${n}" ]] || continue
-    upgrade_left "${n}" "the upgrade was stopped$(upgrade_hint "${n}")"
-  done
+    upgrade_left "${name}" "the upgrade $1$(upgrade_hint "${name}")"
+  done <<< "$(upgrade_list "${UPGRADE_WANT}" "${UPGRADE_NEW}" | upgrade_open)"
   for f in "${UPGRADE_DIR}"/hand-*; do
     n="${f##*/hand-}"
-    [[ -e "${f}" && ! -e "${UPGRADE_DIR}/done-${n}" && ! -e "${UPGRADE_DIR}/left-${n}" && ! -e "${UPGRADE_DIR}/kept-${n}" && ! -e "${UPGRADE_DIR}/closed-${n}" ]] || continue
-    pane="$(agent_field "${n}" pane_id </dev/null)"
+    [[ -e "${f}" ]] || continue
+    upgrade_pending "${n}" || continue
+    pane="$(agent_field "${n}" pane_id)"
     about="$(upgrade_about "$(upgrade_epic "${n}" conduct)" "${UPGRADE_NEW}")"
-    upgrade_say "${n}" "${pane}" "swarm.sh upgrade was stopped before it moved you. ${about} Ignore its request, and carry on as before, on the version you run." </dev/null \
+    upgrade_say "${n}" "${pane}" "swarm.sh upgrade $1 before it moved you. ${about} Ignore its request, and carry on as before, on the version you run." \
       || echo "${n}: could not be told to carry on; tell it by hand" >> "${UPGRADE_DIR}/summary"
     rm -f "$(upgrade_paused "${n}")"
-    upgrade_left "${n}" "the upgrade was stopped, told to carry on as before$(upgrade_hint "${n}")"
+    upgrade_left "${n}" "the upgrade $1, told to carry on as before$(upgrade_hint "${n}")"
   done
-  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
-  upgrade_tally stopped "$1"
-  exit "$1"
 }
 
 # upgrade_hint <name> — `; <how to resume it>` while <name>'s restart is under way or failed once its
@@ -5576,14 +6082,15 @@ upgrade_hint() { [[ ! -s "${UPGRADE_DIR}/hint-$1" ]] || printf '; %s' "$(cat "${
 
 # upgrade_detach <log> [epic] — run upgrade again as its worker (SWARM_UPGRADE_WORKER=1, which main
 # logs as the run's one event), detached: nohup, in a session and so a process group of its own
-# (setsid), its output appended to <log>. Once the worker holds this project's upgrade (upgrade_lock),
+# (setsid), its output appended to <log>, and INT back to its default: a background job ignores INT,
+# and so would the worker, though an INT to its pid stops it. Once the worker holds this project's upgrade (upgrade_lock),
 # print its pid and log; a worker that exits first, as one that finds another upgrade running does,
 # has its lines printed here and its exit code returned, so what is printed is the working run's.
 upgrade_detach() {
   local pid from=0 rc i
   mkdir -p "${1%/*}" || die "upgrade: cannot make ${1%/*}"
   [[ ! -f "$1" ]] || from=$(($(wc -c < "$1")))
-  SWARM_UPGRADE_WORKER=1 nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+  SWARM_UPGRADE_WORKER=1 nohup python3 -I -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
     bash "${SWARM_HOME}/bin/swarm.sh" upgrade ${2:+"$2"} >> "$1" 2>&1 </dev/null &
   pid=$!
   for ((i = 0; i < 300; i++)); do
@@ -5740,12 +6247,29 @@ upgrade_reread() {
   done <<< "${prev}"
 }
 
-# upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round (60
-# seconds, scaled as nap is), never past <end-ms>; one still busy then waits for the next round.
+# upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round
+# (upgrade_round_ms), never past <end-ms>; one still busy then waits for the next round.
 upgrade_round_end() {
   local r
-  r=$(($(now_ms) + $(awk -v s="$(scaled 60)" 'BEGIN { printf "%d", s * 1000 }')))
+  r=$(($(now_ms) + $(upgrade_round_ms)))
   echo $((r < $1 ? r : $1))
+}
+
+# upgrade_round_ms — a round, in milliseconds: 60 seconds, scaled as nap is.
+upgrade_round_ms() { awk -v s="$(scaled 60)" 'BEGIN { printf "%d", s * 1000 }'; }
+
+# UPGRADE_START_MS: how long a restart's herdr agent start may take to bring claude back.
+UPGRADE_START_MS=60000
+
+# upgrade_start_ms — the --timeout of a restart's herdr agent start: UPGRADE_START_MS, or the time left
+# before the run's end (UPGRADE_HALT) when that is less, so a start in flight ends with the run.
+upgrade_start_ms() {
+  local left
+  [[ -n "${UPGRADE_HALT}" ]] || { echo "${UPGRADE_START_MS}"; return; }
+  left=$((UPGRADE_HALT - $(now_ms)))
+  ((left < UPGRADE_START_MS)) || left="${UPGRADE_START_MS}"
+  ((left > 0)) || left=1
+  echo "${left}"
 }
 
 # upgrade_read_herdr — read herdr's agent list for the round (UPGRADE_HERDR); fails, keeping none,
@@ -6214,7 +6738,9 @@ UPGRADE_HINT=""
 # the one agents.tsv recorded, followed through its resume command to where a /clear moved it
 # (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
 # claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
-# a later /clear and swarm.sh restart read. Any failure once claude
+# a later /clear and swarm.sh restart read. With less than a round left before the run's end
+# (UPGRADE_HALT) it sends no key and leaves the agent, and the start's --timeout is never past that
+# end (upgrade_start_ms). Any failure once claude
 # has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
 # stops only this agent.
 upgrade_one() {
@@ -6252,6 +6778,10 @@ upgrade_one() {
   if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
   resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
   why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  # The ctrl+c below cannot be taken back, so a restart with less than a round left before the run's
+  # end (UPGRADE_HALT) is not begun: its start, cut off there, would leave the pane without its claude.
+  [[ -z "${UPGRADE_HALT}" ]] || (( UPGRADE_HALT - $(now_ms) >= $(upgrade_round_ms) )) \
+    || die "${name}: too near the end of the run to restart it, left on ${old}"
   resume_file "${name}" "${key}" "${names}" "${resume[@]}"
   a="$(upgrade_path)"
   # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
@@ -6269,7 +6799,7 @@ upgrade_one() {
   done
   local -x SWARM_RESUME="${RESUME_DIR}/${key}.argv"
   PATH="${a}" clean_env "${pane}" "${name}" "${names}" keep   # the agent's PATH; herdr below still runs from the lead's
-  out="$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout 60000 -- --resume "${session}" ${flags[@]+"${flags[@]}"} 2>&1)" \
+  out="$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "$(upgrade_start_ms)" -- --resume "${session}" ${flags[@]+"${flags[@]}"} 2>&1)" \
     || die "${name}: herdr could not start it again (${out})"
   trap - EXIT
   [[ -z "${UPGRADE_DIR}" ]] || rm -f "${UPGRADE_DIR}/hint-${name}"
