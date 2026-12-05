@@ -35,7 +35,7 @@ SWARM_ESCALATE_MODEL	handoff	bin/lib/outcomes_rows.py bin/lib/reports.sh
 SWARM_FALLBACK_MIN_SECONDS	seam	bin/swarm.sh
 SWARM_FEATURES	setting	bin/lib/reports.sh
 SWARM_FIELD	handoff	bin/lib/agents.sh
-SWARM_FINDING_REVIEWERS	handoff	bin/lib/report.py bin/lib/reports.sh bin/lib/retro_report.py
+SWARM_FINDING_REVIEWERS	handoff	bin/lib/report.py bin/lib/reports.sh bin/lib/retro_report.py internal/report/findings.go
 SWARM_FIX_MAIN_LOG_SECONDS	setting	bin/lib/lifecycle.sh bin/lib/merge.sh
 SWARM_FLOW_SECTIONS	handoff	bin/lib/reports.sh
 SWARM_FORBID_PROJECT	seam	bin/swarm.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/events/events.go
@@ -57,7 +57,7 @@ SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
-SWARM_LIB	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/reports.sh bin/lib/retro_report.py bin/swarm.sh
+SWARM_LIB	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/reports.sh bin/lib/retro_report.py
 SWARM_LIST_OK	handoff	bin/lib/agents.sh
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
