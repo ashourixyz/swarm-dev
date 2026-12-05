@@ -20,5 +20,8 @@ Needs Cached from go-gh-cache-records and Text and Strict from flowq-py-time-tex
 - the shown splits (--epic's or its parent's), the split table and the gh-could-not-name line.
 Its test uses Store, Repo and CodeHost doubles that replay answers recorded once from flow_reviewers.py over temp trees into internal/reviewers/testdata/splits.json; the PR shows the recording run. Cases: tests/review_yield_test.sh's splits (a clean split, a parent's, a deleted child, gh failing, --since and --until edges) and a damaged record. internal/reviewers is new, and flowr-rv-codex adds codex.go to it in the same wave. Two PRs that each add a name pass CI alone and break the build once both merge. So every package-level name splits.go and splits_test.go declare, exported or not, starts with split or Split, as package sections' flow<Name> rule does. splits.go holds the package comment.
 
+
+From the plan's codex review: the prefix rule covers ordinary package-level declarations. Test entry points keep Go's form, TestSplit...(t *testing.T), so go test finds them.
+
 **Done when:**
 - (1) The table test passes. (2) On a worktree copy without .git it goes red when a split with a record takes gh's epic over the record's, when parent_of reads a deleted epic from the board rather than its last version in git, when an escaped split-gap after --until is left out of its split, and when a git call goes out with no bound (the double sees Bound 0). The PR quotes the FAIL lines. (3) Every package-level name in splits.go and splits_test.go starts with split or Split; the PR lists them. (4) gofmt -l . prints nothing, and go vet ./..., go test ./internal/layers/, go test ./... and scripts/select-tests.sh --run pass.
