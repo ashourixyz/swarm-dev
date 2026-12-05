@@ -1529,4 +1529,34 @@ is "a head workflow whose triggers are not read: it merges" "merge s ok|main-ci 
 check "a head workflow whose triggers are not read: merge prints wait-pr's not waited on: line" \
   grep -q '^not waited on: .github/workflows/bad.yml (triggers not read: ' "${ROOT}/out"
 
+# --- The minor note: in the plugin's own repo, a story PR whose story has neither fix: true nor
+# port: true merges with a note, printed before the merge, that the next release after it is a minor,
+# as the retro gate would refuse a patch. If merge_pr stops calling minor_note, the first case goes red;
+# if minor_note stops reading either key, or the tests-only rule, a case after it does.
+# own_story [front-matter line]... — fresh, in the plugin's own repo, story s in review listing ${OWN}.
+own_story() { fresh; echo "{\"nameWithOwner\":\"${OWN_REPO}\"}" > "${FX}/origin"; item s "status: review" "prs: ${OWN}" "$@"; }
+NOTE="note: s has no fix: true or port: true, so the next release after it is a minor"
+own_story; merge "${OWN}"
+is "the minor note, a story with neither flag: exits 0" 0 "${rc}"
+check "the minor note, a story with neither flag: merged" merged
+check "the minor note, a story with neither flag: prints the note naming the slug" said "${NOTE}"
+is "the minor note, a story with neither flag: the note comes before the merge" "note:|merged:" "$(grep -oE '^(note|merged):' "${ROOT}/out" | paste -sd'|' -)"
+for flag in "port: true" "fix: true # a fix, with a comment"; do
+  own_story "${flag}"; merge "${OWN}"
+  is "the minor note, a story with ${flag}: exits 0" 0 "${rc}"
+  check "the minor note, a story with ${flag}: merged" merged
+  check "the minor note, a story with ${flag}: no note" bash -c "! grep -qF 'note: s has' '${ROOT}/out'"
+done
+own_story "port: yes"; merge "${OWN}"
+check "the minor note, a story with port: yes, not true: prints the note" said "${NOTE}"
+# A change only under tests/ and the board ships as a patch in the plugin's own repo: no note.
+own_story; echo '[{"filename":"tests/a_test.sh","status":"modified"},{"filename":"docs/stories/s.md","status":"removed"}]' > "${FX}/files"; echo 2 > "${FX}/nfiles"
+merge "${OWN}"
+check "the minor note, a tests-only change: merged" merged
+check "the minor note, a tests-only change: no note" bash -c "! grep -qF 'note: s has' '${ROOT}/out'"
+# Another repo's release has no port: true and no tests-only rule, and this note is the plugin's own.
+fresh; merge "${URL}"
+check "the minor note, a story with neither flag in another repo: merged" merged
+check "the minor note, a story with neither flag in another repo: no note" bash -c "! grep -qF 'note: s has' '${ROOT}/out'"
+
 finish merge-rules
