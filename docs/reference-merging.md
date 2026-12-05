@@ -449,6 +449,8 @@ GitHub did not make, or that `merge` cannot check, is a new head to review:
   When it has moved, that head goes through the checks above: a builder's push is a new head to
   review, and GitHub's own merge of the base is accepted. When gh cannot read it again, `merge`
   refuses naming the 422 and says to run merge again, whose next run tells a conflict from a push.
+  Before it refuses a conflict, `merge` tries to resolve it itself (**Base merge conflicts in list
+  files**, below), and prints a `not resolved:` line saying why when it cannot.
 - The request fails another way: `..., and asking GitHub to merge it in failed (<error>): merge
   brings <base> in itself, ...`.
 - GitHub does not answer the request within 60 seconds: `..., and GitHub did not answer the
@@ -469,9 +471,30 @@ conflict says `pull the branch first (it holds GitHub's merge <head>), then merg
 push, and merge the new head`, the run-merge-again refusals name that head in `merge --head`, and
 the base check's own refusals, with a compare that fails, say the builder pulls its branch first too.
 
+**Base merge conflicts in list files.**
+Most Go-port PRs add rows to the same few list files, so two of them often conflict there and nowhere else.
+When GitHub answers 422 and the head has not moved (a conflict), `merge` first tries to resolve the conflict itself.
+It fetches the PR's head and the base into the repo's clone, as the dropped-lines check does, and has `git merge-tree` merge them with diff3 conflict markers, which touches no branch, worktree or index.
+It resolves the conflict only when every conflicted file is an append-only list file: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+Each conflicted file must have three plain-file versions (the common ancestor's, the PR's and the base's), none with a line that starts like a conflict marker, and git must report only content conflicts.
+In every conflict hunk the base part must be empty, so both sides only added lines there.
+Each hunk then becomes the PR's lines, then the base's; everything outside the hunks stays as git merged it.
+The merge commit, its parents the PR's head and the base, is signed (`-S`, whatever `sign_commits` says) and ends with the brief's trailers.
+`merge` pushes it to the PR's branch with a plain push, never a forced one, and only while origin's branch is still the head it read.
+It never pushes to a PR whose branch is in a fork (gh's `isCrossRepository`), even when origin has a branch of the same name.
+It logs `merge <slug> base-resolved <new head>`, then `merge <slug> base-merged <new head> from <old head>`.
+It prints `resolved: <PR URL>'s conflict with <base> was only in <files>, where both sides only added lines: merge kept both sides (ours, then theirs) in <new>, a signed commit it pushed to <branch>`, then the `base merged:` line.
+From there `merge` treats the new head as it treats GitHub's merge: it pulls the builder's worktree forward, waits for the head's CI and merges it, with no new review.
+Once its CI is done, `merge` also runs the dropped-lines check on it, as on any head; the check scans this merge, though it skips GitHub's (the `base-resolved` line tells them apart).
+A later `merge --head <the reviewed head>` refuses this head for a review, since it is not git's own clean merge; `merge --head <new head>` merges it.
+Any other conflict stops as before, for the builder: a file off the list, a hunk where a side changed or deleted a line of the base, git older than 2.38 (the first with `merge-tree --write-tree`), a signer that fails, a PR from a fork, a branch that moved, and a fetch or push that fails.
+Then `merge` prints `not resolved: <PR URL>'s conflict with <base>: <why>` before its conflict refusal.
+On 2026-12-05 two reviewed, green PRs went back to their builders this way, and each builder only kept both sides of `docs/port/swarm-names.tsv`: https://github.com/ashourixyz/swarm-dev/pull/1219 and https://github.com/ashourixyz/swarm-dev/pull/1230.
+
 **Pulling the builder's worktree forward.** After each base merge, `merge` brings the story's worktree to the new head before it waits on that head's CI.
 For a head an earlier `merge` run made (its `base-merged` line), it does this before it checks the head's CI, so a run that refuses a red or pending head still moves the worktree.
 A worktree with nothing uncommitted (`git status --porcelain`) at the old head is fetched and fast-forwarded (`git merge --ff-only`), and `merge` prints `pulled: <slug>'s worktree <path> is now at <new>, fast-forwarded from <old> to GitHub's merge of <base>`.
+After `merge`'s own merge of a list-file conflict, that line ends `to merge's own merge of <base>, keeping both sides of a list-file conflict`, and the nudge below says `merge` merged the base in itself.
 Any other worktree is left as it is: one with uncommitted changes, one at another commit, and one whose fetch or fast-forward fails, or whose fetch takes over 120 seconds (`PULL_FORWARD_WAIT`).
 Its builder gets a nudge through `swarm.sh tell <slug> nudge`, queued while the builder is busy, that names the new head and says to run `git pull --ff-only origin <branch>` before its next push.
 `merge` prints `nudged: <slug>'s builder to pull <new> into its worktree (<why>): <tell's line>`, or a warning when the tell fails.
@@ -1342,6 +1365,7 @@ A line counts only while the base still has it, both at the fetched `<base>` and
 It also counts only while `<head>` has not put it back: `<head>`'s file must hold at least the copies the merge kept plus the ones it dropped, and at least as many as the base's file has at the PR's merge base with it, less any the PR's own commits had removed before the merge. The line prints once for each copy `<head>` is short.
 A line the head extends does not count either: a line that `<head>` added, beyond the base's own copies, holds all of its words in the same order, and they are more than half of that line's words, so a line only re-indented counts as extended too. Each such line stands in for one dropped line, and a dropped line of fewer than three words always counts.
 It skips only the merges that `swarm.sh merge` recorded as `base-merged` in events.tsv: GitHub's own merges of the base, which it checked bring nothing else.
+A merge `swarm.sh merge` made itself, keeping both sides of a list-file conflict, has a `base-resolved` line too, and is scanned.
 Any other merge is scanned, a GitHub web-editor merge included.
 For a merge with neither parent on the fetched `<base>`, it asks gh which PRs hold the merge's second parent (`repos/<owner/repo>/commits/<sha>/pulls`).
 When one of them has merged and its merge commit is on the fetched `<base>`, the merge is a stacked build's merge of its parent's branch: it is scanned with that branch in the base's place, and a line it dropped counts only while the base still has it.
