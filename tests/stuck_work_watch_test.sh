@@ -54,7 +54,8 @@ chmod +x "${ROOT}/bin/herdr" "${ROOT}/bin/gh" "${ROOT}/fake/swarm.sh"
 
 fails=0
 check() { local name="$1"; shift; if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi; }
-run() { (cd "${P}" || exit 1; env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 bash "${SWARM}" wait --lead 0 2>&1) || true; }
+# Bedrock off, whatever the lead's shell has: on Bedrock the login exit closes the pane (wait_lead_test.sh).
+run() { (cd "${P}" || exit 1; env -u SWARM_PROJECT -u CLAUDE_CODE_USE_BEDROCK PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 bash "${SWARM}" wait --lead 0 2>&1) || true; }
 # agent <status> <fixture> — herdr lists the agent with <status>, its pane the fixture's screen.
 agent() {
   echo "{\"name\":\"${A}\",\"agent_status\":\"$1\",\"pane_id\":\"w:p1\"}" > "${ROOT}/agents"

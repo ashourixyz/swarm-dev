@@ -812,6 +812,59 @@ vrun review vh --head "${VH}" "${U}/10" >/dev/null || true
 check "review --head held for an open parent: its one line is the held: refusal with round=1 verdict=held, and no review-finished" \
   "review|held: vh waits for vp to merge ~~ round=1 verdict=held" "$(lines_of vh | sed 's/ to merge;.* ~~ / to merge ~~ /')"
 
+# --- review --head and a repo that moved owner (review_heads, moved_twin): a story that records its PR
+# under the former owner old/x and the current one new/x has one PR when gh resolves old/x to new/x,
+# and two when it does not. Two PR numbers stay two PRs and ask gh nothing about the repo. With the
+# same PR twice among the PRs the review does not name, the refusal names the current owner's URL; a
+# review naming the PR under both owners puts it on prs: once, under the current one; one naming only
+# the former owner's URL keeps it on prs:, as the review agent's merge names it.
+# A gh of its own: every head is VH, no PR is open from story/<slug>, and `repo view old/x` prints
+# what MB/resolve holds, else old/x itself (a repo that did not move). Each repo view is logged.
+MB="${ROOT}/moved-bin"; mkdir -p "${MB}"
+printf '#!/bin/sh\nM="%s"\nVH="%s"\n' "${MB}" "${VH}" > "${MB}/gh"
+cat >> "${MB}/gh" <<'EOF'
+case "$1 $2" in
+  'pr list') echo '[]' ;;
+  'pr view') echo "{\"headRefOid\":\"${VH}\"}" ;;
+  'repo view') echo "$3" >> "$M/repo-views"
+               if [ "$3" = old/x ] && [ -f "$M/resolve" ]; then cat "$M/resolve"; else echo "$3"; fi ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "${MB}/gh"
+mrun() { (cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${MB}:${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
+MO="https://github.com/old/x/pull"; MN="https://github.com/new/x/pull"
+# mstate <slug> <prs> — the story's prs: in its board-state file, as an earlier review wrote it (the
+# front matter has none, so prs@base: is empty), where the old owner's URL stayed after the move.
+mstate() { mkdir -p "${p}/.swarm/board-state/stories"; printf '%s\n' "prs: $2" "prs@base:" > "${p}/.swarm/board-state/stories/$1"; }
+echo new/x > "${MB}/resolve"
+item "${b}" stories/mv.md "status: ready" "kind: code"; mstate mv "${MO}/7 ${MN}/7"
+rc=0; out="$(mrun review mv --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with old/x resolving to new/x: ${MO}/7 and ${MN}/7 are one PR, and the story goes to review with ${MN}/7" \
+  "0|review|${MN}/7" "${rc}|$(val "${b}/stories/mv.md" status)|$(val "${b}/stories/mv.md" prs)"
+rm -f "${MB}/resolve"
+item "${b}" stories/mv2.md "status: ready" "kind: code"; mstate mv2 "${MO}/7 ${MN}/7"
+rc=0; out="$(mrun review mv2 --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with old/x not resolving to new/x: two PRs, refused, the story unchanged" \
+  "1|yes|ready" "${rc}|$(has "mv2 also has ${MO}/7, which this review did not cover; mv2 is unchanged" "${out}")|$(val "${b}/stories/mv2.md" status)"
+echo new/x > "${MB}/resolve"; rm -f "${MB}/repo-views"
+item "${b}" stories/mv3.md "status: ready" "kind: code" "prs: ${MN}/7 ${MN}/8"
+rc=0; out="$(mrun review mv3 --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with two PR numbers under one owner: two PRs, refused, the story unchanged, and no repo view" \
+  "1|yes|ready|none" "${rc}|$(has "mv3 also has ${MN}/8, which this review did not cover; mv3 is unchanged" "${out}")|$(val "${b}/stories/mv3.md" status)|$(cat "${MB}/repo-views" 2>/dev/null || echo none)"
+item "${b}" stories/mv5.md "status: ready" "kind: code"; mstate mv5 "${MN}/7"
+rc=0; out="$(mrun review mv5 --head "${VH}" "${MO}/7")" || rc=$?
+check "review --head naming ${MO}/7 while the story records ${MN}/7: one PR, and prs: keeps ${MO}/7 as named, the URL the review agent's merge names" \
+  "0|review|${MO}/7" "${rc}|$(val "${b}/stories/mv5.md" status)|$(val "${b}/stories/mv5.md" prs)"
+item "${b}" stories/mv6.md "status: ready" "kind: code"; mstate mv6 "${MO}/7 ${MN}/7"
+rc=0; out="$(mrun review mv6 --head "${VH}" "${MO}/7" "${MN}/7")" || rc=$?
+check "review --head naming ${MO}/7 and ${MN}/7, both recorded: one PR, and prs: has ${MN}/7 once" \
+  "0|review|${MN}/7" "${rc}|$(val "${b}/stories/mv6.md" status)|$(val "${b}/stories/mv6.md" prs)"
+item "${b}" stories/mv4.md "status: ready" "kind: code" "prs: ${MO}/9 ${MN}/9"
+rc=0; out="$(mrun review mv4 --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with ${MO}/9 and ${MN}/9 not named: the refusal names the one PR under its current owner" \
+  "1|yes" "${rc}|$(has "mv4 also has ${MN}/9, which this review did not cover; mv4 is unchanged" "${out}")"
+
 # --- The handover closes the review pane. Under merge = human with no HLD merge grant, `review a <url>`
 # run from review-a's own pane retires it, and its detached waiter closes the pane once the command
 # has exited and review-a reads idle. From the lead's pane, under merge = agent, or under an HLD merge
