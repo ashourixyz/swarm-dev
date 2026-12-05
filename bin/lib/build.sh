@@ -381,12 +381,17 @@ load_rule() {
 # review_tests_rule <dir> — what a builder runs before its first push and after review fixes: only
 # the tests for the change, then a push once they pass, as a full local run is slow and CI shards the
 # full suite. It names scripts/select-tests.sh only when <dir>, the tree the builder works in, has it.
+# Either way the builder pushes once the test files for what it changed pass, or once the run has gone
+# on for stall_minutes, and leaves the rest of the run going: a mapped run on a slow machine can take
+# hours, and CI's sharded run is the gate.
 review_tests_rule() {
   if [[ -f "$1/scripts/select-tests.sh" ]]; then
     printf '%s' "Before your first push, and after review fixes, run only the tests mapped to the change (\`scripts/select-tests.sh --run\`), push once they pass, and let CI run the full suite."
   else
     printf '%s' "Before your first push, and after review fixes, run only the project's own tests for the change, push once they pass, and let CI run the full suite."
   fi
+  # shellcheck disable=SC2154 # assigned in another file
+  printf ' %s' "Run them in the background. Once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (${CFG_stall_minutes} minutes), push and open the PR without waiting for the rest, and leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a later file fails, fix it and push."
 }
 
 # stop_run_rule <worktree> — the brief's sentence on stopping a test run of the builder's own before a
