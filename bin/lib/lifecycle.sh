@@ -4140,7 +4140,8 @@ sign_seen() {
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
 # (own_panes) that the poll's herdr list (lead_agents) shows blocked, idle or done, and whose pane
 # panes.py's stuck_kind finds stuck: on a prompt or dialog (prompt), an expired login (login), an API
-# error (api-error) or manual mode (manual). A prompt with the manual-mode footer under it is manual
+# error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
+# sleep mid-response" is sleep, which it resumes itself (wait_lead_resume). A prompt with the manual-mode footer under it is manual
 # for a ready story's builder (manual_slug), whose restart clears both, and for any other agent a
 # prompt whose exit also turns manual mode off. Skipped: a retired agent (<name>-done), one whose agents.tsv role is in CO_WRITER_ROLES, and
 # one a swarm.sh command is delivering to (resend_busy, over the poll's one ps read, poll_ps: the list
@@ -4155,7 +4156,7 @@ sign_seen() {
 # A pane last found clear is read again only when its key changed or STUCK_RECHECK seconds have passed;
 # one last found stuck is read every poll, as a user can clear it with no turn. Agents are read in the
 # order of their last read, oldest first, so slow reads that use up the budget leave the rest first in
-# line for the next poll; its first read goes even past the deadline, so each poll reads at least one. An api-error line comes only while no `swarm.sh wait` naming the agent runs
+# line for the next poll; its first read goes even past the deadline, so each poll reads at least one. An api-error or sleep line comes only while no `swarm.sh wait` naming the agent runs
 # (resend_busy's wait mode, the same ps): a running wait resumes it, and ends once it stops resuming;
 # meanwhile a line already in LEAD_SEEN stays, and the record keeps the key it had before the wait, so
 # once the wait ends the stop is new only when the agent did own work since. An agent skipped, unread or whose read failed keeps its
@@ -4173,7 +4174,9 @@ sign_seen() {
 # builder goes to the user, since restart refuses a story that is not ready and a resume keeps the token;
 # any other agent is started again by the lead's restart rule (commands/swarm.md), whose every route for
 # it closes its pane first; for api-error, read the pane and tell
-# the user; for manual, a ready story's builder has its pane closed and then no_agent_exit's restart
+# the user; for sleep, none: a new stop, or one with no resume on record, gets one resume (wait_lead_resume)
+# and the line says so, or names the tell when the resume could not start, and a later poll of the same
+# stop prints the line LEAD_SEEN keeps; for manual, a ready story's builder has its pane closed and then no_agent_exit's restart
 # (restart refuses a builder herdr still lists; cut_record finds its story), which starts a fresh
 # session for a builder its manual line marked (manual_mark), and any other agent has the user turn
 # manual mode off in its pane.
@@ -4237,7 +4240,7 @@ prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || t
 # the same rule agent_env_names passes Bedrock's token on by.
 bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
-  local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now
+  local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
@@ -4322,10 +4325,13 @@ for _, n, p, k in sorted(rows, key=lambda r: r[0]):
   if [[ ${n} -gt 0 ]]; then
     while IFS= read -r i; do kinds+=("${i}"); done < <(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
 import os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE
+sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE, STOP_LINE, turn_lines
 for f in sys.argv[1:]:
     t = open(f, encoding="utf-8", errors="replace").read()
     k = stuck_kind(t) or "-"
+    # An API error stop that is Claude Code saying "Your computer went to sleep mid-response": wait --lead resumes it.
+    if k == "api-error" and "Your computer went to sleep mid-response" in ([""] + [l for l in turn_lines(t.splitlines()) if STOP_LINE.match(l)])[-1]:
+        k = "sleep"
     if k == "prompt":
         lines = t.splitlines()
         reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
@@ -4354,9 +4360,10 @@ for f in sys.argv[1:]:
     # last found clear, its read failed) keeps it.
     if [[ "${kind}" == manual && -n "${slug}" ]]; then manual_mark "${name}"
     elif [[ -n "${readk}" && -z "${mfoot}" && "${kind}" != unread && -e "${LEAD_MANUAL}/${name}" ]]; then rm -f "${LEAD_MANUAL}/${name}"; fi
-    # An api-error a running wait naming the agent hides: that wait is still resuming it. Its record keeps
-    # the old key, so the stop it hides is judged against the one before the wait once the wait ends.
-    hid=""; if [[ "${kind}" == api-error ]] && resend_busy "${name}" "" wait; then hid=1; fi
+    # An api-error or sleep stop a running wait naming the agent hides: that wait is still resuming it (it
+    # reads a sleep stop as an API error). Its record keeps the old key, so the stop it hides is judged
+    # against the one before the wait once the wait ends.
+    hid=""; if [[ "${kind}" == api-error || "${kind}" == sleep ]] && resend_busy "${name}" "" wait; then hid=1; fi
     if [[ "${kind}" == unread ]]; then
       [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
     else
@@ -4364,6 +4371,11 @@ for f in sys.argv[1:]:
       printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
     fi
     [[ -z "${hid}" ]] || kind=unread
+    # A new stop: no record for this pane, or a stuck pane read again after a turn. A status change alone
+    # (done, then idle) is the same stop, and manual mode is no stop.
+    new=""
+    if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
+         || [[ "${lkind}" =~ ^(prompt|login|api-error|sleep|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then new=1; fi
     case "${kind}" in
       prompt) out="the user answers it in pane ${pane}${footer:+, and turns manual mode off there}" ;;
       login)
@@ -4372,16 +4384,28 @@ for f in sys.argv[1:]:
         elif is_builder "${name}"; then out="tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready"
         else out="start ${name} again by the restart rule in commands/swarm.md, which closes its pane first"; fi ;;
       api-error) out="herdr agent read ${name}, then tell the user what it shows" ;;
+      # Resumed once per stop: a new one, or one with no resume on record for it (wait_lead_resumed; a
+      # stop a running wait hid has none). Later polls of the same stop print the line LEAD_SEEN keeps for
+      # it, so it neither changes nor wakes the lead again, until the resume's tell has ended without
+      # saying it sent it (wait_lead_resume_outcome): then the lead runs it, or, when herdr may have sent
+      # it, reads the pane first.
+      sleep)
+        had=""; if [[ -z "${new}" && "${lkind}" == sleep ]] && wait_lead_resumed "${name}" "${key#*:}"; then had=1; fi
+        if [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == failed ]]; then
+          out="swarm.sh tell ${name} resume <file>, since wait --lead's resume did not go (${LEAD_RESUME}/${name}.out)"
+        elif [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == unsure ]]; then
+          out="herdr agent read ${name}, then swarm.sh tell ${name} resume <file> only if it is still on the sleep stop, since wait --lead's resume may have reached it (${LEAD_RESUME}/${name}.out)"
+        elif [[ -n "${had}" ]] \
+           && awk -v p="prompt: ${name} (sleep), exit: " 'index($0, p) == 1 { print; f = 1; exit } END { exit !f }' "${LEAD_SEEN}" 2>/dev/null; then continue
+        elif [[ -n "${had}" ]] || wait_lead_resume "${name}" "${key#*:}"; then out="none, wait --lead resumed it (swarm.sh tell ${name} resume <file>)"
+        else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi ;;
       manual)
         if [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
         else out="the user turns manual mode off in pane ${pane}"; fi ;;
       unread) awk -v p="prompt: ${name} (" 'index($0, p) == 1 { print; exit }' "${LEAD_SEEN}" 2>/dev/null || true; continue ;;
       *) continue ;;
     esac
-    # A new stop: no record for this pane, or a stuck pane read again after a turn. A status change alone
-    # (done, then idle) is the same stop, and manual mode is no stop.
-    if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
-         || [[ "${lkind}" =~ ^(prompt|login|api-error|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then
+    if [[ -n "${new}" ]]; then
       if awk -v p="prompt: ${name} (" 'index($0, p) != 1' "${LEAD_SEEN}" > "${LEAD_SEEN}.drop" 2>/dev/null; then
         mv -f "${LEAD_SEEN}.drop" "${LEAD_SEEN}" 2>/dev/null || true
       fi
@@ -4390,6 +4414,58 @@ for f in sys.argv[1:]:
     echo "prompt: ${name} (${kind}), exit: ${out}"
   done <<< "${state}"
   mv -f "${LEAD_STUCK}.tmp" "${LEAD_STUCK}" 2>/dev/null || true
+}
+
+# LEAD_RESUME: wait --lead's resumes of agents whose turn the machine's sleep cut off (wait_lead_resume),
+# one set of files an agent: <agent>.md, the text its tell sends; <agent>.out, that tell's output;
+# <agent>.pid, its pid and the stop it resumes; and <agent>.lock, held while a resume is started.
+LEAD_RESUME="${LEAD_DIR}/resume"
+# SLEEP_RESUME_MSG: what wait_lead_resume tells the agent.
+SLEEP_RESUME_MSG="wait --lead: the machine this swarm runs on went to sleep mid-response, which cut your last turn off, so what it printed may be incomplete. Before you repeat any step, check again the state you were acting on (the files, the branch, the PR and its checks), then carry on from where you stopped."
+# wait_lead_resume <agent> <stop> — prompt_lines' resume of <agent>, whose turn ended on Claude Code's
+# "API Error: Your computer went to sleep mid-response" (its sleep kind), <stop> the time of its newest
+# own work (its LEAD_STUCK key past the status): write SLEEP_RESUME_MSG to LEAD_RESUME/<agent>.md and run
+# `swarm.sh tell <agent> resume` with it, detached, as review_restart runs its start, so the poll never
+# waits on it. The tell logs its own tell:resume line. Under <agent>'s lock (mkdir, tried once), as two
+# polls overlap while a new wait --lead takes over: while the last such tell still runs (its pid alive),
+# it starts none, and succeeds only when that tell was for <stop>. False, starting nothing, when the lock
+# is held, a tell for an earlier stop still runs, or the file cannot be written: the lead's line then
+# names the tell to run.
+wait_lead_resume() {
+  local f="${LEAD_RESUME}/$1" lock="${LEAD_RESUME}/$1.lock" pid="" stop="" rc=1
+  mkdir -p "${LEAD_RESUME}" 2>/dev/null || return 1
+  perl -e 'mkdir shift or exit 1' "${lock}" 2>/dev/null || return 1
+  read -r pid stop 2>/dev/null < "${f}.pid" || { pid=""; stop=""; }
+  if [[ "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2>/dev/null; then [[ "${stop}" != "$2" ]] || rc=0
+  elif printf '%s\n' "${SLEEP_RESUME_MSG}" > "${f}.md" 2>/dev/null; then
+    SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+      "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "$1" resume "${f}.md" </dev/null > "${f}.out" 2>&1 &
+    echo "$! $2" > "${f}.pid" 2>/dev/null || true
+    rc=0
+  fi
+  rmdir "${lock}" 2>/dev/null || true
+  return "${rc}"
+}
+# wait_lead_resumed <agent> <stop> — true when wait_lead_resume's last tell to <agent> was for <stop>.
+wait_lead_resumed() {
+  local pid="" stop=""
+  read -r pid stop 2>/dev/null < "${LEAD_RESUME}/$1.pid" || return 1
+  [[ "${pid}" =~ ^[0-9]+$ && "${stop}" == "$2" ]]
+}
+# wait_lead_resume_outcome <agent> — once wait_lead_resume's last tell to <agent> has ended (its pid gone),
+# print what its output says of the resume: nothing when it sent or queued it (tell's `told <agent>`, a
+# `queued:` line the queue sends, a `replaced:` line for a newer tell of its kind, or deliver_prompt's
+# warning that herdr sent it); unsure when it failed after herdr may have sent it (sent_note's "herdr sent
+# it the brief" or "herdr's reply to the brief could not be read", or "may or may not have the brief");
+# failed for any other end, which sent nothing. Nothing while it runs, or with no pid on record.
+wait_lead_resume_outcome() {
+  local f="${LEAD_RESUME}/$1" pid="" stop=""
+  read -r pid stop 2>/dev/null < "${f}.pid" || return 0
+  [[ "${pid}" =~ ^[0-9]+$ ]] || return 0
+  ! kill -0 "${pid}" 2>/dev/null || return 0
+  if grep -qxF "told $1" "${f}.out" 2>/dev/null || grep -qE "^(queued|replaced|warning): " "${f}.out" 2>/dev/null; then return 0; fi
+  if grep -qE "herdr sent it the brief|herdr's reply to the brief could not be read|may or may not have the brief" "${f}.out" 2>/dev/null; then echo unsure
+  else echo failed; fi
 }
 
 # lead_agents — read `herdr agent list` once into LEAD_AGENTS, for everything in this poll that asks
@@ -4973,7 +5049,7 @@ poll_ps() {
 # with backlog set (the backlog conductor); for a conductor, also any swarm.sh next or merge, which
 # start conductors in their own process (conduct_ready). Reads NO_AGENT_PS; a command line may hold a
 # token, so none is ever printed.
-# With wait set, true instead while a `swarm.sh wait` naming <name> runs (prompt_lines' api-error check).
+# With wait set, true instead while a `swarm.sh wait` naming <name> runs (prompt_lines' api-error and sleep check).
 resend_busy() {
   awk -v n="$1" -v bl="${2:-}" -v wait="${3:-}" -v max="${AGENT_NAME_MAX}" -v asks=" ${NO_AGENT_ASKS} conduct " '
     function nm(x) { x = tolower(x); gsub(/[^a-z0-9_-]/, "-", x); if (x !~ /^[a-z]/) x = "s" x; return substr(x, 1, max) }

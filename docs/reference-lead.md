@@ -425,6 +425,18 @@ The kinds and their exits:
   the wait runs, `.swarm/lead/stuck` keeps the work time from before it, so when the wait ends the
   same API error wakes the lead again only if the agent did new work in between. Exit:
   `herdr agent read <agent>, then tell the user what it shows`.
+- `sleep`: the turn ended on Claude Code's `API Error: Your computer went to sleep mid-response`, which it prints when the machine the swarm runs on sleeps mid-turn.
+  `wait --lead` resumes the agent itself, with `swarm.sh tell <agent> resume <file>` run in the background.
+  The file, `.swarm/lead/resume/<agent>.md`, says the machine slept and asks the agent to check again the state it was acting on before it repeats any step.
+  The tell logs its own `tell:resume` line.
+  Exit: `none, wait --lead resumed it (swarm.sh tell <agent> resume <file>)`.
+  The exit is `swarm.sh tell <agent> resume <file>, which wait --lead could not start` when no resume started.
+  That happens when the file cannot be written, when another poll holds `.swarm/lead/resume/<agent>.lock` while it starts one, or when the tell for an earlier stop still runs.
+  It resumes once per stop: the next poll of the same stop, with no new turn, sends nothing.
+  If the tell ends without sending the resume or queueing it, the next poll of that stop wakes the lead with `swarm.sh tell <agent> resume <file>, since wait --lead's resume did not go (<the tell's output file>)`.
+  If it failed after herdr may have sent it, the exit is `herdr agent read <agent>, then swarm.sh tell <agent> resume <file> only if it is still on the sleep stop, since wait --lead's resume may have reached it (<the tell's output file>)`.
+  A sleep stop after the agent moved on, or after a turn, is a new stop and gets one more resume.
+  Like `api-error`, it comes only while no `swarm.sh wait` naming the agent runs, since that wait resumes it as an API error.
 - `manual`: the footer under the input box says manual mode. Exit, for a ready story's builder:
   `herdr pane close <pane> then` the restart or hold a `no-agent:` line names (restart refuses a
   builder herdr still lists). For any other agent: `the user turns manual mode off in pane <pane>`.
