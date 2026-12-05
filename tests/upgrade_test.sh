@@ -31,7 +31,8 @@
 # on a TERM, told nothing. The run ends at its end (its limit plus its stop), however long a herdr
 # call takes: a start that hangs through a TERM is KILLed there, and the last line says time limit and
 # names the agents not moved; a TERM or an INT while one hangs ends every process of the run within a
-# few seconds; either way the project is let go. A restart is not begun with less than a round left
+# few seconds; either way the project is let go. A KILL to the worker's process group still ends the
+# rounds' group. A restart is not begun with less than a round left
 # before the end. A builder whose Claude review agent is busy waits for it; one
 # still busy at the end is named, and so is its builder, for it; one skipped as closed holds nothing,
 # whatever Claude Code's list reads at the hold. docs/reference*.md and
@@ -756,21 +757,29 @@ check "a second upgrade after the time limit starts at once" "0|0|yes" \
 # moved, and lets the project go, so a second upgrade starts at once. Without the stop of the rounds'
 # group, the hung call would hold the run until it ended; an INT would not reach a worker that ignores it.
 tree_pids() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do tree_pids "${c}"; done; echo "$1"; }
-for sig in TERM INT; do
+hang_start() { # start a detached run of epic e whose b1 start hangs, and wait for that start: UPID,
+  # started, pgids (the process groups of the worker's tree) and hung (the hung call's pid)
   for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
   claude_list idle idle idle; : > "${LOG}"; rm -f "${ULOG}"; touch "${H}/hangstart"
   (cd "${P}" && env "${ENVV[@]}" SWARM_UPGRADE_WAIT_MS=120000 bash "${SWARM}" upgrade e) > "${H}/out" 2>&1
   UPID="$(sed -n 's/.*: pid \([0-9]*\), log .*/\1/p' "${H}/out")"
   for _ in $(seq 300); do grep -q '^agent start b1 ' "${LOG}" && break; sleep 0.2; done
   started="$(grep -c '^agent start b1 ' "${LOG}")"
-  pgids="$(for p in $(tree_pids "${UPID:-0}"); do ps -o pgid= -p "${p}" 2>/dev/null || true; done | tr -d ' ' | sort -u | paste -sd, -)"
+  pgids="$(for p in $(tree_pids "${UPID:-1}"); do ps -o pgid= -p "${p}" 2>/dev/null || true; done | tr -d ' ' | sort -u | paste -sd, -)"
   hung="$(pgrep -f "${H}/bin/herdr agent start" | paste -sd' ' -)" || hung=""
-  t0="$(date +%s)"; kill "-${sig}" "${UPID:-0}" 2>/dev/null || true
-  for _ in $(seq 150); do [[ -z "$(pgrep -g "${pgids:-0}" 2>/dev/null)" ]] && break; sleep 0.2; done
-  took=$(($(date +%s) - t0)); left="$(pgrep -g "${pgids:-0}" 2>/dev/null | paste -sd' ' -)" || left=""
+}
+hang_stop() { # <signal> <target> — signal the run, its worker's pid (or -pid, its process group), and wait
+  # up to 30 s for every process of pgids to end: took, left and hung_after; then KILL what is left
+  if [[ "${UPID}" =~ ^[1-9][0-9]*$ ]]; then t0="$(date +%s)"; kill "$1" -- "$2" 2>/dev/null || true; else t0=0; fi   # never kill 0: the test's own group
+  for _ in $(seq 150); do [[ -z "$(pgrep -g "${pgids:-1}" 2>/dev/null)" ]] && break; sleep 0.2; done
+  took=$(($(date +%s) - t0)); left="$(pgrep -g "${pgids:-1}" 2>/dev/null | paste -sd' ' -)" || left=""
   hung_after="$(pgrep -f "${H}/bin/herdr agent start" | paste -sd' ' -)" || hung_after=""
   for p in ${left} ${hung_after}; do kill -KILL "${p}" 2>/dev/null || true; done
   rm -f "${H}/hangstart" "${H}/exited-w:b1"
+}
+for sig in TERM INT; do
+  hang_start
+  hang_stop "-${sig}" "${UPID}"
   check "a ${sig} while a herdr call hangs ends every process of the run within a few seconds, the hung call's too" "1|yes|||yes" \
     "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
   check "after the ${sig} it logs its stop, naming the agents it had not moved, and lets the project go" \
@@ -780,6 +789,15 @@ for n in conduct-e b1 b2; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
 upgrade e
 check "a second upgrade after the stop starts at once" "0|0|yes" \
   "${rc}|$(grep -c 'already runs here' "${H}/out")|$(has "swarm.sh upgrade e to ${NEW}: pid" "$(cat "${H}/out")")"
+
+# --- A KILL to the worker's process group runs no trap, yet the rounds' own group still ends within a
+# few seconds, the hung call's included: its guard KILLs it once the shell that started it is gone.
+# Without the guard the rounds would run on, the hung call with them.
+hang_start
+hang_stop -KILL "-${UPID}"
+check "a KILL to the worker's process group ends the rounds' group too, the hung call's included" "1|yes|||yes" \
+  "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15)) && echo yes || echo "no, ${took}s")"
+rm -f "${P}/.swarm/upgrade.pid" "${P}/.swarm/inbox/conduct-e.upgrade"   # a KILLed run leaves both, as the docs say
 
 # --- A restart is not begun with less than a round left before the run's end: its ctrl+c cannot be
 # taken back. With nap's scale at 0.5 a round is 30 s, past this run's end, so no agent is sent a key,

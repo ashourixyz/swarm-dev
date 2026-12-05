@@ -1054,6 +1054,7 @@ as closed is told nothing, and stays skipped), and ends
 the log on `upgrade stopped: <n> moved, <m> left (exit 143); not moved: <names>`.
 upgrade runs its rounds in a process group of their own, so a stop ends every process of them at once, a herdr call that hangs included.
 A process still there a second after the TERM gets a KILL.
+Each of those groups has a guard that KILLs the group once the run's shell is gone, so a KILL to the worker, or to its process group, leaves none of them running.
 The stop then has `SWARM_UPGRADE_STOP_MS` (2 minutes) for its own reads and prompts; a conductor it has not told by then loses its pause marker and is named, to tell by hand.
 Last it removes `.swarm/upgrade.pid`, so the next `swarm.sh upgrade` starts at once.
 A KILL or a reboot

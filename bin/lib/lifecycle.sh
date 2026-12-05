@@ -5456,6 +5456,7 @@ UPGRADE_KILL_SECONDS=1
 # UPGRADE_HALT: the run's end, in milliseconds since the epoch: its start plus UPGRADE_WAIT_MS and
 # UPGRADE_STOP_MS. UPGRADE_WORK: the pid of the rounds (upgrade_work), which
 # leads their process group. UPGRADE_ALARM: the pid of the alarm that stops them at UPGRADE_HALT.
+# UPGRADE_GUARD: the pid of the guard of the group upgrade_group started last (upgrade_guard).
 UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
 UPGRADE_DIR=""
 UPGRADE_SAID=""
@@ -5468,6 +5469,7 @@ UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_min
 UPGRADE_HALT=""
 UPGRADE_WORK=""
 UPGRADE_ALARM=""
+UPGRADE_GUARD=""
 
 # upgrade_agents [<epic>|backlog] [--foreground] — after `claude plugin update`, move <epic>'s Claude
 # agents (its conductor, builders and review agents; backlog's, the stories with no epic; with
@@ -5571,13 +5573,28 @@ upgrade_mine() { [[ "$(exec sh -c 'echo "${PPID}"')" == "${UPGRADE_SHELL}" ]]; }
 
 # upgrade_group <function> [args] — run <function> in the background, in a process group of its own
 # (set -m) and with stdin from /dev/null, so one kill reaches every process it starts, one a dead
-# parent left behind too; UPGRADE_GROUP is its pid, which is the group's id. TERM and INT go back to
-# their defaults in it: a stop ignores them (upgrade_stopped), and every process it starts would too.
+# parent left behind too; UPGRADE_GROUP is its pid, which is the group's id, and UPGRADE_GUARD the pid
+# of its guard (upgrade_guard). TERM and INT go back to their defaults in it: a stop ignores them
+# (upgrade_stopped), and every process it starts would too.
 upgrade_group() {
   set -m
   ( set +m; trap - TERM INT; "$@" ) </dev/null &
   UPGRADE_GROUP=$!
   set +m
+  upgrade_guard "${UPGRADE_GROUP}" "${UPGRADE_SHELL}" &
+  UPGRADE_GUARD=$!
+}
+
+# upgrade_guard <pgid> <pid> — run in the background, as a child of <pid>, this run's shell: join
+# process group <pgid>, and KILL that whole group once <pid> is no longer its parent, read every
+# second. A KILL to that shell, or to the process group it runs in, runs no trap, and would leave the
+# group running on its own. A TERM ends the guard with exit 0, as does a group already gone.
+upgrade_guard() {
+  exec perl -e '$SIG{TERM} = sub { exit 0 };
+    my ($g, $p) = @ARGV;
+    setpgrp(0, $g) or exit 0;
+    sleep 1 while getppid == $p;
+    kill "KILL", -$g' -- "$@"
 }
 
 # upgrade_alarm <at-ms> <signal> <pid> [kill-seconds] — run in the background: send <pid> (a process
@@ -5594,15 +5611,19 @@ upgrade_alarm() {
     exit 0' -- "$@"
 }
 
-# upgrade_halt — stop the run's alarm (UPGRADE_ALARM), then every process of its rounds while they run
-# (UPGRADE_WORK's group, upgrade_end_group).
+# upgrade_halt — stop the run's alarm (UPGRADE_ALARM) and the guard of its rounds (UPGRADE_GUARD),
+# then every process of its rounds while they run (UPGRADE_WORK's group, upgrade_end_group).
 upgrade_halt() {
-  if [[ -n "${UPGRADE_ALARM}" ]]; then
-    kill "${UPGRADE_ALARM}" 2>/dev/null || true
-    { wait "${UPGRADE_ALARM}"; } 2>/dev/null || true
-    UPGRADE_ALARM=""
-  fi
+  upgrade_quit "${UPGRADE_ALARM}"; UPGRADE_ALARM=""
+  upgrade_quit "${UPGRADE_GUARD}"; UPGRADE_GUARD=""
   [[ -z "${UPGRADE_WORK}" ]] || { upgrade_end_group "${UPGRADE_WORK}"; UPGRADE_WORK=""; }
+}
+
+# upgrade_quit [pid] — TERM an alarm or guard of this shell's, which exits 0 on it, and reap it.
+upgrade_quit() {
+  [[ -n "${1:-}" ]] || return 0
+  kill "$1" 2>/dev/null || true
+  { wait "$1"; } 2>/dev/null || true
 }
 
 # upgrade_end_group <pgid> — TERM process group <pgid>; KILL what is still in it after
@@ -5658,7 +5679,7 @@ upgrade_tally() {
 # A KILL or a reboot leaves them paused: the marker stops holding back tell's wake prompt once it is
 # an hour old.
 upgrade_stopped() {
-  local f n name pane role cur u a rc=0
+  local f n name pane role cur u a g rc=0
   trap '' TERM INT USR1   # one stop at a time; it ends within UPGRADE_STOP_MS
   exec 1>&7 2>&8   # the run's own output, not that of the command the signal cut into
   set +e   # a signal can land where errexit holds; a stop must run to its end regardless
@@ -5677,11 +5698,11 @@ upgrade_stopped() {
     upgrade_left "${n}" "the upgrade $1$(upgrade_hint "${n}")"
   done
   upgrade_group upgrade_unwind "$1"
-  u="${UPGRADE_GROUP}"
+  u="${UPGRADE_GROUP}"; g="${UPGRADE_GUARD}"; UPGRADE_GUARD=""
   upgrade_alarm $(($(now_ms) + UPGRADE_STOP_MS)) TERM "-${u}" "${UPGRADE_KILL_SECONDS}" &
   a=$!
   wait "${u}" 2>/dev/null || rc=$?
-  kill "${a}" 2>/dev/null; { wait "${a}"; } 2>/dev/null
+  upgrade_quit "${a}"; upgrade_quit "${g}"
   ((rc <= 128)) || upgrade_end_group "${u}"   # its alarm cut it off: KILL what did not end on the TERM
   for f in "${UPGRADE_DIR}"/hand-*; do
     n="${f##*/hand-}"
