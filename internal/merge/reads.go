@@ -2,8 +2,8 @@ package merge
 
 // ci_gate.py's reads that every mode shares: docs, pages, judge and checks (bin/lib/ci_gate.py:28-96),
 // over hostCalls' gh. Nothing runs them yet: until the switch, ci_gate.py's copy decides. pages always
-// reads gh: ci_gate.py's reads through the poll cache when the call sets it up, and the Go has no poll
-// cache yet.
+// reads gh: ci_gate.py's reads through the poll cache when the call sets it up. The Go read through the
+// cache is pagesThrough (pages.go), and pages does not call it yet.
 
 import (
 	"context"
