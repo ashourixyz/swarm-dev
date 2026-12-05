@@ -1001,15 +1001,15 @@ code scanner often does), so the lead also triages `swarm.sh findings <repo> <pr
 every check run of the PR's head, and its open code-scanning alerts (the first 100 of each). Each is fixed, or rebutted in
 the PR with a reason; none is silenced or dismissed.
 GitHub's runner-migration notice (a runner image such as `ubuntu-latest` moving to a new version) is not about the PR and is not a finding, so it is neither fixed nor rebutted.
-findings also reads the PR's diff and body. A
-test the diff adds (Go `func TestX`, Python `def test_x`, a `check` line in `tests/*_test.sh`, a JS
-`it(` or `test(`) needs a line in the body with FAIL and its name, which the builder pastes from the
-mutation run. findings prints each test without one as `rules-unchecked`, with the command that
-logs it, `log-finding --reviewer ci`. A moved test is skipped: an added test line that matches a test
-line the same diff removes, from another file or elsewhere in the same one, with leading and
-trailing whitespace ignored. A removed line counts only where an added one would: in a test file,
-outside a heredoc. Each removed line covers one added line, so a test added beside a moved one
-still needs its FAIL line.
+findings also reads the PR's diff and body.
+A test the PR creates needs a line in the body with FAIL and its name, which the builder pastes from the mutation run.
+A test is named on a line the diff adds: Go `func TestX`, Python `def test_x`, a `check` line in `tests/*_test.sh`, a JS `it(` or `test(`.
+findings prints each test without one as `rules-unchecked`, with the command that logs it, `log-finding --reviewer ci`.
+A test whose name is on a test line the diff removes is not new, so it is skipped: the PR changed its lines, or moved it from another file or elsewhere in the same one.
+A removed line counts only where an added one would: in a test file, outside a heredoc.
+A test named on no line the diff adds, such as a Go test whose body changed below its `func` line, needs no FAIL line.
+A new `tests/*_test.sh` file is one test, named by its path.
+A FAIL line covers it when it names the file by its path or bare file name, such as make test's `FAIL tests/fail_lines_test.sh 3s`, or names one of its checks.
 
 ### swarm.sh retro
 
