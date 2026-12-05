@@ -800,7 +800,10 @@ dispatch() {
              else [[ -z "${1:-}" ]] || die "unblock: unknown argument '$1'"; unblock; fi ;;
     next)   timed next next_report ;;
     status) timed status status_report "${1:-}" ;;
-    tidy)   require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}" ;;
+    tidy)   if [[ "${1:-}" == --board ]]; then
+              [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
+              tidy_board
+            else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     cost)   moved cost "flow's cost section" "flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]" ;;
     outcomes) outcomes_report "$@" ;;
