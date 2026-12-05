@@ -2044,8 +2044,8 @@ login_incident() {
 # wait_conductor <agent> <timeout-ms> [report] — a conductor is idle whenever it waits on its own
 # builders, so idle is not settled: wait on until its report exists, it is waiting on a prompt or
 # gone, or its login expired (wait_agent's auth). A review agent is waited on the same way, with its
-# findings file as <report>: it goes idle while its codex-review runs in the background, and writes
-# the file only once done.
+# findings file as <report>: it goes idle while its waits (wait-pr, dropped-lines, wait --stall) run
+# in the background, and writes the file only once done.
 # <timeout-ms> is the whole wait, so a conductor that stopped without a report cannot hang it.
 # <timeout-ms> 0 (`wait --until-report`) has no deadline: each wait_agent slice is
 # SWARM_CONDUCTOR_SLICE_MS (an hour), and a slice that ran out with the session still busy (or

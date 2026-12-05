@@ -4,7 +4,7 @@
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 Report privately through GitHub's
-[private vulnerability reporting](https://github.com/redscaresu/swarm-dev/security/advisories/new).
+[private vulnerability reporting](https://github.com/ashourixyz/swarm-dev/security/advisories/new).
 
 Please include a description of the issue and its impact, steps to reproduce,
 and the affected commit or version.
