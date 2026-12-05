@@ -864,7 +864,7 @@ check "a list still down at the end fails the run, names b1 and the conductor, a
 for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 claude_list idle busy idle
 printf '#!/bin/sh\nsed -i.bak "/^b1 /d" "%s/agents"\n' "${H}" > "${H}/onstart-b2"; chmod +x "${H}/onstart-b2"
-WAIT_MS=3000 upgrade e
+WAIT_MS=20000 upgrade e   # ends once b1 is left, a round later; a limit a slow first round passes would end it on the time-limit line
 rm -f "${H}/onstart-b2"; echo "b1 w:b1 s1" >> "${H}/agents"
 check "b1, gone from herdr's list, is left and counted" "1|1|upgrade done: 2 moved, 1 left (exit 1)" \
   "${rc}|$(grep -cx "b1: left on 0.21.0: it left herdr's agent list before it was moved" "${H}/out")|$(tail -1 "${H}/out")"
