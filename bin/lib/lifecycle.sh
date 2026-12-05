@@ -5378,8 +5378,9 @@ lead_poll() {
 }
 
 # wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It reads the lead's
-# queue every LEAD_POLL seconds and returns 0 as soon as it holds an item that LEAD_SEEN does not
-# (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
+# queue every LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset
+# while it is nearly spent: rate_backoff, never past the timeout) and returns 0 as soon as it holds an
+# item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
 # lines, and the base heads behind its main-red: lines are read only in a heads pass (lead_heads,
 # open_story_prs, lead_bases), on its first read, then at most once every LEAD_HEADS_EVERY seconds, and
 # on the poll after events.tsv gains a merge line (lead_events). The first read of a run reports what
@@ -5402,7 +5403,7 @@ lead_poll() {
 # clear_red_main) and, through a detached run, to write a red base head's fix-main story (main_red_fix), and
 # nudges no one but to submit an unsent brief (resend_pass).
 wait_lead() {
-  local timeout="${1:-3600000}" start left
+  local timeout="${1:-3600000}" start left pause
   lead_traps
   [[ "${timeout}" =~ ^[0-9]+$ ]] || die "wait --lead: the timeout is in milliseconds, not '${timeout}'"
   timeout=$((10#${timeout}))   # 090000 is not octal
@@ -5414,7 +5415,10 @@ wait_lead() {
   if [[ -f "${LEAD_SEEN}" ]]; then ! lead_poll || return 0; else ! lead_poll quiet || return 0; fi
   while (( (SECONDS - start) * 1000 < timeout )); do
     left=$(( (timeout + 999) / 1000 - (SECONDS - start) ))
-    lead_sleep $(( left < LEAD_POLL ? left : LEAD_POLL ))
+    # A low REST budget stretches the poll, or waits for its reset (rate_backoff), never past the timeout.
+    rate_backoff "wait --lead"
+    pause=$(( RATE_WAIT > 0 ? RATE_WAIT : LEAD_POLL * RATE_TIMES ))
+    lead_sleep $(( left < pause ? left : pause ))
     ! lead_poll || return 0
   done
   LEAD_ENDED=1

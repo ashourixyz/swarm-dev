@@ -315,6 +315,22 @@ base's read fails on 3 heads passes in a row (`SWARM_LEAD_PRS_WARN_AFTER`, the s
 stderr, or `could not tell the base of <owner/repo>` when it could not pick the base. The lead clears it:
 check `gh auth status`, that gh can see the repo, and `base_branches`.
 
+**The poll loops slow down as GitHub's REST budget runs low.**
+Between 2026-12-04 21:41 and 2026-12-05 10:32 UTC the swarm spent all 5,000 of its hourly REST calls four times.
+Each time, `watch`, `wait-pr` and `wait --lead` polled at full speed until the budget hit 0, then every gh call failed until the reset, and merges stopped partway.
+So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, one line: `<remaining> <limit> <reset, in epoch seconds>`.
+`watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
+Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
+`wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
+Under 20% of the limit left, they pause twice their interval.
+Under 10%, they pause four times their interval.
+Under 2%, they wait until 5 seconds past the reset, and say so once on stderr: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when it resets (<remaining> of <limit> REST calls left)`.
+A missing file, one that cannot be read, and one whose reset time has passed mean the normal interval.
+`wait-pr` treats that wait like its wait for a spent budget: the default deadline and the no-check grace move by it.
+With `--timeout`, a longer pause is cut to a second before the deadline, as its queued back-off is, so it still reads once more there.
+`wait --lead` never sleeps past its timeout.
+Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
+
 **A usage estimate past `usage_warn_percent` wakes the lead once a week.** With the key set, each poll
 reads the session logs at most once every 10 minutes (`SWARM_USAGE_EVERY`, 600 seconds). The first time
 the estimate of the week's share, or of Fable's own limit, reaches the key, the poll prints `usage: estimate

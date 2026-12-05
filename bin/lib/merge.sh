@@ -2492,6 +2492,50 @@ rate_reset() {
     </dev/null 2>/dev/null || true
 }
 
+# GH_RATE: GitHub's REST budget as the gh shim last read it from a reply's headers (bin/gh-shim/gh's
+# SWARM_GH_RATE, which watch_prs and wait_pr set to this file for their reads): one line, `<remaining>
+# <limit> <reset epoch>`. The poll loops read it before each pause (rate_backoff).
+GH_RATE="${PROJECT_DIR}/.swarm/gh-rate"
+RATE_SLOW_PERCENT=20     # under this share of the limit left, a poll loop pauses RATE_SLOW_TIMES its interval
+RATE_SLOW_TIMES=2
+RATE_SLOWER_PERCENT=10   # under this share, RATE_SLOWER_TIMES its interval
+RATE_SLOWER_TIMES=4
+RATE_STOP_PERCENT=2      # under this share, it waits until the budget resets
+RATE_RESET_SLACK=5       # seconds past the reset that wait lasts, so the next read meets the new budget
+RATE_SAID=""             # the reset rate_backoff last said a wait for, so a loop says each wait once
+
+# rate_backoff <loop> — a poll loop's read of GH_RATE before its pause (watch, wait-pr, wait --lead, named
+# by <loop>): sets RATE_TIMES to how many of its intervals the pause lasts, and RATE_WAIT to 0, or to the
+# seconds until RATE_RESET_SLACK past the reset. Under RATE_STOP_PERCENT of the limit left it waits for the
+# reset, said once a reset on stderr, `swarm: <loop>: waiting for GitHub's API budget until <reset, UTC>,
+# when it resets (<remaining> of <limit> REST calls left)`; under RATE_SLOWER_PERCENT the pause is
+# RATE_SLOWER_TIMES intervals; under RATE_SLOW_PERCENT RATE_SLOW_TIMES. A file that is missing, cannot be
+# read or does not parse, or whose reset has passed (a reading from an earlier hour), is one interval.
+# It reads the clock only for a budget under RATE_SLOW_PERCENT, so a normal poll starts no process.
+# Merges and one-off reads never call it: only the loops that repeat. wait --lead's own reads are plain,
+# so it goes by the readings watch's and wait-pr's conditional reads leave.
+rate_backoff() {
+  local left="" limit="" reset="" now at
+  RATE_TIMES=1 RATE_WAIT=0
+  { read -r left limit reset; } 2>/dev/null < "${GH_RATE}" || true
+  [[ "${left}" =~ ^[0-9]{1,12}$ && "${limit}" =~ ^[0-9]{1,12}$ && "${reset}" =~ ^[0-9]{1,12}$ ]] || return 0
+  # Base 10: in (( )) a leading 0 is octal.
+  left=$((10#${left})); limit=$((10#${limit})); reset=$((10#${reset}))
+  (( left * 100 < RATE_SLOW_PERCENT * limit )) || return 0
+  now="$(date +%s)"
+  (( now < reset )) || return 0
+  if (( left * 100 >= RATE_STOP_PERCENT * limit )); then
+    RATE_TIMES=${RATE_SLOW_TIMES}; (( left * 100 >= RATE_SLOWER_PERCENT * limit )) || RATE_TIMES=${RATE_SLOWER_TIMES}
+    return 0
+  fi
+  RATE_WAIT=$((reset - now + RATE_RESET_SLACK))
+  [[ "${RATE_SAID}" != "${reset}" ]] || return 0
+  RATE_SAID="${reset}"
+  # BSD date reads an epoch with -r, GNU date with -d @.
+  at="$(date -u -r "${reset}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@${reset}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || at="epoch ${reset}"
+  echo "swarm: $1: waiting for GitHub's API budget until ${at}, when it resets (${left} of ${limit} REST calls left)" >&2
+}
+
 # first_green <owner/repo> <n> <branch> <sha> — log `first-green <slug>`, outcome ok and the field
 # sha=<sha>, for a PR on story/<slug>, once per PR: wait-pr runs again and again, the builder's and the
 # review agent's at once, so the wait whose mkdir makes the PR's marker (.swarm/first-green/<owner>+<repo>#<n>)
@@ -2533,6 +2577,11 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # other pending read (a run in progress, one that finished or appeared, a pending status, no runs yet)
 # pauses MERGE_POLL again. Such a pause that would reach the deadline is cut to a second before it, never
 # under MERGE_POLL, so the wait still reads once more there.
+# Before each pending pause it reads GitHub's REST budget as its reads last left it (rate_backoff, GH_RATE):
+# low, the pause is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long, cut before the deadline as a back-off
+# is; nearly spent, it lasts until just past the reset, said once on stderr, and moves the default
+# deadline and the graces as the spent budget's wait below does. Merge's own wait (WAIT_PR_FRESH) is
+# never slowed.
 # At <seconds> (default MERGE_CI_SECONDS) it ends naming what it still waits on, with no read after
 # it: no pause runs past it, and each read runs within the time left, so one that hangs ends it too.
 # No read starts at or past the deadline, so --timeout 0 reads nothing and ends timed out (exit 2).
@@ -2557,6 +2606,8 @@ wait_pr() {
   local spent budget bounded="" ref branch="" changed expect=() unstarted="" item missing gone note noted=""
   local want="" stale="" share aged=0 cache=() queued grown="" cap="${SWARM_WAIT_PR_POLL_MAX:-${WAIT_PR_POLL_MAX}}" backoff
   local usage="usage: swarm.sh wait-pr [--timeout <seconds>] [--head <sha>] <pr-url>"
+  # The file the ci_gate call's REST replies leave the budget in (GH_RATE), which each poll's pause reads.
+  local -x SWARM_GH_RATE="${GH_RATE}"
   # Whole seconds, checked here: sleep failing on 20s or 1m would exit 1, which reads as red.
   for v in SWARM_MERGE_CI_SECONDS SWARM_WAIT_PR_GRACE SWARM_MERGE_POLL SWARM_WAIT_PR_RETRY SWARM_WAIT_PR_POLL_MAX; do
     [[ -z "${!v:-}" || "${!v}" =~ ^[0-9]+$ ]] || wait_pr_fail "${v} is '${!v}', not whole seconds"
@@ -2668,9 +2719,24 @@ wait_pr() {
            backoff=${poll}
          fi
          grown=""; (( backoff <= poll )) || grown=1
-         # A read another wait made <aged> seconds ago stood in for this one's: the next poll comes that much
-         # sooner, in step with that wait's.
-         last="${why}"; what="still pending: ${why}"; pause=${backoff}; (( aged <= 0 || aged >= pause )) || pause=$((pause - aged)) ;;
+         last="${why}"; what="still pending: ${why}"; pause=${backoff}
+         # A low REST budget (rate_backoff; never on merge's own wait, WAIT_PR_FRESH) stretches the pause, as
+         # a back-off does, or waits until the budget resets, which moves the graces and the default deadline
+         # as the spent budget's wait does; with --timeout that wait is cut before the deadline as a back-off is.
+         RATE_TIMES=1 RATE_WAIT=0
+         [[ -n "${WAIT_PR_FRESH:-}" ]] || rate_backoff wait-pr
+         if (( RATE_WAIT > 0 )); then
+           pause=${RATE_WAIT}; grown=1
+           [[ -z "${empty}" ]] || empty=$((empty + pause))
+           [[ -z "${unstarted}" ]] || unstarted=$((unstarted + pause))
+           [[ -z "${stale}" ]] || stale=$((stale + pause))
+           [[ -n "${bounded}" ]] || limit=$((limit + pause))
+         else
+           (( RATE_TIMES == 1 )) || { pause=$((pause * RATE_TIMES)); grown=1; }
+           # A read another wait made <aged> seconds ago stood in for this one's: the next poll comes that
+           # much sooner, in step with that wait's.
+           (( aged <= 0 || aged >= pause )) || pause=$((pause - aged))
+         fi ;;
       142) wait_pr_fail "timed out after $((SECONDS - start))s: a read of ${head:-the head of ${url}} did not return${what:+; ${what}}" ;;
       *) err="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "${why}")"
          # The budget is read once, while the one reset wait is unspent, and never on a secondary limit,
@@ -3347,6 +3413,9 @@ queued_sent() {
 # Those reads, the mergeable one too, are conditional (WATCH_ETAG, bin/gh-shim/gh's SWARM_GH_ETAG): a
 # read GitHub finds unchanged since the last is its 304, which costs no rate limit, and gives the answer
 # a plain read would, so it is never stale. The ladder's reads (ci_red_scan) stay plain.
+# Their replies leave GitHub's REST budget in GH_RATE (SWARM_GH_RATE), and each pause between polls
+# reads it (rate_backoff): low, the poll is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long; nearly spent,
+# the watch waits until just past the reset, said once on stderr.
 # A conductor's `watch --epic <slug>`, with no repos named, prints `epic-done: <slug> has no agent work
 # left` and exits 0 on a poll that lists every repo, finds no open PR of the epic's stories
 # (epic_pr) and no agent work left in the epic (agent_work_left, the rule of conductor_note's finish:
@@ -3356,8 +3425,10 @@ queued_sent() {
 # sees only those, so it never says it.
 watch_prs() {
   local WATCH_HEADS WATCH_NAMES WATCH_REPOS repo WATCH_SHARE epic="" listed epic_open
-  # The folder watch's polling reads (watch_gh, watch_mergeable, queued_line's) keep their ETags in.
+  # The folder watch's polling reads (watch_gh, watch_mergeable, queued_line's) keep their ETags in, and
+  # the file their replies' REST budget goes to (GH_RATE), which each pause reads (rate_backoff).
   local WATCH_ETAG="${PROJECT_DIR}/.swarm/gh-etag"
+  local -x SWARM_GH_RATE="${GH_RATE}"
   [[ "${1:-}" != --epic || $# -ne 2 ]] || epic="$2"
   watch_scope "$@"; watch_repos die
   WATCH_SHARE="$(watch_share)"
@@ -3485,7 +3556,9 @@ for a in json.load(sys.stdin)["result"]["agents"]:
       && epic_unlisted "${epic}" "${heads}" "${repos[@]}"; then
       echo "epic-done: ${epic} has no agent work left"; return 0
     fi
-    nap "${WATCH_POLL}"
+    # A low REST budget stretches the poll, or waits for its reset, which is a time of day, not scaled.
+    rate_backoff watch
+    if (( RATE_WAIT > 0 )); then sleep "${RATE_WAIT}"; else nap "$((WATCH_POLL * RATE_TIMES))"; fi
   done
 }
 
