@@ -26,8 +26,8 @@
 # Any error (no swarm.sh or python3, no herdr, a lookup that fails, the deadline) allows the stop,
 # with nothing on stdout.
 # With the project's lead_stop = off (swarm.sh config lead_stop), it allows every stop at once: it
-# reads no step and logs no line. With it on, it keeps the step it read, and the time the read
-# started, in .swarm/lead/stop-step (STOP_STEP) and reuses it for LEAD_STOP_CACHE_SECONDS, unless a
+# reads no step and logs no line. With it on, it keeps the step it read in .swarm/lead/stop-step
+# (STOP_STEP), dated to when the read started, and reuses it for LEAD_STOP_CACHE_SECONDS, unless a
 # story or epic changed since that read started. The board and the panes started checks are read on
 # every stop.
 set -uo pipefail
@@ -169,18 +169,19 @@ board_newer() {
   [[ -n "$(find "$2/stories" "$2/epics" \( -name '*.md' -o -type d \) -newer "$1" 2>/dev/null)" ]]
 }
 
-# fresh_step — set line to the step STOP_STEP keeps (`<start>` then the step's line, <start> the
-# whole second its read started, which is also the file's time) when that read started under
-# LEAD_STOP_CACHE_SECONDS ago and no story or epic is newer than the file; fails otherwise, and for
+# fresh_step — set line to the step STOP_STEP keeps (the step's line alone, the file's time the whole
+# second its read started) when that read started under LEAD_STOP_CACHE_SECONDS ago and no story or
+# epic is newer than the file; fails otherwise, and for
 # the checkout the tests run from, which keeps none. A kept collect is never reused: it always blocks,
 # and it clears when the conductor's tab closes, which changes no story or epic. It reads the board
 # through board, and keeps it in board_dir for started.
 fresh_step() {
-  local t l now
+  local age l
   ! forbidden && [[ -f "${STOP_STEP}" ]] || return 1
-  { IFS= read -r t && IFS= read -r l; } < "${STOP_STEP}" 2>/dev/null || return 1
-  now="$(date +%s)" || return 1
-  [[ "${t}" =~ ^[1-9][0-9]*$ && -n "${l}" && "${l}" != "collect "* ]] && (( t <= now && now - t < LEAD_STOP_CACHE_SECONDS )) || return 1
+  IFS= read -r l < "${STOP_STEP}" 2>/dev/null || return 1
+  # The file's age in seconds; a time in the future prints a negative one, which is never fresh.
+  age="$(perl -e 'my @s = stat shift or exit 1; print time - $s[9]' "${STOP_STEP}" 2>/dev/null)" || return 1
+  [[ "${age}" =~ ^[0-9]+$ && -n "${l}" && "${l}" != "collect "* ]] && (( age < LEAD_STOP_CACHE_SECONDS )) || return 1
   board_dir="$(board)" || { board_dir=""; return 1; }
   ! board_newer "${STOP_STEP}" "${board_dir}" || return 1
   line="${l}"
@@ -193,7 +194,7 @@ keep_step() {
   local tmp
   forbidden && return 0
   { mkdir -p "$(dirname "${STOP_STEP}")" && tmp="$(mktemp "${STOP_STEP}.XXXXXX")"; } 2>/dev/null || return 0
-  { printf '%s\n%s\n' "$1" "${line}" > "${tmp}" && perl -e 'utime $ARGV[0], $ARGV[0], $ARGV[1] or exit 1' "$1" "${tmp}" \
+  { printf '%s\n' "${line}" > "${tmp}" && perl -e 'utime $ARGV[0], $ARGV[0], $ARGV[1] or exit 1' "$1" "${tmp}" \
     && mv -f "${tmp}" "${STOP_STEP}"; } 2>/dev/null || rm -f "${tmp}"
 }
 

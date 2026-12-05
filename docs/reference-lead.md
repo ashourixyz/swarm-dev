@@ -858,7 +858,7 @@ the lead's stop on it.
 **The lead's Stop hook reuses a step it read in the last minute.**
 When a turn of the lead's ends, `hooks/lead-stop.sh` reads `next`'s step with `swarm.sh _step`, and blocks the turn's end while that step has not started.
 On a busy board that read takes 30 to 60 seconds.
-So the hook keeps the step, and the time its read started, in `.swarm/lead/stop-step`, and reuses it for 60 seconds.
+So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read started, and reuses it for 60 seconds.
 A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
 A kept `collect` step is read again too, since collecting it changes no story or epic.
 The board and the panes the hook checks to tell whether the step has started are read on every stop.

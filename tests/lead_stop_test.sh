@@ -447,7 +447,7 @@ steps() { grep -c '^_step' "${STUB_RAN}" || true; }
 kept="${project}/.swarm/lead/stop-step"
 find "${project}/docs" -exec touch -t 202001010000 {} +
 STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
-check "the first stop runs _step and keeps its line" [ "$(steps)" = 1 -a "$(sed -n 2p "${kept}" 2>/dev/null)" = "plan-epic X" ]
+check "the first stop runs _step and keeps its line" [ "$(steps)" = 1 -a "$(cat "${kept}" 2>/dev/null)" = "plan-epic X" ]
 KEEP_STEP=1 STUB_NEXT="story s9" run "lead-stop plan-epic blocked"
 check "a second stop within 60 seconds runs no _step" [ "$(steps)" = 0 ]
 check "and blocks on the kept step" blocked "plan-epic X"
@@ -463,7 +463,7 @@ check "an epic written while _step ran makes the next stop run it again" [ "$(st
 rm -f "${project}/docs/epics/new.md"; find "${project}/docs" -exec touch -t 202001010000 {} +
 
 STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
-printf '%s\nplan-epic X\n' "$(($(date +%s) - 61))" > "${kept}"
+perl -e 'my $t = time - 61; utime $t, $t, shift' "${kept}"
 KEEP_STEP=1 STUB_NEXT="story s9" run "lead-stop story blocked"
 check "a kept step read 61 seconds ago is read again" [ "$(steps)" = 1 ]
 

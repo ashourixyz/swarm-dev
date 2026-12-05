@@ -1,8 +1,7 @@
 # The method
 
 Work is planned top-down, you approve each level before the next is made, and every agent at every
-level runs in its own herdr pane so you can watch it. This is the short guide. The detail behind
-each step is in the reference files that [`reference.md`](reference.md) lists.
+level runs in its own herdr pane so you can watch it. This is the short guide. The detail behind each step is in the reference files that [`reference.md`](reference.md) lists.
 
 ## The planning chain
 
