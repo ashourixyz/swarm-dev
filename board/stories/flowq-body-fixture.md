@@ -3,9 +3,9 @@ kind: code
 status: blocked
 epic: helpers-flow-queues
 port: true
-depends_on: [go-flow-sections, helpers-shared-base, helpers-shared-sections]
-needs: go-flow-sections (helpers-shared-sections, open PR https://github.com/ashourixyz/swarm-dev/pull/1252): the _section entry, its marker bin/ported/_section and the bin/sections/flow/<name> marker rule.; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
-touches: [tests/diff_fixtures_flow_body.sh, bin/swarm.sh:_section in READ_ONLY_COMMANDS, tests/events_test.sh:_section in RO_EXPECTED, scripts/test-map.tsv:flow sections row]
+depends_on: [go-flow-sections, helpers-shared-base, helpers-shared-sections, dataset-switch, oj-go-join, rows-switch]
+needs: dataset-switch, oj-go-join and rows-switch (each edits the one READ_ONLY_COMMANDS and RO_EXPECTED line first, in helpers-reports); go-flow-sections (helpers-shared-sections, open PR https://github.com/ashourixyz/swarm-dev/pull/1252): the _section entry, its marker bin/ported/_section and the bin/sections/flow/<name> marker rule.; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
+touches: [tests/diff_fixtures_flow_body.sh, bin/swarm.sh:READ_ONLY_COMMANDS line (_section), tests/events_test.sh:RO_EXPECTED line (_section), scripts/test-map.tsv:flow sections row]
 estimate_lines: 140
 easy: false
 ---
