@@ -1,7 +1,7 @@
 # swarm-dev
 
-[![CI](https://github.com/redscaresu/swarm-dev/actions/workflows/ci.yml/badge.svg)](https://github.com/redscaresu/swarm-dev/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/redscaresu/swarm-dev/badge)](https://scorecard.dev/viewer/?uri=github.com/redscaresu/swarm-dev)
+[![CI](https://github.com/ashourixyz/swarm-dev/actions/workflows/ci.yml/badge.svg)](https://github.com/ashourixyz/swarm-dev/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ashourixyz/swarm-dev/badge)](https://scorecard.dev/viewer/?uri=github.com/ashourixyz/swarm-dev)
 
 swarm-dev is a Claude Code plugin that turns a piece of work you describe into reviewed, merged
 pull requests. You agree what to build with one agent. Other agents split it into small stories,
@@ -64,7 +64,7 @@ stories). A run can stop anywhere, and the next `/swarm-dev:swarm` picks up wher
 1. Install the plugin, then restart Claude Code:
 
    ```bash
-   claude plugin marketplace add redscaresu/swarm-dev && claude plugin install swarm-dev@swarm-dev
+   claude plugin marketplace add ashourixyz/swarm-dev && claude plugin install swarm-dev@swarm-dev
    ```
 
    This installs the stable release, which moves when a stage ends.

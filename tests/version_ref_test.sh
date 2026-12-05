@@ -43,7 +43,7 @@ STUB
 chmod +x "${TOOLS}/curl"
 W="${ROOT}/work"; mkdir -p "${W}"   # where each call runs: no project
 CACHE="${CLAUDE_CONFIG_DIR}/plugins/cache"
-RAW="https://raw.githubusercontent.com/redscaresu/swarm-dev"
+RAW="https://raw.githubusercontent.com/ashourixyz/swarm-dev"
 PRE_URL="${RAW}/prerelease/.claude-plugin/plugin.json"
 STABLE_URL="${RAW}/stable/.claude-plugin/plugin.json"
 have="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "${REPO}/.claude-plugin/plugin.json")"
