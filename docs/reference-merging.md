@@ -1301,6 +1301,10 @@ In swarm-dev's own repo it may also come from a `port: true` story whose changed
 merge reads the merged PRs from gh each time, skipping the cache `next` uses.
 A change that is no fix refuses with `--release: v<new> is a patch, but <change>: cut a minor after its retro`.
 Once a feature lands, no patch can go out until the next minor, which needs its retro.
+In swarm-dev's own repo, `swarm.sh merge` warns when it merges a story PR that will force this.
+Before the merge it prints `note: <slug> has no fix: true or port: true, so the next release after it is a minor`, and then merges as before.
+It reads the two keys from the story's front matter as the gate does.
+It prints no note for a story with either key set to `true`, or for a PR that changes only files under `tests/` and the board.
 A read that fails refuses too, naming it.
 On a pass, merge prints `retro gate: v<new> is a minor; <board>/retros/v<new>.md covers v<a.b.c>..v<new>, done <date>`, or `retro gate: v<new> is a patch; every change since v<old> is from a fix: true story or a fix-main build`.
 In swarm-dev's own repo the patch's line is `retro gate: v<new> is a patch; every change since v<old> is from a fix: true or port: true story, a fix-main build or a change only under tests/`.
