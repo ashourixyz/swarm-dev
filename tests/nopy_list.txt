@@ -22,3 +22,7 @@ trusted_not_object python3
 trusted_nan python3
 trusted_nested python3
 trusted_deep python3
+archive_session python3
+archive_only_archived python3
+archive_odd_projects python3
+archive_no_session python3
