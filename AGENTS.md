@@ -97,6 +97,7 @@ Useful while it runs:
 - `swarm.sh merge [--board|--release [--upgrade]] <pr-url>`: merge a green PR in review with its head pinned, wait for CI on main, then reconcile; `--release` merges the lead's version-bump PR, and for swarm-dev's own release moves the running agents onto it only with `--upgrade` or a yes typed at a terminal.
   When the base gained more than board files since the PR's CI ran, a story PR's merge merges the base into the PR's branch and waits for CI on that head; it holds a PR that costs money or changes a protected path for the user, and a story or `--board` PR whose own merge of the base dropped a line of the base that its head has not put back, or whose merges it cannot check ([reference-merging.md § Merging](docs/reference-merging.md#merging)).
   With `merge_protected = on` and `merge = agent` it does not hold a story PR for a protected path: it names the path and the setting, then merges it.
+  With `merge_protected = code` it does so only when every protected path the PR changes is under swarm-dev's own Go packages, and holds the rest as `off` does.
   After a story merge it sends the story's running conductor a note that the PR merged, naming the stories it made ready.
   After a `--board` merge it pulls the board and sends each running conductor a note naming the stories that merge made ready.
   When that PR is an epic's Finish PR, it closes the epic's conductor once the merge has exited, the conductor is idle and the lead has tried to close it since its report.

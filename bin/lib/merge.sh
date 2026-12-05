@@ -426,26 +426,33 @@ merge_hold() {
 # .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
 # its route never calls this. With merge = human it does not run: merge_grant, later in merge_pr,
 # refuses such a PR (pr_hld puts it under no HLD). With merge_protected = on, a PR that changes a
-# protected path is not held: it prints the path and the setting, logs that line as a merge line with no
-# hold= field and drops the record, and merge_pr goes on to its other holds. A list it could not read
-# still holds the PR.
+# protected path is not held: it prints the first one and the setting, logs that line as a merge line
+# with no hold= field and drops the record, and merge_pr goes on to its other holds. With
+# merge_protected = code, the same goes only for a PR whose protected paths are all under OWN_CODE, in
+# any case of letters; a PR with any other protected path is held as with off, its held: line naming
+# the first path outside OWN_CODE. A list it could not read still holds the PR.
 protected_hold() {
-  local why
+  local why held
   if [[ $1 -ne 0 ]]; then
     protected_note "unreadable: ${2%%$'\n'*}"
     merge_fail "held: ${MERGE_TARGET} (its files at ${head:0:7} could not be read: $2, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
   fi
   why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)"
-  why="${why%%$'\n'*}"
   # shellcheck disable=SC2154 # assigned in another file
-  if [[ -n "${why}" && "${CFG_merge_protected}" == on ]]; then
+  case "${CFG_merge_protected}" in
+    on) held="" ;;
+    code) held="$(grep -ivE "^(${OWN_CODE})" <<< "${why}" || true)" ;;   # loose-match: ok a constant regex of literal paths
+    *) held="${why}" ;;
+  esac
+  why="${why%%$'\n'*}"; held="${held%%$'\n'*}"
+  if [[ -n "${why}" && -z "${held}" ]]; then
     protected_note
-    echo "protected path: ${why}, merged under merge_protected = on"
-    record_event merge "${MERGE_TARGET}" "protected path: ${why}, merged under merge_protected = on"
+    echo "protected path: ${why}, merged under merge_protected = ${CFG_merge_protected}"
+    record_event merge "${MERGE_TARGET}" "protected path: ${why}, merged under merge_protected = ${CFG_merge_protected}"
     return 0
   fi
-  protected_note "${why}"
-  [[ -z "${why}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${why}, which only the user merges$(own_unknown "${repo}" "${why}"); the user merges it" hold=protected
+  protected_note "${held}"
+  [[ -z "${held}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${held}, which only the user merges$(own_unknown "${repo}" "${held}"); the user merges it" hold=protected
 }
 
 # own_unknown <owner/repo> <path> — protected_hold's note when <path> is under OWN_PROTECTED, in any case
@@ -474,7 +481,7 @@ protected_note() {
 # (pinned_files), as the grant's are, so a push after the pin cannot hide an epic, and only where a
 # check reads them: protected_hold under merge = agent, and the guard when the board is in the
 # project's repo, lead_epics is off and the PR changes a file. With merge = agent a story PR that
-# changes a protected path (unless merge_protected = on), or whose files cannot be read, is the user's (protected_hold): after the
+# changes a protected path (unless merge_protected lifts the hold), or whose files cannot be read, is the user's (protected_hold): after the
 # story lookup, so a PR no story in review lists is refused as such, and after the head's CI check, so
 # a red head costs no compare read; before the guard, so its hold is the line said. A story PR in
 # another repo changes that repo's epics/, not the board's (story_elsewhere, asked only of a PR with a
@@ -1191,7 +1198,7 @@ short_shas() {
 # and merges that head, the head for every check below), a story or epic in review
 # lists the URL (with merge = agent, by any route, pr_held finds nothing: whoever calls it, a PR whose
 # story or stacked parent costs money is the user's; and on this route, once the head's CI check has
-# passed, its files at the pinned head change no protected path, unless merge_protected = on (protected_hold: .claude/, .github/,
+# passed, its files at the pinned head change no protected path, unless merge_protected lifts the hold (protected_hold: .claude/, .github/,
 # hooks/ or a root Makefile, and in this plugin's own repo internal/guard/, internal/merge/,
 # internal/release/, internal/agentenv/, internal/layers/ or .claude-plugin/, a renamed file's old path
 # too), which only

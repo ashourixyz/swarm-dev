@@ -2545,6 +2545,12 @@ plan_hld() {
 # and internal/layersx/ are none of them.
 OWN_PROTECTED='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/|\.claude-plugin/'
 
+# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_hold):
+# every one but .claude-plugin/, which the release reads. A directory added to OWN_PROTECTED and not
+# here stays held under code, so the two lists can only drift towards a hold.
+# shellcheck disable=SC2034 # protected_hold, in merge.sh, reads it
+OWN_CODE='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/'
+
 # own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), both in lower
 # case, since a PR URL keeps the case it was written in: exit 0 when it is, 1 when it is not, and 2 when
 # plugin_repo cannot answer (plugin.json cannot be read or names no GitHub repository).
@@ -2560,7 +2566,8 @@ own_repo() {
 # and those under OWN_PROTECTED in this plugin's own repo (own_repo), or in every repo when own_repo
 # cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written;
 # protected_hold holds a story PR touching one under merge = agent, with any-case in any case of
-# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh.
+# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh, unless
+# merge_protected lifts the hold (code lifts it only for paths under OWN_CODE).
 protected_paths() {
   local i="" rc=0 re='\.claude/|\.github/|hooks/|(GNUmakefile|makefile|Makefile)$'
   [[ "${2:-}" != any-case ]] || i=i
