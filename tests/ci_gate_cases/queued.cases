@@ -1,0 +1,132 @@
+# queued.cases — ci_gate's queued mode, `queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll>`
+# (bin/lib/ci_gate.py, the "queued" arm and queued): it reads the PR every <poll> seconds until it merges
+# (0), leaves the queue or closes (1), passes its deadline (2), fails three reads in a row (3), is never
+# read as queued or waiting for auto-merge (4), or shows another head, open (5) or merged (6). On 2, 3, 4
+# and 5 the second line says what the stop did. A case sends no signal, so a TERM, HUP or INT (7) is
+# internal/merge/queued_test.go's and cmd/swarm/cigate_queued_test.go's. tests/ci_gate_cases_test.sh says
+# how to read this file.
+sides: python go
+
+case merged: the wait goes on until GitHub names the merge commit (0)
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 600 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"OPEN","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":true,"autoMergeRequest":null,"mergeCommit":null,"mergeQueueEntry":{"state":"AWAITING_CHECKS","headCommit":{"oid":"9876543210fedcba9876543210fedcba98765432"}},"timelineItems":{"nodes":[]}}}}}
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"MERGED","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":false,"autoMergeRequest":null,"mergeCommit":null,"mergeQueueEntry":null,"timelineItems":{"nodes":[]}}}}}
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"MERGED","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":false,"autoMergeRequest":null,"mergeCommit":{"oid":"0123456789abcdef0123456789abcdef01234567"},"mergeQueueEntry":null,"timelineItems":{"nodes":[]}}}}}
+want out merged 0123456789abcdef0123456789abcdef01234567
+want exit 0
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+
+case a removal since the enqueue is a dequeue: GitHub's reason, the merge group's red checks, and auto-merge off (1)
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 600 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"OPEN","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":true,"autoMergeRequest":{"enabledAt":"2026-12-05T10:20:00Z"},"mergeCommit":null,"mergeQueueEntry":{"state":"AWAITING_CHECKS","headCommit":{"oid":"9876543210fedcba9876543210fedcba98765432"}},"timelineItems":{"nodes":[]}}}}}
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"OPEN","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":false,"autoMergeRequest":{"enabledAt":"2026-12-05T10:20:00Z"},"mergeCommit":null,"mergeQueueEntry":null,"timelineItems":{"nodes":[{"reason":"OLDER_RUN","createdAt":"2026-12-05T10:00:00Z"},{"reason":"FAILED_CHECKS","createdAt":"2026-12-05T10:25:00Z"}]}}}}}
+gh api --paginate repos/o/r/commits/9876543210fedcba9876543210fedcba98765432/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/1/job/2"}]}
+gh api --paginate repos/o/r/commits/9876543210fedcba9876543210fedcba98765432/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"disablePullRequestAutoMerge":{"clientMutationId":null}}}
+want out dequeued (FAILED_CHECKS): test (failure) https://github.com/o/r/actions/runs/1/job/2; auto-merge is off
+want exit 1
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api --paginate repos/o/r/commits/9876543210fedcba9876543210fedcba98765432/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/9876543210fedcba9876543210fedcba98765432/status?per_page=100
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+
+case closed while it waits (1)
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 600 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"CLOSED","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":false,"autoMergeRequest":null,"mergeCommit":null,"mergeQueueEntry":null,"timelineItems":{"nodes":[]}}}}}
+want out closed while queued
+want exit 1
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+
+case a deadline of 0 seconds ends the wait after one read, and the PR leaves the queue (2)
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 0 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"OPEN","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":true,"autoMergeRequest":null,"mergeCommit":null,"mergeQueueEntry":{"state":"QUEUED","headCommit":{"oid":"9876543210fedcba9876543210fedcba98765432"}},"timelineItems":{"nodes":[]}}}}}
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"dequeuePullRequest":{"clientMutationId":null}}}
+want out timeout (waiting its turn in the merge queue)
+want out it is out of the merge queue
+want exit 2
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+
+case three failed reads in a row are an error, and both steps are done, as the last read may be behind (3)
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 600 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"OPEN","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":false,"autoMergeRequest":{"enabledAt":"2026-12-05T10:20:00Z"},"mergeCommit":null,"mergeQueueEntry":null,"timelineItems":{"nodes":[]}}}}}
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":null}}}
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{}}}
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/graphql)
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"disablePullRequestAutoMerge":{"clientMutationId":null}}}
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"dequeuePullRequest":{"clientMutationId":null}}}
+want out error gh api graphql -f o=o -f r=r -F n=12 -f query=query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { pullRequest(number: $n) { id state headRefOid isInMergeQueue autoMergeRequest { enabledAt } mergeCommit { oid } mergeQueueEntry { state headCommit { oid } } timelineItems(last: 5, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes { ... on RemovedFromMergeQueueEvent { reason createdAt } } } } } }: HTTP 502: Bad Gateway (https://api.github.com/graphql) (3 reads in a row failed)
+want out auto-merge is off and it is out of the merge queue
+want exit 3
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+
+case never read as queued or waiting for auto-merge in three reads (4), and both steps are done
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 600 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"OPEN","headRefOid":"abc1234def56789abc1234def56789abc1234def","isInMergeQueue":false,"autoMergeRequest":null,"mergeCommit":null,"mergeQueueEntry":null,"timelineItems":{"nodes":[]}}}}}
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"disablePullRequestAutoMerge":{"clientMutationId":null}}}
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"dequeuePullRequest":{"clientMutationId":null}}}
+want out never read as queued or waiting for auto-merge
+want out auto-merge is off and it is out of the merge queue
+want exit 4
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+
+case an open PR at another head is stopped (5)
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 600 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"OPEN","headRefOid":"fedcba9876543210fedcba9876543210fedcba98","isInMergeQueue":true,"autoMergeRequest":{"enabledAt":"2026-12-05T10:20:00Z"},"mergeCommit":null,"mergeQueueEntry":{"state":"QUEUED","headCommit":null},"timelineItems":{"nodes":[]}}}}}
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"disablePullRequestAutoMerge":{"clientMutationId":null}}}
+gh api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+  out {"data":{"dequeuePullRequest":{"clientMutationId":null}}}
+want out the head is fedcba9, not abc1234, the head that was checked
+want out auto-merge is off and it is out of the merge queue
+want exit 5
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ disablePullRequestAutoMerge(input:\ {pullRequestId:\ $id})\ {\ clientMutationId\ }\ }
+want call api graphql -f id=PR_kwDO12 -f query=mutation($id:\ ID!)\ {\ dequeuePullRequest(input:\ {id:\ $id})\ {\ clientMutationId\ }\ }
+
+case a merge at another head (6) stops nothing
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1796466030 600 0
+gh api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+  out {"data":{"repository":{"pullRequest":{"id":"PR_kwDO12","state":"MERGED","headRefOid":"fedcba9876543210fedcba9876543210fedcba98","isInMergeQueue":false,"autoMergeRequest":null,"mergeCommit":{"oid":"0123456789abcdef0123456789abcdef01234567"},"mergeQueueEntry":null,"timelineItems":{"nodes":[]}}}}}
+want out merged at head fedcba9, not abc1234, the head that was checked (merge commit 0123456)
+want exit 6
+want call api graphql -f o=o -f r=r -F n=12 -f query=query($o:\ String!,\ $r:\ String!,\ $n:\ Int!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ pullRequest(number:\ $n)\ {\n\ \ id\ state\ headRefOid\ isInMergeQueue\ autoMergeRequest\ {\ enabledAt\ }\ mergeCommit\ {\ oid\ }\ mergeQueueEntry\ {\ state\ headCommit\ {\ oid\ }\ }\n\ \ timelineItems(last:\ 5,\ itemTypes:\ [REMOVED_FROM_MERGE_QUEUE_EVENT])\ {\ nodes\ {\ ...\ on\ RemovedFromMergeQueueEvent\ {\ reason\ createdAt\ }\ }\ }\ }\ }\ }
+
+case a <since> float() refuses is an error, before any gh call
+args queued o/r 12 abc1234def56789abc1234def56789abc1234def main 1__0 600 0
+want out error could not convert string to float: '1__0'
+want exit 3
