@@ -349,6 +349,7 @@ const maxSleepNs = float64(1 << 63)
 // cannot hold, checked in that order.
 func sleepLength(s float64) (time.Duration, error) {
 	if math.IsNaN(s) {
+		//lint:ignore ST1005 Python's ValueError text, word for word, starts with a capital
 		return 0, errors.New("Invalid value NaN (not a number)")
 	}
 	ns := s * float64(time.Second)
