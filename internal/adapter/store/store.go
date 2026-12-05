@@ -40,7 +40,8 @@ const tempPattern = "tmp*.tmp"
 // Python's glob takes as magic, and the backslash, which filepath.Match takes as an escape.
 const globMeta = `*?[\`
 
-// Files reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It also lists and removes them.
+// Files reads, lists, writes and removes .swarm/, the board's files and the files bin/swarm.sh hands
+// the binary.
 type Files struct{}
 
 var _ iface.Store = Files{}
