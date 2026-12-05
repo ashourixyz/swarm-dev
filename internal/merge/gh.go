@@ -1,8 +1,8 @@
 package merge
 
-// ci_gate.py's gh and graphql calls, its Err, and the constants its modes share but FIXED_WALK, which
-// comes with the fixed mode (bin/lib/ci_gate.py:1-26,235-246), over iface.CodeHost. Nothing runs them
-// yet: until the switch, ci_gate.py's copy decides.
+// ci_gate.py's gh and graphql calls, its Err, and the constants its modes share but FIXED_WALK and
+// CI_ERROR, which cigate.go holds (bin/lib/ci_gate.py:1-26,235-246), over iface.CodeHost. Nothing runs
+// them yet: until the switch, ci_gate.py's copy decides.
 
 import (
 	"cmp"
@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -27,13 +26,12 @@ var okConclusions = []string{"success", "skipped", "neutral"}
 // (READ_TRIES).
 const readTries = 3
 
-// ci_gate main's exit codes, which merge.sh names MAIN_CI_* (CI_OK, CI_RED, CI_TIMEOUT, CI_ERROR and
-// CI_COVERED).
+// ci_gate main's exit codes, which merge.sh names MAIN_CI_* (CI_OK, CI_RED, CI_TIMEOUT and
+// CI_COVERED). CI_ERROR, the exit every mode shares, is cigate.go's ciError.
 const (
 	ciOK      = 0
 	ciRed     = 1
 	ciTimeout = 2
-	ciError   = 3
 	ciCovered = 4
 )
 
@@ -114,24 +112,14 @@ func (h hostCalls) gh(ctx context.Context, args ...string) (string, error) {
 	return strings.ReplaceAll(strings.ReplaceAll(string(run.Stdout), "\r\n", "\n"), "\r", "\n"), nil
 }
 
-// lastLine is the last line of Python's s.strip().splitlines(), and false when there is none. Python's
-// whitespace counts U+001C to U+001F beyond Go's unicode.IsSpace, and its line breaks are \n, \r,
-// \v, \f, U+001C to U+001E, U+0085, U+2028 and U+2029, with \r\n as one.
+// lastLine is the last line of Python's s.strip().splitlines(), and false when there is none, through
+// triggers.go's pyStrip and pyLines.
 func lastLine(s string) (string, bool) {
-	space := func(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
-	brk := func(r rune) bool {
-		return strings.ContainsRune("\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029", r)
-	}
-	s = strings.TrimFunc(s, space)
-	if s == "" {
+	lines := pyLines(pyStrip(s))
+	if len(lines) == 0 {
 		return "", false
 	}
-	i := strings.LastIndexFunc(s, brk)
-	if i < 0 {
-		return s, true
-	}
-	_, size := utf8.DecodeRuneInString(s[i:])
-	return s[i+size:], true
+	return lines[len(lines)-1], true
 }
 
 // gqlVar is one variable of a GraphQL read: its name, its value as Python's %s prints it, and whether

@@ -23,8 +23,7 @@ const fileMode = 0o600
 // appendMode is the mode AppendLine makes a file with, before the umask, as bash's >> makes it.
 const appendMode = 0o666
 
-// dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it.
-// MkdirAll makes its folders with it too, as Python's os.makedirs does.
+// dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it. MkdirAll makes one with it too, as Python's os.makedirs does.
 const dirMode = 0o777
 
 // tempPattern names WriteAtomic's temp file as Python's tempfile.mkstemp(suffix=".tmp") does: tmp, a
@@ -35,8 +34,7 @@ const tempPattern = "tmp*.tmp"
 // Python's glob takes as magic, and the backslash, which filepath.Match takes as an escape.
 const globMeta = `*?[\`
 
-// Files reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary.
-// It lists and removes them too.
+// Files reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It also lists and removes them.
 type Files struct{}
 
 var _ iface.Store = Files{}
