@@ -1,11 +1,12 @@
 # shellcheck shell=bash
 # diff_fixtures_release_gates.sh — tests/diff_run.sh's fixtures for the release gates in the plugin's
 # own repo: merge --release's docs gate on a change only to the Go tree, and the patch gate's tests-only
-# and port: true changes, through next and merge --release. The own-repo rules fire only when the repo
-# gh names is the tree under test's plugin_repo (its plugin.json's repository), so every fixture's gh
-# stub names that repo, read from ${TREE}. Each commit a fixture makes has a fixed author, committer
-# and date, so both trees' runs see the same SHAs. diff_run.sh sources this file, and every other
-# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# and port: true changes, through next and merge --release, and next on an answer the patch gate's
+# non-fix cache already holds. The own-repo rules fire only when the repo gh names is the tree under
+# test's plugin_repo (its plugin.json's repository), so every fixture's gh stub names that repo, read
+# from ${TREE}. Each commit a fixture makes has a fixed author, committer and date, so both trees'
+# runs see the same SHAs. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by
+# a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
 DIFF_GATE_FIXTURE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/merge_fixture.sh"
@@ -119,6 +120,30 @@ fx_gate_next_neither() {
 # port: x, a value other than true.
 fx_gate_next_port_x() {
   diff_gate_next_project; diff_gate_planned p8 'port: x' 'touches: [bin/x]'; diff_gate_story_pr p8 bin/x; diff_gate_next
+}
+
+# diff_gate_cached <JSON> — after diff_gate_next: the non-fix cache holds <JSON> as next's answer for the
+# tag's commit to origin/main on the board in docs/, before next runs, under the tree's own rule
+# (NON_FIX_RULE in its bin/lib/board.sh), so each tree's next reads it. Each fixture that calls it holds
+# an answer next could not work out, so a tree whose read of the cache misses prints another answer.
+diff_gate_cached() {
+  local rule own d
+  rule="$(sed -n 's/^NON_FIX_RULE=\([0-9][0-9]*\)$/\1/p' "${TREE}/bin/lib/board.sh")"
+  [[ -n "${rule}" ]] || { echo "diff_gate_cached: ${TREE}/bin/lib/board.sh sets no NON_FIX_RULE" >&2; return 1; }
+  own="$(diff_gate_own)"; d="${ROOT}/gh-cache/${own//\//--}/non-fix"
+  mkdir -p "${d}"
+  printf '%s' "$1" > "${d}/rule${rule}-docs%2F-$(git rev-parse 'v1.2.0^{commit}')-$(git rev-parse 'origin/main^{commit}').json"
+}
+# A tests-only story PR, whose worked-out answer is no line, with a cached line naming PR #99, which the
+# fixture lacks: next prints that line.
+fx_gate_next_cached() {
+  diff_gate_next_project; diff_gate_planned t1; diff_gate_story_pr t1 tests/a_test.sh; diff_gate_next
+  diff_gate_cached "\"$(git rev-parse --short=7 HEAD) #99 story/ghost: docs/stories/ghost.md had no fix: true before the merge\""
+}
+# A story PR with neither fix: nor port:, whose worked-out answer is a line, with "" cached: next prints
+# no line.
+fx_gate_next_cached_empty() {
+  diff_gate_next_project; diff_gate_planned s9; diff_gate_story_pr s9 bin/x; diff_gate_next; diff_gate_cached '""'
 }
 
 # --- merge --release: merge_rules_test.sh's release cases, in the own repo.

@@ -116,6 +116,8 @@ Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from insi
 In an installed copy, or with `SWARMDEV_BIN` set, that is one process start, as python3's was.
 A git checkout also runs one `find` first, to see whether the binary is older than its Go source.
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
+`non_fix_cache` in `bin/lib/board.sh` runs `_non-fix-cache` that way too, in a subshell of its own.
+With no binary, `binary_run` dies, and the subshell keeps that from ending the patch gate.
 A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through the dispatch too.
 `wrapper-fixture`'s first argument `name` or `board-rel` is its bash form, which runs `_name` or `_board-rel`.
 `_wrapper-fixture` is the `_` entry tests/binary_dispatch_test.sh runs through `swarm.sh`.
@@ -124,6 +126,7 @@ A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through t
 
 A helper is a `bin/lib` program, such as a Python file, that a command's bash starts.
 `_require-trusted` set the pattern: it replaced the Python helper that `require_trusted` in `bin/lib/agents.sh` ran.
+An inline Python site ports the same way: `_non-fix-cache` replaced the one in `non_fix_cache`.
 The entry's name is `_` and the helper's file name with each `_` as `-`, and its marker is `bin/ported/_<name>`.
 A helper that writes nothing also goes in `READ_ONLY_COMMANDS` in `bin/swarm.sh` and `RO_EXPECTED` in tests/events_test.sh.
 Bash calls `binary_run _<name>` with the helper's arguments, and keeps the helper's exit codes and die texts.

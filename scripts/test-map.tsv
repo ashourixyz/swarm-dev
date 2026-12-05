@@ -63,6 +63,10 @@ internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/nopy_test.sh 
 # The poll cache's Go and its _poll-cache entry: poll_cache_lock_test.sh runs the entry beside
 # poll_cache.py's command form, and each side's lock against the other's.
 internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The patch gate's non-fix cache (non_fix_cache's Go) and the gh cache files it reads and writes through:
+# non_fix_cache_test.sh drives swarm.sh _non-fix-cache and next, and non_fix_test.sh and next_test.sh run the
+# gate through it. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
