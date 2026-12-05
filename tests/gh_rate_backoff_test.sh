@@ -122,7 +122,10 @@ fresh; echo 'API rate limit exceeded' > "${RATE}"; run watch
 is "watch with a budget file that does not parse pauses its interval" "0.600" "$(sleeps)"
 fresh; budget $((LIMIT * 5 / 100)) $(($(now) - 60)); run watch
 is "watch with a low budget whose reset has passed pauses its interval" "0.600" "$(sleeps)"
-check "a reading whose reset has passed says no wait" test ! -s "${FX}/err"
+# Under 2% only a reading whose reset is still ahead says the wait: one from before its reset says nothing.
+fresh; budget $((LIMIT / 100)) $(($(now) - 60)); run watch
+is "watch with a nearly spent budget whose reset has passed pauses its interval" "0.600" "$(sleeps)"
+is "a nearly spent reading whose reset has passed says no wait" "" "$(grep -F 'waiting for GitHub' "${FX}/err" || true)"
 
 # --- the shim writes the budget from a reply's headers, on watch's poll, and that poll's pause reads it ---
 fresh; reset=$(($(now) + 3600)); echo "$((LIMIT * 15 / 100)) ${LIMIT} ${reset}" > "${FX}/rate"; run watch
