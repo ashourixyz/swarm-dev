@@ -3,8 +3,12 @@
 # holds a reviewed story PR that changes .github/workflows/x.yml for the user, and gh merges nothing; on,
 # it merges that PR once, printing and logging the protected path and the setting. On lifts only that
 # hold: a PR whose own merge of the base dropped a base line, and a costs: money story's PR, are still
-# held. A value other than off or on fails, naming the key and its line. On merge_fixture.sh, as
-# merge_protected_hold_test.sh is; the dropped-lines case builds its repos as merge_rules_test.sh does.
+# held. Code, in the plugin's own repo, merges a PR whose protected paths are all under OWN_CODE
+# (internal/merge/x.go), saying so, and holds one that also changes .github/workflows/ci.yml (naming it),
+# or that changes .claude-plugin/plugin.json or Hooks/x.sh, as off does; off and on hold and merge those
+# four PRs as they did before code. A value other than off, on or code fails, naming the key, the values
+# and its line. On merge_fixture.sh, as merge_protected_hold_test.sh is; the dropped-lines case builds its
+# repos as merge_rules_test.sh does.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -86,10 +90,49 @@ check "merge_protected on, dropped base line: no pr merge" not_merged
 check "merge_protected on, dropped base line: the protected path was passed first" said "${LIFTED}"
 check "merge_protected on, dropped base line: events.tsv has the dropped-lines hold" logged "^merge s held: s (dropped base lines: 1"
 
-# --- A value that is neither off nor on fails, naming the key and its line.
+# --- In the plugin's own repo (plugin.json's repository, read as merge_protected_hold_test.sh reads it),
+# four PRs under each of off, on and code. Code merges the PR that changes only GO, which is under
+# OWN_CODE, and holds the other three as off does: the held: line of the PR that changes GO then CI names
+# CI, the first path outside OWN_CODE. Off holds all four, naming each one's first path, and on merges all
+# four, naming it, as they did before code.
+OWN_REPO="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' < "${REPO}/.claude-plugin/plugin.json")"
+OWN_URL="https://github.com/${OWN_REPO}/pull/7"
+GO=internal/merge/x.go; CI=.github/workflows/ci.yml; PLUGIN=.claude-plugin/plugin.json; HOOK=Hooks/x.sh
+# own_fresh [config line]... — fresh, with story s listing PR 7 of the plugin's own repo, the board's origin.
+own_fresh() { fresh "$@"; item s "status: review" "prs: ${OWN_URL}"; echo "{\"nameWithOwner\":\"${OWN_REPO}\"}" > "${FX}/origin"; }
+# lifted <name> <setting> <path> — the last merge merged story s's PR once, saying and logging that
+# <path> was merged under merge_protected = <setting>.
+lifted() {
+  local line="protected path: $3, merged under merge_protected = $2"
+  is "$1: exits 0" 0 "${rc}"
+  is "$1: gh pr merge ran once" 1 "$(merges)"
+  check "$1: says ${line}" said "${line}"
+  is "$1: events.tsv names the path and the setting, then the merge" \
+    "merge s ${line}|merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+}
+# held <name> <path> — the last merge held story s's PR for <path>, and logged it.
+held() {
+  refused "$1" "held: s changes $2, which only the user merges; the user merges it"
+  check "$1: events.tsv has the held line" logged "^merge s held: s changes $2"
+}
+for setting in off on code; do
+  for prs in "${GO}" "${GO} ${CI}" "${PLUGIN}" "${HOOK}"; do
+    read -r -a paths <<< "${prs}"
+    own_fresh "merge_protected = ${setting}"; changes "${paths[@]}"; merge "${OWN_URL}"
+    name="merge_protected ${setting}: the plugin's own repo, a story PR changing ${prs// / and }"
+    case "${setting} ${prs}" in
+      on\ *) lifted "${name}" on "${paths[0]}" ;;
+      "code ${GO}") lifted "${name}" code "${GO}" ;;
+      "code ${GO} ${CI}") held "${name}" "${CI}" ;;
+      *) held "${name}" "${paths[0]}" ;;
+    esac
+  done
+done
+
+# --- A value that is none of off, on and code fails, naming the key, the values and its line.
 fresh "merge_protected = maybe"; changes "${WF}"; merge "${URL}"
 is "merge_protected = maybe: exits non-zero" 1 "${rc}"
-check "merge_protected = maybe: names the key and its line" said ".claude/swarm/config:2: merge_protected must be off or on, not 'maybe'"
+check "merge_protected = maybe: names the key, the values and its line" said ".claude/swarm/config:2: merge_protected must be off, on or code, not 'maybe'"
 check "merge_protected = maybe: no pr merge" not_merged
 
 finish "merge protected setting"

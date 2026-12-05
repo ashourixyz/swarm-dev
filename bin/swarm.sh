@@ -396,6 +396,7 @@ CFG_fallback_reviewer="" # empty: a codex usage or rate limit, unreachable codex
 CFG_lead=off            # kept so a config that sets it still loads
 CFG_merge_admin=off     # on: swarm.sh merge passes --admin to gh pr merge, once its own checks pass (a ruleset that wants an approving review)
 CFG_merge_protected=off # on: under merge = agent, swarm.sh merge does not hold a reviewed story PR that changes a protected path; its other holds stay
+# code: the same, but only for a PR whose protected paths are all swarm-dev's own Go packages (OWN_CODE)
 CFG_review_verify=ci    # full: a review agent's round 1 may run the selected tests and check mutation proofs; ci: every round trusts CI
 CFG_demote_kinds=""      # empty: off; else finding kinds, comma-separated, that rounds before the round cap send only as a regression or a now-false line
 # shellcheck disable=SC2034 # nothing reads it yet; epic-guard-board-pr does
@@ -461,8 +462,10 @@ load_config() {
         [[ "${value}" == off || "${value}" =~ ^[1-9][0-9]*$ ]] || die "${where}: goal must be off or a positive whole number of turns, not '${value}'" ;;
       lead)
         [[ "${value}" == off || "${value}" == session ]] || die "${where}: lead must be off or session, not '${value}'" ;;
-      merge_admin|merge_protected)
-        [[ "${value}" == off || "${value}" == on ]] || die "${where}: ${key} must be off or on, not '${value}'" ;;
+      merge_admin)
+        [[ "${value}" == off || "${value}" == on ]] || die "${where}: merge_admin must be off or on, not '${value}'" ;;
+      merge_protected)
+        [[ "${value}" == off || "${value}" == on || "${value}" == code ]] || die "${where}: merge_protected must be off, on or code, not '${value}'" ;;
       review_verify)
         [[ "${value}" == ci || "${value}" == full ]] || die "${where}: review_verify must be ci or full, not '${value}'" ;;
       demote_kinds)
@@ -797,10 +800,7 @@ dispatch() {
              else [[ -z "${1:-}" ]] || die "unblock: unknown argument '$1'"; unblock; fi ;;
     next)   timed next next_report ;;
     status) timed status status_report "${1:-}" ;;
-    tidy)   if [[ "${1:-}" == --board ]]; then
-              [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
-              tidy_board
-            else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
+    tidy)   require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     cost)   moved cost "flow's cost section" "flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]" ;;
     outcomes) outcomes_report "$@" ;;
