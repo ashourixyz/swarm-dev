@@ -155,7 +155,7 @@ printf '%s\n' $'2026-10-01\tcode\tb1\tclaude\topus\thigh\ts1' $'2026-10-01\tcond
 } > "${P}/.swarm/gh-calls.tsv"
 # --until keeps out flow's own gh calls (outcomes' pr list, to the stub).
 check "flow's gh_calls: by role, then by subcommand, each hour's budget under its (all) row, most first, shares under 0.1% as <0.1%" "$(flow)" "$(printf '%s\n' "## gh_calls" \
-  "# gh runs, not API requests: a run with many > 0 (--paginate, --watch) spends several, and GraphQL counts points; role - is a call outside any agent, and share - a none run, which spends neither budget" \
+  "# gh runs, not API requests: a run with many > 0 (--paginate, --watch) spends several, and GraphQL counts points; role - is a call outside any agent, and share - a none or 304 run, which spends neither budget" \
   $'hour\tapi\trole\truns\tmany\tshare' \
   $'2026-10-01 10:00\tgraphql\t(all)\t14\t4\t0.3%' \
   $'2026-10-01 10:00\tgraphql\tcode\t10\t0\t0.2%' \
