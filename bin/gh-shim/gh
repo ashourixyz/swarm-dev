@@ -1,14 +1,51 @@
 #!/usr/bin/env bash
 # gh, as swarm.sh puts it first on its own PATH and every agent's: runs the real gh (the next gh on
-# PATH outside any gh-shim folder) with the same arguments, stdin and exit code, then appends one line
-# to SWARM_GH_LOG (unset: none): time; agent (SWARM_GH_CALLER, else SWARM_AGENT, else -); via
-# (SWARM_GH_VIA, `swarm.sh <command>` when swarm.sh made the call, else -); the subcommand (`pr view`,
-# `api graphql`, `api <path>` with each segment holding a digit as :id); the budget it spends (graphql
-# or rest, or none for one that spends neither: config, auth token, search, --version and the like); many
-# (paginate or watch for a run that spends many requests, else -); and the exit code. Nothing past the
-# subcommand and the API path is logged, so no token, body or header; and a log that cannot be
-# written never fails the call. flow's gh_calls section reads the log.
+# PATH outside any gh-shim folder) with the same arguments, stdin and exit code (a conditional read
+# aside, below), then appends one line to SWARM_GH_LOG (unset: none): time; agent (SWARM_GH_CALLER,
+# else SWARM_AGENT, else -); via (SWARM_GH_VIA, `swarm.sh <command>` when swarm.sh made the call, else
+# -); the subcommand (`pr view`, `api graphql`, `api <path>` with each segment holding a digit as :id);
+# the budget it spends (graphql or rest, or none for one that spends neither: config, auth token,
+# search, --version and the like; 304 for a conditional read GitHub answered Not Modified, below, which
+# spends neither either); many (paginate or watch for a run that spends many requests, else -; - for
+# a 304, one request); and the exit code. Nothing past the subcommand and the API path is logged, so
+# no token, body or header; and a log that cannot be written never fails the call. flow's gh_calls
+# section reads the log.
+#
+# Conditional reads: with SWARM_GH_ETAG naming a folder (wait-pr's and watch's polls set it to the
+# project's .swarm/gh-etag), a gh api REST read (cond_args) keeps its answer there, one file per call
+# (its arguments and GH_HOST): the ETag GitHub sent and the output gh printed. The next such call sends
+# that ETag in If-None-Match; GitHub answers 304 Not Modified when nothing changed, which costs no rate
+# limit, and the shim prints the kept output and exits 0. A 200 replaces the file. The caller sees what a
+# plain call would print: gh runs with -i (headers first, which the shim strips), and a file that is
+# missing, unreadable or not whole (its key or ETag wrong, or its output not the checksum it names)
+# means a call with no ETag. A file is
+# written to a temp file and renamed over the old one, and read in one open, so two calls at once never
+# pair one call's ETag with another's output. An answer of many pages (a Link to a next page) is
+# not kept: gh's -i output of it is not what the caller asked for, so the shim runs the call again
+# without -i, and marks the file (an empty ETag), so later calls of it run plainly at once.
+# A 304 carries no Link, so a kept list of one full page whose first page stays the same while a second
+# page appears reads as one page: a caller whose list could gain an item past its first page orders it so
+# a new item comes first (watch's open-PR list, newest update first). A list with a total_count, as
+# check-runs, statuses and workflow runs have, changes its first page whenever it grows.
+# About one call in SWARM_GH_TRIM_EVERY (1000) that writes a file deletes those older than
+# ETAG_KEEP_MINUTES, temp files a killed shim left among them, so the folder stays small and a marked
+# list is tried again.
+#
+# The REST budget: with SWARM_GH_RATE naming a file (watch and wait-pr set it to the project's
+# .swarm/gh-rate), a conditional read whose reply's headers give X-RateLimit-Remaining, -Limit and -Reset
+# as whole numbers, for the core budget (REST's; a reply that names no X-RateLimit-Resource counts as
+# core), writes them there as one line, `<remaining> <limit> <reset epoch>` (keep_rate). A 304 carries them
+# too, and so does an error reply such as a spent budget's 403. watch, wait-pr and wait --lead read the
+# file before each pause (rate_backoff, bin/lib/merge.sh). Only a conditional read has its headers, as
+# the shim adds -i to no other call.
 set -u
+
+ETAG_KEEP_MINUTES=1440                         # a kept answer's age past which the prune deletes it
+ETAG_RE='^(W/)?"[^"[:space:][:cntrl:]]*"$'     # an ETag as GitHub sends one, weak or strong
+HTTP_RE='^HTTP/[0-9.]+ ([0-9][0-9][0-9])'      # gh -i's status line, its code captured
+CLOCK_RE='(^|[^A-Za-z0-9_])(now|env|[$]ENV)([^A-Za-z0-9_]|$)'   # jq's clock and environment reads, as words
+RATE_RE='^[0-9]{1,12}$'                        # an X-RateLimit- count or epoch as the shim keeps one
+RATE_CORE=core                                 # X-RateLimit-Resource's name for REST's budget
 
 real=""
 IFS=: read -r -a dirs <<< "${PATH}"
@@ -18,7 +55,12 @@ for d in ${dirs[@]+"${dirs[@]}"}; do
   real="${d}/gh"; break
 done
 [[ -n "${real}" ]] || { echo "gh: command not found (no gh on PATH besides swarm-dev's gh-shim)" >&2; exit 127; }
+every="${SWARM_GH_TRIM_EVERY:-1000}" keep="${SWARM_GH_LOG_KEEP:-50000}"
+[[ "${every}" =~ ^[1-9][0-9]*$ ]] || every=1000
+[[ "${keep}" =~ ^[1-9][0-9]*$ ]] || keep=50000
 
+# run_gh <out> <err> <args...> — run the real gh with <args>, setting rc to its exit code; its stdout and
+# stderr go to the files <out> and <err>, or with both empty stay the shim's.
 # In the background with stdin kept, so a TERM, INT or HUP that lands here reaches gh too, not an
 # orphan left holding the caller's pipe. A KILL cannot be trapped (a Python caller's timeout sends
 # one): a watcher blocks on a pipe only this shim holds (gh starts before it opens), and when the pipe
@@ -31,20 +73,159 @@ done
 sig="" cut=0 watch="" pid=""
 # shellcheck disable=SC2329 # the traps below call it
 on_sig() { sig="$1"; cut=1; [[ -z "${pid}" ]] || kill "-$2" "${pid}" 2>/dev/null; }
-trap 'on_sig INT TERM' INT; trap 'on_sig TERM TERM' TERM; trap 'on_sig HUP HUP' HUP
-"${real}" "$@" <&0 &
-pid=$!
-[[ -z "${sig}" ]] || kill -TERM "${pid}" 2>/dev/null   # a signal before $! was known
-{ exec 3> >(exec > /dev/null 2>&1; read -r _ || exit 0; read -r ok || ok=""; [[ -n "${ok}" ]] || kill -TERM "${pid}"); } 2>/dev/null \
-  && watch=1 && echo go 2>/dev/null >&3
-# A trapped signal cuts the wait short (over 128): wait again, for gh's own code. Never kill -0, which
-# a recycled PID could answer once gh is reaped.
-wait "${pid}"; rc=$?
-while [[ ${cut} == 1 && ${rc} -gt 128 ]]; do cut=0; wait "${pid}"; rc=$?; done
-trap - TERM INT HUP   # gh is done: a signal now ends the shim
-[[ "${sig}" != INT || ${rc} != 143 ]] || rc=130
-# Only to a watcher's pipe: where it could not open, fd 3 is still the caller's.
-[[ -z "${watch}" ]] || { echo ok 2>/dev/null >&3; exec 3>&-; }
+run_gh() {
+  local o="$1" e="$2"
+  shift 2
+  watch=""
+  trap 'on_sig INT TERM' INT; trap 'on_sig TERM TERM' TERM; trap 'on_sig HUP HUP' HUP
+  if [[ -n "${o}" ]]; then "${real}" "$@" <&0 > "${o}" 2> "${e}" & else "${real}" "$@" <&0 & fi
+  pid=$!
+  [[ -z "${sig}" ]] || kill -TERM "${pid}" 2>/dev/null   # a signal before $! was known
+  { exec 3> >(exec > /dev/null 2>&1; read -r _ || exit 0; read -r ok || ok=""; [[ -n "${ok}" ]] || kill -TERM "${pid}"); } 2>/dev/null \
+    && watch=1 && echo go 2>/dev/null >&3
+  # A trapped signal cuts the wait short (over 128): wait again, for gh's own code. Never kill -0, which
+  # a recycled PID could answer once gh is reaped.
+  wait "${pid}"; rc=$?
+  while [[ ${cut} == 1 && ${rc} -gt 128 ]]; do cut=0; wait "${pid}"; rc=$?; done
+  trap - TERM INT HUP   # gh is done: a signal now ends the shim
+  [[ "${sig}" != INT || ${rc} != 143 ]] || rc=130
+  # Only to a watcher's pipe: where it could not open, fd 3 is still the caller's.
+  [[ -z "${watch}" ]] || { echo ok 2>/dev/null >&3; exec 3>&-; }
+}
+
+# cond_args <gh args...> — true for a call the shim may make conditional: `api`, then one path and only
+# the flags below. The path is REST (not graphql) and holds no {owner} or {repo}, which gh fills from
+# the current folder's repo, so the arguments name the answer. The flags: --paginate (setting paged),
+# -H/--header (not an If- header of the caller's own), -q/--jq (none naming now, env or $ENV as a word,
+# which read the clock or the environment, not the answer: a kept output would hold an old one), -X/--method GET,
+# --hostname and -p/--preview. Any other flag (a field, --input, -i, --slurp, a template, --cache,
+# --silent, a --flag=value form) or a second path leaves the call plain.
+cond_args() {
+  local path=""
+  paged=""
+  [[ "${1:-}" == api ]] || return 1
+  shift
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --paginate) paged=1; shift; continue ;;
+      -H|--header) [[ $# -ge 2 && "$2" != [Ii][Ff]-* ]] || return 1 ;;
+      -q|--jq) [[ $# -ge 2 && ! "$2" =~ ${CLOCK_RE} ]] || return 1 ;;   # loose-match: ok CLOCK_RE is a fixed regex
+      -X|--method) [[ $# -ge 2 && "$2" == [Gg][Ee][Tt] ]] || return 1 ;;
+      --hostname|-p|--preview) [[ $# -ge 2 ]] || return 1 ;;
+      -*) return 1 ;;
+      *) [[ -z "${path}" ]] || return 1; path="$1"; shift; continue ;;
+    esac
+    shift 2
+  done
+  path="${path%%\?*}"
+  [[ -n "${path}" && "${path}" != *"{"* && "${path}" != graphql && "${path}" != */graphql ]]
+}
+
+# checksum <string> — sets ck to cksum's CRC and length of <string>, as <crc>-<length>; empty when
+# cksum fails.
+checksum() {
+  ck="$(cksum <<< "$1" 2>/dev/null)" || ck=""
+  if [[ "${ck}" =~ ^([0-9]+)[[:space:]]+([0-9]+)$ ]]; then ck="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"; else ck=""; fi
+}
+
+# keep_answer <etag> <output> — write the call's file (key, etag, the output's checksum, output) to a temp
+# file and rename it over the old one; best effort, as a file not written costs only a later read. Then,
+# about once in every, delete the kept files and temp files older than ETAG_KEEP_MINUTES.
+keep_answer() {
+  checksum "$2"
+  [[ -n "${ck}" ]] || return 0
+  { printf '%s\n%s\n%s\n%s' "${key}" "$1" "${ck}" "$2" > "${tmp}.new.tmp" && mv -f "${tmp}.new.tmp" "${file}"; } 2>/dev/null \
+    || rm -f "${tmp}.new.tmp"
+  (( RANDOM % every )) \
+    || find "${SWARM_GH_ETAG}" -type f \( -name '*.etag' -o -name '*.tmp' \) -mmin "+${ETAG_KEEP_MINUTES}" -delete 2>/dev/null || true
+}
+
+# rate_header <header line> — keep an X-RateLimit- header's value in r_left, r_limit, r_reset or r_res
+# (Remaining, Limit, Reset or Resource), its name in any case: gh prints Go's form, X-Ratelimit-Remaining.
+rate_header() {
+  local v="${1#*:}"
+  v="${v# }"; v="${v%$'\r'}"
+  case "${1%%:*}" in
+    *-[Rr][Ee][Mm][Aa][Ii][Nn][Ii][Nn][Gg]) r_left="${v}" ;;
+    *-[Ll][Ii][Mm][Ii][Tt]) r_limit="${v}" ;;
+    *-[Rr][Ee][Ss][Ee][Tt]) r_reset="${v}" ;;
+    *-[Rr][Ee][Ss][Oo][Uu][Rr][Cc][Ee]) r_res="${v}" ;;
+  esac
+}
+
+# keep_rate — with SWARM_GH_RATE set, write the reply's REST budget (rate_header's values, each a whole
+# number, for RATE_CORE or no resource named) there as `<remaining> <limit> <reset>`, to a temp file
+# renamed over the old one, so a reader never sees half a line. A file that already holds that line is
+# left as it is, so an unchanged poll (a 304, which spends nothing) costs no process. Best effort: a line
+# not written only leaves the poll loops at their last reading.
+keep_rate() {
+  local was="" line
+  [[ -n "${SWARM_GH_RATE:-}" && -z "${sig}" ]] || return 0
+  [[ "${r_left}" =~ ${RATE_RE} && "${r_limit}" =~ ${RATE_RE} && "${r_reset}" =~ ${RATE_RE} ]] || return 0   # loose-match: ok RATE_RE is a fixed regex
+  [[ -z "${r_res}" || "${r_res}" == "${RATE_CORE}" ]] || return 0
+  line="${r_left} ${r_limit} ${r_reset}"
+  { IFS= read -r was; } 2>/dev/null < "${SWARM_GH_RATE}" || true
+  [[ "${was}" != "${line}" ]] || return 0
+  { printf '%s\n' "${line}" > "${SWARM_GH_RATE}.$$.tmp" && mv -f "${SWARM_GH_RATE}.$$.tmp" "${SWARM_GH_RATE}"; } 2>/dev/null \
+    || rm -f "${SWARM_GH_RATE}.$$.tmp"
+}
+
+paged="" cond="" kept="" etag="" body="" free="" key="" file="" tmp=""
+if [[ -n "${SWARM_GH_ETAG:-}" ]] && cond_args "$@"; then
+  printf -v key '%q ' "${GH_HOST:-}" "$@"
+  checksum "${key}"
+  if [[ -n "${ck}" ]] && { [[ -d "${SWARM_GH_ETAG}" ]] || mkdir -p "${SWARM_GH_ETAG}" 2>/dev/null; }; then
+    file="${SWARM_GH_ETAG}/${ck}.etag" tmp="${SWARM_GH_ETAG}/.$$"
+    # The key, the ETag (empty: many pages), the output's checksum and the output, in one open; at EOF
+    # read -d '' fails. The checksum is taken only for a file whose key and ETag match.
+    if { IFS= read -r k && IFS= read -r e && IFS= read -r c && ! IFS= read -r -d '' rest; } 2>/dev/null < "${file}" \
+      && [[ "${k}" == "${key}" ]] && [[ -z "${e}" || "${e}" =~ ${ETAG_RE} ]] && checksum "${rest}" && [[ -n "${c}" && "${ck}" == "${c}" ]]; then   # loose-match: ok ETAG_RE is a fixed regex
+      kept=1 etag="${e}" body="${rest}"
+    fi
+    # A marked file (many pages) leaves the call plain, as does a temp file that cannot be made: gh's
+    # redirect would fail it.
+    if [[ -z "${kept}" || -n "${etag}" ]] && { : > "${tmp}.out.tmp"; } 2>/dev/null; then cond=1; fi
+  fi
+fi
+
+if [[ -z "${cond}" ]]; then
+  run_gh "" "" "$@"
+else
+  extra=(-i)
+  [[ -z "${kept}" ]] || extra+=(-H "If-None-Match: ${etag}")
+  run_gh "${tmp}.out.tmp" "${tmp}.err.tmp" "$@" "${extra[@]}"
+  # gh's -i output: a status line, header lines ending in CR, a CR line, then what a plain call prints.
+  code="" got="" next="" rest="" nul=1 r_left="" r_limit="" r_reset="" r_res=""
+  {
+    IFS= read -r st || st=""
+    if [[ "${st}" =~ ${HTTP_RE} ]]; then   # loose-match: ok HTTP_RE is a fixed regex
+      code="${BASH_REMATCH[1]}"
+      while IFS= read -r h && [[ "${h}" != $'\r' ]]; do
+        case "${h}" in
+          [Ee][Tt][Aa][Gg]:*) got="${h#*:}"; got="${got# }"; got="${got%$'\r'}" ;;
+          [Ll][Ii][Nn][Kk]:*) [[ "${h}" != *'rel="next"'* ]] || next=1 ;;
+          [Xx]-[Rr][Aa][Tt][Ee][Ll][Ii][Mm][Ii][Tt]-*:*) rate_header "${h}" ;;
+        esac
+      done
+      IFS= read -r -d '' rest; nul=$?   # 0: a NUL byte ended the read short
+    fi
+  } 2>/dev/null < "${tmp}.out.tmp"
+  [[ -z "${code}" ]] || keep_rate
+  if [[ -z "${code}" ]]; then
+    # No header block: gh printed none (it failed before an answer, or is a stub that ignores -i).
+    cat "${tmp}.out.tmp"; [[ ! -s "${tmp}.err.tmp" ]] || cat "${tmp}.err.tmp" >&2
+  elif [[ "${code}" == 304 && -n "${kept}" && -z "${sig}" ]]; then
+    printf '%s' "${body}"; rc=0 free=1
+  elif [[ -n "${sig}" || ( ${nul} == 1 && ! ( -n "${paged}" && -n "${next}" ) ) ]]; then
+    printf '%s' "${rest}"; [[ ! -s "${tmp}.err.tmp" ]] || cat "${tmp}.err.tmp" >&2
+    [[ -n "${sig}" || "${code}" != 200 || ${rc} != 0 || ! "${got}" =~ ${ETAG_RE} ]] || keep_answer "${got}" "${rest}"   # loose-match: ok ETAG_RE is a fixed regex
+  else
+    # Many pages, or a NUL byte in the output: read it again plainly. Many pages mark the file.
+    [[ ${nul} == 0 ]] || keep_answer "" ""
+    run_gh "" "" "$@"
+  fi
+  rm -f "${tmp}.out.tmp" "${tmp}.err.tmp"
+fi
 
 [[ -n "${SWARM_GH_LOG:-}" ]] || exit "${rc}"
 
@@ -106,6 +287,7 @@ case "${sub}" in
     api=none ;;
 esac
 [[ -z "${help}" ]] || api=none
+[[ -z "${free}" ]] || { api=304; many=-; }   # a 304: one request, which spends no budget
 agent="${SWARM_GH_CALLER:-${SWARM_AGENT:--}}" via="${SWARM_GH_VIA:--}"
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${agent//[$'\t\n\r']/ }" "${via//[$'\t\n\r']/ }" \
   "${sub}" "${api}" "${many}" "${rc}" 2>/dev/null >> "${SWARM_GH_LOG}"
@@ -113,9 +295,6 @@ printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${agent/
 # ponytail: about one call in SWARM_GH_TRIM_EVERY (1000) counts the log's lines and, past
 # SWARM_GH_LOG_KEEP (50000, a few days of a busy swarm), keeps the newest that many; RANDOM costs no
 # fork, so the other calls pay nothing. A line another call appends during the copy is lost.
-every="${SWARM_GH_TRIM_EVERY:-1000}" keep="${SWARM_GH_LOG_KEEP:-50000}"
-[[ "${every}" =~ ^[1-9][0-9]*$ ]] || every=1000
-[[ "${keep}" =~ ^[1-9][0-9]*$ ]] || keep=50000
 if (( RANDOM % every == 0 )) && n="$(wc -l 2>/dev/null < "${SWARM_GH_LOG}")" && (( n > keep )); then
   { tail -n "${keep}" "${SWARM_GH_LOG}" > "${SWARM_GH_LOG}.$$" && mv -f "${SWARM_GH_LOG}.$$" "${SWARM_GH_LOG}"; } 2>/dev/null \
     || rm -f "${SWARM_GH_LOG}.$$"
