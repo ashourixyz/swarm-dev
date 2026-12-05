@@ -1375,6 +1375,11 @@ With `--head <sha>`, it merges a head that moved past `<sha>` only when all it a
 **`swarm.sh review <slug> [--head <sha>] <PR URL>...`**
 Put a story or epic whose PRs are green and reviewed in review, with its PRs on its `prs:` line; a story whose `depends_on` parents are still open is held instead.
 With `--head`, it refuses, changing nothing, while the item has a PR it does not name: one on its `prs:` line or, for a story, one open from its branch `story/<slug>` (one review agent passes one PR).
+After a repo moves owner, GitHub redirects the former owner's URLs, so one PR can be recorded under both owners.
+Two such URLs count as one PR when the repo name and PR number match and `gh repo view <former owner>/<repo>` names the current owner; gh is asked once per repo per run.
+Two repos or two PR numbers stay two PRs, and so do two URLs whose gh read fails.
+A review that names both URLs of one PR puts only the current owner's URL on the `prs:` line, and a refusal lists the current owner's URL.
+A review that names only the former owner's URL keeps that URL on the `prs:` line, because the review agent's `merge` names the same URL.
 It then reads each PR's head (each gh read 60 seconds at most) and refuses unless every head is still `<sha>`, the head the review passed, or adds to `<sha>` only git's own clean merges of the PR's base, as `merge --head` reads them.
 For that it reads the PR's base branch and changed file count too, one more gh read, and fetches the PR's head and base, 120 seconds at most; a fetch that fails or runs out refuses as a moved head does.
 It takes such a head only when its own CI is green (each read 60 seconds at most), since the review waited for green on `<sha>` alone.
@@ -1431,4 +1436,8 @@ A wait keeps each check-runs, commit-status and workflow-runs read it makes in `
 Another wait on that head takes a read that recent instead of asking GitHub, and two waits that need it at once make one read between them.
 A wait that took a read N seconds old waits N seconds less before its next poll, so the waits poll in step and each sees a change within one poll.
 A wait alone never reads its own, and `merge` and `review-agent --recheck` read GitHub every time.
+Each of those reads is a conditional request: the gh shim keeps its ETag and output in `.swarm/gh-etag/`, and the next read sends that ETag in `If-None-Match`.
+When nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and the shim prints the kept output, so the wait sees what a plain read would.
+A kept file that is missing, unreadable, or changed since it was written means a read with no ETag.
+The head read goes through GraphQL, which has no conditional form, so it always counts.
 From the story's review pane (`review-<slug>`'s, by the record `merge` and `tell` go by) with `escalate_ladder` set, a red head also counts toward the ladder's ci-red trigger, and the build's second red head steps it up, printing `stepped up: <slug>` ([§ The escalation ladder](reference-models.md#the-escalation-ladder)).
