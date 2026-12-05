@@ -256,6 +256,33 @@ check "an agent's if cd /nope; then :; fi; git reset --hard in the main checkout
 check "  ... but a cd before ; in its body still blocks" as lead "${W}" 2 "while true; do cd /nope; cp a b; done"
 check "read x; cd /nope; cp a b blocks" as lead "${W}" 2 "read x; cd /nope; cp a b"
 check "  ... and logs guard-blocked to the main checkout" test "$(last "${LOG}" outcome)" == "guard-blocked: cd before ;"
+# said <agent|lead> <cwd> <command> — what the hook prints on stderr for <command>, then its exit code
+# on a line of its own.
+said() {
+  local err rc=0 who=""
+  [[ "$1" == lead ]] || who=b1
+  err="$(cd "$2" && payload "$2" "$3" | SWARM_AGENT="${who}" bash "${HOOK}" 2>&1 >/dev/null)" || rc=$?
+  printf '%s\nexit %s\n' "${err}" "${rc}"
+}
+# last_line <said output> — the stderr's last line, before the exit line.
+last_line() { sed -n 'x;$p' <<< "$1"; }
+# shellcheck disable=SC2016 # the backticks are the message's
+CD_PLAIN='merge-guard: blocked (cd before ;). If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`.'
+# A refused lone `cd <dir>; <rest>` ends with the command rewritten for the agent to run; anything
+# more complex keeps the plain refusal, with no rewrite line.
+out="$(said lead "${W}" "cd /tmp/x; make test TESTS=a")"
+check "cd /tmp/x; make test TESTS=a is refused, ending on the rewritten command" \
+  test "$(tail -1 <<< "${out}")|$(last_line "${out}")" == "exit 2|cd /tmp/x || exit 1 && make test TESTS=a"
+# shellcheck disable=SC2016 # the quoted cd is the hook's to see
+out="$(said lead "${W}" 'cd "$WT" ; ls -l 2>&1')"
+# shellcheck disable=SC2016 # the rewrite keeps the quotes
+check "cd \"\$WT\" ; ls -l 2>&1 keeps its quotes and its 2>&1 in the rewrite" test "$(last_line "${out}")" == 'cd "$WT" || exit 1 && ls -l 2>&1'
+for c in "cd a; b; c" "cd a b; c" "cd a; printf x\\ " "cd a; sleep 9 &" "cd a; # x" "X=1 cd a; b" "cd a; b
+c" "while true; do cd /nope; cp a b; done"; do
+  out="$(said lead "${W}" "${c}")"
+  check "${c//$'\n'/\\n} is refused with today's message and no rewrite line" test "${out}" == "${CD_PLAIN}
+exit 2"
+done
 check "an agent's git checkout main in a story worktree passes" as agent "${W}" 0 "git checkout main"
 check "an agent's git -C <story worktree> restore x passes" as agent "${P}" 0 "git -C ${W} restore x"
 for c in "stash list" "stash show" "clean -n" "clean --dry-run" "clean -nd"; do
@@ -357,6 +384,9 @@ for c in "pkill -f sleep" "killall sleep" 'kill $(pgrep sleep)' "kill -9 -1" "ki
   check "  ... and logs guard-blocked: pattern-kill" test "$(lines)/$(last "${LOG}" outcome)" == "$((was + 1))/guard-blocked: pattern-kill"
   check "the lead's ${c} passes" as lead "${W}" 0 "${c}"
 done
+out="$(said agent "${W}" "pkill -f foo")"
+check "an agent's pkill -f foo is refused, saying to kill by PID or with stop_test_group" \
+  test "$(tail -1 <<< "${out}")|$(grep -c "kill by PID, the one you started (\$!), or with stop_test_group" <<< "${out}")" == "exit 2|1"
 # shellcheck disable=SC2016 # $! is the hook's to see
 for c in 'kill $!' "kill 1234" "kill -9 1234" "kill -s TERM 1234" "echo pkill"; do
   check "an agent's ${c} passes" as agent "${W}" 0 "${c}"
@@ -412,6 +442,17 @@ ran() { rm -f "${ROOT}/py-ran"; call "${W}" "$1" "PATH='${ROOT}/markpy':\${PATH}
 check "make checks takes the fast path" test "$(ran "make checks")" == fast
 check "gh pr checks 271 reaches the parser" test "$(ran "gh pr checks 271")" == parser
 check "make test reaches the parser" test "$(ran "make test")" == parser
+
+# A builder's brief tells it to kill by PID, since the guard refuses its pkill and killall. BR is a
+# project with one story, s1, whose brief swarm.sh writes.
+BR="${ROOT}/brief"
+mkdir -p "${BR}/.claude/swarm" "${BR}/docs/stories"
+echo "merge = agent" > "${BR}/.claude/swarm/config"
+printf -- '---\nstatus: ready\nkind: code\ntouches: [x.sh]\n---\n\n# s1\n\n**Done when:**\n- it holds\n' > "${BR}/docs/stories/s1.md"
+git -C "${BR}" init -q && git -C "${BR}" add . && git -C "${BR}" -c user.name=t -c user.email=t@t commit -qm init
+brief="$(cd "${BR}" && env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _brief s1 2>&1 | tr -s '[:space:]' ' ')"
+# shellcheck disable=SC2016 # $! is the brief's text
+check "a builder's brief says never pkill or killall, and to kill by PID" test "$(grep -cF 'Never run pkill or killall, which can hit another session'"'"'s process; kill by PID, the one you started ($!).' <<< "${brief}")" == 1
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -51,6 +51,8 @@ When the user has updated the plugin while a conductor runs, run `swarm.sh upgra
 epic, it moves every agent the project started). It moves them to the new version with `--resume`,
 so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
+It ends a few minutes after those 2 hours at most, however long a herdr call takes.
+To stop it sooner, send its pid a TERM: it ends within seconds and its log's last line names the agents it had not moved.
 Only one runs per project: a second prints the running one and starts nothing. While it runs,
 `swarm.sh status` names it and the agents still on an old version. Once status no longer names it,
 read the end of its log, one line per agent, and show the user each agent left on its old version
@@ -398,6 +400,11 @@ Repeat until a step below says stop:
      line means that agent of the plan's attempt has ended, or never started, and left no output
      that counts. Run the exit (`/swarm-dev:plan-hld <hld>` for an HLD's plan): its resume rule
      starts the agent again and reuses the outputs that count. A
+     `plan-stalled: <epic> <name> (output unchanged 60 min, working), exit: herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)`
+     line means that agent is still in one turn and has written nothing for 60 minutes, so a tell to it
+     would queue and never arrive. Close the pane it names with `herdr pane close <pane>`, then run
+     the exit (`/swarm-dev:plan-hld <hld>` for an HLD's plan): its resume rule starts the agent again
+     from its `.partial`. A
      `main-red: <short sha> <owner/repo> <base> (<red checks>), exit: <exit>` line means CI on that
      base is red at that commit, whoever merged it. With the exit `build fix-main-<short sha>, which
      next names first`, do the `fix-main` step for that story at once. With `build fix-main-<short sha>,
@@ -785,6 +792,10 @@ Where a step starts a review agent, read the new head's diff yourself, then run 
 - `base merged: <PR URL> is now <new> ...`: GitHub merged the base in.
   The new head needs no review, since its only new content is the base's.
   Leave merge running until it exits.
+- `resolved: <PR URL>'s conflict with <base> was only in <files> ...`: GitHub would not merge the base in, so merge did, keeping both sides of rows added to list files, in a signed commit it pushed.
+  Its `base merged:` line follows: act on that line as above.
+- `not resolved: <PR URL>'s conflict with <base>: <why>`: merge could not resolve the conflict itself.
+  The conflict refusal after it goes to the builder, as the next step says.
 - `already merged: <PR URL> merged while this run waited ...`: the PR merged elsewhere, by another `swarm.sh merge` or by hand, and merge reconciles the board.
   When merge then fails with `merge: reconcile failed after the merge; run swarm.sh reconcile`, run `swarm.sh reconcile` yourself.
   This run did not wait for CI on the base, so start no story that waits on this one until CI on the base is green.
