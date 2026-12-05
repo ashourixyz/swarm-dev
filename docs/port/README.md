@@ -97,6 +97,13 @@ tests/binary_build_test.sh drives the build in a git checkout of a copy of the t
 `is_command` counts a marked name as a command, so `main` logs it as it logs a bash arm.
 A name with no marker runs its bash arm, and the check for its marker starts no process.
 tests/swarm_commands.sh reads each marker as a command name for doc_check, skill_test, port_names and events_test.
+A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
+Its runner, `bin/lib/flow_report.py` for flow, reads that folder to know which sections are Go, and starts nothing to find out.
+It runs each one as `<binary> _section <runner> <name> <context arguments>`, and the `_section` entry has its marker `bin/ported/_section`.
+`section_bin` in `bin/lib/reports.sh` gives the runner the binary, and calls `binary_path` only when the folder holds a marker.
+`internal/sections` holds the Go sections by runner, each registering from its own file.
+`TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
+No marker ships yet: the one Go section is a fixture for the tests.
 `cmd/swarm`'s `TestTableMatchesMarkers` fails when the Go table and the markers name different commands.
 A fixture entry, such as `wrapper-fixture`, has no marker in the tree.
 tests/binary_dispatch_test.sh adds that marker in a copy of the tree to drive the wrapper.
@@ -111,7 +118,10 @@ It passes `SWARM_GH_VIA` on as the binary got it, so the nested call logs its gh
 stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
 The reverse needs no bridge.
-Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`, so it starts no second `swarm.sh`.
+Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
+`binary_run` is a subshell that execs the binary with the frame handed over, and it starts no nested `swarm.sh`.
+In an installed copy, or with `SWARMDEV_BIN` set, that is one process start, as python3's was.
+A git checkout also runs one `find` first, to see whether the binary is older than its Go source.
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
 A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through the dispatch too.
 `wrapper-fixture`'s first argument `name` or `board-rel` is its bash form, which runs `_name` or `_board-rel`.
@@ -127,12 +137,13 @@ Bash calls `binary_run _<name>` with the helper's arguments, and keeps the helpe
 The rule goes in a rules package under `internal/`, named for what it decides.
 When the Go would take the port past the 300-line cap, that package lands first, in a PR of its own with no caller.
 The entry goes in `cmd/swarm/<name>.go`, and it reads files through `iface.Store`.
+An `init` in that file adds the entry to the table with `register`, so a port edits no shared line.
+`register` panics on a name the table already holds.
 The Go must pass `internal/layers`' checks, and `go test -v ./internal/layers/` prints their rules.
 The story lists every `tests/` file the PR changes in its touches before the build, since the patch gate reads them at the PR's base.
 tests/nopy_list.txt gains a line for each of the helper's fixtures.
 The story's allow entry names any output the Go drops, such as a Python traceback.
 The PR body carries the Python-to-Go map, the mutation table repeated on the Go, the diff-run result and the speed row.
-It also names go-entries-per-file (epic helpers-shared), the story that moves each entry out of the shared table into a file of its own.
 
 ## The closed plumbing list
 

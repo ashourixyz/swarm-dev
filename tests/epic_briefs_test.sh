@@ -161,16 +161,17 @@ check "a builder re-reads, before it pushes, the comments and docs naming what i
 # each merge-in reruns CI: this goes red.
 check "a builder merges the base in only on a conflict or a swarm.sh line, never because the base moved" "yes" \
   "$(has "Merge origin/dev into your branch only when the PR is CONFLICTING or a swarm.sh line tells you to (a Stacked line, a merge refusal, a nudge); never because the base moved: \`swarm.sh merge\` brings the base in at merge time, and each merge-in reruns CI." "$(tr -s '[:space:]' ' ' <<< "${brief}")")"
-# f1's review brief: its checklist names the docs-move-with-behaviour line, with swarm-dev's env:
-# line as the example. The gh stub answers the PR's head with the worktree's while ${ROOT}/head
-# exists; it is removed after the check. The review-f1 agent in the herdr stub, its events and f1's
+# f1's review brief carries no checklist: its agent reads no diff, so the docs-move-with-behaviour line
+# and its env: example are the fallback reviewer's alone. If review_brief carries the checklist again,
+# this goes red. The gh stub answers the PR's head with the worktree's while ${ROOT}/head exists; it
+# is removed after the check. The review-f1 agent in the herdr stub, its events and f1's
 # Done when stay for the checks below.
 printf '%s\n' "" "**Done when:**" "- f1 works" >> "${b}/stories/f1.md"
 git -C "${ROOT}/svc-wt/f1" rev-parse HEAD > "${ROOT}/head"
 run review-agent f1 https://github.com/o/svc/pull/8 >/dev/null
 rbrief="$(cat "${p}/.swarm/briefs/review-f1.md" 2>/dev/null)"
-check "a review brief holds, as an exception to the scope rule, a PR that changes what a user runs, sees or must do and does not update its docs, where to report it, and the env: line as its example" "yes|yes" \
-  "$(has "- Another exception to the scope rule: a PR that changes what a user runs, sees or must do and does not update README.md, AGENTS.md, docs/ or command text to match is a finding." "${rbrief}")|$(has "- Report it at the stale doc's file:line, or at the change when no doc covers it. Example: swarm-dev's env: line, which kept the old env allowlist in AGENTS.md and README.md after the code changed." "${rbrief}")"
+check "a review brief carries neither the docs-move checklist line nor its env: example: the review agent reads no diff (review_test.sh pins both in the fallback's brief)" "0|0" \
+  "$(grep -cF -- "- Another exception to the scope rule: a PR that changes what a user runs, sees or must do and does not update README.md, AGENTS.md, docs/ or command text to match is a finding." <<< "${rbrief}" || true)|$(grep -cF -- "- Report it at the stale doc's file:line, or at the change when no doc covers it. Example: swarm-dev's env: line, which kept the old env allowlist in AGENTS.md and README.md after the code changed." <<< "${rbrief}" || true)"
 rm -f "${ROOT}/head"
 # The builder brief (_brief) of f1, whose worktree lacks scripts/select-tests.sh (only svc's own
 # checkout has it), then has it: before the first push and after review fixes only the change's tests,
