@@ -95,6 +95,7 @@ var sites = []site{
 	{"merge_admin", "merge_admin must be off or on"},
 	{"merge_protected", "merge_protected must be off, on or code"},
 	{"codex", "codex must be off or on"},
+	{"merge_costs", "merge_costs must be off or on"},
 	{"review_verify", "review_verify must be ci or full"},
 	{"demote_kinds", "is not a finding kind"},
 	{"lead_epics", "lead_epics must be off or on"},

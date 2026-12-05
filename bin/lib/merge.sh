@@ -469,10 +469,32 @@ origin_repo() {
 # merge_hold <pr-url> — stop merge when pr_held holds the PR for the user (a story's costs:). The
 # protected-path hold is protected_hold's, later in merge_pr. Every hold here is the costs: hold, a story
 # that cannot be read included (it fails closed on money), so its line carries hold=money whatever the why.
+# Under costs_lifted (merge = agent, merge_costs = on) a story's costs: is not held: it sets COSTS_LIFTED
+# to a line naming the story and its costs: value with the setting, which costs_note says and logs once
+# merge_pr knows the item it merges, and merge_pr goes on to its other holds. A story it cannot read
+# still holds the PR: that why starts with the URL, never a slug.
+COSTS_LIFTED=""
 merge_hold() {
-  local why
-  why="$(pr_held "$1")"
-  [[ -z "${why}" ]] || { MERGE_TARGET="${why%% *}"; merge_fail "held: ${why}; the user merges it" hold=money; }
+  local why slug
+  why="$(pr_held "$1" raw)"
+  [[ -n "${why}" ]] || return 0
+  slug="${why%% *}"
+  if [[ "${slug}" != "$1" ]] && costs_lifted; then
+    COSTS_LIFTED="costs: ${slug} has costs: $(costs_value "${BOARD}/stories/${slug}.md"), merged under merge_costs = on"
+    return 0
+  fi
+  MERGE_TARGET="${slug}"; merge_fail "held: ${why}; the user merges it" hold=money
+}
+
+# costs_note — merge_hold's COSTS_LIFTED line, when it set one: printed, and logged as a merge line with
+# no hold= field under MERGE_TARGET, the item merge_pr merges (the URL with --board or --release). Never
+# under the story the line names, which may be a stacked parent: a merge line there would be that
+# story's last, and hide a hold swarm.sh merge gave it for the user (merge_refused).
+costs_note() {
+  [[ -n "${COSTS_LIFTED}" ]] || return 0
+  echo "${COSTS_LIFTED}"
+  record_event merge "${MERGE_TARGET}" "${COSTS_LIFTED}"
+  COSTS_LIFTED=""
 }
 
 # protected_hold <rc> <out> — on the story route under merge = agent, once the story lookup has set MERGE_TARGET to
@@ -1510,6 +1532,8 @@ short_shas() {
 # then fix_main's main-red, an ok one main-green when it clears a red main), then reconcile's own.
 # A story's merge leaves its wait for CI on the base to a newer story merge's that covers it (covered by:
 # ci_gate main's <waits dir>). Fails on anything but a green main or one left to that newer merge.
+# With merge = agent and merge_costs = on, a story's costs: and a --board PR's costs: line hold nothing:
+# merge_hold and the --board check say so (costs_note), and merge goes on to its other checks.
 merge_pr() {
   local only="" clash="" whose want="" upgrade="" url repo n info state head base changed headref f="" any="" p rel own method oid why note="" rc=0 rrc ran=1 admin queue ready="" files="" moid="" prev k grp="" branch="" from="" rwhy="" caveat="" flist="" lock="" before="" waits=""
   while [[ $# -gt 1 ]]; do
@@ -1547,7 +1571,8 @@ merge_pr() {
     }
     echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} ($(short_shas "${why##*$'\n'}")) to ${want:0:7}, the reviewed head; merging ${head:0:7}"
   fi
-  # With merge = agent a PR whose story costs money is the user's, by any route (--board and --release too).
+  # With merge = agent a PR whose story costs money is the user's, by any route (--board and --release
+  # too), unless merge_costs = on (merge_hold).
   [[ "${CFG_merge}" != agent ]] || merge_hold "${url}"
   # A board at the project root has no folder to be under: its own paths (board_paths) stand in.
   rel="$(board_rel)"
@@ -1585,6 +1610,8 @@ merge_pr() {
     done <<< "${info}"
     [[ "${only}" == --board ]] || release_check "${repo}" "${base}" "${head}" "${n}"
   fi
+  # merge_hold's lifted costs: line, under the item now that it is known.
+  costs_note
   # A head an earlier merge run made by merging the base in (base_merged): the story's worktree is brought
   # to it before any refusal below, a red or pending head's included.
   if [[ -z "${only}" ]]; then
@@ -1630,7 +1657,13 @@ merge_pr() {
     # A board PR could lift a hold (costs: money to none, or a story deleted) before it merges.
     info="$(gh pr diff "${n}" --repo "${repo}" --color never)" || merge_fail "--board: gh cannot read the diff of ${url}, so whether it changes a costs: line is unknown"
     p="$(costs_diff <<< "${info}")"
-    [[ -z "${p}" ]] || merge_fail "held: ${url} changes a costs: line in ${p}; the user merges it" hold=money
+    # Under costs_lifted it is no hold: said and logged as merge_hold's lifted line is, with no hold= field.
+    if [[ -n "${p}" ]] && costs_lifted; then
+      why="costs: ${url} changes a costs: line in ${p}, merged under merge_costs = on"
+      echo "${why}"; record_event merge "${MERGE_TARGET}" "${why}"
+    else
+      [[ -z "${p}" ]] || merge_fail "held: ${url} changes a costs: line in ${p}; the user merges it" hold=money
+    fi
   fi
   method="$(gh repo view "${repo}" --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed \
     | json "'squash' if d['squashMergeAllowed'] else 'merge' if d['mergeCommitAllowed'] else 'rebase' if d['rebaseMergeAllowed'] else ''")" \

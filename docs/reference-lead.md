@@ -450,7 +450,7 @@ pane the resend sent Enter to in a poll is left for the next poll to read.
 counts a story only when all of these hold:
 
 - It is ready, or in review under `merge = agent`. A story waiting on the user is left out:
-  awaiting their merge under `merge = human`, `costs: money` or `kept:`, green or not. A story in
+  awaiting their merge under `merge = human`, `costs: money` (with `merge_costs` off) or `kept:`, green or not. A story in
   review under a `merge` grant counts until an ok close ends its builder's newest start, as the
   handover's close does; after that it gets only the `no-review:` line (below).
 - It is of a kind an agent builds. That rules out `kind: lead`, and so every held or escalated
@@ -625,7 +625,7 @@ the poll's herdr list with no report written, and must not have been started aga
 new start clears its inbox. So a note whose tell failed comes to the lead even after a conductor
 starts for the story, and so does one that reached a conductor that has since stopped. A story in
 review whose PR waits on the user's merge gets no line: under `merge = human` with no `merge` grant,
-one that costs money, or one whose merge `held:` it for the user. An `unconfirmed` merge, or one to
+one that costs money (with `merge_costs` off), or one whose merge `held:` it for the user. An `unconfirmed` merge, or one to
 check by hand, goes to the lead, so its note does get a line. `review-agent` removes the note when it starts a new agent, so the line goes
 then; a start that fails with no agent running puts the note back. It reads the same herdr list as
 `no-agent:`; a poll whose list failed keeps the `stopped:` lines it saw last.

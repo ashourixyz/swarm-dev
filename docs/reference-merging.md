@@ -97,6 +97,12 @@ With `merge = agent` each story's review agent merges that story's PR instead, o
 A `costs:` of `none` or empty merges, and an unreadable board story holds every PR (it fails closed).
 When another merge deletes a story file after `swarm.sh merge` listed the board, `merge` lists the board again, once, and reads it again.
 If a story file on that second list is gone by its read too, or a file is there but unreadable, the PR is still held, and a review agent merging its own story's PR is refused in the same cases.
+With `merge_costs = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a PR for a story's `costs:`.
+It prints `costs: <slug> has costs: <value>, merged under merge_costs = on`, naming the story whose `costs:` held it, which may be a parent the PR stacks on. It logs that line as a `merge` line under the item it merges (the PR URL with `--board` or `--release`), never under a parent, and merges the PR as it does any other.
+A `--board` PR that changes a `costs:` line gets `costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on` in place of its hold, logged under the URL.
+The setting lifts only that hold. A board story it cannot read still holds the PR, and the protected-path hold (unless `merge_protected` is on too), the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
+With it on, the rest of the swarm stops counting such a PR as yours: `status` gives it no `(costs money)` tag, `wait --lead` does not list it as a merge that waits on you, and the epic's conductor does not finish while its review agent still has the merge to make.
+It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still leaves a `costs: money` PR, and a board PR that changes a `costs:` line, for you.
 `swarm.sh merge` also holds a story PR that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile`, in any case of letters, a renamed or removed file's old path included (`held: <slug> changes <path>, which only the user merges; the user merges it`).
 In swarm-dev's own repo (the repository its `plugin.json` names, in any case of letters), it also holds a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/`, again in any case of letters; when it cannot read a repository from `plugin.json`, it holds those paths in every repo and the hold line says `plugin_repo` could not answer.
 It treats `internal/layers/` the same way: its Go checks keep the guard, merge, release and agent-start rules inside those four packages, so one PR cannot move a rule out and widen the imports a check allows in the same diff.
@@ -111,6 +117,7 @@ With `merge_protected = code`, it does so only for a story PR whose protected pa
 The line it prints and logs then ends `merge_protected = code`.
 A PR that also changes `.claude/`, `.github/`, `hooks/`, a root makefile or `.claude-plugin/` (which the release reads) is held as with `off`, and the `held:` line names the first such path.
 The setting lifts only that hold. A file list it cannot read still holds the PR, and the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
+`merge_costs = on` lifts the `costs: money` hold as well (above).
 It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still does not cover a protected path.
 `swarm.sh merge` records either hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
@@ -148,7 +155,7 @@ reporting. It never writes its report while agent work is left: a story of the e
 agent builds, that is ready (to start, building, or with its PR open and not yet in review), blocked
 on an agent's work, or in review with one PR and its review agent still to act on it (a story a close
 kept, or one its review agent merges next, under `merge = agent` or a `merge` grant, unless it costs
-money or `swarm.sh merge` has handed it to you or the lead since its last review, as `events.tsv`
+money (with `merge_costs` off) or `swarm.sh merge` has handed it to you or the lead since its last review, as `events.tsv`
 records: a hold, an unconfirmed merge, the epic guard), or a
 fix-main story it started (the `story` line in `events.tsv` names its pane), which no other conductor
 counts. A story reconcile reopened after its PR closed unmerged is the lead's, and a story blocked only on a
@@ -174,7 +181,7 @@ its conductor, which nudges the builder on a dequeue and reports the rest for th
 with `swarm.sh merge`: a one-off story with `merge = agent`. Under `merge = human` it merges a story
 PR or board PR only when the agreed HLD over it lists `merge` in its `grants:` (the HLD
 `swarm.sh grants <PR URL>` prints). It reads that grant once the PR's head is green. With the grant,
-the `costs:` hold of `merge = agent` applies too, so a `costs: money` story's PR, and a board PR that changes a
+the `costs:` hold of `merge = agent` applies too, whatever `merge_costs` says, so a `costs: money` story's PR, and a board PR that changes a
 `costs:` line, still wait for you; the protected-path hold is `merge = agent`'s alone, since under
 `merge = human` the grant lookup already refuses a PR that touches one of those paths, the names as written. Without it, `merge` refuses with
 `<PR URL> waits on the user's merge (merge = human, and no HLD grants merge for it)`. When a board

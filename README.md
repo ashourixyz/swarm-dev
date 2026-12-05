@@ -85,6 +85,7 @@ You can ask your agent "how do I use swarm-dev?" or "why did /swarm-dev:swarm st
 5. **It merges.** By default you merge each green, reviewed PR.
    You can let the agents merge instead.
    Even then, a PR that touches CI, hooks or the build waits for you, unless `merge_protected` is `on`.
+   So does a PR whose story is marked `costs: money`, unless `merge_costs` is `on`.
 
 Your own Claude session is the **lead**.
 It runs `/swarm-dev:swarm`, watches the agents, and does the steps no agent may: anything with real cloud access, credentials, or that is hard to undo.
@@ -125,6 +126,7 @@ Agents run on the same provider as your session: a Claude subscription, Azure Fo
 - A hook guards every session: it refuses raw PR merges and git commands that would throw away work.
 - Nothing merges until you say so, unless you choose to let the agents merge.
   Even then, PRs that change CI, hooks or the build wait for you, unless `merge_protected` is `on`.
+  So do PRs whose story is marked `costs: money`, unless `merge_costs` is `on`.
 - `swarm.sh merge` reads a PR's CI again, up to 3 tries, when GitHub cannot be reached, and refuses without calling the PR red if every try fails.
 - `swarm.sh merge --release` refuses a minor release until its retro is done, and a patch that ships anything but fixes.
 

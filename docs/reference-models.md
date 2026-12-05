@@ -197,6 +197,10 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   It holds a PR that also changes any other protected path, `.claude-plugin/` included, as `off` does, and the `held:` line names that path.
   It lifts only that hold: the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a file list it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
   Under `merge = human` it changes nothing. A value other than `off`, `on` or `code` is refused, naming the key and its line
+- `merge_costs` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a PR whose story, or a story it stacks on, has `costs: money` or any other value but `none`, nor a `--board` PR that changes a `costs:` line.
+  It prints `costs: <slug> has costs: <value>, merged under merge_costs = on` (for the board PR, `costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on`), logs that line, and merges the PR as it does any other.
+  It lifts only that hold: the protected-path hold (unless `merge_protected` is on too), the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a board story it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
+  Under `merge = human` it changes nothing, an HLD's `merge` grant included. A value other than `off` or `on` is refused, naming the key and its line
 - `review_verify` (default `ci`): what a story's review agent may run besides its gates (green CI, the dropped-lines check and the PR body's codex loop).
   `ci`: every round trusts CI for the tests, with no local test run and no mutation run.
   `full`: round 1 may also run the project's tests for the files the PR changes (as its `AGENTS.md` or Makefile selects them, never the whole suite) and check the builder's mutation proofs: each FAIL line in the PR body names a test the diff adds or changes, and a proof it runs again breaks the fix only in a copy of the worktree.

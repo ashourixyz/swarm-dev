@@ -274,7 +274,7 @@ EOF
 # its inbox made startable, lists the PRs that wait on the user and, for an epic, puts the epic in review
 # or finishes it; with backlog the backlog conductor's, whose stories have no epic to review or finish.
 conduct_merge_rule() {
-  local epic_end="" backlog="" kept
+  local epic_end="" backlog="" kept waits=" (a \`costs: money\` one waits for the user's merge)" money
   [[ "$1" != backlog ]] || backlog=1
   kept="A story \`swarm.sh status\` lists as \`kept:\` is not in review for this: a close kept its PR
 unreviewed, so it waits for the review agent you start for it (above)."
@@ -298,21 +298,31 @@ $(stacked_start_rule)
 $(held_ready_rule)${epic_end}
 EOF
   else
+    # merge_costs = on: swarm.sh merge merges a costs: money story's PR too (costs_lifted).
+    money="A story whose front matter says \`costs: money\` (merging it can spend money) is the user's
+to merge, as with merge = human: \`swarm.sh merge\` holds it for the user (\`held: <slug> costs
+money\`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
+PR (\`swarm.sh status\` shows it as \`awaiting your merge (costs money)\`, \`(protected path)\` or
+\`(dropped base lines)\`) in your report under Waits on the user."
+    if costs_lifted; then
+      waits=""
+      money="A story whose front matter says \`costs: money\` (merging it can spend money) merges like any
+other: with merge_costs = on, \`swarm.sh merge\` merges it and says so. When \`swarm.sh merge\` holds a
+PR for the user, its review agent leaves the PR there: list each such PR (\`swarm.sh status\` shows it
+as \`awaiting your merge (protected path)\` or \`(dropped base lines)\`) in your report under Waits on
+the user."
+    fi
     [[ -n "${backlog}" ]] || epic_end=" On a board in the project's repo,
 the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run
 \`swarm.sh finish <epic>\` only on a board outside the repo, or when the epic file is still there after
 the last story merged and the epic's **Done when** holds; on a board in the repo it opens a board PR,
 which you land with the \`swarm.sh merge --board\` line it prints. Never finish the epic while a story
-of it is still in review (a \`costs: money\` one waits for the user's merge): once the Done when will
+of it is still in review${waits}: once the Done when will
 hold when they merge, run \`swarm.sh review <epic> <every PR URL still waiting>\` instead, and the
 epic leaves the board once they all merge. ${kept}"
     cat <<EOF
 A story's review agent merges its PR itself, with \`swarm.sh merge\`: never merge a story's PR
-yourself. A story whose front matter says \`costs: money\` (merging it can spend money) is the user's
-to merge, as with merge = human: \`swarm.sh merge\` holds it for the user (\`held: <slug> costs
-money\`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
-PR (\`swarm.sh status\` shows it as \`awaiting your merge (costs money)\`, \`(protected path)\` or
-\`(dropped base lines)\`) in your report under Waits on the user.
+yourself. ${money}
 
 $(fix_main_rule)
 
@@ -350,9 +360,11 @@ startable_rule() {
 }
 
 # costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (touches_overlap):
-# only the user merges the named story, so the conductor reports instead of waiting.
+# only the user merges the named story, so the conductor reports instead of waiting. Nothing under
+# costs_lifted, where no refusal ends so (money_walk).
 costs_wait_rule() {
   [[ "${CFG_merge}" == agent ]] || return 0
+  ! costs_lifted || return 0
   printf '%s' " If the refusal ends \`(costs money)\`, only the user merges the named story, maybe days later: do not wait for it, and report yours as \`not started: <slug> (waits on <other>'s merge)\`."
 }
 

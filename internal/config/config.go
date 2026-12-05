@@ -223,6 +223,10 @@ func check(name, value, home string) (string, string) {
 		if value != "off" && value != "on" {
 			return value, bad("off or on")
 		}
+	case "merge_costs":
+		if value != "off" && value != "on" {
+			return value, bad("off or on")
+		}
 	case "merge_protected":
 		if value != "off" && value != "on" && value != "code" {
 			return value, bad("off, on or code")
