@@ -292,6 +292,12 @@ for bad in o/r#12 https://github.com/o/r/pull/12x "https://github.com/o/r/pull/1
 done
 SWARM_PR=bad review
 check "review drops a caller's SWARM_PR" "0|[exec][review][--base][origin/main]" "${rc}|$(cat "${BIN}/args")"
+# The binary lists the declines. With none to run, its die ends only the list's $(...): codex still
+# reviews, with the plain prompt, and the output names the missing binary.
+SWARMDEV_BIN="${ROOT}/no-such-swarm" STORY=s1 PR="${U}" review
+check "with no binary, codex gets the prompt with no declined list, and the output has the binary's line" "0|same|yes" \
+  "${rc}|$([[ "$(cat "${BIN}/args")" == "${plain}" ]] && echo same || echo differs)|$(
+    has "swarm: binary: SWARMDEV_BIN names '${ROOT}/no-such-swarm', which is not a file" "${out}")"
 left "SWARM_PR's declines case"
 
 # --- A story's review that times out reaps codex-<story>, one line more; a codex that finishes writes none.
