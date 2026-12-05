@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-reports
 port: true
 depends_on: [go-report-logs, go-touches-files, helpers-shared-base, helpers-shared-sections]
-needs: go-report-logs (no PR yet): report.SessionLog and LogLines, for the planner's model. go-touches-files (helpers-shared-events, https://github.com/redscaresu/swarm-dev/pull/1219): touchesrows.Entries. FrontText, Deps, PRKey, MergeTime, AgentName, ReworkDays, eventsoutcome.Outcome and Store.WriteAtomic are on main, and so are merge.Loads, merge.Dumps and merge.Str (internal/merge/pyvalues.go, https://github.com/redscaresu/swarm-dev/pull/1190).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
+needs: go-report-logs (no PR yet): report.SessionLog and LogLines, for the planner's model. go-touches-files (helpers-shared-events, https://github.com/ashourixyz/swarm-dev/pull/1219): touchesrows.Entries. FrontText, Deps, PRKey, MergeTime, AgentName, ReworkDays, eventsoutcome.Outcome and Store.WriteAtomic are on main, and so are merge.Loads, merge.Dumps and merge.Str (internal/merge/pyvalues.go, https://github.com/ashourixyz/swarm-dev/pull/1190).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/dataset/records.go, internal/dataset/records_test.go, internal/dataset/testdata/records]
 estimate_lines: 290
 easy: false
