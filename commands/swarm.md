@@ -398,6 +398,11 @@ Repeat until a step below says stop:
      line means that agent of the plan's attempt has ended, or never started, and left no output
      that counts. Run the exit (`/swarm-dev:plan-hld <hld>` for an HLD's plan): its resume rule
      starts the agent again and reuses the outputs that count. A
+     `plan-stalled: <epic> <name> (output unchanged 60 min, working), exit: herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)`
+     line means that agent is still in one turn and has written nothing for an hour, so a tell to it
+     would queue and never arrive. Close the pane it names with `herdr pane close <pane>`, then run
+     the exit (`/swarm-dev:plan-hld <hld>` for an HLD's plan): its resume rule starts the agent again
+     from its `.partial`. A
      `main-red: <short sha> <owner/repo> <base> (<red checks>), exit: <exit>` line means CI on that
      base is red at that commit, whoever merged it. With the exit `build fix-main-<short sha>, which
      next names first`, do the `fix-main` step for that story at once. With `build fix-main-<short sha>,
