@@ -145,7 +145,7 @@ plugin_id "${SWARM_HOME}"
 # overridable so the tests need no network.
 LATEST_REF=stable
 if [[ "${MARKETPLACE}" == swarm-dev-pre ]]; then LATEST_REF=prerelease; fi
-LATEST_URL="${SWARM_LATEST_URL:-https://raw.githubusercontent.com/redscaresu/swarm-dev/${LATEST_REF}/.claude-plugin/plugin.json}"
+LATEST_URL="${SWARM_LATEST_URL:-https://raw.githubusercontent.com/ashourixyz/swarm-dev/${LATEST_REF}/.claude-plugin/plugin.json}"
 
 # plugin_version — the top-level "version" string of the plugin.json on stdin, as python3's json.load
 # reads it, in bash builtins alone: each process start counts in the speed job. It scans the text,

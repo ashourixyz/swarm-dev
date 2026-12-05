@@ -1,7 +1,8 @@
 // Package store is the one implementation of iface.Store: the files under .swarm/, the board's
 // files and the files bin/swarm.sh hands the binary (the die file and the fields file), and a file
 // bash names in an argument, such as .claude.json. It reads, lists, writes and removes them itself and
-// runs no program. It also says whether a pid runs, for a lock's holder.
+// runs no program.
+// It also says whether a pid runs, for a lock's holder.
 package store
 
 import (
@@ -28,8 +29,7 @@ const appendMode = 0o666
 // lock opens its lock file.
 const exclusiveMode = 0o644
 
-// dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it.
-// MkdirAll makes its folders with it too, as Python's os.makedirs does.
+// dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it. MkdirAll makes one with it too, as Python's os.makedirs does.
 const dirMode = 0o777
 
 // tempPattern names WriteAtomic's temp file as Python's tempfile.mkstemp(suffix=".tmp") does: tmp, a
@@ -40,8 +40,7 @@ const tempPattern = "tmp*.tmp"
 // Python's glob takes as magic, and the backslash, which filepath.Match takes as an escape.
 const globMeta = `*?[\`
 
-// Files reads, lists, writes and removes .swarm/, the board's files and the files bin/swarm.sh hands
-// the binary.
+// Files reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It also lists and removes them.
 type Files struct{}
 
 var _ iface.Store = Files{}
