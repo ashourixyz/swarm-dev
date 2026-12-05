@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fail_lines_test.sh — swarm.sh findings names each test a PR's diff adds whose FAIL line the PR
+# fail_lines_test.sh — swarm.sh findings names each test a PR creates whose FAIL line the PR
 # body lacks, as rules-unchecked, and mutation_rule tells builders to paste that line. gh is a stub
 # on PATH: the PR's body (with its URL) comes from ${FX}/pr.json and its diff from ${FX}/diff.
 set -euo pipefail
@@ -154,6 +154,96 @@ check "TestMain is not a test, though TestMainPath is" \
   "  rules-unchecked: TestMainPath has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
   "$(unchecked)"
 
+# A test whose name is on a removed test line is not new, however its lines changed.
+cat > "${FX}/diff" <<'EOF'
+diff --git a/foo_test.go b/foo_test.go
+--- a/foo_test.go
++++ b/foo_test.go
+@@ -1,5 +1,8 @@
+ package foo
+-func TestOld(t *testing.T) {
+-	if f() != 1 {
++func TestOld(tt *testing.T) {
++	if f() != 2 {
+ 	}
+ }
++func TestNew(t *testing.T) {
++}
+EOF
+body "Nothing."
+check "a PR that adds TestNew and changes lines inside TestOld, its func line too, asks for TestNew's FAIL line only" \
+  "  rules-unchecked: TestNew has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+
+cat > "${FX}/diff" <<'EOF'
+diff --git a/tests/x_test.sh b/tests/x_test.sh
+--- a/tests/x_test.sh
++++ b/tests/x_test.sh
+@@ -1,3 +1,3 @@
+ x=1
+-check "an old check" "yes" "$(old)"
++check "an old check" "no" "$(old)"
+ y=1
+diff --git a/foo_test.go b/foo_test.go
+--- a/foo_test.go
++++ b/foo_test.go
+@@ -1,3 +1,3 @@
+ package foo
+-func TestOld(t *testing.T) {
++func TestOld(t *testing.T) { // it said so
+ }
+EOF
+check "a PR that only changes existing tests asks for no FAIL line" "" "$(unchecked)"
+
+# A new tests/*_test.sh file is one test, named by its path, whatever its checks.
+cat > "${FX}/diff" <<'EOF'
+diff --git a/tests/new_test.sh b/tests/new_test.sh
+new file mode 100755
+--- /dev/null
++++ b/tests/new_test.sh
+@@ -0,0 +1,3 @@
++#!/usr/bin/env bash
++check "first in the new file" "yes" "$(x)"
++check "second in the new file" "yes" "$(x)"
+EOF
+check "a new test file with no FAIL line naming it asks for one, by its path" \
+  "  rules-unchecked: tests/new_test.sh has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+body "FAIL tests/new_test.sh 3s"
+check "a FAIL line naming the new test file covers it" "" "$(unchecked)"
+body "FAIL second in the new file: want 'yes', got 'no'"
+check "so does a FAIL line naming one of its checks" "" "$(unchecked)"
+body "FAIL tests/renew_test.sh 3s"
+check "a FAIL line naming another file does not" \
+  "  rules-unchecked: tests/new_test.sh has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+body "FAIL tests/new_test.sh.bak 3s"
+check "nor does a FAIL line naming a longer file name" \
+  "  rules-unchecked: tests/new_test.sh has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+body "Mutation: it ended FAIL in tests/new_test.sh."
+check "a full stop after the name still names it" "" "$(unchecked)"
+body "FAIL ./tests/new_test.sh 3s"
+check "a FAIL line naming it as ./tests/new_test.sh covers it too" "" "$(unchecked)"
+cat > "${FX}/diff" <<'EOF'
+diff --git a/server/tests/common_test.sh b/server/tests/common_test.sh
+new file mode 100755
+--- /dev/null
++++ b/server/tests/common_test.sh
+@@ -0,0 +1,1 @@
++#!/usr/bin/env bash
+diff --git a/client/tests/common_test.sh b/client/tests/common_test.sh
+new file mode 100755
+--- /dev/null
++++ b/client/tests/common_test.sh
+@@ -0,0 +1,1 @@
++#!/usr/bin/env bash
+EOF
+body "FAIL server/tests/common_test.sh 3s"
+check "a FAIL line naming one new file does not cover another new file of the same name" \
+  "  rules-unchecked: client/tests/common_test.sh has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+
 # A check the diff moves is not new; the file it moves to comes first, and its indent changes.
 cat > "${FX}/diff" <<'EOF'
 diff --git a/tests/a_test.sh b/tests/a_test.sh
@@ -187,9 +277,8 @@ check "a new check beside one moved in the same file is rules-unchecked, the mov
   "$(unchecked)"
 # shellcheck disable=SC2016 # the check line's $(x), as the diff holds it
 printf '+check "moved down" "yes" "$(x)"\n' >> "${FX}/diff"
-check "a moved check added twice is new the second time" \
-  "  rules-unchecked: new beside it has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
-  rules-unchecked: moved down has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+check "a check whose name a removed test line has is skipped, even added twice" \
+  "  rules-unchecked: new beside it has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
   "$(unchecked)"
 
 # Only a removed test line is a twin: not one from a doc, nor one from a heredoc fixture.

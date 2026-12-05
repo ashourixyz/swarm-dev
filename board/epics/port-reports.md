@@ -24,6 +24,13 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Run flow, outcomes, retro and dataset against the real repo once at most (AGENTS.md).
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- On a conflict in the adjacent bin/swarm.sh arms (cost, outcomes, flow, dataset, retro, review-yield, lessons, features), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone; the story that deletes it lists the test.
+
+**Planned ahead (2026-12-05):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
