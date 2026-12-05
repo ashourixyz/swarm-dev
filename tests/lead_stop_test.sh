@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # lead_stop_test.sh — hooks/lead-stop.sh against stubs. The hook (and lead-session.sh, which it
 # sources) is copied beside a bin/swarm.sh stub that prints $STUB_NEXT for _step (next's step) and
-# $STUB_BOARD for config (_step sleeps $STUB_SLEEP first, or exits 1 after with STUB_FAIL; config sleeps $STUB_CONFIG_SLEEP, or fails with STUB_CONFIG_FAIL), and a
+# $STUB_BOARD for config board_dir (_step sleeps $STUB_SLEEP first, or exits 1 after with STUB_FAIL, and
+# writes the file $STUB_WRITE when set; config board_dir sleeps $STUB_CONFIG_SLEEP, or fails with
+# STUB_CONFIG_FAIL). config lead_stop prints on, or with STUB_REAL_CONFIG runs the real swarm.sh, so the
+# project's config sets it. And a
 # herdr stub (HERDR_BIN_PATH) whose agent list is $STUB_AGENTS. `agents` writes the project's
 # .swarm/state panes and STUB_AGENTS together. Each stub records the command it ran; every case
 # checks the hook's stdout and, in run, the events.tsv line it left, read through outcome() (its
@@ -24,12 +27,15 @@ cp "${HOOK}" "$(dirname "${HOOK}")/lead-session.sh" "${root}/plugin/hooks/"
 cp "${PLUGIN_JSON}" "${root}/plugin/.claude-plugin/"
 cat > "${root}/plugin/bin/swarm.sh" <<'EOF'
 #!/usr/bin/env bash
-echo "$1" >> "${STUB_RAN}"; echo "${SWARM_PROJECT}" > "${STUB_RAN}.project"
-case "$1" in
-  _step) [[ -z "${STUB_SLEEP:-}" ]] || sleep "${STUB_SLEEP}"
+echo "$*" >> "${STUB_RAN}"; echo "${SWARM_PROJECT}" > "${STUB_RAN}.project"
+case "$1 ${2:-}" in
+  "_step "*) [[ -z "${STUB_SLEEP:-}" ]] || sleep "${STUB_SLEEP}"
+        [[ -z "${STUB_WRITE:-}" ]] || echo written > "${STUB_WRITE}"
         printf '%s\nwhy\n' "${STUB_NEXT}"
         [[ -z "${STUB_FAIL:-}" ]] || exit 1 ;;   # after its line, so only the exit status says it failed
-  config) [[ -z "${STUB_CONFIG_SLEEP:-}" ]] || sleep "${STUB_CONFIG_SLEEP}"
+  "config lead_stop") [[ -z "${STUB_REAL_CONFIG:-}" ]] || exec "${STUB_REAL_CONFIG}" "$@"
+          echo on ;;
+  "config board_dir") [[ -z "${STUB_CONFIG_SLEEP:-}" ]] || sleep "${STUB_CONFIG_SLEEP}"
           [[ -z "${STUB_CONFIG_FAIL:-}" ]] || exit 1
           echo "${STUB_BOARD}" ;;
 esac
@@ -77,10 +83,12 @@ for l in open(sys.argv[2]).read().splitlines() if os.path.exists(sys.argv[2]) el
 # run <events line, or nothing> [<stop_hook_active>] — the hook on a Stop input from $CWD (the
 # project by default); stdout in out, the stubs' commands in ran, the line's fields() in fields. It
 # checks the one events.tsv line the run left in the project, read through outcome(), or that it left
-# none, then clears the agents.
+# none, then clears the agents. It first removes the step the last run kept (.swarm/lead/stop-step),
+# unless KEEP_STEP is set.
 run() {
   local events="${project}/.swarm/events.tsv" ev
   rm -f "${events}" "${STUB_RAN}"
+  [[ -n "${KEEP_STEP:-}" ]] || rm -f "${project}/.swarm/lead/stop-step"
   out="$(printf '{"hook_event_name":"Stop","cwd":"%s","stop_hook_active":%s}' "${CWD:-${project}}" "${2:-false}" \
     | "${root}/plugin/hooks/lead-stop.sh")"
   ev="$(read_events "${events}" outcome)"; fields="$(read_events "${events}" fields)"
@@ -362,7 +370,7 @@ rm -f "${report}" "${project}/docs/stories/s3.md"
 for step in "wait conduct-E" gate "done" "retro v1.3.0"; do
   STUB_NEXT="${step}" run "lead-stop ${step%% *} allowed"
   check "${step} allows" [ -z "${out}" ]
-  check "${step} looks up nothing else" [ "${ran}" = "_step " ]
+  check "${step} looks up nothing else" [ "${ran}" = "config lead_stop _step " ]
 done
 
 STUB_NEXT="plan-epic X" run "" true
@@ -409,5 +417,62 @@ for slug in "${long}" Big_Slug 9lives "fix main/sha:1.2" "conduct-${long}" "a.b,
   check "the hook's name and swarm.sh's agent_name agree on '${slug}'" \
     [ "$(name "${slug}")" = "$(SWARM_PROJECT="${project}" "${SWARM}" _name "${slug}")" ]
 done
+
+# --- lead_stop: on unless set. If its default goes, a project with no setting loses the hook; if its
+# arm goes, a typo is an unknown key, not a bad value. Both go red.
+config="${project}/.claude/swarm/config"
+check "swarm.sh config lead_stop ships on" [ "$(SWARM_PROJECT="${project}" "${SWARM}" config lead_stop)" = on ]
+echo "lead_stop = maybe" > "${config}"
+err="$(SWARM_PROJECT="${project}" "${SWARM}" config lead_stop 2>&1)" && rc=0 || rc=$?
+check "lead_stop = maybe fails config loading, naming the file, line, key and value" \
+  [ "${rc}" -ne 0 -a "${err}" = "swarm: ${config}:1: lead_stop must be off or on, not 'maybe'" ]
+
+# With lead_stop = off, read by the real swarm.sh, the hook allows at once: if the off arm goes, it
+# reads the step and blocks. A 45 s deadline, so a slow swarm.sh start cannot turn this into an allow.
+echo "lead_stop = off" > "${config}"
+STUB_NEXT="plan-epic X" STUB_REAL_CONFIG="${SWARM}" SWARM_SLEEP_SCALE=1 run ""
+check "lead_stop = off allows the stop" [ -z "${out}" ]
+check "and runs no _step, only the config read" [ "${ran}" = "config lead_stop " ]
+check "and keeps no step" [ ! -e "${project}/.swarm/lead/stop-step" ]
+echo "lead_stop = on" > "${config}"
+STUB_NEXT="plan-epic X" STUB_REAL_CONFIG="${SWARM}" SWARM_SLEEP_SCALE=1 run "lead-stop plan-epic blocked"
+check "lead_stop = on still blocks" blocked "plan-epic X"
+: > "${config}"
+
+# The kept step: a second stop within LEAD_STOP_CACHE_SECONDS reuses it, so its _step is not run;
+# a story or epic written after the read started, a kept step 61 seconds old, or a kept collect makes
+# the next stop read again. If the reuse goes, the second stop runs _step; if a check goes, the stale
+# step blocks. The board's files are dated 2020 first, so only the writes below are newer than a read.
+steps() { grep -c '^_step' "${STUB_RAN}" || true; }
+kept="${project}/.swarm/lead/stop-step"
+find "${project}/docs" -exec touch -t 202001010000 {} +
+STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
+check "the first stop runs _step and keeps its line" [ "$(steps)" = 1 -a "$(sed -n 2p "${kept}" 2>/dev/null)" = "plan-epic X" ]
+KEEP_STEP=1 STUB_NEXT="story s9" run "lead-stop plan-epic blocked"
+check "a second stop within 60 seconds runs no _step" [ "$(steps)" = 0 ]
+check "and blocks on the kept step" blocked "plan-epic X"
+echo x > "${project}/docs/stories/s9.md"
+KEEP_STEP=1 STUB_NEXT="story s9" run "lead-stop story blocked"
+check "a story written since the read makes the next stop run _step" [ "$(steps)" = 1 ]
+check "and block on the new step" blocked "story s9"
+rm -f "${project}/docs/stories/s9.md"; find "${project}/docs" -exec touch -t 202001010000 {} +
+
+STUB_NEXT="plan-epic X" STUB_WRITE="${project}/docs/epics/new.md" run "lead-stop plan-epic blocked"
+KEEP_STEP=1 STUB_NEXT="story s9" run "lead-stop story blocked"
+check "an epic written while _step ran makes the next stop run it again" [ "$(steps)" = 1 ]
+rm -f "${project}/docs/epics/new.md"; find "${project}/docs" -exec touch -t 202001010000 {} +
+
+STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
+printf '%s\nplan-epic X\n' "$(($(date +%s) - 61))" > "${kept}"
+KEEP_STEP=1 STUB_NEXT="story s9" run "lead-stop story blocked"
+check "a kept step read 61 seconds ago is read again" [ "$(steps)" = 1 ]
+
+agents conduct-e safer working
+STUB_NEXT="collect conduct-e" run "lead-stop collect blocked"
+KEEP_STEP=1 STUB_NEXT="wait conduct-e" run "lead-stop wait allowed"
+check "a kept collect is read again: the lead may have collected it" [ "$(steps)" = 1 -a -z "${out}" ]
+
+STUB_NEXT="plan-epic X" SWARM_FORBID_PROJECT="${project}" run ""
+check "the checkout the tests run from keeps no step" [ ! -e "${kept}" ]
 
 [ "${fails}" -eq 0 ] || { echo "${fails} failed"; exit 1; }

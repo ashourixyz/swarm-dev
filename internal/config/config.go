@@ -245,6 +245,10 @@ func check(name, value, home string) (string, string) {
 		if value != "off" && value != "on" {
 			return value, bad("off or on")
 		}
+	case "lead_stop":
+		if value != "off" && value != "on" {
+			return value, bad("off or on")
+		}
 	case "commit_trailers":
 		if value != "" && !trailersRE.MatchString(value) {
 			return value, bad("trailers such as Co-Authored-By: Name <email>, ; between several") +
