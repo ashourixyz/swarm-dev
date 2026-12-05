@@ -5426,13 +5426,14 @@ wait_lead() {
 # (upgrade_end) names the agents still on an old version.
 UPGRADE_WAIT_MS="${SWARM_UPGRADE_WAIT_MS:-7200000}"
 # UPGRADE_GRACE_MS: how much longer it waits for a conductor it gave up on to go idle, to withdraw
-# the request by prompt.
-UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-300000}"
-# UPGRADE_STOP_MS: how long past the limit and the grace the work under way (a restart, the end's
-# prompts) may still take before the run is stopped there, whatever a herdr call or a round takes
-# (UPGRADE_HALT, upgrade_stopped); and how long a stop then has to tell the conductors it paused to
-# carry on. SWARM_UPGRADE_STOP_MS sets it when it is a whole number of milliseconds.
-UPGRADE_STOP_MS=60000
+# the request by prompt; less than UPGRADE_STOP_MS, so the end has time left to send it.
+UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-60000}"
+# UPGRADE_STOP_MS: how long past the limit the work under way may still take before the run is
+# stopped there, whatever a herdr call or a round takes (UPGRADE_HALT, upgrade_stopped): a restart
+# begun before the limit, whose herdr agent start may take UPGRADE_START_MS, and the end's prompts and
+# conductor restarts. It is also how long a stop then has to tell the conductors it paused to carry
+# on. SWARM_UPGRADE_STOP_MS sets it when it is a whole number of milliseconds.
+UPGRADE_STOP_MS=120000
 [[ ! "${SWARM_UPGRADE_STOP_MS:-}" =~ ^[1-9][0-9]*$ ]] || UPGRADE_STOP_MS="${SWARM_UPGRADE_STOP_MS}"
 # UPGRADE_KILL_SECONDS: how long a stopped process group has to end on a TERM before it gets a KILL.
 UPGRADE_KILL_SECONDS=1
@@ -5452,8 +5453,8 @@ UPGRADE_KILL_SECONDS=1
 # UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
 # UPGRADE_REOPENED: the conductors the last reread reopened (upgrade_reopen), space-separated.
 # UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
-# UPGRADE_HALT: the run's end, in milliseconds since the epoch: its start plus UPGRADE_WAIT_MS,
-# UPGRADE_GRACE_MS and UPGRADE_STOP_MS. UPGRADE_WORK: the pid of the rounds (upgrade_work), which
+# UPGRADE_HALT: the run's end, in milliseconds since the epoch: its start plus UPGRADE_WAIT_MS and
+# UPGRADE_STOP_MS. UPGRADE_WORK: the pid of the rounds (upgrade_work), which
 # leads their process group. UPGRADE_ALARM: the pid of the alarm that stops them at UPGRADE_HALT.
 UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
 UPGRADE_DIR=""
@@ -5520,7 +5521,7 @@ upgrade_agents() {
   trap 'upgrade_mine || exit 143; upgrade_stopped "reached its time limit" "stopped (time limit)"' USR1
   echo "swarm.sh upgrade${epic:+ ${epic}} to ${new}: pid $$, started $(date '+%F %T')"
   end=$(($(now_ms) + UPGRADE_WAIT_MS))
-  UPGRADE_HALT=$((end + UPGRADE_GRACE_MS + UPGRADE_STOP_MS))
+  UPGRADE_HALT=$((end + UPGRADE_STOP_MS))
   upgrade_alarm "${UPGRADE_HALT}" USR1 "${UPGRADE_SHELL}" &
   UPGRADE_ALARM=$!
   upgrade_group upgrade_work "${new}" "${end}"

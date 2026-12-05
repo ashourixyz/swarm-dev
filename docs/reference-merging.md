@@ -1054,7 +1054,7 @@ as closed is told nothing, and stays skipped), and ends
 the log on `upgrade stopped: <n> moved, <m> left (exit 143); not moved: <names>`.
 upgrade runs its rounds in a process group of their own, so a stop ends every process of them at once, a herdr call that hangs included.
 A process still there a second after the TERM gets a KILL.
-The stop then has `SWARM_UPGRADE_STOP_MS` (1 minute) for its own reads and prompts; a conductor it has not told by then loses its pause marker and is named, to tell by hand.
+The stop then has `SWARM_UPGRADE_STOP_MS` (2 minutes) for its own reads and prompts; a conductor it has not told by then loses its pause marker and is named, to tell by hand.
 Last it removes `.swarm/upgrade.pid`, so the next `swarm.sh upgrade` starts at once.
 A KILL or a reboot
 cannot, and leaves that conductor waiting for a prompt. An agent that leaves herdr's agent list
@@ -1065,11 +1065,11 @@ next round, as a busy one does; a gone one is skipped as closed. A run that neve
 or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
 its old version. A conductor whose session is gone by then is told nothing: it is skipped as
 closed when its handover is in, and left without one. Any other conductor with no handover by then,
-or still busy after writing one, is told to carry on as before: by prompt once it is idle (upgrade waits up to `SWARM_UPGRADE_GRACE_MS`, 5
-minutes, more for that), else in its inbox. Its builders are left with it, named for the reason:
+or still busy after writing one, is told to carry on as before: by prompt once it is idle (upgrade waits up to `SWARM_UPGRADE_GRACE_MS`, 1
+minute, more for that), else in its inbox. Its builders are left with it, named for the reason:
 their conductor wrote no handover, or wrote one but stayed busy. upgrade exits 1 when any
 agent is left; a later run skips the agents already on the new version.
-The whole run ends `SWARM_UPGRADE_GRACE_MS` plus `SWARM_UPGRADE_STOP_MS` (1 minute) after its time limit, however long a herdr call or a round takes.
+The whole run ends `SWARM_UPGRADE_STOP_MS` (2 minutes) after its time limit, however long a herdr call or a round takes: time for a restart begun before the limit to finish, and for the end above.
 Whatever still runs then is stopped as a TERM stops it, with `(time limit)` in the log's last line.
 A restart is not begun with less than a round (60 seconds) left before that end, since its ctrl+c cannot be taken back; the agent is left, named `too near the end of the run to restart it`.
 The `--timeout` of a restart's `herdr agent start` never runs past that end either.

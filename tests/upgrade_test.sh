@@ -28,7 +28,7 @@
 # --foreground upgrade runs detached, outlives the shell that started it, is named by a second
 # upgrade (which starts nothing) and by status, and moves a builder busy at first once it is idle;
 # every run ends on one line per agent. A conductor skipped as closed after its handover stays skipped
-# on a TERM, told nothing. The run ends at its end (its limit, grace and stop), however long a herdr
+# on a TERM, told nothing. The run ends at its end (its limit plus its stop), however long a herdr
 # call takes: a start that hangs through a TERM is KILLed there, and the last line says time limit and
 # names the agents not moved; a TERM or an INT while one hangs ends every process of the run within a
 # few seconds; either way the project is let go. A restart is not begun with less than a round left
@@ -166,7 +166,7 @@ mkdir -p "${H}/tmp"
 ENVV=(TMPDIR="${H}/tmp" SWARM_PROJECT="${P}" PROVIDER_KEY=provider-key HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_SLEEP_SCALE=0.01 PATH="${H}/bin:${H}/old/0.21.0/bin:${H}/shared:${PATH}")
 echo 0 > "${H}/run"; echo 0 > "${H}/runs"   # run: 0 between runs, so no call is the case's own; runs: the last number given
 upgrade() { # [epic] — run upgrade --foreground from the project, its output in ${H}/out and exit code in rc.
-  # WAIT_MS, GRACE_MS and STOP_MS set the run's limit, grace and stop (STOP_MS 10 minutes by default,
+  # WAIT_MS, GRACE_MS and STOP_MS set the run's limit, conductor grace and stop (STOP_MS 10 minutes by default,
   # so the run's end never cuts a case's first round short), SCALE the sleeps' scale.
   : > "${LOG}"; rc=0; rm -f "${H}/claude.count" "${P}/.swarm/inbox/conduct-e.md"
   RUN=$(($(cat "${H}/runs") + 1)); echo "${RUN}" > "${H}/runs"; echo "${RUN}" > "${H}/run"   # a file, so a call in a subshell numbers its run too
@@ -727,7 +727,7 @@ rm -f "${H}/slowstart" "${H}/exited-w:b1"; echo "b1 w:b1 s1" >> "${H}/agents"
 check "the builder cut off mid-restart is left with its resume hint, the tally counts it" "1|upgrade stopped: 0 moved, 3 left (exit 143); not moved: b1 b2 conduct-e" \
   "$(grep -cx "b1: left on 0.21.0: the upgrade was stopped; not started again; if pane w:b1 shows a shell, claude --resume s1, run in ${H}/wt w:b1, brings the session back" "${ULOG}")|$(tail -1 "${ULOG}")"
 
-# --- The run ends at its end (its limit, the grace and SWARM_UPGRADE_STOP_MS from its start),
+# --- The run ends at its end (its limit plus SWARM_UPGRADE_STOP_MS, from its start),
 # however long a herdr call takes: b1's start hangs (hangstart), and a TERM does not end it. The run
 # stops it there, KILLing what the TERM left, names the agents it had not moved (b1 with how to resume
 # it), tells the conductor it paused to carry on, and lets the project go. Without the alarm, the run
