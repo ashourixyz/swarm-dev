@@ -41,6 +41,7 @@ own terminal pane, so you can watch any of them at work.
    bot's comments in codex's place.
 5. **It merges.** By default you merge each green, reviewed PR. You can let the agents merge too.
    A PR that touches CI, hooks or the build always waits for you.
+   So does a PR whose story is marked `costs: money`, unless you set `merge_costs = on`.
 
 Your own Claude session is the **lead**. It runs `/swarm-dev:swarm`, watches the agents, and does
 the steps no agent may: anything with real cloud access, credentials, or that is hard to undo.

@@ -20,6 +20,7 @@ fallback_reviewer = opus[1m]
 lead = session
 merge_admin = on
 merge_protected = on
+merge_costs = on
 review_verify = full
 demote_kinds = duplicate-code,efficiency
 lead_epics = on

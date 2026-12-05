@@ -33,7 +33,8 @@ in the [reference](reference.md).
 4. **Merge.** By default you merge each green, reviewed PR yourself. The lead, or the PR's review
    agent, merges one only when the agreed HLD over its work lists `merge` in its `grants:`.
    With `merge = agent`, the review agent merges it, except a story marked `costs: money` and a story PR
-   that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, which always wait for you.
+   that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, which wait for you.
+   `merge_costs = on` lets it merge the `costs: money` ones, and `merge_protected = on` the others.
    In that mode no conductor starts until your Claude Code settings allow
    `swarm.sh merge` (step 3 of Getting started names the rule). `swarm.sh conduct` prints the rule
    to add, and so does `swarm.sh next` while it waits on a working conductor. After a merge, main is

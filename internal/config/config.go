@@ -219,7 +219,7 @@ func check(name, value, home string) (string, string) {
 		if value != "off" && value != "session" {
 			return value, bad("off or session")
 		}
-	case "merge_admin", "merge_protected", "codex":
+	case "merge_admin", "merge_protected", "merge_costs", "codex":
 		if value != "off" && value != "on" {
 			return value, bad("off or on")
 		}

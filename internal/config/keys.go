@@ -31,6 +31,7 @@ var keys = []key{
 	{name: "lead", def: "off"},
 	{name: "merge_admin", def: "off"},
 	{name: "merge_protected", def: "off"},
+	{name: "merge_costs", def: "off"},
 	{name: "review_verify", def: "ci"},
 	{name: "demote_kinds", def: ""},
 	{name: "lead_epics", def: "off"},
