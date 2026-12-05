@@ -62,28 +62,33 @@ steps, run the checks on the board's own files, read and write the board where i
 
 Run it as a swarm (`${CLAUDE_PLUGIN_ROOT}/docs/method.md` § The planning chain); every agent writes
 its answer as JSON to `<project>/.swarm/$1/<name>.json`, with its `.json.partial` the only files it may write, and replies with
-that path. Put each brief in `.swarm/briefs/<name>.md`, then start each agent in `<project>`, as
+that path. Put each brief in `.swarm/briefs/$1/<name>.md`, then start each agent in `<project>`, as
 `/plan-epic` does, so its one write lands inside its working directory; started in `<wt>`, it would
 write outside it, which can prompt or be refused, and `swarm.sh wait` then sits on a blocked agent:
 
-    swarm.sh agent plan-$1 <name> "<project>" <role> .swarm/briefs/<name>.md
-    swarm.sh wait <name>        # run in the background, one per agent
+    swarm.sh agent plan-$1 <name>-$1 "<project>" <role> .swarm/briefs/$1/<name>.md
+    swarm.sh wait <name>-$1        # run in the background, one per agent
 
-Name agents as below (`survey-code`, `hld-lead`, `skeptic-<epic slug>`, `codex`, `critic`), never
-after the HLD: an agent's name is cut at 32 characters, and a dated HLD name fills most of that.
+`<name>` is the agent's name below (`survey-code`, `hld-lead`, `skeptic-<epic slug>`, `codex`, `critic`).
+Its agent runs as `<name>-$1`, with the name first, so the cut at 32 characters takes the end of the dated HLD name, never the agent's own.
+Its brief sits under `.swarm/briefs/$1/`, so another plan can run at the same time with no clash.
+Use `<name>-$1` wherever a command below takes the agent's name.
+When two agent names share their first 32 characters, `swarm.sh agent` refuses the second and says why.
+A plan started before agents were named per plan has agents named `<name>` alone, which `swarm.sh wait --lead` still reads.
+On a resume of such a plan, close each of those still open (`swarm.sh close <name>`) before you start `<name>-$1`, even one with only its `.partial`: the new agent carries on from it, and two agents must never write one file.
 
 **Closing.** Once you have read an agent's `<project>/.swarm/$1/<name>.json`, run
-`swarm.sh close <name>` for it (each survey, the `hld-lead`, each skeptic, `codex` and the
+`swarm.sh close <name>-$1` for it (each survey, the `hld-lead`, each skeptic, `codex` and the
 `critic`): its work is done, and an open pane sits idle for hours. Never close an agent while only
 its `.partial` exists: that run is unfinished, and the agent may be started again from it. The one
 exception is an agent stuck on an error, which you restart as /swarm-dev:swarm says:
-`swarm.sh close <name>`, then start it again. A pane still working is left open, and your report
+`swarm.sh close <name>-$1`, then start it again. A pane still working is left open, and your report
 names it.
 
 **An expired login.** If a `wait` prints `auth`, that agent stopped on "Login expired · Please run
 /login". No agent can fix that, and only the user's `/login` clears it. Stop, and tell the user to
 run `/login` and nothing else. Once they say it is done, write a file that says "Your login is
-renewed: resume where you stopped.", run `swarm.sh tell <name> resume <file>` for each agent whose
+renewed: resume where you stopped.", run `swarm.sh tell <name>-$1 resume <file>` for each agent whose
 `wait` printed `auth`, and wait on each again in the background.
 
 **Resuming.** An interrupted run picks up where it stopped: before starting an agent, check for

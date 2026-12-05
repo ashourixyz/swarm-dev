@@ -1976,12 +1976,21 @@ costs_value() {
   tr '[:upper:]' '[:lower:]' <<< "${v}"
 }
 
-# pr_held <pr-url> — why the PR waits for the user's merge, or nothing: money_walk over the stories
-# whose prs: lists it (pr_stories), or, when a story cannot be read, that (fails closed).
+# pr_held <pr-url> [raw] — why the PR waits for the user's merge, or nothing: money_walk over the
+# stories whose prs: lists it (pr_stories), or, when a story cannot be read, that (fails closed). With
+# raw, money_why's walk, which costs_lifted does not empty: merge_hold's read, which says what it lifts.
 pr_held() {
   local s
   s="$(pr_stories "$1")" || { echo "$1 (a story on the board cannot be read, so whether it costs money is unknown)"; return 0; }
-  money_walk "${s}"
+  if [[ -n "${2:-}" ]]; then money_why "${s}"; else money_walk "${s}"; fi
+}
+
+# costs_lifted — true with merge = agent and merge_costs = on: swarm.sh merge merges a PR whose story,
+# or a story it stacks on, has a costs: line (merge_hold), so no such PR waits on the user's merge. It
+# never lifts a story that cannot be read (pr_held), and with merge = human it lifts nothing.
+costs_lifted() {
+  # shellcheck disable=SC2154 # assigned in another file
+  [[ "${CFG_merge}" == agent && "${CFG_merge_costs}" == on ]]
 }
 
 # pr_stories <pr-url> — the slugs of the stories whose prs: (get_fm: their state file over their
@@ -2545,6 +2554,12 @@ plan_hld() {
 # and internal/layersx/ are none of them.
 OWN_PROTECTED='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/|\.claude-plugin/'
 
+# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_hold):
+# every one but .claude-plugin/, which the release reads. A directory added to OWN_PROTECTED and not
+# here stays held under code, so the two lists can only drift towards a hold.
+# shellcheck disable=SC2034 # protected_hold, in merge.sh, reads it
+OWN_CODE='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/'
+
 # own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), both in lower
 # case, since a PR URL keeps the case it was written in: exit 0 when it is, 1 when it is not, and 2 when
 # plugin_repo cannot answer (plugin.json cannot be read or names no GitHub repository).
@@ -2560,7 +2575,8 @@ own_repo() {
 # and those under OWN_PROTECTED in this plugin's own repo (own_repo), or in every repo when own_repo
 # cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written;
 # protected_hold holds a story PR touching one under merge = agent, with any-case in any case of
-# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh.
+# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh, unless
+# merge_protected lifts the hold (code lifts it only for paths under OWN_CODE).
 protected_paths() {
   local i="" rc=0 re='\.claude/|\.github/|hooks/|(GNUmakefile|makefile|Makefile)$'
   [[ "${2:-}" != any-case ]] || i=i
@@ -2665,10 +2681,14 @@ grants() {
   printf '%s\n%s\n' "${h}" "${g:-none}"
 }
 
-# money_walk <slugs> — why their PRs wait for the user's merge, or nothing: the first of these stories,
-# or of the open stories they depend on at any depth (a stacked PR carries its parents' commits), whose
-# costs: holds its merge (costs_money). <slugs> is one string, split on spaces and newlines.
-money_walk() {
+# money_walk <slugs> — why their PRs wait for the user's merge, or nothing: money_why, unless
+# costs_lifted, when swarm.sh merge merges them and nothing waits.
+money_walk() { costs_lifted || money_why "$1"; }
+
+# money_why <slugs> — the first of these stories, or of the open stories they depend on at any depth (a
+# stacked PR carries its parents' commits), whose costs: holds its merge (costs_money), and why, or
+# nothing. <slugs> is one string, split on spaces and newlines.
+money_why() {
   local todo=" ${1//$'\n'/ }" seen=" " s p f
   while [[ -n "${todo// /}" ]]; do
     todo="${todo# }"; s="${todo%% *}"; todo="${todo#"${s}"}"
