@@ -1039,29 +1039,40 @@ upgrade never touches a worktree, so uncommitted and unpushed work stays as it i
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
 `<name>: already on <new>` (with a reason, when a conductor already on it wrote no handover: it is
 never left, and fails nothing), the `skipped (closed):` line when it skipped any, then `upgrade
-done: <n> moved, <m> left (exit <code>)`, so a log
-that ends without that line was cut off. Only an agent whose version changed counts as moved. The
+done: <n> moved, <m> left (exit <code>)`.
+A run that stopped ends instead on `upgrade stopped: <n> moved, <m> left (exit <code>); not moved: <names>`, with `(time limit)` after `stopped` when its time limit stopped it.
+`not moved:` names the agents it left on their old version, or says `none`.
+A log that ends on none of these lines was cut off. Only an agent whose version changed counts as moved. The
 run is logged as one event, the detached worker's, with its epic as the target. `swarm.sh version` in a pane confirms the version. If a restart
 fails from the first ctrl+c on, upgrade leaves the pane open, and the agent's line names the
 `claude --resume <session>` that brings it back and the folder to run it in. A conductor that
-could not be told to carry on gets a line saying to tell it by hand. A TERM to the run (a HUP does
+could not be told to carry on gets a line saying to tell it by hand. A TERM or an INT to the run's pid (a HUP does
 not reach it: the worker runs under `nohup`) names
 each agent it had not moved as left (one cut off mid-restart with its `claude --resume` line), tells
 each conductor it paused which of its builders were restarted and to carry on as before (one skipped
 as closed is told nothing, and stays skipped), and ends
-the log on `upgrade stopped: <n> moved, <m> left (exit 143)`. A KILL or a reboot
+the log on `upgrade stopped: <n> moved, <m> left (exit 143); not moved: <names>`.
+upgrade runs its rounds in a process group of their own, so a stop ends every process of them at once, a herdr call that hangs included.
+A process still there a second after the TERM gets a KILL.
+The stop then has `SWARM_UPGRADE_STOP_MS` (1 minute) for its own reads and prompts; a conductor it has not told by then loses its pause marker and is named, to tell by hand.
+Last it removes `.swarm/upgrade.pid`, so the next `swarm.sh upgrade` starts at once.
+A KILL or a reboot
 cannot, and leaves that conductor waiting for a prompt. An agent that leaves herdr's agent list
 before it is moved is named as left, never forgotten; when it is a paused conductor, its builders no
 longer wait on it. A session Claude Code reports as unknown (a bad read of its list) waits for the
 next round, as a busy one does; a gone one is skipped as closed. A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
-or after `SWARM_UPGRADE_WAIT_MS` (2 hours, for the whole run). An agent still busy then is left on
+or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
 its old version. A conductor whose session is gone by then is told nothing: it is skipped as
 closed when its handover is in, and left without one. Any other conductor with no handover by then,
 or still busy after writing one, is told to carry on as before: by prompt once it is idle (upgrade waits up to `SWARM_UPGRADE_GRACE_MS`, 5
 minutes, more for that), else in its inbox. Its builders are left with it, named for the reason:
 their conductor wrote no handover, or wrote one but stayed busy. upgrade exits 1 when any
 agent is left; a later run skips the agents already on the new version.
+The whole run ends `SWARM_UPGRADE_GRACE_MS` plus `SWARM_UPGRADE_STOP_MS` (1 minute) after its time limit, however long a herdr call or a round takes.
+Whatever still runs then is stopped as a TERM stops it, with `(time limit)` in the log's last line.
+A restart is not begun with less than a round (60 seconds) left before that end, since its ctrl+c cannot be taken back; the agent is left, named `too near the end of the run to restart it`.
+The `--timeout` of a restart's `herdr agent start` never runs past that end either.
 
 **Merge one at a time, unless the base has a merge queue.** After each merge, merge the base branch into every other open wave branch before
 trusting its CI; a branch that conflicts gets no CI at all, which looks like a hang. A merge queue
