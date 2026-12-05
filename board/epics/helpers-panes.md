@@ -8,10 +8,9 @@ depends_on: [foundation-exit, helpers-shared-base, helpers-shared-report]
 
 Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md).
 
-**Done when:** None of the 9 files is left but panes.py, which stays under the comparison test until its last importer is ported. Each inline site the agreed list gives this epic calls the binary: the ones that import panes or session_mtime in agents.sh, lifecycle.sh and merge.sh:3274. tests/lib_path_test.sh's rule is kept by the check the agreed list names. The differential run is clean for every command that called them: agent starts, status, dash, wait, close, tidy. The harness shows those call sites start no python3. Each helper's mutation proofs are repeated on the Go.
+**Done when:** None of the 11 files is left: panes.py, session_mtime, longest_child, herdr_events, log_turn_over, usage_estimate, goal_entry, tidy_panes, status_report, stall.py and stall_py.py. Each inline site docs/port/sites.tsv gives this epic calls the binary, in agents.sh, lifecycle.sh and merge.sh's watch_prs. tests/lib_path_test.sh is kept while it guards other epics' sites. The differential run is clean for every command that called them: agent starts, status, wait, close, tidy. The harness shows those call sites start no python3. Each helper's mutation proofs are repeated on the Go.
 
 **Out of scope:**
-- The dash helpers and dash.sh's inline sites: deleted in stage 1 (delete-dash), not ported
 - Porting any command's bash
 - Changing how a stuck or stalled agent is told apart
 
@@ -26,6 +25,11 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - No builder reads ~/.claude/projects or a session log by hand (rules.md:33); tests use fixtures.
 - panes.py is 548 lines: two stories, cut by function.
 - Port rules P13 and P14.
+
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/sites.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+
+**Planned ahead (2026-12-04):** the user asked to plan this epic before helpers-shared lands. Every story is blocked on helpers-shared-base and helpers-shared-report as well as its own dependencies.
 
 **Your part:**
 - Carve-out (HLD:480-485): none expected. The inline site at bin/lib/merge.sh:3274 is in watch_prs, which is no part of `merge`.
