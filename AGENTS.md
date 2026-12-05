@@ -45,7 +45,7 @@ If `swarm.sh` stops with "Claude Code does not trust <folder> yet", ask the user
 that folder once and accept the trust prompt. Never accept it for them, and never edit
 `~/.claude.json`.
 
-If `swarm.sh` is missing, the user runs `claude plugin marketplace add redscaresu/swarm-dev` and
+If `swarm.sh` is missing, the user runs `claude plugin marketplace add ashourixyz/swarm-dev` and
 `claude plugin install swarm-dev@swarm-dev`, then restarts Claude Code.
 
 **Set the project up** if `<board>/stories/README.md` does not exist, where `<board>` is what
@@ -180,6 +180,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
                       bridge.go runs a form still in bash as `bash bin/swarm.sh _<name>`
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
+                      the store also makes a file only where none is, removes an empty folder and checks a pid
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
                       bash names, such as .claude.json)
