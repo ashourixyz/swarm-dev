@@ -359,17 +359,18 @@ func (x *droppedSpend) edit(made *droppedEdits, e droppedEntry, pool *droppedCou
 			continue
 		}
 		var got []byte
+		found := false // not got == nil: an edit can make an empty line, which slices.Concat gives as nil
 		for _, r := range droppedRebased([]byte(p.old), []byte(p.new), e.text) {
 			if ok && (bytes.Equal(r, head) || droppedExtends(r, head)) {
-				got = head
+				got, found = head, true
 				break
 			}
 			if !ok && pool.of(r) > 0 {
-				got = r
+				got, found = r, true
 				break
 			}
 		}
-		if got == nil {
+		if !found {
 			continue
 		}
 		made.usedPair[p]++
