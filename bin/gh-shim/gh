@@ -99,7 +99,7 @@ cond_args() {
     case "$1" in
       --paginate) paged=1; shift; continue ;;
       -H|--header) [[ $# -ge 2 && "$2" != [Ii][Ff]-* ]] || return 1 ;;
-      -q|--jq) [[ $# -ge 2 && ! "$2" =~ ${CLOCK_RE} ]] || return 1 ;;
+      -q|--jq) [[ $# -ge 2 && ! "$2" =~ ${CLOCK_RE} ]] || return 1 ;;   # loose-match: ok CLOCK_RE is a fixed regex
       -X|--method) [[ $# -ge 2 && "$2" == [Gg][Ee][Tt] ]] || return 1 ;;
       --hostname|-p|--preview) [[ $# -ge 2 ]] || return 1 ;;
       -*) return 1 ;;
@@ -139,7 +139,7 @@ if [[ -n "${SWARM_GH_ETAG:-}" ]] && cond_args "$@"; then
     # The key, the ETag (empty: many pages), the output's checksum and the output, in one open; at EOF
     # read -d '' fails. The checksum is taken only for a file whose key and ETag match.
     if { IFS= read -r k && IFS= read -r e && IFS= read -r c && ! IFS= read -r -d '' rest; } 2>/dev/null < "${file}" \
-      && [[ "${k}" == "${key}" ]] && [[ -z "${e}" || "${e}" =~ ${ETAG_RE} ]] && checksum "${rest}" && [[ -n "${c}" && "${ck}" == "${c}" ]]; then
+      && [[ "${k}" == "${key}" ]] && [[ -z "${e}" || "${e}" =~ ${ETAG_RE} ]] && checksum "${rest}" && [[ -n "${c}" && "${ck}" == "${c}" ]]; then   # loose-match: ok ETAG_RE is a fixed regex
       kept=1 etag="${e}" body="${rest}"
     fi
     # A marked file (many pages) leaves the call plain, as does a temp file that cannot be made: gh's
@@ -158,7 +158,7 @@ else
   code="" got="" next="" rest="" nul=1
   {
     IFS= read -r st || st=""
-    if [[ "${st}" =~ ${HTTP_RE} ]]; then
+    if [[ "${st}" =~ ${HTTP_RE} ]]; then   # loose-match: ok HTTP_RE is a fixed regex
       code="${BASH_REMATCH[1]}"
       while IFS= read -r h && [[ "${h}" != $'\r' ]]; do
         case "${h}" in
@@ -176,7 +176,7 @@ else
     printf '%s' "${body}"; rc=0 free=1
   elif [[ -n "${sig}" || ( ${nul} == 1 && ! ( -n "${paged}" && -n "${next}" ) ) ]]; then
     printf '%s' "${rest}"; [[ ! -s "${tmp}.err.tmp" ]] || cat "${tmp}.err.tmp" >&2
-    [[ -n "${sig}" || "${code}" != 200 || ${rc} != 0 || ! "${got}" =~ ${ETAG_RE} ]] || keep_answer "${got}" "${rest}"
+    [[ -n "${sig}" || "${code}" != 200 || ${rc} != 0 || ! "${got}" =~ ${ETAG_RE} ]] || keep_answer "${got}" "${rest}"   # loose-match: ok ETAG_RE is a fixed regex
   else
     # Many pages, or a NUL byte in the output: read it again plainly. Many pages mark the file.
     [[ ${nul} == 0 ]] || keep_answer "" ""
