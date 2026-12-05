@@ -2,9 +2,9 @@ package merge
 
 // The dropped-lines check from its arguments to its lines and exit code, ported from the Python
 // helper it replaced (bin/lib's dropped_lines, as tag v0.32.0 has it): its main block and scan, built
-// on dropped_diff.go's removed lines and text, dropped_counts.go's counting rules and dropped_reads.go's
-// git reads. The binary's _dropped-lines entry (cmd/swarm/dropped.go) runs it for dropped_lines in
-// bin/lib/merge.sh.
+// on dropped_diff.go's removed lines and text, dropped_counts.go's counting rules, dropped_reads.go's
+// git reads and dropped_edits.go's PR's own edits, which the helper gained in tag v0.34.0. The
+// binary's _dropped-lines entry (cmd/swarm/dropped.go) runs it for dropped_lines in bin/lib/merge.sh.
 
 import (
 	"bytes"
@@ -164,7 +164,7 @@ type droppedRange struct {
 // checks --own's file at the head; reads every merge's sides before it scans any, so a merge it
 // cannot check stops the check before a line of another is read; and with a merge to scan, takes
 // the merge base of base and head. Then it scans each merge, and keeps the lines the head has not
-// put back (droppedMissing) and does not extend (droppedExtended).
+// put back (droppedMissing) and does not extend or hold as the PR's own edit (droppedExtended).
 func droppedCheck(repo iface.Repo, args []string) ([]string, error) {
 	a, err := droppedParse(args)
 	if err != nil {
@@ -216,7 +216,7 @@ func droppedCheck(repo iface.Repo, args []string) ([]string, error) {
 		}
 		found = append(found, entries...)
 	}
-	return droppedExtended(droppedMissing(found), found), nil
+	return droppedExtended(droppedMissing(found), found, &droppedOwn{git: r.git, base: a.base, head: a.head})
 }
 
 // droppedFile is a file as the remerge diff names it: the remerged file's name and its name in the
@@ -274,7 +274,13 @@ type droppedScan struct {
 	mosts   map[droppedMostAt]*droppedCounts
 	short   map[droppedTextAt]int // the copies of a line the merge's file is short of, less those printed
 	counts  map[droppedTextAt]droppedKept
+	origins map[droppedTextAt]*droppedOrigin // what the PR's own edits need of each line the file is short of
 	found   []droppedFound
+	// The base side's change to each file, read only when an edit needs it: its hunks, and per line
+	// the lines it replaced (baseEdits) and the copies of it edited (baseEdited).
+	baseDiffs map[droppedFile][]droppedChange
+	replaced  map[droppedEditAt]map[string]bool
+	edited    map[droppedEditAt]int
 }
 
 // scan is the Python's scan of merge m with its sides: each base line its resolution dropped, as
@@ -296,6 +302,8 @@ func (r *droppedRange) scan(m string, sd droppedSides) ([]droppedEntry, error) {
 		droppedRange: r, reads: droppedReadsOf(r.git, m), merge: m, sides: sd, ours: droppedSecond,
 		counted: map[droppedAt]*droppedCounts{}, spares: map[droppedFile]*droppedCounts{},
 		mosts: map[droppedMostAt]*droppedCounts{}, short: map[droppedTextAt]int{}, counts: map[droppedTextAt]droppedKept{},
+		origins: map[droppedTextAt]*droppedOrigin{}, baseDiffs: map[droppedFile][]droppedChange{},
+		replaced: map[droppedEditAt]map[string]bool{}, edited: map[droppedEditAt]int{},
 	}
 	if sd.baseFirst {
 		s.ours = droppedFirst
@@ -387,10 +395,11 @@ type droppedSidesCounts struct {
 // first is what the first removed copy of a line sets. The merge's own sides say how many copies a
 // merge of them keeps (droppedOwed): the base side's copies where the PR side holds base commits,
 // else the base's. The file is short of those less the merge's own, or of none where the base has
-// no copy or no longer has the line (gone). In the PR side's own part of a conflict, where the PR
-// side holds base commits, a line it is short of with copies the build's own commits added (beyond
-// the most the merge base of the sides, or a base commit the PR side holds, has) cannot be told
-// from the base's, and the merge is unchecked.
+// no copy or no longer has the line (gone). A line it is short of keeps what the PR's own edits need
+// of it (droppedOrigin). In the PR side's own part of a conflict, where the PR side holds base
+// commits, a line it is short of with copies the build's own commits added (beyond the most the
+// merge base of the sides, or a base commit the PR side holds, has) cannot be told from the base's,
+// and the merge is unchecked.
 func (s *droppedScan) first(l droppedLine, at droppedTextAt, c droppedSidesCounts) error {
 	held := len(s.sides.held) > 0
 	two := c.base
@@ -412,6 +421,14 @@ func (s *droppedScan) first(l droppedLine, at droppedTextAt, c droppedSidesCount
 	}
 	s.short[at] = short
 	s.counts[at] = droppedKept{after: l.after, kept: c.kept.of(l.text), cut: max(0, c.root.of(l.text)-c.side.of(l.text))}
+	if short > 0 {
+		base, err := s.copies(s.sides.base, l.file, l.after)
+		if err != nil {
+			return err
+		}
+		s.origins[at] = &droppedOrigin{scan: s, path: l.file, after: l.after, text: l.text, fresh: c.root.of(l.text) == 0,
+			side: c.side, root: c.root, base: base, pr: s.sides.pr}
+	}
 	if short <= 0 || !held || l.section != droppedFirst {
 		return nil
 	}
@@ -462,7 +479,8 @@ func (s *droppedScan) owing(f droppedFound, printed int) (droppedEntry, error) {
 			return droppedEntry{}, err
 		}
 	}
-	e := droppedEntry{file: droppedHeadFile{name: string(f.path)}, text: f.text, held: now.of(f.text), line: f.line}
+	e := droppedEntry{file: droppedHeadFile{name: string(f.path)}, text: f.text, held: now.of(f.text), line: f.line,
+		origin: s.origins[f.at]}
 	if name != nil {
 		e.file = droppedHeadFile{headHas: true, name: string(name)}
 	}

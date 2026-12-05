@@ -186,6 +186,7 @@ type droppedEntry struct {
 	held      int            // the copies of text the head's file holds
 	spare     *droppedCounts // the head file's lines beyond the most that base or that merge base holds
 	line      string         // `<merge sha7> <file>: <text>`, as it prints
+	origin    *droppedOrigin // what the PR's own edits need of the merge that printed it; nil: none stand for it
 }
 
 // key is e's head key.
@@ -276,12 +277,18 @@ func droppedExtends(text, head []byte) bool {
 }
 
 // droppedExtended is the lines of left, missing's entries of found, that no line the head added
-// extends (py:379-397), in left's order. Each head file has one pool: the spare lines
-// of the first entry of found in that file, less every text an entry of found has, so a dropped
-// line's own copies never stand for another. In left's order, an entry of droppedExtendedWords words
-// or more takes one copy of the first line of its pool, in the pool's order, with a copy left that
-// extends it, and does not print. It does not change found's spare lines.
-func droppedExtended(left, found []droppedEntry) []string {
+// extends or holds as the PR's own edit (py:379-397, and the own edits of tag v0.34.0's
+// extended), in left's order. Each head file has one pool: the spare lines of the first entry of
+// found in that file, less every text an entry of found has, so a dropped line's own copies never
+// stand for another. In left's order, an entry of droppedExtendedWords words or more takes one copy
+// of the first line of its pool, in the pool's order, with a copy left that extends it, and does not
+// print. Where the head has the entry's file and own reads the PR's commits, it then spends the first
+// edit of the PR's own (own.edits, read once, in the hunks' order) that can stand for it (ours) and
+// that, made in it (droppedRebased), gives that line or a line it extends. With no line that extends
+// it, it takes instead the first line of its pool that such an edit, made in it, gives, and spends
+// that edit. A nil own, or an entry with no origin, has no own edits. It does not change found's spare
+// lines. The error is a stop, or where the Python raises, from reading the PR's commits.
+func droppedExtended(left, found []droppedEntry, own *droppedOwn) ([]string, error) {
 	pools := map[droppedHeadFile]*droppedCounts{}
 	for _, e := range found {
 		if _, made := pools[e.file]; !made {
@@ -291,15 +298,127 @@ func droppedExtended(left, found []droppedEntry) []string {
 	for _, e := range found {
 		pools[e.file].drop(e.text)
 	}
+	x := &droppedSpend{spent: map[droppedFileLine]int{}, shared: map[droppedFileLine]int{}, itself: map[droppedFileLine]int{}}
+	var edits map[string]*droppedEdits // own.edits of the head files left, read once a line needs them
 	var lines []string
 	for _, e := range left {
 		pool := pools[e.file]
 		head, ok := pool.extending(e.text)
+		if own != nil && e.origin != nil && e.file.headHas && len(droppedWords(e.text)) >= droppedExtendedWords {
+			if edits == nil {
+				got, err := own.edits(droppedSortedNames(left))
+				if err != nil {
+					return nil, err
+				}
+				edits = got
+			}
+			if made := edits[e.file.name]; made != nil {
+				h, cleared, err := x.edit(made, e, pool, head, ok)
+				if err != nil {
+					return nil, err
+				}
+				head, ok = h, cleared
+			}
+		}
 		if !ok {
 			lines = append(lines, e.line)
 			continue
 		}
 		pool.take(head)
 	}
-	return lines
+	return lines, nil
+}
+
+// droppedFileLine is one line of one head file, by the head's name for it: a key of droppedSpend's.
+type droppedFileLine struct {
+	file, line string
+}
+
+// droppedSpend is what the dropped lines droppedExtended cleared have spent of the PR's own edits, per
+// head file and line: spent, per edit's new line, the dropped lines edits that made it stood for;
+// shared, per edit's old line, the dropped lines other than it that its edits stood for; itself, per
+// dropped line, the copies of it that edits of it stood for.
+type droppedSpend struct {
+	spent, shared, itself map[droppedFileLine]int
+}
+
+// edit is the head line that clears e and whether one does, after the PR's own edits in its file
+// (made): with a line of the pool that extends e (head, ok), the first edit that can stand for e and
+// that, made in e, gives head or a line head extends, which leaves head as it is; with none, the first
+// edit that can stand for e and the first line of those it gives, made in e, that the pool holds a copy
+// of. An edit used up there is spent: on its edit and its old line, its new line, and its old line or
+// e's own copies.
+func (x *droppedSpend) edit(made *droppedEdits, e droppedEntry, pool *droppedCounts, head []byte, ok bool) ([]byte, bool, error) {
+	name := e.file.name
+	for _, p := range made.every() {
+		yes, err := x.ours(name, made, p, e.text, e.origin)
+		if err != nil {
+			return nil, false, err
+		}
+		if !yes {
+			continue
+		}
+		var got []byte
+		for _, r := range droppedRebased([]byte(p.old), []byte(p.new), e.text) {
+			if ok && (bytes.Equal(r, head) || droppedExtends(r, head)) {
+				got = head
+				break
+			}
+			if !ok && pool.of(r) > 0 {
+				got = r
+				break
+			}
+		}
+		if got == nil {
+			continue
+		}
+		made.usedPair[p]++
+		made.usedOld[p.old]++
+		x.spent[droppedFileLine{file: name, line: p.new}]++
+		if p.old == string(e.text) {
+			x.itself[droppedFileLine{file: name, line: p.old}]++
+		} else {
+			x.shared[droppedFileLine{file: name, line: p.old}]++
+		}
+		return got, true, nil
+	}
+	return head, ok, nil
+}
+
+// ours reports whether edit p of the PR's own, in file name, can stand for dropped line text, given its
+// origin (the Python's ours). Commits the merge's PR side holds made the edit and some of it is unspent
+// (made), so an edit made after the merge counts for nothing, and that side holds more copies of the
+// edit's new line, beyond those its merge base has, than edits that made it have stood for, so no later
+// commit of the PR's own undid the edit before the merge. Then either text is the line the edit changed,
+// the merge base of the merge's parents had no copy of it, and the PR side holds fewer copies of it than
+// the base side by more than edits of it already stood for; or the copies of the edit's old line each
+// side edited (the PR's no more than the copies the merge base had that the PR side no longer holds) are
+// more than that merge base's copies, by more than dropped lines other than it that edits of it stood
+// for, and the base side's hunk that added text removed that old line, so the base changed it into text.
+func (x *droppedSpend) ours(name string, made *droppedEdits, p droppedPair, text []byte, o *droppedOrigin) (bool, error) {
+	m, err := made.made(o.pr)
+	if err != nil {
+		return false, err
+	}
+	old, new := []byte(p.old), []byte(p.new)
+	if m.pairs[p]-made.usedPair[p] <= 0 || m.cuts[p.old]-made.usedOld[p.old] <= 0 ||
+		x.spent[droppedFileLine{file: name, line: p.new}] >= o.side.of(new)-o.root.of(new) {
+		return false, nil
+	}
+	if bytes.Equal(old, text) {
+		return o.fresh && o.base.of(text)-o.side.of(text) > x.itself[droppedFileLine{file: name, line: p.old}], nil
+	}
+	edited, err := o.edited(old)
+	if err != nil {
+		return false, err
+	}
+	both := min(m.cuts[p.old], o.root.of(old)-o.side.of(old)) + edited - o.root.of(old)
+	if both <= x.shared[droppedFileLine{file: name, line: p.old}] {
+		return false, nil
+	}
+	replaced, err := o.edits()
+	if err != nil {
+		return false, err
+	}
+	return replaced[p.old], nil
 }
