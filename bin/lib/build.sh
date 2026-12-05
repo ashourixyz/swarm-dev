@@ -32,8 +32,8 @@ merge_rule() {
 # It shows no merge command: each brief gives its own (merge --head on the reviewed head, merge --board,
 # or none under merge = human), and the rule says only that it runs alone. Bash that writes merge text
 # to a file, or a gh api call that carries it, is a raw merge to the guard, so that text goes through
-# the Write tool or a quoted heredoc in a gh pr command. tests/guard_forms_test.sh feeds each Bash form
-# to the guard.
+# the Write tool or a quoted heredoc in a gh pr command. A kill goes by PID, since the guard refuses an
+# agent's pkill and killall. tests/guard_forms_test.sh feeds each Bash form to the guard.
 guard_rule() {
   # shellcheck disable=SC2016 # the forms are shown, not run
   printf '%s ' "The plugin's guard hook checks each Bash call, and these forms pass it." \
@@ -41,7 +41,8 @@ guard_rule() {
     'Text that mentions a merge (a PR body, a comment) goes in a file through the Write tool, passed with --body-file, or into a gh pr create, edit or comment as a quoted heredoc, `--body "$(cat <<'"'EOF'"' ... EOF)"`.' \
     'A gh api call that carries it is refused as a raw merge, and so is Bash that writes it to a file, through a redirect or tee, since that file could be run.' \
     'The agent that merges runs the merge command its brief gives alone in its Bash call, joined to nothing: no &&, ;, | or & around it.' \
-    "Wait with $1, in the background, never a loop of your own."
+    "Wait with $1, in the background, never a loop of your own." \
+    'Never run pkill or killall, which can hit another session'"'"'s process; kill by PID, the one you started ($!).'
   # shellcheck disable=SC2016 # the forms are shown, not run
   printf '%s' 'Delete a scratch path you made with the path spelled out in full, `rm -rf <absolute path>`: auto mode ran that for a builder with no permission prompt, where `rm -rf "$SP/$m"`, a path built from variables, stopped one on a prompt.'
 }

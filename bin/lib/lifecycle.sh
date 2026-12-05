@@ -5442,11 +5442,23 @@ wait_lead() {
   return 1
 }
 
-# UPGRADE_WAIT_MS: how long upgrade works in rounds before it names the agents still on an old version.
+# UPGRADE_WAIT_MS: the run's time limit, from its start: no round starts after it, and the end
+# (upgrade_end) names the agents still on an old version.
 UPGRADE_WAIT_MS="${SWARM_UPGRADE_WAIT_MS:-7200000}"
 # UPGRADE_GRACE_MS: how much longer it waits for a conductor it gave up on to go idle, to withdraw
-# the request by prompt.
-UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-300000}"
+# the request by prompt; less than UPGRADE_STOP_MS, so the end has time left to send it.
+UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-60000}"
+# UPGRADE_STOP_MS: how long past the limit the work under way may still take before the run is
+# stopped there, whatever a herdr call or a round takes (UPGRADE_HALT, upgrade_stopped): a restart
+# begun before the limit, whose herdr agent start may take UPGRADE_START_MS, and the end's prompts and
+# conductor restarts. SWARM_UPGRADE_STOP_MS sets it when it is a whole number of milliseconds.
+UPGRADE_STOP_MS=120000
+[[ ! "${SWARM_UPGRADE_STOP_MS:-}" =~ ^[1-9][0-9]*$ ]] || UPGRADE_STOP_MS="${SWARM_UPGRADE_STOP_MS}"
+# UPGRADE_KILL_SECONDS: how long a stopped process group has to end on a TERM before it gets a KILL.
+UPGRADE_KILL_SECONDS=1
+# UPGRADE_UNWIND_SECONDS: how long a stop has, once the rounds are stopped, to tell the conductors it
+# paused to carry on (upgrade_unwind), so a herdr that hangs then holds the run a few seconds at most.
+UPGRADE_UNWIND_SECONDS=10
 # UPGRADE_PID: the running upgrade's pid, scope (its epic, - for every agent) and log, one upgrade
 # per project. UPGRADE_DIR: that run's own records, a file per agent name: epic- (upgrade_epic), hand-
 # (its handover file), asked- (prompt or note), ready- (idle with its handover in, this round), done-
@@ -5456,12 +5468,17 @@ UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-300000}"
 # resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
 # session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
 # skip it); summary, the lines it prints at the end; closed, the names skipped as closed; checked,
-# made once the closed check ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how
+# made once the closed check ran (upgrade_reread); why, a failed restart's; limit, made when the
+# rounds reach UPGRADE_WAIT_MS; and ended, made when they ran to their end (upgrade_work). UPGRADE_SAID: how
 # upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's agent list, read once per
 # round (upgrade_herdr).
 # UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
 # UPGRADE_REOPENED: the conductors the last reread reopened (upgrade_reopen), space-separated.
 # UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+# UPGRADE_HALT: the run's end, in milliseconds since the epoch: its start plus UPGRADE_WAIT_MS and
+# UPGRADE_STOP_MS. UPGRADE_WORK: the pid of the rounds (upgrade_work), which
+# leads their process group. UPGRADE_ALARM: the pid of the alarm that stops them at UPGRADE_HALT.
+# UPGRADE_GUARD: the pid of the guard of the group upgrade_group started last (upgrade_guard).
 UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
 UPGRADE_DIR=""
 UPGRADE_SAID=""
@@ -5471,6 +5488,10 @@ UPGRADE_REOPENED=""
 UPGRADE_WANT=""
 UPGRADE_NEW=""
 UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+UPGRADE_HALT=""
+UPGRADE_WORK=""
+UPGRADE_ALARM=""
+UPGRADE_GUARD=""
 
 # upgrade_agents [<epic>|backlog] [--foreground] — after `claude plugin update`, move <epic>'s Claude
 # agents (its conductor, builders and review agents; backlog's, the stories with no epic; with
@@ -5478,15 +5499,17 @@ UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_min
 # with --resume, so it keeps its context. Unless --foreground (or as the detached worker,
 # SWARM_UPGRADE_WORKER=1), it runs itself again detached (upgrade_detach) and prints that run's pid
 # and log; while an upgrade runs here, it starts nothing
-# and names that one, failing when that one's scope does not cover this one's. It works in rounds
-# (upgrade_round) until no agent waits, or until UPGRADE_WAIT_MS has passed (upgrade_end), then prints
+# and names that one, failing when that one's scope does not cover this one's. Its rounds run in a
+# process group of their own (upgrade_work) while this shell waits: until no agent waits, or until
+# UPGRADE_WAIT_MS has passed (upgrade_end). It then prints
 # one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or already on this
 # version, then one `skipped (closed):` line naming the agents it skipped as closed (upgrade_closed),
-# and last a tally (upgrade_tally), so a log that stops before it was cut off. A TERM or HUP
-# names the agents it had not moved and tells each conductor it paused, but one skipped as closed, to
-# carry on first (upgrade_stopped). A run that never read herdr's list fails, saying no agent was moved. Worktrees are never touched. Fails when any agent was left on its old version.
+# and last a tally (upgrade_tally), so a log that stops before it was cut off. At the run's end
+# (UPGRADE_HALT, an alarm's USR1), on a TERM or an INT, or when the rounds fail, it stops that whole
+# group at once, however long a herdr call or a round takes, names the agents it had not moved and
+# tells each conductor it paused, but one skipped as closed, to carry on (upgrade_stopped). A run that never read herdr's list fails, saying no agent was moved. Worktrees are never touched. Fails when any agent was left on its old version.
 upgrade_agents() {
-  local epic="" fg="" a new log end name pane role cur f rc=0
+  local epic="" fg="" a new log end rc=0
   [[ "${SWARM_UPGRADE_WORKER:-}" != 1 ]] || fg=1
   unset SWARM_UPGRADE_WORKER
   for a in "$@"; do
@@ -5508,32 +5531,61 @@ upgrade_agents() {
   upgrade_lock "${log}" "${epic}" || { [[ $? -eq 1 ]] && return 0; return 1; }
   UPGRADE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/swarm-upgrade-run.XXXXXX")" || { upgrade_unlock; die "upgrade: cannot make a folder in ${TMPDIR:-/tmp}"; }
   UPGRADE_NEW="${new}"; UPGRADE_WANT="$(upgrade_want "${epic}")"
-  # Both act only in this shell (upgrade_mine): a subshell bash has just forked, a pipeline's included,
-  # can run a trap it inherited before it resets them, and must neither clean up nor report the run.
-  # TERM only: the worker runs under nohup, which ignores HUP for good, and a --foreground run's
-  # swarm.sh turns a HUP into a TERM to it.
+  # The traps act only in this shell (upgrade_mine): a subshell bash has just forked, a pipeline's
+  # included, can run a trap it inherited before it resets them, and must neither clean up nor report
+  # the run. Each cuts the wait below short at once. No HUP: the worker runs under nohup, which ignores
+  # HUP for good, and a --foreground run's swarm.sh turns a HUP, and an INT, into a TERM to this shell
+  # (main_signal), which as a background job ignores INT itself.
   # Its own output on fds 7 and 8 too: a trap runs with the redirections of the command it cut into
   # (a 2>/dev/null, a > list), and upgrade_stopped writes the summary back here.
   exec 7>&1 8>&2
   UPGRADE_SHELL="$(exec sh -c 'echo "${PPID}"')"
-  trap 'upgrade_mine || exit; rm -rf "${UPGRADE_DIR}"; upgrade_unlock' EXIT
-  trap 'upgrade_mine || exit 143; upgrade_stopped 143' TERM
+  trap 'upgrade_mine || exit; upgrade_halt; rm -rf "${UPGRADE_DIR}"; upgrade_unlock' EXIT
+  trap 'upgrade_mine || exit 143; upgrade_stopped "was stopped" stopped 143' TERM INT
+  trap 'upgrade_mine || exit 143; upgrade_stopped "reached its time limit" "stopped (time limit)"' USR1
   echo "swarm.sh upgrade${epic:+ ${epic}} to ${new}: pid $$, started $(date '+%F %T')"
   end=$(($(now_ms) + UPGRADE_WAIT_MS))
-  until upgrade_round "${UPGRADE_WANT}" "${new}" "${end}"; do
-    if (($(now_ms) >= end)); then upgrade_end "${UPGRADE_WANT}" "${new}"; break; fi
+  UPGRADE_HALT=$((end + UPGRADE_STOP_MS))
+  upgrade_alarm "${UPGRADE_HALT}" USR1 "${UPGRADE_SHELL}" &
+  UPGRADE_ALARM=$!
+  upgrade_group upgrade_work "${new}" "${end}"
+  UPGRADE_WORK="${UPGRADE_GROUP}"
+  wait "${UPGRADE_WORK}" 2>/dev/null || rc=$?   # stderr off: bash prints no "Terminated" line for a killed job
+  if [[ ! -e "${UPGRADE_DIR}/ended" ]]; then
+    # A signal to the rounds themselves is a stop too: main_signal's kill_tree reaches them before this shell.
+    ((rc <= 128)) || upgrade_stopped "was stopped" stopped 143
+    upgrade_stopped "failed (exit ${rc})" "stopped (failed)" "${rc}"
+  fi
+  trap '' TERM INT USR1   # the rounds ran to their end: what is left only prints
+  UPGRADE_WORK=""   # and what they left running (a tell's wake check) is not the run's to stop
+  upgrade_halt
+  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
+  rc="$(upgrade_rc)"
+  if [[ -e "${UPGRADE_DIR}/limit" ]]; then upgrade_tally "stopped (time limit)" "${rc}"; else upgrade_tally "done" "${rc}"; fi
+  return "${rc}"
+}
+
+# upgrade_work <version> <end-ms> — the run's rounds, in a process group of their own: upgrade_round
+# until no agent waits or <end-ms> has passed, then the end (upgrade_end), its mark limit made first;
+# then one line per agent of the run already on <version> that the run did not touch, and last the mark
+# ended, so upgrade_agents tells rounds that ran to their end from rounds that were cut off.
+upgrade_work() {
+  local name pane role cur
+  until upgrade_round "${UPGRADE_WANT}" "$1" "$2"; do
+    if (($(now_ms) >= $2)); then : > "${UPGRADE_DIR}/limit"; upgrade_end "${UPGRADE_WANT}" "$1"; break; fi
     nap 5
   done
-  trap - TERM
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && "${cur}" == new ]] || continue
-    [[ -e "${UPGRADE_DIR}/done-${name}" || -e "${UPGRADE_DIR}/left-${name}" || -e "${UPGRADE_DIR}/kept-${name}" || -e "${UPGRADE_DIR}/closed-${name}" ]] || echo "${name}: already on ${new}"
-  done <<< "$(upgrade_list "${UPGRADE_WANT}" "${new}")"
-  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
-  for f in "${UPGRADE_DIR}"/left-*; do [[ ! -e "${f}" ]] || rc=1; break; done
-  [[ -e "${UPGRADE_DIR}/list" ]] || rc=1   # herdr's list never read: nothing was moved
-  upgrade_tally "done" "${rc}"
-  return "${rc}"
+    upgrade_pending "${name}" || continue
+    echo "${name}: already on $1"
+  done <<< "$(upgrade_list "${UPGRADE_WANT}" "$1")"
+  : > "${UPGRADE_DIR}/ended"
+}
+
+# upgrade_pending <name> — succeed while this run has neither moved, left, kept nor skipped <name>.
+upgrade_pending() {
+  [[ ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/left-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" ]]
 }
 
 # upgrade_mine — succeed in the shell that set the run's traps (UPGRADE_SHELL): bash 3.2 has no
@@ -5541,54 +5593,178 @@ upgrade_agents() {
 # the parent of a process it execs.
 upgrade_mine() { [[ "$(exec sh -c 'echo "${PPID}"')" == "${UPGRADE_SHELL}" ]]; }
 
-# upgrade_tally <done|stopped> <exit> — the log's last line: how many agents this run moved to a new
-# version (their `<old> -> <new>` lines) and how many it left on an old one. The agents it skipped as
-# closed (upgrade_closed) count as neither: they are named on one line just before it.
-upgrade_tally() {
-  local f moved left=0
-  [[ ! -s "${UPGRADE_DIR}/closed" ]] || echo "skipped (closed):$(cat "${UPGRADE_DIR}/closed")"
-  moved="$(grep -c ' -> ' "${UPGRADE_DIR}/summary" 2>/dev/null)" || moved=0
-  for f in "${UPGRADE_DIR}"/left-*; do [[ ! -e "${f}" ]] || left=$((left + 1)); done
-  echo "upgrade $1: ${moved} moved, ${left} left (exit $2)"
+# upgrade_group <function> [args] — run <function> in the background, in a process group of its own
+# (set -m) and with stdin from /dev/null, so one kill reaches every process it starts, one a dead
+# parent left behind too; UPGRADE_GROUP is its pid, which is the group's id, and UPGRADE_GUARD the pid
+# of its guard (upgrade_guard). TERM and INT go back to their defaults in it: a stop ignores them
+# (upgrade_stopped), and every process it starts would too.
+upgrade_group() {
+  set -m
+  ( set +m; trap - TERM INT; "$@" ) </dev/null &
+  UPGRADE_GROUP=$!
+  set +m
+  upgrade_guard "${UPGRADE_GROUP}" "${UPGRADE_SHELL}" &
+  UPGRADE_GUARD=$!
 }
 
-# upgrade_stopped <exit> — on a TERM (143): each agent in the run still on its old version and not
-# paused is left, with its resume hint when its restart was cut off (a hint- file names it even when
-# herdr no longer lists it); then each
-# conductor this run asked for a handover and has neither moved nor been skipped as closed is told
-# which of its builders were restarted and to carry on as before, and its pause marker removed, so
-# none stays paused with nobody to wake it. One skipped as closed (upgrade_closed) is told nothing,
-# and stays skipped. Then the summary and the tally, and it exits <exit>. A KILL or a reboot leaves
-# them paused: the marker stops holding back tell's wake prompt once it is an hour old.
+# upgrade_guard <pgid> <pid> — run in the background, as a child of <pid>, this run's shell: join
+# process group <pgid>, and KILL that whole group once <pid> is no longer its parent, read every
+# second. A KILL to that shell, or to the process group it runs in, runs no trap, and would leave the
+# group running on its own. A TERM ends the guard with exit 0, as does a group already gone.
+upgrade_guard() {
+  exec perl -e '$SIG{TERM} = sub { exit 0 };
+    my ($g, $p) = @ARGV;
+    setpgrp(0, $g) or exit 0;
+    sleep 1 while getppid == $p;
+    kill "KILL", -$g' -- "$@"
+}
+
+# upgrade_alarm <at-ms> <signal> <pid> [kill-seconds] — run in the background: send <pid> (a process
+# group, as -<pgid>) <signal> once <at-ms>, in milliseconds since the epoch, has passed, and with
+# [kill-seconds] a KILL that much later, for what did not end on <signal>. It reads the clock at least
+# every 5 seconds, so a machine that slept fires it on waking; a TERM ends it with exit 0, so killing
+# it prints no "Terminated" line.
+upgrade_alarm() {
+  exec perl -MTime::HiRes=time,sleep -e '$SIG{TERM} = sub { exit 0 };
+    my ($at, $sig, $pid, $after) = @ARGV;
+    while ((my $t = $at / 1000 - time) > 0) { sleep($t < 5 ? $t : 5) }
+    kill $sig, $pid;
+    if (defined $after) { sleep $after; kill "KILL", $pid }
+    exit 0' -- "$@"
+}
+
+# upgrade_halt — stop the run's alarm (UPGRADE_ALARM) and the guard of its rounds (UPGRADE_GUARD),
+# then every process of its rounds while they run (UPGRADE_WORK's group, upgrade_end_group).
+upgrade_halt() {
+  upgrade_quit "${UPGRADE_ALARM}"; UPGRADE_ALARM=""
+  upgrade_quit "${UPGRADE_GUARD}"; UPGRADE_GUARD=""
+  [[ -z "${UPGRADE_WORK}" ]] || { upgrade_end_group "${UPGRADE_WORK}"; UPGRADE_WORK=""; }
+}
+
+# upgrade_quit [pid] — TERM an alarm or guard of this shell's, which exits 0 on it, and reap it.
+upgrade_quit() {
+  [[ -n "${1:-}" ]] || return 0
+  kill "$1" 2>/dev/null || true
+  { wait "$1"; } 2>/dev/null || true
+}
+
+# upgrade_end_group <pgid> — TERM process group <pgid>; KILL what is still in it after
+# UPGRADE_KILL_SECONDS (a call that does not end on a TERM), and return once it is empty, read every
+# tenth of a second, or UPGRADE_KILL_SECONDS after that. Its leader, a job of this shell, is reaped
+# with stderr off, so bash prints no "Terminated" line for it.
+upgrade_end_group() {
+  local i n=$((UPGRADE_KILL_SECONDS * 10))
+  kill -TERM -- "-$1" 2>/dev/null || true
+  for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
+  kill -KILL -- "-$1" 2>/dev/null || true
+  for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
+  { wait "$1"; } 2>/dev/null || true
+}
+
+# upgrade_rc — the run's exit code: 1 when it left an agent on its old version, or never read herdr's
+# list and so moved none; else 0.
+upgrade_rc() {
+  local f
+  [[ -e "${UPGRADE_DIR}/list" ]] || { echo 1; return; }
+  for f in "${UPGRADE_DIR}"/left-*; do [[ ! -e "${f}" ]] || { echo 1; return; }; done
+  echo 0
+}
+
+# upgrade_tally <label> <exit> — the log's last line, `upgrade <label>: <n> moved, <m> left (exit
+# <exit>)`: how many agents this run moved to a new version (their `<old> -> <new>` lines) and how many
+# it left on an old one. A label but done (a stop) adds `; not moved: <names>`, those it left: none
+# when it left none, not known when herdr's list was never read. The agents it skipped as closed
+# (upgrade_closed) count as neither: they are named on one line just before it.
+upgrade_tally() {
+  local f moved left=0 unmoved=""
+  [[ ! -s "${UPGRADE_DIR}/closed" ]] || echo "skipped (closed):$(cat "${UPGRADE_DIR}/closed")"
+  moved="$(grep -c ' -> ' "${UPGRADE_DIR}/summary" 2>/dev/null)" || moved=0
+  for f in "${UPGRADE_DIR}"/left-*; do [[ -e "${f}" ]] || continue; left=$((left + 1)); unmoved+=" ${f##*/left-}"; done
+  if [[ "$1" == "done" ]]; then echo "upgrade done: ${moved} moved, ${left} left (exit $2)"; return; fi
+  if [[ -z "${unmoved}" && -e "${UPGRADE_DIR}/list" ]]; then unmoved=" none"
+  elif [[ -z "${unmoved}" ]]; then unmoved=" not known, as herdr's agent list was never read"; fi
+  echo "upgrade $1: ${moved} moved, ${left} left (exit $2); not moved:${unmoved}"
+}
+
+# upgrade_stopped <phrase> <label> [exit] — end the run early, however long a herdr call or a round
+# takes: on a TERM or an INT (`was stopped`, exit 143), at the run's end (UPGRADE_HALT, `reached its
+# time limit`) or when the rounds failed. Every process of the rounds is stopped first (upgrade_halt).
+# Then each agent in the last round's list still on its old version and not paused is left, for "the
+# upgrade <phrase>", with its resume hint when its restart was cut off (a hint- file names it even when
+# the list does not). The reads and prompts that follow run in a process group of their own, stopped
+# after UPGRADE_UNWIND_SECONDS, or at once on another TERM or INT (upgrade_unwind): herdr's list read again, for an agent the last round's list
+# missed, then each conductor this run asked for a handover that has neither moved nor been skipped as
+# closed is told which of its builders were restarted and to carry on as before, and its pause marker
+# removed, so none stays paused with nobody to wake it. One not told by then loses its marker too, and
+# is named, to tell by hand. One skipped as closed (upgrade_closed) is told nothing, and stays skipped.
+# Then the summary and the tally (upgrade_tally <label>), and it exits [exit], by default upgrade_rc's.
+# A KILL or a reboot leaves them paused: the marker stops holding back tell's wake prompt once it is
+# an hour old.
 upgrade_stopped() {
+  local f n name pane role cur u a g rc=0
+  trap '' TERM INT USR1   # one stop at a time
+  exec 1>&7 2>&8   # the run's own output, not that of the command the signal cut into
+  set +e   # a signal can land where errexit holds; a stop must run to its end regardless
+  upgrade_halt
+  if [[ -f "${UPGRADE_DIR}/list" ]]; then
+    while IFS=$'\t' read -r name pane role cur; do
+      [[ -n "${name}" && "${cur}" == old && ! -e "${UPGRADE_DIR}/hand-${name}" ]] || continue
+      upgrade_epic "${name}" "${role}" >/dev/null
+      upgrade_left "${name}" "the upgrade $1$(upgrade_hint "${name}")"
+    done <<< "$(upgrade_open < "${UPGRADE_DIR}/list")"
+  fi
+  for f in "${UPGRADE_DIR}"/hint-*; do
+    n="${f##*/hint-}"
+    [[ -e "${f}" && ! -e "${UPGRADE_DIR}/hand-${n}" ]] || continue
+    upgrade_pending "${n}" || continue
+    upgrade_left "${n}" "the upgrade $1$(upgrade_hint "${n}")"
+  done
+  upgrade_group upgrade_unwind "$1"
+  u="${UPGRADE_GROUP}"; g="${UPGRADE_GUARD}"; UPGRADE_GUARD=""
+  upgrade_alarm $(($(now_ms) + UPGRADE_UNWIND_SECONDS * 1000)) TERM "-${u}" "${UPGRADE_KILL_SECONDS}" &
+  a=$!
+  trap : TERM INT   # another stop cuts the wait short, and the wind-down with it
+  wait "${u}" 2>/dev/null || rc=$?
+  trap '' TERM INT
+  upgrade_quit "${a}"; upgrade_quit "${g}"
+  ((rc <= 128)) || upgrade_end_group "${u}"   # cut off: KILL what did not end on the TERM
+  for f in "${UPGRADE_DIR}"/hand-*; do
+    n="${f##*/hand-}"
+    [[ -e "${f}" ]] || continue
+    upgrade_pending "${n}" || continue
+    rm -f "$(upgrade_paused "${n}")"
+    upgrade_left "${n}" "the upgrade $1, and it could not be told to carry on in time: tell it by hand$(upgrade_hint "${n}")"
+  done
+  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
+  rc="${3:-$(upgrade_rc)}"
+  upgrade_tally "$2" "${rc}"
+  exit "${rc}"
+}
+
+# upgrade_unwind <phrase> — a stop's reads and prompts, which upgrade_stopped bounds: each agent of the
+# run in herdr's list now, still on its old version, not paused and not yet left, is left for "the
+# upgrade <phrase>"; then each conductor this run asked for a handover that has neither moved nor been
+# skipped as closed is told which of its builders were restarted and to carry on as before, and its
+# pause marker removed.
+upgrade_unwind() {
   local f n name pane role cur about
-  trap - TERM
-  exec 1>&7 2>&8   # the run's own output, not that of the command the TERM cut into
-  set +e   # a TERM can land where errexit holds (between rounds); a stop must run to its end regardless
   UPGRADE_HERDR=""
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && "${cur}" == old && ! -e "${UPGRADE_DIR}/hand-${name}" ]] || continue
     upgrade_epic "${name}" "${role}" >/dev/null
-    upgrade_left "${name}" "the upgrade was stopped$(upgrade_hint "${name}")"
-  done <<< "$(upgrade_list "${UPGRADE_WANT}" "${UPGRADE_NEW}" </dev/null | upgrade_open)"
-  for f in "${UPGRADE_DIR}"/hint-*; do
-    n="${f##*/hint-}"
-    [[ -e "${f}" && ! -e "${UPGRADE_DIR}/done-${n}" && ! -e "${UPGRADE_DIR}/left-${n}" && ! -e "${UPGRADE_DIR}/kept-${n}" && ! -e "${UPGRADE_DIR}/closed-${n}" && ! -e "${UPGRADE_DIR}/hand-${n}" ]] || continue
-    upgrade_left "${n}" "the upgrade was stopped$(upgrade_hint "${n}")"
-  done
+    upgrade_left "${name}" "the upgrade $1$(upgrade_hint "${name}")"
+  done <<< "$(upgrade_list "${UPGRADE_WANT}" "${UPGRADE_NEW}" | upgrade_open)"
   for f in "${UPGRADE_DIR}"/hand-*; do
     n="${f##*/hand-}"
-    [[ -e "${f}" && ! -e "${UPGRADE_DIR}/done-${n}" && ! -e "${UPGRADE_DIR}/left-${n}" && ! -e "${UPGRADE_DIR}/kept-${n}" && ! -e "${UPGRADE_DIR}/closed-${n}" ]] || continue
-    pane="$(agent_field "${n}" pane_id </dev/null)"
+    [[ -e "${f}" ]] || continue
+    upgrade_pending "${n}" || continue
+    pane="$(agent_field "${n}" pane_id)"
     about="$(upgrade_about "$(upgrade_epic "${n}" conduct)" "${UPGRADE_NEW}")"
-    upgrade_say "${n}" "${pane}" "swarm.sh upgrade was stopped before it moved you. ${about} Ignore its request, and carry on as before, on the version you run." </dev/null \
+    upgrade_say "${n}" "${pane}" "swarm.sh upgrade $1 before it moved you. ${about} Ignore its request, and carry on as before, on the version you run." \
       || echo "${n}: could not be told to carry on; tell it by hand" >> "${UPGRADE_DIR}/summary"
     rm -f "$(upgrade_paused "${n}")"
-    upgrade_left "${n}" "the upgrade was stopped, told to carry on as before$(upgrade_hint "${n}")"
+    upgrade_left "${n}" "the upgrade $1, told to carry on as before$(upgrade_hint "${n}")"
   done
-  cat "${UPGRADE_DIR}/summary" 2>/dev/null || true
-  upgrade_tally stopped "$1"
-  exit "$1"
 }
 
 # upgrade_hint <name> — `; <how to resume it>` while <name>'s restart is under way or failed once its
@@ -5597,14 +5773,15 @@ upgrade_hint() { [[ ! -s "${UPGRADE_DIR}/hint-$1" ]] || printf '; %s' "$(cat "${
 
 # upgrade_detach <log> [epic] — run upgrade again as its worker (SWARM_UPGRADE_WORKER=1, which main
 # logs as the run's one event), detached: nohup, in a session and so a process group of its own
-# (setsid), its output appended to <log>. Once the worker holds this project's upgrade (upgrade_lock),
+# (setsid), its output appended to <log>, and INT back to its default: a background job ignores INT,
+# and so would the worker, though an INT to its pid stops it. Once the worker holds this project's upgrade (upgrade_lock),
 # print its pid and log; a worker that exits first, as one that finds another upgrade running does,
 # has its lines printed here and its exit code returned, so what is printed is the working run's.
 upgrade_detach() {
   local pid from=0 rc i
   mkdir -p "${1%/*}" || die "upgrade: cannot make ${1%/*}"
   [[ ! -f "$1" ]] || from=$(($(wc -c < "$1")))
-  SWARM_UPGRADE_WORKER=1 nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+  SWARM_UPGRADE_WORKER=1 nohup python3 -I -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
     bash "${SWARM_HOME}/bin/swarm.sh" upgrade ${2:+"$2"} >> "$1" 2>&1 </dev/null &
   pid=$!
   for ((i = 0; i < 300; i++)); do
@@ -5761,12 +5938,29 @@ upgrade_reread() {
   done <<< "${prev}"
 }
 
-# upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round (60
-# seconds, scaled as nap is), never past <end-ms>; one still busy then waits for the next round.
+# upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round
+# (upgrade_round_ms), never past <end-ms>; one still busy then waits for the next round.
 upgrade_round_end() {
   local r
-  r=$(($(now_ms) + $(awk -v s="$(scaled 60)" 'BEGIN { printf "%d", s * 1000 }')))
+  r=$(($(now_ms) + $(upgrade_round_ms)))
   echo $((r < $1 ? r : $1))
+}
+
+# upgrade_round_ms — a round, in milliseconds: 60 seconds, scaled as nap is.
+upgrade_round_ms() { awk -v s="$(scaled 60)" 'BEGIN { printf "%d", s * 1000 }'; }
+
+# UPGRADE_START_MS: how long a restart's herdr agent start may take to bring claude back.
+UPGRADE_START_MS=60000
+
+# upgrade_start_ms — the --timeout of a restart's herdr agent start: UPGRADE_START_MS, or the time left
+# before the run's end (UPGRADE_HALT) when that is less, so a start in flight ends with the run.
+upgrade_start_ms() {
+  local left
+  [[ -n "${UPGRADE_HALT}" ]] || { echo "${UPGRADE_START_MS}"; return; }
+  left=$((UPGRADE_HALT - $(now_ms)))
+  ((left < UPGRADE_START_MS)) || left="${UPGRADE_START_MS}"
+  ((left > 0)) || left=1
+  echo "${left}"
 }
 
 # upgrade_read_herdr — read herdr's agent list for the round (UPGRADE_HERDR); fails, keeping none,
@@ -6235,7 +6429,9 @@ UPGRADE_HINT=""
 # the one agents.tsv recorded, followed through its resume command to where a /clear moved it
 # (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
 # claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
-# a later /clear and swarm.sh restart read. Any failure once claude
+# a later /clear and swarm.sh restart read. With less than a round left before the run's end
+# (UPGRADE_HALT) it sends no key and leaves the agent, and the start's --timeout is never past that
+# end (upgrade_start_ms). Any failure once claude
 # has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
 # stops only this agent.
 upgrade_one() {
@@ -6273,6 +6469,10 @@ upgrade_one() {
   if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
   resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
   why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  # The ctrl+c below cannot be taken back, so a restart with less than a round left before the run's
+  # end (UPGRADE_HALT) is not begun: its start, cut off there, would leave the pane without its claude.
+  [[ -z "${UPGRADE_HALT}" ]] || (( UPGRADE_HALT - $(now_ms) >= $(upgrade_round_ms) )) \
+    || die "${name}: too near the end of the run to restart it, left on ${old}"
   resume_file "${name}" "${key}" "${names}" "${resume[@]}"
   a="$(upgrade_path)"
   # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
@@ -6290,7 +6490,7 @@ upgrade_one() {
   done
   local -x SWARM_RESUME="${RESUME_DIR}/${key}.argv"
   PATH="${a}" clean_env "${pane}" "${name}" "${names}" keep   # the agent's PATH; herdr below still runs from the lead's
-  out="$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout 60000 -- --resume "${session}" ${flags[@]+"${flags[@]}"} 2>&1)" \
+  out="$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "$(upgrade_start_ms)" -- --resume "${session}" ${flags[@]+"${flags[@]}"} 2>&1)" \
     || die "${name}: herdr could not start it again (${out})"
   trap - EXIT
   [[ -z "${UPGRADE_DIR}" ]] || rm -f "${UPGRADE_DIR}/hint-${name}"
