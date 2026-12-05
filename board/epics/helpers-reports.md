@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [foundation-exit, helpers-shared]
+depends_on: [foundation-exit, helpers-shared-base, helpers-shared-sections]
 ---
 
 # The helpers behind outcomes, dataset, retro and handover run as Go: outcomes_join, outcomes_rows, dataset, retro_report, the five retro_<name>.py files, handover.py and recurring.py
@@ -23,6 +23,12 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Never loop outcomes, retro or dataset against the real repo (AGENTS.md).
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/sites.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs a Python file records its outputs as Go testdata, or skips once the file is gone; the story that deletes the file lists it.
+
+**Planned ahead (2026-12-05):** the user asked to plan this epic before helpers-shared lands. Every story is blocked on helpers-shared-base and helpers-shared-sections as well as its own dependencies.
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
@@ -35,7 +41,7 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - tests/
 
 **Shared rules cited above:**
-- L2: Lead: cut a v0.32.x patch to the prerelease ref as ports merge (HLD:307). If the swarm stalls, revert or fix the port on main, move the ref back and restart the sessions (HLD:433-436). After each patch, and before and after each stable move, the lead checks that stable and prerelease point at their expected tags: the lead and every agent share one gh login, so the ruleset cannot tell an agent's push from the lead's.
+- L2: Lead: cut a v0.34.x patch to the prerelease ref as ports merge (HLD:307). If the swarm stalls, revert or fix the port on main, move the ref back and restart the sessions (HLD:433-436). After each patch, and before and after each stable move, the lead checks that stable and prerelease point at their expected tags: the lead and every agent share one gh login, so the ruleset cannot tell an agent's push from the lead's.
 - P1: No stage: line. Every story is port: true, fix: true or tests-only. Anything else merged after v0.32.0 makes `next` ask for a minor (bin/lib/board.sh:477), and the freeze forbids it (HLD:345-348).
 - P2: The six port steps (HLD:250-262). A tests-only PR first rewrites the inside-reaching tests to drive swarm.sh from outside, passes on the bash, and shows each rewritten check can fail. The port PR then adds the Go, deletes the bash and Python it replaces, adds the command's marker file, repeats the mutation proofs on the Go, corrects every doc line that names a deleted file, and shows a clean differential run against the tree just before.
 - P3: One copy of each rule (goal 3). When bash left behind still calls a ported rule, that bash runs the binary for it in the same PR, through a `_` entry.

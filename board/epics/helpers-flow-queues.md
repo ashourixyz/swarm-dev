@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [foundation-exit, helpers-shared]
+depends_on: [foundation-exit, helpers-shared-base, helpers-shared-sections]
 ---
 
 # The flow sections about waiting and health run as Go: ci_health, lead_queue, idle_slots, holds, panes, start_failures, tell_refusals, time_in_state, run_times, test_runs, gh_calls and incidents
@@ -22,6 +22,12 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Stories are capped at about 300 lines: flow_ci_health.py is 434 and flow_lead_queue.py 327, so each is one or two stories, and the small sections go several to a story.
 - Never run flow against the real repo in a loop; once at most, after `gh api rate_limit` (AGENTS.md).
 - Port rules P13 and P14.
+
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/sites.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs a Python file records its outputs as Go testdata, or skips once the file is gone; the story that deletes the file lists it.
+
+**Planned ahead (2026-12-05):** the user asked to plan this epic before helpers-shared lands. Every story is blocked on helpers-shared-base and helpers-shared-sections as well as its own dependencies.
 
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
