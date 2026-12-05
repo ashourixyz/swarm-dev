@@ -705,6 +705,8 @@ PR once its check timeout passes. Add `merge_group:` to that workflow's `on:` tr
 so the required checks report on each group. infrafactory keeps no queue: its ruleset needs an approving review, and `merge_admin = on`
 merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base with a
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
+In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
+On a PR, macos.yml runs it as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
 
 It reads the PR back after `gh pr merge`, whether gh succeeded or not, since an error can follow a
 merge GitHub made. A PR that does not read as merged is read again a few times, then logged as
@@ -1495,6 +1497,7 @@ A check that starts, finishes or appears, a pending commit status, or no check r
 Once a check is read in progress, its red ends the wait within one 20-second poll.
 One that goes from queued to red between two reads is seen at the next read, up to 120 seconds later.
 A longer wait that would reach the deadline is cut to a second before it, so the wait still reads once more before it times out.
+While GitHub's REST budget is low, each pending pause is two or four times as long, and while it is nearly spent the wait lasts until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
 Concurrent waits on one head, such as a builder's, its review agent's and the lead's, share each poll's reads.
 A wait keeps each check-runs, commit-status and workflow-runs read it makes in `.swarm/poll-cache/` for under one poll: one second less than the poll or the retry pause, whichever is shorter (19 seconds by default).
 Another wait on that head takes a read that recent instead of asking GitHub, and two waits that need it at once make one read between them.

@@ -1,0 +1,19 @@
+---
+kind: code
+status: blocked
+epic: port-board-readers
+risk: high
+port: true
+depends_on: [pr-hld-go, pr-stories-go, hld-go, hld-plan-go, plan-pr-go, frame-board-fields, protected-switch, contents-switch, grants-tests-outside, grants-fixtures, merge-reader-fixtures, board-store, helpers-flow-reviews, helpers-reports, helpers-ci-gate, helpers-dropped-lines]
+needs: pr-hld-go: PRHLD; pr-stories-go: internal/storyprs; hld-go, hld-plan-go: internal/hld; plan-pr-go: HLDLookups; frame-board-fields: SWARMDEV_BOARD_IN_REPO and SWARMDEV_BOARD_REL; protected-switch: changes pr_hld's protected_paths call first; contents-switch: pr_contents runs the Go, so tests/pr_contents_test.sh is outside; grants-tests-outside, grants-fixtures, merge-reader-fixtures: the checks and fixtures this keeps; board-store and the helper epics (helpers-flow-reviews, helpers-reports, helpers-ci-gate, helpers-dropped-lines): this epic is planned ahead of them, so every story waits until they land
+touches: [cmd/swarm/grants.go, cmd/swarm/grants_test.go, cmd/swarm/reader_prhld.go, cmd/swarm/reader_itemfile.go, bin/ported/grants, bin/lib/board.sh:grants, bin/lib/board.sh:pr_hld, bin/lib/board.sh:plan_hld, bin/lib/board.sh:plan_head, bin/lib/board.sh:draft_epics, bin/lib/board.sh:planned_lines, bin/lib/board.sh:hld_top, bin/lib/board.sh:hld_lines, bin/lib/board.sh:epic_links, bin/lib/board.sh:item_file, bin/lib/merge.sh:merge_grant pr_hld call, docs/port/exit-codes.tsv:grants row, docs/port/fields.tsv:hld row, tests/nopy_list.txt:fx_grants_body line, tests/diff_fixtures_grants.sh:fx_grants_body]
+estimate_lines: 300
+easy: false
+---
+
+# swarm.sh grants and merge's pinned grant run in Go, and the bash HLD-over-a-PR code goes
+
+Listed for the user: it edits merge_grant's pr_hld call. Wires PRHLD (pr-hld-go) to internal/storyprs (pr-stories-go), internal/hld (hld-go, hld-plan-go), plan-pr-go's HLDLookups and the frame's board fields (frame-board-fields). The board repo's own name (git remote get-url origin, gh repo view nameWithOwner; board.sh:2601-2602) is read in the wiring through iface.Repo and iface.CodeHost with deadlines and passed as a value. cmd/swarm/grants.go: the `grants` entry takes a story, epic, HLD slug or PR URL, as grants() did (bin/lib/board.sh:2654-2669), and prints the HLD path and its grants, or `none`. item_file (:3166), which grants uses to resolve a name, gets one Go copy with a `_reader item-file` form, and bash item_file becomes one binary_run line for its callers at :3026 and :3294. Form pr-hld in cmd/swarm/reader_prhld.go for merge_grant's pinned call (bin/lib/merge.sh:281-287), keeping exit 3 and `<head> <base>`. Delete bash grants, pr_hld, plan_hld, plan_head, draft_epics and planned_lines only; epics_last and its helpers are hld-switch's, and own_repo and protected_paths are protected-switch's. Add bin/ported/grants; grants is in READ_ONLY_COMMANDS. docs/port/exit-codes.tsv:94 and docs/port/fields.tsv's hld row name the Go. Body fixture fx_grants_body runs `grants` and `_reader pr-hld` on the binary directly, in config-port's pattern.
+
+**Done when:**
+- bin/lib/board.sh has no grants(), pr_hld(), plan_hld(), plan_head(), draft_epics() or planned_lines(). tests/grants_test.sh, tests/pr_contents_test.sh, tests/merge_note_test.sh, tests/review_agent_test.sh, tests/grant_pinned_head_test.sh, tests/merge_rules_test.sh (:882-883, :1094-1107, :1222) and tests/plan_hld_test.sh pass. `tests/diff_run.sh --base origin/main HEAD` is clean for grants-fixtures', merge-reader-fixtures' (the moved head under a merge grant among them) and fx_go_paths_grants's fixtures, and fx_grants_body. tests/nopy_list.txt has `grants_body python3 awk sed perl` and tests/nopy_test.sh passes. The speed job's grants_paths row is within bounds. The PR body repeats grants-tests-outside's mutation proofs on the Go, and shows a FAIL from a worktree copy where `_reader pr-hld` drops exit 3.

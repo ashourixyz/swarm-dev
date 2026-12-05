@@ -122,6 +122,7 @@ Watching:
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes and retired agents' panes, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens.
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
@@ -352,6 +353,7 @@ the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is re
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, go test and the Go layer checks.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the four binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs `go test ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
+It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.

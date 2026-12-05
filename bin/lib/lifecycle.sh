@@ -2275,6 +2275,87 @@ tidy_worktrees() {
   echo "removed ${n} of ${m} worktrees, freed $(kb_size "${freed}")"
 }
 
+# TIDY_BOARD_DAYS: how long a later or blocked story's file goes unchanged in git before tidy --board
+# lists it.
+TIDY_BOARD_DAYS=30
+
+# tidy_board — tidy --board: the stories and epics on the board for the lead to go through with the
+# user, one line each with every reason that names it and the day git last changed its file:
+# - a story whose status is later or blocked and whose file no commit changed in TIDY_BOARD_DAYS
+# - a story whose epic: names an epic not on the board
+# - a story whose depends_on names a slug that is neither a story or epic on the board nor a file
+#   under stories/ or epics/ in the board's git history (a hand step such as operator:<x> is no slug,
+#   so it is skipped)
+# - an epic whose stories have all left the board but that is still there (epic_built: a missed
+#   finish)
+# It changes no file and makes no gh call. The dates come from one git log over the board's stories/
+# and epics/, so a file with uncommitted changes, or none committed yet, counts as changed today. On a
+# board outside git it can read no dates or history, so it says so, judges no age and reads every
+# depends_on not on the board as gone.
+tidy_board() {
+  local now hist="" dirty="" ingit=1 f slug st ep why line="" n=0 total=0 d dep when
+  now="$(date +%s)"
+  board_snapshot "${TMPDIR:-/tmp}/swarm-tidy-board.$$.written" || true
+  if git -C "${BOARD}" rev-parse -q --verify HEAD >/dev/null 2>&1; then
+    # One "<path><TAB><commit time><TAB><day>" line per file under stories/ or epics/ that git ever had,
+    # from its newest commit: the log runs newest first, so the first time a path shows is its last
+    # change. A commit's own line is "<time><TAB><day>"; a path starts with stories/ or epics/.
+    # shellcheck disable=SC2016 # $0 is awk's
+    hist="$(git -C "${BOARD}" log --relative --no-renames --format='%ct%x09%cs' --name-only -- stories/ epics/ \
+      | awk '/^[0-9]+\t/ { t = $0; next } $0 != "" && !($0 in s) { s[$0] = 1; print $0 "\t" t }')" \
+      || die "tidy --board: git could not read the history of ${BOARD}"
+    # Changed since the last commit, or untracked: a slug made again after its old file was deleted
+    # is untracked, and must not take the old file's date.
+    dirty="$(git -C "${BOARD}" diff --relative --name-only HEAD -- stories/ epics/ \
+      && git -C "${BOARD}" ls-files --others --exclude-standard -- stories/ epics/)" \
+      || die "tidy --board: git could not read the uncommitted changes in ${BOARD}"
+  else
+    ingit=0
+    echo "board: ${BOARD} has no git history, so no age is judged and every depends_on not on the board reads as gone"
+  fi
+  while IFS= read -r f <&3; do
+    slug="${f##*/}"; slug="${slug%.md}"; why=""; total=$((total + 1))
+    when="$(tidy_board_when "stories/${slug}.md")"
+    st="$(fm "${f}" status)"
+    if [[ ${ingit} == 1 && ( "${st}" == later || "${st}" == blocked ) ]]; then
+      d=$(( (now - ${when%% *}) / 86400 ))
+      (( d < TIDY_BOARD_DAYS )) || why+="; ${st}, and unchanged for ${d} days"
+    fi
+    ep="$(fm "${f}" epic)"
+    [[ -z "${ep}" || -f "${BOARD}/epics/${ep}.md" ]] || why+="; its epic ${ep} is not on the board"
+    for dep in $(story_deps "${f}"); do
+      [[ "${dep}" =~ ^[a-z0-9-]+$ ]] || continue
+      [[ ! -f "${BOARD}/stories/${dep}.md" && ! -f "${BOARD}/epics/${dep}.md" ]] || continue
+      ! awk -F'\t' -v a="stories/${dep}.md" -v b="epics/${dep}.md" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' <<< "${hist}" \
+        || continue
+      why+="; its depends_on ${dep} is neither on the board nor in its git history"
+    done
+    [[ -n "${why}" ]] || continue
+    line+="  story  ${slug}  ${why#; }  (last changed ${when#* })"$'\n'; n=$((n + 1))
+  done 3< <(board stories)
+  while IFS= read -r f <&3; do
+    slug="${f##*/}"; slug="${slug%.md}"; total=$((total + 1))
+    epic_built "${slug}" || continue
+    when="$(tidy_board_when "epics/${slug}.md")"
+    line+="  epic   ${slug}  every story of it has left the board, but it is still here: finish it with swarm.sh finish ${slug}  (last changed ${when#* })"$'\n'
+    n=$((n + 1))
+  done 3< <(board epics)
+  if [[ ${n} -eq 0 ]]; then echo "board: nothing to go through (${total} stories and epics looked at)"; return 0; fi
+  echo "board: ${n} of ${total} stories and epics to go through with the user:"
+  printf '%s' "${line}"
+  echo "(tidy --board changes nothing. For each line the user drops, take it off the board in a board PR, or with swarm.sh drop <slug> <reason> for an escalated story; a keep needs nothing.)"
+}
+
+# tidy_board_when <path under the board> — "<commit time> <day>" for the file's last change, read from
+# tidy_board's now, ingit, hist and dirty: today's, marked uncommitted, for a file changed since its
+# last commit or never committed, and "unknown, no git history" for its day on a board outside git.
+tidy_board_when() {
+  local t=""
+  if [[ ${ingit} == 0 ]]; then echo "${now} unknown, no git history"; return; fi
+  grep -qxF -- "$1" <<< "${dirty}" || t="$(awk -F'\t' -v p="$1" '$1 == p { print $2 " " $3; exit }' <<< "${hist}")"
+  if [[ -n "${t}" ]]; then echo "${t}"; else echo "${now} $(date +%Y-%m-%d) (uncommitted)"; fi
+}
+
 # kb_size <KB> — a size in KB for a person: KB under 1 MB, MB under 1 GB, else GB to one decimal.
 kb_size() { awk -v k="$1" 'BEGIN { if (k < 1024) printf "%d KB\n", k; else if (k < 1048576) printf "%d MB\n", k / 1024; else printf "%.1f GB\n", k / 1048576 }'; }
 
@@ -3545,8 +3626,9 @@ PLAN_STALL_MINUTES=60
 # .swarm/<slug>/started directory of such an epic or HLD that no record names; planned: only with a record
 # that lists an agent and no plan board PR worktree (plan_pr_open; _board-plan-<hld> for an HLD). Its agents are the record's `<pane>
 # <name>` lines and the attempt's start marks, .swarm/<epic>/started/<name> (plan_mark), newer than the
-# reference below: next_pane prunes a failed or closed pane from the record, never from the marks. Each
-# <name>, less a trailing -<epic>, writes .swarm/<epic>/<name>.json, which counts only when it is newer
+# reference below: next_pane prunes a failed or closed pane from the record, never from the marks. The
+# planners name each agent <name>-<epic>, so two plans' agents never share a name; a plan started before
+# that names it <name> alone, and is read the same way. Each <name>, less a trailing -<epic>, writes .swarm/<epic>/<name>.json, which counts only when it is newer
 # than its planner's resume reference and parses as JSON. The reference is the epic file; for
 # split-critic the scope worktree, so a split critic counts, and can be missing, only while that exists;
 # for an HLD .swarm/<hld>/base-rev, or the HLD file on a board outside the repo. A missing
@@ -3646,7 +3728,8 @@ for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s
         live_read=1
         [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
         # "<name> <status> <pane>" for each agent in a pane of this swarm's own tab records: another plan's
-        # agent of the same bare name (critic, lead) says nothing about this one.
+        # agent of the same bare name (critic, lead, in a plan started before names carried the epic) says
+        # nothing about this one.
         [[ -n "${LEAD_AGENTS_OK}" ]] \
           && live="$(SWARM_PANES="${panes}" json "'\n'.join('%s %s %s' % (a.get('name') or '-', a.get('agent_status') or 'unknown', a.get('pane_id')) for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
           || live_read=none
@@ -4167,7 +4250,12 @@ sign_seen() {
 # builder in it answering prompts wakes no one again, and while it works (no candidate) its manual
 # record and line are kept (key carry), so a poll that sees it working does not end the state. A pane
 # resend_pass sent Enter to this poll (<pane>.sent in LEAD_READS) is not classified: its read is gone. The exit: for a prompt, the user answers it in
-# its pane; for login, the user runs /login, then a resume tell; for api-error, read the pane and tell
+# its pane; for login, the user runs /login, then a resume tell, except on Bedrock (bedrock_on), where
+# /login renews nothing and a resumed agent keeps its dead token: a ready story's builder has its pane
+# closed and then no_agent_exit's restart, so the new builder takes the lead's live token; any other
+# builder goes to the user, since restart refuses a story that is not ready and a resume keeps the token;
+# any other agent is started again by the lead's restart rule (commands/swarm.md), whose every route for
+# it closes its pane first; for api-error, read the pane and tell
 # the user; for manual, a ready story's builder has its pane closed and then no_agent_exit's restart
 # (restart refuses a builder herdr still lists; cut_record finds its story), which starts a fresh
 # session for a builder its manual line marked (manual_mark), and any other agent has the user turn
@@ -4228,6 +4316,9 @@ manual_marked() {
 # prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
 # stop already seen stays seen.
 prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || true; }
+# bedrock_on — true when the session running swarm.sh uses Bedrock: CLAUDE_CODE_USE_BEDROCK is 1 or true,
+# the same rule agent_env_names passes Bedrock's token on by.
+bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
   local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
@@ -4337,7 +4428,9 @@ for f in sys.argv[1:]:
     if [[ "${kind}" == *:m ]]; then kind="${kind%:m}"; mfoot=1; fi
     # A prompt over the manual-mode footer: manual for a ready story's builder, whose restart clears both;
     # for any other agent a prompt the user answers, turning manual mode off too, so each new one reminds.
-    slug=""; footer=""; [[ "${kind}" != manual* ]] || slug="$(manual_slug "${name}")"
+    # A login on Bedrock needs the slug too: its exit restarts a ready story's builder.
+    slug=""; footer=""
+    if [[ "${kind}" == manual* ]] || { [[ "${kind}" == login ]] && bedrock_on; }; then slug="$(manual_slug "${name}")"; fi
     if [[ "${kind}" == manual-prompt ]]; then if [[ -n "${slug}" ]]; then kind=manual; else kind=prompt; footer=1; fi; fi
     # A ready story's builder in manual mode is marked for a fresh restart; only a read this poll whose
     # pane shows no manual-mode footer drops an agent's mark. One not read (at work, skipped, taken as
@@ -4356,7 +4449,11 @@ for f in sys.argv[1:]:
     [[ -z "${hid}" ]] || kind=unread
     case "${kind}" in
       prompt) out="the user answers it in pane ${pane}${footer:+, and turns manual mode off there}" ;;
-      login) out="the user runs /login, then swarm.sh tell ${name} resume <file>" ;;
+      login)
+        if ! bedrock_on; then out="the user runs /login, then swarm.sh tell ${name} resume <file>"
+        elif [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
+        elif is_builder "${name}"; then out="tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready"
+        else out="start ${name} again by the restart rule in commands/swarm.md, which closes its pane first"; fi ;;
       api-error) out="herdr agent read ${name}, then tell the user what it shows" ;;
       manual)
         if [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
@@ -5495,8 +5592,9 @@ lead_poll() {
 }
 
 # wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It reads the lead's
-# queue every LEAD_POLL seconds and returns 0 as soon as it holds an item that LEAD_SEEN does not
-# (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
+# queue every LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset
+# while it is nearly spent: rate_backoff, never past the timeout) and returns 0 as soon as it holds an
+# item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
 # lines, and the base heads behind its main-red: lines are read only in a heads pass (lead_heads,
 # open_story_prs, lead_bases), on its first read, then at most once every LEAD_HEADS_EVERY seconds, and
 # on the poll after events.tsv gains a merge line (lead_events). The first read of a run reports what
@@ -5519,7 +5617,7 @@ lead_poll() {
 # clear_red_main) and, through a detached run, to write a red base head's fix-main story (main_red_fix), and
 # nudges no one but to submit an unsent brief (resend_pass).
 wait_lead() {
-  local timeout="${1:-3600000}" start left
+  local timeout="${1:-3600000}" start left pause
   lead_traps
   [[ "${timeout}" =~ ^[0-9]+$ ]] || die "wait --lead: the timeout is in milliseconds, not '${timeout}'"
   timeout=$((10#${timeout}))   # 090000 is not octal
@@ -5531,7 +5629,10 @@ wait_lead() {
   if [[ -f "${LEAD_SEEN}" ]]; then ! lead_poll || return 0; else ! lead_poll quiet || return 0; fi
   while (( (SECONDS - start) * 1000 < timeout )); do
     left=$(( (timeout + 999) / 1000 - (SECONDS - start) ))
-    lead_sleep $(( left < LEAD_POLL ? left : LEAD_POLL ))
+    # A low REST budget stretches the poll, or waits for its reset (rate_backoff), never past the timeout.
+    rate_backoff "wait --lead"
+    pause=$(( RATE_WAIT > 0 ? RATE_WAIT : LEAD_POLL * RATE_TIMES ))
+    lead_sleep $(( left < pause ? left : pause ))
     ! lead_poll || return 0
   done
   LEAD_ENDED=1

@@ -619,6 +619,7 @@ A shared read can be up to 59 seconds old, so a change can take one poll longer 
 A watch running alone never reads its own entries.
 The mergeable read is never shared: it is read by PR number, not head, so a kept `MERGEABLE` could hide a new conflict.
 Each of watch's reads, the mergeable one included, is a conditional request, as wait-pr's are ([§ Commands](reference-merging.md#commands)): when nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and watch gets the answer a plain read gives, so a kept `MERGEABLE` is never stale.
+Their replies leave GitHub's REST budget in `.swarm/gh-rate`, and while it is low watch polls every two or four minutes, or waits until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
 The list gives each PR's last update as a time, and watch takes the PR's age from the local clock, so a kept list never holds an old age.
 The list asks for the most recently updated PRs first, so a PR that opens or reopens heads the first page and changes it, and a 304 never hides it on a second page.
 `swarm.sh next`'s `queued:` lines use the same cached check-run and status reads: a `next` run within 59 seconds of a watch's poll takes that poll's reads of a head instead of asking GitHub, and a watch takes `next`'s.
@@ -816,7 +817,8 @@ with no session recorded, and retired panes.
 The builder's brief is the story file plus the standing rules (never merge, no real cloud, the
 codex loop through `swarm.sh codex-review <base>`, before it pushes re-read the comments, error text and docs that name each function, flag or error message its diff changes and fix the stale ones, reply with the PR URL when CI is green,
 before its first push and after review fixes run only the tests for the change (`scripts/select-tests.sh --run` when its worktree has it), push once they pass and leave the full suite to CI, run a long test run in the background (Bash `run_in_background`) so its end wakes it and act on the result when it ends,
-before it pushes stop any test run of its own still going (by its background task or its PID, since the guard refuses `pkill` and `killall`; where the worktree has `scripts/select-tests.sh`, a `kill` of the `select-tests.sh` or `make` it started, which `scripts/test.sh` turns into a stop of every job and test of the run),
+push and open the PR once the test files for what it changed have passed or the run has gone on for `stall_minutes`, leaving that run going and saying in the PR body which files had passed, then fix and push if a later file fails,
+before it pushes stop any other test run of its own still going (by its background task or its PID, since the guard refuses `pkill` and `killall`; where the worktree has `scripts/select-tests.sh`, a `kill` of the `select-tests.sh` or `make` it started, which `scripts/test.sh` turns into a stop of every job and test of the run),
 after the PR opens push what is ready and put further points in the PR body, and keep any load it starts on purpose within 4 CPUs in all, remove it when the check ends and never poll for it with a `pgrep -f` pattern that matches the poll itself), the epic's `check:` command when it has one
 (the builder runs it before opening the PR), then swarm-dev's own rules from the plugin's
 [`rules.md`](../rules.md), then the project's own rules from

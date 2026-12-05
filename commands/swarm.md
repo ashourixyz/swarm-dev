@@ -338,7 +338,11 @@ Repeat until a step below says stop:
      `prompt: <agent> (<kind>), exit: <exit>` line means an agent herdr shows blocked, idle or done
      is stuck, and no agent can clear it. For `(prompt)`, a permission prompt or dialog, tell the
      user to answer it in the pane the exit names. For `(login)`, tell the user to run `/login`,
-     then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`. For
+     then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`.
+     On Bedrock the exit is different, because `/login` renews nothing there and a resume keeps the
+     dead token. Run that exit. For a ready story's builder it closes the pane, then restarts or
+     holds the story. A builder whose story is not ready goes to the user, since no command starts a
+     fresh one. Start any other agent again by the restart rule under "More rules for the lead". For
      `(api-error)`, which comes only once no `wait` is resuming the agent, read the pane with
      `herdr agent read <agent>` and tell the user what it shows. For `(manual)`, run the exit: for
      a ready story's builder it closes the pane and then restarts or holds the story, as a
@@ -662,6 +666,8 @@ Repeat until a step below says stop:
      pick the version (a stage's release takes the stage's v<S>; otherwise a minor or a major,
      as a patch needs no retro), go through each item
      `swarm.sh retro --since <w>` lists with the lead, and land `<board>/retros/v<version>.md` with `covers:` and `done:` by board PR.
+     In the same retro, run `swarm.sh tidy --board` and go through each line it prints with the user.
+     A story they drop leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated; an epic listed as a missed finish goes through `swarm.sh finish <epic>`; a keep needs nothing.
      The format is in the board's `retros/README.md`. Put any question for the user on that story as a
      **You:** step. Once that file is on the base, `next` prints
      `release v<version>`: cut it as the release arm below cuts `release v<S>`. When the why says
@@ -850,11 +856,14 @@ is the user's to merge whatever the grant says, unless `merge = agent` and `merg
 More rules for the lead:
 
 - Plan epics whose plans do not depend on each other at the same time, not one after another.
-  Do not wait for one epic's approval or build before planning the next independent one: once a
-  plan's agents have finished and it waits for the user's approval, start the next independent
+  Do not wait for one epic's approval or build before planning the next independent one: whenever
+  fewer than PLAN_PARALLEL plans run, start the next independent
   epic's `/plan-epic <epic>`, for an `active` epic whose `depends_on` are done (a `later` one only
-  after `swarm.sh plan-unasked <epic>`, as the `plan-epic` arm says), never a `draft` one. Never run two plans' agents at once: they share agent names and brief
-  files, so the second plan's agents fail to start. When one epic must come before another, put
+  after `swarm.sh plan-unasked <epic>`, as the `plan-epic` arm says), never a `draft` one.
+  Run at most PLAN_PARALLEL (3) plans' agents at once.
+  Each plan names its agents and briefs for its epic or HLD (`<name>-<epic>`), so plans do not clash, and the cap bounds the load on the machine.
+  A plan counts from its first agent's start until its last agent is closed, so one waiting for the user's approval does not count.
+  When one epic must come before another, put
   that order in a story's `depends_on` once the other epic's plan exists. Make the edit in a board
   PR with `swarm.sh board-pr`, as for every board edit of yours.
 - Restart an agent at its first `Request timed out` or API-error stop that its own retries did not

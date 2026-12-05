@@ -315,6 +315,22 @@ base's read fails on 3 heads passes in a row (`SWARM_LEAD_PRS_WARN_AFTER`, the s
 stderr, or `could not tell the base of <owner/repo>` when it could not pick the base. The lead clears it:
 check `gh auth status`, that gh can see the repo, and `base_branches`.
 
+**The poll loops slow down as GitHub's REST budget runs low.**
+Between 2026-12-04 21:41 and 2026-12-05 10:32 UTC the swarm spent all 5,000 of its hourly REST calls four times.
+Each time, `watch`, `wait-pr` and `wait --lead` polled at full speed until the budget hit 0, then every gh call failed until the reset, and merges stopped partway.
+So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, one line: `<remaining> <limit> <reset, in epoch seconds>`.
+`watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
+Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
+`wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
+Under 20% of the limit left, they pause twice their interval.
+Under 10%, they pause four times their interval.
+Under 2%, they wait until 5 seconds past the reset, and say so once on stderr: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when it resets (<remaining> of <limit> REST calls left)`.
+A missing file, one that cannot be read, and one whose reset time has passed mean the normal interval.
+`wait-pr` treats that wait like its wait for a spent budget: the default deadline and the no-check grace move by it.
+With `--timeout`, a longer pause is cut to a second before the deadline, as its queued back-off is, so it still reads once more there.
+`wait --lead` never sleeps past its timeout.
+Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
+
 **A usage estimate past `usage_warn_percent` wakes the lead once a week.** With the key set, each poll
 reads the session logs at most once every 10 minutes (`SWARM_USAGE_EVERY`, 600 seconds). The first time
 the estimate of the week's share, or of Fable's own limit, reaches the key, the poll prints `usage: estimate
@@ -397,6 +413,11 @@ The kinds and their exits:
   `wait` answers it.
 - `login`: the turn ended on "Please run /login". Exit: `the user runs /login, then swarm.sh tell
   <agent> resume <file>`.
+  On Bedrock (`CLAUDE_CODE_USE_BEDROCK` is 1 or true in the session that runs `wait --lead`), /login renews nothing, and a resumed agent keeps its dead token.
+  The exit there starts a new agent where a command can, and the new agent takes the lead's live token.
+  For a ready story's builder the exit is `herdr pane close <pane> then swarm.sh restart <slug>, or swarm.sh hold <slug> <reason>`, as a `no-agent:` line would name it.
+  For a builder whose story is not ready it is `tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready`, since `swarm.sh restart` refuses that story.
+  For any other agent it is `start <agent> again by the restart rule in commands/swarm.md, which closes its pane first`.
 - `api-error`: the turn ended on Claude Code's `API Error:` (or `API Error (<model>):`) line, a model
   error among them. It comes only while no
   `swarm.sh wait` naming the agent runs, since a running `wait` resumes it and ends once it gives
@@ -642,8 +663,8 @@ the brief's delivery, which a larger `SWARM_PROMPT_TIMEOUT_MS` makes longer), an
 tab records, or shows it idle or done with no background task still running in its session that it
 launched less than 3 times `stall_minutes` ago (a swarm.sh wait counts at any age; a task whose
 process has ended counts at no age). An agent
-of the same name in another plan's pane does not count: plan agents share bare names such as
-`critic`. While any agent's file does not count, there is no `planned:` line. The board PR
+of the same name in another plan's pane does not count: plans started before agents were named per
+plan share bare names such as `critic`. While any agent's file does not count, there is no `planned:` line. The board PR
 worktree does not hold this line back, so an in-repo HLD plan, which runs with its worktree there
 from the start, gets it too. A split critic can be named only while that worktree, its reference,
 exists. A poll
@@ -925,6 +946,24 @@ It prints `removed <n> of <m> worktrees, freed <size>`.
 The main checkout is never listed.
 Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
+
+**`swarm.sh tidy --board`**
+List the stories and epics for the lead to go through with the user.
+It changes no file, makes no gh call and needs no herdr pane.
+Each line names the story or epic, every reason it is listed, and the day git last changed its file.
+A file with uncommitted changes, or never committed, counts as changed today.
+It lists:
+
+- a story whose status is `later` or `blocked` and whose file no commit changed in 30 days
+- a story whose `epic:` names an epic not on the board
+- a story whose `depends_on` names a slug that is neither on the board nor a story or epic file in the board's git history (a hand step such as `operator:<x>` is skipped)
+- an active epic whose stories have all left the board but that is still there, a missed finish: `swarm.sh finish <epic>` takes it off
+
+The swarm cannot tell on its own that a story is no longer wanted, so it only lists them.
+The retro step in commands/swarm.md has the lead run it and go through each line with the user.
+A story the user drops leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated, as `drop` takes only those.
+A keep needs nothing.
+On a board outside git it reads no dates or history: it says so, judges no story's age and reads every `depends_on` not on the board as gone.
 
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:

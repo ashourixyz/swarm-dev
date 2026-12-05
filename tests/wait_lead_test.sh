@@ -93,7 +93,7 @@ STUB
 # herdr: conduct-e is running, busy, or the agents ${FX}/agents lists; its list fails while that file
 # holds FAIL, and ${FX}/agents.then, once there, replaces it after the next list (a list that changes
 # between two reads). An agent start (the review agent wait --lead starts again) gets a pane, and its
-# brief reads as taken. A pane's process info is ${FX}/pi.
+# brief reads as taken. A pane's process info is ${FX}/pi, and a read of pane <pane> prints ${FX}/pane.<pane>.
 printf '#!/bin/sh\necho "$*" >> "%s"\nFX="%s"\n' "${ROOT}/herdr.log" "${FX}" > "${ROOT}/bin/herdr"
 cat >> "${ROOT}/bin/herdr" <<'STUB'
 case "$1 $2" in
@@ -101,6 +101,7 @@ case "$1 $2" in
                 cat "${FX}/agents" 2>/dev/null || echo '{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"}]}}'
                 [ ! -e "${FX}/agents.then" ] || mv "${FX}/agents.then" "${FX}/agents" ;;
   "pane process-info") cat "${FX}/pi" 2>/dev/null || echo '{"result":{}}' ;;
+  "agent read") cat "${FX}/pane.$3" 2>/dev/null || echo '{"result":{}}' ;;
   "--version ") echo "herdr 0.9.5" ;;
   "tab create") echo '{"result":{"root_pane":{"pane_id":"w:r1"}}}' ;;
   "pane split") echo '{"result":{"pane":{"pane_id":"w:r2"}}}' ;;
@@ -343,6 +344,34 @@ lead 0
 check "a no-agent: line prints on a run's first read, alone" test "$(out)|$(rc)" == \
   "no-agent: wl-quiet, exit: swarm.sh restart wl-quiet, or swarm.sh hold wl-quiet <reason>|0"
 rm -rf "${P}/.swarm/events.tsv" "${P}/.swarm/agents.tsv" "${ROOT}/proj-wt"
+
+# --- a builder stopped on "Not logged in · Please run /login" (prompt_lines' login exit). On Bedrock /login
+# renews nothing and a resume keeps the dead token, so the exit closes the pane and restarts the ready
+# story, whose new builder takes the lead's live token; without Bedrock it is the /login and resume.
+LOGIN_LIST='{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"},{"name":"wl-login","agent_status":"blocked","pane_id":"w:p9"}]}}'
+fresh "merge = human"
+item wl-login "kind: code" "status: ready" "touches: [d.sh]"
+mkdir -p "${ROOT}/proj-wt/wl-login"; printf '2026-10-01\tcode\twl-login\tclaude\tsonnet\thigh\ts-wl-login\n' > "${P}/.swarm/agents.tsv"
+echo "w:p9 wl-login" > "${P}/.swarm/state/wl-login"; echo "${LOGIN_LIST}" > "${FX}/agents"
+printf '❯ Read the brief and follow it.\n⏺ Not logged in · Please run /login\n\n────────\n❯ \n────────\n' > "${FX}/pane.w:p9"
+lead CLAUDE_CODE_USE_BEDROCK=1 0
+check "on Bedrock a ready story's logged-out builder gets the pane close and restart" grep -qxF \
+  "prompt: wl-login (login), exit: herdr pane close w:p9 then swarm.sh restart wl-login, or swarm.sh hold wl-login <reason>" <<< "$(out)"
+check "on Bedrock the login exit names no /login" test -z "$(grep -F /login <<< "$(out)")"
+rm -rf "${P}/.swarm/lead"; again; lead CLAUDE_CODE_USE_BEDROCK= 0
+check "without Bedrock the same builder gets the /login exit" grep -qxF \
+  "prompt: wl-login (login), exit: the user runs /login, then swarm.sh tell wl-login resume <file>" <<< "$(out)"
+# A builder whose story is in review, which restart refuses, goes to the user: closing its pane would leave
+# no route back. Any other agent (a review agent) is started again by the lead's restart rule.
+item wl-login "kind: code" "status: review" "touches: [d.sh]"
+rm -rf "${P}/.swarm/lead"; again; lead CLAUDE_CODE_USE_BEDROCK=true 0
+check "on Bedrock a logged-out builder of a story in review goes to the user" grep -qxF \
+  "prompt: wl-login (login), exit: tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready" <<< "$(out)"
+printf '2026-10-01\treview\twl-login\tclaude\tsonnet\thigh\ts-wl-login\n' > "${P}/.swarm/agents.tsv"
+rm -rf "${P}/.swarm/lead"; again; lead CLAUDE_CODE_USE_BEDROCK=1 0
+check "on Bedrock a logged-out agent that is no builder is started again by the restart rule" grep -qxF \
+  "prompt: wl-login (login), exit: start wl-login again by the restart rule in commands/swarm.md, which closes its pane first" <<< "$(out)"
+rm -rf "${P}/.swarm/agents.tsv" "${P}/.swarm/state/wl-login" "${FX}/agents" "${FX}/pane.w:p9" "${ROOT}/proj-wt"
 
 fresh; lead 0900
 check "a timeout with a leading zero is decimal, not octal; 900 ms rounds up to 1 min" test "$(out)|$(rc)" == "$(timed_out 1)|1"

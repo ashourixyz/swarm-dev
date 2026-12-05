@@ -389,6 +389,7 @@ A read of many pages is not kept: the shim reads it again plainly and marks its 
 A 304 names no next page, so a kept full page cannot show that a second page appeared; watch's list puts the most recently updated PR first for that reason, and the CI reads carry a total count, which changes when they grow.
 A `-q` filter that reads the clock or the environment (jq's `now`, `env` or `$ENV`) is never conditional, since a kept output would hold an old value.
 About one write in 1000 (`SWARM_GH_TRIM_EVERY`) deletes the files there older than a day, so a marked list is tried again.
+A conditional read's reply also names GitHub's REST budget, and the shim writes it to `.swarm/gh-rate` as one line, `<remaining> <limit> <reset epoch>`, through a temp file it renames; the poll loops read it before each pause ([§ The lead](reference-lead.md#the-lead)).
 
 The `ci_health` section prints one TSV row, `prs heads ci_min_median red_runs_per_pr flakes`, over
 the github.com PRs of the `outcomes` rows dated in the window (with `--epic`, that epic's); a PR
