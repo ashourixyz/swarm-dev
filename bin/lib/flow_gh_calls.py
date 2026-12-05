@@ -6,12 +6,14 @@
 # last line naming it), an agent agents.tsv does not name as itself, and - for a call outside any
 # agent; a subcommand swarm.sh ran says so (`via swarm.sh <command>`). Each hour's budget lists its
 # `(all)` row (no agent, role or subcommand has parentheses), then its rows, most runs first. A share
-# under 0.1% shows as <0.1%; a `none` run (one that calls no API, such as gh config) has no share. The log only grows, so it is read from its end and the
+# under 0.1% shows as <0.1%; a `none` run (one that calls no API, such as gh config) has no share, nor
+# does a `304` run (a conditional read GitHub answered Not Modified, which spends no budget). The log only grows, so it is read from its end and the
 # reading stops two days before --since. --epic does not narrow it.
 import collections, datetime, os
 
 BUDGET = 5000
 ALL = "(all)"
+FREE = ("none", "304")   # the budget values that spend neither budget: no share
 BLOCK = 1 << 16
 
 def backwards(path):
@@ -30,7 +32,7 @@ def backwards(path):
 
 def share(api, n):
     pct = 100 * n / BUDGET
-    return "-" if api == "none" else "<0.1%" if pct < 0.05 else f"{pct:.1f}%"
+    return "-" if api in FREE else "<0.1%" if pct < 0.05 else f"{pct:.1f}%"
 
 role_of = {}
 for line in open(agents, errors="ignore") if os.path.exists(agents) else ():
@@ -67,7 +69,7 @@ elif not by["role"]:
     print(f"no gh calls logged in the window ({since} to {until})")
 else:
     print("# gh runs, not API requests: a run with many > 0 (--paginate, --watch) spends several, and GraphQL counts points;"
-          " role - is a call outside any agent, and share - a none run, which spends neither budget")
+          " role - is a call outside any agent, and share - a none or 304 run, which spends neither budget")
     for i, key in enumerate(by):
         print(("\n" if i else "") + f"hour\tapi\t{key}\truns\tmany\tshare")
         for (hour, api, name), n in sorted(by[key].items(), key=lambda kv: (kv[0][:2], kv[0][2] != ALL, -kv[1], kv[0][2])):

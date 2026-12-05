@@ -652,6 +652,16 @@ records, the start marks, the board and `.swarm` files, with one `python3` for t
 the poll's herdr list and one for each idle agent's session log, and make no gh or herdr call of their own. Both are alerts, so a run's first
 read prints them.
 
+An agent that stays in one turn and writes nothing gets a line too:
+`plan-stalled: <epic> <name> (output unchanged 60 min, working), exit: herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)`,
+with the `/swarm-dev:plan-hld <hld>` exit for an HLD's plan.
+It comes for a marked agent whose file does not count, that the poll's herdr list shows working in a pane of this plan's own tab records, and whose start mark, output file and `.partial` (those that exist) are all 60 minutes old or more.
+An agent whose `.partial` changed in that time is not stalled.
+The line always says 60 min, so a later poll with nothing written reads the same line and prints nothing new: one line per stall.
+A note sent with `swarm.sh tell` queues behind the stalled turn and never arrives, so close the pane the line names, then run the exit, whose resume rule starts the agent again and carries on from its `.partial`.
+A poll whose herdr list failed keeps the `plan-stalled:` lines it saw last.
+It is an alert, so a run's first read prints it.
+
 **A conductor that reported with agent work left wakes the lead too.** A conductor writes
 `.swarm/conduct-<epic>.report.md` as its last act, and a new `swarm.sh conduct` removes an earlier
 run's report before it starts, so a report on disk is the newest run's. For each one, `wait --lead`

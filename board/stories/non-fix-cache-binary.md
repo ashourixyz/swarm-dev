@@ -1,6 +1,7 @@
 ---
 kind: code
 status: blocked
+port: true
 epic: helpers-shared-gh-cache
 depends_on: [go-gh-cache-files, go-entries-per-file, shared-copies-list]
 needs: go-gh-cache-files: ghcache.Get, Put and Path. go-entries-per-file: the register call. shared-copies-list: docs/port/copies.tsv's non_fix_cache row, deleted here.

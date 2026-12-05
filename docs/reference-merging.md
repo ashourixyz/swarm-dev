@@ -248,6 +248,12 @@ completed as success, skipped or neutral, and every commit status a success.
 Merge also checks the PR's expected workflows, as `swarm.sh wait-pr` does (§ Commands): each workflow that a `pull_request` into the base runs with the PR's files needs a `pull_request` run on the head that finished green.
 An expected workflow with no run on the head yet counts as pending, so a head with one fast green check is refused as not green, naming the workflow: `the head <sha> is not green: <path> (no run on <sha>)`.
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
+When the read of the head's CI fails on the network, merge reads it again: 3 tries in all, about 2 and then 5 seconds apart.
+A failure on the network is a gh error with no HTTP status: a timeout, a reset or refused connection, an EOF, or a TLS or DNS error.
+When the last try fails too, merge refuses with `cannot tell whether the head <sha> is green: the read failed on the network after 3 tries: <gh's error>; run swarm.sh merge again`, and never calls the head red.
+An HTTP error, such as a 404, a 422 or a 403 rate limit, is read once and refused as before.
+The dropped-lines check's reads of the PR's commits (below) are tried again the same way, every try inside their 60 seconds.
+After their last try, the hold's `<why>` says the read failed on the network after 3 tries.
 `review-agent --recheck` and the lead's queue (`wait --lead`) read a head the same way: the recheck refuses it as CI not finished, and the lead's queue does not count it green.
 The swarm's procedure (`commands/swarm.md`) still runs wait-pr before each merge. Merge reads every page,
 and any gh error or answer it cannot read is a refusal. It merges with the repo's method (squash
@@ -1341,6 +1347,7 @@ For a merge with neither parent on the fetched `<base>`, it asks gh which PRs ho
 When one of them has merged and its merge commit is on the fetched `<base>`, the merge is a stacked build's merge of its parent's branch: it is scanned with that branch in the base's place, and a line it dropped counts only while the base still has it.
 A dropped line counts as the base's when one of those merge commits (the parents' squashes) has it, or a commit of `<base>` that the merge's first parent holds has it, whether git made the merge or a builder resolved it by hand.
 When gh cannot list those PRs, it exits 2 naming the merge.
+Each of its gh reads is tried again when it fails on the network, 3 tries in all, every try inside the read's 60 seconds (`BASE_MOVED_WAIT`): the same retry `swarm.sh merge` gives its read of the head's CI.
 Each dropped line prints as `<sha7> <file>: <text>`.
 It exits 0 when nothing was dropped, 1 when it printed a line, and 2 when it cannot check: bad arguments, another origin, a head that moved or a stale fetch (naming both SHAs), git below 2.36, or a merge it cannot scan (an octopus, or one with neither parent on the base whose second parent is on no merged PR's branch).
 
@@ -1375,6 +1382,11 @@ With `--head <sha>`, it merges a head that moved past `<sha>` only when all it a
 **`swarm.sh review <slug> [--head <sha>] <PR URL>...`**
 Put a story or epic whose PRs are green and reviewed in review, with its PRs on its `prs:` line; a story whose `depends_on` parents are still open is held instead.
 With `--head`, it refuses, changing nothing, while the item has a PR it does not name: one on its `prs:` line or, for a story, one open from its branch `story/<slug>` (one review agent passes one PR).
+After a repo moves owner, GitHub redirects the former owner's URLs, so one PR can be recorded under both owners.
+Two such URLs count as one PR when the repo name and PR number match and `gh repo view <former owner>/<repo>` names the current owner; gh is asked once per repo per run.
+Two repos or two PR numbers stay two PRs, and so do two URLs whose gh read fails.
+A review that names both URLs of one PR puts only the current owner's URL on the `prs:` line, and a refusal lists the current owner's URL.
+A review that names only the former owner's URL keeps that URL on the `prs:` line, because the review agent's `merge` names the same URL.
 It then reads each PR's head (each gh read 60 seconds at most) and refuses unless every head is still `<sha>`, the head the review passed, or adds to `<sha>` only git's own clean merges of the PR's base, as `merge --head` reads them.
 For that it reads the PR's base branch and changed file count too, one more gh read, and fetches the PR's head and base, 120 seconds at most; a fetch that fails or runs out refuses as a moved head does.
 It takes such a head only when its own CI is green (each read 60 seconds at most), since the review waited for green on `<sha>` alone.
@@ -1431,4 +1443,8 @@ A wait keeps each check-runs, commit-status and workflow-runs read it makes in `
 Another wait on that head takes a read that recent instead of asking GitHub, and two waits that need it at once make one read between them.
 A wait that took a read N seconds old waits N seconds less before its next poll, so the waits poll in step and each sees a change within one poll.
 A wait alone never reads its own, and `merge` and `review-agent --recheck` read GitHub every time.
+Each of those reads is a conditional request: the gh shim keeps its ETag and output in `.swarm/gh-etag/`, and the next read sends that ETag in `If-None-Match`.
+When nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and the shim prints the kept output, so the wait sees what a plain read would.
+A kept file that is missing, unreadable, or changed since it was written means a read with no ETag.
+The head read goes through GraphQL, which has no conditional form, so it always counts.
 From the story's review pane (`review-<slug>`'s, by the record `merge` and `tell` go by) with `escalate_ladder` set, a red head also counts toward the ladder's ci-red trigger, and the build's second red head steps it up, printing `stepped up: <slug>` ([§ The escalation ladder](reference-models.md#the-escalation-ladder)).
