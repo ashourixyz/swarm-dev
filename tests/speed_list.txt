@@ -3,6 +3,7 @@
 # adds the commands it ports, each on a line of its own.
 codex_declines
 next
+resend_delivery
 status
 trusted_git
 usage
