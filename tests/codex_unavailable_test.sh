@@ -8,7 +8,8 @@
 # it empty, "codex skipped: timed out" stays. One reconnect line, or three followed by a review, stops
 # nothing, and neither does a rate limit whose reconnect lines come seconds apart, as on Azure Foundry.
 # The reconnect line codex prints with no connection at all ("Reconnecting... waiting for network") counts
-# as the "Reconnecting... N/5" one does. The builder's brief and the review brief name the new lines.
+# as the "Reconnecting... N/5" one does. The builder's brief names the new lines; the review brief, which
+# runs no codex, takes the builder's skip or fallback line from the PR body.
 # codex, herdr and claude are stubs on PATH, as in codex_rate_limit_test.sh.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -229,8 +230,9 @@ check "reconnect lines 4 s before a rate-limit line: a codex-limit: rate limit i
   "1|$((n + 1))|codex-s1|codex-limit: rate limit|1" \
   "${rc}|$(count incident)|$(events incident | tail -1)|$(count codex-retry)"
 
-# --- The briefs: codex_rule (in a builder's brief) and the review brief name the line an unreachable codex
-# ends on, and the two new lines a fallback's review comes under.
+# --- The briefs: codex_rule (in a builder's brief) names the line an unreachable codex ends on, and the two
+# new lines a fallback's review comes under. The review brief runs no codex: its PR body check takes the
+# builder's skip or fallback line, so the run-time lines are not in it. If either brief drifts, this goes red.
 brief="$(cd "${p}" && env -u SWARM_PROJECT -u HERDR_ENV PATH="${BIN}:${PATH}" bash "${SWARM}" _brief s1 2>&1 | tr -s '[:space:]' ' ')"
 check "the builder brief's codex rule names codex skipped: unreachable, and the unreachable and timeout fallback lines" "yes|yes" \
   "$(names '"codex skipped: unreachable" when codex could not reach its provider' "${brief}")|$(
@@ -238,9 +240,9 @@ check "the builder brief's codex rule names codex skipped: unreachable, and the 
 rbrief="$(cd "${p}" && env -u SWARM_PROJECT -u HERDR_ENV PATH="${BIN}:${PATH}" bash "${SWARM}" _review-brief s1 https://github.com/o/r/pull/1 main \
   "${p}/.swarm/reviews/s1.md" 0123456789abcdef0123456789abcdef01234567 2>&1 | tr -s '[:space:]' ' ')"
 # shellcheck disable=SC2016 # the backquotes are the brief's own
-check "the review brief names codex skipped: unreachable, and the unreachable and timeout fallback lines" "yes|yes" \
-  "$(names '`codex skipped: unreachable` when codex could not reach its provider' "${rbrief}")|$(
-    names '(or `codex rate limit`, `codex unreachable` or `codex timeout`)' "${rbrief}")"
+check "the review brief's PR body check takes the builder's codex skipped: or reviewed by fallback line, and names no codex run of its own" "yes|0" \
+  "$(names 'a `codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line' "${rbrief}")|$(
+    grep -cF '(or `codex rate limit`, `codex unreachable` or `codex timeout`)' <<< "${rbrief}" || true)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
