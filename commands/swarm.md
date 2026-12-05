@@ -785,6 +785,10 @@ Where a step starts a review agent, read the new head's diff yourself, then run 
 - `base merged: <PR URL> is now <new> ...`: GitHub merged the base in.
   The new head needs no review, since its only new content is the base's.
   Leave merge running until it exits.
+- `resolved: <PR URL>'s conflict with <base> was only in <files> ...`: GitHub would not merge the base in, so merge did, keeping both sides of rows added to list files, in a signed commit it pushed.
+  Its `base merged:` line follows: act on that line as above.
+- `not resolved: <PR URL>'s conflict with <base>: <why>`: merge could not resolve the conflict itself.
+  The conflict refusal after it goes to the builder, as the next step says.
 - `already merged: <PR URL> merged while this run waited ...`: the PR merged elsewhere, by another `swarm.sh merge` or by hand, and merge reconciles the board.
   When merge then fails with `merge: reconcile failed after the merge; run swarm.sh reconcile`, run `swarm.sh reconcile` yourself.
   This run did not wait for CI on the base, so start no story that waits on this one until CI on the base is green.

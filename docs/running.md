@@ -147,6 +147,8 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   If the base moves again during the wait, it does all this again, for 3 rounds at most. When GitHub cannot merge
   the base in (a conflict, say), the builder does, and the new head is reviewed before it merges
   ([reference-merging.md § Merging](reference-merging.md#merging)).
+  A conflict that is only rows both sides added to an append-only list file, such as `docs/port/*.tsv`, is the exception.
+  `swarm.sh merge` keeps both sides itself, in a signed commit it pushes, and goes on as after GitHub's merge.
 - Only a plan or agreement board PR gets a codex review. A board PR that edits a story's scope,
   holds a story or finishes an item lands on green CI alone. `swarm.sh board-pr open` prints the
   PR's kind ([reference-lead.md § The lead](reference-lead.md#the-lead)).
