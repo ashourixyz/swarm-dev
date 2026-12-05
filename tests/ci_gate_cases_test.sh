@@ -1,0 +1,261 @@
+#!/usr/bin/env bash
+# ci_gate_cases_test.sh — each mode of bin/lib/ci_gate.py over recorded gh answers: every case runs on
+# python3, and a case file marked go also runs on the binary's `_ci-gate` entry ($SWARMDEV_BIN, which
+# make test builds), so the Go port must print what the Python prints. A case passes on a side when its
+# stdout, stderr, exit code and gh calls, in order, are its wants.
+#
+# One file per mode, tests/ci_gate_cases/<mode>.cases. Blank lines and # lines are skipped. The file's
+# first other line is `sides: python`, or `sides: python go` once the file is marked go. Then each case:
+#   case <name>
+#   args <argv>             ci_gate's arguments (`args` alone: none)
+#   env <NAME>=<value>      one variable; a side runs with only PATH, HOME, TMPDIR and these
+#   gh <argv>               an answer to the gh call with exactly this argv; under it, indented:
+#     exit <n>              its exit code (0 when left out)
+#     out <text>            a line it prints on stdout (`out` alone: an empty line)
+#     err <text>            a line it prints on stderr
+#   want exit <n>           the run's exit code (required)
+#   want out <text>         a line the run prints on stdout, and `want err <text>` one on stderr
+#   want call <argv>        the next gh call, as its argv
+#   want <side> out|err ci_gate.py:<line> <text>
+#                           a want for one side alone, only for a line that embeds Python's own
+#                           exception text; it names the ci_gate.py line the text comes from
+# An <argv> is its words split at each space, with `\ ` for a space inside a word. The answers for one
+# argv are used in order, and the last again once all are used. gh is a stub that fails any argv with
+# no answer. {now-<n>} or {now+<n>} in an answer is that many seconds from the run's clock, as
+# %Y-%m-%dT%H:%M:%SZ in UTC.
+#
+# First a self-check runs a sample case on a sample program, which uses each part of the format (a
+# stderr line, a time, an argv with a space, an answer used twice, a side's own want). Then it runs the
+# case again with its stdout, stderr, exit code or gh calls wanted wrong, and each must fail on that
+# part alone, so a comparison that stops counting a part goes red.
+set -euo pipefail
+# shellcheck source=tests/test_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+GATE="${REPO}/bin/lib/ci_gate.py"
+ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+trap 'rm -rf "${ROOT}"' EXIT
+export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test file
+fails=0 cases=0 go_cases=0
+TIME_RE='\{now([+-][0-9]+)\}'
+MARK_RE='^ci_gate\.py:[0-9]+$'
+
+fail() { echo "FAIL $*"; fails=$((fails + 1)); }
+
+# The recorded gh: it logs each call's argv to ${CI_GATE_RUN}/calls and answers from the first unused
+# answer for that argv, or the last once all are used.
+mkdir -p "${ROOT}/bin"
+cat > "${ROOT}/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+set -u
+line="" first=1 pick="" want="" rc=0
+for a in "$@"; do
+  if (( first )); then line="${a// /\\ }"; first=0; else line="${line} ${a// /\\ }"; fi
+done
+printf '%s\n' "${line}" >> "${CI_GATE_RUN}/calls"
+for f in "${CI_GATE_RUN}"/answers/*.argv; do
+  [[ -f "${f}" ]] || continue
+  IFS= read -r want < "${f}" || true
+  [[ "${want}" == "${line}" ]] || continue
+  pick="${f%.argv}"
+  [[ -e "${pick}.used" ]] || break
+done
+[[ -n "${pick}" ]] || { echo "gh stub: no answer recorded for: ${line}" >&2; exit 1; }
+: > "${pick}.used"
+cat "${pick}.out"; cat "${pick}.err" >&2
+read -r rc < "${pick}.rc"; exit "${rc}"
+STUB
+chmod +x "${ROOT}/bin/gh"
+
+# words <argv> — the argv's words, one a line.
+words() {
+  local s="${1//\\ /$'\x1f'}" w
+  while :; do
+    w="${s%% *}"; printf '%s\n' "${w//$'\x1f'/ }"
+    [[ "${s}" == *" "* ]] || break
+    s="${s#* }"
+  done
+}
+
+# timed <text> <now> — the text with each {now±<n>} as that time in UTC.
+timed() {
+  local s="$1" out="" t d
+  while [[ "${s}" =~ ${TIME_RE} ]]; do
+    d="${BASH_REMATCH[1]}"; t=$(($2 + d))
+    out="${out}${s%%"${BASH_REMATCH[0]}"*}$(date -u -r "${t}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@${t}" +%Y-%m-%dT%H:%M:%SZ)"
+    s="${s#*"${BASH_REMATCH[0]}"}"
+  done
+  printf '%s\n' "${out}${s}"
+}
+
+# side_run <side> <case dir> <run dir> — run the case on the side, leaving out, err, rc and calls.
+side_run() {
+  local side="$1" c="$2" r="$3" now f b l line rc=0 e=() a=()
+  mkdir -p "${r}/answers"; : > "${r}/calls"; now="$(date +%s)"
+  for f in "${c}"/answers/*.argv; do
+    [[ -f "${f}" ]] || continue
+    b="${f%.argv}"; cp "${f}" "${b}.rc" "${r}/answers/"
+    for l in out err; do
+      while IFS= read -r line; do timed "${line}" "${now}"; done < "${b}.${l}" > "${r}/answers/${b##*/}.${l}"
+    done
+  done
+  while IFS= read -r l; do e+=("${l}"); done < "${c}/env"
+  while IFS= read -r l; do a+=("${l}"); done < "${c}/args"
+  case "${side}" in
+    python) set -- python3 "${GATE}" ;;
+    go) set -- "${SWARMDEV_BIN}" _ci-gate ;;
+    sample) set -- bash "${ROOT}/sample.sh" ;;
+  esac
+  env -i PATH="${ROOT}/bin:${PATH}" HOME="${HOME}" TMPDIR="${ROOT}" CI_GATE_RUN="${r}" ${e[@]+"${e[@]}"} \
+    "$@" ${a[@]+"${a[@]}"} < /dev/null > "${r}/out" 2> "${r}/err" || rc=$?
+  printf '%s\n' "${rc}" > "${r}/rc"
+}
+
+# run_case <file's name> <case dir> <sides...> — run a parsed case on each side and compare.
+run_case() {
+  local name="$1" c="$2" side r what part want l
+  shift 2
+  [[ -s "${c}/want.exit" ]] || { fail "${name}: $(cat "${c}/name"): has no want exit"; return 0; }
+  cases=$((cases + 1))
+  for side in "$@"; do
+    r="${c}/run-${side}"; side_run "${side}" "${c}" "${r}"; what=""
+    [[ "${side}" == go ]] && go_cases=$((go_cases + 1))
+    for part in out:stdout err:stderr rc:exit\ code calls:gh\ calls; do
+      case "${part%%:*}" in
+        out|err) want="${c}/want.${side}.${part%%:*}" ;;
+        rc) want="${c}/want.exit" ;;
+        *) want="${c}/want.calls" ;;
+      esac
+      cmp -s "${want}" "${r}/${part%%:*}" && continue
+      what="${what:+${what}, }${part#*:}"
+      diff "${want}" "${r}/${part%%:*}" | while IFS= read -r l; do echo "     ${l}"; done || true
+    done
+    if [[ -z "${what}" ]]; then echo "ok   ${side} ${name}: $(cat "${c}/name")"
+    else fail "${side} ${name}: $(cat "${c}/name"): ${what} not as wanted (< want, > got)"; fi
+  done
+}
+
+# run_file <path> <name> [<sides>] — parse the case file and run each case on its sides: the file's
+# sides: line, or <sides> for the self-check.
+run_file() {
+  local path="$1" name="$2" sides="${3:-}" line ln=0 c="" ans="" k=0 s rest m side
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    ln=$((ln + 1))
+    [[ -z "${line}" || "${line}" == "#"* ]] && continue
+    if [[ -z "${sides}" ]]; then
+      case "${line}" in
+        "sides: python"|"sides: python go") sides="${line#sides: }"; continue ;;
+        *) fail "${name}:${ln}: the first line must be 'sides: python' or 'sides: python go'"; return 0 ;;
+      esac
+    fi
+    if [[ "${line}" == "case "* ]]; then
+      # shellcheck disable=SC2086 # sides is a list of words
+      [[ -z "${c}" ]] || run_case "${name}" "${c}" ${sides}
+      c="$(mktemp -d "${ROOT}/case.XXXXXX")"; ans=""; k=0
+      mkdir -p "${c}/answers"; printf '%s\n' "${line#case }" > "${c}/name"; : > "${c}/env"; : > "${c}/args"
+      : > "${c}/want.exit"; : > "${c}/want.calls"
+      for s in ${sides}; do : > "${c}/want.${s}.out"; : > "${c}/want.${s}.err"; done
+      continue
+    fi
+    [[ -n "${c}" ]] || { fail "${name}:${ln}: a line before the first case: ${line}"; continue; }
+    case "${line}" in
+      args) ;;
+      "args "*) words "${line#args }" > "${c}/args" ;;
+      "env "*=*) printf '%s\n' "${line#env }" >> "${c}/env" ;;
+      gh|"gh "*)
+        k=$((k + 1)); ans="${c}/answers/$(printf %03d "${k}")"; rest=""; [[ "${line}" == gh ]] || rest="${line#gh }"
+        printf '%s\n' "${rest}" > "${ans}.argv"; echo 0 > "${ans}.rc"; : > "${ans}.out"; : > "${ans}.err" ;;
+      "  exit "*|"  out"|"  out "*|"  err"|"  err "*)
+        [[ -n "${ans}" ]] || { fail "${name}:${ln}: an answer's line with no gh line above it: ${line}"; continue; }
+        rest="${line#  }"
+        case "${rest}" in
+          "exit "*) printf '%s\n' "${rest#exit }" > "${ans}.rc" ;;
+          *) s="${rest%% *}"; m="${rest#"${s}"}"; printf '%s\n' "${m# }" >> "${ans}.${s}" ;;
+        esac ;;
+      "want exit "*) printf '%s\n' "${line#want exit }" > "${c}/want.exit" ;;
+      "want call "*) printf '%s\n' "${line#want call }" >> "${c}/want.calls" ;;
+      "want out"|"want out "*|"want err"|"want err "*)
+        rest="${line#want }"; s="${rest%% *}"; m="${rest#"${s}"}"
+        for side in ${sides}; do printf '%s\n' "${m# }" >> "${c}/want.${side}.${s}"; done ;;
+      "want python "*|"want go "*|"want sample "*)
+        rest="${line#want }"; side="${rest%% *}"; rest="${rest#* }"; s="${rest%% *}"; rest="${rest#"${s}"}"; rest="${rest# }"
+        m="${rest%% *}"; rest="${rest#"${m}"}"; rest="${rest# }"
+        [[ "${s}" == out || "${s}" == err ]] && [[ "${m}" =~ ${MARK_RE} ]] \
+          || { fail "${name}:${ln}: a side's want is 'want <side> out|err ci_gate.py:<line> <text>', naming the line its text comes from: ${line}"; continue; }
+        printf '%s\n' "${rest}" >> "${c}/want.${side}.${s}" ;;
+      *) fail "${name}:${ln}: a line this test does not read: ${line}" ;;
+    esac
+  done < "${path}"
+  [[ -n "${c}" ]] || { fail "${name}: has no case"; return 0; }
+  # shellcheck disable=SC2086 # sides is a list of words
+  run_case "${name}" "${c}" ${sides}
+}
+
+# The self-check: a sample program and its one case, every want of which must count.
+cat > "${ROOT}/sample.sh" <<'SAMPLE'
+printf 'arg [%s]\n' "$@"
+echo "SAMPLE=${SAMPLE-unset} SWARM_SLEEP_SCALE=${SWARM_SLEEP_SCALE-unset}"
+t="$(gh api -H 'Accept: x' repos/o/r/time)"
+e="$(date -u -j -f %Y-%m-%dT%H:%M:%SZ "${t}" +%s 2>/dev/null || date -u -d "${t}" +%s)"
+echo "$((($(date +%s) - e) / 60)) minutes ago"
+for i in 1 2 3; do gh api repos/o/r/flaky || echo "flaky failed ${i}"; done
+gh api repos/o/r/none || echo "none failed"
+echo "sample err" >&2
+exit 5
+SAMPLE
+cat > "${ROOT}/sample.cases" <<'CASES'
+case each part of a want counts
+args one two\ words
+env SAMPLE=set
+gh api -H Accept:\ x repos/o/r/time
+  out {now-630}
+gh api repos/o/r/flaky
+  exit 1
+  err HTTP 502
+gh api repos/o/r/flaky
+  out flaky ok
+want out arg [one]
+want out arg [two words]
+want out SAMPLE=set SWARM_SLEEP_SCALE=unset
+want out 10 minutes ago
+want out flaky failed 1
+want out flaky ok
+want out flaky ok
+want out none failed
+want err HTTP 502
+want err gh stub: no answer recorded for: api repos/o/r/none
+want sample err ci_gate.py:25 sample err
+want python err ci_gate.py:25 a want for a side the sample does not run
+want exit 5
+want call api -H Accept:\ x repos/o/r/time
+want call api repos/o/r/flaky
+want call api repos/o/r/flaky
+want call api repos/o/r/flaky
+want call api repos/o/r/none
+CASES
+run_file "${ROOT}/sample.cases" "the self-check's sample" sample
+for wrong in "want out flaky ok|stdout|" "want err HTTP 502|stderr|" "want exit 5|exit code|want exit 0" \
+  "want call api repos/o/r/none|gh calls|"; do
+  IFS='|' read -r drop what put <<< "${wrong}"
+  while IFS= read -r line; do
+    if [[ "${line}" != "${drop}" ]]; then printf '%s\n' "${line}"; elif [[ -n "${put}" ]]; then printf '%s\n' "${put}"; fi
+  done < "${ROOT}/sample.cases" > "${ROOT}/wrong.cases"
+  got="$(run_file "${ROOT}/wrong.cases" "the self-check's sample" sample)" || true
+  [[ "${got}" == *"FAIL sample the self-check's sample: each part of a want counts: ${what} not as wanted"* ]] \
+    || fail "the self-check: the sample without \"${drop}\"${put:+, with \"${put}\",} did not fail on its ${what} alone: ${got}"
+done
+(( fails == 0 )) || { echo "the self-check failed, so no case file ran"; exit 1; }
+cases=0
+
+for f in "${REPO}"/tests/ci_gate_cases/*.cases; do
+  [[ -f "${f}" ]] || continue
+  if grep -qx 'sides: python go' "${f}" && [[ ! -x "${SWARMDEV_BIN:-}" ]]; then
+    fail "${f#"${REPO}/"} is marked go, and SWARMDEV_BIN names no binary: run it through make test, which builds one"
+    continue
+  fi
+  run_file "${f}" "${f#"${REPO}/"}"
+done
+(( cases > 0 )) || fail "tests/ci_gate_cases/ has no case"
+echo "${cases} case(s) on python, ${go_cases} on go, ${fails} failure(s)"
+(( fails == 0 ))
