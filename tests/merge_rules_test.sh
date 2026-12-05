@@ -1529,6 +1529,45 @@ is "a head workflow whose triggers are not read: it merges" "merge s ok|main-ci 
 check "a head workflow whose triggers are not read: merge prints wait-pr's not waited on: line" \
   grep -q '^not waited on: .github/workflows/bad.yml (triggers not read: ' "${ROOT}/out"
 
+# --- Reads that fail on the network: when gh fails with no HTTP status (here a read timeout, as on
+# 2026-12-05), merge reads the head's CI again (ci_green), and the PR's commits for the dropped-lines
+# check (merge_gh), 3 tries in all. If either stops retrying, the cases that time out once refuse; if
+# the last try's refusal goes back to "is not green", the every-try cases go red. An HTTP error, and a
+# red check whose name holds a network word, are read once: if net_read retries them, they merge or
+# refuse as unread.
+NET='Get "https://api.github.com/repos/o/r/x": read tcp 10.0.0.2:50001->140.82.112.6:443: read: operation timed out'
+reads() { local n=0; [[ ! -e "${FX}/$1.n" ]] || n="$(cat "${FX}/$1.n")"; echo "${n}"; } # <fixture> — gh's reads of it
+net_fails() { local i; for i in 1 2 3 4; do echo "${NET}" > "${FX}/$1.${i}.fail"; done; } # <fixture> — every read times out
+fresh; echo "${NET}" > "${FX}/${H1}.checks.1.fail"; merge "${URL}"
+is "the head's check runs time out once, then answer green: it merges" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+is "the head's check runs time out once: read twice" 2 "$(reads "${H1}.checks")"
+fresh; net_fails "${H1}.checks"; merge "${URL}"
+refused "the head's check runs time out every try" \
+  "merge: cannot tell whether the head 1111111 is green: the read failed on the network after 3 tries: error gh api "
+check "the head's check runs time out every try: names gh's timeout and says to run it again" said "read: operation timed out; run swarm.sh merge again"
+check "the head's check runs time out every try: never calls the head red" bash -c "! grep -q 'is not green' '${ROOT}/out'"
+is "the head's check runs time out every try: read 3 times" 3 "$(reads "${H1}.checks")"
+for e in "Not Found (HTTP 404)" "Validation Failed (HTTP 422)" "API rate limit exceeded for user ID 1. (HTTP 403)" "Gateway Timeout (HTTP 504)"; do
+  fresh; echo "gh: ${e}" > "${FX}/${H1}.checks.1.fail"; merge "${URL}"
+  refused "the head's check runs fail with ${e}" "merge: the head 1111111 is not green: error gh api "
+  check "the head's check runs fail with ${e}: says so" said "gh: ${e}"
+  is "the head's check runs fail with ${e}: read once" 1 "$(reads "${H1}.checks")"
+done
+fresh; checks "${FX}/${H1}.checks" "$(run timeout-check completed failure)"; merge "${URL}"
+refused "a red check named timeout-check" "merge: the head 1111111 is not green: timeout-check (failure)"
+is "a red check named timeout-check: read once" 1 "$(reads "${H1}.checks")"
+# The PR's commits: the hold's own list (read 1), then dropped-lines' list (read 2) for a head with a merge.
+fresh; pr_head "${CLEAN}"; echo "${NET}" > "${FX}/prcommits.1.fail"; merge "${URL}"
+is "the hold's read of the PR's commits times out once: it merges" 0 "${rc}"
+is "the hold's read of the PR's commits times out once: read 3 times in all" 3 "$(reads prcommits)"
+fresh; pr_head "${CLEAN}"; echo "${NET}" > "${FX}/prcommits.2.fail"; merge "${URL}"
+is "dropped-lines' read of the PR's commits times out once: it merges" 0 "${rc}"
+is "dropped-lines' read of the PR's commits times out once: read 3 times in all" 3 "$(reads prcommits)"
+fresh; pr_head "${CLEAN}"; net_fails prcommits; merge "${URL}"
+refused "the PR's commits time out every try" \
+  "merge: held: s (dropped base lines unchecked: gh cannot list ${URL}'s commits: the read failed on the network after 3 tries: ${NET}); "
+is "the PR's commits time out every try: read 3 times" 3 "$(reads prcommits)"
+
 # --- The minor note: in the plugin's own repo, a story PR whose story has neither fix: true nor
 # port: true merges with a note, printed before the merge, that the next release after it is a minor,
 # as the retro gate would refuse a patch. If merge_pr stops calling minor_note, the first case goes red;

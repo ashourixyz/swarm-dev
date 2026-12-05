@@ -1,6 +1,7 @@
 ---
 kind: code
 status: blocked
+port: true
 epic: helpers-shared-report
 depends_on: [go-store-files, go-py-json, go-py-decode, ci-gate-go-signals]
 needs: go-store-files: Store.Glob and ReadFile. go-py-json: pyjson.Decode. go-py-decode: pytext.DecodeIgnore.

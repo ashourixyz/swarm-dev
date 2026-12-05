@@ -617,9 +617,10 @@ conductor_busy() {
 # (clear_build) would delete work origin does not have: commits on story/<slug>, or on its worktree's
 # HEAD, that no branch on origin reaches, or tracked files changed in the worktree, staged or not.
 # Untracked files do not count. Origin's branches are read from origin itself (ls-remote), never the
-# clone's remote-tracking refs, which can name a branch origin no longer has. A branch whose tip this
-# clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>) may
-# still reach those commits, so when the count is not 0 those branches are fetched and it counts
+# clone's remote-tracking refs, which can name a branch origin no longer has. Any branch whose tip this
+# clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>, a
+# stacked child's or a step-up's branch pushed from another clone) may still reach those commits, so
+# when the count is not 0 every such branch is fetched, not story/<slug> alone, and it counts
 # again; a close with nothing unpushed in a clone that is current fetches nothing. When origin or the
 # worktree cannot be read, or that fetch fails, what is pushed is not known, and it succeeds too (fail
 # closed). It fails when nothing would be lost, or the story's repo is not found (clear_build then
@@ -3431,11 +3432,18 @@ stop_lines() {
 PLAN_START_MARGIN=60
 PLAN_START_GRACE=$(( (2 * ENV_READY_MS + 2 * HERDR_START_MS \
   + (SLOW_PROMPT_TIMEOUT_MS > 4 * PROMPT_TIMEOUT_MS ? SLOW_PROMPT_TIMEOUT_MS : 4 * PROMPT_TIMEOUT_MS)) / 1000 + PLAN_START_MARGIN ))
+# PLAN_STALL_MINUTES: how long a working plan agent's start mark, output and .partial may all stay unchanged
+# before plan_lines calls it stalled. The line names this number, never the minutes elapsed: LEAD_SEEN
+# dedupes whole lines, so a count would wake the lead every poll.
+PLAN_STALL_MINUTES=60
 
 # plan_lines — `planned: <epic> (<names> done), exit: /swarm-dev:plan-epic <epic>` for each plan swarm whose
 # agents have all written their output, and `plan-missing: <epic> <name> ended without its output, exit:
 # /swarm-dev:plan-epic <epic> (it starts that agent again)` for each agent of its attempt that has ended
-# without one. A swarm is a tab record scope-<epic> (has_records' overflow scope-<epic>-<n> too) of an epic
+# without one, and `plan-stalled: <epic> <name> (output unchanged <PLAN_STALL_MINUTES> min, working), exit:
+# herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)` for
+# each one herdr shows working in <pane> whose start mark, output and .partial (those that exist) are all
+# PLAN_STALL_MINUTES or more old. A swarm is a tab record scope-<epic> (has_records' overflow scope-<epic>-<n> too) of an epic
 # on the board, or plan-<hld> of an HLD on it, with `/swarm-dev:plan-hld <hld>` as the exit, or a
 # .swarm/<slug>/started directory of such an epic or HLD that no record names; planned: only with a record
 # that lists an agent and no plan board PR worktree (plan_pr_open; _board-plan-<hld> for an HLD). Its agents are the record's `<pane>
@@ -3448,12 +3456,12 @@ PLAN_START_GRACE=$(( (2 * ENV_READY_MS + 2 * HERDR_START_MS \
 # reference counts nothing. planned: needs every agent counted. plan-missing: names a
 # marked agent with no counted output whose mark is PLAN_START_GRACE seconds old and that the poll's
 # herdr list (LEAD_AGENTS) shows in no pane of the swarm's own tab records, or shows idle or done with no background
-# task in flight (bg_running, over its session log); a poll with no herdr list keeps the plan-missing: lines
-# LEAD_SEEN has, as stop_lines does. Board and .swarm files, one python3 for a swarm's fresh outputs' JSON,
+# task in flight (bg_running, over its session log); a poll with no herdr list keeps the plan-missing: and
+# plan-stalled: lines LEAD_SEEN has, as stop_lines does. Board and .swarm files, one python3 for a swarm's fresh outputs' JSON,
 # one for the herdr list once an agent may have ended, and bg_running's per idle agent; no gh.
 plan_lines() {
   local f label kind slug item groups="" names listed name n ref out exit done_list files rows seen bad mark started fresh
-  local live live_read hname age wt panes
+  local live live_read hname age quiet ages st pane wt panes
   for f in "${STATE_DIR}"/scope-?* "${STATE_DIR}"/plan-?*; do
     [[ -f "${f}" ]] || continue
     label="${f##*/}"
@@ -3530,26 +3538,38 @@ for p in sys.argv[1:]:
       fi
       done_list="-"   # an agent without its output: no planned: line
       [[ ${started} == 1 ]] || continue
-      age="$(perl -e 'print time - (stat shift)[9]' "${PROJECT_DIR}/.swarm/${slug}/started/${name}" 2>/dev/null)" || age=0
+      # The mark's age, then the newest of the mark, the output and its .partial: how long the agent wrote nothing.
+      ages="$(perl -e 'my ($m, @o) = @ARGV; my $n = (stat $m)[9] // exit 1; my $s = $n;
+for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s, " ", time - $n' \
+        "${PROJECT_DIR}/.swarm/${slug}/started/${name}" "${PROJECT_DIR}/.swarm/${slug}/${n}.json" \
+        "${PROJECT_DIR}/.swarm/${slug}/${n}.json.partial" 2>/dev/null)" || ages="0 0"
+      age="${ages% *}"; quiet="${ages#* }"
       (( ${age:-0} >= PLAN_START_GRACE )) || continue
       if [[ -z "${live_read}" ]]; then
         live_read=1
         [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-        # "<name> <status>" for each agent in a pane of this swarm's own tab records: another plan's
+        # "<name> <status> <pane>" for each agent in a pane of this swarm's own tab records: another plan's
         # agent of the same bare name (critic, lead) says nothing about this one.
         [[ -n "${LEAD_AGENTS_OK}" ]] \
-          && live="$(SWARM_PANES="${panes}" json "'\n'.join('%s %s' % (a.get('name') or '-', a.get('agent_status') or 'unknown') for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
+          && live="$(SWARM_PANES="${panes}" json "'\n'.join('%s %s %s' % (a.get('name') or '-', a.get('agent_status') or 'unknown', a.get('pane_id')) for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
           || live_read=none
       fi
       if [[ "${live_read}" == none ]]; then
-        grep -F "plan-missing: ${slug} ${n} ended without its output, " "${LEAD_SEEN}" 2>/dev/null || true; continue
+        grep -F -e "plan-missing: ${slug} ${n} ended without its output, " -e "plan-stalled: ${slug} ${n} (" "${LEAD_SEEN}" 2>/dev/null || true; continue
       fi
       no_agent_name hname "${name}"
-      case "$(awk -v n="${hname}" '$1 == n { print $2; exit }' <<< "${live}")" in
+      st=""; pane=""; read -r st pane <<< "$(awk -v n="${hname}" '$1 == n { print $2, $3; exit }' <<< "${live}")" || true
+      case "${st}" in
         "") ;;   # in no pane of this swarm's records: its pane closed, it never started, or another holds the name
         # A turn that ended with a background task in flight still waits on it (bg_running: one whose process
         # still runs, launched less than TEST_RUN_STALLS times stall_minutes ago or a swarm.sh wait at any age).
         idle|done) ! bg_running "${hname}" || continue ;;
+        # A turn that wrote nothing for an hour: a tell queues behind it, so only closing the pane frees the agent.
+        working)
+          if (( ${quiet:-0} >= PLAN_STALL_MINUTES * 60 )); then
+            out+="plan-stalled: ${slug} ${n} (output unchanged ${PLAN_STALL_MINUTES} min, working), exit: herdr pane close ${pane}, then ${exit} (it starts that agent again from its .partial)"$'\n'
+          fi
+          continue ;;
         *) continue ;;
       esac
       out+="plan-missing: ${slug} ${n} ended without its output, exit: ${exit} (it starts that agent again)"$'\n'
@@ -3578,7 +3598,8 @@ for p in sys.argv[1:]:
 # whose start was cut short with tries left (no_review_line's restart). Then stop_lines' `stopped: <slug>
 # (<note>), exit: ...` for a review agent's stop note no running conductor has, off the same list, and plan_lines'
 # `planned: <epic> (<names> done), exit: ...` for a plan swarm whose agents have all written their output and
-# `plan-missing: <epic> <name> ended without its output, exit: ...` for one of its agents that ended without it. wait --lead adds `unsent brief:
+# `plan-missing: <epic> <name> ended without its output, exit: ...` for one of its agents that ended without it,
+# and `plan-stalled: <epic> <name> (output unchanged <N> min, working), exit: ...` for one that wrote nothing for that long. wait --lead adds `unsent brief:
 # <stem>, exit: <exit>` lines (unsent_lines) after its resend pass, which writes their .unsent markers,
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),

@@ -1,6 +1,7 @@
 ---
 kind: code
 status: blocked
+port: true
 epic: helpers-ci-gate-main
 depends_on: [ci-gate-go-stop]
 needs: ci-gate-go-stop: turning auto-merge off and leaving the queue (internal/merge/stop.go), which queued runs on exits 2, 3, 4, 5 and 7.
