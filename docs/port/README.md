@@ -110,6 +110,7 @@ It sets `SWARM_PROJECT` to the frame's project, so the nested `swarm.sh` finds t
 It passes `SWARM_GH_VIA` on as the binary got it, so the nested call logs its gh calls under the same via.
 stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
+`signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
 The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
 `binary_run` is a subshell that execs the binary with the frame handed over, and it starts no nested `swarm.sh`.
