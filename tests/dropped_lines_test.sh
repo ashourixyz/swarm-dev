@@ -6,6 +6,7 @@
 # dropped prints as `<merge sha7> f: <text>` with exit 1, until a later commit puts it back in the PR's
 # head; the PR's own lines, its own removals, conflict markers and whitespace-only lines never print; a
 # merge it cannot check exits 2 with one line saying why.
+# A base line the PR's own commits edited, and the head holds with that edit, never prints either.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -639,6 +640,432 @@ check "the same merge's remerge diff ends f on that line with no newline (the ca
 M="$(extend byteorder 'flow prints cost' 'flow prints panes' -- 'then flow prints cost panes' 'flow prints cost and time')"
 check "two spare head lines extend a dropped line: it takes the first in the head file's order, and the next dropped line prints" \
   "${M:0:7} f: flow prints panes"$'\n'"exit 1" "$(scan "${tmp}/byteorder" main pr)"
+# A line the PR's own commit edited is no drop (#1169, #1042); one a merge alone dropped still is.
+# Both sides add WORDED after two (pr by its own commit, main by a squash of the same change), then a pr
+# commit rewords it, and the merge keeps the reword (#1169's comments): the merge base lacks the line, so
+# main's copy is owed.
+WORDED='the helper reads the file' REWORDED='the binary reads the file'
+R="$(new_repo ownreword)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f
+lines "${REWORDED}" three | merge "${R}" main - >/dev/null
+check "a line both sides added that the PR's own commit reworded, the reword kept: nothing" "exit 0" "$(scan "${R}" main pr)"
+# Both sides add WORDED twice, a pr commit rewords the first copy, and the merge alone rewords the second:
+# the PR made its edit once, so it stands for one of the two dropped copies, and the other prints.
+R="$(new_repo owncopies)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+M="$(printf '%s\n' one two "${REWORDED}" three four five "${REWORDED}" "${BASE0[@]:5}" | merge "${R}" main -)"
+check "two copies both sides added, one reworded by the PR's own commit and one by the merge alone: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED twice; a pr commit rewords both, the next puts the first back, and the merge keeps that
+# WORDED and pr's second reword. The put-back undid one reword only, so the other stands for main's second
+# WORDED: nothing.
+R="$(new_repo ownrestoreone)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" three four five "${REWORDED}" "${BASE0[@]:5}" | put "${R}" f
+printf '%s\n' one two "${WORDED}" three four five "${REWORDED}" "${BASE0[@]:5}" | put "${R}" f
+printf '%s\n' one two "${WORDED}" three four five "${REWORDED}" "${BASE0[@]:5}" | merge "${R}" main - >/dev/null
+check "two copies the PR's own commit reworded, one put back, the merge keeping it and the other reword: nothing" \
+  "exit 0" "$(scan "${R}" main pr)"
+# The same with pr's commit making two lines of the first copy, and the merge alone deleting the second: one
+# copy edited stands for one dropped copy, however many lines the edit made, so the other prints.
+R="$(new_repo ownsplit)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" 'the binary reads the files' three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+M="$(printf '%s\n' one two "${REWORDED}" 'the binary reads the files' three four five "${BASE0[@]:5}" | merge "${R}" main -)"
+check "a copy the PR's own commit made two lines of, and one the merge alone deleted: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same with one of the two lines the first copy with a word added: that copy clears by extension, which
+# uses up pr's edit of it, so the reword the same hunk made stands for no other copy, and one prints.
+R="$(new_repo ownsplitext)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${WORDED} extra" "${REWORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+M="$(printf '%s\n' one two "${WORDED} extra" "${REWORDED}" three four five "${BASE0[@]:5}" | merge "${R}" main -)"
+check "a copy the PR's own commit made an extension and a reword of, and one the merge alone deleted: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same with the merge extending the extension further: that copy still uses up pr's edit of it, and one
+# prints.
+R="$(new_repo ownsplitext2)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${WORDED} extra" "${REWORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+M="$(printf '%s\n' one two "${WORDED} extra tail" "${REWORDED}" three four five "${BASE0[@]:5}" | merge "${R}" main -)"
+check "a copy the PR's own commit made an extension and a reword of, the merge extending it further, and one the merge alone deleted: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The ownsplit case with pr's commits splitting the first copy, putting it back and splitting it again: one
+# copy edited in the end, so one prints.
+R="$(new_repo ownresplit)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr
+for x in split back split; do
+  if [[ "${x}" == split ]]; then printf '%s\n' one two "${REWORDED}" 'the binary reads the files' three four five "${WORDED}" "${BASE0[@]:5}"
+  else printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}"; fi | put "${R}" f
+done
+M="$(printf '%s\n' one two "${REWORDED}" 'the binary reads the files' three four five "${BASE0[@]:5}" | merge "${R}" main -)"
+check "a copy the PR's own commits split, put back and split again, and one the merge alone deleted: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED twice; pr splits the first into two lines, deletes both, then splits the second, and the
+# merge drops main's two WORDED, keeping the second split. One edited copy still stands, so one prints.
+R="$(new_repo ownsplitdead)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four "${WORDED}" "${BASE0[@]:4}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four "${WORDED}" "${BASE0[@]:4}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" 'the binary reads the files' three four "${WORDED}" "${BASE0[@]:4}" | put "${R}" f
+printf '%s\n' one two three four "${WORDED}" "${BASE0[@]:4}" | put "${R}" f
+printf '%s\n' one two three four 'the binary reads one file' 'the binary reads two files' "${BASE0[@]:4}" | put "${R}" f
+M="$(printf '%s\n' one two three four 'the binary reads one file' 'the binary reads two files' "${BASE0[@]:4}" | merge "${R}" main -)"
+check "a copy the PR's own commits split and then deleted, the other copy split, the merge dropping both of main's: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# main adds WORDED twice and pr adds REWORDED after seven; pr's merge of main keeps one WORDED and drops the
+# other, and a later pr commit rewords the kept one. That reword came after the merge, so it stands for none
+# of the merge's dropped lines, and one prints.
+R="$(new_repo ownlater)"; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" pr; at_seven "${REWORDED}" | put "${R}" f
+M="$(printf '%s\n' one two "${WORDED}" "${BASE0[@]:2:5}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+check "a copy the merge alone dropped, a PR commit after the merge rewording the copy it kept: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED twice; a pr commit rewords the first and adds REWORDED after seven, and the merge
+# deletes the second WORDED. After the merge, pr adds WORDED after eight and rewords it: the same edit, made
+# after the merge, so it stands for none of the merge's dropped lines, and one prints.
+R="$(new_repo ownafter)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" three four five "${WORDED}" six seven "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${REWORDED}" three four five six seven "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+for x in "${WORDED}" "${REWORDED}"; do
+  printf '%s\n' one two "${REWORDED}" three four five six seven "${REWORDED}" eight "${x}" "${BASE0[@]:8}" | put "${R}" f
+done
+check "two copies dropped, one by the PR's reword before the merge and one by the merge, the same reword made after: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The owncopies case with pr's reword of the first copy undone and made again: two reword edits, one copy
+# reworded on pr's side, so they stand for one dropped copy, and the one the merge alone reworded prints.
+R="$(new_repo ownredo)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr
+for x in "${REWORDED}" "${WORDED}" "${REWORDED}"; do printf '%s\n' one two "${x}" three four five "${WORDED}" "${BASE0[@]:5}" | put "${R}" f; done
+M="$(printf '%s\n' one two "${REWORDED}" three four five "${REWORDED}" "${BASE0[@]:5}" | merge "${R}" main -)"
+check "a copy the PR's own commits reworded, put back and reworded again, and one the merge alone reworded: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# WORDED twice in the merge base: a pr commit rewords one copy, and the merge alone deletes the other. The
+# count already lets the PR's reword remove one copy, so that edit stands for no other, and it prints.
+R="$(new_repo ownowed)"; printf '%s\n' one two "${WORDED}" "${BASE0[@]:2:5}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+git -C "${R}" branch -f pr main; echo g1 | put "${R}" g
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a copy the merge base had, the PR's own commit rewording another: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same line once, its reword undone by a later pr commit, and the merge alone making the reword again:
+# an edit the PR's own commits undid stands for nothing, so it prints.
+R="$(new_repo ownundone)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f; lines "${WORDED}" three | put "${R}" f
+M="$(lines "${REWORDED}" three | merge "${R}" main -)"
+check "a line the PR's own commit reworded and a later one put back, the merge alone rewording it again: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same undone in two steps, the reword reworded again and then put back: the merge's pr side no longer
+# holds the PR's reword, so it stands for nothing, and it prints.
+R="$(new_repo ownchain)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f; lines 'the binary reads one file' three | put "${R}" f
+lines "${WORDED}" three | put "${R}" f
+M="$(lines "${REWORDED}" three | merge "${R}" main -)"
+check "a line the PR's own commits reworded twice and put back, the merge alone rewording it again: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED; pr adds REWORDED after seven, rewords WORDED and puts it back, and the merge alone
+# deletes WORDED. pr's side holds a REWORDED, but the reword was undone, so it stands for nothing: it prints.
+R="$(new_repo ownelse)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${WORDED}" "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${REWORDED}" "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${WORDED}" "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a reword the PR's own commits undid, its new line also added elsewhere, the merge alone deleting the line: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same undone in two hunks of one pr commit: REWORDED deleted after two and WORDED added after five. The
+# added WORDED gives back the copy the reword cut, so the reword stands for nothing, and it prints.
+R="$(new_repo ownputback)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two three four five "${WORDED}" six seven "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${BASE0[@]:2:5}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a reword the PR's own commit undid in two hunks, its new line also elsewhere, the merge alone deleting the line: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED; pr rewords it, rewords the reword again and adds REWORDED after seven, and the merge
+# drops WORDED and pr's newer line, keeping only the REWORDED after seven. The first reword's line was edited
+# away, so that reword stands for nothing, and it prints.
+R="$(new_repo ownretired)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f
+printf '%s\n' one two 'the binary reads one file' three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a reword the PR's own commit edited again, the merge dropping the line and keeping another copy of the reword: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED; pr rewords it, deletes f, and makes f again with REWORDED after seven, and the merge
+# drops WORDED. The deletion took the reword's line, so the reword stands for nothing, and it prints.
+R="$(new_repo owngone)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f; git -C "${R}" rm -q f; git -C "${R}" commit -qm 'delete f'
+printf '%s\n' "${BASE0[@]:0:7}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' "${BASE0[@]:0:7}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a reword in a file the PR's own commits deleted and made again with the reword's line elsewhere, the merge dropping the line: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED; one pr commit rewords it after two and adds WORDED again after seven, and the merge
+# drops WORDED. The commit put back the line it reworded, so the reword stands for nothing, and it prints.
+R="$(new_repo ownmoved)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" three "${BASE0[@]:3:4}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${REWORDED}" three "${BASE0[@]:3:4}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a line the PR's own commit reworded and added back lower in the same commit, the merge dropping it: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED; pr rewords it, adds WORDED back after seven, then rewords that copy into another line,
+# and the merge drops main's WORDED and pr's newer line, keeping the first reword. Adding WORDED back undid the
+# first reword, so it stands for nothing, and it prints.
+R="$(new_repo ownreedit)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f
+printf '%s\n' one two "${REWORDED}" three "${BASE0[@]:3:4}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${REWORDED}" three "${BASE0[@]:3:4}" 'the binary reads one file' "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${REWORDED}" three "${BASE0[@]:3:4}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a reword the PR undid by adding the line back, that copy then reworded again, the merge keeping only the first reword: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# pr adds WORDED and rewords it, its first merge of main puts WORDED back, a pr commit adds REWORDED after seven,
+# main then adds WORDED, and pr's second merge drops it. pr's side holds as many WORDED as main's, so the
+# reword stands for none of them, and it prints.
+R="$(new_repo ownrestored)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f; lines "${REWORDED}" three | put "${R}" f
+on "${R}" main; echo g1 | put "${R}" g; on "${R}" pr
+lines "${WORDED}" three | merge "${R}" main - >/dev/null
+printf '%s\n' one two "${WORDED}" three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" main; lines "${WORDED}" three | put "${R}" f; on "${R}" pr
+M="$(printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a reword an earlier merge put back, its new line added again, a later merge dropping the line main then added: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same with a pr commit then deleting the WORDED the first merge put back: pr's side holds no WORDED, but
+# the first merge undid the reword, so it stands for nothing, and it prints.
+R="$(new_repo ownrestored2)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f; lines "${REWORDED}" three | put "${R}" f
+on "${R}" main; echo g1 | put "${R}" g; on "${R}" pr
+lines "${WORDED}" three | merge "${R}" main - >/dev/null
+printf '%s\n' one two "${WORDED}" three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" main; lines "${WORDED}" three | put "${R}" f; on "${R}" pr
+M="$(printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a reword an earlier merge put back, then deleted by a PR commit, a later merge dropping the line main then added: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# pr adds WORDED twice and a later pr commit rewords the first; main adds WORDED once, and the merge drops
+# both sides' WORDED. pr's side holds as many WORDED as main's, so the reword stands for none, and it prints.
+R="$(new_repo ownkepttwice)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" "${BASE0[@]:2:5}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${WORDED}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'; on "${R}" pr
+M="$(printf '%s\n' one two "${REWORDED}" "${BASE0[@]:2:5}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a line the PR added twice, its own commit rewording one copy, main adding one, the merge dropping both sides': it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# pr adds WORDED three times and a later pr commit rewords two; main adds WORDED twice, and the merge drops
+# every WORDED. pr's side holds one fewer than main's, so the two rewords stand for one of main's, and one prints.
+R="$(new_repo ownkeptcount)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four five "${WORDED}" six seven eight "${WORDED}" "${BASE0[@]:8}" | put "${R}" f
+printf '%s\n' one two "${REWORDED}" three four five "${REWORDED}" six seven eight "${WORDED}" "${BASE0[@]:8}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four five "${WORDED}" "${BASE0[@]:5}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'; on "${R}" pr
+M="$(printf '%s\n' one two "${REWORDED}" three four five "${REWORDED}" six seven eight "${BASE0[@]:8}" | merge "${R}" main -)"
+check "a line the PR added three times, its own commit rewording two, main adding two, the merge dropping every one: one prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED and WRITES; pr rewords WORDED into REWORDED, then WRITES into REWORDED, then puts WRITES
+# back. The last commit undid the second edit, not the first, so the first stands for the WORDED the merge
+# drops while keeping pr's REWORDED: nothing.
+WRITES='the helper writes the file'
+R="$(new_repo ownshared)"; on "${R}" pr; lines "${WORDED}" three "${WRITES}" | put "${R}" f
+on "${R}" main; lines "${WORDED}" three "${WRITES}" > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three "${WRITES}" | put "${R}" f; lines "${REWORDED}" three "${REWORDED}" | put "${R}" f
+lines "${REWORDED}" three "${WRITES}" | put "${R}" f
+lines "${REWORDED}" three "${WRITES}" | merge "${R}" main - >/dev/null
+check "two lines the PR's own commits reworded into one line, one put back, the merge keeping the other's reword: nothing" \
+  "exit 0" "$(scan "${R}" main pr)"
+# Both sides add WORDED twice and WRITES once; a pr commit rewords all three into REWORDED, the next puts the first
+# WORDED back and deletes the REWORDED that was WRITES, and the merge drops WRITES and main's second WORDED.
+# One removed REWORDED came from WORDED, the one put back; which of the two edits made the other is not known,
+# so neither stands, and both print, though pr did reword that second WORDED.
+R="$(new_repo ownambig)"; on "${R}" pr
+printf '%s\n' one two "${WORDED}" three four "${WORDED}" five six "${WRITES}" "${BASE0[@]:6}" | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" three four "${WORDED}" five six "${WRITES}" "${BASE0[@]:6}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; printf '%s\n' one two "${REWORDED}" three four "${REWORDED}" five six "${REWORDED}" "${BASE0[@]:6}" | put "${R}" f
+printf '%s\n' one two "${WORDED}" three four "${REWORDED}" five six "${BASE0[@]:6}" | put "${R}" f
+M="$(printf '%s\n' one two "${WORDED}" three four "${REWORDED}" five six "${BASE0[@]:6}" | merge "${R}" main -)"
+check "rewords of two lines into one, one put back and one of their new lines deleted, the merge dropping both: both print" \
+  "${M:0:7} f: ${WORDED}"$'\n'"${M:0:7} f: ${WRITES}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same with pr's commit deleting the line and, in the same hunk, editing the next one: the edit pairs
+# with the line it is most like, three, so none of the PR's own stands for the deleted line.
+R="$(new_repo owndelete)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines 'three now changed' | put "${R}" f
+M="$(lines 'three now changed' | merge "${R}" main -)"
+check "a line both sides added that the PR's own commit deleted beside a line it edited, dropped: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Each side adds a test to one list line (#1042): main's word carries the `;`, so the head's line, both
+# added, does not hold main's words, and only pr's own edit made in main's line accounts for it.
+LIST='for t in a_test b_test; do echo floor; done'
+LIST_MAIN='for t in a_test b_test main_test; do echo floor; done'
+LIST_PR='for t in a_test b_test pr_test; do echo floor; done'
+LIST_BOTH='for t in a_test b_test main_test pr_test; do echo floor; done'
+# own_list <name> <resolution's line> — f holds LIST after two on main and pr; main edits it to LIST_MAIN,
+# a pr commit to LIST_PR, and pr's merge of main resolves it to the line given; prints the merge's SHA
+own_list() {
+  local d; d="$(new_repo "$1")"; lines "${LIST}" three | put "${d}" f; git -C "${d}" branch -f pr main
+  lines "${LIST_MAIN}" three | put "${d}" f; on "${d}" pr; lines "${LIST_PR}" three | put "${d}" f
+  lines "$2" three | merge "${d}" main -
+}
+M="$(own_list ownlist "${LIST_BOTH}")"
+check "a base line the PR's own commit also edited, kept with both edits: nothing" "exit 0" "$(scan "${tmp}/ownlist" main pr)"
+M="$(own_list ownlistlost "${LIST_PR}")"
+check "the same resolved to the PR's line alone, main's edit lost: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${tmp}/ownlistlost" main pr)"
+# main keeps LIST and adds LIST_MAIN after it, and the merge alone makes pr's edit in main's new line: LIST_MAIN
+# starts and ends as LIST does, but main never changed LIST into it, so it prints.
+R="$(new_repo ownbeside)"; lines "${LIST}" three | put "${R}" f; git -C "${R}" branch -f pr main
+lines "${LIST}" "${LIST_MAIN}" three | put "${R}" f; on "${R}" pr; lines "${LIST_PR}" three | put "${R}" f
+M="$(lines "${LIST_PR}" "${LIST_BOTH}" three | merge "${R}" main -)"
+check "a line main added beside the line the PR's own commit edited, the merge alone making that edit in it: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# main replaces LIST with another line and adds LIST_MAIN after seven, a hunk of its own: main did not change
+# LIST into LIST_MAIN, so the merge alone making pr's edit in it still prints.
+R="$(new_repo ownelsewhere)"; lines "${LIST}" three | put "${R}" f; git -C "${R}" branch -f pr main
+printf '%s\n' one two 'the list moved below' "${BASE0[@]:2:5}" "${LIST_MAIN}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; lines "${LIST_PR}" three | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_PR}" 'the list moved below' "${BASE0[@]:2:5}" "${LIST_BOTH}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a line main added in a hunk of its own after removing the line the PR's own commit edited: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# f holds LIST twice; main edits the first copy into LIST_MAIN, a pr commit the second into LIST_PR, and the
+# merge alone makes pr's edit in main's line. The two sides changed different copies, so it prints.
+R="$(new_repo owntwo)"; printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST}" "${BASE0[@]:7}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${LIST_MAIN}" "${BASE0[@]:2:5}" "${LIST}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_BOTH}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a copy main edited while the PR's own commit edited another copy, the merge alone making the PR's edit in it: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same with main deleting its second copy, which pr edited: main's deletion is no edit of that copy, so
+# pr's edit is still not main's, and it prints.
+R="$(new_repo owntwodel)"; printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST}" "${BASE0[@]:7}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${LIST_MAIN}" "${BASE0[@]:2:5}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_BOTH}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a copy main edited and one it deleted, the PR's own commit editing the deleted one, the merge making the PR's edit in main's: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same in one hunk: f holds LIST twice in a row, main makes one LIST_MAIN of both, a pr commit edits the
+# second. main's hunk edited one copy and deleted the other, so pr's edit may not be main's, and it prints.
+R="$(new_repo ownmainjoin)"; printf '%s\n' one two "${LIST}" "${LIST}" "${BASE0[@]:2}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${LIST_MAIN}" "${BASE0[@]:2}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${LIST}" "${LIST_PR}" "${BASE0[@]:2}" | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_BOTH}" "${BASE0[@]:2}" | merge "${R}" main -)"
+check "two copies main made one line of in one hunk, the PR's own commit editing one, the merge making that edit in main's: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# f holds LIST once and main edits it into LIST_MAIN; a pr commit adds a LIST of its own after seven, the next
+# edits that copy into LIST_PR. pr edited no copy the merge base had, so it prints.
+R="$(new_repo ownowncopy)"; printf '%s\n' one two "${LIST}" "${BASE0[@]:2}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${LIST_MAIN}" "${BASE0[@]:2}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${LIST}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_BOTH}" "${BASE0[@]:2:5}" "${LIST_PR}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a copy main edited, the PR's own commits adding a copy of their own and editing it, the merge making that edit in main's: it prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+RUN='run the old checks' RUN_SLOW='run the old slow checks' RUN_FAST='run the old fast checks' RUN_NEW='run the new checks'
+# The mirror: f holds RUN twice; main edits the first into RUN_SLOW, pr deletes the first and rewords the second
+# into RUN_NEW, and the merge makes pr's edit in RUN_SLOW. pr's deletion is no edit of that copy, so it prints.
+R="$(new_repo ownprdel)"; printf '%s\n' one two "${RUN}" "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${RUN_SLOW}" "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${BASE0[@]:2:5}" "${RUN_NEW}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two 'run the new slow checks' "${BASE0[@]:2:5}" "${RUN_NEW}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a copy main edited that the PR's own commit deleted, the PR rewording another, the merge making that reword in main's: it prints" \
+  "${M:0:7} f: ${RUN_SLOW}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same with pr editing the first copy, then deleting that edit, before rewording the second: the deleted
+# edit no longer stands, so pr edited one copy, the second, and RUN_SLOW prints.
+R="$(new_repo ownedithdel)"; printf '%s\n' one two "${RUN}" "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${RUN_SLOW}" "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two 'run the cheap checks' "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two "${BASE0[@]:2:5}" "${RUN_NEW}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two 'run the new slow checks' "${BASE0[@]:2:5}" "${RUN_NEW}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a copy main edited that the PR's own commits edited and then deleted, the PR rewording another, the merge making that reword in main's: it prints" \
+  "${M:0:7} f: ${RUN_SLOW}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# f holds LIST three times; main edits copies 1 and 2 into LIST_MAIN, a pr commit copies 2 and 3 into LIST_PR,
+# and the merge makes both of main's LIST_BOTH. The sides share one edited copy, so pr's edits stand for one
+# of main's two lines, and copy 1's prints.
+R="$(new_repo ownthree)"
+printf '%s\n' one two "${LIST}" three four five "${LIST}" six seven eight "${LIST}" "${BASE0[@]:8}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${LIST_MAIN}" three four five "${LIST_MAIN}" six seven eight "${LIST}" "${BASE0[@]:8}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${LIST}" three four five "${LIST_PR}" six seven eight "${LIST_PR}" "${BASE0[@]:8}" | put "${R}" f
+M="$(printf '%s\n' one two "${LIST_BOTH}" three four five "${LIST_BOTH}" six seven eight "${LIST_PR}" "${BASE0[@]:8}" | merge "${R}" main -)"
+check "three copies, main editing two and the PR's own commit two, sharing one, the merge making the PR's edit in both of main's: one prints" \
+  "${M:0:7} f: ${LIST_MAIN}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# f holds RUN twice; main edits them into RUN_SLOW and RUN_FAST, a pr commit edits the first into RUN_NEW,
+# and the merge writes a line that extends both RUN_SLOW and RUN_NEW, and makes pr's edit in RUN_FAST. The
+# extended RUN_SLOW uses up pr's one edit, so RUN_FAST prints.
+R="$(new_repo ownextrebased)"; printf '%s\n' one two "${RUN}" "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${RUN_SLOW}" "${BASE0[@]:2:5}" "${RUN_FAST}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two "${RUN_NEW}" "${BASE0[@]:2:5}" "${RUN}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two 'run the old new slow checks' "${BASE0[@]:2:5}" 'run the new fast checks' "${BASE0[@]:7}" | merge "${R}" main -)"
+check "two copies main edited, one also by the PR's own commit, the merge extending that one and making the PR's edit in the other: it prints" \
+  "${M:0:7} f: ${RUN_FAST}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The merge alone rewords a line main added (#1068's "four tests"), and a pr commit edits another line of f:
+# no commit of the PR's own changed main's line, so it prints.
+R="$(new_repo ownmerge)"; lines three "${WORDED}" | put "${R}" f
+on "${R}" pr; printf '%s\n' "${BASE0[@]:0:6}" "${REWORDED} too" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two three "${REWORDED}" "${BASE0[@]:3:3}" "${REWORDED} too" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a base line a merge alone reworded, the PR's own commit editing another line: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# The same with pr's own commit editing a line that starts as main's does, the helper to the binary in
+# 'the helper reads another file': that edit made in main's line is the merge's reword, but main's line
+# does not end as the edited one does, so it is not that line, and it prints.
+R="$(new_repo ownprefix)"; at_seven 'the helper reads another file' | put "${R}" f; git -C "${R}" branch -f pr main
+printf '%s\n' one two three "${WORDED}" "${BASE0[@]:3:4}" 'the helper reads another file' "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; at_seven 'the binary reads another file' | put "${R}" f
+M="$(printf '%s\n' one two three "${REWORDED}" "${BASE0[@]:3:4}" 'the binary reads another file' "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a base line a merge alone reworded as the PR's own commit edited another line: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# f has CHECKS after two and CHECKS_TOO after seven; main deletes CHECKS, a pr commit rewords it, and the merge
+# alone makes the same reword in CHECKS_TOO, which starts and ends as CHECKS does around it. f had CHECKS_TOO
+# when pr made its edit and pr left it alone, so it prints.
+CHECKS='run old checks here' CHECKS_TOO='run old expensive checks here'
+R="$(new_repo ownleft)"; printf '%s\n' one two "${CHECKS}" "${BASE0[@]:2:5}" "${CHECKS_TOO}" "${BASE0[@]:7}" | put "${R}" f
+git -C "${R}" branch -f pr main
+printf '%s\n' one two "${BASE0[@]:2:5}" "${CHECKS_TOO}" "${BASE0[@]:7}" | put "${R}" f
+on "${R}" pr; printf '%s\n' one two 'run fast checks here' "${BASE0[@]:2:5}" "${CHECKS_TOO}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two 'run fast checks here' "${BASE0[@]:2:5}" 'run fast expensive checks here' "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a base line f had when the PR's own commit edited another, the merge alone making that edit in it: it prints" \
+  "${M:0:7} f: ${CHECKS_TOO}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# One hunk of main's replaces CHECKS with an unrelated line and rewords the next, CHECK_ONE, into CHECKS_TOO; a
+# pr commit rewords CHECKS, and the merge alone makes that reword in CHECKS_TOO. Main's CHECKS_TOO replaced
+# CHECK_ONE, the line of that hunk's most like it, not CHECKS, so it prints.
+CHECK_ONE='run old expensive check here'
+R="$(new_repo ownnext)"; lines "${CHECKS}" "${CHECK_ONE}" | put "${R}" f; git -C "${R}" branch -f pr main
+lines 'nothing to run' "${CHECKS_TOO}" | put "${R}" f
+on "${R}" pr; lines 'run fast checks here' "${CHECK_ONE}" | put "${R}" f
+M="$(lines 'run fast checks here' 'nothing to run' 'run fast expensive checks here' | merge "${R}" main -)"
+check "a line main's hunk made of the line next to the one the PR's own commit edited, the merge alone making that edit in it: it prints" \
+  "${M:0:7} f: ${CHECKS_TOO}"$'\n'"exit 1" "$(scan "${R}" main pr)"
 
 # --own <path>, the PR's own story file: a story PR deletes it, and a line the base added to it after the
 # branch was cut (#1002's `fix: true`, which held #1003, #1006 and #1008) goes with the file.
