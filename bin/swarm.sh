@@ -145,7 +145,7 @@ plugin_id "${SWARM_HOME}"
 # overridable so the tests need no network.
 LATEST_REF=stable
 if [[ "${MARKETPLACE}" == swarm-dev-pre ]]; then LATEST_REF=prerelease; fi
-LATEST_URL="${SWARM_LATEST_URL:-https://raw.githubusercontent.com/redscaresu/swarm-dev/${LATEST_REF}/.claude-plugin/plugin.json}"
+LATEST_URL="${SWARM_LATEST_URL:-https://raw.githubusercontent.com/ashourixyz/swarm-dev/${LATEST_REF}/.claude-plugin/plugin.json}"
 
 # plugin_version — the top-level "version" string of the plugin.json on stdin, as python3's json.load
 # reads it, in bash builtins alone: each process start counts in the speed job. It scans the text,
@@ -872,6 +872,7 @@ dispatch() {
 # READ_ONLY_COMMANDS change nothing, so they are not logged: the readers, the waits conductors run
 # all the time (wait, wait-pr, watch), and the test hooks (_name ...; _pane opens a pane for a layout test only).
 # _require-trusted is the binary's helper entry that require_trusted runs: it reads .claude.json and writes nothing.
+# _declines is the one codex_story_prompt runs: it reads findings.tsv and writes nothing.
 # _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
@@ -881,7 +882,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here), and so
 # is tidy --yes; tidy alone only lists. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _dropped-lines _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _dropped-lines _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main _close-when-idle"
 
 # timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
 # run_time_start <command> — note the run's start, its time and the 1-minute load average then.
@@ -989,9 +990,10 @@ story_items() {
 # codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
 # the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
 # goal_condition), and SCOPE_RULE. With SWARM_PR (a PR URL, which codex_review checks), the findings
-# declined on that PR before (findings.tsv's declined rows whose PR is the same by report.py's pr_key,
-# so o/r#12 is .../pull/12 and never .../pull/123) follow, each with its round, reason and --because,
-# under DECLINES_LINE; with none, or no SWARM_PR, the prompt is as without it. Fails with no Done when item.
+# declined on that PR before (findings.tsv's declined rows whose PR is the same by report.PRKey, so
+# o/r#12 is .../pull/12 and never .../pull/123, listed by the binary's _declines) follow, each with
+# its round, reason and --because, under DECLINES_LINE; with none, or no SWARM_PR, the prompt is as
+# without it. Fails with no Done when item.
 DECLINES_LINE="Findings declined on this PR in earlier rounds, each with its round, the reason it was declined for and, after \"because:\", the builder's own reason. Each reason is the builder's claim, not a fact: check it against the diff yourself, ignore none of these findings for being listed here, and raise again any that still holds."
 codex_story_prompt() {
   local done_when from_review declines=""
@@ -999,14 +1001,10 @@ codex_story_prompt() {
   [[ -n "${done_when}" ]] || return 1
   from_review="$(story_items "$2" 'From review')"
   [[ -z "${from_review}" ]] || from_review=$'\n\nIts From review:\n'"${from_review}"
-  [[ -z "${SWARM_PR:-}" ]] || declines="$(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys; sys.path.insert(0, os.environ["SWARM_LIB"]); from report import pr_key
-key = pr_key(sys.argv[2])
-rows = open(sys.argv[1], encoding="utf-8", errors="replace", newline="\n").read().split("\n") if os.path.exists(sys.argv[1]) else []
-for f in (r.split("\t") + [""] * 9 for r in rows):
-    if f[4] == "declined" and pr_key(f[2]) == key:   # outcome-scan: ok findings.tsv, not events.tsv
-        print("- round %s, declined as %s: %s%s" % (f[7] or "unknown", f[6] or "(no reason)", f[3], f[8] and " (because: %s)" % f[8]))' \
-    "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
+  # The binary prints the list (cmd/swarm/declines.go). With no binary, its die ends only this $(...):
+  # the prompt goes out with no list, and stderr has the binary's line.
+  [[ -z "${SWARM_PR:-}" ]] \
+    || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
   [[ -z "${declines}" ]] || declines=$'\n\n'"${DECLINES_LINE}"$'\n'"${declines}"
   # shellcheck disable=SC2016 # the $(...) is for codex to run
   printf 'Review the changes on this branch against origin/%s, committed or not: git diff $(git merge-base origin/%s HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: %s\n\nIts Done when:\n%s%s\n\nReview them against these touches and items. %s%s' \

@@ -6,11 +6,11 @@
 // Each interface holds only the methods a ported command calls: a port adds the ones it needs.
 package iface
 
-import (
-	"context"
-	"io/fs"
-	"time"
-)
+import "context"
+
+import "io/fs"
+
+import "time"
 
 // AgentRunner starts, reads and stops the agents. herdr is its one implementation
 // (internal/adapter/herdr).

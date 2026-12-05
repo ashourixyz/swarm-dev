@@ -95,6 +95,18 @@ func TestRealClock(t *testing.T) {
 	between(t, "Now() with the pin empty", before, now, time.Now())
 }
 
+// If Sleep took the scale, a ported helper's waits would end sooner than the Python's time.sleep
+// did: this goes red.
+func TestSleepIgnoresTheScale(t *testing.T) {
+	t.Setenv(scaleEnv, "0.01")
+	const d = 200 * time.Millisecond
+	start := time.Now()
+	Sleep(d)
+	if slept := time.Since(start); slept < d {
+		t.Errorf("Sleep(%v) at scale 0.01 slept %v; want at least %v", d, slept, d)
+	}
+}
+
 // If Now took a non-number as 0 or the real clock, a test's pin typo would go unseen.
 func TestBadPin(t *testing.T) {
 	for _, v := range []string{"abc", "1e400", "1e19"} {
