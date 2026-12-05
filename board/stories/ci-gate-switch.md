@@ -1,6 +1,7 @@
 ---
 kind: code
 status: blocked
+port: true
 epic: helpers-ci-gate-switch
 depends_on: [ci-gate-ci-go, ci-gate-diff-fixtures, ci-gate-go-cache-command, ci-gate-tests-outside]
 needs: ci-gate-ci-go: setup-go ahead of the gate in all seven jobs. ci-gate-diff-fixtures: tests/diff_fixtures_ci_gate.sh, which gains the nopy fixtures. Modes and parts: the 15 registered modes and `_poll-cache`. Core: ci-gate-tests-outside's rewritten tests, whose Python halves it deletes, and tests/ci_gate_cases_test.sh.
