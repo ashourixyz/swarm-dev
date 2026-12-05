@@ -2,9 +2,12 @@
 // touching a file: the agent runner, the code host, the repo and the store. Each has exactly one
 // implementation, under internal/adapter/. The store's types sit here beside Store.
 //
-// Store has the two methods the frame's handoff needs and ReadFile, which _require-trusted reads
-// .claude.json with. The other three have none yet: each port adds the methods it needs.
+// Each interface holds only the methods a ported command calls: a port adds the ones it needs.
 package iface
+
+import "io/fs"
+
+import "time"
 
 // AgentRunner starts, reads and stops the agents. herdr is its one implementation
 // (internal/adapter/herdr).
@@ -16,7 +19,28 @@ type CodeHost interface{}
 
 // Repo reads and changes the git repository and its worktrees. git is its one implementation
 // (internal/adapter/git).
-type Repo interface{}
+type Repo interface {
+	// Run runs git -C call.Dir with call.Args, with no stdin and call.Env added to the process's own
+	// environment, and kills it once call.Bound passes. The error is only for a git that could not
+	// start, or a Bound that is not positive.
+	Run(call GitCall) (GitResult, error)
+}
+
+// GitCall is one run of git through Repo.Run.
+type GitCall struct {
+	Dir   string        // the folder git runs in, passed as git -C <Dir>
+	Env   []string      // KEY=value pairs added to the process's own environment; a later one wins
+	Bound time.Duration // how long git may run before it is killed; must be positive
+	Args  []string      // the arguments after -C <Dir>
+}
+
+// GitResult is what one git run gave.
+type GitResult struct {
+	Code     int    // the exit status, or minus the signal that killed git, as Python's returncode
+	Stdout   string // the bytes git wrote to its stdout, unchanged
+	Stderr   string // the bytes git wrote to its stderr, unchanged
+	TimedOut bool   // the bound passed before git and its output were done; Code and the output are then what it left
+}
 
 // Store reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It
 // also reads a file bash names in an argument, such as .claude.json. internal/adapter/store is its one
@@ -24,6 +48,31 @@ type Repo interface{}
 type Store interface {
 	// ReadFile returns all of path's bytes, or the error the read returned.
 	ReadFile(path string) ([]byte, error)
+	// Stat returns path's file info, following a symlink. Its error wraps fs.ErrNotExist or
+	// fs.ErrPermission where the stat failed for that reason.
+	Stat(path string) (fs.FileInfo, error)
+	// Lstat returns path's file info without following a last symlink. Its error wraps as Stat's does.
+	Lstat(path string) (fs.FileInfo, error)
+	// RealPath returns the physical path `cd <dir> && pwd -P` prints, failing for a missing path or a file.
+	// It does not fail for a folder the caller may not enter, and gives a leading // as one slash.
+	RealPath(dir string) (string, error)
+	// AppendLine makes path's parent folders as mkdir -p does, then adds line and a newline to the end
+	// of path in one write, making the file 0666 before the umask if it is missing.
+	AppendLine(path, line string) error
+	// Glob returns the paths under dir that pattern matches, sorted, as Python's
+	// glob.glob(os.path.join(glob.escape(dir), pattern)) does: dir is literal, and a pattern level that
+	// does not start with a dot matches no dot name. Its one error is filepath.ErrBadPattern, which a
+	// pattern with an empty, . or .. level gets too.
+	Glob(dir, pattern string) ([]string, error)
+	// IsFile reports whether path, its symlinks followed, is a regular file, as os.path.isfile does.
+	IsFile(path string) bool
+	// MkdirAll makes path and each missing folder above it, as mkdir -p does, returning the os error.
+	MkdirAll(path string) error
+	// WriteAtomic makes path hold data through a temp file in path's folder renamed over it. When a step
+	// fails it removes the temp file, leaves path as it was and returns the os error.
+	WriteAtomic(path string, data []byte) error
+	// Remove deletes the file or symlink path, never a folder, returning the os error.
+	Remove(path string) error
 	// WriteLine makes path hold line and a newline, and nothing else.
 	WriteLine(path, line string) error
 	// AppendLines adds each line, with a newline, to the end of path, making the file if it is missing.

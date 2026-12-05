@@ -76,6 +76,15 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   `gh pr close`, and the block says the PRs were not listed, so the lead looks before resetting.
   While a PR merged or is merging (auto-merge set), `impossible` is refused, `--drop` or not. Any
   other story, and a name with no story file, is refused before anything closes.
+- **A close never clears unpushed work.** Before any close clears a build, once the builder's pane has closed, it looks for work origin does not have.
+  That is a commit on `story/<slug>` or the worktree's HEAD that no branch on origin reaches, read from origin itself, or a tracked file changed and not committed.
+  Untracked files do not count.
+  With any, or when git cannot read origin or the worktree, the worktree and branch stay, and stderr names both with the count.
+  The close then closes the pane only: nothing is counted, held, handed on or cleared.
+  Push the work, or remove the worktree and branch by hand once the work is not wanted.
+  For a story still `ready` with no hold (`held_by:`), the line adds that `swarm.sh restart <slug>` starts its builder there again.
+  A branch on origin whose tip this clone lacks, such as a `main` that moved on since the last fetch, can still hold those commits.
+  So when the count is not 0, the close fetches those branches and counts again; a clean close in a clone that is up to date fetches nothing.
 - **After Fable, the lead decides.** When the build a counted close ends was `escalate`, the close
   hands the story to the lead: `kind: lead`, `escalated_from:` its kind (`code (default)` when it
   had no `kind:` line), still `ready`, and a block with the attempts' PRs (from the same `gh pr
@@ -169,7 +178,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
 - `top_rung_rounds` (default `2`): `N`: with `escalate_ladder` set, a builder on or above the ladder's top rung is not sent its Nth findings round since it got there (or since the lead last reset the story), or any later one; the story is held for the lead instead (`escalate_ladder` above). A value that is not a whole number of 2 or more is refused, naming the key: at `1` every findings round after the lead lifts a hold would hold the story again
 - `builder_subagent_model` (default empty): a model such as `haiku`: the agents that build a story start with `CLAUDE_CODE_SUBAGENT_MODEL` set to it and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`, so their subagents (an Explore search, say) run on it. Planners and conductors are unchanged. Empty leaves Claude Code's choice
 - `goal` (default `off`): `N`, such as `goal = 5`: `swarm.sh story` writes each builder a goal condition beside its brief, in `.swarm/briefs/<slug>.goal.md`. It refers to the story by the path its brief gives (relative to the worktree when the board is in the repo it builds): every item under **Done when** and **From review**, if any, holds. Then it adds the reply the brief asks for, a way out (reply `IMPOSSIBLE: <why>` and stop) and `or stop after N more turns`. Claude Code queues a long paste as a prompt instead of running it as `/goal`, so a `/goal` message over `GOAL_SEND_MAX` characters stops `story` before it makes a branch or worktree. Needs Claude Code 2.1.269 or later. Once the brief is taken up, `story` sends the builder the goal and fails if its session log does not show it set (§ Building, **The goal.**)
-- `codex_minutes` (default `10`): `swarm.sh codex-review <base>`, which every brief and the lead use to run codex's review, stops codex after this many minutes, a retry after a rate limit included: TERM to its whole process tree, a few seconds' grace, then KILL to whatever is left. It then prints `codex skipped: timed out after <N> min` and exits non-zero, unless `fallback_reviewer` is set: then a fallback reviewer reviews in codex's place with a whole `codex_minutes` of its own. Its events.tsv line says the same, and a `reap` line names the codex it stopped (see the audit log). It ships on (§ Scoping an epic)
+- `codex_minutes` (default `10`): `swarm.sh codex-review <base>`, which a builder's brief, the planning commands and the lead use to run codex's review (a review agent runs none), stops codex after this many minutes, a retry after a rate limit included: TERM to its whole process tree, a few seconds' grace, then KILL to whatever is left. It then prints `codex skipped: timed out after <N> min` and exits non-zero, unless `fallback_reviewer` is set: then a fallback reviewer reviews in codex's place with a whole `codex_minutes` of its own. Its events.tsv line says the same, and a `reap` line names the codex it stopped (see the audit log). It ships on (§ Scoping an epic)
 - `fallback_reviewer` (default empty): a model such as `sonnet`. When codex reports a usage limit, or a rate limit that its one retry did not clear (or left no time to retry), or cannot reach its provider, or times out, `codex-review` starts a review agent on it in codex's place (role `review-fallback`), waits for its findings and prints them in codex's form. Empty keeps `codex skipped: usage limit` (or `rate limit`, `unreachable` or `timed out after <N> min`). § Building has the details
 - `lead` (default `off`): nothing reads it since the terminal dashboard was deleted. A config that sets it still loads, with no warning, until a release removes the key.
 - `merge_admin` (default `off`): `on`: `swarm.sh merge` passes `--admin` to `gh pr merge`, so it merges in a repo whose ruleset requires an approving review, which no agent can give.
@@ -185,11 +194,11 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   It prints `protected path: <path>, merged under merge_protected = on`, logs that line, and merges the PR as it does any other.
   It lifts only that hold: the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a file list it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
   Under `merge = human` it changes nothing. A value other than `off` or `on` is refused, naming the key and its line
-- `review_verify` (default `ci`): what a story's review agent may run besides codex.
-  `ci`: every round reads the diff and trusts CI for the tests, with no local test run and no mutation run.
+- `review_verify` (default `ci`): what a story's review agent may run besides its gates (green CI, the dropped-lines check and the PR body's codex loop).
+  `ci`: every round trusts CI for the tests, with no local test run and no mutation run.
   `full`: round 1 may also run the project's tests for the files the PR changes (as its `AGENTS.md` or Makefile selects them, never the whole suite) and check the builder's mutation proofs: each FAIL line in the PR body names a test the diff adds or changes, and a proof it runs again breaks the fix only in a copy of the worktree.
   It deletes any file the tests wrote, so the worktree is clean for its end-of-review check.
-  Rounds 2 and later read the diff and trust CI, as `ci` does, and so does a review agent started on round 2 or later; their line names `full` and the round.
+  Rounds 2 and later trust CI, as `ci` does, and so does a review agent started on round 2 or later; their line names `full` and the round.
   The brief and `review-agent --next` each print the line for their round.
   Any other value stops `swarm.sh` with the file and line
 - `demote_kinds` (default empty): finding kinds, separated by commas, such as `demote_kinds = duplicate-code,efficiency`.
@@ -242,7 +251,9 @@ which also closes the PR unmerged and prints the head SHAs it dropped. `swarm.sh
 removes the same worktree and branches once a story's PR merges, closing its builder first if it is
 open. When a PR closes unmerged, it removes them only if no builder is open. That leaves nothing to
 clean up by hand, unless reconcile prints `build kept: <slug>` or `build cleared: <slug>`, which say
-what is left. A story that has failed
+what is left.
+A close keeps the worktree and branch instead when they hold work origin does not have (§ Model and effort).
+A story that has failed
 twice is rebuilt on Fable, the most expensive model. This ships on as `escalate_after = 2` in `.claude/swarm/config`;
 `escalate_after = 0` turns it off. If the Fable build fails as well, the story becomes a `lead`
 story and the lead decides: it re-scopes the story and runs `swarm.sh reset <slug> <reason>` to build
