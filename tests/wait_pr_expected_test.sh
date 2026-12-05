@@ -39,15 +39,15 @@ case "$*" in
   */status*) echo '{"total_count":0,"statuses":[]}' ;;
   *actions/runs*) nth runs; if [ -e "${FX}/runs.${n}" ]; then cat "${FX}/runs.${n}"; else cat "${FX}/runs"; fi ;;
   *actions/workflows*) cat "${FX}/states" 2>/dev/null || echo '{"total_count":0,"workflows":[]}' ;;
-  *commits/refs/pull/7/merge) [ ! -e "${FX}/merge.err" ] || { cat "${FX}/merge.err" >&2; exit 1; }; cat "${FX}/merge" ;;
-  *contents/.github/workflows*) a="$*"; d="${FX}/wf"; [ ! -d "${FX}/wf.${a##*ref=}" ] || d="${FX}/wf.${a##*ref=}"
+  *commits/refs/pull/7/merge*) [ ! -e "${FX}/merge.err" ] || { cat "${FX}/merge.err" >&2; exit 1; }; cat "${FX}/merge" ;;
+  *contents/.github/workflows*) a="$*"; a="${a% -i}"; d="${FX}/wf"; [ ! -d "${FX}/wf.${a##*ref=}" ] || d="${FX}/wf.${a##*ref=}"
     case "${a}" in
       *"workflows?ref="*) printf '['; sep=""
         for f in "${d}"/*; do printf '%s{"type":"file","name":"%s","path":".github/workflows/%s"}' "${sep}" "${f##*/}" "${f##*/}"; sep=,; done
         echo ']' ;;
       *) f="${a##*/}"; cat "${d}/${f%%\?*}" ;;
     esac ;;
-  *"compare/main...${H}") cat "${FX}/files" ;;
+  *"compare/main...${H}"|*"compare/main...${H} -i") cat "${FX}/files" ;;
   *pulls/7/files*) cat "${FX}/prfiles" ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
 esac

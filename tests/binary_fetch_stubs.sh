@@ -39,7 +39,7 @@
 
 # FETCH_REPO: the repository the gh stub serves, copied from binary_repo in bin/lib/binary.sh, so a change
 # there is a change to these tests too.
-FETCH_REPO=redscaresu/swarm-dev
+FETCH_REPO=ashourixyz/swarm-dev
 # FETCH_GH_MIN: the version the gh stub reports by default, copied from BINARY_GH_MIN in bin/lib/binary.sh,
 # so a change there is a change to these tests too. It is the oldest gh the fetch takes, so a fetch
 # through the stub also checks that this one is taken.
