@@ -1,8 +1,8 @@
 package merge
 
-// ci_gate.py's gh and graphql calls, its Err, and the constants its modes share but FIXED_WALK, which
-// comes with the fixed mode (bin/lib/ci_gate.py:1-26,235-246), over iface.CodeHost. Nothing runs them
-// yet: until the switch, ci_gate.py's copy decides.
+// ci_gate.py's gh and graphql calls, its Err, and the constants its modes share but FIXED_WALK and
+// CI_ERROR, which cigate.go holds (bin/lib/ci_gate.py:1-26,235-246), over iface.CodeHost. Nothing runs
+// them yet: until the switch, ci_gate.py's copy decides.
 
 import (
 	"cmp"
@@ -26,13 +26,12 @@ var okConclusions = []string{"success", "skipped", "neutral"}
 // (READ_TRIES).
 const readTries = 3
 
-// ci_gate main's exit codes, which merge.sh names MAIN_CI_* (CI_OK, CI_RED, CI_TIMEOUT, CI_ERROR and
-// CI_COVERED).
+// ci_gate main's exit codes, which merge.sh names MAIN_CI_* (CI_OK, CI_RED, CI_TIMEOUT and
+// CI_COVERED). CI_ERROR, the exit every mode shares, is cigate.go's ciError.
 const (
 	ciOK      = 0
 	ciRed     = 1
 	ciTimeout = 2
-	ciError   = 3
 	ciCovered = 4
 )
 
