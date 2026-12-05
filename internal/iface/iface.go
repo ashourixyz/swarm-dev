@@ -3,9 +3,7 @@
 // implementation, under internal/adapter/. The types an interface's methods take or give sit here
 // beside it.
 //
-// Store has the two methods the frame's handoff needs, ReadFile, which _require-trusted reads
-// .claude.json with, and the stat, real-path and append methods (and the glob, is-file, mkdir, atomic-write and remove ones) the board-store ports read and
-// write files with. The other three have (bar Repo's Run and CodeHost's Run) none yet: each port adds the methods it needs.
+// Each interface holds only the methods a ported command calls: a port adds the ones it needs.
 package iface
 
 import "context"

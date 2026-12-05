@@ -26,13 +26,12 @@ var okConclusions = []string{"success", "skipped", "neutral"}
 // (READ_TRIES).
 const readTries = 3
 
-// ci_gate main's exit codes, which merge.sh names MAIN_CI_* (CI_OK, CI_RED, CI_TIMEOUT, CI_ERROR and
-// CI_COVERED).
+// ci_gate main's exit codes, which merge.sh names MAIN_CI_* (CI_OK, CI_RED, CI_TIMEOUT and
+// CI_COVERED). CI_ERROR, the one every mode shares, is ciError in cigate.go.
 const (
 	ciOK      = 0
 	ciRed     = 1
 	ciTimeout = 2
-	ciError   = 3
 	ciCovered = 4
 )
 
