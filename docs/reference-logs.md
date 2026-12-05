@@ -381,6 +381,16 @@ before the 59 s it would otherwise wait; the read is then cut and named `ci_gate
 reader stopped, hung, or killed before it wrote its pid), no longer holds the others, and neither does any lock once a reader has waited its max age. Any file
 in the directory older than 10 minutes is deleted whenever a read is kept.
 
+`swarm.sh wait-pr`'s CI reads and `swarm.sh watch`'s reads are conditional requests, made by the gh shim (`bin/gh-shim/gh`), which keeps each one's answer in `.swarm/gh-etag/`.
+A file there is named by a checksum of the call's arguments and `GH_HOST`, and holds them, the ETag GitHub sent, a checksum of the output and the output gh printed.
+The next such call sends that ETag in `If-None-Match`, and on `304 Not Modified` the shim prints the kept output and exits 0; a 200 replaces the file.
+A file is written to a temp file and renamed over the old one, and read in one open, so two calls at once never pair one call's ETag with another's output.
+A file whose arguments or ETag do not match, or whose output is not the one its checksum names, is not used, and that call reads with no ETag.
+A read of many pages is not kept: the shim reads it again plainly and marks its file, so the next reads of it run plainly at once.
+A 304 names no next page, so a kept full page cannot show that a second page appeared; watch's list puts the most recently updated PR first for that reason, and the CI reads carry a total count, which changes when they grow.
+A `-q` filter that reads the clock or the environment (jq's `now`, `env` or `$ENV`) is never conditional, since a kept output would hold an old value.
+About one write in 1000 (`SWARM_GH_TRIM_EVERY`) deletes the files there older than a day, so a marked list is tried again.
+
 The `ci_health` section prints one TSV row, `prs heads ci_min_median red_runs_per_pr flakes`, over
 the github.com PRs of the `outcomes` rows dated in the window (with `--epic`, that epic's); a PR
 elsewhere, such as GitHub Enterprise, is left out. Each PR costs three or more `gh` calls, so without
@@ -479,6 +489,7 @@ and 5000 REST requests). swarm.sh puts `bin/gh-shim` first on its own PATH and o
 restored agent's too. The lead's own gh calls outside swarm.sh, and a person's, do not go through it
 and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.
+A conditional read (wait-pr's and watch's, below) differs: the shim adds `-i` and, once it holds an ETag, `If-None-Match`, and on a 304 prints the kept output and exits 0, so the caller sees what a plain call prints.
 The shim runs the real `gh` with the same arguments, stdin and exit code (an
 INT ends it and exits 130, as an interrupted gh would), then appends a line to the project's
 `.swarm/gh-calls.tsv`: the UTC time; the agent (its name, or `-` outside any agent); the via
@@ -507,6 +518,8 @@ that says which. The section reads the log from the end and stops two days befor
 shim keeps the log from growing without end: about one call in 1000 counts its lines, and past
 50,000 keeps the newest 50,000. GitHub's hour starts at a budget's first call, not on the clock, so
 one hour here can straddle two of GitHub's. `--epic` does not narrow it.
+A conditional read that GitHub answered `304 Not Modified` is logged with the budget `304` and many `-`, as it spends no budget and makes one request.
+Its rows show share `-`, and the section's first line says so.
 The `incidents` section prints TSV `day kind incidents`: the `incident` lines in events.tsv
 (§ Logs and outcomes) counted per local day in the window and per kind, whatever the kind, one row
 for each pair with any. An incident's target is an agent name, which can be cut short of its slug,
