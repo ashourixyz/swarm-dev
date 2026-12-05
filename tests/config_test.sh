@@ -649,5 +649,15 @@ check "the PATH without claude has none" "" "$(PATH="${no_claude}"; command -v c
 check "no claude on PATH is refused before any pane" "yes|0" \
   "$(fails_with "Claude Code (claude) is not on PATH; swarm.sh needs 2.1.145 or later" in_herdr "${no_claude}" agent rc rc-agent "${ROOT}/repos/svc" code "${rc}/brief.md")|$(panes)"
 
+# --- codex: on unless set; off turns codex's review of story code off (codex_off_test.sh). If its
+# default goes, a project with no setting loses codex; if its arm goes, a typo loads as on. Both go red.
+p="${ROOT}/codex-key"
+check "codex ships on" "on" "$(project "${p}"; run "${p}" config codex)"
+project "${p}" "codex = off"
+check "codex = off is read" "off" "$(run "${p}" config codex)"
+project "${p}" "codex = maybe"
+check "codex = maybe is refused, naming file, line, key and value" "yes" \
+  "$(fails_with "${p}/.claude/swarm/config:1: codex must be off or on, not 'maybe'" run "${p}" config)"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

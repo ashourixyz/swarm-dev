@@ -7,7 +7,7 @@
 # code handed to a shell or an interpreter (-c, eval, a heredoc, a here-string, a pipe) or written
 # to a file, and on swarm.sh merge joined to another command. A mention in echo, printf or grep
 # passes. It also exits 2 on commands that lose work: a cd followed by ; (outside $( ), and not in a
-# while, until or if condition), a git
+# while, until or if condition; for a lone `cd <dir>; <rest>` its message ends with the command rewritten), a git
 # checkout that overwrites uncommitted changes, a git reset --hard, restore or clean that would drop
 # work in a swarm project's main checkout (a tracked file's change, an untracked or ignored file in the
 # way of a file reset --hard or restore --source writes, or for clean a file its own dry run lists)
@@ -15,7 +15,7 @@
 # checkout, switch, restore, reset --hard, stash or clean run in the project's main checkout (the
 # call's cwd, a cd or a -C); stash list and show and clean -n pass. A swarm agent's pkill, killall or
 # kill $(pgrep ...) / $(pidof ...) is refused too, as is a kill of PID 0 or a negative one (every
-# process, or a group): either can hit another session's process. So is its gh pr checks --watch, or a
+# process, or a group): either can hit another session's process, so the message says to kill by PID. So is its gh pr checks --watch, or a
 # gh pr checks in a while/until loop's condition or body (not a while read loop): swarm.sh wait-pr exits on red, a conflict and a deadline.
 # So is its make test (or make -C <dir> test) with no TESTS=, where make runs in a checkout with
 # scripts/select-tests.sh: select-tests.sh --run runs the tests a change maps to, and CI's sharded run is the full suite.
@@ -65,6 +65,9 @@ LEADS = OPENERS | {"while", "until", "!", "if", "elif", "{"}
 LOOPS = {"while", "until"}  # loops that poll their condition; for and select open a loop too, closed by done
 MOVES = {"checkout", "switch", "restore", "stash", "clean"}  # git subcommands that move or reset a checkout
 PATTERN_KILLS = {"pkill", "killall"}
+# A leading cd with one argument, a ;, then the rest: the one form a cd refusal rewrites (cd_rewrite).
+SIMPLE_CD = re.compile(r"cd[ \t]+([^\s;&|<>()'\"\\#]+|\"[^\"\\`]*\"|'[^']*')[ \t]*;[ \t]*([^\s#].*?)[ \t]*")
+LONE_AMP = re.compile(r"(?<![&<>|])&(?![&>])")  # a & that backgrounds a command: not &&, >&, &> or |&
 BY_NAME = re.compile(r"(\$\(|`)\s*(pgrep|pidof)\b")  # kill $(pgrep ...): PIDs found by a pattern
 MAKES = {"make", "gmake"}
 WRAPPERS = {"env", "exec", "nohup", "time", "timeout"}  # commands that run the command after their options
@@ -96,11 +99,25 @@ class Blocked(Exception):
 
 
 class Unsafe(Blocked):
-    """A command that can lose work; its arguments name the form and the fix."""
+    """A command that can lose work; its arguments name the form, the fix and, where the guard can
+    write it, the command rewritten in the allowed form, which ends the message on a line of its own."""
     kind = "guard-blocked"
 
     def message(self):
-        return "merge-guard: blocked ({}). {}.".format(*self.args)
+        text = "merge-guard: blocked ({}). {}.".format(*self.args[:2])
+        return text + ("\nRun it as:\n" + self.args[2] if len(self.args) > 2 and self.args[2] else "")
+
+
+def cd_rewrite(code):
+    """code as `cd <dir> || exit 1 && <rest>` when it is `cd <dir>; <rest>`: a leading cd with one
+    argument (a bare word, or one quoted with no quote inside), then the code's only ;, and a rest on
+    one line that runs no lone & (which would put the cd in a background subshell), is no comment and
+    has no backslash (trimming the code could drop an escaped space at its end). None for anything
+    else, which keeps the plain refusal."""
+    m = SIMPLE_CD.fullmatch(code.strip())
+    if not m or code.count(";") != 1 or "\n" in code or "\\" in m.group(2) or LONE_AMP.search(m.group(2)):
+        return None
+    return "cd %s || exit 1 && %s" % (m.group(1), m.group(2))
 
 
 class Shell:
@@ -337,14 +354,14 @@ def guard(code, cwd):
         name = os.path.basename(args[0]) if args else ""
         if name == "cd" and not cmd["nested"]:  # a cd in $( ) moves nothing outside it
             if cmd["end"] == ";":
-                raise Unsafe("cd before ;", "If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`")
+                raise Unsafe("cd before ;", "If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`", cd_rewrite(code))
             # ponytail: no subshell scoping, so a cd inside ( ) still moves d for the commands after it.
             t = next((w for w in args[1:] if w == "-" or not w.startswith("-")), "~")
             d = None if t == "-" else at(d, t)
         elif name == "git":
             check_git(d, args[1:], home)
         elif home and (name in PATTERN_KILLS or (name == "kill" and kills_others(args[1:]))):
-            raise Unsafe("pattern-kill", "A kill by name, of PID 0 or of a negative PID can hit another session's process: kill the PID you started ($!)")
+            raise Unsafe("pattern-kill", "A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!), or with stop_test_group (tests/test_helpers.sh) in a test")
         elif home and inner and os.path.basename(inner[0]) == "gh" and gh_words(inner[1:])[:2] == ["pr", "checks"] and (LOOPS & set(loops) or any(w.startswith("--watch") for w in inner)):
             raise Unsafe("gh pr checks loop", "Wait on CI with `swarm.sh wait-pr <PR URL>` in the background: it exits on red, on a conflict and at a deadline")
         elif home and runs_suite(d, cmd["words"]):

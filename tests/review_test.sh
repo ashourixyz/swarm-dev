@@ -357,15 +357,18 @@ CHECKLIST=(
   "- For each wait, external call (gh, herdr, curl) and status the diff adds, name its timeout, its failure, what clears it and what a second concurrent run does; a missing answer is a finding."
   "- A change that contradicts a decision marked \`(user, <date>)\` in the epic or story is a finding, even when it is stricter."
 )
+# The fallback reviewer reads the diff, so its brief carries the lead's checklist. The review agent never
+# reads the diff (it runs gates only), so its brief carries none: a checklist there would have it read the
+# diff against it. If review_brief calls review_checklist again, or fallback_brief stops, this goes red.
 for l in "${CHECKLIST[@]}"; do
-  check "the review agent's and the fallback's briefs carry: ${l:2:40}..." "yes|yes|yes" \
-    "$(has "${l}" "${brief}")|$(has "${l}" "${fbrief}")|$( (( ${#l} < 200 )) && echo yes || echo "no, ${#l} bytes")"
+  check "the fallback's brief carries, and the review agent's does not: ${l:2:40}..." "0|yes|yes" \
+    "$(grep -cF -- "${l}" <<< "${brief}" || true)|$(has "${l}" "${fbrief}")|$( (( ${#l} < 200 )) && echo yes || echo "no, ${#l} bytes")"
 done
 # checklist_of <brief> — the checklist's "- " lines under its heading, up to the first other line.
 checklist_of() { awk '/^Hold the PR to these as well:$/ { on = 1; next } on && /^- / { print; next } on { exit }' <<< "$1"; }
 WANT="$(printf '%s\n' "${CHECKLIST[@]}")"
-check "both briefs' checklists are CHECKLIST, line for line: the re-read line is the builder's now, the exception line stays" \
-  "${WANT}|${WANT}" "$(checklist_of "${brief}")|$(checklist_of "${fbrief}")"
+check "the fallback's checklist is CHECKLIST, line for line, and the review agent's brief has none" \
+  "|${WANT}" "$(checklist_of "${brief}")|$(checklist_of "${fbrief}")"
 # swarm-dev's rules.md: the review agent's brief and the fallback's (with a story and without) carry
 # every line of it, on this project with no brief of its own. If project_rules stops printing it, or
 # review_brief or fallback_brief stops calling project_rules, this goes red.
@@ -380,16 +383,16 @@ check "neither brief still says work outside the touches is not a finding" "0|0"
   "$(grep -ci 'outside them is not a finding' <<< "${brief}" || true)|$(grep -ci 'outside them is not a finding' <<< "${fbrief}" || true)"
 check "the review brief's Out of scope holds only what a change outside the touches can fix" "yes" \
   "$(has "raised that only a" "${brief}")"
-check "the review agent's brief has the checklist among what to check, before When the review is done" "yes" \
-  "$(awk '/^Hold the PR to these/ { h = NR } /^When the review is done/ { w = NR } END { print (h && w && h < w) ? "yes" : "no" }' <<< "${brief}")"
+check "the review agent's brief has no checklist heading, and still its end-of-review check" "0|1" \
+  "$(grep -c '^Hold the PR to these' <<< "${brief}" || true)|$(grep -c '^When the review is done' <<< "${brief}" || true)"
 # marked_at <file> <text> — the line a brief should show for <file>'s line holding <text>: "- <file>:<n>: <line>",
 # <file> relative to the project.
 marked_at() { local n; n="$(grep -nF -- "$2" "$1" | head -1 | cut -d: -f1)"; printf -- '- %s:%s: %s' "${1#"${p}"/}" "${n}" "$(sed -n "${n}p" "$1")"; }
 for l in "$(marked_at "${b}/epics/rv.md" RV-DECISION)" "$(marked_at "${b}/epics/rv.md" "Fewer parts")"; do
-  check "both briefs carry the epic's marked line verbatim with its project-relative path:line: ${l}" "yes|yes" "$(has "${l}" "${brief}")|$(has "${l}" "${fbrief}")"
+  check "only the fallback's brief carries the epic's marked line verbatim with its project-relative path:line: ${l}" "0|yes" "$(grep -cF -- "${l}" <<< "${brief}" || true)|$(has "${l}" "${fbrief}")"
 done
 READ="Read each decision in full at that line (it may continue on the following lines or list items) before you judge the PR against it."
-check "both briefs tell the reviewer to read each decision in full at its line" "yes|yes" "$(has "${READ}" "${brief}")|$(has "${READ}" "${fbrief}")"
+check "only the fallback's brief tells the reviewer to read each decision in full at its line" "0|yes" "$(grep -cF -- "${READ}" <<< "${brief}" || true)|$(has "${READ}" "${fbrief}")"
 for w in RV-SUB-ONE RV-CODE RV-FENCE RV-FILLER; do
   check "neither brief carries ${w}: an unmarked line, a mark in code or a fence, or past the 2000 bytes" "0|0" \
     "$(grep -c "${w}" <<< "${brief}" || true)|$(grep -c "${w}" <<< "${fbrief}" || true)"
@@ -397,11 +400,11 @@ done
 check "a mark in the story's Done when is not a decision: RV-DW-QUOTE is only in the Done when each brief quotes" "1|1" \
   "$(grep -c RV-DW-QUOTE <<< "${brief}" || true)|$(grep -c RV-DW-QUOTE <<< "${fbrief}" || true)"
 NOTE="1 more decision is left out of this brief (past 2000 bytes): read ${b#"${p}"/}/stories/rv1.md."
-check "both briefs say how many decisions were left out and where they are" "yes|yes" "$(has "${NOTE}" "${brief}")|$(has "${NOTE}" "${fbrief}")"
+check "only the fallback's brief says how many decisions were left out and where they are" "0|yes" "$(grep -cF -- "${NOTE}" <<< "${brief}" || true)|$(has "${NOTE}" "${fbrief}")"
 utf8() { python3 -c 'import sys; sys.stdin.buffer.read().decode("utf-8"); print("yes")' 2>/dev/null || echo no; }
 check "a 2000-byte marked line of two-byte characters is cut at 1500 bytes on a character boundary, with an ellipsis: both briefs stay valid UTF-8" "yes|yes|yes|1|0" \
-  "$(utf8 <<< "${brief}")|$(utf8 <<< "${fbrief}")|$(has "$(marked_at "${b}/stories/rv1.md" Accents | cut -c1-200)" "${brief}")|$(
-  grep -c 'Accents (user, 2026-10-17): x.*…$' <<< "${brief}" || true)|$(grep -c "$(printf 'é%.0s' $(seq 1000))" <<< "${brief}" || true)"
+  "$(utf8 <<< "${brief}")|$(utf8 <<< "${fbrief}")|$(has "$(marked_at "${b}/stories/rv1.md" Accents | cut -c1-200)" "${fbrief}")|$(
+  grep -c 'Accents (user, 2026-10-17): x.*…$' <<< "${fbrief}" || true)|$(grep -c "$(printf 'é%.0s' $(seq 1000))" <<< "${fbrief}" || true)"
 for l in "${CHECKLIST[@]:0:${#CHECKLIST[@]}-1}"; do
   check "a fallback brief with no story still carries: ${l:2:40}..." "yes" "$(has "${l}" "${fbare}")"
 done
@@ -808,6 +811,59 @@ item "${b}" stories/vh.md "status: ready" "kind: code" "depends_on: [vp]"
 vrun review vh --head "${VH}" "${U}/10" >/dev/null || true
 check "review --head held for an open parent: its one line is the held: refusal with round=1 verdict=held, and no review-finished" \
   "review|held: vh waits for vp to merge ~~ round=1 verdict=held" "$(lines_of vh | sed 's/ to merge;.* ~~ / to merge ~~ /')"
+
+# --- review --head and a repo that moved owner (review_heads, moved_twin): a story that records its PR
+# under the former owner old/x and the current one new/x has one PR when gh resolves old/x to new/x,
+# and two when it does not. Two PR numbers stay two PRs and ask gh nothing about the repo. With the
+# same PR twice among the PRs the review does not name, the refusal names the current owner's URL; a
+# review naming the PR under both owners puts it on prs: once, under the current one; one naming only
+# the former owner's URL keeps it on prs:, as the review agent's merge names it.
+# A gh of its own: every head is VH, no PR is open from story/<slug>, and `repo view old/x` prints
+# what MB/resolve holds, else old/x itself (a repo that did not move). Each repo view is logged.
+MB="${ROOT}/moved-bin"; mkdir -p "${MB}"
+printf '#!/bin/sh\nM="%s"\nVH="%s"\n' "${MB}" "${VH}" > "${MB}/gh"
+cat >> "${MB}/gh" <<'EOF'
+case "$1 $2" in
+  'pr list') echo '[]' ;;
+  'pr view') echo "{\"headRefOid\":\"${VH}\"}" ;;
+  'repo view') echo "$3" >> "$M/repo-views"
+               if [ "$3" = old/x ] && [ -f "$M/resolve" ]; then cat "$M/resolve"; else echo "$3"; fi ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "${MB}/gh"
+mrun() { (cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${MB}:${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
+MO="https://github.com/old/x/pull"; MN="https://github.com/new/x/pull"
+# mstate <slug> <prs> — the story's prs: in its board-state file, as an earlier review wrote it (the
+# front matter has none, so prs@base: is empty), where the old owner's URL stayed after the move.
+mstate() { mkdir -p "${p}/.swarm/board-state/stories"; printf '%s\n' "prs: $2" "prs@base:" > "${p}/.swarm/board-state/stories/$1"; }
+echo new/x > "${MB}/resolve"
+item "${b}" stories/mv.md "status: ready" "kind: code"; mstate mv "${MO}/7 ${MN}/7"
+rc=0; out="$(mrun review mv --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with old/x resolving to new/x: ${MO}/7 and ${MN}/7 are one PR, and the story goes to review with ${MN}/7" \
+  "0|review|${MN}/7" "${rc}|$(val "${b}/stories/mv.md" status)|$(val "${b}/stories/mv.md" prs)"
+rm -f "${MB}/resolve"
+item "${b}" stories/mv2.md "status: ready" "kind: code"; mstate mv2 "${MO}/7 ${MN}/7"
+rc=0; out="$(mrun review mv2 --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with old/x not resolving to new/x: two PRs, refused, the story unchanged" \
+  "1|yes|ready" "${rc}|$(has "mv2 also has ${MO}/7, which this review did not cover; mv2 is unchanged" "${out}")|$(val "${b}/stories/mv2.md" status)"
+echo new/x > "${MB}/resolve"; rm -f "${MB}/repo-views"
+item "${b}" stories/mv3.md "status: ready" "kind: code" "prs: ${MN}/7 ${MN}/8"
+rc=0; out="$(mrun review mv3 --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with two PR numbers under one owner: two PRs, refused, the story unchanged, and no repo view" \
+  "1|yes|ready|none" "${rc}|$(has "mv3 also has ${MN}/8, which this review did not cover; mv3 is unchanged" "${out}")|$(val "${b}/stories/mv3.md" status)|$(cat "${MB}/repo-views" 2>/dev/null || echo none)"
+item "${b}" stories/mv5.md "status: ready" "kind: code"; mstate mv5 "${MN}/7"
+rc=0; out="$(mrun review mv5 --head "${VH}" "${MO}/7")" || rc=$?
+check "review --head naming ${MO}/7 while the story records ${MN}/7: one PR, and prs: keeps ${MO}/7 as named, the URL the review agent's merge names" \
+  "0|review|${MO}/7" "${rc}|$(val "${b}/stories/mv5.md" status)|$(val "${b}/stories/mv5.md" prs)"
+item "${b}" stories/mv6.md "status: ready" "kind: code"; mstate mv6 "${MO}/7 ${MN}/7"
+rc=0; out="$(mrun review mv6 --head "${VH}" "${MO}/7" "${MN}/7")" || rc=$?
+check "review --head naming ${MO}/7 and ${MN}/7, both recorded: one PR, and prs: has ${MN}/7 once" \
+  "0|review|${MN}/7" "${rc}|$(val "${b}/stories/mv6.md" status)|$(val "${b}/stories/mv6.md" prs)"
+item "${b}" stories/mv4.md "status: ready" "kind: code" "prs: ${MO}/9 ${MN}/9"
+rc=0; out="$(mrun review mv4 --head "${VH}" "${MN}/7")" || rc=$?
+check "review --head with ${MO}/9 and ${MN}/9 not named: the refusal names the one PR under its current owner" \
+  "1|yes" "${rc}|$(has "mv4 also has ${MN}/9, which this review did not cover; mv4 is unchanged" "${out}")"
 
 # --- The handover closes the review pane. Under merge = human with no HLD merge grant, `review a <url>`
 # run from review-a's own pane retires it, and its detached waiter closes the pane once the command
