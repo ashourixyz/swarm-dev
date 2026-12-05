@@ -1,8 +1,7 @@
 # The method
 
 Work is planned top-down, you approve each level before the next is made, and every agent at every
-level runs in its own herdr pane so you can watch it. This is the short guide. The detail behind
-each step is in the reference files that [`reference.md`](reference.md) lists.
+level runs in its own herdr pane so you can watch it. This is the short guide. The detail behind each step is in the reference files that [`reference.md`](reference.md) lists.
 
 ## The planning chain
 
@@ -138,6 +137,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 | `review_verify` | `ci` | `full`: a review agent's first round may run the project's tests for the changed files and check the builder's mutation proofs; later rounds trust CI. `ci`: every round trusts CI (reference-models.md § Settings) |
 | `demote_kinds` | empty | finding kinds, comma-separated, such as `duplicate-code,efficiency`: on round 1, a review agent sends the builder a finding of one of them only when it is a regression the PR introduces or a line now false about the code, and declines the rest as `deferred`. Empty: off (reference-models.md § Settings) |
 | `lead_epics` | `off` | `on`: the lead may set an epic `active` on its own. `off`: an epic that is not `active` yet (new, draft, `later`, `split`, `review` or `done`) goes `active` only with your agreement (`agreed:`), a `parent:`, or an HLD that grants `epics` (`swarm.sh grants`; reference-models.md § Settings), and `swarm.sh board-pr` refuses a board PR that sets one `active` with none of them |
+| `lead_stop` | `on` | `off`: the lead's Stop hook lets every turn end at once, and reads no step. It suits a lead that `/loop` drives, which wakes on its own schedule. `on`: the hook blocks a turn's end while `next`'s step has not started, and reuses a step it read in the last minute (reference-lead.md § The lead) |
 | `commit_trailers` | empty | trailers such as `Co-Authored-By: Name <email>`, `;` between several, that every builder's brief tells it to end each commit with (reference-models.md § Settings) |
 | `agent_env` | empty | variable names, separated by spaces, that every agent of every role gets with your session's values, such as a provider's key and endpoint (reference-models.md § Settings) |
 | `usage_warn_percent` | empty | a whole number from 1 to 100: `wait --lead` prints one `usage:` line the first time a usage week's estimate reaches it. It is only an estimate, from the session logs, and it counts Fable low until you give it a `/usage` reading; `/usage` is the only truth. A warning, never a gate. Empty is off (reference-models.md § Settings) |

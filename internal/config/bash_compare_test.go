@@ -99,6 +99,7 @@ var sites = []site{
 	{"review_verify", "review_verify must be ci or full"},
 	{"demote_kinds", "is not a finding kind"},
 	{"lead_epics", "lead_epics must be off or on"},
+	{"lead_stop", "lead_stop must be off or on"},
 	{"commit_trailers", "commit_trailers must be trailers"},
 	{"usage_warn_percent", "usage_warn_percent must be a whole number from 1 to 100"},
 	{"agent_env", "is not a variable name"},

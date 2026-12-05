@@ -35,6 +35,7 @@ var keys = []key{
 	{name: "review_verify", def: "ci"},
 	{name: "demote_kinds", def: ""},
 	{name: "lead_epics", def: "off"},
+	{name: "lead_stop", def: "on"},
 	{name: "commit_trailers", def: ""},
 	{name: "agent_env", def: ""},
 	{name: "usage_warn_percent", def: ""},

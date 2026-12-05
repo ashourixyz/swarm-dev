@@ -845,8 +845,8 @@ line is named again if it comes back. A run that stopped at `fix-main`, or whose
 check, forgets nothing. `wait --lead` keeps its own record, so the lead may hear of a line from both.
 Two `next` runs at once may both name the same line, and a `next` that cannot write the file still
 prints its step. A `step-up failed:` line is never the step: `wait --lead`
-hands that one to the lead. Working out the step makes no gh call, because `status` and the lead's Stop hook read it on
-every call. `status` hands `next` the lines it has already read, so it does not ask herdr and `ps`
+hands that one to the lead. Working out the step makes no gh call, because `status` reads it on every call and the lead's Stop hook
+on most. `status` hands `next` the lines it has already read, so it does not ask herdr and `ps`
 twice.
 
 **`next` names a PR of yours that no story lists.** `swarm.sh merge` refuses a PR that no story or
@@ -872,6 +872,16 @@ it, and the Agents line then says herdr gave no pane list. Outside herdr, or whe
 list, it says it did not check. It says so too when a started story is left to check and herdr's list
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
+
+**The lead's Stop hook reuses a step it read in the last minute.**
+When a turn of the lead's ends, `hooks/lead-stop.sh` reads `next`'s step with `swarm.sh _step`, and blocks the turn's end while that step has not started.
+On a busy board that read takes 30 to 60 seconds.
+So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read started, and reuses it for 60 seconds.
+A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
+A kept `collect` step is read again too, since collecting it changes no story or epic.
+The board and the panes the hook checks to tell whether the step has started are read on every stop.
+With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
+That suits a lead that `/loop` drives, which wakes on its own schedule.
 
 **The lead is reminded to log what the user caught.** `/swarm-dev:swarm` tells the lead to run
 `swarm.sh intervene user-caught <cause> "<what they found>"` as soon as the user finds a problem the
