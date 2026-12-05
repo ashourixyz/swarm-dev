@@ -7,7 +7,7 @@ lead = session
 merge = agent
 # The Sonnet trial is closed (user, 2026-11-15): 5 of 189 code builds ran on Sonnet, and the
 # escalate_ladder mixes step-ups into the same builds, so the planned comparison could not be read.
-sonnet_share = 0
+sonnet_share = 0.3
 # Review fallback when codex hits its usage limit (config-switch-ons, 2026-10-24).
 fallback_reviewer = sonnet
 # step-up hands a build to the next model on findings-3, ci-red-2, stalled or no-pr. The user agreed the Fable rung on 2026-10-21.

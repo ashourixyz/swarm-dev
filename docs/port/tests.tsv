@@ -95,6 +95,7 @@ tests/merge_base_update_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_base_update_wait_test.sh	lib	rewrite-from-outside		port-wait-pr
 tests/merge_board_root_test.sh	lib	rewrite-from-outside		port-next
 tests/merge_ci_budget_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-ci-gate
+tests/merge_costs_setting_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/merge_guard_test.sh	py,python3-stub	rewrite-from-outside		helpers-shared
 tests/merge_lock_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_note_test.sh	lib	rewrite-from-outside		port-board-readers
@@ -110,6 +111,7 @@ tests/non_fix_test.sh	lib,text	becomes-a-Go-test	a Go test of non_fix_change's c
 tests/nopy_test.sh	python3-stub	rewrite-from-outside		first-port
 tests/outcome_scan_test.sh	py,text	rewrite-from-outside	a Go check fails a reader of events.tsv's outcome column that does not go through the Go outcome parser	helpers-shared
 tests/pane_prompt_test.sh	py	becomes-a-Go-test		helpers-panes
+tests/poll_cache_lock_test.sh	py	rewrite-from-outside		helpers-ci-gate-switch
 tests/port_copies_test.sh	text	rewrite-from-outside	retired-with: readers-exit	readers-exit
 tests/port_fields_test.sh	text	rewrite-from-outside	the same test finds the story and epic fields the Go code reads	port-inventory
 tests/port_locks_test.sh	text	rewrite-from-outside	the same test finds a lock the Go code takes	port-inventory

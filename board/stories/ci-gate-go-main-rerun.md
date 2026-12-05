@@ -1,6 +1,7 @@
 ---
 kind: code
 status: ready
+port: true
 epic: helpers-ci-gate-main
 depends_on: []
 touches: [internal/merge/rerun.go, internal/merge/rerun_test.go]
