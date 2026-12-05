@@ -382,9 +382,10 @@ rm -rf "${P}/.swarm/agents.tsv" "${P}/.swarm/state/wl-login" "${FX}/agents" "${F
 SL="wls$$"
 SLEEP_LIST="{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"agent_status\":\"working\",\"pane_id\":\"w:c\"},{\"name\":\"${SL}\",\"agent_status\":\"idle\",\"pane_id\":\"w:p8\"}]}}"
 SLEEP_LINE="prompt: ${SL} (sleep), exit: none, wait --lead resumed it (swarm.sh tell ${SL} resume <file>)"
-# sleep_pane — the pane on the sleep stop, "Resend your message to try again" in its input box.
+# sleep_pane [line] — the pane on the sleep stop, "Resend your message to try again" in its input box;
+# with <line>, that prompt above the stop (a resume the agent took before it stopped there again).
 sleep_pane() {
-  printf '%s\n' '❯ Read the brief and follow it.' '⏺ Running the tests.' \
+  printf '%s\n' '⏺ Earlier output.' '❯ Read the brief and follow it.' ${1:+"❯ $1"} '⏺ Running the tests.' \
     '⏺ API Error: Your computer went to sleep mid-response. The response above may be incomplete.' '' \
     '────────' '❯ Resend your message to try again' '────────' > "${FX}/pane.w:p8"
 }
@@ -402,16 +403,66 @@ lead 0
 check "sleep: an agent on the sleep stop gets the resumed line" grep -qxF "${SLEEP_LINE}" <<< "$(out)"
 check "sleep: and one resume tell, which reached its pane" test "$(resumes)" == "1|1"
 check "sleep: the tell sends the text that says the machine slept" grep -qF "went to sleep mid-response" "${P}/.swarm/lead/resume/${SL}.md"
+check "sleep: and that text ends with the resume's time, so no two resumed turns read the same" \
+  grep -qE ' \([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\)$' "${P}/.swarm/lead/resume/${SL}.md"
 again; lead 0
 check "sleep: the next poll, with no new turn, sends no second tell" test "$(resumes)" == "1|1"
 check "sleep: and prints no new line" test -z "$(out)"
+# Text typed in the input box (or a footer that changes) is no new turn: still no second tell.
+perl -pi -e 's/^❯ Resend your message to try again$/❯ Resend your message to try again, typed/' "${FX}/pane.w:p8"
+again; lead 0
+check "sleep: new text in the input box, with no new turn, sends no second tell" test "$(resumes)" == "1|1"
+# The pane scrolls while the agent sits on the same stop: an older line goes off its top, then the prompt
+# above the stop does too. Neither is a new turn: no second tell.
+sleep_pane; sed -i.bak 1d "${FX}/pane.w:p8"; rm -f "${FX}/pane.w:p8.bak"
+again; lead 0
+check "sleep: a line scrolled off the pane's top, with no new turn, sends no second tell" test "$(resumes)" == "1|1"
+sleep_pane; sed -i.bak 1,2d "${FX}/pane.w:p8"; rm -f "${FX}/pane.w:p8.bak"
+again; lead 0
+check "sleep: the stop's prompt scrolled off the pane, with no new turn, sends no second tell" test "$(resumes)" == "1|1"
+# An overlapping poll whose read of the pane is gone (no sum), on the same stop once its resume has run.
+mkdir -p "${P}/.swarm/lead/resume"
+first="$(cat "${P}/.swarm/lead/resume/${SL}.pid" 2>/dev/null || true)"; read -r fpid fstop _ <<< "${first}"
+echo "${fpid} ${fstop}" > "${P}/.swarm/lead/resume/${SL}.pid"
+rm -f "${P}/.swarm/lead/stuck" "${P}/.swarm/lead/seen"
+again; lead 0
+check "sleep: a resume on record with no pane sum still counts for that stop" test "$(resumes)" == "1|1"
+echo "${first}" > "${P}/.swarm/lead/resume/${SL}.pid"
+# The resume went on a read whose window had lost the prompt; a later read shows it again: the same stop.
+sleep_pane; read -r fpid fstop fsum <<< "${first}"; fsum="${fsum%%/*}/-/${fsum##*/}"
+echo "${fpid} ${fstop} ${fsum}" > "${P}/.swarm/lead/resume/${SL}.pid"
+rm -f "${P}/.swarm/lead/stuck" "${P}/.swarm/lead/seen"
+again; lead 0
+check "sleep: a prompt back in the read, after a resume on a read without it, sends no second tell" test "$(resumes)" == "1|1"
+echo "${first}" > "${P}/.swarm/lead/resume/${SL}.pid"
+sleep_pane
 # The resume taken up: a poll sees it working, which ends the stop. A second sleep stop gets one more.
 echo "${SLEEP_LIST/\"${SL}\",\"agent_status\":\"idle\"/\"${SL}\",\"agent_status\":\"working\"}" > "${FX}/agents"
 again; lead 0
-echo "${SLEEP_LIST}" > "${FX}/agents"
+echo "${SLEEP_LIST}" > "${FX}/agents"; sleep_pane "wait --lead: the machine this swarm runs on went to sleep"
 again; lead 0
 check "sleep: a second sleep stop after the resume gets one more tell" test "$(resumes)" == "2|2"
 check "sleep: and its resumed line again" grep -qxF "${SLEEP_LINE}" <<< "$(out)"
+# A poll that overlapped that one, while a new wait --lead took over, read the same stop on the same pane
+# before the record of it was written (no stuck record, no line seen): the resume has run, so it sends none.
+first="$(cat "${P}/.swarm/lead/resume/${SL}.pid" 2>/dev/null || true)"
+rm -f "${P}/.swarm/lead/stuck" "${P}/.swarm/lead/seen"
+again; lead 0
+check "sleep: an overlapping poll on the same stop and pane starts no second resume" test \
+  "$(grep -cxF "${SLEEP_LINE}" <<< "$(out)")|$(resumes)|$(cat "${P}/.swarm/lead/resume/${SL}.pid" 2>/dev/null || true)" == "1|2|2|${first}"
+# That overlapping poll's line said the resume could not start (another poll held the lock) while the
+# other poll sent it: the next poll gives the resumed line in its place.
+grep -v "^prompt: ${SL} " "${P}/.swarm/lead/seen" > "${P}/.swarm/lead/seen.tmp" || true
+echo "prompt: ${SL} (sleep), exit: swarm.sh tell ${SL} resume <file>, which wait --lead could not start" >> "${P}/.swarm/lead/seen.tmp"
+mv "${P}/.swarm/lead/seen.tmp" "${P}/.swarm/lead/seen"
+again; lead 0
+check "sleep: a could-not-start line gives way to the resumed line once the resume is on record" grep -qxF "${SLEEP_LINE}" <<< "$(out)"
+# The resumed turn hit the sleep error again before it did any work of its own, and no poll saw it at work:
+# the same own-work time, but its pane shows the resume's prompt above a new error. It gets one more.
+sleep_pane "wait --lead: resumed again"
+again; lead 0
+check "sleep: a new stop on a changed pane with no new work gets one more resume" test "$(resumes)" == "3|3"
+check "sleep: and wakes the lead with its resumed line again" grep -qxF "${SLEEP_LINE}" <<< "$(out)"
 # A resume whose tell ended without sending it (here herdr's list failed inside the tell): the next poll of
 # the same stop names the tell for the lead to run, once.
 echo "tell: ${SL} was not told: herdr could not list its agents; tell it again" > "${P}/.swarm/lead/resume/${SL}.out"
@@ -454,6 +505,13 @@ again; lead 0
 check "sleep: once that wait has gone, the next poll resumes it" test \
   "$(grep -cxF "${SLEEP_LINE}" <<< "$(out)")|$(test -e "${P}/.swarm/lead/resume/${SL}.pid" && echo pid)" == "1|pid"
 resumes > /dev/null
+# The agent started again in a new pane, under the same name, and stopped on the same screen before any
+# work of its own: a new stop there, so it gets its own resume, sent to that pane.
+rm -f "${P}/.swarm/lead/stuck" "${P}/.swarm/lead/seen"
+echo "w:p7 ${SL}" > "${P}/.swarm/state/${SL}"; echo "${SLEEP_LIST//w:p8/w:p7}" > "${FX}/agents"; cp "${FX}/pane.w:p8" "${FX}/pane.w:p7"
+again; lead 0; resumes > /dev/null
+check "sleep: an agent started again in a new pane gets its own resume there" test "$(grep -c '^agent prompt w:p7' "${ROOT}/herdr.log")" == 1
+echo "w:p8 ${SL}" > "${P}/.swarm/state/${SL}"; echo "${SLEEP_LIST}" > "${FX}/agents"; rm -f "${FX}/pane.w:p7"
 # An ordinary idle prompt: an empty input box after a finished turn.
 rm -rf "${P}/.swarm/lead" "${P}/.swarm/events.tsv" "${ROOT}/herdr.log"
 printf '%s\n' '❯ Read the brief and follow it.' '⏺ Done: the PR is open.' '' '────────' '❯ ' '────────' > "${FX}/pane.w:p8"

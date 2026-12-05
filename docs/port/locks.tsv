@@ -47,7 +47,7 @@
 <caller's path>.reclaim	perl-mkdir	never: the take dies after 5 s, naming it	bin/lib/lifecycle.sh	pid_lock	"$1.reclaim"	1
 .swarm/locks/step-up-<slug>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take	bin/lib/lifecycle.sh	restart_build	step_lock "${lock}"	1
 .swarm/lead/review-<slug>.restart.lock	perl-mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	bin/lib/lifecycle.sh	review_restart	"${lock}"	1
-.swarm/lead/resume/<agent>.lock	perl-mkdir	never: tried once; until it goes, the agent's sleep stop gets the line that names the tell to run, with no resume	bin/lib/lifecycle.sh	prompt_lines	wait_lead_resume "${name}" "${key#*:}"	1
+.swarm/lead/resume/<agent>.lock	perl-mkdir	never: tried once; until it goes, the agent's sleep stop gets the line that names the tell to run, with no resume	bin/lib/lifecycle.sh	prompt_lines	wait_lead_resume "${name}" "${key#*:}" "${sum}"	1
 .swarm/lead/resume/<agent>.lock	perl-mkdir	never: tried once; until it goes, the agent's sleep stop gets the line that names the tell to run, with no resume	bin/lib/lifecycle.sh	wait_lead_resume	"${lock}"	1
 .swarm/agents.tsv.lock	perl-mkdir	never: the write dies after STATE_LOCK_WAIT (10 s), naming the lock to remove by hand	bin/lib/lifecycle.sh	start_rung	state_lock "${AGENTS_LOG}.lock"	1
 .swarm/locks/step-up-<slug>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take	bin/lib/lifecycle.sh	step_lock	"$1"	2

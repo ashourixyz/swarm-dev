@@ -433,9 +433,15 @@ The kinds and their exits:
   The exit is `swarm.sh tell <agent> resume <file>, which wait --lead could not start` when no resume started.
   That happens when the file cannot be written, when another poll holds `.swarm/lead/resume/<agent>.lock` while it starts one, or when the tell for an earlier stop still runs.
   It resumes once per stop: the next poll of the same stop, with no new turn, sends nothing.
+  Neither does a poll that overlaps the one that resumed it, while a new `wait --lead` takes over, when it reads the same pane and turn as the one the resume was sent on.
   If the tell ends without sending the resume or queueing it, the next poll of that stop wakes the lead with `swarm.sh tell <agent> resume <file>, since wait --lead's resume did not go (<the tell's output file>)`.
   If it failed after herdr may have sent it, the exit is `herdr agent read <agent>, then swarm.sh tell <agent> resume <file> only if it is still on the sleep stop, since wait --lead's resume may have reached it (<the tell's output file>)`.
   A sleep stop after the agent moved on, or after a turn, is a new stop and gets one more resume.
+  So is one in a new pane, and one whose turn, from its last prompt to the error, differs from the one resumed, as when the resumed turn hit the sleep error again before it did any work of its own.
+  Text in the input box or the footer, and lines that scroll off above that prompt, do not count.
+  When the prompt is missing from either read, the error line decides, as it does for the stops `wait` logs.
+  Such a new stop wakes the lead with its line again, as any new stop does.
+  Each resume's text ends with its time, so two resumed turns never read the same.
   Like `api-error`, it comes only while no `swarm.sh wait` naming the agent runs, since that wait resumes it as an API error.
 - `manual`: the footer under the input box says manual mode. Exit, for a ready story's builder:
   `herdr pane close <pane> then` the restart or hold a `no-agent:` line names (restart refuses a
