@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-reports
 port: true
 depends_on: [go-flow-sections, helpers-shared-base, helpers-shared-sections]
-needs: go-flow-sections (helpers-shared-sections, https://github.com/redscaresu/swarm-dev/pull/1252): internal/sections' Input and Register, and the _section entry (cmd/swarm/section.go:runSection).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
+needs: go-flow-sections (helpers-shared-sections, https://github.com/ashourixyz/swarm-dev/pull/1252): internal/sections' Input and Register, and the _section entry (cmd/swarm/section.go:runSection).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/sections/sections.go:Input, cmd/swarm/section.go:runSection, cmd/swarm/section_test.go:Input files case, scripts/test-map.tsv:internal/sections retro row]
 estimate_lines: 90
 easy: true
