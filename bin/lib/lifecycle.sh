@@ -3545,8 +3545,9 @@ PLAN_STALL_MINUTES=60
 # .swarm/<slug>/started directory of such an epic or HLD that no record names; planned: only with a record
 # that lists an agent and no plan board PR worktree (plan_pr_open; _board-plan-<hld> for an HLD). Its agents are the record's `<pane>
 # <name>` lines and the attempt's start marks, .swarm/<epic>/started/<name> (plan_mark), newer than the
-# reference below: next_pane prunes a failed or closed pane from the record, never from the marks. Each
-# <name>, less a trailing -<epic>, writes .swarm/<epic>/<name>.json, which counts only when it is newer
+# reference below: next_pane prunes a failed or closed pane from the record, never from the marks. The
+# planners name each agent <name>-<epic>, so two plans' agents never share a name; a plan started before
+# that names it <name> alone, and is read the same way. Each <name>, less a trailing -<epic>, writes .swarm/<epic>/<name>.json, which counts only when it is newer
 # than its planner's resume reference and parses as JSON. The reference is the epic file; for
 # split-critic the scope worktree, so a split critic counts, and can be missing, only while that exists;
 # for an HLD .swarm/<hld>/base-rev, or the HLD file on a board outside the repo. A missing
@@ -3646,7 +3647,8 @@ for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s
         live_read=1
         [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
         # "<name> <status> <pane>" for each agent in a pane of this swarm's own tab records: another plan's
-        # agent of the same bare name (critic, lead) says nothing about this one.
+        # agent of the same bare name (critic, lead, in a plan started before names carried the epic) says
+        # nothing about this one.
         [[ -n "${LEAD_AGENTS_OK}" ]] \
           && live="$(SWARM_PANES="${panes}" json "'\n'.join('%s %s %s' % (a.get('name') or '-', a.get('agent_status') or 'unknown', a.get('pane_id')) for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
           || live_read=none

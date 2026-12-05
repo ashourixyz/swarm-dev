@@ -13,16 +13,23 @@ stop. If `$1` is empty, list `docs/epics/*.md` (not the README) and ask which. I
 exist, help the user write it from `docs/epics/README.md` first.
 
 Every agent writes its answer as JSON to `.swarm/$1/<name>.json` — with its `.json.partial`, the only files it may write —
-and replies with that path. Put each prompt below in `.swarm/briefs/<name>.md`, then:
+and replies with that path. Put each prompt below in `.swarm/briefs/$1/<name>.md`, then:
 
-    swarm.sh agent scope-$1 <name> "$PWD" <role> .swarm/briefs/<name>.md
-    swarm.sh wait <name>        # run in the background, one per agent
+    swarm.sh agent scope-$1 <name>-$1 "$PWD" <role> .swarm/briefs/$1/<name>.md
+    swarm.sh wait <name>-$1        # run in the background, one per agent
 
-**Closing.** Once you have read an agent's `.swarm/$1/<name>.json`, run `swarm.sh close <name>` for
+`<name>` is the agent's name below (`survey`, `lead`, `skeptic-<slug>`, `codex`, `critic`, `split-critic`).
+Its agent runs as `<name>-$1` (`lead-$1`, `skeptic-<slug>-$1`), and its brief sits under `.swarm/briefs/$1/`, so another epic's plan can run at the same time with no clash.
+Use `<name>-$1` wherever a command below takes the agent's name.
+An agent name is cut at 32 characters; when two would share their first 32, `swarm.sh agent` refuses the second and says why.
+A plan started before agents were named per epic has agents named `<name>` alone, which `swarm.sh wait --lead` still reads.
+On a resume of such a plan, close each of those still open (`swarm.sh close <name>`) before you start `<name>-$1`, even one with only its `.partial`: the new agent carries on from it, and two agents must never write one file.
+
+**Closing.** Once you have read an agent's `.swarm/$1/<name>.json`, run `swarm.sh close <name>-$1` for
 it (each survey, the lead, each skeptic, codex, the critic and the split critic): its work is done,
 and an open pane sits idle for hours. Never close an agent while only its `.partial` exists: that
 run is unfinished, and the agent may be started again from it. The one exception is an agent stuck
-on an error, which you restart as /swarm-dev:swarm says: `swarm.sh close <name>`, then start it
+on an error, which you restart as /swarm-dev:swarm says: `swarm.sh close <name>-$1`, then start it
 again. A pane still working is left open, and your report names it. Once every pane is closed and
 before the board PR opens, `swarm.sh next` offers `plan-epic $1`, either as its step or as the line
 `idle: epic $1 has no plan running, exit: /swarm-dev:plan-epic $1`, and `swarm.sh wait --lead` can
@@ -31,7 +38,7 @@ print that line. Either one is this run waiting for the user's approval, not a p
 **An expired login.** If a `wait` prints `auth`, that agent stopped on "Login expired · Please run
 /login". No agent can fix that, and only the user's `/login` clears it. Stop, and tell the user to
 run `/login` and nothing else. Once they say it is done, write a file that says "Your login is
-renewed: resume where you stopped.", run `swarm.sh tell <name> resume <file>` for each agent whose
+renewed: resume where you stopped.", run `swarm.sh tell <name>-$1 resume <file>` for each agent whose
 `wait` printed `auth`, and wait on each again in the background.
 
 **Resuming.** An interrupted run picks up where it stopped: before starting an agent, check for

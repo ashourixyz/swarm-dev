@@ -640,8 +640,8 @@ the brief's delivery, which a larger `SWARM_PROMPT_TIMEOUT_MS` makes longer), an
 tab records, or shows it idle or done with no background task still running in its session that it
 launched less than 3 times `stall_minutes` ago (a swarm.sh wait counts at any age; a task whose
 process has ended counts at no age). An agent
-of the same name in another plan's pane does not count: plan agents share bare names such as
-`critic`. While any agent's file does not count, there is no `planned:` line. The board PR
+of the same name in another plan's pane does not count: plans started before agents were named per
+plan share bare names such as `critic`. While any agent's file does not count, there is no `planned:` line. The board PR
 worktree does not hold this line back, so an in-repo HLD plan, which runs with its worktree there
 from the start, gets it too. A split critic can be named only while that worktree, its reference,
 exists. A poll
