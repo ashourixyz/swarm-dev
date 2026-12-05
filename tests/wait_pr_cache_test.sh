@@ -43,10 +43,10 @@ case "${a}" in
   *check-runs*)
     if [ -e "${FX}/hold" ]; then
       # The process that made this read: the first ancestor that is not a gh run with these arguments,
-      # past swarm.sh's gh shim.
+      # past swarm.sh's gh shim, whose own arguments lack the -i it appends to a conditional read.
       g=${PPID}
       for _ in 1 2 3 4 5; do
-        case "$(ps -o command= -p "${g}")" in *"${a}"*) g=$(ps -o ppid= -p "${g}" | tr -d ' ') ;; *) break ;; esac
+        case "$(ps -o command= -p "${g}")" in *"${a% -i}"*) g=$(ps -o ppid= -p "${g}" | tr -d ' ') ;; *) break ;; esac
       done
       echo "${g} ${WAITER:--} $$" > "${FX}/arrived.$$"
       for _ in $(seq 600); do [ ! -e "${FX}/release" ] || break; sleep 0.05; done
@@ -60,7 +60,7 @@ case "${a}" in
   *actions/runs*) sha="${a#*head_sha=}"; sha="${sha%%&*}"
     printf '{"total_count":1,"workflow_runs":[{"id":1,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"%s","status":"completed","conclusion":"success"}]}\n' "${sha}" ;;
   *actions/workflows*) echo '{"total_count":0,"workflows":[]}' ;;
-  *commits/refs/pull/7/merge) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *commits/refs/pull/7/merge*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"contents/.github/workflows?ref="*) echo '[{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]' ;;
   *contents/.github/workflows/ci.yml*) printf 'name: ci\non: pull_request\njobs: {}\n' ;;
   *compare/main...*) echo '{"files":[{"filename":"bin/swarm.sh","status":"modified"}]}' ;;

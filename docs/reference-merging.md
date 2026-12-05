@@ -324,7 +324,29 @@ the dropped lines. A base line the resolution kept never clears another, and whe
 commits has no such file under any name git finds, no line stands in. Each head line stands in for one
 dropped line, so two base lines joined into one still print one. A dropped line of fewer than three
 words, such as `}` or `exit 1`, never clears this way, since many lines a PR writes contain one. A line
-with a word changed, taken out or moved still prints. When
+with a word changed, taken out or moved still prints.
+A line the PR's own commits edited does not count either.
+The check reads the PR's own commits, never its merges of the base.
+When one of them changed a line of the file, and the head's file holds the dropped line with that same edit made at the same place, the dropped line is not printed.
+That covers a PR that rewords a line the base also got through a squash of the same change ([#1169](https://github.com/redscaresu/swarm-dev/pull/1169)).
+It also covers both sides adding a word to the same list line ([#1042](https://github.com/redscaresu/swarm-dev/pull/1042)).
+The dropped line must start and end the way the edited line did around the part the edit changed.
+When the PR edited the dropped line itself, the merge base of the merge's two parents must have no copy of it, since the count above already lets the PR remove a copy that merge base has.
+Edits of the dropped line clear no more copies of it than the PR's side of the merge holds fewer than the base's side, so a copy an earlier merge put back is one no edit clears.
+When the PR edited another line, the base's change must have turned that line into the dropped line: of the lines removed by the hunk that added the dropped line, the edited line is the one most like it.
+The PR and the base must also have edited the same copy of that line: the copies each side edited are together more than the merge base's copies, counting only copies a hunk paired with an added line, not those it deleted.
+That difference is also the most dropped lines that edits of that line can clear this way.
+In either case the edit must come from a commit the PR's side of the merge holds, not one made after the merge.
+That side must also still hold the PR's new version of the line, so no later commit of the PR's own undid the edit before the merge, in one step or several.
+That new version clears no more dropped lines than the copies of it the PR's side holds beyond the merge base.
+In a hunk that changes several lines, each added line counts as an edit of the removed line most like it.
+Each copy of a line the PR's commits edited clears one dropped line, however many lines the edit made of it, and an edit that a later commit of the PR's own undid clears none, whether it removed the edit's new line (reverting it, editing it again or deleting it) or added the old line back.
+An earlier merge of the PR's that undid an edit counts as such a commit, though a merge's own changes are never an edit that clears a line.
+A dropped line that clears by extending itself with one of those edits made in it, or a longer line that extends that, uses up that edit too.
+A resolution that kept the PR's line and lost the base's edit still prints.
+So does a line that only a merge changed, which no commit of the PR's own touched, as all eight of [#1068](https://github.com/redscaresu/swarm-dev/pull/1068)'s were, and a line the PR's commits deleted outright.
+The same limits apply as for an extended line: a line of fewer than three words never clears, and each head line the PR added stands in for one dropped line.
+When
 `dropped-lines` prints lines, `merge` holds the PR for you, with the count and the first
 line: `held: <slug> (dropped base lines: <n>, first <file>: <text>); the builder restores them in a
 commit of its own, or the user reads the PR's answer and merges by hand`. When the check cannot run, it
@@ -1353,6 +1375,11 @@ With `--head <sha>`, it merges a head that moved past `<sha>` only when all it a
 **`swarm.sh review <slug> [--head <sha>] <PR URL>...`**
 Put a story or epic whose PRs are green and reviewed in review, with its PRs on its `prs:` line; a story whose `depends_on` parents are still open is held instead.
 With `--head`, it refuses, changing nothing, while the item has a PR it does not name: one on its `prs:` line or, for a story, one open from its branch `story/<slug>` (one review agent passes one PR).
+After a repo moves owner, GitHub redirects the former owner's URLs, so one PR can be recorded under both owners.
+Two such URLs count as one PR when the repo name and PR number match and `gh repo view <former owner>/<repo>` names the current owner; gh is asked once per repo per run.
+Two repos or two PR numbers stay two PRs, and so do two URLs whose gh read fails.
+A review that names both URLs of one PR puts only the current owner's URL on the `prs:` line, and a refusal lists the current owner's URL.
+A review that names only the former owner's URL keeps that URL on the `prs:` line, because the review agent's `merge` names the same URL.
 It then reads each PR's head (each gh read 60 seconds at most) and refuses unless every head is still `<sha>`, the head the review passed, or adds to `<sha>` only git's own clean merges of the PR's base, as `merge --head` reads them.
 For that it reads the PR's base branch and changed file count too, one more gh read, and fetches the PR's head and base, 120 seconds at most; a fetch that fails or runs out refuses as a moved head does.
 It takes such a head only when its own CI is green (each read 60 seconds at most), since the review waited for green on `<sha>` alone.
@@ -1409,4 +1436,8 @@ A wait keeps each check-runs, commit-status and workflow-runs read it makes in `
 Another wait on that head takes a read that recent instead of asking GitHub, and two waits that need it at once make one read between them.
 A wait that took a read N seconds old waits N seconds less before its next poll, so the waits poll in step and each sees a change within one poll.
 A wait alone never reads its own, and `merge` and `review-agent --recheck` read GitHub every time.
+Each of those reads is a conditional request: the gh shim keeps its ETag and output in `.swarm/gh-etag/`, and the next read sends that ETag in `If-None-Match`.
+When nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and the shim prints the kept output, so the wait sees what a plain read would.
+A kept file that is missing, unreadable, or changed since it was written means a read with no ETag.
+The head read goes through GraphQL, which has no conditional form, so it always counts.
 From the story's review pane (`review-<slug>`'s, by the record `merge` and `tell` go by) with `escalate_ladder` set, a red head also counts toward the ladder's ci-red trigger, and the build's second red head steps it up, printing `stepped up: <slug>` ([§ The escalation ladder](reference-models.md#the-escalation-ladder)).

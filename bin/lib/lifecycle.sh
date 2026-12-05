@@ -617,9 +617,10 @@ conductor_busy() {
 # (clear_build) would delete work origin does not have: commits on story/<slug>, or on its worktree's
 # HEAD, that no branch on origin reaches, or tracked files changed in the worktree, staged or not.
 # Untracked files do not count. Origin's branches are read from origin itself (ls-remote), never the
-# clone's remote-tracking refs, which can name a branch origin no longer has. A branch whose tip this
-# clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>) may
-# still reach those commits, so when the count is not 0 those branches are fetched and it counts
+# clone's remote-tracking refs, which can name a branch origin no longer has. Any branch whose tip this
+# clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>, a
+# stacked child's or a step-up's branch pushed from another clone) may still reach those commits, so
+# when the count is not 0 every such branch is fetched, not story/<slug> alone, and it counts
 # again; a close with nothing unpushed in a clone that is current fetches nothing. When origin or the
 # worktree cannot be read, or that fetch fails, what is pushed is not known, and it succeeds too (fail
 # closed). It fails when nothing would be lost, or the story's repo is not found (clear_build then

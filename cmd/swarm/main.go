@@ -2,6 +2,7 @@
 // inside the frame bin/swarm.sh hands it (frame.go), and hands a form still in bash back to swarm.sh
 // (bridge.go). Each entry registers into the table from its own file (register, in frame.go), such
 // as the helper entry _require-trusted (trusted.go), which bash runs in place of a Python helper.
+// _declines (declines.go) is another, which bash runs in place of inline Python.
 // wrapper-fixture and _wrapper-fixture, in frame.go, are for the wrapper's tests.
 package main
 
