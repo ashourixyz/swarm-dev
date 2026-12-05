@@ -1,6 +1,10 @@
-// Another file of the bridge's package has no leave.
+// Another file of the package that holds both leaves has neither.
 package main
 
-import "os/exec"
+import (
+	"os/exec"
+	"os/signal"
+	"syscall"
+)
 
-var _ = exec.Command
+var _, _, _ = exec.Command, signal.Notify, syscall.SIGTERM
