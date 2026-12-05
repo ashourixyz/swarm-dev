@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-reports
 port: true
 depends_on: [helpers-shared-base, helpers-shared-sections]
-needs: Nothing unmerged: merge.Loads and merge.Str, json.loads and %s as python3 gives them, are on main (internal/merge/pyvalues.go, https://github.com/redscaresu/swarm-dev/pull/1190).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
+needs: Nothing unmerged: merge.Loads and merge.Str, json.loads and %s as python3 gives them, are on main (internal/merge/pyvalues.go, https://github.com/ashourixyz/swarm-dev/pull/1190).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/handover/notes.go, internal/handover/notes_test.go, internal/handover/testdata/notes.json]
 estimate_lines: 230
 easy: false

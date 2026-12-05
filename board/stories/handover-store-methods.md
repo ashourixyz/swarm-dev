@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-reports
 port: true
 depends_on: [ci-gate-go-cache-store, store-session-reads, helpers-shared-base, helpers-shared-sections]
-needs: ci-gate-go-cache-store (helpers-ci-gate-cache, https://github.com/redscaresu/swarm-dev/pull/1231) and store-session-reads (helpers-panes, blocked, no PR): both change internal/iface/iface.go:Store and internal/frontmatter/frontmatter_test.go:failing too. This story uses nothing either adds; it waits because they clash across epics.; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
+needs: ci-gate-go-cache-store (helpers-ci-gate-cache, https://github.com/ashourixyz/swarm-dev/pull/1231) and store-session-reads (helpers-panes, blocked, no PR): both change internal/iface/iface.go:Store and internal/frontmatter/frontmatter_test.go:failing too. This story uses nothing either adds; it waits because they clash across epics.; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/iface/iface.go:Store, internal/adapter/store/store.go:ReadDir, WriteFile and KeepMeta, internal/adapter/store/store_test.go:ReadDir, WriteFile and KeepMeta cases, internal/frontmatter/frontmatter_test.go:failing]
 estimate_lines: 170
 easy: false

@@ -4,7 +4,7 @@ status: blocked
 epic: helpers-reports
 port: true
 depends_on: [go-report-merged, go-report-findings, helpers-shared-base, helpers-shared-sections]
-needs: go-report-merged (helpers-shared-gh-cache, https://github.com/redscaresu/swarm-dev/pull/1250, itself over https://github.com/redscaresu/swarm-dev/pull/1227, https://github.com/redscaresu/swarm-dev/pull/1242 and https://github.com/redscaresu/swarm-dev/pull/1249): report.MergedPRs, with report.GH and the gh cache it takes. go-report-findings (https://github.com/redscaresu/swarm-dev/pull/1228): report.FindingRows. ReworkFrom, ReworkOf, ReworkSettled and ReworkDays are on main (internal/report/rework.go).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
+needs: go-report-merged (helpers-shared-gh-cache, https://github.com/ashourixyz/swarm-dev/pull/1250, itself over https://github.com/ashourixyz/swarm-dev/pull/1227, https://github.com/ashourixyz/swarm-dev/pull/1242 and https://github.com/ashourixyz/swarm-dev/pull/1249): report.MergedPRs, with report.GH and the gh cache it takes. go-report-findings (https://github.com/ashourixyz/swarm-dev/pull/1228): report.FindingRows. ReworkFrom, ReworkOf, ReworkSettled and ReworkDays are on main (internal/report/rework.go).; helpers-shared-base (the store file methods) and helpers-shared-sections (the runner that sends a ported section through the binary): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/outcomesjoin/rework.go, internal/outcomesjoin/rework_test.go]
 estimate_lines: 200
 easy: false
