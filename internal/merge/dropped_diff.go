@@ -165,7 +165,7 @@ func droppedRemoved(diff []byte) ([]droppedLine, error) {
 		case header || hasFile:
 			if m := droppedHunk.FindSubmatchIndex(line); m != nil {
 				header = false
-				oldLeft, newLeft = droppedCount(line, m[2], m[3]), droppedCount(line, m[4], m[5])
+				oldLeft, newLeft = droppedCount(line, m[2], m[3]), droppedCount(line, m[4], m[5]) // outcome-scan: ok m is FindSubmatchIndex's offsets into a diff line, not a row of events.tsv or any file
 			}
 		}
 	}
