@@ -5431,12 +5431,14 @@ UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-60000}"
 # UPGRADE_STOP_MS: how long past the limit the work under way may still take before the run is
 # stopped there, whatever a herdr call or a round takes (UPGRADE_HALT, upgrade_stopped): a restart
 # begun before the limit, whose herdr agent start may take UPGRADE_START_MS, and the end's prompts and
-# conductor restarts. It is also how long a stop then has to tell the conductors it paused to carry
-# on. SWARM_UPGRADE_STOP_MS sets it when it is a whole number of milliseconds.
+# conductor restarts. SWARM_UPGRADE_STOP_MS sets it when it is a whole number of milliseconds.
 UPGRADE_STOP_MS=120000
 [[ ! "${SWARM_UPGRADE_STOP_MS:-}" =~ ^[1-9][0-9]*$ ]] || UPGRADE_STOP_MS="${SWARM_UPGRADE_STOP_MS}"
 # UPGRADE_KILL_SECONDS: how long a stopped process group has to end on a TERM before it gets a KILL.
 UPGRADE_KILL_SECONDS=1
+# UPGRADE_UNWIND_SECONDS: how long a stop has, once the rounds are stopped, to tell the conductors it
+# paused to carry on (upgrade_unwind), so a herdr that hangs then holds the run a few seconds at most.
+UPGRADE_UNWIND_SECONDS=10
 # UPGRADE_PID: the running upgrade's pid, scope (its epic, - for every agent) and log, one upgrade
 # per project. UPGRADE_DIR: that run's own records, a file per agent name: epic- (upgrade_epic), hand-
 # (its handover file), asked- (prompt or note), ready- (idle with its handover in, this round), done-
@@ -5670,7 +5672,7 @@ upgrade_tally() {
 # Then each agent in the last round's list still on its old version and not paused is left, for "the
 # upgrade <phrase>", with its resume hint when its restart was cut off (a hint- file names it even when
 # the list does not). The reads and prompts that follow run in a process group of their own, stopped
-# after UPGRADE_STOP_MS (upgrade_unwind): herdr's list read again, for an agent the last round's list
+# after UPGRADE_UNWIND_SECONDS, or at once on another TERM or INT (upgrade_unwind): herdr's list read again, for an agent the last round's list
 # missed, then each conductor this run asked for a handover that has neither moved nor been skipped as
 # closed is told which of its builders were restarted and to carry on as before, and its pause marker
 # removed, so none stays paused with nobody to wake it. One not told by then loses its marker too, and
@@ -5680,7 +5682,7 @@ upgrade_tally() {
 # an hour old.
 upgrade_stopped() {
   local f n name pane role cur u a g rc=0
-  trap '' TERM INT USR1   # one stop at a time; it ends within UPGRADE_STOP_MS
+  trap '' TERM INT USR1   # one stop at a time
   exec 1>&7 2>&8   # the run's own output, not that of the command the signal cut into
   set +e   # a signal can land where errexit holds; a stop must run to its end regardless
   upgrade_halt
@@ -5699,11 +5701,13 @@ upgrade_stopped() {
   done
   upgrade_group upgrade_unwind "$1"
   u="${UPGRADE_GROUP}"; g="${UPGRADE_GUARD}"; UPGRADE_GUARD=""
-  upgrade_alarm $(($(now_ms) + UPGRADE_STOP_MS)) TERM "-${u}" "${UPGRADE_KILL_SECONDS}" &
+  upgrade_alarm $(($(now_ms) + UPGRADE_UNWIND_SECONDS * 1000)) TERM "-${u}" "${UPGRADE_KILL_SECONDS}" &
   a=$!
+  trap : TERM INT   # another stop cuts the wait short, and the wind-down with it
   wait "${u}" 2>/dev/null || rc=$?
+  trap '' TERM INT
   upgrade_quit "${a}"; upgrade_quit "${g}"
-  ((rc <= 128)) || upgrade_end_group "${u}"   # its alarm cut it off: KILL what did not end on the TERM
+  ((rc <= 128)) || upgrade_end_group "${u}"   # cut off: KILL what did not end on the TERM
   for f in "${UPGRADE_DIR}"/hand-*; do
     n="${f##*/hand-}"
     [[ -e "${f}" ]] || continue

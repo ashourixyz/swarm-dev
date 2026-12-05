@@ -47,7 +47,8 @@
 # while ${H}/pifail exists, and claude ignores ctrl+c while ${H}/noexit does), pane run keeps the launch file it runs as ${H}/launch-<pane>,
 # pane wait-output fails while ${H}/envfail exists, and an agent prompt asking for a handover writes
 # its file (not while ${H}/nohandover exists) and runs ${H}/onhandover if there is one; agent start
-# hangs while ${H}/slowstart exists, and while ${H}/hangstart does, for 2 minutes at most, ignoring a TERM; agent list fails three times once ${H}/listfail exists, and
+# hangs while ${H}/slowstart exists, and while ${H}/hangstart does, for 2 minutes at most, ignoring a TERM, as a prompt telling a
+# conductor the upgrade stopped before it moved it does while ${H}/hangprompt exists; agent list fails three times once ${H}/listfail exists, and
 # always while ${H}/listdown does, and once while ${H}/listfail1 does; agent list runs ${H}/onlist once, after printing, once the claude
 # stub's call numbered in ${H}/arm has made ${H}/armed (each claude call logs "claude <n>"); a prompt
 # telling an agent it was restarted fails while ${H}/promptfail exists, and one telling it upgrade could not
@@ -139,6 +140,7 @@ case "$1 $2" in
                  n="$3"; shift 2; while [ "$1" != --pane ]; do shift; done; rm -f "$H/exited-$2"
                  [ ! -x "$H/onstart-$n" ] || "$H/onstart-$n" ;;
   "agent prompt") case "$4" in *"restarted you on"*) [ -e "$H/promptfail" ] && exit 1 ;; *"could not restart you"*) [ -e "$H/sayfail" ] && exit 1 ;; esac
+                  case "$4" in *"before it moved you"*) [ ! -e "$H/hangprompt" ] || { trap '' TERM; i=0; while [ -e "$H/hangprompt" ] && [ "$i" -lt 1200 ]; do sleep 0.1; i=$((i + 1)); done; } ;; esac
                   f="$(printf '%s' "$4" | grep -o '/[^:]*/\.swarm/handover-[^ :]*\.md' | head -1)"
                   case "$4" in *"Write a handover"*) [ -e "$H/nohandover" ] || [ -z "$f" ] || echo "PRs and rounds" > "$f"
                                                      [ ! -x "$H/onhandover" ] || "$H/onhandover" ;; esac
@@ -789,6 +791,18 @@ for n in conduct-e b1 b2; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
 upgrade e
 check "a second upgrade after the stop starts at once" "0|0|yes" \
   "${rc}|$(grep -c 'already runs here' "${H}/out")|$(has "swarm.sh upgrade e to ${NEW}: pid" "$(cat "${H}/out")")"
+
+# --- A stop whose own prompt hangs too (the conductor's, which a TERM does not end) gives it 10 seconds:
+# the run still ends within seconds, removes the conductor's pause marker, names it to tell by hand, and
+# lets the project go. Without that bound the stop would wait as long as the prompt hangs.
+hang_start; touch "${H}/hangprompt"
+hang_stop -TERM "${UPID}"
+rm -f "${H}/hangprompt"
+check "a stop whose prompt to the conductor hangs still ends within seconds" "1|yes|||yes|1" \
+  "${started}|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 30)) && echo yes || echo "no, ${took}s")|$(calls 'agent prompt w:c' | grep -c 'was stopped before it moved you')"
+check "the conductor it could not tell is named to tell by hand, its pause marker gone, the project let go" \
+  "1|no|no|upgrade stopped: 0 moved, 3 left (exit 143); not moved: b1 b2 conduct-e" \
+  "$(grep -cx 'conduct-e: left on 0.21.0: the upgrade was stopped, and it could not be told to carry on in time: tell it by hand' "${ULOG}")|$([[ -e "${P}/.swarm/inbox/conduct-e.upgrade" ]] && echo yes || echo no)|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)|$(tail -1 "${ULOG}")"
 
 # --- A KILL to the worker's process group runs no trap, yet the rounds' own group still ends within a
 # few seconds, the hung call's included: its guard KILLs it once the shell that started it is gone.
