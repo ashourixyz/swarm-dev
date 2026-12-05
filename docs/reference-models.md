@@ -193,8 +193,10 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Off, `swarm.sh merge` never passes `--admin` and reads none of these
 - `merge_protected` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a reviewed story PR that changes a protected path (`.claude/`, `.github/`, `hooks/`, a root makefile, and in swarm-dev's own repo its four Go rule packages, `internal/layers/` and `.claude-plugin/`).
   It prints `protected path: <path>, merged under merge_protected = on`, logs that line, and merges the PR as it does any other.
+  `code` does the same only for a PR whose protected paths are all under swarm-dev's own Go packages (`internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `internal/layers/`), and the line it prints ends `merge_protected = code`.
+  It holds a PR that also changes any other protected path, `.claude-plugin/` included, as `off` does, and the `held:` line names that path.
   It lifts only that hold: the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a file list it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
-  Under `merge = human` it changes nothing. A value other than `off` or `on` is refused, naming the key and its line
+  Under `merge = human` it changes nothing. A value other than `off`, `on` or `code` is refused, naming the key and its line
 - `review_verify` (default `ci`): what a story's review agent may run besides its gates (green CI, the dropped-lines check and the PR body's codex loop).
   `ci`: every round trusts CI for the tests, with no local test run and no mutation run.
   `full`: round 1 may also run the project's tests for the files the PR changes (as its `AGENTS.md` or Makefile selects them, never the whole suite) and check the builder's mutation proofs: each FAIL line in the PR body names a test the diff adds or changes, and a proof it runs again breaks the fix only in a copy of the worktree.

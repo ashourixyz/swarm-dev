@@ -107,6 +107,9 @@ A hold from a passing error (three 5xx in a row, a read past the bound, a file c
 Nothing else lifts a protected-path hold for one PR: you merge it by hand, and the next reconcile finishes the story.
 With `merge_protected = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a story PR that changes a protected path.
 It prints `protected path: <path>, merged under merge_protected = on`, logs that line as a `merge` line, drops the item's `protected:` record and merges the PR as it does any reviewed story PR.
+With `merge_protected = code`, it does so only for a story PR whose protected paths are all under swarm-dev's own Go packages, in any case of letters: `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `internal/layers/`.
+The line it prints and logs then ends `merge_protected = code`.
+A PR that also changes `.claude/`, `.github/`, `hooks/`, a root makefile or `.claude-plugin/` (which the release reads) is held as with `off`, and the `held:` line names the first such path.
 The setting lifts only that hold. A file list it cannot read still holds the PR, and the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
 It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still does not cover a protected path.
 `swarm.sh merge` records either hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
@@ -347,6 +350,7 @@ That side must also still hold the PR's new version of the line, so no later com
 That new version clears no more dropped lines than the copies of it the PR's side holds beyond the merge base.
 In a hunk that changes several lines, each added line counts as an edit of the removed line most like it.
 Each copy of a line the PR's commits edited clears one dropped line, however many lines the edit made of it, and an edit that a later commit of the PR's own undid clears none, whether it removed the edit's new line (reverting it, editing it again or deleting it) or added the old line back.
+A commit that only moves the edit's new line, in one hunk that only removes it and another that only adds it back, leaves the edit standing, so it still clears its line.
 An earlier merge of the PR's that undid an edit counts as such a commit, though a merge's own changes are never an edit that clears a line.
 A dropped line that clears by extending itself with one of those edits made in it, or a longer line that extends that, uses up that edit too.
 A resolution that kept the PR's line and lost the base's edit still prints.

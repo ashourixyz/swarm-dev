@@ -905,6 +905,27 @@ It logs `restart <slug> ok (...)`.
 The story's `attempts:`, its review round and the build the step-up triggers count from stay as they were.
 In `outcomes`, a resumed session is the same build row, and a fresh builder is a new row with the next attempt number, as for any new builder.
 
+**`swarm.sh tidy [--yes]`**
+List the panes that have nothing left to read and the worktrees that have nothing left to lose.
+With `--yes`, close those panes and remove those worktrees.
+The panes are the empty ones, where a start failed, and those of retired agents.
+The worktrees are the project repo's, under `<repo>-wt/`.
+A worktree is removed only when all of these hold:
+
+- its folder name is not a story on the board
+- git has not locked it
+- no herdr pane is open in it
+- its branch has no open PR, so a board-pr or release worktree still in use stays
+- `git status --porcelain` in it prints nothing
+- its HEAD is on origin: `origin/<its branch>`, as the clone last saw it, or the base branch contains it
+
+`tidy` lists each one it would remove, then each one it keeps, with the first reason that kept it.
+`tidy --yes` removes them with `git worktree remove` without `--force`, so git refuses one that has gained uncommitted changes since the check, then runs `git worktree prune`.
+It prints `removed <n> of <m> worktrees, freed <size>`.
+The main checkout is never listed.
+Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
+Run it when nothing is starting: a pane whose agent is still starting looks empty.
+
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
 

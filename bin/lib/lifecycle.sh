@@ -2154,7 +2154,8 @@ live_agents() {
 # live_line <pane> <name> <why> <agent> — one line of LIVE.
 live_line() { LIVE+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\n'; }
 
-# tidy [--yes] — the panes this script opened that hold nothing to read any more: no agent in them
+# tidy [--yes] — tidy's first half (tidy_worktrees is the second): the panes this script opened that
+# hold nothing to read any more: no agent in them
 # (a start that failed) or a retired agent (<name>-done, left open by retire_agent). Lists them; with
 # --yes, closes them, drops them from the tab records and logs a pane-closed line for each it closed
 # (pane_closed). Working, waiting and idle agents are never
@@ -2166,7 +2167,7 @@ tidy_panes() {
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
   closable=$(SWARM_OWN="$(own_panes)" python3 "${SWARM_HOME}/bin/lib/tidy_panes.py" "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
-  if [[ -z "${closable}" ]]; then echo "nothing to tidy"; return 0; fi
+  if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do
@@ -2180,6 +2181,102 @@ tidy_panes() {
   done <<< "${closable}"
   echo "closed ${n}"
 }
+
+# tidy_worktrees [--yes] — tidy's second half: the worktrees of the project's repo under <repo>-wt/
+# (worktree_for) that hold nothing to lose. One is removable when, checked in this order:
+# - its folder name is no story on the board (stories/<name>.md)
+# - git has not locked it
+# - no herdr pane is open in it or in a folder under it
+# - its branch has no open PR (close_heads), so a board-pr or release worktree still in use stays
+# - `git status --porcelain` in it prints nothing
+# - its HEAD is on origin: origin/<its branch> as this clone last saw it contains it (a push from the
+#   worktree sets that ref, and a branch GitHub deleted once its PR merged leaves it behind), or
+#   origin's base branch (base_for, fetched once) does
+# It lists each removable one, then each kept one with the first reason that kept it. With --yes it
+# removes the removable ones with `git worktree remove` (never --force, so git refuses one that has
+# gained uncommitted changes since), runs `git worktree prune`, and prints how many it removed and
+# the space freed. The main checkout is never in <repo>-wt/, so it is never listed. Local branches
+# stay, and so do the worktrees of a story's other repo (repo:). herdr's pane list, the open PRs and
+# the fetch happen only once a worktree gets that far; the pane list is read after tidy_panes closed
+# its panes.
+tidy_worktrees() {
+  local yes="${1:-}" wtdir real list path head branch locked name why st kb rc where panes="" read_panes="" base="" fetched="" go="" kept="" n=0 m=0 freed=0
+  [[ ${PROJECT_IS_GIT} == 1 ]] || { echo "worktrees: the project is not a git repo, so none were looked at"; return 0; }
+  wtdir="$(dirname "$(worktree_for "${PROJECT_DIR}" x)")"; real="${wtdir}"
+  [[ ! -d "${wtdir}" ]] || real="$(cd "${wtdir}" && pwd -P)"
+  # One <path>\t<HEAD>\t<branch, or - when detached>\t<1 when locked> line per worktree whose folder is
+  # in <repo>-wt/, as git names it or through any symlink in the way.
+  # shellcheck disable=SC2016 # $0 and $2 are awk's
+  list="$(git -C "${PROJECT_DIR}" worktree list --porcelain | awk -v d="${wtdir}" -v r="${real}" '
+    function emit(  up) { if (p == "") return; up = p; sub(/\/[^\/]*$/, "", up); if (up == d || up == r) print p "\t" h "\t" b "\t" l; p = "" }
+    /^worktree / { emit(); p = substr($0, 10); h = ""; b = "-"; l = 0 }
+    /^HEAD / { h = $2 }
+    /^branch refs\/heads\// { b = substr($0, 19) }
+    /^locked/ { l = 1 }
+    END { emit() }')" || { echo "worktrees: git could not list the worktrees of ${PROJECT_DIR}"; return 1; }
+  [[ -n "${list}" ]] || { echo "worktrees: none under ${wtdir}"; return 0; }
+  echo "worktrees under ${wtdir}:"
+  CLOSE_HEADS=""; CLOSE_HEAD_SRCS=""
+  while IFS=$'\t' read -r path head branch locked <&3; do
+    name="${path##*/}"; why=""
+    # A folder removed by hand: git worktree prune drops its record, and there is nothing to remove.
+    [[ -d "${path}" ]] || continue
+    if [[ -f "${BOARD}/stories/${name}.md" ]]; then why="its story is on the board"
+    elif [[ "${locked}" == 1 ]]; then why="it is locked (git worktree unlock it first)"
+    fi
+    if [[ -z "${why}" ]]; then
+      if [[ -z "${read_panes}" ]]; then
+        read_panes=1
+        panes="$(herdr pane list 2>/dev/null </dev/null | json "'\n'.join('%s\t%s' % (p.get('pane_id') or '-', (p.get('cwd') or '').rstrip('/')) for p in d['result']['panes'])" 2>/dev/null)" \
+          || { echo "worktrees: herdr gave no pane list, so none were removed"; return 1; }
+      fi
+      why="$(A="${path}" B="${wtdir}/${name}" awk -F'\t' '$2 != "" && ($2 == ENVIRON["A"] || index($2, ENVIRON["A"] "/") == 1 || $2 == ENVIRON["B"] || index($2, ENVIRON["B"] "/") == 1) { print "pane " $1 " is open in it"; exit }' <<< "${panes}")"
+    fi
+    if [[ -z "${why}" && "${branch}" != - ]]; then
+      rc=0; close_heads "${PROJECT_DIR}" || rc=$?
+      case ${rc} in
+        0) ! grep -qxF -- "${PROJECT_DIR}"$'\t'"${branch}" <<< "${CLOSE_HEADS}" || why="its branch ${branch} has an open PR" ;;
+        2) why="gh could not list the open PRs, so whether ${branch} has one is unknown" ;;
+      esac
+    fi
+    if [[ -z "${why}" ]]; then
+      if ! st="$(git -C "${path}" status --porcelain 2>/dev/null)"; then why="git status fails in it"
+      elif [[ -n "${st}" ]]; then why="it has uncommitted work"
+      fi
+    fi
+    if [[ -z "${why}" ]] && ! { [[ "${branch}" != - ]] && git -C "${PROJECT_DIR}" merge-base --is-ancestor "${head}" "refs/remotes/origin/${branch}" 2>/dev/null; }; then
+      [[ -n "${fetched}" ]] || { fetched=1; base="$(base_for "${PROJECT_DIR}" </dev/null)" || base=""; }
+      where="its detached HEAD ${head:0:7} is not on origin/${base}"
+      [[ "${branch}" == - ]] || where="its HEAD ${head:0:7} is on neither origin/${branch} nor origin/${base}"
+      if [[ -z "${base}" ]]; then why="origin's base branch could not be fetched, so whether its HEAD ${head:0:7} is on origin is unknown"
+      elif ! git -C "${PROJECT_DIR}" merge-base --is-ancestor "${head}" "refs/remotes/origin/${base}" 2>/dev/null; then
+        why="it has commits not on origin (${where})"
+      fi
+    fi
+    if [[ -n "${why}" ]]; then kept+="  keep    ${name}  ${why}"$'\n'; continue; fi
+    go+="${path}"$'\t'"${name}"$'\n'; m=$((m + 1))
+    where="${branch}"; [[ "${where}" != - ]] || where="detached HEAD"
+    echo "  remove  ${name}  (${where}: nothing uncommitted, HEAD on origin)"
+  done 3<<< "${list}"
+  printf '%s' "${kept}"
+  if [[ ${m} -eq 0 ]]; then echo "no worktree to remove"; return 0; fi
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes removes the ${m} marked remove)"; return 0; fi
+  while IFS=$'\t' read -r path name <&3; do
+    [[ -n "${path}" ]] || continue
+    # du fails on a file it cannot read, but still prints the total it could.
+    kb="$( { du -sk "${path}" 2>/dev/null || true; } | awk 'NR == 1 { print $1 }')"
+    if why="$(git -C "${PROJECT_DIR}" worktree remove "${path}" 2>&1 </dev/null)"; then
+      n=$((n + 1)); freed=$((freed + ${kb:-0}))
+    else
+      echo "could not remove ${name}: ${why%%$'\n'*}"
+    fi
+  done 3<<< "${go}"
+  git -C "${PROJECT_DIR}" worktree prune || echo "worktrees: git worktree prune failed in ${PROJECT_DIR}"
+  echo "removed ${n} of ${m} worktrees, freed $(kb_size "${freed}")"
+}
+
+# kb_size <KB> — a size in KB for a person: KB under 1 MB, MB under 1 GB, else GB to one decimal.
+kb_size() { awk -v k="$1" 'BEGIN { if (k < 1024) printf "%d KB\n", k; else if (k < 1048576) printf "%d MB\n", k / 1024; else printf "%.1f GB\n", k / 1048576 }'; }
 
 # CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
 # (a conductor's, and the lead's collect of it) once the command that started the wait has exited,
