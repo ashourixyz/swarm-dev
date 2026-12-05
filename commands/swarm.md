@@ -660,6 +660,8 @@ Repeat until a step below says stop:
      pick the version (a stage's release takes the stage's v<S>; otherwise a minor or a major,
      as a patch needs no retro), go through each item
      `swarm.sh retro --since <w>` lists with the lead, and land `<board>/retros/v<version>.md` with `covers:` and `done:` by board PR.
+     In the same retro, run `swarm.sh tidy --board` and go through each line it prints with the user.
+     A story they drop leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated; an epic listed as a missed finish goes through `swarm.sh finish <epic>`; a keep needs nothing.
      The format is in the board's `retros/README.md`. Put any question for the user on that story as a
      **You:** step. Once that file is on the base, `next` prints
      `release v<version>`: cut it as the release arm below cuts `release v<S>`. When the why says

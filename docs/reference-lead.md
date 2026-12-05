@@ -924,6 +924,24 @@ The main checkout is never listed.
 Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
 
+**`swarm.sh tidy --board`**
+List the stories and epics for the lead to go through with the user.
+It changes no file, makes no gh call and needs no herdr pane.
+Each line names the story or epic, every reason it is listed, and the day git last changed its file.
+A file with uncommitted changes, or never committed, counts as changed today.
+It lists:
+
+- a story whose status is `later` or `blocked` and whose file no commit changed in 30 days
+- a story whose `epic:` names an epic not on the board
+- a story whose `depends_on` names a slug that is neither on the board nor a story or epic file in the board's git history (a hand step such as `operator:<x>` is skipped)
+- an active epic whose stories have all left the board but that is still there, a missed finish: `swarm.sh finish <epic>` takes it off
+
+The swarm cannot tell on its own that a story is no longer wanted, so it only lists them.
+The retro step in commands/swarm.md has the lead run it and go through each line with the user.
+A story the user drops leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated, as `drop` takes only those.
+A keep needs nothing.
+On a board outside git it reads no dates or history: it says so, judges no story's age and reads every `depends_on` not on the board as gone.
+
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
 
