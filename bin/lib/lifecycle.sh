@@ -2275,6 +2275,87 @@ tidy_worktrees() {
   echo "removed ${n} of ${m} worktrees, freed $(kb_size "${freed}")"
 }
 
+# TIDY_BOARD_DAYS: how long a later or blocked story's file goes unchanged in git before tidy --board
+# lists it.
+TIDY_BOARD_DAYS=30
+
+# tidy_board — tidy --board: the stories and epics on the board for the lead to go through with the
+# user, one line each with every reason that names it and the day git last changed its file:
+# - a story whose status is later or blocked and whose file no commit changed in TIDY_BOARD_DAYS
+# - a story whose epic: names an epic not on the board
+# - a story whose depends_on names a slug that is neither a story or epic on the board nor a file
+#   under stories/ or epics/ in the board's git history (a hand step such as operator:<x> is no slug,
+#   so it is skipped)
+# - an epic whose stories have all left the board but that is still there (epic_built: a missed
+#   finish)
+# It changes no file and makes no gh call. The dates come from one git log over the board's stories/
+# and epics/, so a file with uncommitted changes, or none committed yet, counts as changed today. On a
+# board outside git it can read no dates or history, so it says so, judges no age and reads every
+# depends_on not on the board as gone.
+tidy_board() {
+  local now hist="" dirty="" ingit=1 f slug st ep why line="" n=0 total=0 d dep when
+  now="$(date +%s)"
+  board_snapshot "${TMPDIR:-/tmp}/swarm-tidy-board.$$.written" || true
+  if git -C "${BOARD}" rev-parse -q --verify HEAD >/dev/null 2>&1; then
+    # One "<path><TAB><commit time><TAB><day>" line per file under stories/ or epics/ that git ever had,
+    # from its newest commit: the log runs newest first, so the first time a path shows is its last
+    # change. A commit's own line is "<time><TAB><day>"; a path starts with stories/ or epics/.
+    # shellcheck disable=SC2016 # $0 is awk's
+    hist="$(git -C "${BOARD}" log --relative --no-renames --format='%ct%x09%cs' --name-only -- stories/ epics/ \
+      | awk '/^[0-9]+\t/ { t = $0; next } $0 != "" && !($0 in s) { s[$0] = 1; print $0 "\t" t }')" \
+      || die "tidy --board: git could not read the history of ${BOARD}"
+    # Changed since the last commit, or untracked: a slug made again after its old file was deleted
+    # is untracked, and must not take the old file's date.
+    dirty="$(git -C "${BOARD}" diff --relative --name-only HEAD -- stories/ epics/ \
+      && git -C "${BOARD}" ls-files --others --exclude-standard -- stories/ epics/)" \
+      || die "tidy --board: git could not read the uncommitted changes in ${BOARD}"
+  else
+    ingit=0
+    echo "board: ${BOARD} has no git history, so no age is judged and every depends_on not on the board reads as gone"
+  fi
+  while IFS= read -r f <&3; do
+    slug="${f##*/}"; slug="${slug%.md}"; why=""; total=$((total + 1))
+    when="$(tidy_board_when "stories/${slug}.md")"
+    st="$(fm "${f}" status)"
+    if [[ ${ingit} == 1 && ( "${st}" == later || "${st}" == blocked ) ]]; then
+      d=$(( (now - ${when%% *}) / 86400 ))
+      (( d < TIDY_BOARD_DAYS )) || why+="; ${st}, and unchanged for ${d} days"
+    fi
+    ep="$(fm "${f}" epic)"
+    [[ -z "${ep}" || -f "${BOARD}/epics/${ep}.md" ]] || why+="; its epic ${ep} is not on the board"
+    for dep in $(story_deps "${f}"); do
+      [[ "${dep}" =~ ^[a-z0-9-]+$ ]] || continue
+      [[ ! -f "${BOARD}/stories/${dep}.md" && ! -f "${BOARD}/epics/${dep}.md" ]] || continue
+      ! awk -F'\t' -v a="stories/${dep}.md" -v b="epics/${dep}.md" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' <<< "${hist}" \
+        || continue
+      why+="; its depends_on ${dep} is neither on the board nor in its git history"
+    done
+    [[ -n "${why}" ]] || continue
+    line+="  story  ${slug}  ${why#; }  (last changed ${when#* })"$'\n'; n=$((n + 1))
+  done 3< <(board stories)
+  while IFS= read -r f <&3; do
+    slug="${f##*/}"; slug="${slug%.md}"; total=$((total + 1))
+    epic_built "${slug}" || continue
+    when="$(tidy_board_when "epics/${slug}.md")"
+    line+="  epic   ${slug}  every story of it has left the board, but it is still here: finish it with swarm.sh finish ${slug}  (last changed ${when#* })"$'\n'
+    n=$((n + 1))
+  done 3< <(board epics)
+  if [[ ${n} -eq 0 ]]; then echo "board: nothing to go through (${total} stories and epics looked at)"; return 0; fi
+  echo "board: ${n} of ${total} stories and epics to go through with the user:"
+  printf '%s' "${line}"
+  echo "(tidy --board changes nothing. For each line the user drops, take it off the board in a board PR, or with swarm.sh drop <slug> <reason> for an escalated story; a keep needs nothing.)"
+}
+
+# tidy_board_when <path under the board> — "<commit time> <day>" for the file's last change, read from
+# tidy_board's now, ingit, hist and dirty: today's, marked uncommitted, for a file changed since its
+# last commit or never committed, and "unknown, no git history" for its day on a board outside git.
+tidy_board_when() {
+  local t=""
+  if [[ ${ingit} == 0 ]]; then echo "${now} unknown, no git history"; return; fi
+  grep -qxF -- "$1" <<< "${dirty}" || t="$(awk -F'\t' -v p="$1" '$1 == p { print $2 " " $3; exit }' <<< "${hist}")"
+  if [[ -n "${t}" ]]; then echo "${t}"; else echo "${now} $(date +%Y-%m-%d) (uncommitted)"; fi
+}
+
 # kb_size <KB> — a size in KB for a person: KB under 1 MB, MB under 1 GB, else GB to one decimal.
 kb_size() { awk -v k="$1" 'BEGIN { if (k < 1024) printf "%d KB\n", k; else if (k < 1048576) printf "%d MB\n", k / 1024; else printf "%.1f GB\n", k / 1048576 }'; }
 
