@@ -766,6 +766,25 @@ on "${R}" pr; printf '%s\n' one two "${REWORDED}" three "${BASE0[@]:3:4}" "${WOR
 M="$(printf '%s\n' one two "${REWORDED}" three "${BASE0[@]:3:4}" "${BASE0[@]:7}" | merge "${R}" main -)"
 check "a line the PR's own commit reworded and added back lower in the same commit, the merge dropping it: it prints" \
   "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+# Both sides add WORDED; pr rewords it, a later pr commit moves REWORDED below seven, and the merge keeps the
+# moved reword. A move takes the line out and puts it back in one commit, so the reword stands: nothing.
+R="$(new_repo ownmovedlater)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; lines "${WORDED}" three > "${R}/f"; git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f
+printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main - >/dev/null
+check "a line the PR's own commit reworded and a later one moved, the merge keeping the moved reword: nothing" \
+  "exit 0" "$(scan "${R}" main pr)"
+# The same with main adding a second WORDED after eight, which no pr commit touched, and the merge dropping
+# both of main's. The moved reword stands for one; the other prints.
+R="$(new_repo ownmovedheld)"; on "${R}" pr; lines "${WORDED}" three | put "${R}" f
+on "${R}" main; printf '%s\n' one two "${WORDED}" "${BASE0[@]:2:6}" "${WORDED}" "${BASE0[@]:8}" > "${R}/f"
+git -C "${R}" commit -qam 'the story (#1)'
+on "${R}" pr; lines "${REWORDED}" three | put "${R}" f
+printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | put "${R}" f
+M="$(printf '%s\n' one two three "${BASE0[@]:3:4}" "${REWORDED}" "${BASE0[@]:7}" | merge "${R}" main -)"
+check "a moved reword of the PR's own, the merge also dropping a copy main added that no PR commit touched: it prints" \
+  "${M:0:7} f: ${WORDED}"$'\n'"exit 1" "$(scan "${R}" main pr)"
 # Both sides add WORDED; pr rewords it, adds WORDED back after seven, then rewords that copy into another line,
 # and the merge drops main's WORDED and pr's newer line, keeping the first reword. Adding WORDED back undid the
 # first reword, so it stands for nothing, and it prints.

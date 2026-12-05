@@ -341,6 +341,7 @@ That side must also still hold the PR's new version of the line, so no later com
 That new version clears no more dropped lines than the copies of it the PR's side holds beyond the merge base.
 In a hunk that changes several lines, each added line counts as an edit of the removed line most like it.
 Each copy of a line the PR's commits edited clears one dropped line, however many lines the edit made of it, and an edit that a later commit of the PR's own undid clears none, whether it removed the edit's new line (reverting it, editing it again or deleting it) or added the old line back.
+A commit that only moves the edit's new line, in one hunk that only removes it and another that only adds it back, leaves the edit standing, so it still clears its line.
 An earlier merge of the PR's that undid an edit counts as such a commit, though a merge's own changes are never an edit that clears a line.
 A dropped line that clears by extending itself with one of those edits made in it, or a longer line that extends that, uses up that edit too.
 A resolution that kept the PR's line and lost the base's edit still prints.
