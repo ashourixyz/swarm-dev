@@ -1,0 +1,28 @@
+package main
+
+import (
+	"os"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/merge"
+)
+
+func init() {
+	// CI's board-only gate (scripts/board-only.sh) runs ci_gate with no project, so the entry needs
+	// no frame.
+	register("_ci-gate", entry{run: ciGate})
+}
+
+// ciGate is the _ci-gate entry: bin/lib/ci_gate.py's command line, `_ci-gate <mode> <owner/repo>
+// [<arg>...]`, run by merge.CIGate. Nothing runs it yet: every caller still starts ci_gate.py.
+func ciGate(c *call) int {
+	return merge.CIGate(ciGateDeps(c), c.args)
+}
+
+// ciGateDeps is what the modes work through: the real code host, store, environment and clock, a sleep
+// no scale reaches, and the call's stdout and stderr.
+func ciGateDeps(c *call) merge.Deps {
+	return merge.Deps{Host: gh.Host{}, Store: c.store, Getenv: os.Getenv, Now: clock.Real, Sleep: clock.Sleep,
+		Stdout: c.stdout, Stderr: c.stderr}
+}

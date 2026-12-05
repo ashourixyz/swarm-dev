@@ -25,6 +25,8 @@ check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
 }
 has() { if grep -qF -- "$1" <<< "$2"; then echo yes; else echo "no, got: $2"; fi; }
+# round_line <n> — the line review_round_line gives round <n>: its gates, and no codex.
+round_line() { echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."; }
 
 # herdr: logs every call; panes are w:<n>. agent start records "<name> <pane> <session>" in agents;
 # agent list shows each working, or idle once done/<name> exists. agent wait <pane> blocks until its
@@ -193,22 +195,36 @@ check "review-agent s1 starts review-s1 in s1's worktree, with review's model an
   "$(has "tab create --workspace w --cwd ${ROOT}/svc-wt/s1 --label e" "$(cat "${ROOT}/herdr.log")")|$(has "agent start review-s1 " "$(cat "${ROOT}/herdr.log")")|$(has "review-s1 w:1 claude:opus:high" "${out}")"
 check "agents.tsv records review-s1 with role review" "review" "$(awk -F'\t' '$3 == "review-s1" { print $2 }' "${p}/.swarm/agents.tsv")"
 brief="$(cat "${p}/.swarm/briefs/review-s1.md")"
-check "the brief holds s1's touches, each Done when item, SWARM_STORY=s1, no /code-review, not a finding and the absolute reviews file" \
-  "yes|yes|yes|yes|no|yes|yes" \
-  "$(has "bin/s1.sh:fn_s1" "${brief}")|$(has "- s1 DONE-ONE holds" "${brief}")|$(has "- s1 DONE-TWO holds" "${brief}")|$(has "SWARM_STORY=s1 " "${brief}")|$(grep -qF "/code-review" <<< "${brief}" && echo yes || echo no)|$(has "not a finding" "${brief}")|$(has "${p}/.swarm/reviews/s1.md" "${brief}")"
+check "the brief holds s1's touches, each Done when item, no /code-review, not a finding and the absolute reviews file" \
+  "yes|yes|yes|no|yes|yes" \
+  "$(has "bin/s1.sh:fn_s1" "${brief}")|$(has "- s1 DONE-ONE holds" "${brief}")|$(has "- s1 DONE-TWO holds" "${brief}")|$(grep -qF "/code-review" <<< "${brief}" && echo yes || echo no)|$(has "not a finding" "${brief}")|$(has "${p}/.swarm/reviews/s1.md" "${brief}")"
 check "the brief names the head it reviews, lists out-of-scope points apart, and carries the project's brief" "yes|yes|yes" \
   "$(has "at its head ${HEAD_SHA}" "${brief}")|$(has '## Out of scope' "${brief}")|$(has "A PROJECT RULE every agent reads." "${brief}")"
-check "the brief has the agent write the file, starting with the head reviewed and any codex skip, and the reviews directory exists" "yes|yes|yes" \
-  "$(has "Its first line is \`head: ${HEAD_SHA}\`; when codex was skipped, its second is \`codex skipped: <why>\`." "${brief}")|$(has "prints nothing" "${brief}")|$([[ -d "${p}/.swarm/reviews" ]] && echo yes || echo no)"
-check "the brief says to wait for codex-review to exit, never to stop early on a usage limit" "yes|no" \
-  "$(has "Wait for it to exit, and act on what it prints last" "$(tr -s '[:space:]' ' ' <<< "${brief}")")|$(grep -q "do not wait" <<< "${brief}" && echo yes || echo no)"
+check "the brief has the agent write the file, starting with the head reviewed and the PR body's codex skip, and the reviews directory exists" "yes|yes|yes" \
+  "$(has "Its first line is \`head: ${HEAD_SHA}\`; when the PR body says codex was skipped, its second is that \`codex skipped: <why>\` line." "$(tr -s '[:space:]' ' ' <<< "${brief}")")|$(has "prints nothing" "${brief}")|$([[ -d "${p}/.swarm/reviews" ]] && echo yes || echo no)"
 # The green step comes before the review: wait-pr, then the triage of check-run notes and alerts.
 # Each swarm.sh call names the project: the agent runs in the story's worktree, outside it.
 flat="$(tr -s '[:space:]' ' ' <<< "${brief}")"; sw="SWARM_PROJECT=${p} ${SWARM}"
 # The follow the brief gives at each place the PR's head moves under a round (follow_moved).
 FOLLOW="run the green step above on the new head, waiting with \`${sw} wait-pr --head <that head, from git rev-parse HEAD> ${PR}\`, then run \`${sw} review-agent --next s1 ${PR}\` and do the round it prints in this session, as following a moved head says above"
+# codex runs once per story, in the builder, never again on the PR: the review agent's brief names no
+# codex-review call. Its one codex-review left is finding_rule's name for where a codex finding came
+# from, which is no call. If the brief's codex-review line comes back, this goes red.
+nocodex="${brief//${SWARM}/}"; nocodex="${nocodex//\`swarm.sh codex-review\`/}"
+check "the brief names no codex-review call: its only codex-review is finding_rule's name for codex's findings" "0|1" \
+  "$(grep -c 'codex-review' <<< "${nocodex}" || true)|$(grep -cF "\`swarm.sh codex-review\`" <<< "${brief}" || true)"
+# The builder's codex loop is the PR's one codex review, so the review agent checks the PR body records
+# it and nudges the builder when it does not. If the brief drops the check, the nudge or the stop on a
+# nudge that added nothing, a PR no codex reviewed passes unseen, and this goes red.
+check "the brief reads the PR body for the builder's codex loop (a failed read twice is a stop, not a missing loop), nudges the builder once when it is missing, follows a push, and stops when the nudge added nothing" "yes|yes|yes|yes" \
+  "$(has "Read the body with \`gh pr view ${PR} --json body --jq .body\`. When that read fails, run it once more: a second failure is no missing loop, so stop with \`stopped: could not read the PR body: <gh's last line>\`, as above. It records the loop when it names a codex run that came back clean, a \`codex skipped: <why>\` line or a \`reviewed by fallback <model>: <why>\` line." "${flat}")|$(has "When it has none of them, nudge the builder, which is no round: write ${p}/.swarm/reviews/s1.nudge.md as the green step says, asking it to add its codex loop to the PR body with \`gh pr edit ${PR} --body-file <file>\` and to change no code, run \`${sw} tell s1 nudge ${p}/.swarm/reviews/s1.nudge.md\`, and wait for it with \`${sw} wait --stall --past <HEAD before the tell> s1\`, as above." "${flat}")|$(has "On \`pushed <sha>\`, the head moved: ${FOLLOW}." "${flat}")|$(has "Send this nudge once in this session: when the body still records no loop after it, on that head or one pushed since, stop with \`stopped: the PR body records no codex loop\`, as above." "${flat}")"
+# The builder's brief is where codex runs: before it commits, once per story, with the loop recorded in
+# the PR body that the check above reads. If story_brief drops that line, no codex reviews the story.
+bbrief="$(run _brief s1 | tr -s '[:space:]' ' ')"
+check "the builder's brief still runs codex-review against its story before it commits, and records the loop in the PR body" "yes" \
+  "$(has "Run \`SWARM_STORY=s1 SWARM_PROJECT=${p} ${SWARM} codex-review main\` before committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the loop in the PR body." "${bbrief}")"
 # The sentence finding_rule gives every review agent: which --reviewer value names which reviewer.
-MAPPING="<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from \`swarm.sh codex-review\` (fallback when it printed \"reviewed by fallback\"), ci for the PR review bot's or a \`swarm.sh findings\` note's, conductor for one from your own reading of the diff (a review agent's own reading keeps the conductor's old value), and lead only for one from the lead's own reading."
+MAPPING="<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from \`swarm.sh codex-review\` (fallback when it printed \"reviewed by fallback\"), ci for the PR review bot's or a \`swarm.sh findings\` note's, conductor for a line the dropped-lines check printed (the review agent's check keeps the conductor's old value), and lead only for one from the lead's own reading."
 # logs_findings <brief> — the brief's log-finding lines, filled in with --reviewer codex, a kind, a PR
 # and text and run as written: the outcome and reviewer of the row each logs, then has for MAPPING.
 logs_findings() {
@@ -225,14 +241,14 @@ logs_findings() {
 LOGS_FINDINGS="fixed codex|declined codex|yes"
 check "the review agent's log-finding lines name the reviewer, and log codex's findings as codex" "${LOGS_FINDINGS}" "$(logs_findings "${brief}")"
 # A base line the PR's own merge dropped reaches the base unseen unless the review agent checks for it
-# on the PR's owner/repo, number, head and base before it reads the diff. If review_brief drops the
+# on the PR's owner/repo, number, head and base before its PR body check. If review_brief drops the
 # rule, or fills it from the wrong place, this goes red.
 dl_cmd="${sw} dropped-lines o/svc 1 ${HEAD_SHA} main"
 dl_at="$(grep -bo -F "${dl_cmd}" <<< "${flat}" | head -1 | cut -d: -f1 || true)"
-codex_at="$(grep -bo -F "Run \`SWARM_STORY=s1 " <<< "${flat}" | head -1 | cut -d: -f1 || true)"
-check "the round-1 brief runs dropped-lines on o/svc 1, its head and main, in the background before its codex paragraph, logs a drop as conductor's dropped-lines, has the builder restore it in a commit of its own, and stops with no pass on a second exit 2" \
+body_at="$(grep -bo -F "Then check the PR body, the round's last gate." <<< "${flat}" | head -1 | cut -d: -f1 || true)"
+check "the round-1 brief runs dropped-lines on o/svc 1, its head and main, in the background before its PR body check, logs a drop as conductor's dropped-lines, has the builder restore it in a commit of its own, and stops with no pass on a second exit 2" \
   "yes|yes|yes|yes|yes" \
-  "$( [[ -n "${dl_at}" && -n "${codex_at}" && "${dl_at}" -lt "${codex_at}" ]] && echo yes || echo "no, at '${dl_at}', codex at '${codex_at}'")|$(has "log-finding --reviewer conductor --round <n> dropped-lines ${PR} \"<the first line it printed>\"" "${flat}")|$(has "Each line it printed is a regression this PR brings in, and a finding to fix this round, whatever else the round finds and whatever its round: list it under \`## Findings\`, from conductor, and send it to the builder with the round's findings, telling it to restore the line in a commit of its own (never by rewriting the merge)." "${flat}")|$(has "Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the builder with its last line as the green step says, without waiting on the builder, then stop as above:" "${flat}")|$(has "Run it in the background (Bash run_in_background) and wait for it to exit: its reads of GitHub and git can outlast a foreground Bash call. A run that is killed, or that exits with anything but 0 or 1, counts as exit 2." "${flat}")"
+  "$( [[ -n "${dl_at}" && -n "${body_at}" && "${dl_at}" -lt "${body_at}" ]] && echo yes || echo "no, at '${dl_at}', the PR body check at '${body_at}'")|$(has "log-finding --reviewer conductor --round <n> dropped-lines ${PR} \"<the first line it printed>\"" "${flat}")|$(has "Each line it printed is a regression this PR brings in, and a finding to fix this round, whatever else the round finds and whatever its round: list it under \`## Findings\`, from conductor, and send it to the builder with the round's findings, telling it to restore the line in a commit of its own (never by rewriting the merge)." "${flat}")|$(has "Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the builder with its last line as the green step says, without waiting on the builder, then stop as above:" "${flat}")|$(has "Run it in the background (Bash run_in_background) and wait for it to exit: its reads of GitHub and git can outlast a foreground Bash call. A run that is killed, or that exits with anything but 0 or 1, counts as exit 2." "${flat}")"
 # The kinds command finding_rule gives, run as written against another log: only kinds with a fixed,
 # escaped or pre-outcome row (never one only declined or filed), and no error with no log at all.
 kinds_cmd="$(grep -B1 '^already lists when it fits' <<< "${brief}" | head -1 | tr -d '`')"
@@ -244,11 +260,16 @@ check "finding_rule's kinds command prints nothing, not an error, with no findin
 # A failed merge after the pass (a base merged in whose CI goes red, a moved base merge refuses on) has
 # nobody else to act on it: the conductor reads no review reply. If the handoff drops the agent's own
 # nudge, or names the conductor as the one that acts, the PR sits unmerged, and this goes red.
-# The conductor reads no review file, so a stop before a pass reaches it only as a note; and a round
-# whose codex was skipped would pass on no review at all. If the brief drops the
-# note or the agent's own reading, this goes red.
-check "a stop tells the story's conductor in a note, the lead takes it when that fails, and a skipped codex is read in its place" "yes|yes|yes" \
-  "$(has "write ${p}/.swarm/reviews/s1.stop.md with the Write tool holding one line, \`review-s1 stopped on <that head>: <the stopped: line's why>\`, and run \`${sw} tell conduct-e note ${p}/.swarm/reviews/s1.stop.md\`." "${flat}")|$(has "When that tell fails (no conductor runs for the story), your reply's first line says so: the lead takes it." "${flat}")|$(has "when codex could not reach its provider, and you read the diff yourself in codex's place, so the round is never a pass on no review at all." "${flat}")"
+# The conductor reads no review file, so a stop before a pass reaches it only as a note; and a PR whose
+# builder's codex was skipped merges with no codex review, so the skip goes on to whoever merges. If the
+# brief drops the note or the pass-on, this goes red.
+check "a stop tells the story's conductor in a note, the lead takes it when that fails, and a skipped codex in the PR body is passed on, never read in its place" "yes|yes|yes" \
+  "$(has "write ${p}/.swarm/reviews/s1.stop.md with the Write tool holding one line, \`review-s1 stopped on <that head>: <the stopped: line's why>\`, and run \`${sw} tell conduct-e note ${p}/.swarm/reviews/s1.stop.md\`." "${flat}")|$(has "When that tell fails (no conductor runs for the story), your reply's first line says so: the lead takes it." "${flat}")|$(has "A \`codex skipped: <why>\` line passes this gate too, though no codex reviewed the diff: you still do not read it, and pass the line on instead, as your review's second line and in your reply, so whoever merges sees it." "${flat}")"
+# The review agent never reads the diff, not even when codex was skipped: its own reads were mostly
+# declined, and a fix is logged from the gates on its head, never from a git diff. If a sentence that has
+# it read the diff, or the lead's checklist it would read against, comes back into the brief, this goes red. finding_rule's "the lead's own reading" is the lead's, not the agent's.
+check "the brief has no sentence that has the review agent read the diff itself, and no checklist to read it against" "0" \
+  "$(grep -ciE "your own reading|diff yourself|read it yourself|yourself in codex|read the new diff|git diff|Hold the PR to these|The user's decisions" <<< "${flat}" || true)"
 # A dequeue, an unconfirmed merge or a red base after the merge used to reach the conductor's wait on
 # the review; with no such wait, the stop note is their only way to an owner. If the handoff drops it,
 # the PR sits with nobody on it, and this goes red.
@@ -263,8 +284,8 @@ check "the handoff sends the conductor the stop note on any other refusal or fai
   "$(has "On any other refusal or failure (a merge \`dequeued\` or \`unconfirmed\`, CI on the base red or timed out after the merge, a story held until its parents merge, a story with a PR you did not review), first send the conductor the stop note, leaving ${p}/.swarm/reviews/s1.md as it is" "${flat}")|$(has "\`review-s1 stopped on <the PR's head>: <the line that command printed>\`, and run \`${sw} tell conduct-e note ${p}/.swarm/reviews/s1.stop.md\`. Then reply the same way." "${flat}")"
 check "the handoff nudges the builder on a red or conflicting base-merged head and a moved base, and names the conductor's restart on the new head" "yes|yes|yes|yes|no" \
   "$(has "When it refuses with \`base merged, red:\` or \`base merged, conflict:\`, or with a line that ends \`merge origin/<base> in, push, and merge the new head\`, it merged nothing: nudge the builder as the green step says" "${flat}")|$(has "telling it to pull its branch first (\`git pull --ff-only origin story/s1\`): the PR's head may be GitHub's merge commit, which its worktree does not have. Then send the conductor the stop note" "${flat}")|$(has "the head the builder pushes gets a new review agent from the conductor once watch reports its checks finished." "${flat}")|$(has "the conductor starts a new review agent on the new head on that note" "${flat}")|$(grep -qF "the conductor or the lead acts on it" <<< "${flat}" && echo yes || echo no)"
-check "the brief waits for green with wait-pr on the PR, naming the project, before the review, and again after each push" "yes|yes|yes" \
-  "$(has "Before you review, wait for the PR's checks to go green. Run \`${sw} wait-pr ${PR}\` in the background and wait for it to exit, never a loop of your own" "${flat}")|$(awk '/ wait-pr / && !w { w = NR } / codex-review / && !c { c = NR } END { print (w && c && w < c) ? "yes" : "no" }' <<< "${brief}")|$(has "After each nudge, wait for the builder's fix with \`${sw} wait --stall --past <HEAD before the tell> s1\`, as above, then wait for green again on the head it pushed." "${flat}")"
+check "the brief waits for green with wait-pr on the PR, naming the project, before its PR body check, and again after each push" "yes|yes|yes" \
+  "$(has "Before you review, wait for the PR's checks to go green. Run \`${sw} wait-pr ${PR}\` in the background and wait for it to exit, never a loop of your own" "${flat}")|$(awk '/ wait-pr / && !w { w = NR } / --json body / && !c { c = NR } END { print (w && c && w < c) ? "yes" : "no" }' <<< "${brief}")|$(has "After each nudge, wait for the builder's fix with \`${sw} wait --stall --past <HEAD before the tell> s1\`, as above, then wait for green again on the head it pushed." "${flat}")"
 check "the brief triages check-run notes and code-scanning alerts before the head counts green" "yes|yes|yes|yes" \
   "$(has "Exit 0: the head counts green only once you have triaged what \`${sw} findings svc 1\` prints: the notes on every check run, whatever its conclusion, and the PR's open code-scanning alerts." "${flat}")|$(has "Nudge the builder with each real one. Rebut the rest with a reason in the PR (\`gh pr comment ${PR} --body" "${flat}")|$(has "Never dismiss an alert." "${flat}")|$(has "\`${sw} tell s1 nudge ${p}/.swarm/reviews/s1.nudge.md\` (never findings, which count as a review round)" "${flat}")"
 # GitHub's runner-migration notice sits on every check of every PR. If the brief stops saying it is no
@@ -282,12 +303,12 @@ check "the green step is bounded per round, its not-green file names the head it
 # After each review the agent triages its own findings: it fixes (through the builder) or declines each,
 # logs each with its round, and tells the builder only once the builder is idle. A round with nothing
 # to fix is a pass. The conductor no longer triages this file, and the agent still edits nothing.
-check "the brief has the agent fix or decline each finding and log each with log-finding --round, its round 1 here, then --next's, a fallback's as fallback" "yes|yes|yes|yes|yes" \
-  "$(has "Otherwise, fix or decline each finding. One that is real and inside the story is to fix: the builder fixes it, never you." "${flat}")|$(has "log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL>" "${flat}")|$(has "Log each declined one now, as below; log each one to fix only once the builder has pushed, as below. A finding's round is 1 on this first review, then the round \`review-agent --next\` prints." "${flat}")|$(has "Log nothing before then: a fix in this worktree is not on the PR until the push lands. With the PR at that head, read the new diff (\`git diff <the head you reviewed> HEAD\`) and log each finding you sent: as fixed when the diff fixes it, and as declined, with the reason that fits and \`--because \"<the builder's reason, one line>\"\`, when the builder declined it with a reason you accept;" "${flat}")|$(has "report its findings as codex's, under that line, and log each with \`--reviewer fallback\`, as below." "${flat}")"
+check "the brief has the agent fix or decline each finding and log each with log-finding --round, its round 1 here, then --next's" "yes|yes|yes|yes" \
+  "$(has "Otherwise, fix or decline each finding. One that is real and inside the story is to fix: the builder fixes it, never you." "${flat}")|$(has "log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL>" "${flat}")|$(has "Log each declined one now, as below; log each one to fix only once the builder has pushed, as below. A finding's round is 1 on this first review, then the round \`review-agent --next\` prints." "${flat}")|$(has "Log nothing before then: a fix in this worktree is not on the PR until the push lands. With the PR at that head, log each finding you sent from the gates on it, never from its diff: a red check or a conflict as fixed once the green step finds that head green, and a dropped line as fixed once a later round's dropped-lines check no longer prints it, as that check says. Log one as declined, with the reason that fits and \`--because \"<the builder's reason, one line>\"\`, when the builder declined it with a reason you accept;" "${flat}")"
 check "the declined findings are rebutted in one PR comment with its body given" "yes" \
   "$(has "Rebut the declined ones in the PR, in one comment: \`gh pr comment ${PR} --body '<each declined finding and its reason>'\`." "${flat}")"
 check "the brief waits for the builder before its findings tell and then runs --next on the green head; a push before any findings went out is followed with the green step and --next" "yes|yes|yes|yes" \
-  "$(has "With findings to fix, write it to ${p}/.swarm/reviews/s1.round.md instead, after \`rm -f ${p}/.swarm/reviews/s1.round.md\` (the Write tool refuses to overwrite a file this session has not read), and never to ${p}/.swarm/reviews/s1.md, which would end the round as a finished review." "${flat}")|$(has "Otherwise wait before you tell, so the findings go at once and count their round now: wait for the builder as above, then run \`${sw} tell s1 findings ${p}/.swarm/reviews/s1.round.md\`." "${flat}")|$(has "run \`${sw} review-agent --next s1 ${PR}\` and do the round it prints (codex alone from round 2)" "${flat}")|$(has "When the builder pushed past ${HEAD_SHA} before any findings or wording nudge went to it, that head has had no review: ${FOLLOW}; once findings went to it, run \`review-agent --next\` on the green head, and once a wording nudge did, \`review-agent --recheck\` first, as below." "${flat}")"
+  "$(has "With findings to fix, write it to ${p}/.swarm/reviews/s1.round.md instead, after \`rm -f ${p}/.swarm/reviews/s1.round.md\` (the Write tool refuses to overwrite a file this session has not read), and never to ${p}/.swarm/reviews/s1.md, which would end the round as a finished review." "${flat}")|$(has "Otherwise wait before you tell, so the findings go at once and count their round now: wait for the builder as above, then run \`${sw} tell s1 findings ${p}/.swarm/reviews/s1.round.md\`." "${flat}")|$(has "run \`${sw} review-agent --next s1 ${PR}\` and do the round it prints (its gates again, and no codex)" "${flat}")|$(has "When the builder pushed past ${HEAD_SHA} before any findings or wording nudge went to it, that head has had no review: ${FOLLOW}; once findings went to it, run \`review-agent --next\` on the green head, and once a wording nudge did, \`review-agent --recheck\` first, as below." "${flat}")"
 # The two other places a head moves under a round: the worktree at the review's end, and review --head's
 # refusal of the pass. Each follows the new head in the same session, as the green step's push does; if
 # one went back to writing head moved: and stopping, the new head would wait on the conductor's restart.
@@ -295,13 +316,13 @@ check "a worktree whose HEAD moved by the review's end is followed with the gree
   "$(has "If HEAD moved, the worktree moved under you, so this review is of a head the PR no longer has: drop its findings, wait for the builder as above, and ${FOLLOW}." "${flat}")"
 # Uncommitted changes at the head the review started on are no moved head: --next would refuse them with
 # its round error (no next round, or the round started already), which the follow does not handle. If the
-# brief followed them, the agent would drop its findings and stop on that misleading line. Nor does the
-# review stand once the worktree is clean again: codex-review reads the worktree, committed or not, so it
-# may have read code the head does not have. If the brief kept that review, a pass could land on a head
-# nobody reviewed as it is. The dropped-lines check reads the PR's merges, never the worktree: if the brief
-# dropped its lines too, the second review could pass a head whose merge still drops a base line.
-check "uncommitted changes at the start head drop the review but the dropped-lines check's lines, wait for the builder and check again: follow a moved HEAD, review a clean head again as the same round, else stop with head moved:" "yes" \
-  "$(has "If HEAD is still ${HEAD_SHA} but the worktree has uncommitted changes, the PR's head has not moved: the builder is at work in it. This review may have read those changes, since codex-review reads the worktree, committed or not, so it is no review of ${HEAD_SHA}: drop its verdict and every finding but the dropped-lines check's. That check reads the PR's merges, never the worktree, so what it printed for ${HEAD_SHA} still holds. Wait for the builder as above, then check again. If HEAD moved by then, follow it as just said. If the worktree is clean at ${HEAD_SHA}, review ${HEAD_SHA} again in this session, as the same round: run codex-review once more, as above, and what this round's line has you run with it, then make this check again. Otherwise write ${p}/.swarm/reviews/s1.md with the Write tool holding two lines, \`head: ${HEAD_SHA}\` and \`head moved: <what changed>\`, then stop." "${flat}")"
+# brief followed them, the agent would drop its findings and stop on that misleading line. Round 1's
+# tests under full run in the worktree and may have read code the head does not have: if the brief kept
+# what they found, a pass could land on a head nobody tested as it is. The gates read GitHub and the PR's
+# merges, never the worktree: if the brief dropped what they found too, the second review could pass a
+# head whose merge still drops a base line.
+check "uncommitted changes at the start head keep what the gates found and drop what the tests found, wait for the builder and check again: follow a moved HEAD, review a clean head again as the same round, else stop with head moved:" "yes" \
+  "$(has "If HEAD is still ${HEAD_SHA} but the worktree has uncommitted changes, the PR's head has not moved: the builder is at work in it. The gates read GitHub and the PR's merges, never the worktree, so what they found for ${HEAD_SHA} still holds. The tests this round's line may let you run read the worktree, so drop what they found. Wait for the builder as above, then check again. If HEAD moved by then, follow it as just said. If the worktree is clean at ${HEAD_SHA}, review ${HEAD_SHA} again in this session, as the same round: read the PR body again and run what this round's line has you run, then make this check again. Otherwise write ${p}/.swarm/reviews/s1.md with the Write tool holding two lines, \`head: ${HEAD_SHA}\` and \`head moved: <what changed>\`, then stop." "${flat}")"
 check "the follow is said once: no review file for the old head, and a second worktree refusal of --next on one head ends it with head moved:" "yes|yes" \
   "$(has "To follow a moved head, write no review file for the head you were on, run the green step below on the new head, then \`review-agent --next\`" "${flat}")|$(has "When --next refuses because the worktree is not at the PR's head or has uncommitted changes, the builder is still at work: wait for its fix with \`${sw} wait --stall --past <the head the green step ran on> s1\`, as above, then follow again from the green step. A second such refusal on the same head ends the follow: write ${p}/.swarm/reviews/s1.md with the Write tool holding two lines, \`head: <the head you were on>\` and \`head moved: <that refusal line>\`, then stop." "${flat}")"
 # Every wait on the builder is wait --stall, which a stall steps up with the ladder on, and one that
@@ -354,7 +375,7 @@ check "a round with nothing to fix is a pass that hands the PR on, and the agent
 # (run from the review pane) retires the agent and removes its worktree: on a pass the file comes
 # first, and nothing runs in the worktree once merge has exited.
 check "on a pass the review file is written before the handoff, and nothing runs in the worktree after it" "yes|yes" \
-  "$(python3 -c 'import sys; t = sys.argv[1]; a = t.find(sys.argv[2]); b = t.find(sys.argv[3]); print("yes" if 0 <= a < b else "no")' "${flat}" "Write the review to ${p}/.swarm/reviews/s1.md first" "review s1 --head ${HEAD_SHA}")|$(has "Once the last of these commands has exited, run nothing more in this worktree (a merge removes it): reply with ${p}/.swarm/reviews/s1.md, what the last command printed, and \`codex skipped: <why>\` when codex was, then stop." "${flat}")"
+  "$(python3 -c 'import sys; t = sys.argv[1]; a = t.find(sys.argv[2]); b = t.find(sys.argv[3]); print("yes" if 0 <= a < b else "no")' "${flat}" "Write the review to ${p}/.swarm/reviews/s1.md first" "review s1 --head ${HEAD_SHA}")|$(has "Once the last of these commands has exited, run nothing more in this worktree (a merge removes it): reply with ${p}/.swarm/reviews/s1.md, what the last command printed, and the PR body's \`codex skipped: <why>\` line when it has one, then stop." "${flat}")"
 check "the brief leaves no finding for the conductor to decline or send" "0|0" \
   "$(grep -c 'the conductor can decline' <<< "${flat}" || true)|$(grep -c 'The conductor sends it' <<< "${flat}" || true)"
 # Findings that are all wording go as a nudge, no round, and the pushed head is rechecked on its diff
@@ -393,19 +414,20 @@ check "review-agent s2 to s4 each return within 10s while no review is done" "s2
 check "a stacked story's brief leaves its parents' code out; another's says nothing of stacking" "yes|yes|0" \
   "$(has "This story is stacked on s1: their branches (origin/story/s1) are in its diff against origin/main" "$(cat "${p}/.swarm/briefs/review-s2.md")")|$(has "it is neither a finding nor out of scope" "$(cat "${p}/.swarm/briefs/review-s2.md")")|$(grep -c stacked "${p}/.swarm/briefs/review-s3.md" || true)"
 r1="$(cat "${p}/.swarm/briefs/review-s1.md")"; r3="$(cat "${p}/.swarm/briefs/review-s3.md")"; r4="$(cat "${p}/.swarm/briefs/review-s4.md")"
-# The review agent runs codex alone on every round. If round 1 asks for /code-review again, this goes red.
-check "round 1's brief, for a PR that changes code, asks for codex alone and never for /code-review" "yes|yes|no" \
-  "$(has " codex-review " "${r1}")|$(has "This is review round 1 of the story: run codex alone." "$(tr -s '[:space:]' ' ' <<< "${r1}")")|$(grep -qF "/code-review" <<< "${r1}" && echo yes || echo no)"
-check "a round after a step-up is still round 2, and asks for codex alone" "yes|yes|yes|no" \
-  "$(has " codex-review " "${r3}")|$(has "review round 2 of the story" "${r3}")|$(has "review round 2 of the story: run codex alone." "${r3}")|$(grep -qF "/code-review" <<< "${r3}" && echo yes || echo no)"
+# The review agent runs no codex on any round, and no /code-review: the builder ran codex. If a round's
+# brief runs codex-review or asks for /code-review again, this goes red.
+check "round 1's brief, for a PR that changes code, runs no codex-review and no /code-review, and its round line names the gates" "0|yes|no" \
+  "$(grep -c " codex-review " <<< "${r1}" || true)|$(has "$(round_line 1)" "$(tr -s '[:space:]' ' ' <<< "${r1}")")|$(grep -qF "/code-review" <<< "${r1}" && echo yes || echo no)"
+check "a round after a step-up is still round 2, and runs no codex" "0|yes|yes|no" \
+  "$(grep -c " codex-review " <<< "${r3}" || true)|$(has "review round 2 of the story" "${r3}")|$(has "$(round_line 2)" "${r3}")|$(grep -qF "/code-review" <<< "${r3}" && echo yes || echo no)"
 # A step-up from wait-pr leaves no head to review (stop with head moved:); one that failed after the
 # builder closed leaves no builder to nudge (stop with that line as the one finding, which tell refuses).
 check "with escalate_ladder set, the brief says a stepped-up build gets no nudge and ends the review, and a step-up failed partway ends it with that line as its finding" "yes|yes" \
   "$(has "When it also prints \`stepped up: s4\`, the build's red heads handed it to the next model on the escalation ladder, and the head it waited on is gone: send no nudge; write ${p}/.swarm/reviews/s4.md with the Write tool holding two lines, \`head: <the head wait-pr waited on>\` and \`head moved: <that stepped up: line>\`, then stop." "$(tr -s '[:space:]' ' ' <<< "${r4}")")|$(has "When it prints \`step-up failed: s4\` instead, the builder was closed and no new one runs, so no nudge can reach it: write ${p}/.swarm/reviews/s4.md with the Write tool holding \`head: <the head wait-pr waited on>\`, a \`## Findings\` heading with that \`step-up failed:\` line as its one item, and a \`## Handled by the review agent\` heading with \`none\`, then stop." "$(tr -s '[:space:]' ' ' <<< "${r4}")")"
 check "with escalate_ladder set, the brief's builder wait says a stalled build stepped up, or a step-up still running, is waited on again, and one stepped up after the findings were told gets the round file as a nudge, then a wait --past for its fix" "yes|yes" \
   "$(has "When it prints \`stepped up: s4\`, the stalled build went to the next model on the escalation ladder, and when it prints \`stepping up: s4\`, another step-up or a restart of it is running: in both cases, wait on it the same way." "$(tr -s '[:space:]' ' ' <<< "${r4}")")|$(has "A build stepped up after this round's findings were told has none of them in its handover brief (that brief pastes ${p}/.swarm/reviews/s4.md, which holds no findings to fix): once the new builder is idle, send it ${p}/.swarm/reviews/s4.round.md as a nudge, which is no round (write ${p}/.swarm/reviews/s4.nudge.md as below holding what ${p}/.swarm/reviews/s4.round.md holds, then \`${sw} tell s4 nudge ${p}/.swarm/reviews/s4.nudge.md\`), and wait for its fix with \`${sw} wait --stall --past <HEAD before the tell> s4\`, as below." "$(tr -s '[:space:]' ' ' <<< "${r4}")")"
-check "round 2 asks for codex only" "yes|yes|yes|no" \
-  "$(has " codex-review " "${r4}")|$(has "review round 2 of the story" "${r4}")|$(has "review round 2 of the story: run codex alone." "${r4}")|$(grep -qF "/code-review" <<< "${r4}" && echo yes || echo no)"
+check "round 2 runs no codex either" "0|yes|yes|no" \
+  "$(grep -c " codex-review " <<< "${r4}" || true)|$(has "review round 2 of the story" "${r4}")|$(has "$(round_line 2)" "${r4}")|$(grep -qF "/code-review" <<< "${r4}" && echo yes || echo no)"
 check "herdr lists review-s1 to review-s4 working at once" "review-s1 working|review-s2 working|review-s3 working|review-s4 working" "$(working)"
 # done_review <slug> — the agent writes its findings file, then goes idle.
 done_review() { echo "head: ${HEAD_SHA}" > "${p}/.swarm/reviews/$1.md"; done_agent "review-$1"; }
@@ -420,7 +442,7 @@ for s in s1 s2 s3 s4; do
   check "review-${s}'s brief names only its own story's reviews file" "${p}/.swarm/reviews/${s}.md" \
     "$(grep -o "${p}/.swarm/reviews/[a-z0-9-]*\.md" "${p}/.swarm/briefs/review-${s}.md" | sort -u | paste -sd' ' -)"
 done
-# An idle review agent with no findings file has not finished (its codex runs in the background):
+# An idle review agent with no findings file has not finished (its waits run in the background):
 # wait holds on until the file is written or the timeout.
 done_agent review-s4
 check "an idle review-s4 with no findings file is still waited on, to the timeout, and then fails" "yes|yes|1" \
@@ -555,7 +577,7 @@ check "when herdr cannot list agents after review-s17's unclear start, review-ag
 rm -f "${ROOT}/prompt" "${ROOT}/listfail"
 
 # An unclear start whose agent took the brief, though herdr never said so: the session's log has it,
-# and the agent sits idle (its codex runs). review-agent returns 0 and records the head. s18's session
+# and the agent sits idle (its waits run). review-agent returns 0 and records the head. s18's session
 # is not listed (gone) while the brief goes, which is the old start reading's blind spot; s19's log
 # gets the brief only after the start's reads, so only the failure's own check finds it.
 for s in s18 s19 s20 s21; do
@@ -616,7 +638,7 @@ check "a moved head with uncommitted changes in the worktree is refused as revie
   "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "n1's worktree has uncommitted changes, so it is not the PR's head ${H2}" "${o}")")|$([[ "$(reviews_now)" == "${was}" ]] && echo yes || echo no)"
 rm "${NWT}/wip.txt"
 check "a moved head during round 1, with no findings tell since: --next exits 0 and prints round 1 again, naming both heads, the round-1 line and dropped-lines on the new head" "0|yes|yes|yes|yes" \
-  "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "Review round 1 of story n1 again: ${PR}'s head moved from ${HEAD_SHA} to ${H2}" "${o}")|$(has "review ${PR} at its new head ${H2}" "${o}")|$(has "This is review round 1 of the story: run codex alone." "${o}")|$(has "dropped-lines o/svc 1 ${H2} main" "${o}")")"
+  "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "Review round 1 of story n1 again: ${PR}'s head moved from ${HEAD_SHA} to ${H2}" "${o}")|$(has "review ${PR} at its new head ${H2}" "${o}")|$(has "$(round_line 1)" "${o}")|$(has "dropped-lines o/svc 1 ${H2} main" "${o}")")"
 check "and it leaves the new head in n1.head and the old findings at n1.md.prev, and starts no agent" "${H2}|no|head: ${HEAD_SHA} ROUND-ONE|0" \
   "$(cat "${p}/.swarm/reviews/n1.head")|$([[ -e "${p}/.swarm/reviews/n1.md" ]] && echo yes || echo no)|$(cat "${p}/.swarm/reviews/n1.md.prev")|$(started)"
 check "events.tsv logs the follow as review-agent:next n1 ok (round 1), with round=1" "review-agent:next	n1	ok (round 1) ~~ round=1" \
@@ -649,8 +671,8 @@ check "--next with uncommitted work refuses and changes no file under .swarm/rev
   "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "has uncommitted changes" "${o}")")|$([[ "$(reviews_now)" == "${was}" ]] && echo yes || echo no)"
 rm "${ROOT}/svc-wt/n1/wip.txt"; echo STALE > "${p}/.swarm/reviews/n1.head"
 o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")" || echo "FAIL review-agent --next n1 exited non-zero: ${o}"
-check "after one ok findings tell, --next from review-n1's pane prints round 2 as a plain next round, not a follow, and the codex-alone instruction" "yes|yes" \
-  "$(has "Review round 2 of story n1: review ${PR} at its new head" "${o}")|$(has "This is review round 2 of the story: run codex alone." "${o}")"
+check "after one ok findings tell, --next from review-n1's pane prints round 2 as a plain next round, not a follow, and its round line" "yes|yes" \
+  "$(has "Review round 2 of story n1: review ${PR} at its new head" "${o}")|$(has "$(round_line 2)" "${o}")"
 check "and it writes the PR's head, moves n1.md to n1.md.prev, and starts no agent" "${HEAD_SHA}|no|head: ${HEAD_SHA} ROUND-ONE|0" \
   "$(cat "${p}/.swarm/reviews/n1.head")|$([[ -e "${p}/.swarm/reviews/n1.md" ]] && echo yes || echo no)|$(cat "${p}/.swarm/reviews/n1.md.prev")|$(started)"
 check "events.tsv gets review-agent:next n1 ok (round 2), with round=2 to match, and no review-agent line for it" "review-agent:next	n1	ok (round 2) ~~ round=2|1" \
@@ -736,8 +758,8 @@ check "once f1's builder is idle, its queue's check delivers the tell: logged te
 check "and f1's builder receives the round file" "yes" \
   "$(diff <(tail -n +3 "${ROOT}/prompted-w-900") "${p}/.swarm/reviews/f1.round.md" >/dev/null 2>&1 && echo yes || echo no)"
 o="$(in_review_pane "${next_cmd}")" || echo "FAIL the brief's --next for f1 exited non-zero: ${o}"
-check "the brief's --next then prints round 2, with codex alone, names the round file for findings to fix and the review file for a pass or a stop, and the tell and --next left no review file for f1 (no pass on record)" "yes|yes|yes|no" \
-  "$(has "Review round 2 of story f1" "${o}")|$(has "This is review round 2 of the story: run codex alone." "${o}")|$(has "write this round's findings to fix to ${p}/.swarm/reviews/f1.round.md, and ${p}/.swarm/reviews/f1.md only on a pass or a stop, each afresh with \`head: ${HEAD_SHA}\` as its first line" "${o}")|$([[ -e "${p}/.swarm/reviews/f1.md" ]] && echo yes || echo no)"
+check "the brief's --next then prints round 2, with its round line, names the round file for findings to fix and the review file for a pass or a stop, and the tell and --next left no review file for f1 (no pass on record)" "yes|yes|yes|no" \
+  "$(has "Review round 2 of story f1" "${o}")|$(has "$(round_line 2)" "${o}")|$(has "write this round's findings to fix to ${p}/.swarm/reviews/f1.round.md, and ${p}/.swarm/reviews/f1.md only on a pass or a stop, each afresh with \`head: ${HEAD_SHA}\` as its first line" "${o}")|$([[ -e "${p}/.swarm/reviews/f1.md" ]] && echo yes || echo no)"
 settle
 # --- The brief's waits for a fix, each run from review-f1's pane with its head filled in while f1's
 # builder stays busy. Each must end with pushed <sha> once a commit in f1's worktree is gh's head, well
@@ -1092,10 +1114,11 @@ check "the kept arm reads head moved: and stopped: before taking a story in revi
 
 # --- A head that moves under round 1 with no findings tell is followed in the same session (follow_moved):
 # the brief's green step on the new head, its review-agent --next, the round that prints (its dropped-lines
-# check and a codex review), then its pass step on the new head. The LLM review step is not run: each
+# check and its PR body check), then its pass step on the new head. The LLM's own steps are not run: each
 # command is taken from the brief or from what --next prints, and run from the review pane. The stubs log
 # what reached them to ${FLOWLOG}: the CI stub (the merge stub's gh) the head each check-run read named,
-# the reviewer stub (codex) the commit it was run on; the driver adds the dropped-lines head and the verdict.
+# and the PR body read the commit the worktree was at; the driver adds the dropped-lines head and the
+# verdict. codex is a stub that logs each call too: the review agent runs none, so a codex line is a fail.
 FLOWBIN="${ROOT}/flow-bin"; FLOWLOG="${ROOT}/flow.log"; mkdir -p "${FLOWBIN}"
 # gh: --next's and review_at_head's head read (--jq .headRefOid, which the merge stub does not filter) is
 # ${FXH}/head; every other call goes to the merge stub, a check-run read logged with its head first.
@@ -1103,6 +1126,7 @@ cat > "${FLOWBIN}/gh" <<EOF
 #!/bin/sh
 case "\$*" in
   *"--jq .headRefOid"*) cat "${FXH}/head"; exit ;;
+  *"--json body"*) echo "body \$(git rev-parse HEAD)" >> "${FLOWLOG}"; echo "codex: one run, no findings left: a clean pass"; exit ;;
   *"/check-runs"*) for a in "\$@"; do p="\${a}"; done; s="\${p#*/commits/}"; echo "ci \${s%%/*}" >> "${FLOWLOG}" ;;
 esac
 exec "${MGH}/gh" "\$@"
@@ -1136,7 +1160,7 @@ push_to() {
 # follow <slug> <PR URL> <brief> <site sentence> — the follow at one moved-head site: the backquoted
 # commands of <site sentence> (that site's own words and its follow, found whole in <brief> first, so a
 # site that stops instead runs nothing here), run in order with the worktree's HEAD for the head
-# placeholder, then the dropped-lines command --next prints, the brief's codex-review and the pass: the
+# placeholder, then the dropped-lines command --next prints, the brief's PR body read and the pass: the
 # review file written as --next's line says, then the brief's review --head on the new head. Prints
 # --next's output; a step that fails says so on stderr, and the stub log the caller checks lacks it.
 follow() {
@@ -1157,12 +1181,12 @@ follow() {
   done <<< "${cmds}"
   # The command on --next's dropped-lines line, between its first pair of backticks.
   # shellcheck disable=SC2016 # the backticks are --next's
-  dl="$(sed -n 's/^Before you read this round.s diff, run `\([^`]*\)`.*/\1/p' <<< "${nxt}")"
+  dl="$(sed -n 's/^This round.s dropped-lines check: run `\([^`]*\)`.*/\1/p' <<< "${nxt}")"
   # Logged with its exit and, on a failure, its last line: a check that could not run is no check.
   out="$(flow_pane "$1" "${dl}")" && rc=0 || rc=$?
   if [[ ${rc} -eq 0 ]]; then out=""; else out=" exit ${rc}: $(tail -1 <<< "${out}")"; fi
   printf 'dropped-lines %s%s\n' "$(awk '{ print $(NF - 1) }' <<< "${dl}")" "${out}" >> "${FLOWLOG}"
-  flow_pane "$1" "$(cmd_in "$3" " codex-review ")" > /dev/null || echo "follow $1: the brief's codex-review exited non-zero" >&2
+  flow_pane "$1" "$(cmd_in "$3" " --json body ")" > /dev/null || echo "follow $1: the brief's PR body read exited non-zero" >&2
   h="$(git -C "${ROOT}/svc-wt/$1" rev-parse HEAD)"
   printf '%s\n' "head: ${h}" "## Findings" "none" "## Handled by the review agent" "none" > "${p}/.swarm/reviews/$1.md"
   c="$(cmd_in "$3" " review $1 --head ${HEAD_SHA} ")"; c="${c//--head ${HEAD_SHA}/--head ${h}}"
@@ -1206,26 +1230,26 @@ SITE="When the builder pushed past ${HEAD_SHA} before any findings or wording nu
 check "m1's brief follows a push past its start head in the green step" "yes" "$(has "${SITE}" "${mbrief}")"
 nxt="$(follow m1 "${PRM}" "${mbrief}" "${SITE}")"
 check "the brief's --next from review-m1's pane prints round 1 at the new head, says to follow a worktree that moves again, and m1.head reads it" "yes|yes|yes|0|${M2}" \
-  "$(has "Review round 1 of story m1 again: ${PRM}'s head moved from ${HEAD_SHA} to ${M2}" "${nxt}")|$(has "This is review round 1 of the story: run codex alone." "${nxt}")|$(has "If the worktree moved, write neither: follow the new head as your brief says, with the green step on it, then review-agent --next again." "${nxt}")|$(grep -c "head moved:" <<< "${nxt}" || true)|$(cat "${p}/.swarm/reviews/m1.head")"
+  "$(has "Review round 1 of story m1 again: ${PRM}'s head moved from ${HEAD_SHA} to ${M2}" "${nxt}")|$(has "$(round_line 1)" "${nxt}")|$(has "If the worktree moved, write neither: follow the new head as your brief says, with the green step on it, then review-agent --next again." "${nxt}")|$(grep -c "head moved:" <<< "${nxt}" || true)|$(cat "${p}/.swarm/reviews/m1.head")"
 check "after the pass of the new head is written, the brief's review --head on it exits 0 and m1 is in review" "verdict pass ${M2}|review" \
   "$(grep '^verdict' "${FLOWLOG}" | tail -1)|$(fm_of m1 status)"
-check "site 1: the green step, the dropped-lines check and a review of the new head run, in that order, before the verdict, and nothing records a pass of the first head" \
-  "review-file none prev none|ci H2|dropped-lines H2|codex H2|verdict pass H2|none|1" "$(flow_after "${M2}")|$(no_pass_on_h1 m1)|$(reviews_of m1)"
+check "site 1: the green step, the dropped-lines check and the PR body check on the new head run, in that order, before the verdict, and nothing records a pass of the first head" \
+  "review-file none prev none|ci H2|dropped-lines H2|body H2|verdict pass H2|none|1" "$(flow_after "${M2}")|$(no_pass_on_h1 m1)|$(reviews_of m1)"
 # Site 2, the review's end: the agent reviewed the first head, then the worktree moved under it.
 PRM=https://github.com/o/svc/pull/16
 mbrief="$(m_start m2 "${PRM}")"; MFOLLOW="$(mfollow m2 "${PRM}")"
-flow_pane m2 "$(cmd_in "${mbrief}" " codex-review ")" > /dev/null || echo "FAIL the brief's codex-review for m2 exited non-zero"
+flow_pane m2 "$(cmd_in "${mbrief}" " --json body ")" > /dev/null || echo "FAIL the brief's PR body read for m2 exited non-zero"
 echo moved >> "${FLOWLOG}"; M2="$(push_to m2 "${PRM}")"
 SITE="If HEAD moved, the worktree moved under you, so this review is of a head the PR no longer has: drop its findings, wait for the builder as above, and ${MFOLLOW}"
 check "m2's brief follows a worktree whose HEAD moved by the review's end" "yes" "$(has "${SITE}" "${mbrief}")"
 follow m2 "${PRM}" "${mbrief}" "${SITE}" > /dev/null
-check "site 2: the green step, the dropped-lines check and a review of the new head run, in that order, before the verdict, and nothing records a pass of the first head" \
-  "review-file none prev none|ci H2|dropped-lines H2|codex H2|verdict pass H2|none|1|review" "$(flow_after "${M2}")|$(no_pass_on_h1 m2)|$(reviews_of m2)|$(fm_of m2 status)"
+check "site 2: the green step, the dropped-lines check and the PR body check on the new head run, in that order, before the verdict, and nothing records a pass of the first head" \
+  "review-file none prev none|ci H2|dropped-lines H2|body H2|verdict pass H2|none|1|review" "$(flow_after "${M2}")|$(no_pass_on_h1 m2)|$(reviews_of m2)|$(fm_of m2 status)"
 # Site 3, review's refusal: the agent passed the first head and wrote its review file, then a push came
 # before its review --head, which refuses it. The brief has it move that pass aside before the follow.
 PRM=https://github.com/o/svc/pull/17
 mbrief="$(m_start m3 "${PRM}")"; MFOLLOW="$(mfollow m3 "${PRM}")"
-flow_pane m3 "$(cmd_in "${mbrief}" " codex-review ")" > /dev/null || echo "FAIL the brief's codex-review for m3 exited non-zero"
+flow_pane m3 "$(cmd_in "${mbrief}" " --json body ")" > /dev/null || echo "FAIL the brief's PR body read for m3 exited non-zero"
 printf '%s\n' "head: ${HEAD_SHA}" "## Findings" "none" "## Handled by the review agent" "none" > "${p}/.swarm/reviews/m3.md"
 echo moved >> "${FLOWLOG}"; M2="$(push_to m3 "${PRM}")"
 check "the brief's review --head on the first head refuses once the head moved, leaving m3 ready" "1|ready" \
@@ -1233,8 +1257,8 @@ check "the brief's review --head on the first head refuses once the head moved, 
 SITE="When review refuses because the PR's head is no longer ${HEAD_SHA} (a push since your review), that head has had no review, and the story is not in review. First move your pass of ${HEAD_SHA} aside, with \`mv ${p}/.swarm/reviews/m3.md ${p}/.swarm/reviews/m3.md.prev\`, so no review file is there while you follow: a wait on you, or a review agent's start, would read it as a finished review. Then write no review file for the new head yet, and ${MFOLLOW}"
 check "m3's brief follows review's moved-head refusal" "yes" "$(has "${SITE}" "${mbrief}")"
 follow m3 "${PRM}" "${mbrief}" "${SITE}" > /dev/null
-check "site 3: the pass of the first head is aside before the green step, then the dropped-lines check and a review of the new head run, in that order, before the verdict, and nothing records a pass of the first head" \
-  "review-file none prev head: H1|ci H2|dropped-lines H2|codex H2|verdict pass H2|none|1|review|head: ${HEAD_SHA}" \
+check "site 3: the pass of the first head is aside before the green step, then the dropped-lines check and the PR body check on the new head run, in that order, before the verdict, and nothing records a pass of the first head" \
+  "review-file none prev head: H1|ci H2|dropped-lines H2|body H2|verdict pass H2|none|1|review|head: ${HEAD_SHA}" \
   "$(flow_after "${M2}")|$(no_pass_on_h1 m3)|$(reviews_of m3)|$(fm_of m3 status)|$(head -1 "${p}/.swarm/reviews/m3.md.prev")"
 
 git -C "${ROOT}/svc" remote set-url origin "${ROOT}/svc.git"

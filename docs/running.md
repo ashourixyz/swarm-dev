@@ -21,8 +21,10 @@ in the [reference](reference.md).
    one run is split into smaller epics first.
 3. **Build.** A conductor agent starts one builder per story. Each builder works in its own git
    worktree and opens a PR. When the PR opens, the conductor starts a review agent for it, and from
-   then on the PR is that agent's: the conductor never reviews or merges it. Once CI is green, the
-   review agent and codex review the PR, and the builder fixes what they find. When a review finds
+   then on the PR is that agent's: the conductor never reviews or merges it. The builder had codex
+   review its change before it committed. Once CI is green, the review agent checks the PR (the
+   dropped-lines check, and that the PR body records the codex loop), and the builder fixes what it
+   finds. When a review finds
    nothing left to fix, the review agent merges the PR or hands it to you (step 4). A story that fails twice is rebuilt once on Fable, the most capable model,
    then handed to the lead. One story waits for another only when they clash: their `touches`
    name the same file in the same repo, and either the same part or both the bare file. Parts match
