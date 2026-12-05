@@ -3,6 +3,7 @@
 # adds the commands it ports, each on a line of its own.
 flow_sections
 next
+retro_sections
 status
 trusted_git
 usage

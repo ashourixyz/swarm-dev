@@ -1,5 +1,6 @@
 // Package sections holds the report sections written in Go, by runner: flow's runner,
-// bin/lib/flow_report.py, runs each one as it runs a flow_<name>.py, through the binary's _section entry
+// bin/lib/flow_report.py, runs each one as it runs a flow_<name>.py, and retro's,
+// bin/lib/retro_report.py, as it runs a retro_<name>.py, through the binary's _section entry
 // (cmd/swarm/section.go). Each section registers from an init in its own file, so a new section is a
 // new file and edits no shared line. Each one but a fixture has a marker, an empty file
 // bin/sections/<runner>/<name>, which tells the runner the section is Go without starting anything.
@@ -9,13 +10,17 @@ import (
 	"io"
 	"maps"
 	"slices"
+
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // Input is what one run of a section gets: the arguments its runner passes after the section's name,
-// the runner's environment, read through Getenv, and the streams it writes to.
+// the runner's environment, read through Getenv, the files it reads, through Store, and the streams
+// it writes to.
 type Input struct {
 	Args           []string
 	Getenv         func(string) string
+	Store          iface.Store
 	Stdout, Stderr io.Writer
 }
 

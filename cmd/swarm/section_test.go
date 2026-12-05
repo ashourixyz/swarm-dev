@@ -190,7 +190,8 @@ func TestSectionEntryRefusesAnUnknownSection(t *testing.T) {
 	}{
 		{[]string{"_section", "flow"}, "swarm: _section takes <runner> <name> [args...]\n"},
 		{[]string{"_section", "flow", "nope"}, "swarm: _section: the runner 'flow' has no section 'nope'\n"},
-		{[]string{"_section", "retro", "fixture"}, "swarm: _section: the runner 'retro' has no section 'fixture'\n"},
+		{[]string{"_section", "retro", "nope"}, "swarm: _section: the runner 'retro' has no section 'nope'\n"},
+		{[]string{"_section", "none", "fixture"}, "swarm: _section: the runner 'none' has no section 'fixture'\n"},
 	}
 	for _, tc := range cases {
 		code, stdout, stderr := runMain(t, nil, "", tc.args...)
