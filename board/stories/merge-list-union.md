@@ -3,7 +3,7 @@ kind: code
 status: ready
 fix: true
 risk: high
-touches: [bin/lib/merge.sh:base_merge, docs/reference-merging.md:merge, tests/merge_base_moved_test.sh]
+touches: [bin/lib/merge.sh:base_merge, docs/reference-merging.md:base merge conflicts, tests/merge_base_moved_test.sh]
 estimate_lines: 250
 easy: false
 ---
