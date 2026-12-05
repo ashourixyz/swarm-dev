@@ -556,6 +556,33 @@ story_files() {
   [[ ${rc} -ne 0 ]] || files=""
 }
 
+# minor_note — merge_pr's note, before it merges a story PR in this plugin's own repo, that the story
+# has neither fix: true nor port: true, so the retro gate refuses a patch after it and the next release
+# is a minor. It reads both keys from the story's front matter as non_fix_change does (a # comment and
+# trailing spaces cut off, then exactly true). It prints nothing for a story with either, for a PR in
+# any other repo, and for a PR whose files at the pinned head (pinned_files) are all under tests/ or on
+# the board, one under tests/ at least: the gate ships that change as a patch too. A failed read of the
+# files still prints the note. It never fails the merge.
+minor_note() {
+  local k v txt fl p t=""
+  [[ "${f}" == "${BOARD}/stories/"* ]] || return 0
+  txt="$(cat "${f}" 2>/dev/null)" || return 0
+  for k in fix port; do
+    v="$(fm_text "${k}" <<< "${txt}")"; v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
+    [[ "${v}" != true ]] || return 0
+  done
+  plugin_own "${repo}" || return 0
+  if fl="$(pinned_files)"; then
+    while read -r _ p; do
+      if [[ "${p}" == tests/* ]]; then t=1
+      elif [[ -n "${rel}" && "${p}" == "${rel}"* ]] || { [[ -z "${rel}" ]] && on_board_paths "${p}"; }; then :   # loose-match: ok rel ends in /
+      else t=""; break; fi
+    done <<< "${fl}"
+    [[ -z "${t}" ]] || return 0
+  fi
+  echo "note: ${MERGE_TARGET} has no fix: true or port: true, so the next release after it is a minor"
+}
+
 # pinned_files — a story PR's files read as <base>...<head> at the pinned head (ci_gate files-status on
 # merge_pr's locals repo, n, changed, base and head), so a push after the pin cannot hide one, each
 # "<status> <path>", a renamed or removed file's old path too. The read tries a transient gh error
@@ -1461,6 +1488,8 @@ short_shas() {
 # On the direct path, the base check through the merge read back runs under merge_lock, one merge
 # into a repo's base at a time; base_rounds frees it while it merges the base in and waits on the new
 # head, and takes it again before the next base check.
+# Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
+# port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
 # Merge with the repo's method (squash, else merge, else rebase), --match-head-commit and, only with
 # merge_admin = on, --admin; never --auto, unless (merge_admin off) GitHub says the base has a merge
 # queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead, except with
@@ -1619,6 +1648,8 @@ merge_pr() {
     || merge_fail "--release: ${base} requires a merge queue, which a release must not join (a PR queued behind it could share its tag) and which only --admin merges past, with merge_admin = off; merge ${url} yourself once the queue is empty"
   # What is ready before the merge, for ready_tell: a reconcile during the CI wait may pull the board.
   [[ "${only}" != --board ]] || ready="$(board_ready --review)"
+  # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
+  [[ -n "${only}" ]] || minor_note
   if [[ "${queue}" == yes ]]; then
     # The conductor's brief keys on this line: every PR goes through the queue at once.
     echo "merge queue: ${base} has one, so #${n} goes through it"
