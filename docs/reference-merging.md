@@ -449,6 +449,8 @@ GitHub did not make, or that `merge` cannot check, is a new head to review:
   When it has moved, that head goes through the checks above: a builder's push is a new head to
   review, and GitHub's own merge of the base is accepted. When gh cannot read it again, `merge`
   refuses naming the 422 and says to run merge again, whose next run tells a conflict from a push.
+  Before it refuses a conflict, `merge` tries to resolve it itself (**Base merge conflicts in list
+  files**, below), and prints a `not resolved:` line saying why when it cannot.
 - The request fails another way: `..., and asking GitHub to merge it in failed (<error>): merge
   brings <base> in itself, ...`.
 - GitHub does not answer the request within 60 seconds: `..., and GitHub did not answer the
@@ -469,9 +471,30 @@ conflict says `pull the branch first (it holds GitHub's merge <head>), then merg
 push, and merge the new head`, the run-merge-again refusals name that head in `merge --head`, and
 the base check's own refusals, with a compare that fails, say the builder pulls its branch first too.
 
+**Base merge conflicts in list files.**
+Most Go-port PRs add rows to the same few list files, so two of them often conflict there and nowhere else.
+When GitHub answers 422 and the head has not moved (a conflict), `merge` first tries to resolve the conflict itself.
+It fetches the PR's head and the base into the repo's clone, as the dropped-lines check does, and has `git merge-tree` merge them with diff3 conflict markers, which touches no branch, worktree or index.
+It resolves the conflict only when every conflicted file is an append-only list file: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+Each conflicted file must have three plain-file versions (the common ancestor's, the PR's and the base's), none with a line that starts like a conflict marker, and git must report only content conflicts.
+In every conflict hunk the base part must be empty, so both sides only added lines there.
+Each hunk then becomes the PR's lines, then the base's; everything outside the hunks stays as git merged it.
+The merge commit, its parents the PR's head and the base, is signed (`-S`, whatever `sign_commits` says) and ends with the brief's trailers.
+`merge` pushes it to the PR's branch with a plain push, never a forced one, and only while origin's branch is still the head it read.
+It never pushes to a PR whose branch is in a fork (gh's `isCrossRepository`), even when origin has a branch of the same name.
+It logs `merge <slug> base-resolved <new head>`, then `merge <slug> base-merged <new head> from <old head>`.
+It prints `resolved: <PR URL>'s conflict with <base> was only in <files>, where both sides only added lines: merge kept both sides (ours, then theirs) in <new>, a signed commit it pushed to <branch>`, then the `base merged:` line.
+From there `merge` treats the new head as it treats GitHub's merge: it pulls the builder's worktree forward, waits for the head's CI and merges it, with no new review.
+Once its CI is done, `merge` also runs the dropped-lines check on it, as on any head; the check scans this merge, though it skips GitHub's (the `base-resolved` line tells them apart).
+A later `merge --head <the reviewed head>` refuses this head for a review, since it is not git's own clean merge; `merge --head <new head>` merges it.
+Any other conflict stops as before, for the builder: a file off the list, a hunk where a side changed or deleted a line of the base, git older than 2.38 (the first with `merge-tree --write-tree`), a signer that fails, a PR from a fork, a branch that moved, and a fetch or push that fails.
+Then `merge` prints `not resolved: <PR URL>'s conflict with <base>: <why>` before its conflict refusal.
+On 2026-12-05 two reviewed, green PRs went back to their builders this way, and each builder only kept both sides of `docs/port/swarm-names.tsv`: https://github.com/ashourixyz/swarm-dev/pull/1219 and https://github.com/ashourixyz/swarm-dev/pull/1230.
+
 **Pulling the builder's worktree forward.** After each base merge, `merge` brings the story's worktree to the new head before it waits on that head's CI.
 For a head an earlier `merge` run made (its `base-merged` line), it does this before it checks the head's CI, so a run that refuses a red or pending head still moves the worktree.
 A worktree with nothing uncommitted (`git status --porcelain`) at the old head is fetched and fast-forwarded (`git merge --ff-only`), and `merge` prints `pulled: <slug>'s worktree <path> is now at <new>, fast-forwarded from <old> to GitHub's merge of <base>`.
+After `merge`'s own merge of a list-file conflict, that line ends `to merge's own merge of <base>, keeping both sides of a list-file conflict`, and the nudge below says `merge` merged the base in itself.
 Any other worktree is left as it is: one with uncommitted changes, one at another commit, and one whose fetch or fast-forward fails, or whose fetch takes over 120 seconds (`PULL_FORWARD_WAIT`).
 Its builder gets a nudge through `swarm.sh tell <slug> nudge`, queued while the builder is busy, that names the new head and says to run `git pull --ff-only origin <branch>` before its next push.
 `merge` prints `nudged: <slug>'s builder to pull <new> into its worktree (<why>): <tell's line>`, or a warning when the tell fails.
@@ -1045,29 +1068,41 @@ upgrade never touches a worktree, so uncommitted and unpushed work stays as it i
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
 `<name>: already on <new>` (with a reason, when a conductor already on it wrote no handover: it is
 never left, and fails nothing), the `skipped (closed):` line when it skipped any, then `upgrade
-done: <n> moved, <m> left (exit <code>)`, so a log
-that ends without that line was cut off. Only an agent whose version changed counts as moved. The
+done: <n> moved, <m> left (exit <code>)`.
+A run that stopped ends instead on `upgrade stopped: <n> moved, <m> left (exit <code>); not moved: <names>`, with `(time limit)` after `stopped` when its time limit stopped it.
+`not moved:` names the agents it left on their old version, or says `none`.
+A log that ends on none of these lines was cut off. Only an agent whose version changed counts as moved. The
 run is logged as one event, the detached worker's, with its epic as the target. `swarm.sh version` in a pane confirms the version. If a restart
 fails from the first ctrl+c on, upgrade leaves the pane open, and the agent's line names the
 `claude --resume <session>` that brings it back and the folder to run it in. A conductor that
-could not be told to carry on gets a line saying to tell it by hand. A TERM to the run (a HUP does
+could not be told to carry on gets a line saying to tell it by hand. A TERM or an INT to the run's pid (a HUP does
 not reach it: the worker runs under `nohup`) names
 each agent it had not moved as left (one cut off mid-restart with its `claude --resume` line), tells
 each conductor it paused which of its builders were restarted and to carry on as before (one skipped
 as closed is told nothing, and stays skipped), and ends
-the log on `upgrade stopped: <n> moved, <m> left (exit 143)`. A KILL or a reboot
+the log on `upgrade stopped: <n> moved, <m> left (exit 143); not moved: <names>`.
+upgrade runs its rounds in a process group of their own, so a stop ends every process of them at once, a herdr call that hangs included.
+A process still there a second after the TERM gets a KILL.
+Each of those groups has a guard that KILLs the group once the run's shell is gone, so a KILL to the worker, or to its process group, leaves none of them running.
+The stop then has 10 seconds for its own reads and prompts, and another TERM or INT ends them at once; a conductor it has not told by then loses its pause marker and is named, to tell by hand.
+Last it removes `.swarm/upgrade.pid`, so the next `swarm.sh upgrade` starts at once.
+A KILL or a reboot
 cannot, and leaves that conductor waiting for a prompt. An agent that leaves herdr's agent list
 before it is moved is named as left, never forgotten; when it is a paused conductor, its builders no
 longer wait on it. A session Claude Code reports as unknown (a bad read of its list) waits for the
 next round, as a busy one does; a gone one is skipped as closed. A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
-or after `SWARM_UPGRADE_WAIT_MS` (2 hours, for the whole run). An agent still busy then is left on
+or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
 its old version. A conductor whose session is gone by then is told nothing: it is skipped as
 closed when its handover is in, and left without one. Any other conductor with no handover by then,
-or still busy after writing one, is told to carry on as before: by prompt once it is idle (upgrade waits up to `SWARM_UPGRADE_GRACE_MS`, 5
-minutes, more for that), else in its inbox. Its builders are left with it, named for the reason:
+or still busy after writing one, is told to carry on as before: by prompt once it is idle (upgrade waits up to `SWARM_UPGRADE_GRACE_MS`, 1
+minute, more for that), else in its inbox. Its builders are left with it, named for the reason:
 their conductor wrote no handover, or wrote one but stayed busy. upgrade exits 1 when any
 agent is left; a later run skips the agents already on the new version.
+The whole run ends `SWARM_UPGRADE_STOP_MS` (2 minutes) after its time limit, however long a herdr call or a round takes: time for a restart begun before the limit to finish, and for the end above.
+Whatever still runs then is stopped as a TERM stops it, with `(time limit)` in the log's last line.
+A restart is not begun with less than a round (60 seconds) left before that end, since its ctrl+c cannot be taken back; the agent is left, named `too near the end of the run to restart it`.
+The `--timeout` of a restart's `herdr agent start` never runs past that end either.
 
 **Merge one at a time, unless the base has a merge queue.** After each merge, merge the base branch into every other open wave branch before
 trusting its CI; a branch that conflicts gets no CI at all, which looks like a hang. A merge queue
@@ -1278,6 +1313,10 @@ In swarm-dev's own repo it may also come from a `port: true` story whose changed
 merge reads the merged PRs from gh each time, skipping the cache `next` uses.
 A change that is no fix refuses with `--release: v<new> is a patch, but <change>: cut a minor after its retro`.
 Once a feature lands, no patch can go out until the next minor, which needs its retro.
+In swarm-dev's own repo, `swarm.sh merge` warns when it merges a story PR that will force this.
+Before the merge it prints `note: <slug> has no fix: true or port: true, so the next release after it is a minor`, and then merges as before.
+It reads the two keys from the story's front matter as the gate does.
+It prints no note for a story with either key set to `true`, or for a PR that changes only files under `tests/` and the board.
 A read that fails refuses too, naming it.
 On a pass, merge prints `retro gate: v<new> is a minor; <board>/retros/v<new>.md covers v<a.b.c>..v<new>, done <date>`, or `retro gate: v<new> is a patch; every change since v<old> is from a fix: true story or a fix-main build`.
 In swarm-dev's own repo the patch's line is `retro gate: v<new> is a patch; every change since v<old> is from a fix: true or port: true story, a fix-main build or a change only under tests/`.
@@ -1342,6 +1381,7 @@ A line counts only while the base still has it, both at the fetched `<base>` and
 It also counts only while `<head>` has not put it back: `<head>`'s file must hold at least the copies the merge kept plus the ones it dropped, and at least as many as the base's file has at the PR's merge base with it, less any the PR's own commits had removed before the merge. The line prints once for each copy `<head>` is short.
 A line the head extends does not count either: a line that `<head>` added, beyond the base's own copies, holds all of its words in the same order, and they are more than half of that line's words, so a line only re-indented counts as extended too. Each such line stands in for one dropped line, and a dropped line of fewer than three words always counts.
 It skips only the merges that `swarm.sh merge` recorded as `base-merged` in events.tsv: GitHub's own merges of the base, which it checked bring nothing else.
+A merge `swarm.sh merge` made itself, keeping both sides of a list-file conflict, has a `base-resolved` line too, and is scanned.
 Any other merge is scanned, a GitHub web-editor merge included.
 For a merge with neither parent on the fetched `<base>`, it asks gh which PRs hold the merge's second parent (`repos/<owner/repo>/commits/<sha>/pulls`).
 When one of them has merged and its merge commit is on the fetched `<base>`, the merge is a stacked build's merge of its parent's branch: it is scanned with that branch in the base's place, and a line it dropped counts only while the base still has it.
