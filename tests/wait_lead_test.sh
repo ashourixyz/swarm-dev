@@ -1616,6 +1616,34 @@ check "usage: a line printed in an earlier week does not hold this week's" test 
 check "usage: and the week's print is recorded as now" test "$(python3 -c 'import sys, time; print(int(0 <= time.time() - float(sys.argv[1]) < 120))' "$(cat "${P}/.swarm/lead/usage-warned")")" == 1
 rm -rf "${UC}" "${P}/.swarm/usage-reading"
 
+# --- plan-stalled: a plan agent herdr shows working whose start mark, output and .partial have not changed for
+# PLAN_STALL_MINUTES (60) gets one line, naming its epic, its name and its pane. Epic pl's plan has one agent,
+# survey-pl in pane w:p1, working; its epic file is 3 hours old and its start mark 2 hours old.
+# ago <minutes> <file>... — set each file's mtime <minutes> back.
+ago() { perl -e 'my $t = time - 60 * shift; utime $t, $t, @ARGV' "$@"; }
+# stall [partial age in minutes] — that plan, with survey's .partial that old, or no .partial at all.
+stall() {
+  fresh; rm -rf "${P}/.swarm/pl" "${P}/docs/epics"; mkdir -p "${P}/docs/epics" "${P}/.swarm/pl/started" "${P}/.swarm/lead"
+  printf -- '---\nstatus: active\n---\n\n# pl\n' > "${P}/docs/epics/pl.md"; ago 180 "${P}/docs/epics/pl.md"
+  echo 'w:p1 survey-pl' > "${P}/.swarm/state/scope-pl"
+  touch "${P}/.swarm/pl/started/survey-pl"; ago 120 "${P}/.swarm/pl/started/survey-pl"
+  if [[ -n "${1:-}" ]]; then echo '{"summary":"s"}' > "${P}/.swarm/pl/survey.json.partial"; ago "$1" "${P}/.swarm/pl/survey.json.partial"; fi
+  echo '{"result":{"agents":[{"name":"survey-pl","agent_status":"working","pane_id":"w:p1"}]}}' > "${FX}/agents"
+  echo "held: h (paused)" > "${P}/.swarm/lead/seen"
+}
+STALLED='plan-stalled: pl survey (output unchanged 60 min, working), exit: herdr pane close w:p1, then /swarm-dev:plan-epic pl (it starts that agent again from its .partial)'
+stall 61; lead 0
+check "plan-stalled: a working plan agent whose .partial is 61 minutes old gets one plan-stalled: line" test "$(out)|$(rc)" == "${STALLED}|0"
+# Time passes with nothing written: every file a few minutes older. The line reads the same, so it is not new.
+ago 125 "${P}/.swarm/pl/started/survey-pl"; ago 66 "${P}/.swarm/pl/survey.json.partial"
+again; lead 0
+check "plan-stalled: the next poll, with nothing written since, prints no second line" test "$(out)|$(rc)" == "|1"
+stall 30; lead 0
+check "plan-stalled: a working plan agent whose .partial is 30 minutes old gets no line" test "$(out)|$(rc)" == "|1"
+stall; lead 0
+check "plan-stalled: a working plan agent with no output and no .partial, marked 2 hours ago, gets the line" test "$(out)|$(rc)" == "${STALLED}|0"
+rm -rf "${P}/.swarm/pl" "${P}/docs/epics" "${P}/.swarm/state/scope-pl" "${FX}/agents"
+
 # --- /swarm's wait arm starts wait --lead and handles a held: or escalated: line at once.
 arm="$(awk '/^   - `wait <agent>`/ { s = 1; print; next } s && /^   - `/ { exit } s' "$(dirname "${SWARM}")/../commands/swarm.md")"
 check "the wait arm names wait --lead" grep -q 'swarm.sh wait --lead' <<< "${arm}"
