@@ -4369,7 +4369,10 @@ sign_seen() {
 # resend_pass failed to read is not read again. LEAD_STUCK keeps each agent's key (herdr's status and
 # the time of the newest own-work entry in its Claude session log, found by report.py's session_log and
 # read by session_mtime.py's last_work, - with no log or no such entry; a write to the log that is no
-# work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed and when it was last read.
+# work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
+# and, for a prompt, when this stop was first found on it (a sixth field no other kind has). A prompt stop found
+# question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
+# whole periods of question_minutes it has waited, so its line changes and wakes the lead once a period.
 # A pane last found clear is read again only when its key changed or STUCK_RECHECK seconds have passed;
 # one last found stuck is read every poll, as a user can clear it with no turn. Agents are read in the
 # order of their last read, oldest first, so slow reads that use up the budget leave the rest first in
@@ -4450,6 +4453,51 @@ manual_marked() {
   s="$(cat "${LEAD_MANUAL}/$1" 2>/dev/null)" || return 1
   [[ -n "${s}" && "${s}" == "$2" ]]
 }
+# question_waits <herdr agent list> — `  question: <agent> waiting <N> min, exit: <exit>` for each agent
+# whose LEAD_STUCK record, as wait --lead last wrote it, has it on a prompt first found question_minutes
+# or more ago, while <herdr agent list> still shows it blocked, idle or done in that pane and its newest
+# own work (prompt_lines' key, past the status) is still the record's: an agent that did work since was
+# answered. N is the whole minutes since. <exit> is the one its prompt: line in LEAD_SEEN names (a prompt
+# over the manual-mode footer adds turning manual mode off), else the user answers it in its pane.
+# status lists these under Waiting on you. Nothing when there is no record, or a read does not parse.
+question_waits() {
+  [[ -s "${LEAD_STUCK}" && -n "$1" ]] || return 0
+  # shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
+  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
+import json, os, sys
+sys.path.insert(0, os.environ["SWARM_LIB"]); from report import session_log; from session_mtime import last_work
+stuck, agents_log, projects, seen = sys.argv[1:5]
+now, limit = int(sys.argv[5]), int(sys.argv[6]) * 60
+live = {(a.get("name"), a.get("pane_id")) for a in json.loads(sys.stdin.read())["result"]["agents"]
+        if a.get("agent_status") in ("blocked", "idle", "done")}
+sessions, exits = {}, {}
+try:
+    for l in open(agents_log, encoding="utf-8", errors="replace"):
+        f = l.rstrip("\n").split("\t")
+        if len(f) == 7:
+            sessions[f[2]] = f[6]
+except OSError:
+    pass
+try:
+    for l in open(seen, encoding="utf-8", errors="replace"):
+        l = l.rstrip("\n")
+        if l.startswith("prompt: ") and ", exit: " in l:
+            exits[l[8:].split(" ", 1)[0]] = l.split(", exit: ", 1)[1]
+except OSError:
+    pass
+for l in open(stuck, encoding="utf-8", errors="replace"):
+    f = l.rstrip("\n").split("\t")
+    if len(f) != 6 or f[3] != "prompt" or not f[5].isdigit() or now - int(f[5]) < limit or (f[0], f[1]) not in live:
+        continue
+    work, path = "-", session_log(projects, sessions.get(f[0], ""))
+    if path:
+        work = str(last_work(path) or "-")
+    if work != f[2].split(":", 1)[-1]:
+        continue
+    print("  question: %s waiting %d min, exit: %s" % (f[0], (now - int(f[5])) // 60,
+          exits.get(f[0], "the user answers it in pane " + f[1])))
+' "${LEAD_STUCK}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_SEEN}" "$(date +%s)" "${CFG_question_minutes}" <<< "$1" 2>/dev/null || true
+}
 # prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
 # stop already seen stays seen.
 prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || true; }
@@ -4457,7 +4505,7 @@ prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || t
 # the same rule agent_env_names passes Bedrock's token on by.
 bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
-  local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
+  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
@@ -4478,7 +4526,7 @@ read = {}
 try:
     for l in open(sys.argv[3], encoding="utf-8", errors="replace"):
         f = l.rstrip("\n").split("\t")
-        if len(f) == 5 and f[4].isdigit():
+        if len(f) in (5, 6) and f[4].isdigit():
             read[(f[0], f[1])] = (int(f[4]), f[3])
 except OSError:
     pass
@@ -4518,8 +4566,8 @@ for _, n, p, k in sorted(rows, key=lambda r: r[0]):
   backlog="$(conductor_name backlog)"; now="$(date +%s)"
   # Each agent's kind: - for a clear pane taken as it was, @<n> for a read to classify below, unread to keep.
   while IFS=$'\t' read -r name pane key; do
-    last="$(awk -F'\t' -v n="${name}" -v p="${pane}" '$1 == n && $2 == p { print $3 "\t" $4 "\t" $5; exit }' "${LEAD_STUCK}" 2>/dev/null)" || last=""
-    lkey="" lkind="" lat=""; [[ -z "${last}" ]] || IFS=$'\t' read -r lkey lkind lat <<< "${last}"
+    last="$(awk -F'\t' -v n="${name}" -v p="${pane}" '$1 == n && $2 == p { print $3 "\t" $4 "\t" $5 "\t" $6; exit }' "${LEAD_STUCK}" 2>/dev/null)" || last=""
+    lkey="" lkind="" lat="" lsince=""; [[ -z "${last}" ]] || IFS=$'\t' read -r lkey lkind lat lsince <<< "${last}"
     kind=unread; text=""; at="${lat:-0}"
     if [[ "${key}" == carry ]] || resend_busy "${name}" "$([[ "${name}" != "${backlog}" ]] || echo 1)"; then :
     # resend_pass submitted the brief in this pane this poll: what it read is gone; the next poll reads.
@@ -4533,7 +4581,7 @@ for _, n, p, k in sorted(rows, key=lambda r: r[0]):
       tried=1; at="${now}"; text="$(within "${RESEND_HERDR_WAIT}" herdr agent read "${pane}" --source recent-unwrapped </dev/null 2>/dev/null)" || text=""
     fi
     if [[ -n "${text}" ]]; then n=$((n + 1)); printf '%s' "${text}" > "${dir}/@${n}"; files+=("${dir}/@${n}"); kind="@${n}"; fi
-    state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\n'
+    state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\t'"${lsince:--}"$'\n'
   done <<< "${rows}"
   # One python classifies every pane read: its stuck_kind, manual for a prompt over the manual-mode
   # footer (a builder in manual mode is nearly always on a permission prompt), - for none; with :m
@@ -4561,7 +4609,7 @@ for f in sys.argv[1:]:
   # The new record: what each read found and when; an agent left unread keeps its last kind and key, so
   # its next poll reads it again, with its read time moved on only when a read was tried.
   : > "${LEAD_STUCK}.tmp" 2>/dev/null || true
-  while IFS=$'\t' read -r name pane key kind at lkey lkind; do
+  while IFS=$'\t' read -r name pane key kind at lkey lkind lsince; do
     [[ -n "${name}" ]] || continue
     mfoot=""; readk=""; readf=""
     if [[ "${kind}" == @* ]]; then readf="${dir}/${kind}"; kind="${kinds[$((${kind#@} - 1))]:-unread}"; readk=1; fi
@@ -4581,18 +4629,26 @@ for f in sys.argv[1:]:
     # reads a sleep stop as an API error). Its record keeps the old key, so the stop it hides is judged
     # against the one before the wait once the wait ends.
     hid=""; if [[ "${kind}" == api-error || "${kind}" == sleep ]] && resend_busy "${name}" "" wait; then hid=1; fi
-    if [[ "${kind}" == unread ]]; then
-      [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
-    else
-      [[ -z "${hid}" || "${lkey}" == - ]] || key="${lkey}"
-      printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
-    fi
-    [[ -z "${hid}" ]] || kind=unread
     # A new stop: no record for this pane, or a stuck pane read again after a turn. A status change alone
     # (done, then idle) is the same stop, and manual mode is no stop.
     new=""
     if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
          || [[ "${lkind}" =~ ^(prompt|login|api-error|sleep|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then new=1; fi
+    # When a prompt stop was first found (its record's sixth field): kept while the same stop stays a
+    # prompt, so its line can say how long it has waited. A record of any other kind has no sixth field.
+    since=-
+    if [[ "${kind}" == prompt ]]; then
+      since="${now}"; [[ -n "${new}" || "${lkind}" != prompt || ! "${lsince}" =~ ^[0-9]+$ ]] || since="${lsince}"
+    fi
+    if [[ "${kind}" == unread ]]; then
+      sixth=""; [[ "${lsince}" == - ]] || sixth=$'\t'"${lsince}"
+      [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
+    else
+      [[ -z "${hid}" || "${lkey}" == - ]] || key="${lkey}"
+      sixth=""; [[ "${since}" == - ]] || sixth=$'\t'"${since}"
+      printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
+    fi
+    [[ -z "${hid}" ]] || kind=unread
     case "${kind}" in
       prompt) out="the user answers it in pane ${pane}${footer:+, and turns manual mode off there}" ;;
       login)
@@ -4631,7 +4687,14 @@ for f in sys.argv[1:]:
       fi
       rm -f "${LEAD_SEEN}.drop"
     fi
-    echo "prompt: ${name} (${kind}), exit: ${out}"
+    # A prompt stop waiting question_minutes or more names its wait, in whole periods of it, so the line
+    # changes, and wakes the lead again, once each period.
+    waited=""
+    if [[ "${since}" =~ ^[0-9]+$ ]] && (( now - since >= CFG_question_minutes * 60 )); then
+      # shellcheck disable=SC2017 # the division rounds down to whole periods on purpose
+      waited=" waiting $(( (now - since) / (CFG_question_minutes * 60) * CFG_question_minutes )) min"
+    fi
+    echo "prompt: ${name} (${kind})${waited}, exit: ${out}"
   done <<< "${state}"
   mv -f "${LEAD_STUCK}.tmp" "${LEAD_STUCK}" 2>/dev/null || true
 }
