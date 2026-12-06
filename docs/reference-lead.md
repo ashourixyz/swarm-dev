@@ -1023,6 +1023,23 @@ It logs `restart <slug> ok (...)`.
 The story's `attempts:`, its review round and the build the step-up triggers count from stay as they were.
 In `outcomes`, a resumed session is the same build row, and a fresh builder is a new row with the next attempt number, as for any new builder.
 
+**`swarm.sh stalls`**
+List the work that waits on nobody, one line per stall, with how long it has waited and its exit.
+`next` cuts its reads at 30 seconds, so its `idle:` lines can go missing on a large board; `stalls` has no such limit.
+Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` line, with the age before the exit:
+
+- `idle: <slug> is ready with no build, for <age>, exit: <exit>`: a ready story an agent builds, with no build started and no `story/<slug>` branch, ready past `queue_minutes`, and clashing with no running build. The exit is a note to its running conductor, else `swarm.sh story --strict <slug>`.
+- `idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock`: no entry of its `depends_on` is still on the board unfinished. The age runs from the newest `merge` line of those stories in `events.tsv`.
+- `unmerged: <slug> <PR URL>, for <age>, exit: <exit>`: a ready story whose open PR's head passed review `queue_minutes` or more ago, which nobody merged or handed over with `swarm.sh review`. The exit is `swarm.sh review <slug> --head <sha> <PR URL>`, then with `merge = agent` `swarm.sh merge --head <sha> <PR URL>`, since merge takes only a story in review. It starts with a triage of the findings file when that lists findings.
+- `idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>`: a running conductor that herdr shows idle, in place of the ready lines of its stories. herdr cuts names at 32 characters, so the name is matched to its epic by that cut.
+
+It prints nothing when nothing stalls, and exits 0.
+It writes nothing and takes no lock.
+It reads gh only for a ready story with a findings file, one `gh pr list` per repo (1000 open PRs at most).
+It reads no more once `.swarm/gh-rate` says the GraphQL or the REST budget is under 2% before its reset, which it checks before each repo.
+It reads herdr's agent list only when a ready line names a running conductor.
+A read that fails prints a `warning: stalls:` line on stderr and leaves out the stalls it would have shown.
+
 **`swarm.sh tidy [--yes]`**
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.
 With `--yes`, close those panes and remove those worktrees.

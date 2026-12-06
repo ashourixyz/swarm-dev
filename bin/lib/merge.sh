@@ -2027,14 +2027,18 @@ report_collected() {
 # Code's settings have no allow rule for swarm.sh merge (merge_allowed): Claude Code would refuse the
 # conductor every merge. The line names the files read (claude_settings) and the rule to add, so a rule
 # merge_allowed misreads still says why rather than stopping conductors silently. Returns 1 with
-# merge = human or with the rule there.
+# merge = human or with the rule there. The binary's _merge-rule stop (cmd/swarm/merge_rule.go,
+# internal/allowrule) decides and prints the line. Only its exit MERGE_RULE_MAY_START lets a conductor
+# start: a binary that cannot run (binary_run's die ends the subshell) or fails stops it, with a line
+# that says so.
 merge_rule_stop() {
-  local f files=""
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ "${CFG_merge}" == agent ]] && ! merge_allowed || return 1
-  while IFS= read -r f; do files+="${files:+, }${f#"${PROJECT_DIR}/"}"; done < <(claude_settings)
-  echo "no conductor started: merge = agent and no allow rule for swarm.sh merge in ${files}; add \"${MERGE_RULE}\" to permissions.allow in one of them (swarm.sh init checks it)"
+  local rc=0
+  ( binary_run _merge-rule stop "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}" ) || rc=$?
+  [[ ${rc} != "${MERGE_RULE_MAY_START}" ]] || return 1
+  [[ ${rc} == 0 ]] || echo "no conductor started: the binary's _merge-rule stop failed (exit ${rc}), so swarm.sh cannot tell whether Claude Code's settings allow swarm.sh merge"
 }
+# MERGE_RULE_MAY_START: _merge-rule stop's exit when a conductor may start (mergeRuleMayStart).
+MERGE_RULE_MAY_START=3
 
 # conduct_stop <epic> <slug>... — prints why no conductor may start for these ready stories of <epic>
 # (board_ready's column: - for the backlog) and returns 0: under merge = agent, no allow rule for

@@ -70,6 +70,11 @@ hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_
 # nopy_test.sh runs the fx_trusted_* fixtures with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The merge-rule check and its entry (merge_allowed's and merge_rule_stop's Go): nopy_test.sh runs
+# fx_merge_rule_body with python3, awk, sed, perl and curl stubbed. conduct_preflight_test.sh and
+# init_test.sh drive it through bash, and CI's full run covers them. The Go row's tests are its floor,
+# since a path takes this row and not that one.
+internal/allowrule/** cmd/swarm/merge_rule*.go	tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # ci_gate's Go and its entry: ci_gate_cases_test.sh runs each mode's case file on the Python and, for a
 # file marked go, on the binary, so a change to the Go, the entry or a case file runs it. The Go row's
 # tests are its floor, since a path takes this row and not that one.
@@ -81,6 +86,7 @@ internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cas
 # next_release_test.sh run the gate through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/doctor/** cmd/swarm/doctor*.go	tests/doctor_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/stalls/** cmd/swarm/stalls*.go	tests/stalls_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/next_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The clash check's rows and their entry (touches_rows' Go): story --strict reads them, which
 # concurrency_check_test.sh, epic_overlap_test.sh, stacked_test.sh and board_state_test.sh drive, and

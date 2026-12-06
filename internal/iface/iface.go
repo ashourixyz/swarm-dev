@@ -18,6 +18,10 @@ type AgentRunner interface {
 	// Version runs herdr --version from PATH and gives what it printed, killing herdr once bound
 	// passes. The error is for a herdr that could not start, that failed, or that bound cut short.
 	Version(bound time.Duration) (string, error)
+	// Agents runs herdr agent list from PATH and gives its stdout, the JSON list of every agent herdr
+	// holds, killing herdr once bound passes. The error is for a herdr that could not start, that
+	// failed, or that bound cut short.
+	Agents(bound time.Duration) ([]byte, error)
 }
 
 // CodeHost reads and changes pull requests, checks and merges. gh is its one implementation
