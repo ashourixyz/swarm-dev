@@ -239,6 +239,8 @@ checked, it names the commits that shipped unchecked and updates nothing. In tha
 you release some other way, run `swarm.sh update`.
 
 `swarm.sh update` updates the plugin ID this copy is installed as.
+From a copy outside the plugin cache, such as a git checkout, it updates the one swarm-dev install with a user entry in Claude Code's `installed_plugins.json`.
+With none there, or more than one, it runs no update, and prints a `warning:` naming the installs it found and the `claude plugin update` to run.
 For a stable install it runs:
 
 ```bash

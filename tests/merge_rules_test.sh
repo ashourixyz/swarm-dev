@@ -470,6 +470,29 @@ is "--release from the swarm-dev-pre copy: exits 0" 0 "${rc}"
 is "--release from the swarm-dev-pre copy: updates marketplace swarm-dev-pre, then swarm-dev@swarm-dev-pre" "plugin marketplace update swarm-dev-pre|plugin update swarm-dev@swarm-dev-pre" "$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null)"
 is "--release from the swarm-dev-pre copy: the swarm-dev-pre 1.3.0 upgrade, once in each project with agents" "pre ${P} upgrade|pre ${ROOT}/proj2 upgrade|pre ${ROOT}/proj3 upgrade" "$(upgraded)"
 check "--release from the swarm-dev-pre copy: asks for the lead's restart in each project" said "Restart the lead session in ${P}, ${ROOT}/proj2, ${ROOT}/proj3 (/exit, then claude --continue)"
+# The release run from this checkout, which names no install in its path: it takes the one install
+# Claude Code records (plugin_installed). Only swarm-dev@swarm-dev-pre recorded: that marketplace and ID,
+# and the swarm-dev-pre 1.3.0 upgrade. Two recorded, or none: a warning naming them and what to run, no
+# claude call and no upgrade. Then the fixture's one swarm-dev@swarm-dev install again.
+INSTALLED="${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"; cp "${INSTALLED}" "${ROOT}/installed.keep"
+# installs <plugin ID>... — installed_plugins.json with one user entry for each <plugin ID>.
+installs() {
+  python3 -I -c 'import json, sys
+json.dump({"version": 2, "plugins": {i: [{"scope": "user", "installPath": "x", "version": "1.2.0"}] for i in sys.argv[2:]}}, open(sys.argv[1], "w"))' "${INSTALLED}" "$@"
+}
+installs swarm-dev@swarm-dev-pre; own_release; merge --release --upgrade "${OWN}"
+is "--release from the checkout, swarm-dev-pre recorded: exits 0" 0 "${rc}"
+is "--release from the checkout, swarm-dev-pre recorded: updates marketplace swarm-dev-pre, then swarm-dev@swarm-dev-pre" "plugin marketplace update swarm-dev-pre|plugin update swarm-dev@swarm-dev-pre" "$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null)"
+is "--release from the checkout, swarm-dev-pre recorded: the swarm-dev-pre 1.3.0 upgrade" "pre ${P} upgrade|pre ${ROOT}/proj2 upgrade|pre ${ROOT}/proj3 upgrade" "$(upgraded)"
+installs swarm-dev@swarm-dev swarm-dev@swarm-dev-pre; own_release; merge --release --upgrade "${OWN}"
+is "--release from the checkout, two installs recorded: exits 0" 0 "${rc}"
+check "--release from the checkout, two installs recorded: no claude call, no upgrade" bash -c "[ ! -e '${ROOT}/claude.log' ] && [ ! -e '${ROOT}/upgrade.log' ]"
+check "--release from the checkout, two installs recorded: warns, naming both and the update for each" said "warning: the plugin was not updated and no agent was moved: ${INSTALLED} records 2 user installs of swarm-dev (swarm-dev@swarm-dev, swarm-dev@swarm-dev-pre): run claude plugin update swarm-dev@swarm-dev or claude plugin update swarm-dev@swarm-dev-pre, then ${CLAUDE_CONFIG_DIR}/plugins/cache/<marketplace>/swarm-dev/1.3.0/bin/swarm.sh upgrade in each project with agents"
+rm "${INSTALLED}"; own_release; merge --release --upgrade "${OWN}"
+is "--release from the checkout, no install recorded: exits 0" 0 "${rc}"
+check "--release from the checkout, no install recorded: no claude call, no upgrade" bash -c "[ ! -e '${ROOT}/claude.log' ] && [ ! -e '${ROOT}/upgrade.log' ]"
+check "--release from the checkout, no install recorded: warns, naming the update to run" said "warning: the plugin was not updated and no agent was moved: ${INSTALLED} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean, then "
+cp "${ROOT}/installed.keep" "${INSTALLED}"
 # on_tty <answer> <merge args>... — merge with stdin a terminal (a pty), typing <answer> once its question shows.
 cat > "${ROOT}/on_tty.py" <<'TTY_PY'
 import os, pty, select, sys, time

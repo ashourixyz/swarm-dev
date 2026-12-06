@@ -1283,7 +1283,8 @@ Then it runs `claude plugin marketplace
 update <marketplace>` and `claude plugin update <plugin>@<marketplace>`, 5 minutes at most each.
 They name the marketplace and plugin ID of the swarm-dev copy that runs the merge, which it reads from where Claude Code installed that copy, `plugins/cache/<marketplace>/<plugin>/<version>`.
 So a stable install runs them with `swarm-dev` and `swarm-dev@swarm-dev`, and a prerelease install with `swarm-dev-pre` and `swarm-dev@swarm-dev-pre`.
-A copy anywhere else, such as a git checkout, uses `swarm-dev` and `swarm-dev@swarm-dev`.
+A copy anywhere else, such as a git checkout, takes the one swarm-dev install with a user entry in Claude Code's `installed_plugins.json`, under `CLAUDE_CONFIG_DIR` or `~/.claude`.
+With none there, or more than one, it updates nothing and moves no agent, and prints a `warning:` naming the installs it found and the `claude plugin update <plugin>@<marketplace>` to run.
 Once the new version's `swarm.sh` is in the plugin cache, it moves the agents only with `--upgrade`. Without
 it, on a terminal it asks `Move the running agents onto v<new> now? [y/N]` and moves them only on
 `y`. With no terminal (the lead runs merge in the background), or any other answer, it moves none
