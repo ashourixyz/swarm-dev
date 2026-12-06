@@ -258,6 +258,7 @@ setting() { sed -n "s/^$2: \{0,1\}//p" "$1" | tail -1; }
 p="${ROOT}/keys"; project "${p}"
 want_config="project = ${p}" want_table=$'| Key | Default | What it does |\n|---|---|---|' file_keys="" code_keys="" bad_default=""
 for f in "${SETTINGS}"/[0-9][0-9][0-9]-*; do
+  [[ -f "${f}" ]] || continue   # no files: the glob is left as it is, and the read check below fails
   k="${f##*/}"; k="${k#*-}"; d="$(setting "${f}" default)"; row="$(setting "${f}" row)"
   file_keys+="${k}"$'\n'
   [[ "$(setting "${f}" check)" != code ]] || code_keys+="${k}"$'\n'
