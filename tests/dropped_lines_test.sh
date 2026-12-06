@@ -392,7 +392,8 @@ check "a merge of a merged parent's branch that deletes f, the squash older than
   "${M:0:7} f: ten-pr"$'\n'"${M:0:7} f: main-added"$'\n'"exit 1" "$(scan "${R}" main child --merged "$(pair "${R}" "${SQ}")")"
 # In child's part of a conflict, a copy of } that child's own commit added, which the resolution drops. The
 # base has its own }, and a count cannot tell child's copy from a base copy child merged, so the merge is
-# unchecked rather than clean or a drop.
+# unchecked rather than clean or a drop. child's last commit keeps its f from being main's, which would
+# leave nothing to drop.
 R="$(new_repo aheadmine)"
 on "${R}" pr; lines three-pr | put "${R}" f
 git -C "${R}" checkout -q -b child pr; echo c1 | put "${R}" c
@@ -403,6 +404,7 @@ on "${R}" pr; lines three-pr | sed 's/^ten$/ten-pr/' | put "${R}" f
 on "${R}" child; M="$(printf '%s\n' one two three-pr "${BASE0[@]:3:6}" ten-pr "${BASE0[@]:10}" main-added | merge "${R}" pr -)"
 on "${R}" main; git -C "${R}" merge -q --squash pr >/dev/null; git -C "${R}" commit -qm 'the parent (#1)'
 on "${R}" child; merge "${R}" main >/dev/null
+{ git -C "${R}" show HEAD:f; echo child-added; } | put "${R}" f
 check "a merge of a merged parent's branch dropping, from child's part of a conflict, a } child added: unchecked, exit 2" \
   "merge ${M:0:7} is unchecked: f: }, dropped from its first parent's part of a conflict, has copies the build's own commits added, so a count cannot tell whose copy it dropped"$'\n'"exit 2" \
   "$(scan "${R}" main child --merged "$(pair "${R}")")"

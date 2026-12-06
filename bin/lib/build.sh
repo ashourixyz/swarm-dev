@@ -171,8 +171,8 @@ codex_review_cmd() {
 }
 # codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
 # commits, converge on one clean pass and record the loop in the PR body. Then how to run codex-review, and what a
-# usage or rate limit, an unreachable codex or a timeout means: a skip goes in the PR body, which its review agent
-# passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
+# usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
+# which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
 # With codex = off, none of that: the builder runs no codex, and its PR body says `codex: off (review bot)` where
 # the loop's record would go, since its review agent triages the repo's review bot in codex's place (review_brief).
@@ -186,6 +186,7 @@ codex_rule() {
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
   printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
+  printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>".'
   printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped.'
 }
 # finding_rule — every fixed finding feeds the outer loop (outcomes' recurring block); declined ones

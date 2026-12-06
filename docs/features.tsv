@@ -16,11 +16,11 @@ flow features	leaner-faster-swarm	flow cost: total est. $	1211.60 (infrafactory,
 board_dir	2026-09-30	flow: builds (all)	151 (infrafactory, flow --until 2026-10-16)	unlogged: a config key, read on every run
 repos_dir	2026-09-30	flow: builds (all)	151 (infrafactory, flow --until 2026-10-16)	unlogged: a config key, read on every run
 merge = agent	2026-09-30	flow: proxy_review_wait_min (all)	13 (swarm-dev, flow --until 2026-10-16)	unlogged: a config key; its merges log as merge
-stall_minutes	2026-10-12	outcomes: close_cause stalled	0 of 146 builds (infrafactory, outcomes to 2026-10-16)	event:close:stalled
+stall_minutes	2026-10-12	flow features: stalls caught and nudges sent per 100 builds, and nudged builds that moved within stall_minutes	unavailable: the measure is new; its first flow run gives the baseline	effect:stall
 sonnet_share	2026-10-13	outcomes: cost_usd of code-sonnet against code	unavailable: no code-sonnet build in infrafactory to 2026-10-16; code is 4.77 per build	role:code-sonnet
 escalate_after	2026-10-15	outcomes: story_merged of escalate builds	unavailable: no escalate build in infrafactory to 2026-10-16	role:escalate
 builder_subagent_model	2026-10-13	flow cost: code and code-risky est. $	823.52 (infrafactory, flow cost to 2026-10-16)	unlogged: a config key, read on every run
-goal	2026-10-15	outcomes: close_cause met	0 of 146 builds (infrafactory, outcomes to 2026-10-16)	event:close:met
+goal	2026-10-15	flow features: builds closed under a goal that met it within their extra turns	unavailable: the measure is new; its first flow run with goal on gives the baseline	effect:goal
 codex_minutes	2026-10-15	flow reviewers: raised by codex	1 (infrafactory, flow reviewers to 2026-10-16)	event:codex-review
 lead = session	2026-10-15	flow: proxy_review_wait_min (all)	14 (infrafactory, flow --until 2026-10-16)	unlogged: a config key, read on every run
 role epic	safer-faster-swarm	flow cost: epic est. $	0.96 (as hld, infrafactory, flow cost to 2026-10-16)	role:epic

@@ -57,6 +57,8 @@ for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md 
   hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
 cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
 for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/binary_dispatch_test.sh tests/nopy_test.sh tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The review carry's row (internal/merge/carry*.go cmd/swarm/carry*.go) names these.
+for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
 echo 'echo floor' > "${G}/tests/diff_allow_test.sh"
@@ -380,7 +382,16 @@ check "--run runs make test on the whole selection, JOBS=4, with no SHARD" "${ou
 rm -f "${tmp}/make.args"
 out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --functions 2>&1)" && rc=0 || rc=$?
 check "--run with --functions is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
-  "select-tests: --run takes no other option, so it cannot run --functions' or --check-map's output|2|"
+  "select-tests: --run takes no other option but --docker, so it cannot run --functions' or --check-map's output|2|"
+rm -f "${tmp}/make.args"
+out="$(PATH="${tmp}/bin:${PATH}" SHARD=1/8 sel 'echo 1 >> commands/swarm.md' --run --docker)"
+want="$(lines "${CMD_FLOOR[@]}" tests/names_swarm_test.sh | tr '\n' ' ')"
+check "--run --docker runs make test-docker on the same selection, JOBS=4, with no SHARD" "${out}|$(cat "${tmp}/make.args")" \
+  "|$(printf '%s\n' test-docker "TESTS=${want% }" JOBS=4 "SHARD unset")"
+rm -f "${tmp}/make.args"
+out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --docker --functions 2>&1)" && rc=0 || rc=$?
+check "--run --docker with --functions is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
+  "select-tests: --run takes no other option but --docker, so it cannot run --functions' or --check-map's output|2|"
 out="$(PATH="${tmp}/bin:${PATH}" sel "echo 1 >> board/stories/a.md; ${commit}" --run)"
 check "--run on an empty selection runs nothing and says so" "${out}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
   "select-tests: nothing to run|"

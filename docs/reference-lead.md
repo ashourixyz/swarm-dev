@@ -201,7 +201,7 @@ whether a builder is at work or not. For each one it prints:
   mergeable, its checks are green, `.swarm/reviews/<slug>.md` is a pass on its head (as `review_pass` reads
   it), and the PR was opened and that file last written `queue_minutes` or more ago. `<sha>` is that
   reviewed head, so a push after the line leaves merge refusing the PR, unless it added only git's own
-  clean merges of the base. When the file lists findings, the
+  clean merges of the base, or merges of it that leave the PR's own diff as it was. When the file lists findings, the
   exit is `triage .swarm/reviews/<slug>.md, then swarm.sh merge --head <sha> <PR URL> once every finding is
   declined`: a pass means only that a review finished on the head. Green here is narrower than
   `ci_gate`'s rule: every check run and status in the rollup GitHub returns passed (success, skipped or
@@ -346,6 +346,7 @@ With `--timeout`, a longer pause is cut to end two seconds before the deadline, 
 `wait --lead` never sleeps past its timeout.
 Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
 `watch` and `wait-pr` poll by GraphQL ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
+`merge`'s read of its head's checks writes that line too ([§ Merging](reference-merging.md#merging)).
 Each writer keeps the other's line.
 After a poll that read by GraphQL, the pause goes by GraphQL's line, with the same thresholds, so a spent REST budget does not slow it.
 Under 2% of GraphQL's limit, the next polls read by REST, and REST's line sets their pauses.
@@ -529,13 +530,13 @@ back by the next poll, that poll writes a new `no-agent` line and the alert come
 review the exit is never an unpinned merge. With one PR and a findings file
 `.swarm/reviews/<slug>.md` that passes on its 40-hex `head:` line, it is
 `swarm.sh merge --head <sha> <PR URL>`, which refuses a head that moved since, unless the move added
-only git's own clean merges of the base ([reference-merging.md § Merging](reference-merging.md#merging),
+only git's own clean merges of the base, or merges of it that leave the PR's own diff as it was ([reference-merging.md § Merging](reference-merging.md#merging),
 Held for dropped base lines). With several PRs, or
 no passing review, it is `swarm.sh review-agent <slug> <PR URL>` for
 each. The lead runs `swarm.sh wait-pr <PR URL>` first and acts on its exit, once per head. On 0 it
 compares the head wait-pr printed with the exit's `<sha>`: the same, it merges; different, the PR was
 pushed after its review, so it runs `swarm.sh review-agent <slug> <PR URL>` instead: merge refuses
-the old pin unless the push added only clean merges of the base, and the line, already seen, would
+the old pin unless the push added only merges of the base that it takes, and the line, already seen, would
 not come back. On 1 (red) it starts a builder in the story's worktree with a brief naming the failing
 checks, or lists the story in its report with the reason, since `swarm.sh hold` takes only a ready
 story. On 2 it reads why: on a conflict with the base, a builder in the story's worktree merges the
@@ -912,6 +913,12 @@ The board and the panes the hook checks to tell whether the step has started are
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
 That suits a lead that `/loop` drives, which wakes on its own schedule.
 
+**The lead's Stop hook reads the project the session started in.**
+The hook looks for the lead from the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`), and from the shell's current folder only when there is none.
+So a lead whose shell is in the plugin's copy, reading docs, still gets its own project's `next`.
+A folder in a plugin copy (under `plugins/cache/` or `plugins/marketplaces/` in the Claude config folder) is no lead's project: the hook allows the stop and runs no `next`.
+`hooks/user-caught-reminder.sh` finds the lead the same way.
+
 **The lead is reminded to log what the user caught.** `/swarm-dev:swarm` tells the lead to run
 `swarm.sh intervene user-caught <cause> "<what they found>"` as soon as the user finds a problem the
 swarm missed. That rule lives only in the lead's prompt, and the lead forgot it: on 2026-10-25 the user
@@ -921,7 +928,7 @@ messages to the lead: `If this message points out a problem the swarm or the lea
 first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the
 list in /swarm-dev:swarm; an unknown one fails and lists them.` It runs only in the lead's session,
 found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGENT` or
-`SWARM_GH_CALLER` in its environment (every agent has one), a cwd outside any worktree, and a swarm
+`SWARM_GH_CALLER` in its environment (every agent has one), a session folder outside any worktree, and a swarm
 project. Anywhere else it prints nothing. It never blocks a message.
 
 ## Commands
