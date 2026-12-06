@@ -4,7 +4,7 @@
 # plan's agents start beside the first's. The starts below run the `swarm.sh agent` line the command
 # files themselves give, so going back to bare names there makes the second plan's starts clash here.
 # wait --lead's planned: and plan-missing: lines (plan_lines) read those names and, for a plan started
-# before the rename, the bare ones. commands/swarm.md lets the lead run PLAN_PARALLEL plans at once.
+# before the rename, the bare ones. commands/swarm.md lets the lead run plan_parallel plans at once.
 # gh is a stub with no PRs; herdr a stub that opens a fresh pane per tab create or split, lists the
 # agents started (each working in its pane), refuses a start under a name already held
 # (agent_name_taken), and keeps each prompt sent to an agent's pane in ${ROOT}/prompt-<agent>.
@@ -135,9 +135,9 @@ rc=0; start "agent scope-port-board-readers-beta survey-constraints-port-board-r
 check "a second plan's agent whose name shares its first 32 characters with a running one is refused" test "${rc}" -ne 0
 check "and the refusal says the two names run as one" grep -qF 'would run as survey-constraints-port-board-re, its first 32 characters' "${ROOT}/start.out"
 
-# The lead may run up to PLAN_PARALLEL plans at once.
-check "commands/swarm.md lets the lead run PLAN_PARALLEL (3) plans at once" \
-  grep -qF "Run at most PLAN_PARALLEL (3) plans' agents at once." "${REPO}/commands/swarm.md"
+# The lead may run up to plan_parallel plans at once.
+check "commands/swarm.md reads the plans at once from plan_parallel, not a fixed number" \
+  grep -qF "fewer plans run than \`swarm.sh config plan_parallel\` prints" "${REPO}/commands/swarm.md"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

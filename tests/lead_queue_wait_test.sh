@@ -25,6 +25,9 @@
 # the newest close, and a review line restarts it.
 # One wait --lead poll with a resend and a prompt candidate reads the process list (ps -A -ww) for
 # resend_pass and prompt_lines once, plus resend_pass's re-check before its Enter; the next poll reads it again.
+# A prompt stop gets its prompt: line again, naming its wait, once it has waited question_minutes, and
+# status lists it under Waiting on you; one that has waited less gets no second line.
+# resend_pass with SWARMDEV_BIN naming a missing file returns 0 and reads no pane.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -493,6 +496,93 @@ stale="$(
   poll_ps && echo "${NO_AGENT_PS}"
 )"
 check "a poll's resend_pass drops the last poll's process list" "${stale}" "this poll"
+
+# A question that waits: an agent blocked on a permission prompt gets its prompt: line once, and no
+# second one while it has waited less than question_minutes (5 here). .swarm/lead/stuck keeps when the
+# stop was first found; moved back 11 minutes, the next poll prints the line again naming its wait in
+# whole periods (10 min), and status lists the agent under Waiting on you with its wait in minutes.
+# Moved back 4 minutes it gets none. The agent is a conductor on a prompt over the manual-mode footer,
+# so its exit turns manual mode off too, and status's row keeps that exit. Once its session log shows
+# work newer than the record's, status lists it no more: it was answered.
+QW="${ROOT}/question"; QB="${ROOT}/question-bin"; QA="lqqa$$"; QS=22222222-3333-4444-5555-666666666666
+QL="${CLAUDE_CONFIG_DIR}/projects/question/${QS}.jsonl"
+mkdir -p "${QW}/.claude/swarm" "${QW}/docs/stories" "${QW}/.swarm/state" "${QW}/.swarm/lead" "${QB}" "${QL%/*}"
+git -C "${QW}" init -q; printf 'question_minutes = 5\n' > "${QW}/.claude/swarm/config"; : > "${QW}/.swarm/lead/seen"
+printf 'w:q1 %s\n' "${QA}" > "${QW}/.swarm/state/tab"
+printf '2026-12-01\tconduct\t%s\tclaude\topus\thigh\t%s\n' "${QA}" "${QS}" > "${QW}/.swarm/agents.tsv"
+qwork() { printf '{"type":"assistant","timestamp":"%s","message":{"model":"claude-opus","content":[]}}\n' "$1" >> "${QL}"; }
+qwork 2026-12-01T10:00:00Z
+cp "${REPO}/tests/fixtures/panes/ruled-dialog.txt" "${ROOT}/question-q1.txt"
+printf '#!/bin/sh\nR="%s"\n' "${ROOT}" > "${QB}/herdr"
+cat >> "${QB}/herdr" <<STUB
+case "\$1 \$2" in
+  "agent list") printf '{"result":{"agents":[%s]}}\n' '{"name":"${QA}","agent_status":"blocked","pane_id":"w:q1"}' ;;
+  "agent read") cat "\${R}/question-\${3#w:}.txt" ;;
+  *) echo '{"result":{}}' ;;
+esac
+STUB
+chmod +x "${QB}/herdr"
+# qrun <command>... — swarm.sh in the question project, under the stub herdr.
+qrun() {
+  (cd "${QW}" && env -u SWARM_PROJECT HOME="${ROOT}/home" CLAUDE_PROJECTS_DIR="${CLAUDE_CONFIG_DIR}/projects" PATH="${QB}:${ROOT}/bin:${PATH}" \
+    HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_REPORT_SECONDS=20 bash "${REPO}/bin/swarm.sh" "$@" 2>&1) || true
+}
+# back <minutes> — move the stop's first-found time in .swarm/lead/stuck back <minutes> from now.
+back() {
+  awk -v t="$(( $(date +%s) - $1 * 60 ))" 'BEGIN { FS = OFS = "\t" } $4 == "prompt" { $6 = t } 1' "${QW}/.swarm/lead/stuck" > "${ROOT}/question-stuck" \
+    && mv "${ROOT}/question-stuck" "${QW}/.swarm/lead/stuck"
+}
+qexit="exit: the user answers it in pane w:q1, and turns manual mode off there"
+check "a new prompt stop gets one prompt: line, naming no wait" "$(qrun wait --lead 0 | grep '^prompt: ')" "prompt: ${QA} (prompt), ${qexit}"
+back 4
+check "a stop waiting less than question_minutes gets no second line" "$(qrun wait --lead 0 | grep -c '^prompt: ')" 0
+back 11
+check "a stop waiting past question_minutes gets its line again, naming its wait" "$(qrun wait --lead 0 | grep '^prompt: ')" \
+  "prompt: ${QA} (prompt) waiting 10 min, ${qexit}"
+check "the next poll in the same period prints it no more" "$(qrun wait --lead 0 | grep -c '^prompt: ')" 0
+check "status lists the agent and its wait under Waiting on you" \
+  "$(qrun status | sed -n '/^Waiting on you$/,/^$/p' | grep '^  question: ')" "  question: ${QA} waiting 11 min, ${qexit}"
+qwork 2026-12-01T11:00:00Z
+check "status lists no question for an agent that worked since the record" \
+  "$(qrun status | sed -n '/^Waiting on you$/,/^$/p' | grep -c '^  question: ')" 0
+# resend_pass picks its rows with the binary's _resend-rows entry. With SWARMDEV_BIN naming a missing
+# file, binary_run's die ends only the $(...) around it: the pass returns 0 and reads no pane. The same
+# pass with the run's own binary reads the idle builder's pane, its brief unsent, so the project has a row.
+N="${ROOT}/nobin"; NL="${ROOT}/nobin.log"; NR="lqnr$$"
+mkdir -p "${N}/.swarm/state" "${N}/.swarm/lead"
+printf 'w:p1 %s\n' "${NR}" > "${N}/.swarm/state/tab"
+printf '2026-10-26T00:00:00Z\tstory\t%s\t-\tok\n' "${NR}" > "${N}/.swarm/events.tsv"
+# Its herdr logs each call and reads the paste from every pane.
+mkdir -p "${ROOT}/nobin-bin"
+# shellcheck disable=SC2016 # the stub expands $* and $1 $2
+printf '#!/bin/sh\necho "herdr $*" >> "%s"\n[ "$1 $2" != "agent read" ] || exec cat "%s"\necho %s\n' \
+  "${NL}" "${ROOT}/ps-p1.txt" "'{\"result\":{}}'" > "${ROOT}/nobin-bin/herdr"
+chmod +x "${ROOT}/nobin-bin/herdr"
+# nobin_pass [binary] — resend_pass's exit and how many panes it read, with SWARMDEV_BIN naming [binary],
+# or unset (a checkout builds its own) when it is empty.
+nobin_pass() (
+  PROJECT_DIR="${N}"; STATE_DIR="${N}/.swarm/state"; SWARM_HOME="${REPO}"; BOARD="${N}/docs"; AGENT_NAME_MAX=32; CFG_step_up_findings=3; CFG_top_rung_rounds=2
+  # shellcheck source=bin/lib/agents.sh
+  source "${REPO}/bin/lib/agents.sh"
+  # shellcheck source=bin/lib/lifecycle.sh
+  source "${REPO}/bin/lib/lifecycle.sh"
+  # within, which times each pane read. Not followed: merge.sh's own fails would shadow this test's for shellcheck.
+  # shellcheck source=/dev/null
+  source "${REPO}/bin/lib/merge.sh"
+  # shellcheck source=bin/lib/binary.sh
+  source "${REPO}/bin/lib/binary.sh"
+  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
+  conductor_name() { echo conduct-backlog; }
+  if [[ -n "$1" ]]; then export SWARMDEV_BIN="$1"; else unset SWARMDEV_BIN; fi
+  PATH="${ROOT}/nobin-bin:${PATH}"; : > "${NL}"
+  LEAD_AGENTS_OK=1; LEAD_AGENTS="{\"result\":{\"agents\":[{\"name\":\"${NR}\",\"pane_id\":\"w:p1\",\"agent_status\":\"idle\"}]}}"
+  local rc=0; resend_pass > /dev/null 2>&1 || rc=$?
+  echo "${rc} $(grep -c '^herdr agent read ' "${NL}" || true)"
+)
+check "resend_pass with SWARMDEV_BIN naming a missing file returns 0 and reads no pane" \
+  "$(nobin_pass "${ROOT}/no-such-binary")" "0 0"
+# shellcheck disable=SC2031 # the run's own SWARMDEV_BIN; nobin_pass sets it only in its subshell
+check "resend_pass with the run's binary reads the idle builder's pane" "$(nobin_pass "${SWARMDEV_BIN:-}")" "0 1"
 
 [[ ${fails} -eq 0 ]] || { echo "${section}"; echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -1,8 +1,8 @@
 package report
 
-// report.py's gh runner (bin/lib/report.py:175-239,278-286): GH_SECONDS, GH_LIMIT, PASSES, SPENT, its
-// gh with ERROR and LIMIT, and search_merged, over iface.CodeHost. Nothing runs them yet: until the
-// switch, report.py's copy decides.
+// report.py's gh runner: GH_SECONDS, GH_LIMIT, PASSES, SPENT, its gh with ERROR, LIMIT and gh_state,
+// and search_merged, over iface.CodeHost and iface.Store. Only the flow fixture section runs them yet:
+// until the switch, report.py's copy decides.
 
 import (
 	"context"
@@ -60,9 +60,15 @@ const (
 
 // GH is report.py's gh with its ERROR and LIMIT. One run shares one GH, as one flow run shares
 // report.py's globals: once one section spends the hourly limit, the later ones make no calls either.
+// A section in a process of its own shares the limit through State, as report.py's gh_state does.
 type GH struct {
 	// Host runs gh.
 	Host iface.CodeHost
+	// Store reads and writes State. It is not used while State is "".
+	Store iface.Store
+	// State is the file SWARM_GH_STATE names (GH_STATE), which hands Limit between flow's sections, or ""
+	// for none, as outside flow.
+	State string
 	// Error is the last call that failed, and why (ERROR[0]). After a call that answered, it is
 	// "<call>: an answer it could not read", for a caller that finds no list or object in the answer.
 	Error string
@@ -78,10 +84,15 @@ type GH struct {
 // A reset connection or a 5xx (Passes, searched over Error) is tried again 1 s and then 2 s later, as
 // clock.Nap scales them; any other failure is not, as a secondary rate limit asks for a minute or more.
 // Once the hourly limit is spent (Spent, on gh's last stderr line), this call and every later one fail
-// at once with that error. A gh that cannot start, where Python's FileNotFoundError ends the run, and a
+// at once with that error. While Limit is "", it takes Limit from State's first line, which another
+// section wrote once it spent the limit, and once this call spends it, it writes Limit there.
+// A gh that cannot start, where Python's FileNotFoundError ends the run, and a
 // scale clock refuses, where Python's float raises, end the call with nil.
 func (g *GH) Call(seconds int, parse Parse, args ...string) any {
 	call := callText(args)
+	if g.Limit == "" {
+		g.Limit = g.readState()
+	}
 	if g.Limit != "" {
 		g.Error = call + ": " + notTried + g.Limit
 		return nil
@@ -105,10 +116,33 @@ func (g *GH) Call(seconds int, parse Parse, args ...string) any {
 			g.Error = call + ": " + exitWord + strconv.Itoa(returnCode(run))
 		} else if Spent.MatchString(line) {
 			g.Limit = line
+			g.writeState()
 		}
 		if try >= len(retryWaits) || !Passes.MatchString(g.Error) || clock.Nap(retryWaits[try]) != nil {
 			return nil
 		}
+	}
+}
+
+// readState is State's first line, each byte that is not UTF-8 one U+FFFD, or "" with no State or when
+// it cannot be read, as gh_state() gives it.
+func (g *GH) readState() string {
+	if g.State == "" {
+		return ""
+	}
+	b, err := g.Store.ReadFile(g.State)
+	if err != nil {
+		return ""
+	}
+	line, _, _ := strings.Cut(pytext.DecodeReplace(b), "\n")
+	return line
+}
+
+// writeState makes Limit State's one line, as gh_state(spent) does. A write that fails is left out:
+// this GH's own Limit still stops its later calls.
+func (g *GH) writeState() {
+	if g.State != "" {
+		_ = g.Store.WriteLine(g.State, g.Limit)
 	}
 }
 

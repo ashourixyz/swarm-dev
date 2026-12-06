@@ -19,6 +19,7 @@ var validSample = map[string]string{
 	"merge":                  "agent",
 	"stall_minutes":          "45",
 	"queue_minutes":          "15",
+	"question_minutes":       "90",
 	"sonnet_share":           "4",
 	"risky_effort":           "high",
 	"escalate_after":         "0",
@@ -41,6 +42,7 @@ var validSample = map[string]string{
 	"commit_trailers":        "Co-Authored-By: A <a@b>; Signed-off-by: B <b@c>",
 	"agent_env":              "FOO_KEY BAR",
 	"usage_warn_percent":     "80",
+	"plan_parallel":          "5",
 }
 
 // If someone adds a key to keys without a case arm in check, or drops a key from an arm, its line
@@ -71,9 +73,9 @@ func TestEveryKeyHasAParseCase(t *testing.T) {
 func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 	_, _, err := Parse(path, []byte("# a comment\nnosuchkey = 1\n"), "/home/u")
 	want := path + ":2: unknown key 'nosuchkey' (known: board_dir repos_dir base_branches sign_commits merge " +
-		"stall_minutes queue_minutes sonnet_share risky_effort escalate_after escalate_ladder step_up_findings " +
+		"stall_minutes queue_minutes question_minutes sonnet_share risky_effort escalate_after escalate_ladder step_up_findings " +
 		"top_rung_rounds builder_subagent_model goal codex codex_minutes fallback_reviewer lead merge_admin " +
-		"merge_protected merge_costs review_verify demote_kinds lead_epics lead_stop commit_trailers agent_env usage_warn_percent)"
+		"merge_protected merge_costs review_verify demote_kinds lead_epics lead_stop commit_trailers agent_env usage_warn_percent plan_parallel)"
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v\nwant %s", err, want)
 	}
@@ -210,10 +212,10 @@ func TestListSplits(t *testing.T) {
 func TestDefaults(t *testing.T) {
 	want := map[string]string{
 		"board_dir": "docs", "sign_commits": "false", "merge": "human", "stall_minutes": "30",
-		"queue_minutes": "30", "sonnet_share": "0", "risky_effort": "xhigh", "escalate_after": "2",
+		"queue_minutes": "30", "question_minutes": "60", "sonnet_share": "0", "risky_effort": "xhigh", "escalate_after": "2",
 		"step_up_findings": "3", "top_rung_rounds": "2", "goal": "off", "codex": "on", "codex_minutes": "10",
 		"lead": "off", "merge_admin": "off", "merge_protected": "off", "merge_costs": "off",
-		"review_verify": "ci", "lead_epics": "off", "lead_stop": "on",
+		"review_verify": "ci", "lead_epics": "off", "lead_stop": "on", "plan_parallel": "3",
 	}
 	for _, s := range Defaults().Settings {
 		if s.Value != want[s.Name] || s.Source != "default" {

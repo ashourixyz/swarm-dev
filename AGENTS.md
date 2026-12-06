@@ -179,6 +179,8 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
+                      the store also writes a file whole and renames a file over another
+                      the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
                       bash names, such as .claude.json)

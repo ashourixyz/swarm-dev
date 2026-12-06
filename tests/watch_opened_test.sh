@@ -107,7 +107,7 @@ watch_for() {
     if [[ $(grep -c 'pulls?state=open' "${ROOT}/calls" || true) -ge "${WATCH_LISTS:-3}" ]]; then end=polling; break; fi
     sleep 0.2
   done
-  out="$(cat "${ROOT}/watch.out")"
+  out="$(no_rest_note < "${ROOT}/watch.out")"
   stop_group "${pid}" "${ROOT}/groups" || note+=" (group ${pid} not stopped)"
   printf '%s|%s' "${out}" "${end}${note}"
 }
