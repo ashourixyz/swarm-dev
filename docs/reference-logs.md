@@ -64,6 +64,7 @@ The stall rule skips those lines, because none is a sign of life.
   Before an ok `main-ci` comes a `flake` line for each run whose rerun went green, outcome `<jobs> <run URL>: <FAIL lines>`, a record that no command reads yet.
   Through a merge queue (§ Merging) it is the same `merge ok`, `main-ci` and reconcile lines, or a single line: `merge dequeued (<reason>): <checks>`, `merge closed while queued`, `merge the head is <sha>, not <sha>, the head that was checked; ...`, `merge gh pr merge --auto failed: <error>`, `merge could not read whether <base> has a merge queue: <error>`, or `merge unconfirmed (<why>)` for a timeout (`timeout (<what it waited on>)`), an error, a PR never read as queued, or a merge with no merge commit.
   A merge at a head other than the checked one is `merge merged at head <sha>, not <sha>, ...` and then reconcile's lines.
+  A `--release` that finds other PRs in the queue logs one line, `merge --release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued: ...`, under the PR's URL.
 - merge guard: The plugin's merge guard (§ Merging) writes an `incident` line, target `-` and outcome `merge-blocked: <form>` or `guard-blocked: <form>`, for each call it blocks.
   A swarm agent's call (`SWARM_AGENT` set) adds the fields `slug=` and `role=`.
   The role comes from `.swarm/agents.tsv`.
@@ -395,7 +396,8 @@ A read of many pages is not kept: the shim reads it again plainly and marks its 
 A 304 names no next page, so a kept full page cannot show that a second page appeared; watch's list puts the most recently updated PR first for that reason, and the CI reads carry a total count, which changes when they grow.
 A `-q` filter that reads the clock or the environment (jq's `now`, `env` or `$ENV`) is never conditional, since a kept output would hold an old value.
 About one write in 1000 (`SWARM_GH_TRIM_EVERY`) deletes the files there older than a day, so a marked list is tried again.
-A conditional read's reply also names GitHub's REST budget, and the shim writes it to `.swarm/gh-rate` as one line, `<remaining> <limit> <reset epoch>`, through a temp file it renames; the poll loops read it before each pause ([§ The lead](reference-lead.md#the-lead)).
+A conditional read's reply also names GitHub's REST budget, and the shim writes it to `.swarm/gh-rate` as its first line, `<remaining> <limit> <reset epoch>`, through a temp file it renames; the poll loops read it before each pause ([§ The lead](reference-lead.md#the-lead)).
+The shim keeps the file's `graphql` line, which wait-pr's and watch's GraphQL polls write, after it.
 
 The `ci_health` section prints one TSV row, `prs heads ci_min_median red_runs_per_pr flakes`, over
 the github.com PRs of the `outcomes` rows dated in the window (with `--epic`, that epic's); a PR

@@ -3256,6 +3256,7 @@ lead_heads() {
 lead_head_wakes() { [[ "$1" == green ]] || { [[ "$1" == unread ]] && grep -qxF "$2" "${LEAD_SEEN}" 2>/dev/null; }; }
 
 LEAD_PRS="${LEAD_DIR}/prs"            # the open story PRs the last heads pass read (open_story_prs), for pr_lines
+LEAD_PRS_AT=0                         # the epoch second this run's last heads pass that wrote LEAD_PRS started, for restack_lines
 LEAD_PRS_WAIT="${SWARM_LEAD_PRS_WAIT:-30}"   # seconds one gh read of the heads pass (open_story_prs, pr_head), or heads_green's ci_gate head with all its reads, may take before it counts as failed
 LEAD_PRS_WARN_AFTER="${SWARM_LEAD_PRS_WARN_AFTER:-3}"   # heads passes in a row a repo's or a base's read fails before wait --lead warns
 LEAD_REPOS=""                         # "<name> <owner/repo>" per repo this run resolved, so each costs one gh repo view a run
@@ -3764,6 +3765,137 @@ for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s
   done < <(awk '!seen[$0]++' <<< "${groups}")
 }
 
+# Stacked children: what a parent's merge sends the stories stacked on it.
+# RESTACK_DIR holds one file per child a parent's merge reached (restack_children), a line per merge:
+# `<parent> <parent PR URL> <child PR URL> <child's head> <told|lead|pushed> <epoch written>`. A merge already
+# in the file is not handled again. A `lead` line is wait --lead's restack: line until restack_lines sees the
+# child's PR on a new head and appends a `pushed` line for that parent PR.
+RESTACK_DIR="${PROJECT_DIR}/.swarm/restack"
+
+# stacked_pr <child> <repo-dir> <parent PR URL>... — `<PR URL> <head> <parent PR URL>` for the child's open
+# PR on story/<child> from the repo itself, never a fork's, when a line of its body says `Merge after` one of
+# the parent's PR URLs, matched as a whole word (backticks, brackets, commas and a closing full stop around it
+# dropped); nothing when no PR says so. Fails when the repo has no origin or gh cannot list the PRs.
+stacked_pr() {
+  local child="$1" src="$2" origin prs
+  shift 2
+  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || return 1
+  prs="$(gh pr list -R "${origin}" --head "story/${child}" --state open --json url,body,headRefOid,isCrossRepository </dev/null 2>/dev/null)" || return 1
+  python3 -I -c '
+import json, sys
+want = set(sys.argv[1:])
+prs = json.load(sys.stdin)
+for p in prs if isinstance(prs, list) else []:
+    # A fork PR whose branch is named story/<child> does not belong to the story.
+    if p.get("isCrossRepository"):
+        continue
+    for line in (p.get("body") or "").splitlines():
+        i = line.find("Merge after")
+        if i < 0:
+            continue
+        for w in line[i + len("Merge after"):].replace(",", " ").split():
+            w = w.strip("`\"()[]<>.;:*")
+            if w in want:
+                print(p["url"], p["headRefOid"], w)
+                sys.exit(0)
+' "$@" <<< "${prs}"
+}
+
+# restack_nudge <child> <parent> <parent PR URL> <child PR URL> <base> — the nudge a stacked child's builder
+# gets once its parent merged: pull its branch, merge origin/<base> in, keep its own changes, push.
+restack_nudge() {
+  cat <<EOF
+$2's PR $3 has merged, and your PR $4 is stacked on it: its body says \`Merge after\` that PR.
+A squash merge put $2's commits on \`$5\` under new hashes, so your branch still holds the old ones, and your PR conflicts or shows a stale diff.
+Pull your branch (\`git pull --ff-only origin story/$1\`), merge \`origin/$5\` into it, keep your own changes where it conflicts, re-run the tests mapped to your change, and push.
+If \`origin/$5\` is already in your branch, there is nothing to do.
+Reply with your PR URL once you have pushed: your PR's review starts again on the new head.
+EOF
+}
+
+# restack_children <parent> <parent PR URL>... — once reconcile has seen every PR of the story <parent>
+# merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
+# open PR says `Merge after` one of those URLs (stacked_pr) is restacked once per merge. With its builder
+# open, the builder is told restack_nudge's text as a nudge (tell_agent, in a background subshell under
+# set -e, so a refusal or a failed step fails only that tell; the caller runs this one under set -e too, as
+# a function called in a condition would run the tell with set -e off). Only a tell that went or was
+# queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
+# was replaced, the child gets a `lead` line in RESTACK_DIR, which wait --lead prints as restack:. Each
+# one prints what it did, and a PR it could not read says so: the child's Stacked line in swarm.sh
+# status still names what to do.
+restack_children() {
+  local parent="$1" f child src row url head purl base nudge out how why told rc
+  shift
+  [[ $# -gt 0 ]] || return 0
+  while IFS= read -r f; do
+    child="$(basename "${f}" .md)"
+    [[ "${child}" != "${parent}" && "${child}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
+    case "$(fm "${f}" status)" in ready|blocked|review) ;; *) continue ;; esac
+    [[ " $(story_deps "${f}") " == *" ${parent} "* ]] || continue
+    src="$(repo_dir "$(fm "${f}" repo)")" || continue
+    if ! row="$(stacked_pr "${child}" "${src}" "$@")"; then
+      echo "restack: could not read ${child}'s open PR, so it was not told that ${parent} merged; its Stacked line in swarm.sh status says what to do"
+      continue
+    fi
+    [[ -n "${row}" ]] || continue
+    read -r url head purl <<< "${row}"
+    ! awk -v u="${purl}" '$2 == u { f = 1 } END { exit !f }' "${RESTACK_DIR}/${child}" 2>/dev/null || continue
+    mkdir -p "${RESTACK_DIR}" || { echo "restack: cannot create ${RESTACK_DIR}, so ${child} was not restacked"; continue; }
+    how=lead; why=""
+    nudge="${RESTACK_DIR}/${child}.nudge.md"; told="${RESTACK_DIR}/${child}.tell.out"
+    if [[ "$(builder_state "${child}")" != open ]]; then
+      why="has no builder to tell"
+    elif ! base="$(base_for "${src}" 2>/dev/null)"; then
+      why="has a builder, but its base could not be read, so it was not told"
+    elif ! restack_nudge "${child}" "${parent}" "${purl}" "${url}" "${base}" > "${nudge}"; then
+      why="has a builder, but ${nudge} could not be written, so it was not told"
+    else
+      # In the background, as reconcile runs green_mains: set -e then holds inside the tell, which a
+      # tell run in an if's condition would lose, so a failed step stops it rather than going on.
+      ( set -e; tell_agent "${child}" nudge "${nudge}" ) > "${told}" 2>&1 &
+      rc=0; wait $! || rc=$?
+      out="$(awk 'NF { l = $0 } END { print l }' "${told}" 2>/dev/null)" || out=""; rm -f "${told}"
+      # tell_agent also ends 0 on `replaced: ...; not sent`, a tell that never went: only told and queued count.
+      if (( rc == 0 )) && [[ "${out}" == "told "* || "${out}" == "queued: "* ]]; then
+        how=told; echo "restacked: ${child} ${url} (parent ${parent} merged): ${out}"
+      else
+        why="has a builder, but it was not told (${out:-exit ${rc}})"
+      fi
+    fi
+    printf '%s %s %s %s %s %s\n' "${parent}" "${purl}" "${url}" "${head}" "${how}" "$(date +%s)" >> "${RESTACK_DIR}/${child}" \
+      || echo "restack: cannot write ${RESTACK_DIR}/${child}, so ${child} may be restacked again"
+    [[ -z "${why}" ]] || echo "restack: ${child} ${url} (parent ${parent} merged) ${why}, so wait --lead lists it"
+  done < <(board stories)
+}
+
+# restack_lines — `restack: <child> <PR URL> (parent <p> merged), exit: ...` for each `lead` line in
+# RESTACK_DIR (restack_children) with no `pushed` line for the same parent PR, while the child's PR is on the
+# head it had then: the last heads pass's LEAD_PRS reads it, so a poll makes no gh call, and a PR that pass did
+# not list keeps its line. A pass that lists the PR on a new head, and started after the lead line was written
+# (LEAD_PRS_AT past its epoch), appends a `pushed` line, so a later pass that cannot read the PR does not
+# bring it back; a head an older pass read says nothing about a push since. Lines are only appended, never
+# rewritten, so a reconcile appending beside a poll loses none. A file whose story is off the board or done
+# goes, so a later story with its slug starts with none.
+restack_lines() {
+  local f child p purl url head how at now pushed
+  for f in "${RESTACK_DIR}"/*; do
+    child="${f##*/}"
+    [[ -f "${f}" && "${child}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
+    if ! open_item "${BOARD}/stories/${child}.md"; then rm -f "${f}" "${f}.nudge.md"; continue; fi
+    pushed=" $(awk '$5 == "pushed" { printf "%s ", $2 }' "${f}" 2>/dev/null) " || pushed=" "   # outcome-scan: ok .swarm/restack/<slug>
+    while read -r p purl url head how at; do
+      [[ "${how}" == lead && "${pushed}" != *" ${purl} "* ]] || continue
+      now="$(awk -v u="${url}" '$1 == "+" && $4 == u { print $5; exit }' "${LEAD_PRS}" 2>/dev/null)" || now=""
+      if [[ -n "${now}" && "${now}" != "${head}" && "${at:-0}" =~ ^[0-9]+$ ]] && (( LEAD_PRS_AT > at )); then
+        # A push since the parent merged: the child is being worked on, and its Stacked line says the rest.
+        printf '%s %s %s %s pushed %s\n' "${p}" "${purl}" "${url}" "${now}" "${LEAD_PRS_AT}" >> "${f}" 2>/dev/null || true
+        continue
+      fi
+      echo "restack: ${child} ${url} (parent ${p} merged), exit: start a builder in ${child}'s worktree to merge the base in and push, as its Stacked line in swarm.sh status says"
+    done < "${f}"
+  done
+}
+
 # lead_queue — one line per item waiting on the lead, as wait --lead prints it: `held: <slug> (<cause>)`
 # for a story with held_for:, `escalated: <slug>` for any other escalated one, a `kept:` line
 # (lead_review_items), `merge: <slug> <PR URL>...` for a review item whose verdict in LEAD_HEADS, the last
@@ -3784,7 +3916,7 @@ for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s
 # <stem>, exit: <exit>` lines (unsent_lines) after its resend pass, which writes their .unsent markers,
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
-# with stuck_lines' just before them and main_red_lines' `main-red:` lines (from events.tsv and the file the
+# with stuck_lines' just before them, restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
 # last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after.
 # It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read. It never calls gh. It drops
 # from LEAD_HEADS the verdict of an item no longer in review, so a review item that entered review, or
@@ -3830,6 +3962,7 @@ lead_queue() {
   plan_lines
   stuck_lines
   pr_lines
+  restack_lines
   main_red_lines
   reported_lines
   sign_blocked_lines
@@ -5503,14 +5636,16 @@ usage_warned() {
 # for it, its kind in the outcome (`ok (no-agent)`); true when there was one. quiet saves the lines
 # of a kind in LEAD_QUIET without printing them, and prints every other line: each is an alert.
 lead_wake() {
-  local now line new="" u merged="" gone kept="" LEAD_RECHECK_READ="" LEAD_RECHECK_OK="" LEAD_RECHECK_LIVE=""
+  local now line new="" u merged="" gone kept="" LEAD_RECHECK_READ="" LEAD_RECHECK_OK="" LEAD_RECHECK_LIVE="" prs_start
   lead_agents
   # A merge changes the PR state the heads pass reads: read it on this poll, not up to LEAD_HEADS_EVERY later.
   if lead_events; then merged=1; fi
   if [[ -z "${LEAD_HEADS_AT}" || -n "${merged}" ]] || (( SECONDS - LEAD_HEADS_AT >= LEAD_HEADS_EVERY )); then
     LEAD_HEADS_AT=${SECONDS}; lead_heads
     # The open story PRs pr_lines reads each poll, on the heads pass's cadence: its gh reads come with the pass's.
-    open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}"
+    # When the pass started, for restack_lines: a head it read is no newer than that.
+    prs_start="$(date +%s)"
+    open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
     # Each base's head and its CI, for main_red_lines, over the repos open_story_prs has just resolved.
     lead_bases > /dev/null
   fi

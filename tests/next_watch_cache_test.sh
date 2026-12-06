@@ -10,6 +10,8 @@
 # gh, herdr and claude are stubs on PATH. gh logs "<caller> <args>" to gh.log, the caller being w for
 # the watch and n for next (WATCHER); its head is ${ROOT}/head. herdr lists one working conductor,
 # conduct-e1, in a pane this project recorded.
+# gh fails every GraphQL call, so the watch takes the REST reads this test is about and says so once on
+# stderr; the watch's output here leaves that line out (no_rest_note).
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -83,6 +85,7 @@ fresh() {
 watch1() {
   WOUT="$(cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" WATCHER=w SWARM_SLEEP_SCALE="$1" \
     perl -e 'alarm shift; exec @ARGV' "${GUARD}" bash "${SWARM}" watch --epic e1 2>&1)" || true
+  WOUT="$(no_rest_note <<< "${WOUT}")"
   grep -v '^queued ' "${SEEN}" > "${SEEN}.new" || true; mv "${SEEN}.new" "${SEEN}"
 }
 # next1 <scale> — swarm.sh next at sleep scale <scale> inside herdr; its queued: line in QUEUED.
