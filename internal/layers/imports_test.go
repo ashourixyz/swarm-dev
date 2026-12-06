@@ -15,7 +15,7 @@ import (
 // path/filepath and fmt pass here; their names are judged by name (go-layer-names), and time's by
 // the time check (go-time-check).
 var allowedStd = []string{
-	"bufio", "bytes", "cmp", "compress/flate", "compress/gzip", "context", "crypto/sha256",
+	"bufio", "bytes", "cmp", "compress/flate", "compress/gzip", "context", "crypto/sha256", "embed",
 	"encoding/base64", "encoding/csv", "encoding/hex", "encoding/json", "errors", "fmt", "hash", "io",
 	"io/fs", "iter", "maps", "math", "math/bits", "os", "path", "path/filepath", "regexp", "slices",
 	"sort", "strconv", "strings", "sync", "sync/atomic", "text/tabwriter", "time", "unicode",

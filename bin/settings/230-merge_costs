@@ -1,0 +1,3 @@
+default: off
+check: one of off on
+row: | `merge_costs` | `off` | `on`: under `merge = agent`, `swarm.sh merge` merges a PR whose story, or a story it stacks on, has `costs: money`, and a board PR that changes a `costs:` line, instead of holding them for you. It says so when it does. Every other hold and gate stays (reference-merging.md § Merging) |

@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `agent_env` | empty | variable names, separated by spaces, that every agent of every role gets with your session's values, such as a provider's key and endpoint (reference-models.md § Settings) |

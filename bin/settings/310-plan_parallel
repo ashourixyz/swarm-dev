@@ -1,0 +1,3 @@
+default: 3
+check: positive
+row: | `plan_parallel` | `3` | a whole number from 1: how many epics the lead plans at once. Each plan runs up to about 9 agents, so a higher number costs more load and tokens (reference-planning.md § Scoping an epic) |

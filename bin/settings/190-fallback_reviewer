@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `fallback_reviewer` | empty | a model such as `sonnet` that reviews in codex's place when codex hits its usage or rate limit, cannot reach its provider or times out. Empty skips the review (reference-building.md § Building) |

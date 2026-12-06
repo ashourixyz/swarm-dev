@@ -1,2 +1,2 @@
-# written at tests/config_test.sh:190, checked at tests/config_test.sh:191; site: risky_effort
+# written at tests/config_test.sh:190, checked at tests/config_test.sh:191; site: one-of
 risky_effort = max

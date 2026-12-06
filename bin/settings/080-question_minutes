@@ -1,0 +1,3 @@
+default: 60
+check: positive
+row: | `question_minutes` | `60` | an agent `wait --lead` finds on the same prompt this long gets its `prompt:` line again, naming its wait, once each period: `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`. `swarm.sh status` lists it under Waiting on you (reference-lead.md § The lead) |

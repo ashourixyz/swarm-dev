@@ -2,60 +2,83 @@ package config
 
 import (
 	"fmt"
+	"io/fs"
 	"slices"
+	"strings"
 	"testing"
+	"testing/fstest"
+
+	"github.com/redscaresu/swarm-dev/bin/settings"
 )
 
 // path is the config path every test parses under; each message names it.
 const path = "/p/.claude/swarm/config"
 
-// validSample is a value each key's case arm passes. A key added to keys with no sample here fails
-// TestEveryKeyHasAParseCase, so the test cannot skip it.
-var validSample = map[string]string{
+// codeSample is a value each `check: code` key's case arm passes, and codeRefused one it refuses. A
+// code key with no entry in both fails TestEveryKeyHasAParseCase, so the test cannot skip it. A key
+// with any other check needs none: its sample comes from the check.
+var codeSample = map[string]string{
 	"board_dir":              "board",
 	"repos_dir":              "/r",
 	"base_branches":          "dev main",
-	"sign_commits":           "true",
-	"merge":                  "agent",
-	"stall_minutes":          "45",
-	"queue_minutes":          "15",
-	"question_minutes":       "90",
-	"sonnet_share":           "4",
-	"risky_effort":           "high",
-	"escalate_after":         "0",
 	"escalate_ladder":        "sonnet,opus,fable",
-	"step_up_findings":       "4",
 	"top_rung_rounds":        "3",
 	"builder_subagent_model": "haiku",
 	"goal":                   "20",
-	"codex":                  "off",
-	"codex_minutes":          "12",
 	"fallback_reviewer":      "opus[1m]",
-	"lead":                   "session",
-	"merge_admin":            "on",
-	"merge_protected":        "on",
-	"merge_costs":            "on",
-	"review_verify":          "full",
 	"demote_kinds":           "duplicate-code,efficiency",
-	"lead_epics":             "on",
-	"lead_stop":              "off",
 	"commit_trailers":        "Co-Authored-By: A <a@b>; Signed-off-by: B <b@c>",
 	"agent_env":              "FOO_KEY BAR",
 	"usage_warn_percent":     "80",
-	"plan_parallel":          "5",
 }
 
-// If someone adds a key to keys without a case arm in check, or drops a key from an arm, its line
-// comes back as an unknown key and this goes red naming it.
-func TestEveryKeyHasAParseCase(t *testing.T) {
-	if len(Keys()) == 0 {
-		t.Fatal("Keys() is empty")
+var codeRefused = map[string]string{
+	"board_dir":              "",
+	"repos_dir":              "",
+	"base_branches":          "dev;main",
+	"escalate_ladder":        "Opus",
+	"top_rung_rounds":        "1",
+	"builder_subagent_model": "a b",
+	"goal":                   "on",
+	"fallback_reviewer":      "a b",
+	"demote_kinds":           "Bad",
+	"commit_trailers":        "no colon",
+	"agent_env":              "lower",
+	"usage_warn_percent":     "101",
+}
+
+// sample is a value name's check passes, and a value it refuses, or false for a code key with no
+// entry in codeSample and codeRefused.
+func sample(k key) (string, string, bool) {
+	switch {
+	case k.check == checkPositive:
+		return "7", "0", true
+	case k.check == checkNonNegative:
+		return "0", "-1", true
+	case strings.HasPrefix(k.check, checkOneOf):
+		words := strings.Fields(strings.TrimPrefix(k.check, checkOneOf))
+		return words[len(words)-1], "not-" + words[0], true
 	}
-	for _, name := range Keys() {
-		sample, ok := validSample[name]
+	good, ok := codeSample[k.name]
+	refused, ok2 := codeRefused[k.name]
+	return good, refused, ok && ok2
+}
+
+// If someone adds a `check: code` key without a case arm in check, or drops a key from an arm, its
+// refused value loads and this goes red naming it. A key whose check passes nothing goes red too.
+func TestEveryKeyHasAParseCase(t *testing.T) {
+	if len(keys) == 0 {
+		t.Fatal("keys is empty")
+	}
+	for _, k := range keys {
+		name := k.name
+		sample, refused, ok := sample(k)
 		if !ok {
-			t.Errorf("%s: no valid sample in validSample; add one", name)
+			t.Errorf("%s: check: code, and no value in codeSample and codeRefused; add both", name)
 			continue
+		}
+		if _, _, err := Parse(path, []byte(name+" = "+refused+"\n"), "/home/u"); err == nil {
+			t.Errorf("%s: %q loaded; its check should refuse it", name, refused)
 		}
 		cfg, warnings, err := Parse(path, []byte(name+" = "+sample+"\n"), "/home/u")
 		if err != nil {
@@ -69,13 +92,19 @@ func TestEveryKeyHasAParseCase(t *testing.T) {
 	}
 }
 
-// If someone reorders keys or changes the unknown-key message, this goes red.
+// If the keys stop following bin/settings/' file names in order, or the unknown-key message changes,
+// this goes red. The first keys are named, so a sort that is not the files' order fails too.
 func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 	_, _, err := Parse(path, []byte("# a comment\nnosuchkey = 1\n"), "/home/u")
-	want := path + ":2: unknown key 'nosuchkey' (known: board_dir repos_dir base_branches sign_commits merge " +
-		"stall_minutes queue_minutes question_minutes sonnet_share risky_effort escalate_after escalate_ladder step_up_findings " +
-		"top_rung_rounds builder_subagent_model goal codex codex_minutes fallback_reviewer lead merge_admin " +
-		"merge_protected merge_costs review_verify demote_kinds lead_epics lead_stop commit_trailers agent_env usage_warn_percent plan_parallel)"
+	files, _ := fs.Glob(settings.Files, settingGlob)
+	var names []string
+	for _, f := range files {
+		names = append(names, f[strings.Index(f, "-")+1:])
+	}
+	if first := []string{"board_dir", "repos_dir", "base_branches", "sign_commits", "merge"}; !slices.Equal(names[:len(first)], first) {
+		t.Fatalf("the first setting files name %q, want %q", names[:len(first)], first)
+	}
+	want := path + ":2: unknown key 'nosuchkey' (known: " + strings.Join(names, " ") + ")"
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v\nwant %s", err, want)
 	}
@@ -208,7 +237,9 @@ func TestListSplits(t *testing.T) {
 	}
 }
 
-// If Defaults drifts from bin/swarm.sh's settings block, a no-file project gets another value.
+// If Defaults stops reading each setting file's default line as it is written (an empty one, a
+// space after the colon), a no-file project gets another value. The keys listed are the ones there
+// were when the defaults moved to bin/settings/; a key added since need not be listed.
 func TestDefaults(t *testing.T) {
 	want := map[string]string{
 		"board_dir": "docs", "sign_commits": "false", "merge": "human", "stall_minutes": "30",
@@ -217,9 +248,44 @@ func TestDefaults(t *testing.T) {
 		"lead": "off", "merge_admin": "off", "merge_protected": "off", "merge_costs": "off",
 		"review_verify": "ci", "lead_epics": "off", "lead_stop": "on", "plan_parallel": "3",
 	}
-	for _, s := range Defaults().Settings {
-		if s.Value != want[s.Name] || s.Source != "default" {
-			t.Errorf("%s: got %q from %s, want %q from default", s.Name, s.Value, s.Source, want[s.Name])
+	empty := []string{"repos_dir", "base_branches", "escalate_ladder", "builder_subagent_model", "fallback_reviewer",
+		"demote_kinds", "commit_trailers", "agent_env", "usage_warn_percent"}
+	for _, name := range empty {
+		want[name] = ""
+	}
+	cfg := Defaults()
+	for name, v := range want {
+		if s, ok := cfg.Get(name); !ok || s.Value != v || s.Source != "default" {
+			t.Errorf("%s: got %+v, want %q from default", name, s, v)
+		}
+	}
+}
+
+// If the setting files' reader stops refusing a bad file, or reads one other than load_settings does,
+// this goes red naming the case.
+func TestParseKeys(t *testing.T) {
+	good := "default: on\ncheck: one of off on\nrow: | `x` | `on` | x |\n"
+	got, err := parseKeys(fstest.MapFS{
+		"020-b_key":   {Data: []byte("default:\ncheck: code\n")},
+		"010-a":       {Data: []byte(good)},
+		"README.md":   {Data: []byte("not a setting")},
+		"030-c":       {Data: []byte("check: positive\ndefault:  2")},
+		"settings.go": {Data: []byte("package settings")},
+	})
+	want := []key{{"a", "on", "one of off on"}, {"b_key", "", "code"}, {"c", " 2", "positive"}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("parseKeys: got %+v, %v; want %+v", got, err, want)
+	}
+	for name, files := range map[string]fstest.MapFS{
+		"no files":      {},
+		"bad name":      {"010-Bad": {Data: []byte(good)}},
+		"two for a key": {"010-a": {Data: []byte(good)}, "020-a": {Data: []byte(good)}},
+		"unknown check": {"010-a": {Data: []byte("check: maybe\n")}},
+		"no check":      {"010-a": {Data: []byte("default: x\n")}},
+		"one of none":   {"010-a": {Data: []byte("check: one of \n")}},
+	} {
+		if _, err := parseKeys(files); err == nil {
+			t.Errorf("%s: parseKeys took it", name)
 		}
 	}
 }

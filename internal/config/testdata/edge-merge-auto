@@ -1,2 +1,2 @@
-# edge: merge = auto; site: merge
+# edge: merge = auto; site: one-of
 merge = auto

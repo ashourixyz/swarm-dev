@@ -1,0 +1,3 @@
+default: xhigh
+check: one of xhigh high
+row: | `risky_effort` | `xhigh` | the effort a `kind: code` story marked `risk: high` is built at, on Opus: `xhigh`, or `high` to trial it (reference-models.md § Settings) |
