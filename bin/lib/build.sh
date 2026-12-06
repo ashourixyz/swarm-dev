@@ -2089,20 +2089,14 @@ touches_overlap() {
   done <<< "${rows}"
 }
 
-# touches_rows <slug> — a line per story of another epic whose touches overlap <slug>'s: slug, epic
-# (none for no epic), status (held for a story with held_by:; both read from its state file first)
-# and its overlapping entries. <slug>'s
-# depends_on parents, and the stories that name <slug> in theirs, are left out: a stacked story starts
-# on its parents' branches. Touches are a bracketed list split on commas
-# outside parentheses, parentheticals dropped. An entry is [<repo>: ]<file>[:<fn>]. One with no / or .
-# before its : is a fn of the previous entry's file and repo, unless that head is a file in its own
-# repo's checkout (Makefile, Makefile:lint). (repo, file, fn) are compared: fn by its first word, and a
-# file-only entry overlaps only the same file-only entry. An entry on a list file (touches_rows.py's
-# list_file, merge's union set) overlaps none. An empty status prints as -. Its own function, not inside a <(...):
-# bash 3.2 misreads the parentheses in a heredoc there.
-touches_rows() {
-  python3 "${SWARM_HOME}/bin/lib/touches_rows.py" "${BOARD}/stories" "$1" "${PROJECT_DIR}" "${REPOS_DIR}" "${BOARD_STATE_DIR}/stories"
-}
+# touches_rows <slug> — a line per story of another epic (no epic counts as another) whose touches
+# clash with <slug>'s: slug, epic (none for no epic), status (held for a story with held_by:; both read
+# from its state file first; - for none) and its clashing entries. <slug>'s depends_on parents, and the
+# stories that name <slug> in theirs, are left out: a stacked story starts on its parents' branches. The
+# binary's _touches-rows entry reads the board (cmd/swarm/touches_rows.go); internal/touchesrows' Rows,
+# Entries and Overlap give the rules: how touches are split, when two entries clash, and that a list
+# file never does. It fails, printing no row, when it cannot read the board or <slug> has no story.
+touches_rows() { binary_run _touches-rows "$1"; }
 
 # board_pr_merge_rule — who lands a conductor's board PR: the conductor with merge = agent, the user
 # with merge = human. A story-scope edit, a hold or a finish PR gets no codex-review under either.

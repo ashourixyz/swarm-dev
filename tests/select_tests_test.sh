@@ -62,6 +62,8 @@ for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]
 for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The list-file row's tests (internal/listfile, the clash rule and merge's union), which the selector needs on disk.
 for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The clash check's rows' row (internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go) names these too.
+for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
 echo 'echo floor' > "${G}/tests/diff_allow_test.sh"

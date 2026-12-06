@@ -110,8 +110,7 @@ touches_rows	bin/lib/flow_model_fit.py	py
 touches_rows	bin/lib/flow_predictions.py	py
 touches_rows	bin/lib/port_touches.py	py
 touches_rows	bin/lib/board.sh:idle_now	script
-touches_rows	bin/lib/build.sh:touches_rows	script
-touches_rows	tests/board_state_test.sh	test
 touches_rows	tests/concurrency_check_test.sh	test
+touches_rows	tests/diff_fixtures_touches_rows.sh	test
 touches_rows	tests/events_tail_flow_test.sh	test
 touches_rows	tests/idle_ready_test.sh	test
