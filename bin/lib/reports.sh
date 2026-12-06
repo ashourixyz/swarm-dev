@@ -343,6 +343,10 @@ dataset_report() {
 #     agents.tsv line of a `role:<role>` or `agent:<name>`, or a findings.tsv row of a
 #     `reviewer:<who>`. An `unlogged: <why>` feature (a read-only command leaves no events line)
 #     shows `-` and is judged on its metric alone.
+#     An `effect:<name>` feature shows what it did in place of a use count: effect:stall the stalled
+#     incidents and nudges sent (also per 100 builds) and the nudged builds that moved within stall_minutes,
+#     effect:goal the builds closed under a goal and how many met it. It is `off` while its setting is
+#     off (goal = off), and `delete?` only when it is on, settled and did nothing in the last 30 days.
 #   gh_calls: TSV hour api role runs many share, bin/gh-shim's .swarm/gh-calls.tsv lines per local hour
 #     in the window and budget (graphql or rest), an all row then one per caller's agents.tsv role
 #     (an unknown agent as itself, - outside any agent), most first, with the runs that paginate or
@@ -514,7 +518,8 @@ flow_report() {
 # story_text, so merged stories count); <lead session> (empty for none) is the calling session, counted as lead.
 # SWARM_REPO_DIRS gives each windowed slug's repo, as repo_dir resolves its repo: (or `!<why>` when it
 # cannot), for merge_ins. SWARM_SECTION_BIN is section_bin's answer for flow, the binary a Go section
-# runs in. SWARM_GH_STATE names an empty file under TMPDIR, made for the run and removed after it, where
+# runs in. SWARM_GOAL and SWARM_STALL_MINUTES are the goal and stall_minutes settings, for features.
+# SWARM_GH_STATE names an empty file under TMPDIR, made for the run and removed after it, where
 # report.py's gh and the Go GH write gh's line once a section spends the hourly limit, so the sections
 # after it make no call, whichever process each runs in. It returns flow_report.py's exit.
 flow_sections() {
@@ -531,6 +536,7 @@ flow_sections() {
   done <<< "$(awk -F'\t' -v s="${since}" -v u="${until}" 'NR > 1 && $1 >= s && $1 <= u { print $2 }' <<< "${rows}" | sort -u)"
   state="$(mktemp "${TMPDIR:-/tmp}/swarm-gh-state.XXXXXX")" || die "flow: cannot make the gh state file under ${TMPDIR:-/tmp}"
   # shellcheck disable=SC2154 # assigned in another file
+  SWARM_GOAL="${CFG_goal}" SWARM_STALL_MINUTES="${CFG_stall_minutes}" \
   SWARM_GH_STATE="${state}" SWARM_BOARD="${BOARD}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" SWARM_REPOS_DIR="${REPOS_DIR}" SWARM_AGENT_KINDS="${AGENT_KINDS}" SWARM_NO_AGENT_STARTS="${NO_AGENT_STARTS}" SWARM_AGENT_NAME_MAX="${AGENT_NAME_MAX}" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_LADDER="${CFG_escalate_ladder}" SWARM_ROWS="${rows}" SWARM_DEPS="${deps}" SWARM_STORIES="${stories}" SWARM_REPO_DIRS="${repos}" SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" SWARM_SECTION_BIN="$(section_bin flow)" python3 "${SWARM_HOME}/bin/lib/flow_report.py" \
     "${since}" "${until}" "${epic}" "${AGENTS_LOG}" "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" \
     "${SWARM_FEATURES:-${PROJECT_DIR}/docs/features.tsv}" "${BUILDER_ROLES}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "${lead}" "${own}" "$@" || rc=$?

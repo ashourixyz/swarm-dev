@@ -6,7 +6,11 @@
 # counts by its local day. Landing, read in the features file's own repo: one landed 5 days ago, a #PR
 # whose commit subject is 5 days old, an epic on its board, and one deleted from it 5 days ago are
 # never stale; a #PR merged in 2020 (a later body naming it does not count), an epic deleted in
-# 2020, one it never had, and an impossible date (with a warning) are judged by their uses. Then docs/features.tsv itself: every row
+# 2020, one it never had, and an impossible date (with a warning) are judged by their uses. An effect: row shows
+# what its feature did: effect:stall the stalls caught, nudges sent and nudged builds that moved within
+# stall_minutes, effect:goal the builds that met their goal; off while goal = off, and delete? when on with no
+# effect (not when landed in 30 days), with no metric, or naming no effect; a stall and its step-up count once, a
+# rebuild is a build of its own, and a nudge under a cut agent name counts for its story. Then docs/features.tsv itself: every row
 # has a metric, a uses entry and a baseline (a value, or unavailable:), and every role: is one policy accepts.
 # Then the section check over a fixture and docs/features.tsv: a metric naming `flow <section>` names a
 # flow_<section>.py that exists, a row landed by an epic of the 0.30 and 0.31 HLD names a column that section
@@ -107,6 +111,56 @@ check "without SWARM_FEATURES, the project's docs/features.tsv is read" "$(own |
   "$(printf '%s\n' $'feature\tuses\tmetric\tbaseline\tverdict' $'used\t2\tflow: stacked\t0 (flow)\t')"
 rm "${P}/docs/features.tsv"
 
+# effect: rows show what the feature did. In E, seven builds. One stall, whose incident and the step-up it ran
+# count once. Six nudged builds: a1 opened its PR 10 minutes later and a3 ran codex-review in the same second,
+# on the next line, both inside stall_minutes (30), while a2's PR went green only 40 minutes after its nudge. a5
+# was nudged, restarted in a fresh session and nudged again: two builds, and only the second moved, though its
+# move is also within 30 minutes of the first nudge. The long-slugged story's nudge names its 32-character agent name, and its PR opened under the full slug.
+# Two builds closed under a goal, one met and one bound. Z holds four builds and nothing else.
+E="${dir}/effects"; Z="${dir}/no-effects"; L=a-story-slug-well-past-thirty-two-characters
+for x in "${E}" "${Z}"; do
+  mkdir -p "${x}/.swarm" "${x}/.claude/swarm"; git -C "${x}" init -q; : > "${x}/.swarm/findings.tsv"
+  printf '%s\n' "${now}"$'\tcode\ta1\tclaude\topus\thigh\t-' "${now}"$'\tcode\ta2\tclaude\topus\thigh\t-' \
+    "${now}"$'\tcode\ta3\tclaude\topus\thigh\t-' "${now}"$'\tcode\ta4\tclaude\topus\thigh\t-' > "${x}/.swarm/agents.tsv"
+  : > "${x}/.swarm/events.tsv"
+done
+printf '%s\n' "${now}"$'\tcode\ta5\tclaude\topus\thigh\t-' "${now}"$'\tcode\ta5\tclaude\topus\thigh\t-' \
+  "${now}"$'\tcode\t'"${L:0:32}"$'\tclaude\topus\thigh\t-' >> "${E}/.swarm/agents.tsv"
+printf '%s\n' "${now}T07:00:00Z"$'\tstory\ta5\tw:1\tok' "${now}T07:00:00Z"$'\tstory\t'"${L}"$'\tw:1\tok' \
+  "${now}T08:00:00Z"$'\tincident\ta4\tw:1\tstalled: working 31 min with no commit ~~ slug=a4 bg=0 test=0 sign=0' \
+  "${now}T08:00:01Z"$'\tescalate\ta4\tw:1\tok (stalled: opus -> fable) ~~ bg=0 test=0 sign=0' \
+  "${now}T09:00:00Z"$'\tnudge\ta1\tw:1\tok' "${now}T09:10:00Z"$'\tpr-opened\ta1\tw:1\tok ~~ url=https://github.com/o/r/pull/1' \
+  "${now}T09:00:00Z"$'\ttell:nudge\ta2\tw:1\tok' "${now}T09:40:00Z"$'\tfirst-green\ta2\tw:1\tok ~~ sha=abc' \
+  "${now}T09:00:00Z"$'\tnudge\ta3\tw:1\tok' "${now}T09:00:00Z"$'\tcodex-review\tmain\tw:1\tok ~~ slug=a3 codex=reviewed' \
+  "${now}T09:00:00Z"$'\tnudge\ta5\tw:1\tok' "${now}T09:20:00Z"$'\trestart\ta5\tw:1\tok (fresh on opus: no session to resume)' \
+  "${now}T09:22:00Z"$'\tnudge\ta5\tw:1\tok' "${now}T09:25:00Z"$'\tpr-opened\ta5\tw:1\tok' \
+  "${now}T09:00:00Z"$'\tnudge\t'"${L:0:32}"$'\tw:1\tok' "${now}T09:15:00Z"$'\tpr-opened\t'"${L}"$'\tw:1\tok' \
+  "${now}T11:00:00Z"$'\tclose:met\ta1\tw:1\tok' "${now}T11:00:00Z"$'\tclose:bound\ta2\tw:1\tok' > "${E}/.swarm/events.tsv"
+printf '%s\n' "${now}T11:00:00Z"$'\tclose:bound\ta2\tw:1\tok' > "${Z}/.swarm/events.tsv"
+printf '%s\n' $'feature\tlanded\tmetric\tbaseline\tuses' "stall"$'\t'"${old}"$'\tflow features: stalls\t0\teffect:stall' \
+  "goal"$'\t'"${old}"$'\tflow features: met\t0\teffect:goal' "fresh-stall"$'\t'"${fresh}"$'\tflow features: stalls\t0\teffect:stall' \
+  "no-metric"$'\t'"${old}"$'\t\t0\teffect:stall' "unknown"$'\t'"${old}"$'\tflow features: x\t0\teffect:nosuch' > "${dir}/effects.tsv"
+effects() { # <project> [goal setting] — the features section over effects.tsv, cut to feature, uses and verdict
+  if [[ -n "${2:-}" ]]; then echo "goal = $2" > "$1/.claude/swarm/config"; else : > "$1/.claude/swarm/config"; fi
+  (cd "$1" && env -u HERDR_ENV -u SWARM_PROJECT SWARM_FEATURES="${dir}/effects.tsv" PATH="${dir}/bin:${PATH}" bash "${SWARM}" flow 2>/dev/null) \
+    | sed -n '/^## features$/,/^## /p' | sed -e 1d -e '/^## /d' -e '/^$/d' | cut -f1,2,5
+}
+STALLS='1 stall caught, 6 nudges sent over 7 builds (14 and 86 per 100 builds); 4 of 6 nudged builds moved within 30 min'
+check "effect rows: stalls caught, nudges per 100 builds and nudged builds that moved within stall_minutes, no delete?; goal off prints off" \
+  "$(effects "${E}" | sed -n '2,3p')" "$(printf '%s\n' "stall"$'\t'"${STALLS}"$'\t' $'goal\t-\toff')"
+check "with goal on, the builds closed under a goal that met it within its turns, no delete?" \
+  "$(effects "${E}" 3 | grep '^goal')" $'goal\t1 of 2 builds closed under a goal met it (1 bound, 0 impossible)\t'
+check "on with no effect: delete?, unless landed in 30 days; no metric or an unknown effect: delete?" \
+  "$(effects "${Z}" 3 | tail -n +2)" "$(printf '%s\n' \
+  $'stall\t0 stalls caught, 0 nudges sent over 4 builds (0 and 0 per 100 builds); no build nudged\tdelete?' \
+  $'goal\t0 of 1 build closed under a goal met it (1 bound, 0 impossible)\tdelete?' \
+  $'fresh-stall\t0 stalls caught, 0 nudges sent over 4 builds (0 and 0 per 100 builds); no build nudged\t' \
+  $'no-metric\t0 stalls caught, 0 nudges sent over 4 builds (0 and 0 per 100 builds); no build nudged\tdelete?' \
+  $'unknown\tno effect named \'nosuch\'\tdelete?')"
+check "docs/features.tsv's stall_minutes and goal rows read their effects: goal is off by default" \
+  "$(SWARM_FEATURES="$(dirname "${SWARM}")/../docs/features.tsv" run 2>/dev/null | awk -F'\t' '$1 == "stall_minutes" || $1 == "goal" {print $1 "\t" $2 "\t" $5}')" \
+  "$(printf '%s\n' $'stall_minutes\t0 stalls caught, 0 nudges sent over 1 build (0 and 0 per 100 builds); no build nudged\tdelete?' $'goal\t-\toff')"
+
 # docs/features.tsv: a metric, a uses entry and a baseline on every row; each role: one policy knows.
 bad=""
 while IFS=$'\t' read -r feature landed metric baseline uses; do
@@ -116,7 +170,7 @@ while IFS=$'\t' read -r feature landed metric baseline uses; do
   [[ "${baseline}" != unavailable* || "${baseline}" == unavailable:* ]] || bad+="${feature}: baseline ${baseline}; "
   [[ "${uses}" == unlogged:* ]] && continue
   for u in ${uses}; do
-    [[ "${u}" =~ ^(event|role|agent|reviewer):. ]] || bad+="${feature}: use ${u}; "
+    [[ "${u}" =~ ^(event|role|agent|reviewer|effect):. ]] || bad+="${feature}: use ${u}; "
     [[ "${u}" != role:* ]] || (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" policy "${u#role:}" >/dev/null 2>&1) || bad+="${feature}: ${u} unknown to policy; "
   done
 done < <(tail -n +2 "$(dirname "${SWARM}")/../docs/features.tsv")

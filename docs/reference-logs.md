@@ -756,6 +756,13 @@ the board while `<board_dir>/epics/<name>.md` exists there, and landed on the da
 file deleted. The installed plugin carries its board but is not a git checkout, so
 `docs/features.tsv` itself gives dates. An epic with neither is judged by its uses, and so is a
 `landed` that can't be read, with a warning on stderr. An unlogged feature is judged on its metric alone.
+A feature whose uses say `effect:<name>` shows what it did in place of a use count.
+`effect:stall`, on the `stall_minutes` row, counts the stalls `wait --stall` caught (its `stalled` incidents, one per stall even when it steps the build up) and the nudges sent (`nudge` and `tell:nudge` lines), each also per 100 builds.
+It also counts the nudged builds that moved within `stall_minutes` of a nudge: their PR opened or went green, or they ran `codex-review`.
+Each start of a story (`story`, a step-up's `escalate`, or a `restart` in a fresh session) is a build of its own, and a nudge that names an agent name cut to 32 characters counts for the one story whose slug cuts to it.
+`effect:goal`, on the `goal` row, counts the builds closed under a goal (`close:met`, `close:bound` or `close:impossible`) and how many of them met it.
+While the project's `goal` is `off`, that row shows `-` and the verdict `off`, never `delete?`.
+An effect is marked `delete?` only when its setting is on, it has settled in, and it did nothing in the last 30 days: no stall caught and no nudged build moved, or no build met its goal.
 Without `--since`, the window is the 30 days up to `--until` (or up to today). The section ignores
 `--epic`.
 
