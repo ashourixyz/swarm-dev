@@ -466,7 +466,7 @@ pr_on() { echo "o/r $2 $3 $4 ${5:-$(git -C "${ROOT}/$1-wt/$2" rev-parse HEAD)}" 
 #   rw: ready and built, with a merged PR on story/rw whose head its build is past (an earlier story's);
 #   ro: in review, its PR open; bo: held, its PR open; ro2: ready and built, a PR on its branch merged
 #   and a newer one open; rp: ready and built, a held story unblock readied with its prs: line, one PR
-#   on it merged (also on its branch) and one open; and the epic np, in review with no prs: line.
+#   on it merged (also on its branch) and one open. (An epic sharing a story's slug is the es case.)
 cp "${ROOT}/prs" "${ROOT}/prs.kept"   # the cases below this one read it again
 printf '%s\n' "${U}/21 MERGED" "${U}/22 MERGED" "${U}/23 OPEN" "${U}/24 OPEN" "https://github.com/old/r/pull/25 MERGED" \
   "${U}/26 MERGED" "${U}/27 OPEN" > "${ROOT}/prs"
@@ -474,8 +474,6 @@ printf '%s\n' "${U}/21 MERGED" "${U}/22 MERGED" "${U}/23 OPEN" "${U}/24 OPEN" "h
 board_of mx "rv status: review|prs: ${U}/21" "rd status: ready" "bh status: blocked|prs: ${U}/22|held_by: p" \
   "np status: review" "mv status: review|prs: https://github.com/old/r/pull/25" "rn status: ready" "rw status: ready" \
   "ro status: review|prs: ${U}/23" "bo status: blocked|prs: ${U}/24|held_by: p" "ro2 status: ready" "rq status: ready" "rp status: ready|prs: ${U}/26 ${U}/27"
-item "${ROOT}/mx/docs/epics/np.md" "status: review"
-"${GIT[@]}" -C "${ROOT}/mx" add docs && "${GIT[@]}" -C "${ROOT}/mx" commit -q -m "epic np" && "${GIT[@]}" -C "${ROOT}/mx" push -q origin main
 built mx rd; built mx np; built mx rw; built mx ro2; built mx rq; built mx rp; pr_on mx rp "${U}/26" MERGED
 "${GIT[@]}" clone -q "${ROOT}/mx.git" "${ROOT}/mx-gh" && "${GIT[@]}" -C "${ROOT}/mx-gh" checkout -q -b rq origin/story/rq
 "${GIT[@]}" -C "${ROOT}/mx-gh" commit -q --allow-empty -m "merge main into story/rq" && "${GIT[@]}" -C "${ROOT}/mx-gh" push -q origin HEAD:refs/pull/37/head
@@ -493,8 +491,6 @@ check "a ready story's build is cleared once its PR merged" "  " "$(left mx rd)"
 check "one never built, one whose build is past its branch's merged PR, and the open ones stay as they were" \
   "rn=ready rw=ready ro=review bo=blocked ro2=ready rp=ready |worktree branch origin|worktree branch origin|worktree branch origin" \
   "$(status_of rn rw ro bo ro2 rp)|$(left mx rw)|$(left mx ro2)|$(left mx rp)"
-check "and the epic np, which shares a slug with the story np, waits in review" "review|yes" \
-  "$(val "${ROOT}/mx/docs/epics/np.md" status)|$(has "in review with no prs: line: np" "${out}")"
 check "every PR in o/r was read in one gh call, with one more for its name, and the one in old/r on its own" "api graphql|pr view|repo view" \
   "$(sort "${ROOT}/gh.log" | paste -sd'|' -)"
 
