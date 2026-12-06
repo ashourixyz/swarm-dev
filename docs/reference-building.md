@@ -613,6 +613,7 @@ lead's rewrite of its waiting lines can drop an `opened` line written at the sam
 be reported opened twice; `review-agent` refuses a second start while the first is still reviewing.
 The lead's bare `watch` never prints it.
 A conductor's `watch --epic <slug>`, with no repos named, also returns `epic-done: <slug> has no agent work left`, exit 0, on a poll where the epic has no agent work left and no PR of the epic's stories is open.
+With `wake_action_floor` on, a conductor's watch may hold a line whose reason rarely leads to action, and polls on meanwhile; a later line ends the hold at once ([reference-models.md § Settings](reference-models.md#settings)).
 No agent work left is the rule the `finish:` line on a merge or handover note uses ([reference-merging.md § Merging](reference-merging.md#merging)), so a `kind: lead` story left does not hold it.
 A poll whose PR list failed for any repo cannot tell, so the watch polls on.
 Before it prints the line, it lists each repo again past the poll cache, since a shared list can be a poll old and no later poll would see a PR opened since.

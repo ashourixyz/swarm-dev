@@ -4099,7 +4099,7 @@ watch_prs() {
   # warned: a mergeable read failed this poll, said once. Each PR's state is read only where a branch
   # below uses it, so a watch that returns at one PR reads none past it. unlisted: the repos whose list
   # failed, said once until it next succeeds. unread: the PRs whose check-runs read failed, likewise.
-  local warned unlisted=" " rows runs why unread=" " via used prc row_merge row_total row_pending
+  local warned unlisted=" " rows runs why unread=" " via used prc row_merge row_total row_pending left
   # epic_known, epic_extra, epic_said: epic_unlisted's resolved repo names, the owner/names it added and
   # the failures it has said.
   local epic_known=" ${WATCH_NAMES[*]} " epic_extra="" epic_said=" "
@@ -4225,6 +4225,14 @@ for a in json.load(sys.stdin)["result"]["agents"]:
     [[ "${used}" != *" graphql "* ]] || via=graphql
     [[ "${used}" != *" graphql "* || "${used}" != *" rest "* ]] || via=both
     rate_backoff watch "${via}"
+    # conductor_watch's hold (bin/lib/lifecycle.sh) ends with no line on the first poll past its epoch
+    # second, WATCH_UNTIL, and a pause longer than what is left of it sleeps only that, so it never runs
+    # a poll's length past it.
+    if [[ -n "${WATCH_UNTIL:-}" ]]; then
+      left=$(( WATCH_UNTIL - $(date +%s) ))
+      (( left > 0 )) || return 0
+      if (( RATE_WAIT > left || ( RATE_WAIT <= 0 && WATCH_POLL * RATE_TIMES > left ) )); then sleep "${left}"; continue; fi
+    fi
     if (( RATE_WAIT > 0 )); then sleep "${RATE_WAIT}"; else nap "$((WATCH_POLL * RATE_TIMES))"; fi
   done
 }

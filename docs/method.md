@@ -110,6 +110,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 
 `swarm.sh config --table` prints the table of every setting: its key, its default and what it does.
 Each setting is one file in the plugin's [`bin/settings/`](../bin/settings/), and [`settings.go`](../bin/settings/settings.go) there gives its form.
+`wake_action_floor`, off by default, spaces a conductor's wakes that rarely lead to action to the repo's own CI pace; `swarm.sh flow`'s `conductor_wakes` section shows each reason's share first ([reference-models.md § Settings](reference-models.md#settings)).
 So two PRs that each add a setting change no shared line.
 
 In swarm-dev's own repo, `merge = agent` also holds for you a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/`, `internal/layers/` (whose Go checks keep those four packages' rules inside them) or `.claude-plugin/` (reference-merging.md § Merging).

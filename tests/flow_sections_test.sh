@@ -8,7 +8,8 @@
 # bin/sections/flow/fixture, runs through the binary (SWARMDEV_BIN, which make test sets) in name
 # order and prints the context a .py section gets; its exit 3 is its error. With SWARMDEV_BIN naming a
 # missing file it prints the binary's line as its error and the .py sections still run; with no marker
-# a missing binary changes nothing. A name that is both a .py file and a marker fails the run.
+# (the copy's shipped ones removed) a missing binary changes nothing. A name that is both a .py file and
+# a marker fails the run.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -31,7 +32,7 @@ check() { # <name> <output> <exact expected output>
 check "with no marker and every section passing, flow exits 0" "${code}" 0
 check "the dropped-in section prints its line, with the window, under its name, last" "$(tail -2 <<< "${out}")" \
   "$(printf '%s\n' "## zz_test" "zz_test saw since 2026-10-01, until 9999-12-30, epic 'e1', 0 rows")"
-check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
+check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## conductor_wakes ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
 check "the copy differs from bin/lib by that file alone" "$(diff -rq -x __pycache__ "${REPO}/bin" "${dir}/plugin/bin" || true)" \
   "Only in ${dir}/plugin/bin/lib: flow_zz_test.py"
 
@@ -40,7 +41,7 @@ printf 'import sys\nsys.exit(3)\n' > "${dir}/plugin/bin/lib/flow_ab_exit.py"
 printf 'import sys\nprint("done early")\nsys.exit(0)\nprint("never")\n' > "${dir}/plugin/bin/lib/flow_ac_done.py"
 out="$(cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT bash "${dir}/plugin/bin/swarm.sh" flow 2>/dev/null)" && code=0 || code=$?
 check "a section that raises prints its error under its heading" "$(sed -n 1,2p <<< "${out}")" "$(printf '%s\n' "## aa_boom" "error: aa_boom: boom")"
-check "the sections after it still run" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## ab_exit ## ac_done ## ci_health ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
+check "the sections after it still run" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## ab_exit ## ac_done ## ci_health ## conductor_wakes ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
 check "a section's sys.exit(3) is its error, under its heading" "$(sed -n '/^## ab_exit$/,/^## /p' <<< "${out}")" "$(printf '%s\n' "## ab_exit" "error: ab_exit: exit 3" "" "## ac_done")"
 check "a section's sys.exit(0) ends it with no error" "$(sed -n '/^## ac_done$/,/^## /p' <<< "${out}")" "$(printf '%s\n' "## ac_done" "done early" "" "## ci_health")"
 check "flow exits 1 when a section raised" "${code}" 1
@@ -55,8 +56,10 @@ check "flow removes the gh state file when the run ends, failed or not" "$(ls -A
 check "flow still exits 1 after removing it" "${code}" 1
 rm -f "${dir}/plugin/bin/lib/flow_ad_state.py"
 
-# Go sections. zz_test now prints the context as the fixture does, so the two blocks must match.
+# Go sections. zz_test now prints the context as the fixture does, so the two blocks must match. The
+# shipped Go sections' markers leave the copy first, so its checks with no marker have none.
 [[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
+rm -f "${dir}/plugin/bin/sections/flow/"*
 rm -f "${dir}/plugin/bin/lib/flow_aa_boom.py" "${dir}/plugin/bin/lib/flow_ab_exit.py" "${dir}/plugin/bin/lib/flow_ac_done.py"
 cat > "${dir}/plugin/bin/lib/flow_zz_test.py" <<'SECTION'
 for k in "since until epic agents events findings features roles projects archive lead own".split():

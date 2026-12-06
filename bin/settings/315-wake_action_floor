@@ -1,0 +1,3 @@
+default: off
+check: code
+row: | `wake_action_floor` | `off` | a whole number from 1 to 100: a conductor's `watch` line whose reason led to action in under that percent of its wakes over the last 7 days holds until the repo's median CI time has passed since the last wake for it, and returns at once on any other line. A reason that needs action is never held. `flow conductor_wakes` shows the shares (reference-models.md § Settings) |

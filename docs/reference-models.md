@@ -246,6 +246,18 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
 - `plan_parallel` (default `3`): a whole number from 1: how many epics the lead plans at once ([reference-planning.md](reference-planning.md)).
   Each plan runs up to about 9 agents, so a higher number costs more load and tokens.
   Any other value stops `swarm.sh` with the file and line.
+- `wake_action_floor` (default `off`): a whole number from 1 to 100, the percent of wakes that must lead to action for a conductor's `watch` line to wake it at once.
+  Each conductor wake re-reads its whole session, so a wake that only re-arms its watch costs tokens and does nothing.
+  With the floor on, when a conductor's `watch` (`--epic` or `--backlog`) finds a line, the binary looks up the line's reason over every conductor's wakes of the last 7 days.
+  A reason that woke conductors at least 10 times and acted in under the floor's share of them is held until the repo's median CI time (each PR's `pr-opened` to its `first-green`) has passed since this conductor last woke for that reason, each PR's first `pr-opened` (by `url=`) counting once.
+  The watch polls on through the hold, and a line it finds meanwhile ends the hold at once: both lines print.
+  Its last pause is cut to what is left of the hold, so the line comes within a poll's reads of the hold's end.
+  Only `no-checks` and unrecognised watch lines can be held.
+  A line that needs action never is: an opened PR and a queued head, which the conductor's review rule answers with a review agent at once, a finished check, which that rule answers too and `watch` prints alike for a red head and a green one, a red head's step-up, a conflict, `epic-done`, an agent waiting, and every `wait` and `wait-pr` line, note and prompt, which no watch hold sits in front of.
+  A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to the event-to-action time.
+  Its replay table shows what each floor would hold and save before you set one.
+  A binary that cannot answer holds nothing, and `off` leaves every watch as it was.
+  Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
   A file in the Makefile's `SLOW` gets three times the limit.

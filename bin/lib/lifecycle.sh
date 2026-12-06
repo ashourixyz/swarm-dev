@@ -7085,6 +7085,32 @@ past_target() {
   PAST_BRANCH="story/$1" PAST_SHA="$2"
 }
 
+# conductor_watch [--epic <slug>|--backlog] [repo...] — the watch command: watch_prs. With
+# wake_action_floor on, a conductor's watch (--epic or --backlog) asks the binary's _wake-delay how long to
+# hold the line it found (internal/sections/wake_delay.go decides, and holds no line that needs action).
+# It then polls on until that many seconds have passed (watch_prs's WATCH_UNTIL, which cuts its last pause
+# to what is left), prints the held line and any line that poll found, so a later line is never held, and
+# logs wake-held <conductor> with reason= and seconds=. A binary that cannot answer holds nothing. With the floor off, or for the lead's
+# bare watch, it is watch_prs.
+conductor_watch() {
+  local out rc=0 name delay reason more="" start
+  # shellcheck disable=SC2154 # assigned in another file
+  if [[ "${CFG_wake_action_floor}" == off || ( "${1:-}" != --epic && "${1:-}" != --backlog ) ]]; then watch_prs "$@"; return; fi
+  name="$(conductor_name "${2:-backlog}")"; [[ "$1" != --backlog ]] || name="$(conductor_name backlog)"
+  out="$(watch_prs "$@")" || rc=$?
+  if (( rc == 0 )) && [[ -n "${out}" ]]; then
+    read -r delay reason <<< "$(binary_run _wake-delay "${name}" "${AGENTS_LOG}" "${EVENTS_LOG}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "${out}" 2>/dev/null)" || true
+    if [[ "${delay:-}" =~ ^[1-9][0-9]*$ ]]; then
+      start="$(date +%s)"
+      more="$(WATCH_UNTIL=$((start + delay)) watch_prs "$@")" || true
+      record_event wake-held "${name}" ok "reason=${reason}" "seconds=$(( $(date +%s) - start ))"
+    fi
+  fi
+  [[ -z "${out}" ]] || printf '%s\n' "${out}"
+  [[ -z "${more}" ]] || printf '%s\n' "${more}"
+  return "${rc}"
+}
+
 # wait_command [--stall] [--idle] [--past <sha>] | --until-report <name> [timeout-ms] | --lead [timeout-ms]
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
 # lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the

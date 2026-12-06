@@ -229,6 +229,10 @@ func check(name, value, home string) (string, string) {
 		if value != "" && !isPercent(value) {
 			return value, bad("a whole number from 1 to 100, or empty for off")
 		}
+	case "wake_action_floor":
+		if value != "off" && !isPercent(value) {
+			return value, bad("off or a whole number from 1 to 100")
+		}
 	case "agent_env":
 		// Reserved names are refused outside load_config, once they are known.
 		return value, checkNames(value)

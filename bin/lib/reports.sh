@@ -319,6 +319,10 @@ dataset_report() {
 #     and the project's origin (one gh api call each, more when GitHub cuts a listing at its 1000; with the cache, only from 3 days before the newest cached run on, and the days a cut listing left out; with --epic, its PRs' runs), at most 100 gh
 #     invocations (not REST requests) and none past the hourly rate limit, with flaky tests: lines for what was cut, left out or unparsed,
 #     or that none was flaky.
+#   conductor_wakes: a Go section (internal/sections/conductor_wakes_report.go): the wakes of the agents.tsv
+#     conduct sessions dated in the window, their reasons, cache-read tokens, turn length, actions and
+#     event-to-action time, per reason and by session age; the pace from events.tsv and outcomes'
+#     merge_wait_min; and a replay of wake_action_floor; with --epic, that epic's conductor's wakes, listed.
 #   cost: tokens and estimated cost per role, then per ladder rung for each step-up (its outcome) and each rung's share of builds, for every agent this project's swarm started in the
 #     window, and as "lead" the calling session when run inside herdr plus every session in the
 #     project's own Claude Code directory that agents.tsv does not name (by its first timestamp's
