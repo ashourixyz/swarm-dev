@@ -718,6 +718,7 @@ Repeat until a step below says stop:
      story or a lead PR, then close this PR and cut the release branch again from the base's latest
      green commit. For a patch, the fix must come from a `fix: true` story or a fix-main build, or the retro gate refuses the patch.
      In swarm-dev's own repo it may also come from a `port: true` story or a PR that changes only files under `tests/`.
+     A Dependabot or Renovate PR that changes only dependency pins does not stop a patch either.
      Stop there, and go back to 1 once the fix is on the base. If it exits 2, gh failed, no checks appeared, they never finished, or the PR's head is not the
      one you named: tell the user
      what it printed and stop. For swarm-dev's own repo, first ask the user whether to move the running agents onto

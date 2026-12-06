@@ -1600,8 +1600,12 @@ staged_chain() {
 # to it there, adding fix: true or taking it away, makes the change no fix, and such an answer is not
 # cached, as it rests on gh's list being whole. So the board is read as the planner left it: a PR
 # cannot make its own feature a fix in any of its commits, and a PR that deleted its own file is read
-# too. In this plugin's own repo (plugin_own; when plugin_repo cannot answer, the rule above alone) two
-# more changes are fixes, each judged as one commit, so a rebase merge's commits are judged one by one.
+# too. In any repo, a dependency bot's version bump is a fix too (bot_bump), whatever its head's story:
+# gh names its author as the Dependabot or Renovate bot, its head starts with that bot's name and a /,
+# and its diff from its first parent changes only dependency pins. It is judged as one commit, after the
+# PR and shallow-edge checks. In this plugin's own repo (plugin_own; when plugin_repo cannot answer, the
+# rule above alone) two more changes are fixes, each judged as one commit, so a rebase merge's commits
+# are judged one by one.
 # After the PR, shallow-edge and fix-main checks, a change whose diff from its first parent, the board's
 # files aside, is all under tests/ is a fix, whatever its head. And a story/<slug> change whose story
 # file's fix: is missing or empty and whose port: is true (trimmed as fix: is) passes the same base-to-merge check, then
@@ -1623,7 +1627,7 @@ staged_chain() {
 # commits, so there it pays one per call.
 # NON_FIX_RULE: the rule's version, in the cache file's name and release_memo's key; a change to what
 # counts as a fix bumps it, so no answer kept under the old rule is read.
-NON_FIX_RULE=2
+NON_FIX_RULE=3
 non_fix_change() {
   # limit: the most merged PRs the one gh pr list reads. wait: how long that call may take outside a
   # report. own: set in this plugin's own repo, where tests-only and port: true changes are fixes too.
@@ -1656,7 +1660,7 @@ non_fix_change() {
   day="$(perl -MPOSIX -e 'print POSIX::strftime("%Y-%m-%d", gmtime($ARGV[0] - 86400))' "${day}")"
   bound="${wait}"; [[ -z "${REPORT_END:-}" ]] || bound="@${REPORT_END}"
   rc=0; json="$(within "${bound}" gh pr list --repo "${repo}" --state merged --search "merged:>=${day}" \
-    --json number,headRefName,mergeCommit --limit "${limit}" < /dev/null 2>/dev/null)" || rc=$?
+    --json number,headRefName,mergeCommit,author --limit "${limit}" < /dev/null 2>/dev/null)" || rc=$?
   if (( rc == 142 )) && [[ -n "${REPORT_END:-}" ]]; then
     echo "non_fix_change: gh pr list --repo ${repo} --state merged was cut at the report's ${REPORT_SECONDS:-} s deadline" >&2; return 1
   elif (( rc == 142 )); then
@@ -1664,7 +1668,8 @@ non_fix_change() {
   elif (( rc != 0 )); then
     echo "non_fix_change: gh pr list --repo ${repo} --state merged failed" >&2; return 1
   fi
-  # One "<mergeCommit> <number> <head>" line per merged PR; one that does not read is left out, so its
+  # One "<mergeCommit> <number> <head> <author>" line per merged PR, <author> its login as gh gives it
+  # (app/<name> for a bot), - when there is none; one that does not read is left out, so its
   # commit prints as having no PR, and the answer is not cached.
   map="$(python3 -I -c '
 import json, re, sys
@@ -1676,21 +1681,23 @@ for p in prs:
     oid, n, head = m.get("oid") if isinstance(m, dict) else None, p.get("number"), p.get("headRefName")
     if isinstance(oid, str) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", oid) and type(n) is int \
        and isinstance(head, str) and re.fullmatch(r"[^\s\x00-\x1f\x7f]+", head):
-        print(oid, n, head)
+        a = p.get("author")
+        who = a.get("login") if isinstance(a, dict) else None
+        print(oid, n, head, who if isinstance(who, str) and re.fullmatch(r"[^\s\x00-\x1f\x7f]+", who) else "-")
 ' <<< "${json}" 2>/dev/null)" || { echo "non_fix_change: gh pr list --repo ${repo} gave no list of merged PRs" >&2; return 1; }
-  # "<change> <base> <parent> [<number> <head>]", oldest first: the parent is its first parent, - for
+  # "<change> <base> <parent> [<number> <head> <author>]", oldest first: the parent is its first parent, - for
   # none (a shallow clone's edge); the base is that parent for a merge commit, else the last commit
   # before it, on the first-parent line, that the map names, else <from> when the map names it, else -.
   # Each input ends in a newline, so an empty one is still one line and its file is still counted.
   rows="$(awk -v from="${from}" 'FNR == 1 { f++ }
-    f == 1 { if (NF == 3) { n[$1] = $2; h[$1] = $3 }; next }
+    f == 1 { if (NF == 4) { n[$1] = $2; h[$1] = $3; a[$1] = $4 }; next }
     f == 2 { if (!seen++) last = (from in n) ? from : "-"; if (NF) ch[$1] = 1; next }
     NF { p = (NF > 1) ? $2 : "-"
-         if ($1 in ch) print $1, ((NF > 2) ? p : last), p, (($1 in n) ? n[$1] " " h[$1] : "")
+         if ($1 in ch) print $1, ((NF > 2) ? p : last), p, (($1 in n) ? n[$1] " " h[$1] " " a[$1] : "")
          if ($1 in n) last = $1 }' \
     <(printf '%s\n' "${map}") <(printf '%s\n' "${changes}") <(printf '%s\n' "${all}"))"
   if plugin_own "${repo}"; then own=1; fi
-  while read -r c base prev n head; do
+  while read -r c base prev n head author; do
     [[ -n "${c}" ]] || continue
     if [[ -z "${n}" ]]; then out+="${c:0:7}: no merged PR has this commit"$'\n'; keep=""; continue; fi
     line="${c:0:7} #${n} ${head}:"
@@ -1701,6 +1708,7 @@ for p in prs:
     # The own repo's tests-only change: nothing outside tests/ and the board changed, and tests/ did. A
     # git that cannot answer (exit 128) leaves the change to the rules below.
     if [[ -n "${own}" ]] && tests_only "${prev}" "${c}" ${ex[@]+"${ex[@]}"}; then continue; fi
+    if bot_bump "${prev}" "${c}" "${author}" "${head}" ${ex[@]+"${ex[@]}"}; then continue; fi
     if [[ ! "${head}" =~ ^story/([a-z0-9-]+)$ ]]; then out+="${line} not a story or fix-main branch"$'\n'; continue; fi
     p="${rel}stories/${BASH_REMATCH[1]}.md"
     # No listed PR's commit to stand on: <from> may be one of this PR's own commits.
@@ -1759,6 +1767,34 @@ tests_only() {
   git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- . ':(exclude)tests/' "$@" < /dev/null > /dev/null 2>&1 || rc=$?
   [[ ${rc} == 0 ]] || return 1
   rc=0; git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- tests/ < /dev/null > /dev/null 2>&1 || rc=$?
+  [[ ${rc} == 1 ]]
+}
+
+# BOT_PIN_FILES: the lock and manifest files, by name at any depth, that a dependency bot's version bump
+# may change beside the workflows and actions under .github/ (bot_bump).
+BOT_PIN_FILES="go.mod go.sum package.json package-lock.json npm-shrinkwrap.json yarn.lock pnpm-lock.yaml
+requirements.txt poetry.lock uv.lock Pipfile Pipfile.lock pyproject.toml Cargo.toml Cargo.lock Gemfile
+Gemfile.lock composer.json composer.lock .terraform.lock.hcl"
+
+# bot_bump <parent> <change> <author> <head> [<exclude pathspec>...] — true when <change> is a dependency
+# bot's version bump: <author> is app/dependabot or app/renovate exactly (gh pr list's login for that
+# bot), <head> starts with that bot's branch prefix (dependabot/, renovate/), and <change>'s diff from
+# <parent>, past the given excludes (board_excludes), changes something and nothing but files under
+# .github/workflows/ or .github/actions/ and files named in BOT_PIN_FILES. False when git cannot answer.
+bot_bump() {
+  local a="$1" c="$2" head="$4" pre f pins=() rc=0
+  case "$3" in
+    app/dependabot) pre=dependabot/ ;;
+    app/renovate) pre=renovate/ ;;
+    *) return 1 ;;
+  esac
+  shift 4
+  [[ "${head}" == "${pre}"?* ]] || return 1   # loose-match: ok pre is quoted, a fixed prefix from the case above
+  for f in ${BOT_PIN_FILES}; do pins+=(":(exclude,glob)**/${f}"); done
+  git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- . ':(exclude).github/workflows/' \
+    ':(exclude).github/actions/' "${pins[@]}" "$@" < /dev/null > /dev/null 2>&1 || rc=$?
+  [[ ${rc} == 0 ]] || return 1
+  rc=0; git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- . "$@" < /dev/null > /dev/null 2>&1 || rc=$?
   [[ ${rc} == 1 ]]
 }
 

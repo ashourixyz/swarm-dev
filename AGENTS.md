@@ -101,6 +101,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   Every other machine follows `stable`, which the lead moves when the stage ends.
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
   In swarm-dev's own repo, a PR that changes only files under `tests/`, and a `port: true` story's PR whose changed `tests/` files are all in its `touches`, ship as a patch too.
+  In any repo, a Dependabot or Renovate PR on its own `dependabot/` or `renovate/` branch that changes only dependency pins ships as a patch too.
   Otherwise `merge --release` refuses the patch, and the fix ships in the next minor, after its retro.
 - Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`: go through the retro with the user first ([the retro gate](docs/reference-merging.md#the-retro-gate)).
 
@@ -374,3 +375,4 @@ the release PR body has a `Docs: none — <reason>` line.
 In swarm-dev's own repo, that check also counts `cmd/`, `internal/` and `go.mod` as code.
 It also refuses a minor bump with no done `<board>/retros/v<new>.md` on `main` covering it, and a patch bump while a change since origin's tag is not from a `fix: true` story or a fix-main build, under either merge setting ([§ The retro gate](docs/reference-merging.md#the-retro-gate)).
 In swarm-dev's own repo, that patch check also passes a change only under `tests/`, and a `port: true` story whose `touches` list every `tests/` file it changes.
+In any repo, that patch check also passes a Dependabot or Renovate PR that changes only dependency pins.

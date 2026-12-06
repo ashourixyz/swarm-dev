@@ -321,7 +321,7 @@ c="$(squashed fix-a bin/f.sh README.md)"; gone docs/epics/shipped.md; prs 1=rele
 human_release as_patch
 is "the retro gate, merge = human, a grant and a fix-only patch: exits 0" 0 "${rc}"
 check "the retro gate, merge = human, a grant and a fix-only patch: merged" merged
-check "the retro gate, merge = human, a grant and a fix-only patch: says so" said "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true story or a fix-main build"
+check "the retro gate, merge = human, a grant and a fix-only patch: says so" said "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true story, a fix-main build or a dependency bot's version bump"
 # merge = agent, the same patch; then a commit no PR lists since origin's tag, read from origin's tag
 # whatever the local one says.
 release_pr; as_patch; merge --release "${URL}"
@@ -340,7 +340,7 @@ own_pr; as_patch; merge --release "${OWN}"
 is "the retro gate in the plugin's own repo, a port: true patch whose tests/ files its touches all list: exits 0" 0 "${rc}"
 check "the retro gate in the plugin's own repo, a port: true patch whose tests/ files its touches all list: merged" merged
 check "the retro gate in the plugin's own repo, a port: true patch: its pass line names port: true and tests-only changes" \
-  said "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true or port: true story, a fix-main build or a change only under tests/"
+  said "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"
 # The epic's gate case: trusted-go-port's own PR, replayed. Before the tag, main holds
 # bin/lib/require_trusted.py and the story with port: true and its touches as main had them (copied
 # word for word, plus tests/select_tests_test.sh, which the lead added to the story; the fixture's
@@ -365,7 +365,7 @@ own_pr; as_patch; merge --release "${OWN}"
 is "the gate case, trusted-go-port's PR as a patch: exits 0" 0 "${rc}"
 check "the gate case, trusted-go-port's PR as a patch: merged" merged
 check "the gate case, trusted-go-port's PR as a patch: its pass line names port: true" \
-  said "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true or port: true story, a fix-main build or a change only under tests/"
+  said "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"
 retag   # the next patch's window starts after the port stories, which are no fix in o/r
 commit bin/g.sh README.md; c="$(gt rev-parse HEAD)"
 release_pr; as_patch; merge --release "${URL}"; refused "the retro gate, a patch with a commit no PR lists" \
