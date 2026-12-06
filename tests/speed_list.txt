@@ -4,6 +4,7 @@
 codex_declines
 dropped_entry_scan
 flow_sections
+gate_next_cached
 next
 resend_delivery
 retro_sections
