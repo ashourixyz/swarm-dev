@@ -98,12 +98,12 @@ tests/binary_build_test.sh drives the build in a git checkout of a copy of the t
 A name with no marker runs its bash arm, and the check for its marker starts no process.
 tests/swarm_commands.sh reads each marker as a command name for doc_check, skill_test, port_names and events_test.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
-Its runner, `bin/lib/flow_report.py` for flow, reads that folder to know which sections are Go, and starts nothing to find out.
+Its runner, `bin/lib/flow_report.py` for flow and `bin/lib/retro_report.py` for retro, reads that folder to know which sections are Go, and starts nothing to find out.
 It runs each one as `<binary> _section <runner> <name> <context arguments>`, and the `_section` entry has its marker `bin/ported/_section`.
 `section_bin` in `bin/lib/reports.sh` gives the runner the binary, and calls `binary_path` only when the folder holds a marker.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
-No marker ships yet: the one Go section is a fixture for the tests.
+No marker ships yet: each runner's one Go section is a fixture for the tests.
 `cmd/swarm`'s `TestTableMatchesMarkers` fails when the Go table and the markers name different commands.
 A fixture entry, such as `wrapper-fixture`, has no marker in the tree.
 tests/binary_dispatch_test.sh adds that marker in a copy of the tree to drive the wrapper.
@@ -117,6 +117,7 @@ It sets `SWARM_PROJECT` to the frame's project, so the nested `swarm.sh` finds t
 It passes `SWARM_GH_VIA` on as the binary got it, so the nested call logs its gh calls under the same via.
 stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
+`signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
 The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
 `binary_run` is a subshell that execs the binary with the frame handed over, and it starts no nested `swarm.sh`.

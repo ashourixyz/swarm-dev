@@ -1,6 +1,7 @@
 package merge
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -32,6 +33,15 @@ type Deps struct {
 	Sleep  func(time.Duration)
 	Stdout io.Writer // what ci_gate.py prints, its answer and its error line among them
 	Stderr io.Writer // what it prints to sys.stderr: main's warnings
+	// StopContext and IgnoreStops are functions because this package imports no os/signal: the
+	// wiring's signals.go is the one file that may. StopContext returns a context that the first
+	// TERM, HUP or INT cancels, with the signal's name (SIGTERM, SIGHUP or SIGINT) as its cause's
+	// text, as ci_gate.py's Stopped carries it, and a release. From that signal on the three are
+	// ignored, so the stop it starts runs to the end. queued waits under it.
+	StopContext func(parent context.Context) (context.Context, context.CancelFunc)
+	// IgnoreStops runs f with TERM, HUP and INT ignored, and they stay ignored until the process
+	// exits, as stop_pr never undoes its SIG_IGN. stop runs inside it.
+	IgnoreStops func(f func())
 }
 
 // Mode is one ci_gate subcommand. It runs on repo, the <owner/repo> argument, with the arguments

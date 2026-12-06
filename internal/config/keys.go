@@ -17,6 +17,7 @@ var keys = []key{
 	{name: "merge", def: "human"},
 	{name: "stall_minutes", def: "30"},
 	{name: "queue_minutes", def: "30"},
+	{name: "question_minutes", def: "60"},
 	{name: "sonnet_share", def: "0"},
 	{name: "risky_effort", def: "xhigh"},
 	{name: "escalate_after", def: "2"},
@@ -39,6 +40,7 @@ var keys = []key{
 	{name: "commit_trailers", def: ""},
 	{name: "agent_env", def: ""},
 	{name: "usage_warn_percent", def: ""},
+	{name: "plan_parallel", def: "3"},
 }
 
 // removedKeys are the keys an older swarm-dev read, in REMOVED_KEYS' order: a config that sets one
