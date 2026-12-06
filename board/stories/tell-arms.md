@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-tell
+port: true
+depends_on: [watch-arms, red-scan-switch, rate-backoff-entry, readers-exit, port-agent-starts]
+needs: watch-arms: the `_ladder-step` arm this extends. red-scan-switch and rate-backoff-entry: each adds a word to bin/swarm.sh:READ_ONLY_COMMANDS and tests/events_test.sh:RO_EXPECTED, the lines this extends.; the epics this one waits on (readers-exit, port-agent-starts): this epic is planned ahead of them, so every story waits until they land
+touches: [bin/swarm.sh:dispatch tell bridge arms, bin/swarm.sh:dispatch _ladder-step arm, bin/swarm.sh:READ_ONLY_COMMANDS, tests/events_test.sh:RO_EXPECTED, tests/tell_arms_test.sh, docs/port/exit-codes.tsv:tell arm rows, scripts/test-map.tsv:tests/tell_arms_test.sh row]
+estimate_lines: 220
+easy: false
+---
+
+# The bash rules other epics own that tell calls get one-call dispatch arms the Go can bridge
+
+Needs watch-arms' `_ladder-step <slug> <trigger>` arm, which this extends. red-scan-switch and rate-backoff-entry add words to the same READ_ONLY_COMMANDS and RO_EXPECTED lines, so this waits on them. Bash only; no output changes. These rules stay bash when port-tell builds: their epics (port-upgrade, port-conduct, port-review-agent, port-step-up, port-story) do not come before it. P3 keeps one copy: the Go runs each through the bridge. Each arm is one call of its function, printing and exiting as it does, with no logic of its own: the Go does any combining and every bound (Go-first). The arms: `_upgrade-state <name> <pane>` (upgrade_state, lifecycle.sh:6957; it already reads UPGRADE_HERDR, lifecycle.sh:6407, which the Go sets to the list it read); `_conduct-epic <name>` (build.sh:2524); `_review-round <slug>` (build.sh:915); `_top-rung <slug>` (top_rung's exit, lifecycle.sh:1656); `_top-rung-since <slug>` (what top_rung_since prints, lifecycle.sh:1665); `_top-rung-hold <slug> <findings> <round>` (lifecycle.sh:1680, its dies on stderr as today); `_findings-goal <slug> <since> <goal-file> <from>` (build.sh:10, TELL_PANE read from the environment as deliver_prompt reads it); `_record-incident <name> <outcome>` (agents.sh:1051); `_restart-session <session>` (lifecycle.sh:1233); and `_api-stopped <name> <pane>` (agents.sh:1405), unless port-next's Go already holds stop_kind, in which case the PR says so and adds none. Extend `_ladder-step` to pass ladder_step's optional findings file (lifecycle.sh:1400), with STEP_UP_PARTWAY (4) and STEP_UP_BUSY (5) as its exit codes. None is logged: each joins READ_ONLY_COMMANDS (bin/swarm.sh:948) and RO_EXPECTED (tests/events_test.sh:181), as `_step-up` does. The lines an arm's function writes (held, review-finished, incident, escalate) are its own record_event calls, as today. docs/port/exit-codes.tsv gains each arm's rows.
+
+**Done when:**
+- (1) New cases in tests/tell_arms_test.sh drive each arm through swarm.sh with herdr and claude stubs: upgrade_state's idle, busy, gone and herdr answers, and no herdr list call while UPGRADE_HERDR is set; a cut conductor name to its epic, and the backlog's; round 1 and round 2; the top rung reached and not; top_rung_since's time; a hold taken and one refused (escalated_from:); a goal sent; an incident line with slug= and role=; a resume argv of resume_file's shape and one not; a stop and no stop; `_ladder-step` with a findings file reaching `_step-up` with it, and 5 while the step lock is held. Each exit and output is its function's. (2) Each case goes red on a worktree copy without .git with its arm's exit inverted or an argument dropped; the PR quotes the FAIL lines. (3) tests/events_test.sh and the docs/port list tests pass; shellcheck, make check and scripts/select-tests.sh --run pass.

@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-tell
+port: true
+depends_on: [store-start-methods, free-name-go, turn-over-binary, session-sites-binary, panes-runner-methods, screen-sites-binary, readers-exit, port-agent-starts]
+needs: store-start-methods: internal/dirlock. free-name-go: agentnames.ReadState. turn-over-binary: sessiontail.Ended. session-sites-binary: SessionID. panes-runner-methods: AgentRunner.ReadPane. screen-sites-binary: internal/screen's clear rule.; the epics this one waits on (readers-exit, port-agent-starts): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/tells/files.go, internal/tells/files_test.go, internal/tells/state.go, internal/tells/state_test.go, scripts/test-map.tsv:internal/tells row]
+estimate_lines: 290
+easy: false
+---
+
+# Go that nothing runs: the tell queue's names, its lock, its order and the state reads that tell and its check share
+
+Needs store-start-methods' internal/dirlock; free-name-go's agentnames.ReadState; turn-over-binary's sessiontail.Ended; session-sites-binary's SessionID (sessions-go); panes-runner-methods' AgentRunner.ReadPane; screen-sites-binary's clear rule (internal/screen/clear.go). New rules package internal/tells: the queue's base. The other Go stories of this epic take it as funcs in their Deps, which the wiring stories fill, so all of them build at once. Type Dir, over iface.Store and the clock, with these methods, under these names, which the other stories' Deps name. Entry(name, kind) is `.swarm/tells/<name>.<kind>`. Sending, Claimed, Direct, Sent, Tries, ListFail, Later, Undelivered and UndeliveredBody give the names bash adds to it or to <name>: .sending.<token>, .claimed.<token>, .direct.<pid>, .sent, .tries, .listfail, .later, .undelivered and .undelivered.md. The entry's first line is `<slug> <pane> <from> <born>`, born an int64 of nanoseconds (agents.sh:2348-2357). Lock(base) is note_lock (:2155-2163), the one Go copy for the queue and the inbox: dirlock.Take on `<base>.lock`, 50 tries 0.1 s apart and unscaled, as `sleep 0.1` is, with a lock older than a minute removed. Queued (:2494): .findings, .nudge and .resume, oldest mtime first, ties ordered as `ls -1tr` orders them on Linux and macOS. CheckLive (:2515): the .later line's time, token and pid, the pid alive through Store.Alive, within TELL_CHECK_DEAD_SECS. Count (:2730). State (:2373): ReadState's word, with busy read as idle on an API stop or a turn over on the recorded session. The API stop is a func, the `_api-stopped` arm (tell-arms) until its rule is Go. PaneClear (:2818): one ReadPane bounded at TELL_HERDR_WAIT (10 s), then the screen's clear rule and its clause with 1, or `its pane could not be read` with 2. Constants: TELL_QUEUE_TRIES 3, TELL_LIST_TRIES 5, TELL_CHECK_DEAD_SECS 600, TELL_HERDR_WAIT 10. Each case's result is recorded from the bash.
+
+**Done when:**
+- (1) Go tests through fakes: Lock makes exactly `<base>.lock` with mkdir(2), fails while a folder is there, gives up after its 50 tries, and clears one older than a minute; each name method gives the path bash makes for a sample name and kind; Queued's order over three kinds and a tie; CheckLive with a dead pid, a stale time and a malformed line; State's busy read idle on each of the two; PaneClear's 0, its 1 with each clause, and 2. (2) Each goes red on a worktree copy without .git with its rule broken: the stale clear always on, Queued newest first, CheckLive ignoring the pid, Sending's suffix changed. The PR quotes the FAIL lines. (3) gofmt -l . prints nothing; go vet ./... and go test ./... (internal/layers included) pass; scripts/test-map.tsv maps internal/tells to the tell tests.
