@@ -710,9 +710,6 @@ check "the wait-failed: line is no queue item: not in seen, not logged" no_exit_
 # --- a failed read inside the real lead_queue, no stub: each file below cannot be read, so a $(...) in it fails
 # (a die, or awk's error), and the poll ends as above, with that read's status, never on a queue missing what
 # it skipped.
-# failed_nonzero — failed_with, for whatever non-zero status the run exited with: the failed read's own
-# (state_value's die is 1, awk's open error 2), never a timeout's 1 with its line.
-failed_nonzero() { [[ "$(rc)" =~ ^[1-9][0-9]*$ ]] && failed_with "$(rc)"; }
 # unread <what> <file> — make <file> unreadable after a good first read, run wait --lead, and check the run.
 unread() {
   lead 0; cp "${P}/.swarm/lead/seen" "${ROOT}/seen.before"; again

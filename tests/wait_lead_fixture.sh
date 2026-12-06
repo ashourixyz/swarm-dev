@@ -289,3 +289,6 @@ restarted() {
   for pid in $(pgrep -f "swarm.sh review-agent $1 " || true); do kill "${pid}" 2>/dev/null || true; done
   return 1
 }
+# failed_nonzero — failed_with, for whatever non-zero status the run exited with: the failed read's own
+# (state_value's die is 1, awk's open error 2), never a timeout's 1 with its line.
+failed_nonzero() { [[ "$(rc)" =~ ^[1-9][0-9]*$ ]] && failed_with "$(rc)"; }
