@@ -632,7 +632,9 @@ base_for() {
 
 # The model and effort for each role. This is the one place the policy lives
 # (docs/reference-models.md § Model and effort explains the reasoning). ROLE_GROUPS lists every role policy
-# knows, by group: the usage message reads it.
+# knows, by group: the usage message reads it. A role whose model is one of LADDER_MODELS below min_model
+# runs on min_model at its own effort; any other model (codex's, a full model name in fallback_reviewer)
+# is left as it is.
 ROLE_GROUPS="design:epic,epic-review,hld,hld-review,hld-lead planning:survey,lead,skeptic,critic,codex building:code,code-risky,code-sonnet,docs,chore,escalate conducting:conduct,review,review-fallback"
 roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r//,/ }"; echo "${r# }"; }
 # BUILDER_ROLES: the building group, the roles that build a story (outcomes, builder_subagent_model),
@@ -641,29 +643,35 @@ roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r/
 LEGACY_BUILDER_ROLES="verify"
 BUILDER_ROLES="${ROLE_GROUPS#*building:}"; BUILDER_ROLES="${BUILDER_ROLES%% *}"; BUILDER_ROLES="${BUILDER_ROLES//,/ } ${LEGACY_BUILDER_ROLES}"
 policy() {
-  # shellcheck disable=SC2154 # CFG_risky_effort is set from bin/settings/ by load_settings
+  local line model below=" ${LADDER_MODELS} "
+  # shellcheck disable=SC2154 # CFG_risky_effort and CFG_min_model are set from bin/settings/ by load_settings
   case "$1" in
-    epic)       echo "claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
-    epic-review) echo "claude fable xhigh" ;;  # attacks the finished draft before it is agreed
-    hld)        echo "claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
-    hld-review) echo "claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
-    hld-lead)   echo "claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
-    survey)     echo "claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
-    lead)       echo "claude opus xhigh" ;;    # one decomposition decides the whole epic
-    skeptic)    echo "claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
-    critic)     echo "claude opus high" ;;
-    codex)      echo "codex default high" ;;   # a different model family, read-only
-    code)       echo "claude opus high" ;;
-    code-risky) echo "claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
-    code-sonnet) echo "claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
-    docs)       echo "claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
-    chore)      echo "claude haiku medium" ;;  # mechanical edits with a checkable result
-    escalate)   echo "claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
-    conduct)    echo "claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
-    review)     echo "claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
-    review-fallback) echo "claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
+    epic)       line="claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
+    epic-review) line="claude fable xhigh" ;;  # attacks the finished draft before it is agreed
+    hld)        line="claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
+    hld-review) line="claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
+    hld-lead)   line="claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
+    survey)     line="claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
+    lead)       line="claude opus xhigh" ;;    # one decomposition decides the whole epic
+    skeptic)    line="claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
+    critic)     line="claude opus high" ;;
+    codex)      line="codex default high" ;;   # a different model family, read-only
+    code)       line="claude opus high" ;;
+    code-risky) line="claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
+    code-sonnet) line="claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
+    docs)       line="claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
+    chore)      line="claude haiku medium" ;;  # mechanical edits with a checkable result
+    escalate)   line="claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
+    conduct)    line="claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
+    review)     line="claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
+    review-fallback) line="claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
     *) die "unknown role '$1' ($(roles))" ;;
   esac
+  # The models below the floor, each between spaces; builtins only, so a policy read starts no process.
+  below="${below%%" ${CFG_min_model} "*} "
+  model="${line#* }"; model="${model%% *}"
+  [[ "${below}" != *" ${model} "* ]] || line="${line%% *} ${CFG_min_model} ${line##* }"
+  echo "${line}"
 }
 
 # LADDER_MODELS: the models a building role runs on, low to high (the policy's). escalate_ladder names

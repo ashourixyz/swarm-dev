@@ -191,6 +191,32 @@ for v in medium low max ""; do
   check "risky_effort = '${v}' is refused, naming file, line, key and value" "yes" \
     "$(fails_with "${p}/.claude/swarm/config:1: risky_effort must be xhigh or high, not '${v}'" run "${p}" config)"
 done
+# min_model: the lowest model policy gives a Claude role. It ships sonnet, so a chore builds on Sonnet;
+# haiku keeps it on Haiku, and opus raises every role below Opus, each at its own effort.
+check "min_model ships sonnet" "sonnet" "$(project "${p}"; run "${p}" config min_model)"
+check "with no min_model, policy chore is sonnet at its own effort" "claude sonnet medium" "$(run "${p}" policy chore)"
+check "with no min_model, policy survey stays sonnet and code stays opus" "claude sonnet high|claude opus high" \
+  "$(run "${p}" policy survey)|$(run "${p}" policy code)"
+project "${p}" "min_model = haiku"
+check "min_model = haiku: policy chore is haiku, as before the floor" "claude haiku medium" "$(run "${p}" policy chore)"
+project "${p}" "min_model = opus"
+check "min_model = opus: chore, docs and code-sonnet run on opus at their own efforts, and fable roles stay fable" \
+  "claude opus medium|claude opus medium|claude opus high|claude fable xhigh" \
+  "$(run "${p}" policy chore)|$(run "${p}" policy docs)|$(run "${p}" policy code-sonnet)|$(run "${p}" policy escalate)"
+# Every role, as policy's own refusal names them: each Claude role on opus or fable, codex unchanged.
+all_roles="$(run "${p}" policy no-such-role || true)"; all_roles="${all_roles##*(}"; all_roles="${all_roles%)*}"
+below=""
+for r in ${all_roles}; do
+  line="$(run "${p}" policy "${r}")"
+  case "${line}" in "claude opus "*|"claude fable "*|"codex default high") ;; *) below+="${below:+, }${r}: ${line}" ;; esac
+done
+check "min_model = opus: every role policy knows (more than a few) prints opus or higher" "yes|" \
+  "$([[ $(wc -w <<< "${all_roles}") -gt 10 ]] && echo yes || echo "no roles read: '${all_roles}'")|${below}"
+for v in gpt Sonnet ""; do
+  project "${p}" "min_model = ${v}"
+  check "min_model = '${v}' is refused at load, naming file, line, key and value" "yes" \
+    "$(fails_with "${p}/.claude/swarm/config:1: min_model must be haiku, sonnet, opus or fable, not '${v}'" run "${p}" config)"
+done
 # demote_kinds: finding kinds, each as log-finding takes it (kebab-case, 32 characters at most). Ships empty (off).
 check "demote_kinds ships empty (off)" "" "$(project "${p}"; run "${p}" config demote_kinds)"
 for v in duplicate-code,efficiency efficiency "$(printf 'a%.0s' {1..32})"; do

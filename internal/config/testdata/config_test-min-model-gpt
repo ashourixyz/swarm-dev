@@ -1,0 +1,2 @@
+# written by the min_model story, checked at tests/config_test.sh; site: one-of
+min_model = gpt
