@@ -941,6 +941,7 @@ dispatch() {
 # _declines is the one codex_story_prompt runs: it reads findings.tsv and writes nothing.
 # _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
 # _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
+# _clashes is the one clash_parent runs: it reads the board's stories and writes nothing.
 # _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
@@ -953,7 +954,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor stalls _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes stalls _close-when-idle"
 
 # timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
 # run_time_start <command> — note the run's start, its time and the 1-minute load average then.

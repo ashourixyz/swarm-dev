@@ -46,13 +46,18 @@ type StoryMissing struct{ Slug string }
 func (e StoryMissing) Error() string { return "no story " + e.Slug + " on the board" }
 
 // Rows gives a row for each story on the board whose touches clash (Overlap) with me's, sorted by
-// slug. It leaves out me itself, a story me depends on (its parent), a story that depends on me (its
-// child), since a stacked story starts on its parents' branches, and a story of me's own epic,
+// slug. It leaves out me itself, a story me waits on (its parent, by depends_on or stacked_on: Links),
+// a story that waits on me (its child), since a stacked story starts on its parents' branches, and a story of me's own epic,
 // which its conductor orders. A story with no epic: is in no epic, so it is never left out for
 // that. Each story's front matter is read as Front reads it, so a value swarm.sh wrote to its state
 // file wins, and the stories folder's README.md is no story. The error is Front's for any story
 // file, or StoryMissing when me has no file.
 func Rows(st iface.Store, b Board, me string) ([]Row, error) {
+	return rows(st, b, me, false)
+}
+
+// rows is Rows, and with anyEpic Clashes, which keeps the stories of me's own epic.
+func rows(st iface.Store, b Board, me string, anyEpic bool) ([]Row, error) {
 	paths, err := st.Glob(b.Stories, mdGlob)
 	if err != nil {
 		return nil, err
@@ -72,7 +77,7 @@ func Rows(st iface.Store, b Board, me string) ([]Row, error) {
 	if !ok {
 		return nil, StoryMissing{Slug: me}
 	}
-	mineEntries, myDeps := Entries(st, mine, b.Project, b.Repos), Deps(mine)
+	mineEntries, myDeps := Entries(st, mine, b.Project, b.Repos), Links(mine)
 	slugs := make([]string, 0, len(fms))
 	for s := range fms {
 		slugs = append(slugs, s)
@@ -81,7 +86,7 @@ func Rows(st iface.Store, b Board, me string) ([]Row, error) {
 	var out []Row
 	for _, slug := range slugs {
 		fm := fms[slug]
-		if slug == me || myDeps[slug] || Deps(fm)[me] || fm["epic"] != "" && fm["epic"] == mine["epic"] {
+		if slug == me || myDeps[slug] || Links(fm)[me] || !anyEpic && fm["epic"] != "" && fm["epic"] == mine["epic"] {
 			continue
 		}
 		if hit := clashing(Entries(st, fm, b.Project, b.Repos), mineEntries); len(hit) > 0 {

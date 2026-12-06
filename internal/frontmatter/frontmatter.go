@@ -25,7 +25,7 @@ var ErrGone = errors.New("frontmatter: the item is gone")
 // setFMKeys is bin/lib/board.sh's SET_FM_KEYS, in its order: the keys swarm.sh writes to an item's
 // state file, and the only keys whose state line is read.
 var setFMKeys = []string{
-	"attempts", "kind", "escalated_from", "held_for", "held_by", "kept", "status", "prs", "protected", "unasked_plan",
+	"attempts", "kind", "escalated_from", "held_for", "held_by", "kept", "status", "prs", "protected", "unasked_plan", "stacked_on",
 }
 
 // SetFMKeys returns a copy of bin/lib/board.sh's SET_FM_KEYS, in its order.
