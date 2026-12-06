@@ -31,6 +31,10 @@ bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/com
 # _dropped-lines, merge_rules_test.sh merge's hold, and nopy_test.sh runs fx_dropped_entry_scan with
 # python3 stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/merge/dropped*.go cmd/swarm/dropped.go	tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The review carry and its entry (base_merges_only's Go): review_head_test.sh drives merge --head across a
+# merge of the base, merge_base_accept_test.sh its refusals, and review_agent_test.sh review --head. The Go
+# row's tests are its floor, since a path takes this row and not that one.
+internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
 # outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
 # bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to

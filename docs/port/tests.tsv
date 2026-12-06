@@ -137,6 +137,7 @@ tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared
 tests/retro_test.sh	py	rewrite-from-outside		helpers-shared
 tests/review_agent_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside		port-tell
+tests/review_head_test.sh	lib	rewrite-from-outside		port-merge
 tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-reports
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews
 tests/roles_test.sh	text	rewrite-from-outside	a Go test fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers

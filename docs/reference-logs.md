@@ -118,6 +118,7 @@ The stall rule skips those lines, because none is a sign of life.
   It has `round=N verdict=decline-only`, and so does the `review` line after it.
   A `review --head` that succeeds also writes `review-finished <slug>`, outcome `ok`, just before its own line and with the same fields; a review refused `held:` writes none.
   A `review --head` that takes a green head adding only git's own clean merges of the base to the reviewed one, and is not held, writes `base-accepted <slug>`, outcome `<new head> from <reviewed head>`, once per such PR, before its own line.
+  It writes the same line for a head whose review carried: one whose merges of the base leave the PR's own diff as it was.
   Neither `decline-only`, `review-finished` nor `base-accepted` is a command of its own.
 - `review-agent`: A `review-agent` start and a `review-agent:next` line (outcome `ok (round N)`) have `round=`, the round each starts.
   A round ends with one of four verdicts in `verdict=`, beside its `round=`.
