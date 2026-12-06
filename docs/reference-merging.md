@@ -495,6 +495,7 @@ Most Go-port PRs add rows to the same few list files, so two of them often confl
 When GitHub answers 422 and the head has not moved (a conflict), `merge` first tries to resolve the conflict itself.
 It fetches the PR's head and the base into the repo's clone, as the dropped-lines check does, and has `git merge-tree` merge them with diff3 conflict markers, which touches no branch, worktree or index.
 It resolves the conflict only when every conflicted file is an append-only list file: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+The clash rule reads the same set, from `internal/listfile`, so two stories that both name a list file build at once ([reference-building.md](reference-building.md), § Pick the wave).
 Each conflicted file must have three plain-file versions (the common ancestor's, the PR's and the base's), none with a line that starts like a conflict marker, and git must report only content conflicts.
 In every conflict hunk the base part must be empty, so both sides only added lines there.
 Each hunk then becomes the PR's lines, then the base's; everything outside the hunks stays as git merged it.
