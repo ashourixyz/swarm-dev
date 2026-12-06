@@ -298,6 +298,10 @@ Development rules for anyone, agent or person, working in this repository:
 - A new registry that many stories will add to is a folder of one file per entry, read in a fixed order, never one shared line or table.
   Two PRs that each extend one line conflict, and two stories that name it in `touches` clash and wait for each other.
   The settings are one: a new setting is a file `bin/settings/<NNN>-<key>`, and [settings.go](bin/settings/settings.go) there gives its form.
+- While the port to Go runs, new commands and new logic land in Go, not in more bash or Python.
+  A new command is a binary entry (its own file under `cmd/swarm/` and a marker in `bin/ported/`), with its rules in a rules package under `internal/`.
+  New logic in an area the port already has in Go goes in that Go package.
+  A fix to bash or Python not yet ported stays small and in place, and its PR says which port story or epic picks it up.
 - Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
