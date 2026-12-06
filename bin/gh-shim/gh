@@ -169,8 +169,8 @@ keep_rate() {
   [[ -z "${r_res}" || "${r_res}" == "${RATE_CORE}" ]] || return 0
   line="${r_left} ${r_limit} ${r_reset}"
   { IFS= read -r was; IFS= read -r gql; } 2>/dev/null < "${SWARM_GH_RATE}" || true
-  [[ "${was}" != "${RATE_GRAPHQL} "* ]] || { gql="${was}"; was=""; }
-  [[ "${gql}" == "${RATE_GRAPHQL} "* ]] || gql=""
+  [[ "${was}" != "${RATE_GRAPHQL} "* ]] || { gql="${was}"; was=""; }   # loose-match: ok RATE_GRAPHQL is a fixed word
+  [[ "${gql}" == "${RATE_GRAPHQL} "* ]] || gql=""   # loose-match: ok RATE_GRAPHQL is a fixed word
   [[ "${was}" != "${line}" ]] || return 0
   { printf '%s\n' "${line}" ${gql:+"${gql}"} > "${SWARM_GH_RATE}.$$.tmp" && mv -f "${SWARM_GH_RATE}.$$.tmp" "${SWARM_GH_RATE}"; } 2>/dev/null \
     || rm -f "${SWARM_GH_RATE}.$$.tmp"

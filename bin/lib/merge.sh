@@ -2932,24 +2932,31 @@ poll_graphql_due() {
 # The open-PR list a watch poll reads of a repo, by GraphQL (pr_poll_graphql open): the newest-updated 100
 # (WATCH_GRAPHQL_PAGE), each with its head, its mergeable state and its last commit's checks, and the budget.
 WATCH_GRAPHQL_PAGE=100
-WATCH_GRAPHQL="query(\$o: String!, \$r: String!) { rateLimit { remaining limit resetAt } repository(owner: \$o, name: \$r) {
-  pullRequests(states: OPEN, first: ${WATCH_GRAPHQL_PAGE}, orderBy: {field: UPDATED_AT, direction: DESC}) { totalCount nodes {
-  number headRefOid headRefName updatedAt mergeable commits(last: 1) { nodes { commit { oid
-  statusCheckRollup { contexts(first: ${WATCH_GRAPHQL_PAGE}) { totalCount nodes { __typename ... on CheckRun { status } } } } } } } } } } }"
+WATCH_GRAPHQL="query(\$o: String!, \$r: String!) { rateLimit { remaining limit resetAt } repository(owner: \$o, name: \$r) {"
+WATCH_GRAPHQL+=" pullRequests(states: OPEN, first: ${WATCH_GRAPHQL_PAGE}, orderBy: {field: UPDATED_AT, direction: DESC}) { totalCount nodes {"
+WATCH_GRAPHQL+=" number headRefOid headRefName updatedAt mergeable commits(last: 1) { nodes { commit { oid"
+WATCH_GRAPHQL+=" statusCheckRollup { contexts(first: ${WATCH_GRAPHQL_PAGE}) { totalCount nodes { __typename ... on CheckRun { status } } } } } } } } } } }"
 # Its answer as lines (gh's --jq): the budget, `<remaining> <limit> <reset epoch>`, then each story/* PR as
 # `<number> <head> <branch> <updated epoch> <mergeable state> <check runs> <ones not completed>`, the two
 # counts `- -` where the last commit is not the head or has more checks than one page, as watch's REST
-# read of a head's check runs counts its first page. A list of more PRs than one page is an error.
+# read of a head's check runs counts its first page. A list of more PRs than one page is an error. Both
+# strings are one line, built in parts, so no log or error that quotes a call spans lines.
 # shellcheck disable=SC2016 # jq's own $ names, not the shell's
-WATCH_GRAPHQL_ROWS='.data.rateLimit as $l | "\($l.remaining) \($l.limit) \($l.resetAt | fromdateiso8601)",
-  (.data.repository.pullRequests | if .totalCount > (.nodes | length) then error("\(.totalCount) open PRs, past one page") else .nodes[] end
-  | select(.headRefName | startswith("story/")) | .headRefOid as $h
-  | (.commits.nodes[-1].commit // {}) as $c | ($c.statusCheckRollup.contexts // {totalCount: 0, nodes: []}) as $x
-  | [.number, $h, .headRefName, (.updatedAt | fromdateiso8601), .mergeable]
-    + (if $c.oid == $h and $x.totalCount <= ($x.nodes | length)
-       then [$x.nodes[] | select(.__typename == "CheckRun")] | [length, ([.[] | select(.status != "COMPLETED")] | length)]
-       else ["-", "-"] end)
-  | map(tostring) | join(" "))'
+WATCH_GRAPHQL_ROWS='.data.rateLimit as $l | "\($l.remaining) \($l.limit) \($l.resetAt | fromdateiso8601)",'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' (.data.repository.pullRequests | if .totalCount > (.nodes | length) then error("\(.totalCount) open PRs, past one page") else .nodes[] end'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' | select(.headRefName | startswith("story/")) | .headRefOid as $h'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' | (.commits.nodes[-1].commit // {}) as $c | ($c.statusCheckRollup.contexts // {totalCount: 0, nodes: []}) as $x'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' | [.number, $h, .headRefName, (.updatedAt | fromdateiso8601), .mergeable]'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' + (if $c.oid == $h and $x.totalCount <= ($x.nodes | length)'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' then [$x.nodes[] | select(.__typename == "CheckRun")] | [length, ([.[] | select(.status != "COMPLETED")] | length)]'
+WATCH_GRAPHQL_ROWS+=' else ["-", "-"] end) | map(tostring) | join(" "))'
+POLL_WHY_CHARS=200   # the most of a failed GraphQL read's reason pr_poll_graphql says
 
 # poll_rate <output> — set POLL_RATE to the first line of <output> that is a budget, `<remaining> <limit>
 # <reset epoch>` (rate_parse), else empty. A row of watch's list has more fields, and a notice none such.
@@ -2982,7 +2989,7 @@ poll_rate() {
 # read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`, until one does. An
 # open read cut at <seconds> is such a failure: watch's REST reads are not bounded either.
 pr_poll_graphql() {
-  local loop="$1" secs="$2" repo="$3" kind="$4" out rc=0 left limit reset now
+  local loop="$1" secs="$2" repo="$3" kind="$4" out rc=0 left limit reset now err why line
   shift 4
   POLL_HEAD="" POLL_RC="" POLL_WHY="" POLL_ROWS="" POLL_SPENT="" POLL_REPLIED=""
   poll_graphql_due "${loop}" || { POLL_SPENT=1; return 1; }
@@ -2993,13 +3000,20 @@ pr_poll_graphql() {
     # Any exit but head mode's, POLL_UNJUDGED's and POLL_REST's is no answer: a python3 that is missing or died.
     (( rc <= POLL_REST )) || { out="ci_gate poll exited ${rc}"; rc=${POLL_REST}; }
   else
-    out="$(within "${secs}" gh api graphql -f query="${WATCH_GRAPHQL}" -f o="${repo%%/*}" -f r="${repo#*/}" -q "${WATCH_GRAPHQL_ROWS}" 2>&1)" || rc=$?
-    (( rc != 142 )) || out="no answer within ${secs}s"
+    # gh's stderr goes to a file of this shell's, read with builtins and removed, so the reason a failure
+    # gives is gh's own last line and never a line of its answer.
+    err="${TMPDIR:-/tmp}/swarm-poll-graphql.$$"
+    out="$(within "${secs}" gh api graphql -f query="${WATCH_GRAPHQL}" -f o="${repo%%/*}" -f r="${repo#*/}" -q "${WATCH_GRAPHQL_ROWS}" 2> "${err}")" || rc=$?
+    why=""; while IFS= read -r line; do [[ -z "${line}" ]] || why="${line}"; done 2>/dev/null < "${err}" || true
+    rm -f "${err}"
+    (( rc != 142 )) || why="no answer within ${secs}s"
+    (( rc == 0 )) || [[ -n "${why}" ]] || why="gh exited ${rc}"
     (( rc == 0 )) || rc=${POLL_REST}
     # An answer with no budget line is no reply to this query: an empty one would read as no open PRs, and
-    # the watch would see none of them. gh's stderr is in it too, so a notice there is passed over.
+    # the watch would see none of them.
     poll_rate "${out}"
-    if (( rc == 0 )) && [[ -z "${POLL_RATE}" ]]; then out="an unreadable GraphQL answer"; rc=${POLL_REST}; fi
+    if (( rc == 0 )) && [[ -z "${POLL_RATE}" ]]; then why="an unreadable GraphQL answer"; rc=${POLL_REST}; fi
+    out="${out}${why:+$'\n'error ${why}}"
   fi
   poll_rate "${out}"
   read -r left limit reset <<< "${POLL_RATE}" || true
@@ -3008,12 +3022,13 @@ pr_poll_graphql() {
     # same: its budget is kept.
     [[ -z "${POLL_RATE}" ]] || POLL_REPLIED=1
     rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
-    out="${out##*$'\n'}"
+    # The reason: the last line, `error <why>` (ci_gate poll's, or gh's stderr's for watch), cut to POLL_WHY_CHARS.
+    out="${out##*$'\n'}"; out="${out#error }"; out="${out:0:${POLL_WHY_CHARS}}"
     # A rate limit is GraphQL's budget gone, or GitHub's per-minute limit: the fallback leaves GraphQL out.
     [[ "${out}" != *[Rr]ate\ [Ll]imit* ]] || POLL_SPENT=1
     if [[ "${POLL_SAID}" == *" ${repo} "* ]]; then return 1; fi
     POLL_SAID+="${repo} "
-    echo "swarm: ${loop}: the GraphQL read of ${repo} failed (${out#error }), so polls read it by REST until one succeeds" >&2
+    echo "swarm: ${loop}: the GraphQL read of ${repo} failed (${out}), so polls read it by REST until one succeeds" >&2
     return 1
   fi
   POLL_SAID="${POLL_SAID// ${repo} / }"

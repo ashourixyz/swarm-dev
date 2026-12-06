@@ -17,7 +17,7 @@
 # Statuses are ${FX}/statuses.json, workflow runs ${FX}/wruns.<n>.json, else ${FX}/wruns.json; the
 # mergeable state ${FX}/mergeable (else MERGEABLE). GraphQL's reply carries rateLimit from ${FX}/gq.rate
 # (`<remaining> <limit> <reset epoch>`, else 4000 of 5000 an hour ahead); with ${FX}/gq.fail the GraphQL
-# call fails, with ${FX}/gq.notice it prints a notice on stderr first, with ${FX}/gq.empty it exits 0 printing nothing, and with ${FX}/gq.spent it and pr view (gh's
+# call fails, with ${FX}/gq.body it fails printing an error body on stdout after its stderr line, with ${FX}/gq.notice it prints a notice on stderr first, with ${FX}/gq.empty it exits 0 printing nothing, and with ${FX}/gq.spent it and pr view (gh's
 # GraphQL head read) fail on a spent GraphQL budget. ${FX}/gq.oid is the last commit's oid in that reply (else ${H}), ${FX}/gq.ctx its count of
 # checks (else as many as it lists), ${FX}/gq.prs the count of open PRs (else 1), so a case can make a reply
 # that cannot stand in for REST's reads. With ${FX}/rate, a REST read with -i prints that budget's headers
@@ -63,6 +63,7 @@ case "$1 $2" in
   "api graphql")
     [ ! -e "${FX}/gq.spent" ] || { echo "GraphQL: API rate limit exceeded for user ID 1." >&2; exit 1; }
     [ ! -e "${FX}/gq.fail" ] || { echo "gh: GraphQL: Something went wrong" >&2; exit 1; }
+    [ ! -e "${FX}/gq.body" ] || { echo "gh: Something went wrong (HTTP 502)" >&2; echo '{"message":"Something went wrong"}'; exit 1; }
     [ ! -e "${FX}/gq.empty" ] || exit 0
     [ ! -e "${FX}/gq.notice" ] || echo "A new release of gh is available: 2.102.0" >&2
     nth checks; left=4000 limit=5000 reset=$(($(date +%s) + 3600)); [ ! -e "${FX}/gq.rate" ] || read -r left limit reset < "${FX}/gq.rate"
@@ -274,6 +275,9 @@ fresh; runs runs.json "$(ID=2 run_ test in_progress)"; echo 1 > "${FX}/stop"; : 
 is "watch with the GraphQL call failing reads by REST" 3 "$(rest_calls | grep -c .)"
 is "watch with the GraphQL call failing says so once" "swarm: watch: the GraphQL read of o/svc failed (gh: GraphQL: Something went wrong), so polls read it by REST until one succeeds" "$(cat "${FX}/err")"
 # An answer that is not the query's (empty, exit 0) is no list of no PRs: watch reads by REST and sees the PR.
+# The reason a failed read gives is gh's own error from stderr, never a line of what it printed on stdout.
+fresh; runs runs.json "$(ID=2 run_ test in_progress)"; echo 1 > "${FX}/stop"; : > "${FX}/gq.body"; swarm watch
+is "a failed watch read names gh's error, not its answer" "swarm: watch: the GraphQL read of o/svc failed (gh: Something went wrong (HTTP 502)), so polls read it by REST until one succeeds" "$(cat "${FX}/err")"
 fresh; : > "${FX}/gq.empty"; echo 1 > "${FX}/stop"; swarm watch
 is "watch on an empty GraphQL answer reads by REST and says the checks finished" "o/svc #3 story/s1 checks finished on ${H:0:7}" "$(cat "${FX}/out")"
 is "watch on an empty GraphQL answer says so once" "swarm: watch: the GraphQL read of o/svc failed (an unreadable GraphQL answer), so polls read it by REST until one succeeds" "$(cat "${FX}/err")"
