@@ -15,6 +15,7 @@ tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
 trap 'rm -rf "${ROOT}"' EXIT
+export HOME="${ROOT}/home" CLAUDE_CONFIG_DIR="${ROOT}/home/.claude"
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 BASH_BIN="$(command -v bash)"
 fails=0
@@ -57,11 +58,12 @@ printf '#!/bin/sh\n[ "$*" = --version ] && { cat "%s/herdr-version"; exit 0; }\n
 # shellcheck disable=SC2016 # the stub's own $(...), which runs when the stub does
 printf '#!/bin/sh\n[ "$*" = "auth status" ] && exit "$(cat "%s/gh-auth")"\nexit 1\n' "${ROOT}" > "${PIECES}/gh"
 for n in claude codex brew apt-get; do printf '#!/bin/sh\nexit 0\n' > "${PIECES}/${n}"; done
-chmod +x "${PIECES}"/*
+# Only the stubs: a chmod through a link would reach the real program, which the test does not own.
+for n in python3 herdr gh claude codex brew apt-get; do chmod +x "${PIECES}/${n}"; done
 
 # The home: Claude Code's config, which trusts the project, and its user settings, which hold the merge
 # rule. The project: a git repo whose origin is on GitHub, with .swarm/ there so the gh shim's log is real.
-H="${ROOT}/home"; P="${ROOT}/proj"; CC="${H}/.claude"
+H="${HOME}"; P="${ROOT}/proj"; CC="${CLAUDE_CONFIG_DIR}"
 mkdir -p "${CC}" "${P}/.claude/swarm" "${P}/.swarm"
 git -C "${P}" init -q
 git -C "${P}" remote add origin https://github.com/o/r.git
