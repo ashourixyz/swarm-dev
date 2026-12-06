@@ -81,6 +81,11 @@ internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cas
 # next_release_test.sh run the gate through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/next_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The clash check's rows and their entry (touches_rows' Go): story --strict reads them, which
+# concurrency_check_test.sh, epic_overlap_test.sh, stacked_test.sh and board_state_test.sh drive, and
+# nopy_test.sh runs fx_touches_rows_body with python3 stubbed. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go	tests/concurrency_check_test.sh tests/epic_overlap_test.sh tests/stacked_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The list-file set (internal/listfile) and the two rules that read it: merge's union through the
 # _union-file entry, which merge_base_moved_test.sh drives, and the clash rule, whose Python copy
 # concurrency_check_test.sh drives. The Go row's tests are its floor, since a path takes this row and not that one.
