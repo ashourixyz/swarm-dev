@@ -183,7 +183,7 @@ func check(name, value, home string) (string, string) {
 		if value != "human" && value != "agent" {
 			return value, bad("human or agent")
 		}
-	case "stall_minutes", "queue_minutes", "question_minutes", "codex_minutes", "step_up_findings":
+	case "stall_minutes", "queue_minutes", "codex_minutes", "step_up_findings", "plan_parallel":
 		if !positiveRE.MatchString(value) {
 			return value, bad("a positive whole number")
 		}

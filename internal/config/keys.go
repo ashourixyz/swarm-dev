@@ -40,6 +40,7 @@ var keys = []key{
 	{name: "commit_trailers", def: ""},
 	{name: "agent_env", def: ""},
 	{name: "usage_warn_percent", def: ""},
+	{name: "plan_parallel", def: "3"},
 }
 
 // removedKeys are the keys an older swarm-dev read, in REMOVED_KEYS' order: a config that sets one

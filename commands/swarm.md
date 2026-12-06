@@ -861,10 +861,10 @@ More rules for the lead:
 
 - Plan epics whose plans do not depend on each other at the same time, not one after another.
   Do not wait for one epic's approval or build before planning the next independent one: whenever
-  fewer than PLAN_PARALLEL plans run, start the next independent
+  fewer plans run than `swarm.sh config plan_parallel` prints, start the next independent
   epic's `/plan-epic <epic>`, for an `active` epic whose `depends_on` are done (a `later` one only
   after `swarm.sh plan-unasked <epic>`, as the `plan-epic` arm says), never a `draft` one.
-  Run at most PLAN_PARALLEL (3) plans' agents at once.
+  Run at most that many plans' agents at once.
   Each plan names its agents and briefs for its epic or HLD (`<name>-<epic>`), so plans do not clash, and the cap bounds the load on the machine.
   A plan counts from its first agent's start until its last agent is closed, so one waiting for the user's approval does not count.
   When one epic must come before another, put

@@ -78,7 +78,7 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   other story, and a name with no story file, is refused before anything closes.
 - **A close never clears unpushed work.** Before any close clears a build, once the builder's pane has closed, it looks for work origin does not have.
   That is a commit on `story/<slug>` or the worktree's HEAD that no branch on origin reaches, read from origin itself, or a tracked file changed and not committed.
-  Untracked files do not count.
+  A new file never added to git counts too, unless `.gitignore` covers it.
   With any, or when git cannot read origin or the worktree, the worktree and branch stay, and stderr names both with the count.
   The close then closes the pane only: nothing is counted, held, handed on or cleared.
   Push the work, or remove the worktree and branch by hand once the work is not wanted.
@@ -236,6 +236,9 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Without one, the week starts Monday 00:00 UTC, the limits are guesses, and Fable counts at its price alone, which counts it low: that day a single weighting read 90.6% where `/usage` showed 95%.
   A reading that is not in that form warns on stderr when the logs are read (at most once every 10 minutes, and not once the week's line has printed), and the estimate runs uncalibrated.
   Any other value of the key stops `swarm.sh` with the file and line
+- `plan_parallel` (default `3`): a whole number from 1: how many epics the lead plans at once ([reference-planning.md](reference-planning.md)).
+  Each plan runs up to about 9 agents, so a higher number costs more load and tokens.
+  Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
   A file in the Makefile's `SLOW` gets three times the limit.
