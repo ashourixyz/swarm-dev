@@ -27,6 +27,16 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - herdr is named on 295 lines of agents.sh: all of it goes through the agent runner interface.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the user (2026-12-06):**
+- One chain may run 4 deep (workspaces-go, then next-pane, then start-agent-go, then name-clash-all-starts), rather than merge two stories into one of about 600 lines.
+- The restore wrapper stays Python text that Go writes. Making it a binary entry changes the command herdr stores, so it is its own story: restore-wrapper-binary (later).
+
 **Your part:**
 - Carve-out (HLD:480-485): none by its wording: the agents' environment is not on the list, and no story here names env:. You merge those PRs anyway (protected package).
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
