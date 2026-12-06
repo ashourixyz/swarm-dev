@@ -47,8 +47,9 @@ Then, in your project:
 
 1. Run `claude` once in the project's folder and accept "do you trust this folder?".
    Agents cannot start in a folder you have not trusted.
-2. Inside herdr, run `swarm.sh doctor` in the project's folder.
-   It prints `ok` or `missing:` for each thing the swarm needs, with the command that installs or fixes each missing one.
+2. Inside herdr, run `claude` in the project's folder and ask it to run `swarm.sh doctor`.
+   Claude Code puts the plugin's `bin/` on its own PATH, not your shell's.
+   doctor prints `ok` or `missing:` for each thing the swarm needs, with the command that installs or fixes each missing one.
 3. Inside herdr, run `claude`, then `/swarm-dev:swarm`. Type the whole name.
    With your yes, it sets up the board, a CI workflow and a pre-commit hook.
    It also tells you about any Claude Code setting to add first, such as the rule that lets agents run `swarm.sh merge`.

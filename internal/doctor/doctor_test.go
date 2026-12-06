@@ -112,3 +112,15 @@ func TestOrigin(t *testing.T) {
 		}
 	}
 }
+
+// If an old python3 on apt gets the missing-package line again, the user runs sudo apt install python3,
+// which keeps the release's old Python, and doctor fails the same way; this goes red.
+func TestOldPythonOnApt(t *testing.T) {
+	got := checkPython(Found{Platform: Apt, Python: true, PythonVersion: "Python 3.8.10"}).Line()
+	if strings.Contains(got, "sudo apt install python3") || !strings.HasSuffix(got, "https://www.python.org/downloads/ and put it first on PATH as python3") {
+		t.Errorf("old python3 on apt: %q", got)
+	}
+	if got := checkPython(Found{Platform: Apt}).Line(); !strings.HasSuffix(got, "Fix: sudo apt install python3") {
+		t.Errorf("no python3 on apt: %q", got)
+	}
+}

@@ -168,6 +168,7 @@ lists them all.
 
 `swarm.sh doctor` checks this machine for everything a first `/swarm-dev:swarm` needs.
 Run it from the project's folder, a git repo; outside one, swarm.sh stops with `not in a swarm project`.
+Run it through Claude Code (ask it to, or let `/swarm-dev:swarm` do it): Claude Code puts the plugin's `bin/` on its own PATH, not your shell's.
 It prints one line per check, in this order:
 
 - `claude` is on PATH, and Claude Code trusts the project's main checkout, as the check before each agent starts reads it.

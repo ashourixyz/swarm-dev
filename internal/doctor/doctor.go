@@ -160,9 +160,15 @@ var (
 	}
 	installGit    = install{brew: "brew install git", apt: "sudo apt install git", link: "see https://git-scm.com/downloads"}
 	installPython = install{brew: "brew install python", apt: "sudo apt install python3", link: "see https://www.python.org/downloads/"}
-	installSha    = install{brew: "brew install coreutils", apt: "sudo apt install coreutils", link: "install sha256sum (GNU coreutils) or shasum (Perl)"}
-	installBash   = install{brew: "brew install bash", apt: "sudo apt install bash", link: "see https://www.gnu.org/software/bash/"}
-	installCodex  = install{
+	// An old python3 on apt is the release's own, and apt install leaves it old: the fix is a newer Python.
+	upgradePython = install{
+		brew: "brew install python",
+		apt:  "this release's apt python3 is older; install Python " + MinPython + " or later from https://www.python.org/downloads/ and put it first on PATH as python3",
+		link: "see https://www.python.org/downloads/",
+	}
+	installSha   = install{brew: "brew install coreutils", apt: "sudo apt install coreutils", link: "install sha256sum (GNU coreutils) or shasum (Perl)"}
+	installBash  = install{brew: "brew install bash", apt: "sudo apt install bash", link: "see https://www.gnu.org/software/bash/"}
+	installCodex = install{
 		brew: "brew install --cask codex",
 		apt:  "npm install -g @openai/codex",
 		link: "npm install -g @openai/codex (https://github.com/openai/codex)",
@@ -289,7 +295,7 @@ func checkPython(f Found) Result {
 			installPython.on(f.Platform))
 	case !AtLeast(strings.TrimPrefix(firstLine(f.PythonVersion), "Python "), MinPython):
 		return missing(name, "python3 --version says '"+firstLine(f.PythonVersion)+"', and swarm.sh's helpers in bin/lib need "+
-			MinPython+" or later", installPython.on(f.Platform))
+			MinPython+" or later", upgradePython.on(f.Platform))
 	}
 	return ok(name, firstLine(f.PythonVersion))
 }
