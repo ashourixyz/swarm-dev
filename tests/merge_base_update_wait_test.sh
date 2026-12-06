@@ -298,7 +298,7 @@ watch_for() {
     if [[ $(grep -c 'pulls?state=open' "${W}/calls" || true) -ge 3 ]]; then end=polling; break; fi
     sleep 0.2
   done
-  out="$(cat "${W}/watch.out")"
+  out="$(no_rest_note < "${W}/watch.out")"   # its gh stub answers no GraphQL: watch reads by REST, said once
   stop_group "${pid}" "${ROOT}/groups" || true
   printf '%s|%s' "${out}" "${end}"
 }

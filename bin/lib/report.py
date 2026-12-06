@@ -177,12 +177,31 @@ GH_LIMIT = 1000
 GITHUB = re.compile(r"https://github\.com/([^/]+/[^/]+)/pull/\d+")
 
 # gh over REST for flow's sections: one flow run shares ERROR and LIMIT, so once one section spends
-# the hourly limit, the later ones make no calls either.
+# the hourly limit, the later ones make no calls either. A Go section runs in a process of its own, so
+# LIMIT also goes through the file SWARM_GH_STATE names (gh_state), which flow_sections makes for the run.
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")   # gh's errors and a fork's job names are not ours to print raw
 ERROR = [""]   # the last gh call that failed, and why
 PASSES = re.compile(r"connection reset|unexpected EOF|i/o timeout|TLS handshake timeout|HTTP 5\d\d", re.I)   # tried again
 SPENT = re.compile(r"API rate limit (already )?exceeded")   # the hourly limit: no more calls this run
 LIMIT = [""]   # gh's error once the hourly limit is spent
+
+GH_STATE = "SWARM_GH_STATE"   # the file that hands LIMIT between flow's sections; unset outside flow
+
+def gh_state(spent=None):
+    # With spent, write it as the one line of the file GH_STATE names; without, the file's first line, or ""
+    # when it is empty or missing. Nothing either way with GH_STATE unset. A read or write that fails is
+    # left out: this process's own LIMIT still stops its later calls.
+    path = os.environ.get(GH_STATE)
+    try:
+        if path and spent is not None:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(spent + "\n")
+        elif path:
+            with open(path, encoding="utf-8", errors="replace", newline="") as f:
+                return f.read().partition("\n")[0]
+    except OSError:
+        pass
+    return ""
 
 FETCH_SECONDS = 60
 
@@ -213,8 +232,10 @@ def gh(*args, seconds=GH_SECONDS, parse=json.loads):
     # such byte fails, gh's error's never), or None when gh fails, takes over seconds or answers something else; ERROR[0] says
     # which call and why. A reset connection or a 5xx is tried again, 1 s then 2 s later (times
     # SWARM_SLEEP_SCALE); any other error is not (a secondary rate limit asks for a minute or more),
-    # and once the hourly rate limit is spent, every later call fails at once with that error.
+    # and once the hourly rate limit is spent, every later call fails at once with that error. While
+    # LIMIT is empty it takes the line another section wrote to gh_state's file, and it writes its own there.
     call = "gh " + " ".join(args[:args.index("--json")] if "--json" in args else args)
+    LIMIT[0] = LIMIT[0] or gh_state()
     if LIMIT[0]:
         ERROR[0] = f"{call}: not tried: {LIMIT[0]}"
         return None
@@ -228,6 +249,8 @@ def gh(*args, seconds=GH_SECONDS, parse=json.loads):
             said = [l.strip() for l in got.stderr.decode("utf-8", "replace").splitlines() if l.strip()]
             ERROR[0] = f"{call}: {said[-1]}" if said else f"{call}: exit {got.returncode}"
             LIMIT[0] = said[-1] if said and SPENT.search(said[-1]) else ""
+            if LIMIT[0]:
+                gh_state(LIMIT[0])
         except subprocess.TimeoutExpired:
             ERROR[0] = f"{call}: over {seconds} s"
             return None

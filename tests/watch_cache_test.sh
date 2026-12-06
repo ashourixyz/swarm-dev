@@ -15,6 +15,8 @@
 # answers prlist.json; watch's filtered check-runs read is "1 1" (pending), or "1 0" with ${FX}/green;
 # ci_gate's pages answer one check run, completed now with ${FX}/green; with ${FX}/listfail the first
 # list read fails with HTTP 403. The rest answers wait-pr's reads, as tests/wait_pr_cache_test.sh's does.
+# It answers no GraphQL, so wait-pr and watch take the REST reads this test is about and say so once on
+# stderr; what each run printed is read without that line (out).
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -96,12 +98,15 @@ check() { local name="$1"; shift; if "$@"; then echo "ok   ${name}"; else echo "
 is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi; }
 # allow <k> — let each watch's sleep stub past its <k-1>-th nap, by a rename, so no stub reads it half written.
 allow() { echo "$1" > "${FX}/allowed.tmp" && mv -f "${FX}/allowed.tmp" "${FX}/allowed"; }
+# out <name>... — what those runs printed (${ROOT}/out.<name>), without the line that says they read by REST.
+out() { local w; for w in "$@"; do no_rest_note < "${ROOT}/out.${w}"; done; }
 # said_nothing <watcher>... — true when no named watch printed anything; else prints what each said.
 said_nothing() {
-  local w rc=0
+  local w rc=0 said
   for w in "$@"; do
-    [[ -s "${ROOT}/out.${w}" ]] || continue
-    rc=1; sed "s/^/  watch ${w} said: /" "${ROOT}/out.${w}"
+    said="$(out "${w}")"
+    [[ -n "${said}" ]] || continue
+    rc=1; out "${w}" | sed "s/^/  watch ${w} said: /"
   done
   return "${rc}"
 }
@@ -190,7 +195,7 @@ stop_pair
 fresh; touch "${FX}/listfail"; pair "${ON}"
 is "failed list: two list reads, the failed one and the other watch's own" 2 "$(calls "${LIST}")"
 is "failed list: 'gh cannot list' is said once, gh's error last" 1 \
-  "$(cat "${ROOT}/out.a" "${ROOT}/out.b" | grep -cx "swarm: watch: gh cannot list o/svc's open PRs: gh: Forbidden (HTTP 403)" || true)"
+  "$(out a b | grep -cx "swarm: watch: gh cannot list o/svc's open PRs: gh: Forbidden (HTTP 403)" || true)"
 check "failed list: the failure is not kept" test -z "$(grep -l Forbidden "${CACHE}"/*.json 2>/dev/null)"
 stop_pair
 
@@ -209,7 +214,7 @@ c_done() { ! kill -0 "${pc}" 2>/dev/null || [[ $(naps c) -ge 2 ]]; }
 await 60 c_done || echo "warning: the watch neither returned nor reached its second nap in 60 s"
 kill "${pc}" 2>/dev/null || true; wait "${pc}" 2>/dev/null || true
 is "moved head: the next poll reads A2's check runs from GitHub" 1 "$(runs_q "${A2}")"
-is "moved head: and says A2's checks finished" "o/svc #1 story/a checks finished on ${A2:0:7}" "$(cat "${ROOT}/out.c")"
+is "moved head: and says A2's checks finished" "o/svc #1 story/a checks finished on ${A2:0:7}" "$(out c)"
 
 # --- Both heads finished and reported (done), green under queue_minutes, so not queued: each poll's
 # queued_line runs ci_gate age on each, whose check-runs and status reads the watches share; with the
@@ -241,22 +246,22 @@ waitpr() {
 # watch1 <scale> — one watch --epic e as c until it returns; its output in ${ROOT}/out.c, its exit in rc.
 watch1() { watch c "$1" --epic e; rc=0; wait "${LAST}" || rc=$?; }
 fresh; touch "${FX}/green"; allow 9
-watch1 "${OFF}"; off_c="${rc}|$(cat "${ROOT}/out.c")"
-waitpr 1; off_w="${rc}|$(cat "${ROOT}/out.w")"
+watch1 "${OFF}"; off_c="${rc}|$(out c)"
+waitpr 1; off_w="${rc}|$(out w)"
 is "wait-pr and watch, cache off: watch says #1's checks finished" "0|o/svc #1 story/a checks finished on ${A1:0:7}" "${off_c}"
 check "wait-pr and watch, cache off: wait-pr ends green" grep -q '^green:' "${ROOT}/out.w"
 # The watch first: its filtered read is kept, and wait-pr then reads the raw pages from GitHub.
 fresh; touch "${FX}/green"; allow 9
-watch1 0.5; on_c="${rc}|$(cat "${ROOT}/out.c")"; : > "${ROOT}/gh.log"
+watch1 0.5; on_c="${rc}|$(out c)"; : > "${ROOT}/gh.log"
 waitpr 20
-is "watch then wait-pr, cache on: wait-pr prints what it prints with the cache off" "${off_w}" "${rc}|$(cat "${ROOT}/out.w")"
+is "watch then wait-pr, cache on: wait-pr prints what it prints with the cache off" "${off_w}" "${rc}|$(out w)"
 is "watch then wait-pr, cache on: wait-pr read the raw check runs from GitHub" 1 "$(runs_p "${A1}" w)"
 is "watch then wait-pr, cache on: the watch printed what it prints with the cache off" "${off_c}" "${on_c}"
 # wait-pr first: its raw pages are kept, and the watch then reads its filtered line from GitHub.
 fresh; touch "${FX}/green"; allow 9
 waitpr 20; : > "${ROOT}/gh.log"
 watch1 0.5
-is "wait-pr then watch, cache on: the watch prints what it prints with the cache off" "${off_c}" "${rc}|$(cat "${ROOT}/out.c")"
+is "wait-pr then watch, cache on: the watch prints what it prints with the cache off" "${off_c}" "${rc}|$(out c)"
 is "wait-pr then watch, cache on: the watch read its filtered check runs from GitHub" 1 "$(runs_q "${A1}" c)"
 
 if [[ ${fails} -eq 0 ]]; then echo "all watch poll-cache tests passed"; else echo "${fails} watch poll-cache test(s) failed"; exit 1; fi

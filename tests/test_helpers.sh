@@ -175,3 +175,9 @@ stop_test_group() {
   echo "stop_test_group: group ${g} still has${mine} after ${tries} polls" >&2
   return 1
 }
+
+# no_rest_note — stdin without the line wait-pr and watch say on stderr when a poll's GraphQL read fails
+# and they read by REST. A test whose gh stub answers no GraphQL
+# takes the REST reads, and compares the rest of what wait-pr or watch print; gh_graphql_polls_test.sh
+# checks the line itself.
+no_rest_note() { grep -v '^swarm: [a-z-]*: the GraphQL read of .*, so polls read it by REST until one succeeds$' || true; }

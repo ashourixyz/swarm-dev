@@ -615,8 +615,8 @@ conductor_busy() {
 
 # unpushed_work <slug> — succeed, printing what would be lost, when clearing <slug>'s build
 # (clear_build) would delete work origin does not have: commits on story/<slug>, or on its worktree's
-# HEAD, that no branch on origin reaches, or tracked files changed in the worktree, staged or not.
-# Untracked files do not count. Origin's branches are read from origin itself (ls-remote), never the
+# HEAD, that no branch on origin reaches, tracked files changed in the worktree, staged or not, or
+# new files in it not added to git, each file counted, leaving out what .gitignore covers. Origin's branches are read from origin itself (ls-remote), never the
 # clone's remote-tracking refs, which can name a branch origin no longer has. Any branch whose tip this
 # clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>, a
 # stacked child's or a step-up's branch pushed from another clone) may still reach those commits, so
@@ -626,16 +626,17 @@ conductor_busy() {
 # closed). It fails when nothing would be lost, or the story's repo is not found (clear_build then
 # clears nothing).
 unpushed_work() {
-  local slug="$1" src wt tips="" head heads refs n=0 dirty=0
+  local slug="$1" src wt tips="" head heads refs n=0 dirty=0 new=0 st
   src="$(repo_dir "$(fm_gone "${BOARD}/stories/$1.md" repo)")" || return 1
   wt="$(worktree_for "${src}" "${slug}")"
   ! head="$(git -C "${src}" rev-parse -q --verify "refs/heads/story/${slug}")" || tips="${head}"
   if [[ -d "${wt}" ]]; then
     if ! head="$(git -C "${wt}" rev-parse -q --verify HEAD)" \
-       || ! dirty="$(git -C "${wt}" status --porcelain --untracked-files=no)"; then
+       || ! st="$(git -C "${wt}" status --porcelain --untracked-files=all)"; then
       echo "its worktree could not be read by git"; return 0
     fi
-    tips+=" ${head}"; dirty="$(grep -c . <<< "${dirty}" || true)"
+    # status lists an untracked file as "?? <path>" and leaves out an ignored one (no --ignored).
+    tips+=" ${head}"; new="$(grep -c '^??' <<< "${st}" || true)"; dirty="$(grep -c '^[^?]' <<< "${st}" || true)"
   fi
   if [[ -n "${tips# }" ]]; then
     heads="$(git -C "${src}" ls-remote --heads origin 2>/dev/null)" \
@@ -653,8 +654,8 @@ unpushed_work() {
       fi
     fi
   fi
-  [[ "${n}" != 0 || "${dirty}" != 0 ]] || return 1
-  echo "${n} commit(s) origin does not have, ${dirty} tracked file(s) changed and not committed"
+  [[ "${n}" != 0 || "${dirty}" != 0 || "${new}" != 0 ]] || return 1
+  echo "${n} commit(s) origin does not have, ${dirty} tracked file(s) changed and not committed, ${new} new file(s) not added"
 }
 
 # unpushed_count <repo> <tips> <heads> — how many commits <tips> (SHAs) reach that none of <heads>
@@ -3255,6 +3256,7 @@ lead_heads() {
 lead_head_wakes() { [[ "$1" == green ]] || { [[ "$1" == unread ]] && grep -qxF "$2" "${LEAD_SEEN}" 2>/dev/null; }; }
 
 LEAD_PRS="${LEAD_DIR}/prs"            # the open story PRs the last heads pass read (open_story_prs), for pr_lines
+LEAD_PRS_AT=0                         # the epoch second this run's last heads pass that wrote LEAD_PRS started, for restack_lines
 LEAD_PRS_WAIT="${SWARM_LEAD_PRS_WAIT:-30}"   # seconds one gh read of the heads pass (open_story_prs, pr_head), or heads_green's ci_gate head with all its reads, may take before it counts as failed
 LEAD_PRS_WARN_AFTER="${SWARM_LEAD_PRS_WARN_AFTER:-3}"   # heads passes in a row a repo's or a base's read fails before wait --lead warns
 LEAD_REPOS=""                         # "<name> <owner/repo>" per repo this run resolved, so each costs one gh repo view a run
@@ -3763,6 +3765,137 @@ for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s
   done < <(awk '!seen[$0]++' <<< "${groups}")
 }
 
+# Stacked children: what a parent's merge sends the stories stacked on it.
+# RESTACK_DIR holds one file per child a parent's merge reached (restack_children), a line per merge:
+# `<parent> <parent PR URL> <child PR URL> <child's head> <told|lead|pushed> <epoch written>`. A merge already
+# in the file is not handled again. A `lead` line is wait --lead's restack: line until restack_lines sees the
+# child's PR on a new head and appends a `pushed` line for that parent PR.
+RESTACK_DIR="${PROJECT_DIR}/.swarm/restack"
+
+# stacked_pr <child> <repo-dir> <parent PR URL>... — `<PR URL> <head> <parent PR URL>` for the child's open
+# PR on story/<child> from the repo itself, never a fork's, when a line of its body says `Merge after` one of
+# the parent's PR URLs, matched as a whole word (backticks, brackets, commas and a closing full stop around it
+# dropped); nothing when no PR says so. Fails when the repo has no origin or gh cannot list the PRs.
+stacked_pr() {
+  local child="$1" src="$2" origin prs
+  shift 2
+  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || return 1
+  prs="$(gh pr list -R "${origin}" --head "story/${child}" --state open --json url,body,headRefOid,isCrossRepository </dev/null 2>/dev/null)" || return 1
+  python3 -I -c '
+import json, sys
+want = set(sys.argv[1:])
+prs = json.load(sys.stdin)
+for p in prs if isinstance(prs, list) else []:
+    # A fork PR whose branch is named story/<child> does not belong to the story.
+    if p.get("isCrossRepository"):
+        continue
+    for line in (p.get("body") or "").splitlines():
+        i = line.find("Merge after")
+        if i < 0:
+            continue
+        for w in line[i + len("Merge after"):].replace(",", " ").split():
+            w = w.strip("`\"()[]<>.;:*")
+            if w in want:
+                print(p["url"], p["headRefOid"], w)
+                sys.exit(0)
+' "$@" <<< "${prs}"
+}
+
+# restack_nudge <child> <parent> <parent PR URL> <child PR URL> <base> — the nudge a stacked child's builder
+# gets once its parent merged: pull its branch, merge origin/<base> in, keep its own changes, push.
+restack_nudge() {
+  cat <<EOF
+$2's PR $3 has merged, and your PR $4 is stacked on it: its body says \`Merge after\` that PR.
+A squash merge put $2's commits on \`$5\` under new hashes, so your branch still holds the old ones, and your PR conflicts or shows a stale diff.
+Pull your branch (\`git pull --ff-only origin story/$1\`), merge \`origin/$5\` into it, keep your own changes where it conflicts, re-run the tests mapped to your change, and push.
+If \`origin/$5\` is already in your branch, there is nothing to do.
+Reply with your PR URL once you have pushed: your PR's review starts again on the new head.
+EOF
+}
+
+# restack_children <parent> <parent PR URL>... — once reconcile has seen every PR of the story <parent>
+# merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
+# open PR says `Merge after` one of those URLs (stacked_pr) is restacked once per merge. With its builder
+# open, the builder is told restack_nudge's text as a nudge (tell_agent, in a background subshell under
+# set -e, so a refusal or a failed step fails only that tell; the caller runs this one under set -e too, as
+# a function called in a condition would run the tell with set -e off). Only a tell that went or was
+# queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
+# was replaced, the child gets a `lead` line in RESTACK_DIR, which wait --lead prints as restack:. Each
+# one prints what it did, and a PR it could not read says so: the child's Stacked line in swarm.sh
+# status still names what to do.
+restack_children() {
+  local parent="$1" f child src row url head purl base nudge out how why told rc
+  shift
+  [[ $# -gt 0 ]] || return 0
+  while IFS= read -r f; do
+    child="$(basename "${f}" .md)"
+    [[ "${child}" != "${parent}" && "${child}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
+    case "$(fm "${f}" status)" in ready|blocked|review) ;; *) continue ;; esac
+    [[ " $(story_deps "${f}") " == *" ${parent} "* ]] || continue
+    src="$(repo_dir "$(fm "${f}" repo)")" || continue
+    if ! row="$(stacked_pr "${child}" "${src}" "$@")"; then
+      echo "restack: could not read ${child}'s open PR, so it was not told that ${parent} merged; its Stacked line in swarm.sh status says what to do"
+      continue
+    fi
+    [[ -n "${row}" ]] || continue
+    read -r url head purl <<< "${row}"
+    ! awk -v u="${purl}" '$2 == u { f = 1 } END { exit !f }' "${RESTACK_DIR}/${child}" 2>/dev/null || continue
+    mkdir -p "${RESTACK_DIR}" || { echo "restack: cannot create ${RESTACK_DIR}, so ${child} was not restacked"; continue; }
+    how=lead; why=""
+    nudge="${RESTACK_DIR}/${child}.nudge.md"; told="${RESTACK_DIR}/${child}.tell.out"
+    if [[ "$(builder_state "${child}")" != open ]]; then
+      why="has no builder to tell"
+    elif ! base="$(base_for "${src}" 2>/dev/null)"; then
+      why="has a builder, but its base could not be read, so it was not told"
+    elif ! restack_nudge "${child}" "${parent}" "${purl}" "${url}" "${base}" > "${nudge}"; then
+      why="has a builder, but ${nudge} could not be written, so it was not told"
+    else
+      # In the background, as reconcile runs green_mains: set -e then holds inside the tell, which a
+      # tell run in an if's condition would lose, so a failed step stops it rather than going on.
+      ( set -e; tell_agent "${child}" nudge "${nudge}" ) > "${told}" 2>&1 &
+      rc=0; wait $! || rc=$?
+      out="$(awk 'NF { l = $0 } END { print l }' "${told}" 2>/dev/null)" || out=""; rm -f "${told}"
+      # tell_agent also ends 0 on `replaced: ...; not sent`, a tell that never went: only told and queued count.
+      if (( rc == 0 )) && [[ "${out}" == "told "* || "${out}" == "queued: "* ]]; then
+        how=told; echo "restacked: ${child} ${url} (parent ${parent} merged): ${out}"
+      else
+        why="has a builder, but it was not told (${out:-exit ${rc}})"
+      fi
+    fi
+    printf '%s %s %s %s %s %s\n' "${parent}" "${purl}" "${url}" "${head}" "${how}" "$(date +%s)" >> "${RESTACK_DIR}/${child}" \
+      || echo "restack: cannot write ${RESTACK_DIR}/${child}, so ${child} may be restacked again"
+    [[ -z "${why}" ]] || echo "restack: ${child} ${url} (parent ${parent} merged) ${why}, so wait --lead lists it"
+  done < <(board stories)
+}
+
+# restack_lines — `restack: <child> <PR URL> (parent <p> merged), exit: ...` for each `lead` line in
+# RESTACK_DIR (restack_children) with no `pushed` line for the same parent PR, while the child's PR is on the
+# head it had then: the last heads pass's LEAD_PRS reads it, so a poll makes no gh call, and a PR that pass did
+# not list keeps its line. A pass that lists the PR on a new head, and started after the lead line was written
+# (LEAD_PRS_AT past its epoch), appends a `pushed` line, so a later pass that cannot read the PR does not
+# bring it back; a head an older pass read says nothing about a push since. Lines are only appended, never
+# rewritten, so a reconcile appending beside a poll loses none. A file whose story is off the board or done
+# goes, so a later story with its slug starts with none.
+restack_lines() {
+  local f child p purl url head how at now pushed
+  for f in "${RESTACK_DIR}"/*; do
+    child="${f##*/}"
+    [[ -f "${f}" && "${child}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
+    if ! open_item "${BOARD}/stories/${child}.md"; then rm -f "${f}" "${f}.nudge.md"; continue; fi
+    pushed=" $(awk '$5 == "pushed" { printf "%s ", $2 }' "${f}" 2>/dev/null) " || pushed=" "   # outcome-scan: ok .swarm/restack/<slug>
+    while read -r p purl url head how at; do
+      [[ "${how}" == lead && "${pushed}" != *" ${purl} "* ]] || continue
+      now="$(awk -v u="${url}" '$1 == "+" && $4 == u { print $5; exit }' "${LEAD_PRS}" 2>/dev/null)" || now=""
+      if [[ -n "${now}" && "${now}" != "${head}" && "${at:-0}" =~ ^[0-9]+$ ]] && (( LEAD_PRS_AT > at )); then
+        # A push since the parent merged: the child is being worked on, and its Stacked line says the rest.
+        printf '%s %s %s %s pushed %s\n' "${p}" "${purl}" "${url}" "${now}" "${LEAD_PRS_AT}" >> "${f}" 2>/dev/null || true
+        continue
+      fi
+      echo "restack: ${child} ${url} (parent ${p} merged), exit: start a builder in ${child}'s worktree to merge the base in and push, as its Stacked line in swarm.sh status says"
+    done < "${f}"
+  done
+}
+
 # lead_queue — one line per item waiting on the lead, as wait --lead prints it: `held: <slug> (<cause>)`
 # for a story with held_for:, `escalated: <slug>` for any other escalated one, a `kept:` line
 # (lead_review_items), `merge: <slug> <PR URL>...` for a review item whose verdict in LEAD_HEADS, the last
@@ -3783,7 +3916,7 @@ for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s
 # <stem>, exit: <exit>` lines (unsent_lines) after its resend pass, which writes their .unsent markers,
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
-# with stuck_lines' just before them and main_red_lines' `main-red:` lines (from events.tsv and the file the
+# with stuck_lines' just before them, restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
 # last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after.
 # It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read. It never calls gh. It drops
 # from LEAD_HEADS the verdict of an item no longer in review, so a review item that entered review, or
@@ -3829,6 +3962,7 @@ lead_queue() {
   plan_lines
   stuck_lines
   pr_lines
+  restack_lines
   main_red_lines
   reported_lines
   sign_blocked_lines
@@ -4235,7 +4369,10 @@ sign_seen() {
 # resend_pass failed to read is not read again. LEAD_STUCK keeps each agent's key (herdr's status and
 # the time of the newest own-work entry in its Claude session log, found by report.py's session_log and
 # read by session_mtime.py's last_work, - with no log or no such entry; a write to the log that is no
-# work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed and when it was last read.
+# work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
+# and, for a prompt, when this stop was first found on it (a sixth field no other kind has). A prompt stop found
+# question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
+# whole periods of question_minutes it has waited, so its line changes and wakes the lead once a period.
 # A pane last found clear is read again only when its key changed or STUCK_RECHECK seconds have passed;
 # one last found stuck is read every poll, as a user can clear it with no turn. Agents are read in the
 # order of their last read, oldest first, so slow reads that use up the budget leave the rest first in
@@ -4316,6 +4453,51 @@ manual_marked() {
   s="$(cat "${LEAD_MANUAL}/$1" 2>/dev/null)" || return 1
   [[ -n "${s}" && "${s}" == "$2" ]]
 }
+# question_waits <herdr agent list> — `  question: <agent> waiting <N> min, exit: <exit>` for each agent
+# whose LEAD_STUCK record, as wait --lead last wrote it, has it on a prompt first found question_minutes
+# or more ago, while <herdr agent list> still shows it blocked, idle or done in that pane and its newest
+# own work (prompt_lines' key, past the status) is still the record's: an agent that did work since was
+# answered. N is the whole minutes since. <exit> is the one its prompt: line in LEAD_SEEN names (a prompt
+# over the manual-mode footer adds turning manual mode off), else the user answers it in its pane.
+# status lists these under Waiting on you. Nothing when there is no record, or a read does not parse.
+question_waits() {
+  [[ -s "${LEAD_STUCK}" && -n "$1" ]] || return 0
+  # shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
+  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
+import json, os, sys
+sys.path.insert(0, os.environ["SWARM_LIB"]); from report import session_log; from session_mtime import last_work
+stuck, agents_log, projects, seen = sys.argv[1:5]
+now, limit = int(sys.argv[5]), int(sys.argv[6]) * 60
+live = {(a.get("name"), a.get("pane_id")) for a in json.loads(sys.stdin.read())["result"]["agents"]
+        if a.get("agent_status") in ("blocked", "idle", "done")}
+sessions, exits = {}, {}
+try:
+    for l in open(agents_log, encoding="utf-8", errors="replace"):
+        f = l.rstrip("\n").split("\t")
+        if len(f) == 7:
+            sessions[f[2]] = f[6]
+except OSError:
+    pass
+try:
+    for l in open(seen, encoding="utf-8", errors="replace"):
+        l = l.rstrip("\n")
+        if l.startswith("prompt: ") and ", exit: " in l:
+            exits[l[8:].split(" ", 1)[0]] = l.split(", exit: ", 1)[1]
+except OSError:
+    pass
+for l in open(stuck, encoding="utf-8", errors="replace"):
+    f = l.rstrip("\n").split("\t")
+    if len(f) != 6 or f[3] != "prompt" or not f[5].isdigit() or now - int(f[5]) < limit or (f[0], f[1]) not in live:
+        continue
+    work, path = "-", session_log(projects, sessions.get(f[0], ""))
+    if path:
+        work = str(last_work(path) or "-")
+    if work != f[2].split(":", 1)[-1]:
+        continue
+    print("  question: %s waiting %d min, exit: %s" % (f[0], (now - int(f[5])) // 60,
+          exits.get(f[0], "the user answers it in pane " + f[1])))
+' "${LEAD_STUCK}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_SEEN}" "$(date +%s)" "${CFG_question_minutes}" <<< "$1" 2>/dev/null || true
+}
 # prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
 # stop already seen stays seen.
 prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || true; }
@@ -4323,7 +4505,7 @@ prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || t
 # the same rule agent_env_names passes Bedrock's token on by.
 bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
-  local rows name pane key last lkey lkind lat at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
+  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
@@ -4344,7 +4526,7 @@ read = {}
 try:
     for l in open(sys.argv[3], encoding="utf-8", errors="replace"):
         f = l.rstrip("\n").split("\t")
-        if len(f) == 5 and f[4].isdigit():
+        if len(f) in (5, 6) and f[4].isdigit():
             read[(f[0], f[1])] = (int(f[4]), f[3])
 except OSError:
     pass
@@ -4384,8 +4566,8 @@ for _, n, p, k in sorted(rows, key=lambda r: r[0]):
   backlog="$(conductor_name backlog)"; now="$(date +%s)"
   # Each agent's kind: - for a clear pane taken as it was, @<n> for a read to classify below, unread to keep.
   while IFS=$'\t' read -r name pane key; do
-    last="$(awk -F'\t' -v n="${name}" -v p="${pane}" '$1 == n && $2 == p { print $3 "\t" $4 "\t" $5; exit }' "${LEAD_STUCK}" 2>/dev/null)" || last=""
-    lkey="" lkind="" lat=""; [[ -z "${last}" ]] || IFS=$'\t' read -r lkey lkind lat <<< "${last}"
+    last="$(awk -F'\t' -v n="${name}" -v p="${pane}" '$1 == n && $2 == p { print $3 "\t" $4 "\t" $5 "\t" $6; exit }' "${LEAD_STUCK}" 2>/dev/null)" || last=""
+    lkey="" lkind="" lat="" lsince=""; [[ -z "${last}" ]] || IFS=$'\t' read -r lkey lkind lat lsince <<< "${last}"
     kind=unread; text=""; at="${lat:-0}"
     if [[ "${key}" == carry ]] || resend_busy "${name}" "$([[ "${name}" != "${backlog}" ]] || echo 1)"; then :
     # resend_pass submitted the brief in this pane this poll: what it read is gone; the next poll reads.
@@ -4399,7 +4581,7 @@ for _, n, p, k in sorted(rows, key=lambda r: r[0]):
       tried=1; at="${now}"; text="$(within "${RESEND_HERDR_WAIT}" herdr agent read "${pane}" --source recent-unwrapped </dev/null 2>/dev/null)" || text=""
     fi
     if [[ -n "${text}" ]]; then n=$((n + 1)); printf '%s' "${text}" > "${dir}/@${n}"; files+=("${dir}/@${n}"); kind="@${n}"; fi
-    state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\n'
+    state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\t'"${lsince:--}"$'\n'
   done <<< "${rows}"
   # One python classifies every pane read: its stuck_kind, manual for a prompt over the manual-mode
   # footer (a builder in manual mode is nearly always on a permission prompt), - for none; with :m
@@ -4427,7 +4609,7 @@ for f in sys.argv[1:]:
   # The new record: what each read found and when; an agent left unread keeps its last kind and key, so
   # its next poll reads it again, with its read time moved on only when a read was tried.
   : > "${LEAD_STUCK}.tmp" 2>/dev/null || true
-  while IFS=$'\t' read -r name pane key kind at lkey lkind; do
+  while IFS=$'\t' read -r name pane key kind at lkey lkind lsince; do
     [[ -n "${name}" ]] || continue
     mfoot=""; readk=""; readf=""
     if [[ "${kind}" == @* ]]; then readf="${dir}/${kind}"; kind="${kinds[$((${kind#@} - 1))]:-unread}"; readk=1; fi
@@ -4447,18 +4629,26 @@ for f in sys.argv[1:]:
     # reads a sleep stop as an API error). Its record keeps the old key, so the stop it hides is judged
     # against the one before the wait once the wait ends.
     hid=""; if [[ "${kind}" == api-error || "${kind}" == sleep ]] && resend_busy "${name}" "" wait; then hid=1; fi
-    if [[ "${kind}" == unread ]]; then
-      [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
-    else
-      [[ -z "${hid}" || "${lkey}" == - ]] || key="${lkey}"
-      printf '%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
-    fi
-    [[ -z "${hid}" ]] || kind=unread
     # A new stop: no record for this pane, or a stuck pane read again after a turn. A status change alone
     # (done, then idle) is the same stop, and manual mode is no stop.
     new=""
     if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
          || [[ "${lkind}" =~ ^(prompt|login|api-error|sleep|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then new=1; fi
+    # When a prompt stop was first found (its record's sixth field): kept while the same stop stays a
+    # prompt, so its line can say how long it has waited. A record of any other kind has no sixth field.
+    since=-
+    if [[ "${kind}" == prompt ]]; then
+      since="${now}"; [[ -n "${new}" || "${lkind}" != prompt || ! "${lsince}" =~ ^[0-9]+$ ]] || since="${lsince}"
+    fi
+    if [[ "${kind}" == unread ]]; then
+      sixth=""; [[ "${lsince}" == - ]] || sixth=$'\t'"${lsince}"
+      [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
+    else
+      [[ -z "${hid}" || "${lkey}" == - ]] || key="${lkey}"
+      sixth=""; [[ "${since}" == - ]] || sixth=$'\t'"${since}"
+      printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
+    fi
+    [[ -z "${hid}" ]] || kind=unread
     case "${kind}" in
       prompt) out="the user answers it in pane ${pane}${footer:+, and turns manual mode off there}" ;;
       login)
@@ -4497,7 +4687,14 @@ for f in sys.argv[1:]:
       fi
       rm -f "${LEAD_SEEN}.drop"
     fi
-    echo "prompt: ${name} (${kind}), exit: ${out}"
+    # A prompt stop waiting question_minutes or more names its wait, in whole periods of it, so the line
+    # changes, and wakes the lead again, once each period.
+    waited=""
+    if [[ "${since}" =~ ^[0-9]+$ ]] && (( now - since >= CFG_question_minutes * 60 )); then
+      # shellcheck disable=SC2017 # the division rounds down to whole periods on purpose
+      waited=" waiting $(( (now - since) / (CFG_question_minutes * 60) * CFG_question_minutes )) min"
+    fi
+    echo "prompt: ${name} (${kind})${waited}, exit: ${out}"
   done <<< "${state}"
   mv -f "${LEAD_STUCK}.tmp" "${LEAD_STUCK}" 2>/dev/null || true
 }
@@ -5233,88 +5430,10 @@ resend_pass() {
   backlog="$(conductor_name backlog)"
   # events.tsv's size as rows reads it: a line added before an Enter may be a newer delivery.
   size=$(( $(wc -c < "${EVENTS_LOG}" 2>/dev/null || echo 0) ))
-  rows="$(SWARM_PANES="$(own_panes)" SWARM_BACKLOG="${backlog}" SWARM_NAME_MAX="${AGENT_NAME_MAX}" SWARM_BRIEFS="${PROJECT_DIR}/.swarm/briefs" SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import glob, json, os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from events_outcome import outcome
-e = os.environ
-own = set(e["SWARM_PANES"].split())
-# agent_name: lower case, any other byte a dash, s before a name that does not start with a letter, the cut.
-def name(x):
-    x = re.sub(rb"[^a-z0-9_-]", b"-", x.encode().lower()).decode()
-    return (x if re.match("[a-z]", x) else "s" + x)[:int(e["SWARM_NAME_MAX"])]
-# The brief stem and role an .unsent marker takes for a start: none for an agent started by name.
-def stem(c, t):
-    if c == "agent": return "-", "-"
-    s, r = (("review-" + t, "review") if c == "review-agent" else ("conduct-" + t.lstrip("-"), "conductor") if c == "conduct" else (t, "builder"))
-    return (s, r) if re.fullmatch("[a-z0-9-]+", s) else ("-", "-")
-# A tell takes the role of the last start line of its agent, else of the name it was told by.
-def told(n, t):
-    if n == e["SWARM_BACKLOG"]: return "conduct-backlog", "conductor"
-    r = "conductor" if t.startswith("conduct-") else "review" if t.startswith("review-") else "builder"
-    return (t, r) if re.fullmatch("[a-z0-9-]+", t) else ("-", "-")
-# herdr lists an agent with no status too: that one is still listed.
-listed = {(a["name"], a["pane_id"]): a.get("agent_status") or "-" for a in json.loads(sys.stdin.read())["result"]["agents"]
-          if a.get("name") and a.get("pane_id") in own}
-idle = {n: p for (n, p), s in listed.items() if s == "idle"}
-# Each .unsent marker: kept for an idle agent, whose pane is read below; gone once its agent took a turn
-# (working, blocked or done) or herdr no longer lists it in its pane.
-marked = {}
-for path in glob.glob(os.path.join(glob.escape(e["SWARM_BRIEFS"]), "*.unsent")):
-    try:
-        f = open(path, encoding="utf-8").readline().split()
-    except OSError:
-        continue
-    if len(f) < 2:
-        continue
-    s = listed.get((f[0], f[1]), "gone")
-    if s == "idle":
-        marked[f[0]] = os.path.basename(path)[:-len(".unsent")]
-    elif s in ("gone", "working", "blocked", "done"):
-        try:
-            os.remove(path)
-        except OSError:
-            pass
-newest, alike, started = {}, {}, {}
-try:
-    for l in open(sys.argv[1], encoding="utf-8", errors="replace"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) != 5:
-            continue
-        c, t = f[1], f[2]
-        if c in ("story", "escalate", "step-up", "step-up:resume", "restart", "agent", "tell") or (c.startswith("tell:") and c != "tell:note"): n = name(t)
-        elif c == "review-agent": n = name("review-" + t)
-        elif c == "conduct": n = e["SWARM_BACKLOG"] if t in ("--backlog", "backlog") else name("conduct-" + t)
-        else: continue
-        if n not in idle:
-            continue
-        if c.startswith("tell"):
-            sr = started.get(n) or told(n, t)
-        else:
-            sr = started[n] = stem(c, t)
-        # ok (an escalate line reads ok (<trigger>: ...)), or a deliver_prompt failure once herdr may have sent it,
-        # in the words of sent_note: another thing that could not be read (its pane) says nothing about the brief.
-        o = outcome(f)
-        if o == "ok" or o.startswith("ok (") or any(w in o for w in ("herdr sent it the brief", "may or may not have the brief", "reply to the brief could not be read")):
-            k = (n, f[0], c)
-            alike[k] = alike.get(k, 0) + 1
-            newest[n] = (f[0], c, alike[k]) + sr
-        elif not c.startswith("tell"):
-            # A start that failed before sending may still have opened the pane and recorded its session
-            # (record_agent comes before deliver_prompt): whatever is in the box is not an older brief.
-            newest[n] = None
-except OSError:
-    pass
-try:
-    seen = set(open(sys.argv[2], encoding="utf-8").read().splitlines())
-except OSError:
-    seen = set()
-# mode: new, a line not yet checked; after, the first read after its Enter; - for a marked agent alone.
-for n in sorted(set(idle) & (set(n for n, v in newest.items() if v) | set(marked))):
-    t, c, k, g, r = newest.get(n) or ("-",) * 5
-    key = "\t".join((n, t, c, str(k)))
-    mode = "-" if not newest.get(n) else "new" if key not in seen else "after" if key + "\tresent" in seen and key + "\trechecked" not in seen else "-"
-    if mode != "-" or n in marked:
-        print("\t".join((idle[n], n, t, c, str(k), g, r, mode, marked.get(n, "-"))))' "${EVENTS_LOG}" "${LEAD_RESENT}" <<< "${LEAD_AGENTS}" 2>/dev/null)" || return 0
+  # The binary's _resend-rows entry (cmd/swarm/resend_rows.go) picks the rows and removes the markers that
+  # go: one process start. With no binary, its die ends only this $(...), so the pass does nothing this poll.
+  rows="$(binary_run _resend-rows "${EVENTS_LOG}" "${LEAD_RESENT}" "${PROJECT_DIR}/.swarm/briefs" "$(own_panes)" \
+    "${backlog}" "${AGENT_NAME_MAX}" <<< "${LEAD_AGENTS}" 2>/dev/null)" || return 0
   [[ -n "${rows}" ]] || return 0
   # An upgrade restarts agents in its own process and logs them only at its end, as no_agent_lines skips them.
   [[ ! -f "${UPGRADE_PID}" ]] || [[ -z "$(upgrade_holder)" ]] || return 0
@@ -5517,14 +5636,16 @@ usage_warned() {
 # for it, its kind in the outcome (`ok (no-agent)`); true when there was one. quiet saves the lines
 # of a kind in LEAD_QUIET without printing them, and prints every other line: each is an alert.
 lead_wake() {
-  local now line new="" u merged="" gone kept="" LEAD_RECHECK_READ="" LEAD_RECHECK_OK="" LEAD_RECHECK_LIVE=""
+  local now line new="" u merged="" gone kept="" LEAD_RECHECK_READ="" LEAD_RECHECK_OK="" LEAD_RECHECK_LIVE="" prs_start
   lead_agents
   # A merge changes the PR state the heads pass reads: read it on this poll, not up to LEAD_HEADS_EVERY later.
   if lead_events; then merged=1; fi
   if [[ -z "${LEAD_HEADS_AT}" || -n "${merged}" ]] || (( SECONDS - LEAD_HEADS_AT >= LEAD_HEADS_EVERY )); then
     LEAD_HEADS_AT=${SECONDS}; lead_heads
     # The open story PRs pr_lines reads each poll, on the heads pass's cadence: its gh reads come with the pass's.
-    open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}"
+    # When the pass started, for restack_lines: a head it read is no newer than that.
+    prs_start="$(date +%s)"
+    open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
     # Each base's head and its CI, for main_red_lines, over the repos open_story_prs has just resolved.
     lead_bases > /dev/null
   fi

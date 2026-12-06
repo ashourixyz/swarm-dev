@@ -7,8 +7,7 @@ level runs in its own herdr pane so you can watch it. This is the short guide. T
 
 1. **HLD** (optional): `/hld <title>` opens a pane where you write `docs/hld/YYYY-MM-DD-<slug>.md`
    with a co-author: a release's worth of work, and the `grants:` (`epics`, `stories`, `merge`,
-   `release`) that say what the lead may do under it unasked. `/plan-hld` then splits the agreed
-   HLD into epics (reference-planning.md § Writing an HLD, § Decomposing an HLD).
+   `release`) that say what the lead may do under it unasked. `/plan-hld` then splits the agreed HLD into epics (reference-planning.md § Writing an HLD, § Decomposing an HLD).
 2. **Epic**: `/epic <title>` opens a pane on the most capable model, where you write
    `docs/epics/<slug>.md` with it as `status: draft`: the problem with evidence, goals that can be
    checked, non-goals and constraints. A reviewer attacks the draft, and it becomes `active` only
@@ -72,8 +71,7 @@ A merge is never a story. A `kind` other than code, docs, chore or lead is never
 
 **Planned up front.** `/epic` writes each epic's **Your part**, the human steps it expects, and
 `/plan-epic` turns them into `lead` stories and ends its report with **What you will do**, so you see
-your share of the work before you approve it. A step found during the build that needs you is a new
-`lead` story, not done quietly.
+your share of the work before you approve it. A step found during the build that needs you is a new `lead` story, not done quietly.
 
 **Every stop names its exit.** A `lead` story says what it needs from you in its body, and each **You:** step says how the lead learns it is done. A status or flag raised for you says who clears it and how. `wait --lead` carries idle capacity too: `next`'s `idle:` lines for blocked stories and for ready stories with no build wake the lead while a conductor works, and `status` shows them. Stuck agents wake the lead the same way: an agent on a prompt, a dialog, an expired login, an API error no `wait` is resuming, or manual mode gives a `prompt:` line that names who clears it.
 So do stuck PRs: a story PR reviewed, green and left unmerged past `queue_minutes` gives an `unmerged:` line, and one that conflicts with its base a `conflict:` line, each with its exit. From v0.30.0 four more lines join them: `stuck:` for a builder idle on findings or a conflict, `main-red:` for a red base, `reported:` for a conductor that reported with agent work left, and `sign-blocked:` for builders that cannot sign their work. A plan swarm whose agents have all written their output gives a `planned:` line, whose exit runs the plan's next step, and an agent of it that ended without its output a `plan-missing:` line, whose exit starts it again. With `usage_warn_percent` set, a `usage:` line says the week's usage estimate, or Fable's own-limit estimate, has reached it; it is a warning, never a gate.
@@ -119,6 +117,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 | `merge` | `human` | `human`: a green, reviewed PR waits for you. The lead merges one only when the agreed HLD over it grants `merge`, and never a `costs: money` one; under that grant a story's review agent may also merge that story's PR. `agent`: each story's review agent merges that story's PR, except a story with `costs: money` or a story PR that changes `.claude/`, `.github/`, `hooks/` or a root makefile, which `swarm.sh merge` holds for you (reference-merging.md § Merging); the conductor merges no story PR |
 | `stall_minutes` | `30` | a working builder with no sign of life this long is `stalled?`, and `wait --stall` flags it; `wait` also returns `stuck` on a busy agent whose pane has not changed this long while it runs no background task launched less than 3 times this long ago (a background `swarm.sh` wait, watch, wait-pr or merge counts at any age). A running test suite, or for up to 3 times this long a background task its session waits on while its process still runs, keeps it from being stalled or stuck (reference-models.md § Settings, reference-building.md § Building) |
 | `queue_minutes` | `30` | a story PR green and mergeable this long with no review agent on its head is `queued:` in `watch` and `next` (reference-building.md § Building); one reviewed and left unmerged this long is `unmerged:` in `wait --lead` |
+| `question_minutes` | `60` | an agent `wait --lead` finds on the same prompt this long gets its `prompt:` line again, naming its wait, once each period: `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`. `swarm.sh status` lists it under Waiting on you (reference-lead.md § The lead) |
 | `sonnet_share` | `0` | `N`: one in N `kind: code` stories marked `easy: true` and without `risk: high` is built on Sonnet, to compare it with Opus. `0` is off (reference-models.md § Model and effort) |
 | `risky_effort` | `xhigh` | the effort a `kind: code` story marked `risk: high` is built at, on Opus: `xhigh`, or `high` to trial it (reference-models.md § Settings) |
 | `escalate_after` | `2` | `N`: a story whose `attempts:` has reached N is built on Fable. `0` is off (reference-models.md § Model and effort) |
@@ -141,6 +140,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 | `commit_trailers` | empty | trailers such as `Co-Authored-By: Name <email>`, `;` between several, that every builder's brief tells it to end each commit with (reference-models.md § Settings) |
 | `agent_env` | empty | variable names, separated by spaces, that every agent of every role gets with your session's values, such as a provider's key and endpoint (reference-models.md § Settings) |
 | `usage_warn_percent` | empty | a whole number from 1 to 100: `wait --lead` prints one `usage:` line the first time a usage week's estimate reaches it. It is only an estimate, from the session logs, and it counts Fable low until you give it a `/usage` reading; `/usage` is the only truth. A warning, never a gate. Empty is off (reference-models.md § Settings) |
+| `plan_parallel` | `3` | a whole number from 1: how many epics the lead plans at once. Each plan runs up to about 9 agents, so a higher number costs more load and tokens (reference-planning.md § Scoping an epic) |
 
 In swarm-dev's own repo, `merge = agent` also holds for you a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/`, `internal/layers/` (whose Go checks keep those four packages' rules inside them) or `.claude-plugin/` (reference-merging.md § Merging).
 The project is `$SWARM_PROJECT` if set, else the nearest directory up with `.claude/swarm/config`, else the git repo you are in; a worktree resolves to its main checkout. It need not be a git repo: a board in a notes vault works if every story names its `repo:`. When the board is not in the story's repo, the builder leaves the story file alone and the lead runs `swarm.sh finish <slug>` on merge.
