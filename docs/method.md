@@ -106,7 +106,7 @@ and no lines, since a hook there runs in every repo. Last, init lists the files 
 track yet, for you to commit: CI runs only once its workflow is committed. The next `/swarm-dev:swarm` asks
 once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an empty file means you declined.
 
-`.claude/swarm/config` holds `key = value` lines and `#` comments, parsed and never run; an unknown key or a bad value stops `swarm.sh` with the file and line. `swarm.sh config` prints each setting and its source.
+`.claude/swarm/config` holds `key = value` lines and `#` comments, parsed and never run; an unknown key or a bad value stops `swarm.sh` with the file and line. `swarm.sh config` prints each setting and its source. `swarm.sh optimise` prints, worst first, what in the repo slows the swarm down, each with its evidence and fix, and names each setting whose value does not fit the repo's own numbers with the value it suggests; it never changes one, and `--file <n>,...` files the findings you pick as `later` stories in one board PR (reference-lead.md § Commands).
 
 `swarm.sh config --table` prints the table of every setting: its key, its default and what it does.
 Each setting is one file in the plugin's [`bin/settings/`](../bin/settings/), and [`settings.go`](../bin/settings/settings.go) there gives its form.

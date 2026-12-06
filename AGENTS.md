@@ -172,6 +172,7 @@ Records:
 
 - `swarm.sh intervene lead-hand|user-caught <cause> "<one line>"`: log a time a person had to step in.
 - `swarm.sh log-finding [--declined <reason> | --filed] <kind> <pr> <text>`: log a finding; `outcomes`' recurring block and `swarm.sh retro`'s recurring list name the kinds fixed on 3+ PRs.
+- `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
 - `swarm.sh handover <dir>`: what another machine needs that git does not carry.
@@ -330,6 +331,7 @@ Development rules for anyone, agent or person, working in this repository:
   `dataset` as they are (`dataset` takes no `--since`; `retro` takes a tag). After a test run, check that no
   `swarm.sh flow --since` from your worktree is left. Kill by PID only what names your worktree or
   a test temp dir.
+  `optimise` reads gh as these do: run it once against the real repo, after `gh api rate_limit`.
 - A stress or load run uses at most 4 CPUs in all, with `make test` at `JOBS=4` or fewer, and you
   tear every load process and container down when the check ends.
 - Prove a mutation without git. Before the PR opens, copy the file aside, break the original, then
