@@ -342,7 +342,7 @@ Under 10%, they pause four times their interval.
 Under 2%, they wait until 5 seconds past the reset, and say so once on stderr: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when it resets (<remaining> of <limit> REST calls left)`.
 A missing file, one that cannot be read, and one whose reset time has passed mean the normal interval.
 `wait-pr` treats that wait like its wait for a spent budget: the default deadline and the no-check grace move by it.
-With `--timeout`, a longer pause is cut to a second before the deadline, as its queued back-off is, so it still reads once more there.
+With `--timeout`, a longer pause is cut to end two seconds before the deadline, as its queued back-off is, so it still reads once more there.
 `wait --lead` never sleeps past its timeout.
 Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
 `watch` and `wait-pr` poll by GraphQL ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
