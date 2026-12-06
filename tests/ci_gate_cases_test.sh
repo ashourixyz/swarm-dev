@@ -19,15 +19,16 @@
 #   want <side> out|err ci_gate.py:<line> <text>
 #                           a want for one side alone, only for a line that embeds Python's own
 #                           exception text; it names the ci_gate.py line the text comes from
-# An <argv> is its words split at each space, with `\ ` for a space inside a word. The answers for one
-# argv are used in order, and the last again once all are used. gh is a stub that fails any argv with
-# no answer. {now-<n>} or {now+<n>} in an answer is that many seconds from the run's clock, as
-# %Y-%m-%dT%H:%M:%SZ in UTC.
+# An <argv> is its words split at each space, with `\ ` for a space inside a word. In a gh or want call
+# line, `\n` is a newline inside a word, as in a GraphQL query. The answers for one argv are used in
+# order, and the last again once all are used. gh is a stub that fails any argv with no answer.
+# {now-<n>} or {now+<n>} in an answer is that many seconds from the run's clock, as %Y-%m-%dT%H:%M:%SZ
+# in UTC.
 #
 # First a self-check runs a sample case on a sample program, which uses each part of the format (a
-# stderr line, a time, an argv with a space, an answer used twice, a side's own want). Then it runs the
-# case again with its stdout, stderr, exit code or gh calls wanted wrong, and each must fail on that
-# part alone, so a comparison that stops counting a part goes red.
+# stderr line, a time, an argv with a space, one with a newline, an answer used twice, a side's own
+# want). Then it runs the case again with its stdout, stderr, exit code or gh calls wanted wrong, and
+# each must fail on that part alone, so a comparison that stops counting a part goes red.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -43,14 +44,15 @@ MARK_RE='^ci_gate\.py:[0-9]+$'
 
 fail() { echo "FAIL $*"; fails=$((fails + 1)); }
 
-# The recorded gh: it logs each call's argv to ${CI_GATE_RUN}/calls and answers from the first unused
-# answer for that argv, or the last once all are used.
+# The recorded gh: it logs each call's argv to ${CI_GATE_RUN}/calls, one line a call, and answers from
+# the first unused answer for that argv, or the last once all are used.
 mkdir -p "${ROOT}/bin"
 cat > "${ROOT}/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 set -u
 line="" first=1 pick="" want="" rc=0
 for a in "$@"; do
+  a="${a//$'\n'/\\n}"
   if (( first )); then line="${a// /\\ }"; first=0; else line="${line} ${a// /\\ }"; fi
 done
 printf '%s\n' "${line}" >> "${CI_GATE_RUN}/calls"
@@ -200,6 +202,8 @@ t="$(gh api -H 'Accept: x' repos/o/r/time)"
 e="$(date -u -j -f %Y-%m-%dT%H:%M:%SZ "${t}" +%s 2>/dev/null || date -u -d "${t}" +%s)"
 echo "$((($(date +%s) - e) / 60)) minutes ago"
 for i in 1 2 3; do gh api repos/o/r/flaky || echo "flaky failed ${i}"; done
+gh api -f "q=one two
+three" repos/o/r/query || echo "query failed"
 gh api repos/o/r/none || echo "none failed"
 echo "sample err" >&2
 exit 5
@@ -215,6 +219,8 @@ gh api repos/o/r/flaky
   err HTTP 502
 gh api repos/o/r/flaky
   out flaky ok
+gh api -f q=one\ two\nthree repos/o/r/query
+  out query ok
 want out arg [one]
 want out arg [two words]
 want out SAMPLE=set SWARM_SLEEP_SCALE=unset
@@ -222,6 +228,7 @@ want out 10 minutes ago
 want out flaky failed 1
 want out flaky ok
 want out flaky ok
+want out query ok
 want out none failed
 want err HTTP 502
 want err gh stub: no answer recorded for: api repos/o/r/none
@@ -232,6 +239,7 @@ want call api -H Accept:\ x repos/o/r/time
 want call api repos/o/r/flaky
 want call api repos/o/r/flaky
 want call api repos/o/r/flaky
+want call api -f q=one\ two\nthree repos/o/r/query
 want call api repos/o/r/none
 CASES
 run_file "${ROOT}/sample.cases" "the self-check's sample" sample
