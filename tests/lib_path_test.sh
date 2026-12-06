@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # lib_path_test.sh — swarm.sh's python imports bin/lib's panes, stall, report, recurring and
-# events_outcome, never a file of that name in the directory it runs from (a project root). archive_session (`_archive`)
-# and outcomes (outcomes_join.py, which imports recurring) run from a project root holding shadow modules, each of
-# which records its import in shadowed. The other
+# events_outcome, never a file of that name in the directory it runs from (a project root). archive_session (`_archive`),
+# which finds the log through the binary's _session-log entry now, and outcomes (outcomes_join.py, which imports
+# recurring) run from a project root holding shadow modules, each of which records its import in shadowed.
+# _archive with SWARMDEV_BIN naming a missing file exits 0 and copies nothing. The other
 # python3 -c sites run only under herdr, so each is checked by its text: a site that imports from
 # bin/lib runs under -I (no cwd on sys.path), sets SWARM_LIB, and puts it first on sys.path before its
 # first import.
@@ -29,8 +30,13 @@ check() { # <name> <want> <got>
 }
 run() { (cd "${R}" && env -u HERDR_ENV CLAUDE_PROJECTS_DIR="${C}" bash "${SWARM}" "$@"); }
 
+# No binary: binary_run's die ends the $(...) alone, so the close it is part of goes on with nothing copied.
+code=0; out="$(SWARMDEV_BIN="${dir}/no-such-binary" run _archive story-a 2>&1)" || code=$?
+check "_archive with no binary exits 0" 0 "${code}"
+check "_archive with no binary prints nothing" "" "${out}"
+check "_archive with no binary copies nothing" 0 "$(find "${R}/.swarm" -name '*.jsonl.gz' | wc -l | tr -d ' ')"
 run _archive story-a
-check "_archive copies the session through bin/lib's report.py" 1 "$(find "${R}/.swarm/sessions" -name '*-s1.jsonl.gz' 2>/dev/null | wc -l | tr -d ' ')"
+check "_archive copies the session through the binary" 1 "$(find "${R}/.swarm/sessions" -name '*-s1.jsonl.gz' 2>/dev/null | wc -l | tr -d ' ')"
 check "no module in the project root was imported" "" "$(cat "${R}/shadowed" 2>/dev/null || true)"
 # A finding fixed on 3 PRs today, so outcomes prints recurring's block; gh fails, as outcomes' PR join allows.
 mkdir -p "${dir}/bin"; printf '#!/bin/sh\nexit 1\n' > "${dir}/bin/gh"; chmod +x "${dir}/bin/gh"
