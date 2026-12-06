@@ -1521,8 +1521,10 @@ short_shas() {
 # port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
 # Merge with the repo's method (squash, else merge, else rebase), --match-head-commit and, only with
 # merge_admin = on, --admin; never --auto, unless (merge_admin off) GitHub says the base has a merge
-# queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead, except with
-# --release, which refuses there (only --admin merges past a queue). Then wait for CI on the merge commit and, without --board or --release, run
+# queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead. Every enqueue
+# waits on merge_lock first. A --release enqueue holds it until the release has merged, and joins only
+# while release_queue_empty finds no other PR in the queue; any other merge frees it once it has
+# enqueued. Then wait for CI on the merge commit and, without --board or --release, run
 # reconcile, even after a red main, since the PR has merged, then for a story story_note notes its
 # conductor, saying so when reconcile failed, CI on the base is not green or the queue merged another
 # head; with --board, on a green main with an
@@ -1673,7 +1675,7 @@ merge_pr() {
   # checks them first.
   # Without it, a merge queue on the base sends the head through the queue (queue_merge). A queue that
   # cannot be read refuses: on a queued base a direct merge would enqueue with nothing watching it.
-  admin=(); queue=no; QUEUE_BAD=""; QUEUE_OID=""
+  admin=(); queue=no; QUEUE_BAD=""; QUEUE_OID=""; QUEUE_FREE=""; RELEASE_EXACT=""
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_merge_admin}" == on ]]; then
     why="$(ci_gate admin "${repo}" "${base}" "${head}" "${method}")" || merge_fail "--admin may not merge ${head:0:7} into ${base}: ${why}"
@@ -1682,10 +1684,6 @@ merge_pr() {
     queue="$(ci_gate queue "${repo}" "${base}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")" \
       || merge_fail "could not read whether ${base} has a merge queue: ${queue}"
   fi
-  # A release never joins the queue, where a PR queued behind it could share its push and its tag,
-  # and a base that requires one takes no direct merge but --admin's, which merge_admin = off rules out.
-  [[ "${queue}" != yes || "${only}" != --release ]] \
-    || merge_fail "--release: ${base} requires a merge queue, which a release must not join (a PR queued behind it could share its tag) and which only --admin merges past, with merge_admin = off; merge ${url} yourself once the queue is empty"
   # What is ready before the merge, for ready_tell: a reconcile during the CI wait may pull the board.
   [[ "${only}" != --board ]] || ready="$(board_ready --review)"
   # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
@@ -1693,8 +1691,23 @@ merge_pr() {
   if [[ "${queue}" == yes ]]; then
     # The conductor's brief keys on this line: every PR goes through the queue at once.
     echo "merge queue: ${base} has one, so #${n} goes through it"
+    # A PR queued with a release could land in its push, and release.yml would tag that push's commit.
+    # So every enqueue here takes merge's lock first. A release holds it until it has merged, and joins
+    # only an empty queue; any other merge frees it once it has enqueued (queue_merge, QUEUE_FREE).
+    merge_lock "${repo}" "${base}"; lock="${MERGE_LOCK}"
+    # shellcheck disable=SC2064 # the path is fixed now
+    trap "rm -rf '${lock}'" EXIT
+    QUEUE_FREE="${lock}"
+    if [[ "${only}" == --release ]]; then
+      QUEUE_FREE=""
+      release_moved "${repo}" "${base}" "${head}" "${n}"
+      release_queue_empty "${repo}" "${base}" "${n}" "swarm.sh merge --release${upgrade:+ --upgrade} ${url}"
+    fi
     queue_merge "${n}" "${repo}" "${head}" "${base}"
+    [[ -n "${QUEUE_FREE}" ]] || { rm -rf "${lock}"; trap - EXIT; }
     oid="${QUEUE_OID}"; moid="${oid}"   # the PR's own merge commit, for ready_tell: oid becomes the batch's
+    # The release's tag must name its own merge commit, not a later one in the same push (release_confirmed).
+    [[ "${only}" != --release ]] || RELEASE_EXACT="${moid}"
     # A batch is pushed at its last commit, and the push-only workflows run there alone.
     [[ -z "${oid}" ]] || oid="$(ci_gate pushed "${repo}" "${base}" "${oid}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")"
   else
@@ -1815,9 +1828,10 @@ merge_pr() {
   # A release of this plugin moves the installed plugin onto it, and the running agents with --upgrade
   # or a yes on a terminal, unless it shipped commits no release check read, which any release reports;
   # neither ever fails the merge.
+  # Through a queue, the release's own merge commit (moid), not the batch's.
   if [[ "${only}" == --release && -n "${oid}" ]]; then
-    p=checked; release_parent "${repo}" "${oid}" "${base}" || p=""
-    release_upgrade "${repo}" "${oid}" "${RELEASE_VERSION}" "${rc}" "${base}" "${p}" "${upgrade}"
+    p=checked; release_parent "${repo}" "${moid:-${oid}}" "${base}" || p=""
+    release_upgrade "${repo}" "${moid:-${oid}}" "${RELEASE_VERSION}" "${rc}" "${base}" "${p}" "${upgrade}"
   fi
   if [[ -z "${only}" ]]; then
     # In the background, so set -e holds inside it; its die line is reconcile's, as main would log it.
@@ -2614,7 +2628,8 @@ main_red() {
 # waited on again. A dequeue fails naming the checks red on the merge group's commit. A head that
 # moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
 # out of the queue, so no head merges unwatched (it says what it could not do); so does a TERM, HUP or
-# INT: ci_gate runs in the background, so the trap reaches it at once. A merge at another
+# INT: ci_gate runs in the background, so the trap reaches it at once. Right after the enqueue it frees
+# QUEUE_FREE, the merge lock merge_pr took, when set (a release keeps it). A merge at another
 # head is logged as one, and sets QUEUE_BAD: merge_pr reconciles, since main changed, then fails. A
 # merge with no merge commit, or a PR never read as queued, is unconfirmed.
 queue_merge() {
@@ -2629,6 +2644,8 @@ queue_merge() {
   else
     ran=""; echo "gh pr merge --auto failed (${err##*$'\n'}); reading #$1 back, as GitHub may have queued it"
   fi
+  # Enqueued, or tried: a merge that is no release frees merge's lock now, so queued merges wait side by side.
+  [[ -z "${QUEUE_FREE}" ]] || { rm -rf "${QUEUE_FREE}"; trap - EXIT; }
   [[ -z "${QUEUE_SIG}" ]] || queue_stopped "$1" "$2"
   python3 "${SWARM_HOME}/bin/lib/ci_gate.py" queued "$2" "$1" "$3" "$4" "${since}" \
     "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" > "${out}" &
@@ -3115,6 +3132,8 @@ release_upgrade() {
       files\ *) echo "warning: v$3's GitHub release has no uploaded ${RELEASE_UNMET#files }, so the plugin was not updated: once each is uploaded, ${hint}" ;;
       branch\ *) at="${RELEASE_UNMET#branch }"
         echo "warning: ${RELEASE_BRANCH} is at ${at% *}, not at v$3's tag commit ${at##* }, so the plugin was not updated: once release.yml has moved it there, ${hint}" ;;
+      other\ *) at="${RELEASE_UNMET#other }"
+        echo "warning: v$3's tag is on ${at:0:7}, not on ${2:0:7}, the release's own merge commit through the merge queue, so the plugin was not updated and no agent was moved: v$3 may hold another PR's code; check what it holds, then ${hint}" ;;
       *) echo "warning: no tag v$3 on the base at or after ${2:0:7} with a published GitHub release, so the plugin was not updated: once there is, ${hint}" ;;
     esac
     return 0
@@ -3193,7 +3212,7 @@ plugin_own() {
 
 # release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: its
 # tag is on <merge commit>, or on a later commit of <base> (a later push's release run can tag first:
-# release.yml runs one at a time); its GitHub release is published and lists each file release_files
+# release.yml runs one at a time; through a merge queue, on <merge commit> alone, RELEASE_EXACT); its GitHub release is published and lists each file release_files
 # names, by exact name, in state uploaded; and RELEASE_BRANCH is at the tag's commit. Equal, not ahead:
 # a later release run that moved it on means an update would install that later version. It waits up
 # to RELEASE_WAIT seconds for the release workflow, which a green main need not have waited for and
@@ -3205,6 +3224,8 @@ plugin_own() {
 #   branch <sha7> <tag sha7>     RELEASE_BRANCH is not at the tag; <sha7> is `a commit gh cannot read`
 #                                on a failed or malformed read
 #   tag                          no tag on the base, or a release that is a draft or cannot be read
+#   other <tag sha>              with RELEASE_EXACT set (a release through a merge queue, merge_pr), the
+#                                tag is on another commit than RELEASE_EXACT: it fails at once
 release_confirmed() {
   local end tag seen="" good="" v files rel ref
   RELEASE_UNMET=tag
@@ -3213,6 +3234,11 @@ release_confirmed() {
   while :; do
     RELEASE_UNMET=tag
     tag="$(within "$(release_left "${end}")" gh api "repos/$1/git/ref/tags/v$3" 2>/dev/null | json "d['object']['sha']" 2>/dev/null)" || tag=""
+    # Through a merge queue the tag must be on the release's own merge commit: on a later one, a PR
+    # queued with it landed in the same push, and the release holds that PR's code too.
+    if [[ -n "${RELEASE_EXACT:-}" && "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${RELEASE_EXACT}" ]]; then
+      RELEASE_UNMET="other ${tag}"; return 1
+    fi
     if [[ "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${seen}" ]]; then
       v="$(release_on_base "$1" "$2" "${tag}" "$4" "${end}")"
       [[ -z "${v}" ]] || { seen="${tag}"; good="${v}"; }
@@ -3329,6 +3355,23 @@ release_moved() {
   [[ "${now}" != "${RELEASE_BASE}" ]] || return 0
   echo "origin/$2 moved from ${RELEASE_BASE:0:7} to ${now:0:7} since the release check, so it runs again"
   release_check "$@"
+}
+
+# release_queue_empty <owner/repo> <base> <pr> <command> — merge --release's read of <base>'s merge queue,
+# under merge's lock and just before it enqueues <pr>. It refuses, enqueuing nothing, while the queue
+# holds any PR but <pr> (naming each, and how many more past the first 100), saying to run <command>
+# again once they have landed. It refuses too when the read fails, or finds no queue on <base>.
+release_queue_empty() {
+  local out others query
+  # The PRs in the queue (GraphQL repository.mergeQueue(branch:).entries).
+  # shellcheck disable=SC2016 # GraphQL variables, not shell ones
+  query='query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }'
+  out="$(gh api graphql -f o="${1%%/*}" -f r="${1#*/}" -f b="$2" -f query="${query}" 2>&1)" \
+    || merge_fail "--release: cannot read the merge queue on $2 (${out##*$'\n'}), so #$3 was not enqueued: run ${4} again"
+  others="$(N="$3" json "(lambda q, n: ', '.join(['#%d' % x['pullRequest']['number'] for x in q['nodes'] if x['pullRequest']['number'] != n] + ['%d more' % (q['totalCount'] - len(q['nodes']))] * (q['totalCount'] > len(q['nodes']))))(d['data']['repository']['mergeQueue']['entries'], int(e['N']))" <<< "${out}" 2>/dev/null)" \
+    || merge_fail "--release: cannot read the merge queue on $2 (an answer with no queue entries), so #$3 was not enqueued: run ${4} again"
+  [[ -z "${others}" ]] \
+    || merge_fail "--release: the merge queue on $2 holds ${others}, so #$3 was not enqueued: a PR queued with the release could land in its push and take its tag; run ${4} again once they have landed"
 }
 
 # release_parent <owner/repo> <merge commit> <base> — 0 when the merge commit's first parent, read
