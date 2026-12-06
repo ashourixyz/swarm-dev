@@ -100,6 +100,7 @@ The stall rule skips those lines, because none is a sign of life.
   `codex-review`'s `slug=` is `SWARM_STORY`, absent when that is unset, and its `role=` that of the agent running it.
   Its own `codex-review` line carries the same `slug=` and `role=`, and `codex=`, how the run ended: `reviewed` (codex reviewed), `fallback`, `skipped` or `failed` (codex exited non-zero with no limit, timeout or unreachable output); flow's `reviewers` section reads it.
   With `codex = off`, every run says `codex=off`: it started no codex.
+  A run says `codex=prompted` when codex asked for approval or input and so reviewed nothing.
   `make test` writes `slug=<slug> role=builder` when the run's branch is `story/<slug>`, and neither on any other branch.
   Its `version=` is the one in the checkout's `.claude-plugin/plugin.json`, left out when that cannot be read.
   A command that finishes in time writes no `reap` line.
@@ -826,6 +827,7 @@ It is TSV `merged_without_codex pr merged rounds`, one row per story PR merged i
 The runs counted are those from the start of the PR's first build up to its merge, so when a retry opened a PR of its own, the first PR's runs do not count for it.
 The first column is the story's slug and `merged` the merge's day.
 `rounds` lists how each run ended, in order and separated by commas: `fallback` (the fallback reviewer reviewed in codex's place), `skipped` (nobody reviewed, after a limit, an unreachable codex or the timeout) or `failed` (codex exited non-zero for none of those).
+A run that ended `prompted` (codex asked for approval or input) is listed the same way.
 A PR with any run that codex reviewed is left out.
 It reads `codex-review`'s own `events.tsv` line, which says how the run ended (`codex=`, with `slug=`).
 A line written before that field existed counts only after a `codex-<story>` line on the same pane: a `reap` line `timed out after <N> min`, or a `codex-limit:` or `codex-unreachable` incident.
