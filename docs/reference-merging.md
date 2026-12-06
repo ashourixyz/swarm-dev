@@ -287,8 +287,14 @@ them, so a resolution that keeps one copy has dropped nothing. If the merge base
 the line, each side's new copy is still owed, since two new copies of a `}` or a `fi` can be two
 separate additions. A line the base itself no longer has does not count: when the base's file has
 no copy of it at the base's tip, or at the PR's merge base with the base, the line is not printed.
-A file the base deleted, or renamed past what git detects, still counts its lines, since the two
-look the same. A stacked build keeps its parent's merges in its history after the parent's squash
+A file the base has deleted since the merge counts no line either: when the base's tip has no such file under any name git finds, no line of it is printed.
+On 2026-12-06 counting such lines held [#1272](https://github.com/ashourixyz/swarm-dev/pull/1272) and [#1274](https://github.com/ashourixyz/swarm-dev/pull/1274) on a story file main had deleted.
+A rename past what git detects looks the same, so the renamed file's lines are not checked.
+When the head has no such file, the PR deleted it, and only the base's own changes to it can be lost.
+A line prints only for the copies the base side holds beyond the merge base of the merge's two parents, so only a line the base added or changed since then.
+A deleted file the base has not changed since then prints nothing.
+Before this, a merge that deleted a file the base had changed printed every line of it, such as all 289 lines of the Python dropped-lines helper on [#1229](https://github.com/ashourixyz/swarm-dev/pull/1229).
+A stacked build keeps its parent's merges in its history after the parent's squash
 merge lands on the base, so a line one of those merges dropped on purpose stops counting once the
 squash has taken it off the base.
 Once the parent's PR has merged, the build's own merge of the parent's branch is checked against
