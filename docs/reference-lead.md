@@ -318,7 +318,7 @@ check `gh auth status`, that gh can see the repo, and `base_branches`.
 **The poll loops slow down as GitHub's REST budget runs low.**
 Between 2026-12-04 21:41 and 2026-12-05 10:32 UTC the swarm spent all 5,000 of its hourly REST calls four times.
 Each time, `watch`, `wait-pr` and `wait --lead` polled at full speed until the budget hit 0, then every gh call failed until the reset, and merges stopped partway.
-So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, one line: `<remaining> <limit> <reset, in epoch seconds>`.
+So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, as its first line: `<remaining> <limit> <reset, in epoch seconds>`.
 `watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
 Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
 `wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
@@ -330,6 +330,14 @@ A missing file, one that cannot be read, and one whose reset time has passed mea
 With `--timeout`, a longer pause is cut to a second before the deadline, as its queued back-off is, so it still reads once more there.
 `wait --lead` never sleeps past its timeout.
 Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
+`watch` and `wait-pr` poll by GraphQL ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
+Each writer keeps the other's line.
+After a poll that read by GraphQL, the pause goes by GraphQL's line, with the same thresholds, so a spent REST budget does not slow it.
+Under 2% of GraphQL's limit, the next polls read by REST, and REST's line sets their pauses.
+A poll that read by both, such as a watch over repos read each way, takes the slower of the two pauses.
+When both are nearly spent and GraphQL's resets first, the wait ends at GraphQL's reset: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when GraphQL's resets (<remaining> of <limit> REST calls and <remaining> of <limit> GraphQL points left)`.
+`wait --lead` goes by REST's line alone.
+With the two loops polling by GraphQL, fewer reads write REST's line, so it is more often past its reset, and then `wait --lead` keeps its normal interval.
 
 **A usage estimate past `usage_warn_percent` wakes the lead once a week.** With the key set, each poll
 reads the session logs at most once every 10 minutes (`SWARM_USAGE_EVERY`, 600 seconds). The first time

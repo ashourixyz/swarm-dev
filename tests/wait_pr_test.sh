@@ -19,6 +19,8 @@
 # ${FX}/checks.<phase>, and past every line ${FX}/checks does; each gh call logs "<phase> <clock>" to
 # ${FX}/phase.log (phase last past every line). With ${FX}/nosleep the sleep stub logs a pause and returns.
 # With ${FX}/stamp each check read logs the epoch second it came at to ${FX}/stamps.
+# It answers no GraphQL, at once and before any of that, so wait-pr takes the REST reads this test is
+# about, says so once on stderr, and the counts here are those reads'.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -45,6 +47,7 @@ git -C "${P}" init -q
 ROOM=7; SLACK=8; LATE=$((ROOM + SLACK)); HANG=$((LATE + 12)); PAUSE=${HANG}; PAST=$((ROOM + 3))
 printf '#!/usr/bin/env bash\nFX="%s"; LOG="%s"; H="%s"; HANG="%s"; SLEEPS="%s"\n' "${FX}" "${ROOT}/gh.log" "${H}" "${HANG}" "${ROOT}/sleeps.log" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'STUB'
+case "$1 $2" in "api graphql") echo "stub: no GraphQL" >&2; exit 1 ;; esac
 echo "$*" >> "${LOG}"
 phase=""
 if [ -e "${FX}/timeline" ]; then
