@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   shellcheck:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR
@@ -62,7 +62,7 @@ jobs:
   # make test in shards: each runs the files scripts/test.sh's SHARD=i/N split gives it. The shard list
   # is 1 to N, each once (tests/test_shard_test.sh).
   test-shard:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     strategy:
       fail-fast: false
       matrix:
@@ -102,7 +102,7 @@ jobs:
   test:
     needs: test-shard
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
       - name: Every shard passed
         env:
@@ -110,7 +110,7 @@ jobs:
         run: '[ "${RESULT}" = success ]'
 
   plugin-validate:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR
@@ -142,7 +142,7 @@ jobs:
         run: npx --yes @anthropic-ai/claude-code@2.1.284 plugin validate .
 
   gitleaks:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -23,7 +23,7 @@ defaults:
 # that never reports blocks its PR.
 jobs:
   go-checks:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR

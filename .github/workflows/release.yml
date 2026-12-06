@@ -33,7 +33,7 @@ env:
 # Each step names the plan's steps it runs on, matched as a whole word.
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 30 # bounds plan's gh reads too, which set no timeout of their own
     permissions:
       contents: read
@@ -100,7 +100,7 @@ jobs:
   publish:
     needs: build
     if: needs.build.outputs.steps != 'none'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     permissions:
       contents: write # draft, attach and publish the release (publishing creates the tag), and move REF

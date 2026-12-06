@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   diff-run:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 90
     permissions:
       contents: read

@@ -26,7 +26,7 @@ defaults:
 
 jobs:
   speed:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 45
     permissions:
       contents: read
