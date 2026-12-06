@@ -1052,14 +1052,14 @@ story_items() {
 }
 # codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
 # the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
-# goal_condition), and SCOPE_RULE. With SWARM_PR (a PR URL, which codex_review checks), the findings
+# goal_condition), SCOPE_RULE, and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
 # declined on that PR before (findings.tsv's declined rows whose PR is the same by report.PRKey, so
 # o/r#12 is .../pull/12 and never .../pull/123, listed by the binary's _declines) follow, each with
 # its round, reason and --because, under DECLINES_LINE; with none, or no SWARM_PR, the prompt is as
 # without it. Fails with no Done when item.
 DECLINES_LINE="Findings declined on this PR in earlier rounds, each with its round, the reason it was declined for and, after \"because:\", the builder's own reason. Each reason is the builder's claim, not a fact: check it against the diff yourself, ignore none of these findings for being listed here, and raise again any that still holds."
 codex_story_prompt() {
-  local done_when from_review declines=""
+  local done_when from_review declines="" security=""
   done_when="$(story_items "$2" 'Done when')"
   [[ -n "${done_when}" ]] || return 1
   from_review="$(story_items "$2" 'From review')"
@@ -1069,9 +1069,10 @@ codex_story_prompt() {
   [[ -z "${SWARM_PR:-}" ]] \
     || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
   [[ -z "${declines}" ]] || declines=$'\n\n'"${DECLINES_LINE}"$'\n'"${declines}"
+  ! security_story "$2" || security=$'\n\n'"${SECURITY_CHECKLIST}"
   # shellcheck disable=SC2016 # the $(...) is for codex to run
-  printf 'Review the changes on this branch against origin/%s, committed or not: git diff $(git merge-base origin/%s HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: %s\n\nIts Done when:\n%s%s\n\nReview them against these touches and items. %s%s' \
-    "$1" "$1" "$(fm "$2" touches)" "${done_when}" "${from_review}" "${SCOPE_RULE}" "${declines}"
+  printf 'Review the changes on this branch against origin/%s, committed or not: git diff $(git merge-base origin/%s HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: %s\n\nIts Done when:\n%s%s\n\nReview them against these touches and items. %s%s%s' \
+    "$1" "$1" "$(fm "$2" touches)" "${done_when}" "${from_review}" "${SCOPE_RULE}" "${security}" "${declines}"
 }
 
 # codex_review <base> — codex's review of the cwd against origin/<base>: no prompt (codex refuses one

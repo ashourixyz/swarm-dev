@@ -174,6 +174,8 @@ codex_review_cmd() {
 # usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
 # which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
+# For a story security_story picks, codex's prompt carries SECURITY_CHECKLIST, and its findings are logged
+# under the kinds their titles start with (SECURITY_KINDS).
 # With codex = off, none of that: the builder runs no codex, and its PR body says `codex: off (review bot)` where
 # the loop's record would go, since its review agent triages the repo's review bot in codex's place (review_brief).
 codex_rule() {
@@ -188,6 +190,8 @@ codex_rule() {
   printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
   printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>".'
   printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped.'
+  [[ ! -f "${BOARD}/stories/$2.md" ]] || ! security_story "${BOARD}/stories/$2.md" \
+    || printf ' %s' "This story gets the security pass: codex's review brief carries a security checklist, and each finding it raises starts its title with its kind. Log that finding under that kind (${SECURITY_KINDS})."
 }
 # finding_rule — every fixed finding feeds the outer loop (outcomes' recurring block); declined ones
 # are logged too, with their reason, and never count toward it. A deferred one (held back by the round
@@ -1410,6 +1414,31 @@ review_stack_note() {
 # SCOPE_RULE: what a reviewer holds out of scope, in the review agent's brief and codex's story prompt
 # (so the fallback reviewer's too), the same words in each.
 SCOPE_RULE="A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
+
+# SECURITY_KINDS: the security pass's finding kinds, one per item of SECURITY_CHECKLIST, so that
+# flow reviewers counts each apart. SECURITY_WORDS_RE: the words that put a story in the pass
+# (security_story), matched case-blind; auth not followed by o, so author and authored stay out.
+SECURITY_KINDS="security-secrets, security-auth, security-injection, security-privilege and security-fails-open"
+SECURITY_WORDS_RE='credential|secret|token|identit|permission|auth($|[^o])|authori[sz]'
+# SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
+# a story security_story picks.
+# shellcheck disable=SC2034 # read by codex_story_prompt, in bin/swarm.sh
+SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secrets, auth, identity or permissions, so review it against this security checklist too. Start the title of each finding it raises with its kind and a colon, as in \`security-secrets: the token is logged\`.
+- security-secrets: a secret that is printed, logged, written to a file, a commit or a PR, or passed on a command line, or one inspected with a denylist in place of an allowlist of its fields.
+- security-auth: an auth or permission check that is missing, skipped on one path, or checks the wrong subject.
+- security-injection: input from outside (a file, a flag, an API reply, a PR) that reaches a shell, a query, a path or a pattern unvalidated.
+- security-privilege: a token, role, scope, permission or file mode wider than the change needs.
+- security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop."
+# security_story <story file> — whether the story gets the security pass: it is risk: high, or its
+# touches, its title or its scope (the text above its first bold line) name credentials, tokens,
+# secrets, auth, identity or permissions (SECURITY_WORDS_RE). The skeptic of commands/plan-epic.md asks
+# the same questions of a risk: high story's plan.
+security_story() {
+  local scope
+  [[ "$(fm "$1" risk)" == high ]] && return 0
+  scope="$(fm "$1" touches; awk 'NR == 1 && $0 == "---" { f = 1; next } f { if ($0 == "---") f = 0; next } /^\*\*/ { exit } { print }' "$1")"
+  grep -Eiq -- "${SECURITY_WORDS_RE}" <<< "${scope}"   # loose-match: ok SECURITY_WORDS_RE is a fixed regex
+}
 
 # DECISION_MAX_BYTES: the most of one marked line a review brief carries; a longer one is cut on a
 # character boundary, with "…". DECISIONS_MAX_BYTES: the most all of them take together; a line past

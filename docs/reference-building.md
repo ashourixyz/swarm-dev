@@ -1328,6 +1328,21 @@ and `make test` then exits 2 with make's own error line after it. `init` copies 
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
 
+**The security pass.** Some stories get a security checklist in codex's review prompt, after the scope rule.
+A story gets it when it is `risk: high`, or when its touches, its title or its scope (the text above its first bold line) name credentials, tokens, secrets, auth, identity or permissions.
+The match ignores case, and "author" does not count as auth.
+The fallback reviewer gets the checklist too, since its brief carries the same prompt.
+The checklist asks about five things, each with its own finding kind:
+- `security-secrets`: a secret printed, logged, written to a file, a commit or a PR, passed on a command line, or inspected with a denylist.
+- `security-auth`: an auth or permission check that is missing, skipped on one path, or checks the wrong subject.
+- `security-injection`: outside input that reaches a shell, a query, a path or a pattern unvalidated.
+- `security-privilege`: a token, role, scope, permission or file mode wider than the change needs.
+- `security-fails-open`: an error, a timeout, a missing value or an empty result that lets the action go ahead.
+
+codex starts each such finding's title with its kind, and the builder's brief says to log the finding under that kind.
+So `swarm.sh flow reviewers` counts each kind apart.
+At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the same five questions of the plan.
+
 In this repository, `make test-docker` runs `make test` inside a Linux container.
 A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
 `scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.

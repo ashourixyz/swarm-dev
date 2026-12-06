@@ -7,7 +7,8 @@
 # command dies with "codex skipped: timed out", which events.tsv records, with a reap line naming
 # codex-<base or story>, and for a story, its slug= and the role of the agent running it (SWARM_AGENT)
 # in the outcome's tail; one that finishes writes none. With SWARM_STORY, a prompt
-# holding the story's touches and Done when replaces --base, and with SWARM_PR it ends with the
+# holding the story's touches and Done when replaces --base, with the security checklist for a story
+# that is risk: high or names credentials and the like, and with SWARM_PR it ends with the
 # findings declined on that PR before. codex is a stub on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -260,6 +261,23 @@ check "a markdown heading ends the Done when items" "no|no" \
 printf '%s\n' '---' 'touches: [x.sh]' '---' '**Done when:** the inline item holds.' > "${P}/docs/stories/s2.md"
 STORY=s2 review
 check "the story prompt keeps a Done when written on its heading line" "yes" "$(has "the inline item holds." "$(cat "${BIN}/args")")"
+
+# --- The security brief: a story that is risk: high, or whose touches, title or scope name credentials
+# and the like, gets the security checklist and its kinds in codex's prompt. A plain story (s1, and one
+# whose scope says author, which holds auth) gets neither. A word under Done when is not the scope.
+done_item='**Done when:**'
+printf '%s\n' '---' 'touches: [bin/lib/credentials.sh:load]' '---' '# Load' "${done_item}" '- it loads' > "${P}/docs/stories/sec-touches.md"
+printf '%s\n' '---' 'risk: high' 'touches: [x.sh]' '---' '# Tear down' "${done_item}" '- it is gone' > "${P}/docs/stories/sec-risk.md"
+printf '%s\n' '---' 'touches: [x.sh]' '---' '# Rotate' 'Rotate the deploy token weekly.' "${done_item}" '- it rotates' > "${P}/docs/stories/sec-scope.md"
+printf '%s\n' '---' 'risk: low' 'touches: [x.sh]' '---' '# Credit the author' 'Name the author.' "${done_item}" '- the secret word is here' > "${P}/docs/stories/plain-author.md"
+for c in sec-touches:yes sec-risk:yes sec-scope:yes s1:no plain-author:no; do
+  STORY="${c%%:*}" review; args="$(cat "${BIN}/args")"
+  got=no; grep -qF 'review it against this security checklist too' <<< "${args}" && got=yes
+  kinds=yes; for k in security-secrets security-auth security-injection security-privilege security-fails-open; do
+    grep -qF -- "- ${k}: " <<< "${args}" || kinds=no
+  done
+  check "the security checklist is in ${c%%:*}'s codex brief: ${c#*:}" "${c#*:}|${c#*:}" "${got}|${kinds}"
+done
 left "SWARM_STORY's prompt case"
 
 # --- With SWARM_PR too, the story prompt ends with the findings declined on that PR before (the PR

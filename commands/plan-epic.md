@@ -109,6 +109,8 @@ tell you which of the two broke something, and cannot be rolled back one half at
 - one `skeptic-<slug>` per `risk: high` story, role `skeptic`, capped at five (say which were not checked), given the `depends_on` graph. An epic with no `risk: high` story gets no skeptic.
   It tries to refute the story: a `depends_on` chain through it more than 3 stories deep, wrong about the code, too big for one PR (over the cap of one new command or one changed behaviour and about 300 lines in step 2, by its `estimate_lines`), a story that adds detection logic (a new alert, check or classifier) and runs over about 200 lines by its `estimate_lines`, an unstated dependency, a `done_when` that passes while the work is broken.
   Output `{sound, problems:[{why}], fix}`; unsure means `sound: false`.
+  It also asks the security pass's questions of the plan, as codex asks them of the story's code (**The security pass** in docs/reference-building.md): how it handles and logs secrets, its auth and permission checks, injection and input validation, least privilege, and what fails open.
+  Each such problem's `why` starts with its kind: `security-secrets`, `security-auth`, `security-injection`, `security-privilege` or `security-fails-open`.
 - one `codex`, role `codex` (read-only, a different model family): missing stories, stories too
   big for one PR, `done_when` criteria that could pass on broken work, and overlaps within a wave.
   Its brief says the review needs no GitHub login: a repo's `AGENTS.md` may ask for
