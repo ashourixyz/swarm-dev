@@ -222,12 +222,4 @@ if __name__ == "__main__":
             c = conductor(epic)
             print(f"idle: {slug} is ready with no build, exit: " + (f"swarm.sh tell {c} note <file>" if c else f"swarm.sh story --strict {slug}"))
         sys.exit()
-    mine = entries(fms[me], project_dir, repos_dir)
-    for slug, fm in sorted(fms.items()):
-        # A stacked story starts on its parents' branches: neither holds the other back.
-        if slug == me or slug in links(fms[me]) or me in links(fm) or fm.get("epic") and fm.get("epic") == fms[me].get("epic"):
-            continue
-        hit = [e for e in entries(fm, project_dir, repos_dir) if any(overlap(e, m) for m in mine)]
-        if hit:
-            print("\t".join([slug, fm.get("epic") or "none", "held" if fm.get("held_by") else fm.get("status") or "-",
-                             ", ".join(dict.fromkeys(f + (":" + fn if fn else "") for _, f, fn in hit))]))
+    sys.exit(f"touches_rows.py: no mode {me!r}: it takes --idle, and the clash check's rows are the binary's _touches-rows")

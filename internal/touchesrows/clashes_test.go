@@ -49,15 +49,32 @@ func TestClashesListsEveryEpicButLinkedStories(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(state, "stacked"), []byte("stacked_on: me\nstacked_on@base:\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got, err := Clashes(store.Files{}, stories, "me", root, root, state)
+	b := Board{Stories: stories, State: state, Project: root, Repos: root}
+	rows, err := Clashes(store.Files{}, b, "me")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Clash{{"held", "held"}, {"nostatus", "-"}, {"other-epic", "ready"}, {"same-epic", "review"}}
+	var got []string
+	for _, r := range rows {
+		got = append(got, r.Slug+" "+r.Status)
+	}
+	want := []string{"held held", "nostatus -", "other-epic ready", "same-epic review"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Clashes = %v, want %v", got, want)
 	}
-	if _, err := Clashes(store.Files{}, stories, "gone", root, root, state); !errors.Is(err, ErrNoStory) {
-		t.Errorf("Clashes of a story not on the board: err = %v, want ErrNoStory", err)
+	// Rows, the --strict check's rows, reads stacked_on: the same way, and still leaves out me's own epic.
+	rows, err = Rows(store.Files{}, b, "me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	for _, r := range rows {
+		got = append(got, r.Slug)
+	}
+	if want := []string{"held", "nostatus", "other-epic"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Rows = %v, want %v", got, want)
+	}
+	if _, err := Clashes(store.Files{}, b, "gone"); !errors.As(err, new(StoryMissing)) {
+		t.Errorf("Clashes of a story not on the board: err = %v, want StoryMissing", err)
 	}
 }
