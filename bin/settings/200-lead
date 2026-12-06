@@ -1,0 +1,3 @@
+default: off
+check: one of off session
+row: | `lead` | `off` | read by nothing since the terminal dashboard was deleted; a config that sets it still loads (reference-models.md § Settings) |

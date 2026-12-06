@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `builder_subagent_model` | empty | a model such as `haiku` that builders' subagents run on. Empty leaves Claude Code's choice (reference-models.md § Settings) |

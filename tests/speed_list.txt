@@ -3,6 +3,7 @@
 # adds the commands it ports, each on a line of its own.
 archive_session
 codex_declines
+config
 dropped_entry_scan
 flow_sections
 gate_next_cached

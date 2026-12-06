@@ -1,2 +1,2 @@
-# written at tests/lead_stop_test.sh:425, checked at tests/lead_stop_test.sh:427; site: lead_stop
+# written at tests/lead_stop_test.sh:425, checked at tests/lead_stop_test.sh:427; site: one-of
 lead_stop = maybe

@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `base_branches` | origin's default branch | branches to try, in order, as the base: `dev main` means `dev` where origin has it, else `main`. A repo that has none of them stops the command |

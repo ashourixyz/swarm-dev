@@ -1,2 +1,2 @@
-# written at tests/config_test.sh:169, checked at tests/config_test.sh:170; site: review_verify
+# written at tests/config_test.sh:169, checked at tests/config_test.sh:170; site: one-of
 review_verify = maybe

@@ -36,11 +36,11 @@ const (
 )
 
 // The cut's anchors in bin/swarm.sh: die and the two variables it reads, and the settings block
-// through load_config's closing brace.
+// (which reads bin/settings/ under SWARM_HOME) through load_config's closing brace.
 const (
 	dieStart        = "\ndie() {\n"
 	dieEnd          = "\nDIE_LEVEL=-1\n"
-	settingsStart   = "\nCFG_board_dir=docs\n"
+	settingsStart   = "\nSETTINGS_DIR=\"${SWARM_HOME}/bin/settings\"\n"
 	loadConfigStart = "\nload_config() {\n"
 	functionEnd     = "\n}\n"
 )
@@ -82,24 +82,14 @@ var sites = []site{
 	{"empty-path", " is empty"},
 	{"board_dir-quotes", `board_dir: " and \ are refused`},
 	{"base_branches", "base_branches must be branch names"},
-	{"sign_commits", "sign_commits must be true or false"},
-	{"merge", "merge must be human or agent"},
 	{"positive", "must be a positive whole number"},
 	{"top_rung_rounds", "top_rung_rounds must be a whole number of 2 or more"},
 	{"non-negative", "must be a non-negative whole number"},
-	{"risky_effort", "risky_effort must be xhigh or high"},
+	{"one-of", " or "},
 	{"escalate_ladder", "escalate_ladder must be models separated by commas"},
 	{"model-name", "must be a model name such as haiku"},
 	{"goal", "goal must be off or a positive whole number of turns"},
-	{"lead", "lead must be off or session"},
-	{"merge_admin", "merge_admin must be off or on"},
-	{"merge_protected", "merge_protected must be off, on or code"},
-	{"codex", "codex must be off or on"},
-	{"merge_costs", "merge_costs must be off or on"},
-	{"review_verify", "review_verify must be ci or full"},
 	{"demote_kinds", "is not a finding kind"},
-	{"lead_epics", "lead_epics must be off or on"},
-	{"lead_stop", "lead_stop must be off or on"},
 	{"commit_trailers", "commit_trailers must be trailers"},
 	{"usage_warn_percent", "usage_warn_percent must be a whole number from 1 to 100"},
 	{"agent_env", "is not a variable name"},
@@ -171,14 +161,18 @@ func loadConfigText(t *testing.T, script string) string {
 	return cut(t, script, loadConfigStart, functionEnd)
 }
 
-// compareScript is the bash that runs load_config: die as bin/swarm.sh has it, the settings block and
-// load_config, then the driver. It never sources the whole of bin/swarm.sh, whose top level looks for
-// a project.
+// compareScript is the bash that runs load_config: die as bin/swarm.sh has it, SWARM_HOME as this
+// checkout, the settings block and load_config, then the driver. It never sources the whole of
+// bin/swarm.sh, whose top level looks for a project.
 func compareScript(t *testing.T, script string) string {
 	t.Helper()
+	home, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
 	// From the settings block's first line through load_config's closing brace.
 	settings := cut(t, script, settingsStart, loadConfigText(t, script))
-	return "set -euo pipefail\n" + cut(t, script, dieStart, dieEnd) + settings + compareDriver
+	return "set -euo pipefail\n" + cut(t, script, dieStart, dieEnd) + "SWARM_HOME='" + home + "'\n" + settings + compareDriver
 }
 
 // bashEnv is the test's environment with HOME set, and none of the variables that make bash read a
@@ -327,13 +321,11 @@ func checkSite(t *testing.T, f fixture, expect, out string, reached map[string]b
 	reached[expect] = true
 }
 
-var (
-	configKeysRE  = regexp.MustCompile(`(?m)^CONFIG_KEYS="([^"]*)"$`)
-	removedKeysRE = regexp.MustCompile(`(?m)^REMOVED_KEYS="([^"]*)"$`)
-)
+var removedKeysRE = regexp.MustCompile(`(?m)^REMOVED_KEYS="([^"]*)"$`)
 
-// If someone adds, drops or reorders a key in CONFIG_KEYS or REMOVED_KEYS without the same change to
-// Keys or RemovedKeys (or the other way round), this goes red with both lists.
+// If someone adds, drops or reorders a key in REMOVED_KEYS without the same change to RemovedKeys (or
+// the other way round), this goes red with both lists. CONFIG_KEYS needs no such check: both sides
+// read it from bin/settings/, and TestLoadConfigMatchesBash compares each key in bash's order.
 func TestKeyListsMatchBash(t *testing.T) {
 	data, err := os.ReadFile(swarmScript)
 	if err != nil {
@@ -344,7 +336,6 @@ func TestKeyListsMatchBash(t *testing.T) {
 		re   *regexp.Regexp
 		got  []string
 	}{
-		{"CONFIG_KEYS", configKeysRE, Keys()},
 		{"REMOVED_KEYS", removedKeysRE, RemovedKeys()},
 	} {
 		m := c.re.FindAllSubmatch(data, -1)

@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `repos_dir` | the project's parent | where a story's `repo: <name>` is found |

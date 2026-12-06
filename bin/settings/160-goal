@@ -1,0 +1,3 @@
+default: off
+check: code
+row: | `goal` | `off` | `N`: each builder gets a `/goal` condition and N more turns to meet it. Needs Claude Code 2.1.269 or later (reference-building.md § Building) |
