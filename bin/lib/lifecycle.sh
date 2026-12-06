@@ -615,8 +615,8 @@ conductor_busy() {
 
 # unpushed_work <slug> — succeed, printing what would be lost, when clearing <slug>'s build
 # (clear_build) would delete work origin does not have: commits on story/<slug>, or on its worktree's
-# HEAD, that no branch on origin reaches, or tracked files changed in the worktree, staged or not.
-# Untracked files do not count. Origin's branches are read from origin itself (ls-remote), never the
+# HEAD, that no branch on origin reaches, tracked files changed in the worktree, staged or not, or
+# new files in it not added to git, each file counted, leaving out what .gitignore covers. Origin's branches are read from origin itself (ls-remote), never the
 # clone's remote-tracking refs, which can name a branch origin no longer has. Any branch whose tip this
 # clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>, a
 # stacked child's or a step-up's branch pushed from another clone) may still reach those commits, so
@@ -626,16 +626,17 @@ conductor_busy() {
 # closed). It fails when nothing would be lost, or the story's repo is not found (clear_build then
 # clears nothing).
 unpushed_work() {
-  local slug="$1" src wt tips="" head heads refs n=0 dirty=0
+  local slug="$1" src wt tips="" head heads refs n=0 dirty=0 new=0 st
   src="$(repo_dir "$(fm_gone "${BOARD}/stories/$1.md" repo)")" || return 1
   wt="$(worktree_for "${src}" "${slug}")"
   ! head="$(git -C "${src}" rev-parse -q --verify "refs/heads/story/${slug}")" || tips="${head}"
   if [[ -d "${wt}" ]]; then
     if ! head="$(git -C "${wt}" rev-parse -q --verify HEAD)" \
-       || ! dirty="$(git -C "${wt}" status --porcelain --untracked-files=no)"; then
+       || ! st="$(git -C "${wt}" status --porcelain --untracked-files=all)"; then
       echo "its worktree could not be read by git"; return 0
     fi
-    tips+=" ${head}"; dirty="$(grep -c . <<< "${dirty}" || true)"
+    # status lists an untracked file as "?? <path>" and leaves out an ignored one (no --ignored).
+    tips+=" ${head}"; new="$(grep -c '^??' <<< "${st}" || true)"; dirty="$(grep -c '^[^?]' <<< "${st}" || true)"
   fi
   if [[ -n "${tips# }" ]]; then
     heads="$(git -C "${src}" ls-remote --heads origin 2>/dev/null)" \
@@ -653,8 +654,8 @@ unpushed_work() {
       fi
     fi
   fi
-  [[ "${n}" != 0 || "${dirty}" != 0 ]] || return 1
-  echo "${n} commit(s) origin does not have, ${dirty} tracked file(s) changed and not committed"
+  [[ "${n}" != 0 || "${dirty}" != 0 || "${new}" != 0 ]] || return 1
+  echo "${n} commit(s) origin does not have, ${dirty} tracked file(s) changed and not committed, ${new} new file(s) not added"
 }
 
 # unpushed_count <repo> <tips> <heads> — how many commits <tips> (SHAs) reach that none of <heads>

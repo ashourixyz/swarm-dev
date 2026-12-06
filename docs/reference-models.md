@@ -78,7 +78,7 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   other story, and a name with no story file, is refused before anything closes.
 - **A close never clears unpushed work.** Before any close clears a build, once the builder's pane has closed, it looks for work origin does not have.
   That is a commit on `story/<slug>` or the worktree's HEAD that no branch on origin reaches, read from origin itself, or a tracked file changed and not committed.
-  Untracked files do not count.
+  A new file never added to git counts too, unless `.gitignore` covers it.
   With any, or when git cannot read origin or the worktree, the worktree and branch stay, and stderr names both with the count.
   The close then closes the pane only: nothing is counted, held, handed on or cleared.
   Push the work, or remove the worktree and branch by hand once the work is not wanted.
