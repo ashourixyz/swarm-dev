@@ -4237,7 +4237,7 @@ sign_seen() {
 # the time of the newest own-work entry in its Claude session log, found by report.py's session_log and
 # read by session_mtime.py's last_work, - with no log or no such entry; a write to the log that is no
 # work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
-# and, for a prompt, when this stop was first found on it (- for any other kind). A prompt stop found
+# and, for a prompt, when this stop was first found on it (a sixth field no other kind has). A prompt stop found
 # question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
 # whole periods of question_minutes it has waited, so its line changes and wakes the lead once a period.
 # A pane last found clear is read again only when its key changed or STUCK_RECHECK seconds have passed;
@@ -4372,7 +4372,7 @@ prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || t
 # the same rule agent_env_names passes Bedrock's token on by.
 bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
-  local rows name pane key last lkey lkind lat lsince since waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
+  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
@@ -4502,16 +4502,18 @@ for f in sys.argv[1:]:
     if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
          || [[ "${lkind}" =~ ^(prompt|login|api-error|sleep|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then new=1; fi
     # When a prompt stop was first found (its record's sixth field): kept while the same stop stays a
-    # prompt, so its line can say how long it has waited; - for any other kind.
+    # prompt, so its line can say how long it has waited. A record of any other kind has no sixth field.
     since=-
     if [[ "${kind}" == prompt ]]; then
       since="${now}"; [[ -n "${new}" || "${lkind}" != prompt || ! "${lsince}" =~ ^[0-9]+$ ]] || since="${lsince}"
     fi
     if [[ "${kind}" == unread ]]; then
-      [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" "${lsince}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
+      sixth=""; [[ "${lsince}" == - ]] || sixth=$'\t'"${lsince}"
+      [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
     else
       [[ -z "${hid}" || "${lkey}" == - ]] || key="${lkey}"
-      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" "${since}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
+      sixth=""; [[ "${since}" == - ]] || sixth=$'\t'"${since}"
+      printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
     fi
     [[ -z "${hid}" ]] || kind=unread
     case "${kind}" in
