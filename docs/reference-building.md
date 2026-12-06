@@ -192,7 +192,7 @@ first commands at the same moment both send
 the rename; a record line is lost only when their writes land at the same instant, and that
 workspace's next command labels it again. swarm.sh tells the lead the way the plugin's Stop hook
 does: a session with no agent's environment (no `SWARM_AGENT` or `SWARM_GH_CALLER`), in a swarm
-project, from a folder that is not a worktree. A lead whose folder is in no project, such as a board
+project, from a folder that is not a worktree. swarm.sh takes its own folder, where the hook takes the session's. A lead whose folder is in no project, such as a board
 kept outside the repo, belongs to the project `SWARM_PROJECT` names. Nothing is renamed from an
 agent's pane, outside herdr, without herdr's socket (`HERDR_SOCKET_PATH`), by a `swarm.sh` another
 one runs (a release's `swarm.sh merge --release` runs `swarm.sh upgrade` for each project with agents), by a command run from one project's

@@ -49,7 +49,7 @@ EOF
 chmod +x "${root}/plugin/bin/swarm.sh" "${root}/plugin/herdr"
 # A total deadline of 45 x 0.05 = 2.25 seconds.
 export STUB_RAN="${root}/ran" STUB_BOARD="${project}/docs" SWARM_SLEEP_SCALE=0.05 HERDR_ENV=1 HERDR_BIN_PATH="${root}/plugin/herdr"
-unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT
+unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT CLAUDE_PROJECT_DIR   # a hook's, or a builder's for make test
 fails=0 cases=0
 
 check() { # <name> <test...>
@@ -165,6 +165,26 @@ check "plan-epic with only a nameless agent elsewhere blocks" blocked "plan-epic
 CWD="${project}/docs/stories" STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
 check "from a folder inside the project it blocks as at its root" blocked "plan-epic X"
 check "and runs swarm.sh on the project" [ "$(cat "${STUB_RAN}.project")" = "${project}" ]
+
+# The lead's shell in a plugin copy, to read docs: the cache's copy and the marketplace clone both hold
+# swarm-dev's own .claude/swarm/config. If the session folder (CLAUDE_PROJECT_DIR) stops coming first,
+# the first case goes red; if the plugin-copy check goes, the hook runs next on swarm-dev's board.
+cache="${CLAUDE_CONFIG_DIR}/plugins/cache/swarm-dev/swarm-dev/1.0.0" market="${CLAUDE_CONFIG_DIR}/plugins/marketplaces/swarm-dev"
+mkdir -p "${cache}/.claude/swarm" "${cache}/docs" "${market}/.claude/swarm" "${market}/docs"
+: > "${cache}/.claude/swarm/config"; : > "${market}/.claude/swarm/config"
+CWD="${cache}/docs" CLAUDE_PROJECT_DIR="${project}" STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
+check "with the shell in a plugin copy, the session's project is the one it reads" blocked "plan-epic X"
+check "and runs swarm.sh on the session's project" [ "$(cat "${STUB_RAN}.project")" = "${project}" ]
+CWD="${cache}/docs" STUB_NEXT="plan-epic X" run ""
+check "with the shell in the plugin cache and no session folder it allows and runs nothing" [ -z "${out}${ran}" ]
+check "and logs nothing in the copy" [ ! -e "${cache}/.swarm/events.tsv" ]
+CWD="${market}" STUB_NEXT="plan-epic X" run ""
+check "nor from the marketplace clone" [ -z "${out}${ran}" ]
+CWD="${project}" CLAUDE_PROJECT_DIR="${market}" STUB_NEXT="plan-epic X" run ""
+check "a session started in a plugin copy allows, wherever its shell is" [ -z "${out}${ran}" ]
+CWD="${project}" CLAUDE_PROJECT_DIR="${project}" STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
+check "a lead whose session and shell are both in its project blocks as before" blocked "plan-epic X"
+rm -rf "${CLAUDE_CONFIG_DIR}/plugins"
 
 agents survey scope-X idle
 STUB_NEXT="plan-epic X" run "lead-stop plan-epic allowed"

@@ -912,6 +912,12 @@ The board and the panes the hook checks to tell whether the step has started are
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
 That suits a lead that `/loop` drives, which wakes on its own schedule.
 
+**The lead's Stop hook reads the project the session started in.**
+The hook looks for the lead from the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`), and from the shell's current folder only when there is none.
+So a lead whose shell is in the plugin's copy, reading docs, still gets its own project's `next`.
+A folder in a plugin copy (under `plugins/cache/` or `plugins/marketplaces/` in the Claude config folder) is no lead's project: the hook allows the stop and runs no `next`.
+`hooks/user-caught-reminder.sh` finds the lead the same way.
+
 **The lead is reminded to log what the user caught.** `/swarm-dev:swarm` tells the lead to run
 `swarm.sh intervene user-caught <cause> "<what they found>"` as soon as the user finds a problem the
 swarm missed. That rule lives only in the lead's prompt, and the lead forgot it: on 2026-10-25 the user
@@ -921,7 +927,7 @@ messages to the lead: `If this message points out a problem the swarm or the lea
 first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the
 list in /swarm-dev:swarm; an unknown one fails and lists them.` It runs only in the lead's session,
 found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGENT` or
-`SWARM_GH_CALLER` in its environment (every agent has one), a cwd outside any worktree, and a swarm
+`SWARM_GH_CALLER` in its environment (every agent has one), a session folder outside any worktree, and a swarm
 project. Anywhere else it prints nothing. It never blocks a message.
 
 ## Commands
