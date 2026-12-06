@@ -3311,7 +3311,8 @@ get_fm_or_gone() {
 # adds to <sha> only git's own clean merges of the base and is green, and the item's prs: line may list no PR it does
 # not name (review_heads), else it changes nothing. Each head taken that way, once the review is not
 # held, writes base-accepted <slug> <head> from <sha>, which review_pass follows, and prints an
-# accepted: line. A story whose
+# accepted: line. A green head whose merges of the base leave the PR's own diff as it was is taken the
+# same way, and prints `review carried: <sha> -> <head> (base merged only)` in place of accepted:. A story whose
 # depends_on parents are still open is held instead: back to
 # blocked with held_by: <parents> and its prs: line, its builder, worktree and branch kept, so no merge
 # reaches a child before its parents.
@@ -3352,10 +3353,12 @@ mark_review() {
     event_fields ${round:+"round=${round}"} verdict=held
     die "held: ${slug} waits for ${held} to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again"
   fi
-  # A head past <sha> that adds only clean merges of the base carries the pass on <sha> (review_pass).
+  # A head past <sha> that adds only clean merges of the base, or only merges of it that leave the PR's
+  # own diff as it was (carried), carries the pass on <sha> (review_pass).
   while read -r url head base merges; do
     [[ -n "${url}" ]] || continue
     record_event base-accepted "${slug}" "${head} from ${want}"
+    if [[ "${merges}" == carried ]]; then echo "review carried: ${want:0:7} -> ${head:0:7} (base merged only)"; continue; fi
     echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} (${merges}) to ${want:0:7}, the reviewed head; its pass counts for ${head:0:7}"
   done <<< "${REVIEW_ACCEPTED}"
   if [[ -n "${want}" ]] && n="$(decline_only_round "${slug}" "${want}")" && [[ -n "${n}" ]]; then
@@ -3459,8 +3462,9 @@ swap_current() {
 # as named but for a PR named under both owners, which is there once, under the current one. Then gh must read each named
 # PR's head as <sha>: a head pushed since the review passed has had no review. One exception: a head
 # that adds to <sha> only git's own clean merges of the PR's base (base_merges_only, as merge --head
-# reads it) brings no code the review did not read, so it is taken, with a line `<pr-url> <head> <base>
-# <merges, short>` added to REVIEW_ACCEPTED for mark_review, once ci_gate head finds it green (the review
+# reads it), or only merges of it that leave the PR's own diff as it was (base_merges_only's carried),
+# brings no code the review did not read, so it is taken, with a line `<pr-url> <head> <base>
+# <merges, short, or carried>` added to REVIEW_ACCEPTED for mark_review, once ci_gate head finds it green (the review
 # waited for green on <sha> only), each workflow a pull_request runs there included, as wait-pr reads them
 # (ci_gate head with the PR's base, number and changed file count): one with no run on the head is not
 # finished. Any other head, one whose merges cannot be read, and one whose CI is red,
@@ -3471,7 +3475,7 @@ swap_current() {
 REVIEW_ACCEPTED=""
 REVIEW_NAMED=""
 review_heads() {
-  local f="$1" want="$2" slug url head info base changed why n merges rc ci others="" repos="" repo open secs="${REVIEW_HEAD_SECONDS}"
+  local f="$1" want="$2" slug url head info base changed why n merges what rc ci others="" repos="" repo open secs="${REVIEW_HEAD_SECONDS}"
   slug="$(basename "${f}" .md)"; shift 2
   pr_words "$(fm "${f}" prs)"; open="${PR_WORDS}"
   if [[ "${f}" == "${BOARD}/stories/"* ]]; then
@@ -3519,7 +3523,9 @@ review_heads() {
     [[ "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] \
       || die "review: gh could not read the base branch and changed file count of ${url} within ${secs}s, so whether its head ${head:0:7} adds only merges of the base to ${want:0:7} is unknown; ${slug} is unchanged: run swarm.sh review again"
     if why="$(base_merges_only "${repo}" "${n}" "${want}" "${head}" "${base}" 2>&1)"; then
-      merges="$(short_shas "${why##*$'\n'}")"
+      # carried: merges of the base that leave the PR's own diff as it was (base_merges_only).
+      if [[ "${why##*$'\n'}" == carried ]]; then merges=carried; what="only merges ${base} in, its own diff the same as on"
+      else merges="$(short_shas "${why##*$'\n'}")"; what="adds only clean merges of ${base} (${merges}) to"; fi
       # The review waited for green on <sha> only: a merge of the base can still break a check. With the
       # base, number and file count, as wait-pr passes them, a workflow that has not started yet is not
       # finished, so one green check alone does not take the head.
@@ -3527,7 +3533,7 @@ review_heads() {
       if [[ ${rc} -eq 0 ]]; then REVIEW_ACCEPTED+="${url} ${head} ${base} ${merges}"$'\n'; continue; fi
       case ${rc} in 1) ci="red" ;; 2) ci="not finished" ;; *) ci="unread" ;; esac
       why="$(tr -d '\000-\037\177' <<< "${why%%$'\n'*}")"
-      echo "review: ${url}'s head ${head:0:7} adds only clean merges of ${base} (${merges}) to ${want:0:7}, but CI on it is ${ci}: ${why:-no answer within ${secs}s}; once swarm.sh wait-pr --head ${head} ${url} exits 0, review --head ${want} takes it" >&2
+      echo "review: ${url}'s head ${head:0:7} ${what} ${want:0:7}, but CI on it is ${ci}: ${why:-no answer within ${secs}s}; once swarm.sh wait-pr --head ${head} ${url} exits 0, review --head ${want} takes it" >&2
     else
       why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
       echo "review: ${url}'s head ${head:0:7} is not ${want:0:7} plus clean merges of ${base}: ${why:-the read of its merges said nothing}" >&2

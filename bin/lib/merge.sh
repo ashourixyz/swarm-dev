@@ -1296,11 +1296,15 @@ remerge_git() {
 # git's own merge of its parents makes, so it holds no resolved conflict, no dropped base line and no
 # edit; --no-show-signature keeps a signed merge's gpg lines (log.showSignature) out of that diff, and
 # --ignore-submodules=none keeps a submodule pointer set by hand in it whatever diff.ignoreSubmodules
-# or a .gitmodules ignore = all says. It prints those merges, oldest first, and succeeds; otherwise it prints why on one line (or a
-# die's line on stderr) and fails. Its body is a subshell whose EXIT trap drops the refs pr_fetch made
+# or a .gitmodules ignore = all says. It prints those merges, oldest first, and succeeds. A merge whose
+# remerge-diff is not empty still carries the review when the PR's own diff is the same on both heads:
+# `binary_run _review-carry` (cmd/swarm/carry.go, internal/merge's CarryReview) compares each head's
+# git diff-tree -r from its merge base with the fetched <base>, paths, modes and blob SHAs, and the
+# subshell then prints `carried` and succeeds. Otherwise it prints why on one line (or a die's line on
+# stderr) and fails. Its body is a subshell whose EXIT trap drops the refs pr_fetch made
 # (dropped_refs_drop), as dropped_hold's is: merge_pr's own EXIT trap is base_wait's to replace.
 base_merges_only() (
-  local gh_repo="$1" pr="$2" want="$3" new="$4" into="$5" ver chain c p1 p2 more out merges=""
+  local gh_repo="$1" pr="$2" want="$3" new="$4" into="$5" ver chain c p1 p2 more out merges="" why rc
   trap dropped_refs_drop EXIT
   ver="$(remerge_git)" \
     || { echo "git ${ver:-of unknown version} is below ${DROPPED_GIT_MIN}, the first with git show --remerge-diff, which reads its merges"; exit 1; }
@@ -1322,8 +1326,12 @@ base_merges_only() (
   for c in ${merges}; do
     out="$(git -C "${DROPPED_DIR}" -c merge.conflictStyle=merge show --remerge-diff --format= --no-color --no-ext-diff \
       --no-textconv --no-show-signature --ignore-submodules=none "${c}" -- 2>&1)" || { echo "git cannot remerge ${c:0:7}: ${out##*$'\n'}"; exit 1; }
-    [[ -z "${out}" ]] \
-      || { echo "merge ${c:0:7} is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit)"; exit 1; }
+    [[ -n "${out}" ]] || continue
+    rc=0; why="$(binary_run _review-carry "${DROPPED_DIR}" "${DROPPED_TIP}" "${want}" "${new}" 2>&1)" || rc=$?
+    [[ ${rc} -ne 0 ]] || { echo carried; exit 0; }
+    why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
+    if [[ ${rc} -eq 1 ]]; then why="is not the same: ${why:-the compare said nothing}"; else why="cannot be compared: ${why:-the compare said nothing}"; fi
+    echo "merge ${c:0:7} is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit), and the PR's own diff ${why}"; exit 1
   done
   echo "${merges}"
 )
@@ -1475,7 +1483,8 @@ short_shas() {
 # merge [--board|--release [--upgrade]] [--head <sha>] <pr-url> — merge a green, open PR with its head pinned:
 # refuse unless merge_caller allows it, the head is <sha> (with --head; or a head that adds to <sha> only
 # git's own clean merges of the base, as base_merges_only reads it: merge then prints an accepted: line
-# and merges that head, the head for every check below), a story or epic in review
+# and merges that head, the head for every check below; one whose merges of the base leave the PR's own
+# diff as it was prints `review carried: <sha> -> <head> (base merged only)` instead), a story or epic in review
 # lists the URL (with merge = agent, by any route, pr_held finds nothing: whoever calls it, a PR whose
 # story or stacked parent costs money is the user's; and on this route, once the head's CI check has
 # passed, its files at the pinned head change no protected path, unless merge_protected lifts the hold (protected_hold: .claude/, .github/,
@@ -1567,15 +1576,21 @@ merge_pr() {
     || merge_fail "gh gave no head SHA, base branch or file count for ${url}"
   [[ "${state}" == OPEN ]] || merge_fail "${url} is ${state}, not open"
   # A head that adds to the reviewed one only git's own clean merges of the base brings no code the review
-  # did not read: merge it, saying so. Any other head is new code for a new review, a merge that drops a
-  # base line too, refused here before dropped_hold runs: its remerge-diff is not empty.
+  # did not read: merge it, saying so. So does one that adds only merges of the base that leave the PR's
+  # own diff as it was (base_merges_only's carried), whose merges dropped_hold still scans. Any other head
+  # is new code for a new review, a merge that drops a base line too, refused here before dropped_hold
+  # runs: its remerge-diff is not empty, and a base line it drops changes the PR's own diff.
   if [[ -n "${want}" && "${want}" != "${head}" ]]; then
     why="$(base_merges_only "${repo}" "${n}" "${want}" "${head}" "${base}" 2>&1)" || {
       why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
       [[ "${why}" != base-merges:* ]] || why="its merges cannot be read: ${why#base-merges: }"
       merge_fail "the head of ${url} is ${head:0:7}, not ${want:0:7}, and ${why:-the read of its merges said nothing}: review the new head"
     }
-    echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} ($(short_shas "${why##*$'\n'}")) to ${want:0:7}, the reviewed head; merging ${head:0:7}"
+    if [[ "${why##*$'\n'}" == carried ]]; then
+      echo "review carried: ${want:0:7} -> ${head:0:7} (base merged only)"
+    else
+      echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} ($(short_shas "${why##*$'\n'}")) to ${want:0:7}, the reviewed head; merging ${head:0:7}"
+    fi
   fi
   # With merge = agent a PR whose story costs money is the user's, by any route (--board and --release
   # too), unless merge_costs = on (merge_hold).
