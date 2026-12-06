@@ -158,7 +158,7 @@ func TestRealTreeStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("a process starts only through an exec.Command or exec.CommandContext call, in every package; no comment lets another start through")
-	const bridge = "cmd/swarm/bridge.go:36: calls exec.Command"
+	const bridge = "cmd/swarm/bridge.go:46: calls exec.Command"
 	calls := startCalls(records)
 	for _, c := range calls {
 		t.Logf("leaves %s to the deadline check", c)

@@ -956,6 +956,37 @@ It dies, writing nothing, on:
 
 The conductor runs it for each `startable:` story it does not start, other than a closed-unmerged one: at most once per wave for a story, and in a later wave only when the reason changed.
 
+**`swarm.sh optimise [--file <n>[,<n>...]]`**
+Find what in the repo slows the swarm down, and the fix for each.
+It prints one numbered line per finding, worst first by the minutes it cost: `<n>. <kind>: <what and its numbers>. Fix: <fix>.`
+A blocking finding, such as a required check the merge queue never gets, comes first, and one with no minutes to count comes last.
+A kind with no evidence prints nothing, and a read that failed prints a `skipped:` line saying which and why.
+The kinds:
+
+- `ci`: from gh, over the newest 100 runs.
+  Of each workflow's newest green run, it reads the longest: its slowest jobs, and its slowest test files from its jobs' logs (scripts/test.sh's `ok` and `FAIL` lines; at most 20 logs, with `--allow-escape-sequences` where gh knows it).
+  A check that was red on one attempt and green itself on the rerun of the same head (at most 10 reruns read).
+  A required check of the default branch (from its rulesets and classic branch protection) whose workflow file has no `merge_group` while the branch has a merge queue.
+  A required check whose workflow passed 20 of the runs or more and failed none; a cancelled or skipped run counts as neither.
+- `clashes`: the file:part entries behind the most clash-hold minutes over 30 days, as `flow`'s holds section counts them, read from each `hold` reason's `on <file>:<part>`.
+  A list file `swarm.sh merge` unions (`union_file` in bin/lib/merge.sh) is counted whole, apart from the rest, and only for holds whose shared files are all list files: a hold that also shares code would still wait.
+  For another file that held 3 stories or more, it suggests one file per entry in a folder, as the Go port registers each command from its own file.
+- `holds`: per kind, the merge holds over 30 days that asked for the PR's answer and ended with the PR merged by hand, not by a later `swarm.sh merge`, with no commit on the PR after the hold.
+  The user reads the answer before a hand merge, so such a merge with nothing changed is the user ruling the hold false.
+  The PR is the one the story's last `review` line names, and gh reads its commits, for at most 40 PRs.
+  A PR gh cannot read, or one with 100 commits or more, is not counted false.
+- `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.
+- `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
+  `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
+  `queue_minutes` is checked against the median CI time of PR heads, and `stall_minutes` against the builders' test runs at p90.
+  `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+
+It reads each record once and writes nothing; the gh shim logs its gh calls in `.swarm/gh-calls.tsv`.
+It never changes a setting.
+With `--file <n>,...`, it writes the findings of those numbers as `later` stories in one board PR, `optimise-<YYYYMMDD>-<HHMMSS>` (UTC), through `swarm.sh board-pr start` and `open`.
+It prints each slug and the PR's URL.
+It never sets a story `ready`: the lead reads each one and does that.
+
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
 It runs on a ready story that has a worktree and whose builder herdr no longer lists, and it uses the same worktree, branch and tab.
