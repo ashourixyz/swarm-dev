@@ -12,6 +12,7 @@
 # a hook or script that runs that arm, and the tests that name the changed file. It selects every test for --functions' full, a caller at a
 # file's top level, the catch-all arm, a call by a name built at run time ("cmd_${x}", eval), a test
 # that runs swarm.sh and names no arm's command, or a function no test reaches.
+# A test's text, for both, takes in each helper under tests/ it names (test_text), test_helpers.sh aside.
 # select_tests.py --known prints the tests the map selects for the paths it is sure of, and for each
 # path that would select every test only its row's floor: it names that path on stderr, and why, as
 # one CI's full run covers. A git command that fails leaves every path out. It prints nothing when no
@@ -111,18 +112,32 @@ def all_tests(root):
     return sorted(os.path.relpath(p, root) for p in glob.glob(os.path.join(root, TESTS)))
 
 
-# naming(root, tests, path) — the tests whose text names the path's basename, read now, so a test
-# added since the map was written is found; NOT_NAMERS never count.
+# HELPERS: the files under tests/ a test can source or copy, the *_test.sh files and test_helpers.sh
+# aside. Every test sources test_helpers.sh, so its text would make each path it names select every test.
+HELPERS = "tests/*.sh"
+SHARED_HELPER = "tests/test_helpers.sh"
+
+
+# test_text(root, t) — a test's text, then the text of each helper under tests/ it names (HELPERS), as
+# port_tests_list_test.sh takes a helper's reach: a fixture file the test sources holds its stubs, the
+# files it copies and the swarm.sh commands it runs. One level: a helper's own helpers are not read.
+def test_text(root, t):
+    text = read(root, t) or ""
+    for h in sorted(glob.glob(os.path.join(root, HELPERS))):
+        rel = os.path.relpath(h, root)
+        if rel.endswith("_test.sh") or rel == SHARED_HELPER:
+            continue
+        if re.search(BEFORE + re.escape(os.path.basename(rel)) + AFTER, text):
+            text += "\n" + (read(root, rel) or "")
+    return text
+
+
+# naming(root, tests, path) — the tests whose text, a helper's they name included (test_text), names
+# the path's basename, read now, so a test added since the map was written is found; NOT_NAMERS never
+# count.
 def naming(root, tests, path):
     word = re.compile(BEFORE + re.escape(os.path.basename(path)) + AFTER)
-    out = []
-    for t in tests:
-        if t in NOT_NAMERS:
-            continue
-        with open(os.path.join(root, t), encoding="utf-8", errors="replace") as f:
-            if word.search(f.read()):
-                out.append(t)
-    return out
+    return [t for t in tests if t not in NOT_NAMERS and word.search(test_text(root, t))]
 
 
 # by_row(root, rows, tests, path) — (the tests the path's row selects, its row's targets, why), why
@@ -672,7 +687,7 @@ def reaching(root, base, paths):
     if why:
         return None, why
     g = call_graph(root, [label.split(":", 1)[1] for label in labels if ":arm " not in label])
-    tests = {t: read(root, t) for t in all_tests(root) if t not in NOT_NAMERS}
+    tests = {t: test_text(root, t) for t in all_tests(root) if t not in NOT_NAMERS}
     any_arm = words_re(g["arms"])
     for t, text in tests.items():
         if runs_swarm(text) and not any_arm.search(text):

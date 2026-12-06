@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# merge_main_ci_test.sh — merge_test.sh's cases on the wait for main's CI after the merge: a red required
+# check's failed jobs rerun once, each run's own rerun, workflows that have no run yet or that path filters
+# keep off the merge commit, and reads of main's CI that fail or come back cut short. On merge_fixture.sh,
+# as merge_test.sh is.
+# shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
+set -euo pipefail
+# shellcheck source=tests/test_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+
+tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+[ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
+ROOT="$(cd "${tmp}" && pwd -P)"
+trap 'stop_test_group; chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
+export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
+# shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
+. "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
+
+# test red in run 99, attempt 1: its failed jobs are rerun once, and the rerun (rerun.99) writes attempt 2.
+red_test() { # <conclusion of the rerun> — test red in run 99; its rerun ends <conclusion>
+  required_test
+  checks "${FX}/${M}.checks" '{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/99/job/5"}'
+  wfruns "${FX}/${M}.runs" "{\"id\":99,\"run_attempt\":1,\"name\":\"ci\",\"status\":\"completed\",\"conclusion\":\"failure\",\"path\":\".github/workflows/ci.yml\",\"head_sha\":\"${M}\",\"html_url\":\"https://github.com/o/r/actions/runs/99\"}"
+  echo completed > "${FX}/run.99.status"
+  printf 'test\tRun tests\t2026-10-18T10:00:01.1Z FAIL tests/codex_test.sh\n' > "${FX}/run.99.log"
+  cat > "${FX}/rerun.99" <<EOF
+printf '{"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"$1","html_url":"https://github.com/o/r/actions/runs/99/job/6"}]}' > "${FX}/${M}.checks"
+printf '{"total_count":1,"workflow_runs":[{"id":99,"run_attempt":2,"name":"ci","status":"completed","conclusion":"$1","path":".github/workflows/ci.yml","head_sha":"${M}","html_url":"https://github.com/o/r/actions/runs/99"}]}' > "${FX}/${M}.runs"
+EOF
+}
+red_test success; merge "${URL}"
+is "a required check red once, green on its rerun: exits 0" 0 "${rc}"
+check "a required check red once, green on its rerun: reran run 99's failed jobs once" \
+  test "$(grep -c '^run rerun 99 --failed --repo o/r$' "${ROOT}/gh.log")" = 1
+check "a required check red once, green on its rerun: flaky line with attempt 1's FAIL line" \
+  said "flaky: test (FAIL tests/codex_test.sh), green on rerun"
+check "a required check red once, green on its rerun: attempt 1's log read, with no wait on the run's status" \
+  bash -c "grep -qF 'run view 99 --repo o/r --attempt 1 --log-failed' '${ROOT}/gh.log' && ! grep -q 'run view 99 --repo o/r --json status' '${ROOT}/gh.log'"
+check "a required check red once, green on its rerun: a flake logged, no fix-main" \
+  and_logged '^flake s test https://github.com/o/r/actions/runs/99: FAIL tests/codex_test.sh$' bash -c "! grep -q fix-main '${ROOT}/out' && [ ! -e '${FM}' ]"
+# With no required checks every check counts, the run ci too: green on its rerun, it is flaky as well.
+red_test success; echo '[]' > "${FX}/rules"; merge "${URL}"
+check "no required checks, test and its run red once, green on their rerun: flaky" \
+  bash -c "[ ${rc} = 0 ] && grep -q '^flaky: test; ci (' '${ROOT}/out'"
+red_test failure; merge "${URL}"
+is "a required check red twice: exits non-zero" 1 "${rc}"
+check "a required check red twice: reran once, no flake" \
+  bash -c "[ \"\$(grep -c '^run rerun 99' '${ROOT}/gh.log')\" = 1 ] && ! grep -q '^flake' <(cut -f2 '${P}/.swarm/events.tsv')"
+check "a required check red twice: fix-main says the rerun failed too, with the CI output" \
+  bash -c "grep -qx 'fix-main: test (failure) on ${M:0:7}' '${ROOT}/out' && grep -qF \"  note: Run 99's failed jobs were rerun once, and the rerun failed too\" '${ROOT}/out' \
+    && grep -qF \"note: Run 99's failed jobs were rerun once, and the rerun failed too\" '${FM}'"
+# A 5xx on a rerun is a missed poll: the rerun is tried again, and goes green.
+red_test success; : > "${FX}/rerun-502"; merge "${URL}"
+check "a 5xx on a rerun: tried again, green, flaky, no fix-main" \
+  bash -c "[ ${rc} = 0 ] && [ \"\$(grep -c '^run rerun 99' '${ROOT}/gh.log')\" = 2 ] && grep -q '^flaky: test (FAIL' '${ROOT}/out' && [ ! -e '${FM}' ]"
+# A known red is red when the wait runs out: its rerun still running, or never started for a 5xx.
+red_test success
+echo "printf '{\"total_count\":1,\"check_runs\":[%s]}' '$(job test queued '' 99/job/6)' > '${FX}/${M}.checks'
+printf '{\"total_count\":1,\"workflow_runs\":[{\"id\":99,\"run_attempt\":2,\"name\":\"ci\",\"status\":\"in_progress\",\"path\":\".github/workflows/ci.yml\",\"head_sha\":\"${M}\"}]}' > '${FX}/${M}.runs'" > "${FX}/rerun.99"
+merge SWARM_MERGE_CI_SECONDS=0.5 SWARM_MERGE_POLL=0.25 "${URL}"
+check "a rerun still running when the wait runs out: red, naming the rerun under way, fix-main" \
+  and_logged '^main-ci s red test (failure)' bash -c "[ ${rc} = 1 ] && grep -qF \"note: A rerun of run 99's failed jobs is under way\" '${FM}'"
+red_test success; : > "${FX}/rerun-502.keep"; merge SWARM_MERGE_CI_SECONDS=0.5 SWARM_MERGE_POLL=1 "${URL}"
+check "a rerun that only meets 5xx until the wait runs out: red, fix-main" \
+  and_logged '^main-ci s red test (failure)' bash -c "[ ${rc} = 1 ] && [ -e '${FM}' ]"
+# Each run gets its own rerun: lint (run 98) goes red only after test's run 99 was rerun.
+required_test; echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"},{"context":"lint"}]}}]' > "${FX}/rules"
+checks "${FX}/${M}.checks" "$(job test completed failure 99/job/5)" "$(job lint in_progress '' 98/job/1)"
+echo "printf '{\"total_count\":2,\"check_runs\":[%s,%s]}' '$(job test completed success 99/job/6)' '$(job lint completed failure 98/job/1)' > '${FX}/${M}.checks'" > "${FX}/rerun.99"
+echo "printf '{\"total_count\":2,\"check_runs\":[%s,%s]}' '$(job test completed success 99/job/6)' '$(job lint completed success 98/job/2)' > '${FX}/${M}.checks'" > "${FX}/rerun.98"
+merge "${URL}"
+is "a second run red after the first was rerun: exits 0" 0 "${rc}"
+check "a second run red after the first was rerun: each run rerun once, each flaky" \
+  bash -c "grep -qx 'run rerun 99 --failed --repo o/r' '${ROOT}/gh.log' && grep -qx 'run rerun 98 --failed --repo o/r' '${ROOT}/gh.log' \
+    && [ \"\$(grep -c '^run rerun' '${ROOT}/gh.log')\" = 2 ] && grep -q '^flaky: test ' '${ROOT}/out' && grep -q '^flaky: lint ' '${ROOT}/out'"
+fresh; checks "${FX}/${M}.checks" "$(run test in_progress)"; start=${SECONDS}
+merge SWARM_MERGE_CI_SECONDS=0.5 SWARM_MERGE_POLL=0.25 "${URL}"
+is "pending main: exits non-zero" 1 "${rc}"
+check "pending main: within 10 s" test $((SECONDS - start)) -lt 10
+check "pending main: main-ci s timeout" logged '^main-ci s timeout'
+is "pending main: one merge line" 1 "$(merge_lines)"
+fresh; wfruns "${FX}/${M}.runs"; merge SWARM_MERGE_CI_SECONDS=0.5 "${URL}"
+is "a workflow with no run on the merge commit: exits non-zero" 1 "${rc}"
+check "a workflow with no run on the merge commit: main-ci timeout naming it" logged '^main-ci s timeout (.github/workflows/ci.yml (no run'
+fresh; wfruns "${FX}/${M}.runs" "$(run ci completed success "${H2}")"; merge SWARM_MERGE_CI_SECONDS=0.5 "${URL}"
+check "a green run on another SHA does not count: main-ci timeout" logged '^main-ci s timeout'
+# A fast workflow is green before a slower one has a run; the slow one then fails.
+fresh; workflows ci slow; wfruns "${FX}/${M}.runs.1" "$(run ci completed success)"
+wfruns "${FX}/${M}.runs" "$(run ci completed success)" "$(run slow completed failure)"; merge "${URL}"
+is "a slow workflow failing after a fast green one: exits non-zero" 1 "${rc}"
+check "a slow workflow failing after a fast green one: main-ci red names it" logged '^main-ci s red slow (failure)'
+fresh; workflows ci tags; printf 'on:\n  push:\n    tags: [v*]\n' > "${FX}/wf.tags.yml"; merge "${URL}"
+is "a tag-only workflow is not waited for" 0 "${rc}"
+# Path filters, against the files the PR changes (docs/stories/s.md).
+paths() { # <name> <key> <pattern> — workflow <name> also runs on push to main, filtered by <key>
+  workflows ci "$1"; printf 'on:\n  push:\n    branches: [main]\n    %s:\n      - %s\n' "$2" "$3" > "${FX}/wf.$1.yml"
+}
+fresh; paths code paths 'bin/**'; merge "${URL}"
+is "a workflow whose paths the PR misses is not waited for" 0 "${rc}"
+fresh; paths nodocs paths-ignore 'docs/**'; merge "${URL}"
+is "a workflow whose paths-ignore covers every file the PR changes is not waited for" 0 "${rc}"
+fresh; paths docs paths "'docs/**'"; merge SWARM_MERGE_CI_SECONDS=0.5 "${URL}"
+check "a workflow whose paths the PR touches is waited for: main-ci timeout" logged '^main-ci s timeout (.github/workflows/docs.yml (no run'
+fresh; paths go paths "'**/*.go'"; echo '[{"filename":"main.go"}]' > "${FX}/files"; merge SWARM_MERGE_CI_SECONDS=0.5 "${URL}"
+check "**/ matches a file at the root: main-ci timeout" logged '^main-ci s timeout (.github/workflows/go.yml (no run'
+fresh; workflows ci multi; printf 'on:\n  push:\n    branches: [\n      main ]\n' > "${FX}/wf.multi.yml"; merge "${URL}"
+check "a [list] over several lines is not skipped: main-ci error naming it" logged '^main-ci s error .github/workflows/multi.yml'
+fresh; workflows ci multi; printf 'on: [pull_request,\n  push]\n' > "${FX}/wf.multi.yml"; merge "${URL}"
+check "an on: [list] over several lines is not skipped: main-ci error naming it" logged '^main-ci s error .github/workflows/multi.yml'
+fresh; paths flat paths "'docs/*'"; merge "${URL}"
+is "* stops at /: docs/* does not cover docs/stories/s.md" 0 "${rc}"
+# The compare at the pinned head lists all 101 (protected_hold reads the files there), while the PR's
+# files API lists one, so ci_gate main cannot tell which paths the PR changes.
+fresh; paths code paths 'bin/**'; echo 101 > "${FX}/nfiles"
+{ printf '{"files":[{"filename":"docs/stories/s.md","status":"modified"}'; for i in $(seq 2 101); do printf ',{"filename":"docs/f%s.md","status":"modified"}' "${i}"; done; echo ']}'; } > "${FX}/compare.main"
+merge SWARM_MERGE_CI_SECONDS=0.5 "${URL}"
+check "with not every file listed, a path-filtered workflow is waited for" logged '^main-ci s timeout (.github/workflows/code.yml (no run'
+fresh; touch "${FX}/no-merge-commit"; merge "${URL}"
+is "no merge commit: exits non-zero" 1 "${rc}"
+is "no merge commit: one merge line, unconfirmed, no main-ci" \
+  "merge s unconfirmed (MERGED, no merge commit): gh pr merge ran, but ${URL} does not read as merged; check it by hand" "$(events)"
+fresh; touch "${FX}/stays-open"; merge "${URL}"
+is "a merge that leaves the PR open: unconfirmed, never 'not merged', no main-ci" \
+  "merge s unconfirmed (OPEN): gh pr merge ran, but ${URL} does not read as merged; check it by hand" "$(events)"
+check "a merge that leaves the PR open: it read the PR back 5 times" test "$(grep -c '^pr view 7 --repo o/r --json state,mergeCommit' "${ROOT}/gh.log")" = 5
+check "a merge that leaves the PR open: says check it by hand" said "check it by hand"
+fresh; echo 1 > "${FX}/readback-fails"; merge "${URL}"
+is "a read-back that fails once, then reads MERGED: the ok path" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+fresh; touch "${FX}/merge-then-fail"; merge "${URL}"
+is "pr merge exits 1 but the PR reads MERGED: the ok path" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+# The merge commit needs no check run of its own when no workflow is expected on it, but ok waits
+# out the grace for checks that appear just after the push.
+fresh; rm "${FX}/workflows"; checks "${FX}/${M}.checks"; wfruns "${FX}/${M}.runs"; merge "${URL}"
+is "no expected workflow and no runs on the merge commit: main-ci ok" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+fresh; rm "${FX}/workflows"; wfruns "${FX}/${M}.runs"; checks "${FX}/${M}.checks.1"
+checks "${FX}/${M}.checks" "$(run ext completed failure)"; merge SWARM_MERGE_CI_GRACE=5 "${URL}"
+is "nothing expected, a red check appearing within the grace: exits non-zero" 1 "${rc}"
+check "nothing expected, a red check appearing within the grace: main-ci red names it" logged '^main-ci s red ext (failure)'
+fresh; rm "${FX}/workflows"; checks "${FX}/${M}.checks"; wfruns "${FX}/${M}.runs"; merge SWARM_MERGE_CI_GRACE=1 SWARM_MERGE_POLL=0.2 "${URL}"
+is "nothing at all through the grace: main-ci ok" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+check "nothing at all through the grace: read more than once" test "$(cat "${FX}/${M}.checks.n")" -gt 1
+# A truncated contents answer is a missed read too.
+fresh; echo '[{"name":' > "${FX}/workflows.1"; merge "${URL}" # vacuous-test: ok, cut off on purpose
+is "one unreadable .github/workflows listing between good reads: main-ci ok" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+fresh; echo '[{"name":"ci.yml"}]' > "${FX}/workflows.1"; merge "${URL}"
+is "one listing missing its keys between good reads: main-ci ok" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+# A failed read is a missed poll; three in a row end the wait.
+fresh; checks "${FX}/${M}.checks.1" "$(run test in_progress)"; touch "${FX}/${M}.checks.2.fail"; merge "${URL}"
+is "one failed read between pending and green: main-ci ok" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+fresh; touch "${FX}/${M}.checks.1.fail" "${FX}/${M}.checks.2.fail" "${FX}/${M}.checks.3.fail"; merge "${URL}"
+is "three failed reads in a row: exits non-zero" 1 "${rc}"
+check "three failed reads in a row: main-ci error" logged '^main-ci s error .*3 reads in a row failed'
+fresh; workflows ci comma; printf "on:\n  push:\n    paths: ['data/a,b.csv']\n" > "${FX}/wf.comma.yml"; merge "${URL}"
+check "a quoted entry holding a comma is not split: main-ci error naming it" logged '^main-ci s error .github/workflows/comma.yml: .*comma is not read'
+for v in "*branches" "[main, *other]" "&b [main]"; do
+  fresh; workflows ci alias; printf 'on:\n  push:\n    branches: %s\n' "${v}" > "${FX}/wf.alias.yml"; merge "${URL}"
+  check "an anchor or alias (branches: ${v}) is not read as a glob: main-ci error naming it" logged '^main-ci s error .github/workflows/alias.yml'
+done
+fresh; workflows ci alias; printf 'on:\n  push:\n    branches:\n      - *b\n' > "${FX}/wf.alias.yml"; merge "${URL}"
+check "an alias in a block list is not read as a glob: main-ci error naming it" logged '^main-ci s error .github/workflows/alias.yml'
+fresh; workflows ci star; printf "on:\n  push:\n    branches: ['*']\n" > "${FX}/wf.star.yml"; merge SWARM_MERGE_CI_SECONDS=0.5 "${URL}"
+check "a quoted '*' is a glob, not an alias: the workflow is waited for" logged '^main-ci s timeout (.github/workflows/star.yml (no run'
+
+finish "merge main CI"

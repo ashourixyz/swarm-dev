@@ -779,7 +779,7 @@ done
 INTERVENE_KINDS="lead-hand user-caught"
 
 # INTERVENE_CAUSES: why a person stepped in, intervene's cause= field; other is for a cause not listed.
-INTERVENE_CAUSES="review-rounds false-stall start-failed gpg-locked panes-open story-gone pr-no-story dropped-lines pr-churn load-or-logs no-conductor flaky-test classifier upgrade stuck-builder red-main reported-early missing-review tell-lost review-stopped other"
+INTERVENE_CAUSES="review-rounds false-stall start-failed gpg-locked panes-open story-gone pr-no-story dropped-lines pr-churn load-or-logs no-conductor flaky-test classifier upgrade stuck-builder red-main reported-early missing-review tell-lost review-stopped hold budget other"
 
 # intervene <kind> <cause> <line...> — log one time a person had to step in: an incident line, target
 # -, outcome `<kind>: <line>`, which flow's incidents section counts per day and kind, with the field
@@ -928,6 +928,7 @@ dispatch() {
 # all the time (wait, wait-pr, watch), and the test hooks (_name ...; _pane opens a pane for a layout test only).
 # _require-trusted is the binary's helper entry that require_trusted runs: it reads .claude.json and writes nothing.
 # _declines is the one codex_story_prompt runs: it reads findings.tsv and writes nothing.
+# _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
 # _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
@@ -937,7 +938,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _dropped-lines _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _session-log _dropped-lines _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main _close-when-idle"
 
 # timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
 # run_time_start <command> — note the run's start, its time and the 1-minute load average then.
@@ -1067,7 +1068,11 @@ codex_story_prompt() {
 }
 
 # codex_review <base> — codex's review of the cwd against origin/<base>: no prompt (codex refuses one
-# beside --base) and stdin from /dev/null, so it never waits on input. With SWARM_STORY=<slug>, a
+# beside --base) and stdin from /dev/null, so it never waits on input, and CODEX_SAFE_ARGS, so it asks for no
+# approval and has no network. A codex whose output holds CODEX_ASK_RE asked anyway and reviewed nothing: its
+# last lines are kept, its line says codex=prompted, and it dies "codex did not review: <why>", even when codex
+# exited 0. One that fails for no limit, timeout or unreachable output prints "codex did not review: codex
+# exited <n>" and exits as codex did. With SWARM_STORY=<slug>, a
 # prompt instead of --base (codex_story_prompt), so codex reviews against that story, and with
 # SWARM_PR=<its PR URL> (refused when it is no PR URL) sees the findings declined on that PR before. codex stays in
 # the caller's process group, so a harness that kills that group kills codex too (on macOS a KILL to the
@@ -1095,7 +1100,7 @@ codex_story_prompt() {
 # With codex = off it starts no codex, for any caller: it prints "codex skipped: off" and exits 0, its
 # line saying codex=off, so a call a brief no longer asks for does nothing.
 codex_review() {
-  local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck
+  local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck asked
   [[ -n "$1" ]] || die "usage: swarm.sh codex-review <base>"
   args=(--base "origin/$1")
   [[ -z "${SWARM_PR:-}" || "${SWARM_PR}" =~ ^https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+$ ]] \
@@ -1135,7 +1140,7 @@ codex_review() {
     tpid=$!
     # shellcheck disable=SC2064
     trap "codex_cleanup ${tpid} ${files}" EXIT
-    codex exec review "${args[@]}" < /dev/null > "${dir}/fifo" 2>&1 &
+    codex exec review "${CODEX_SAFE_ARGS[@]}" "${args[@]}" < /dev/null > "${dir}/fifo" 2>&1 &
     pid=$!
     # shellcheck disable=SC2064 # this codex's pid, fixed now
     trap "stop_codex ${pid}; exit 143" TERM HUP
@@ -1171,7 +1176,14 @@ codex_review() {
     [[ ${rc} -eq 0 ]] || codex_keep_tail "$1" "${log}" "${rc}"
     [[ ${rc} -eq 0 || -n "${CODEX_LIMIT_KIND}" ]] || CODEX_LIMIT_KIND="$(codex_limit "${log}")"
     if [[ -z "${CODEX_LIMIT_KIND}" ]]; then
-      if [[ ${rc} -eq 0 ]]; then codex_end reviewed; else codex_end failed; fi
+      # A codex that asked for approval or input got none, so it reviewed nothing, whatever its exit.
+      asked="$(grep -m 1 -E "${CODEX_ASK_RE}" "${log}" | cut -c 1-200 || true)"   # loose-match: ok CODEX_ASK_RE is a regex
+      if [[ -n "${asked}" ]]; then
+        [[ ${rc} -ne 0 ]] || codex_keep_tail "$1" "${log}" "${rc}"
+        codex_end prompted
+        die "codex did not review: it asked for approval or input, which codex-review never gives (${asked})"
+      fi
+      if [[ ${rc} -eq 0 ]]; then codex_end reviewed; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
       return "${rc}"
     fi
     # Not the slug alone, which is also its builder's agent name: login_incident would take this
@@ -1210,8 +1222,8 @@ codex_review() {
 # ends): the incident lines' slug= and role= (codex_review's local fields, which codex_fallback and
 # fallback_skip see as they run inside it) and codex=<how>, how the run ended: reviewed (codex reviewed),
 # fallback (the fallback reviewer reviewed in codex's place), skipped (neither did, after a limit, an
-# unreachable codex or the timeout), failed (codex exited non-zero for none of those) or off (codex = off,
-# so no codex started). Called once,
+# unreachable codex or the timeout), failed (codex exited non-zero for none of those), off (codex = off,
+# so no codex started) or prompted (codex asked for approval or input, CODEX_ASK_RE). Called once,
 # where the run ends. flow's reviewers section reads it to list the PRs that merged with no codex review.
 codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1"; }
 
@@ -1239,6 +1251,17 @@ codex_cleanup() {
   shift; rm -rf "$@"
 }
 
+# CODEX_SAFE_ARGS: the settings every codex run gets, so it never stops to ask for approval and cannot reach
+# the internet. codex's exec review command takes no -s or -a, only -c; codex 0.164.0's --strict-config rejects an
+# unknown -c key by name, and accepts each of these. Approvals never (0.164.0's exec mode forces that too, and
+# its header says `approval: never`), the read-only sandbox, whose commands have no network (a curl there
+# cannot resolve a host), and web search off. The workspace-write sandbox's network setting would do nothing here.
+CODEX_SAFE_ARGS=(-c 'approval_policy="never"' -c 'sandbox_mode="read-only"' -c 'web_search="disabled"')
+# CODEX_ASK_RE: codex's own line when its exec mode refuses a request for approval or for the user's input, so
+# the run reviewed nothing. From codex 0.164.0's strings: `<request> is not supported in exec mode for thread <id>`,
+# <request> being command execution, file change, permissions, apply_patch or exec command approval, or
+# request_user_input. Matched anywhere in the output, as its prefix is not known; a false match fails safe.
+CODEX_ASK_RE="(approval|request_user_input) is not supported in exec mode"
 # CODEX_LIMIT_RE: codex's own usage-limit line, as `codex exec` prints it (ERROR: or ■ before it,
 # and a curly apostrophe: "ERROR: You’ve hit your usage limit. Upgrade to Pro ...").
 CODEX_LIMIT_RE="^(ERROR: |■ )?You(’ve|'ve| have) hit your usage limit"

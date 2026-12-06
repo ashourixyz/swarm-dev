@@ -1,7 +1,7 @@
 ---
 kind: code
 status: ready
-touches: [bin/lib/touches_rows.py:clash, docs/reference-building.md:clashes, tests/concurrency_check_test.sh:list files]
+touches: [internal/touchesrows/clash.go, internal/touchesrows/clash_test.go, bin/lib/touches_rows.py:clash, docs/reference-building.md:clashes, tests/concurrency_check_test.sh:list files]
 estimate_lines: 160
 easy: false
 ---
@@ -16,7 +16,10 @@ First count, from `flow holds` over the same 30 days, the clash minutes whose on
 
 The user set it ready on 2026-12-06, for the next release.
 
+**Lands in Go** (the user's rule, 2026-12-06: new commands and new logic go in Go). The clash rule's new case goes in internal/touchesrows, the Go copy of touches_rows (https://github.com/ashourixyz/swarm-dev/pull/1219), with a Go test. bin/lib/touches_rows.py gets the same few lines while it is still what runs, and the Go comparison test keeps the two the same, so the port to Go changes nothing.
+
 **Done when:**
+- The logic is in Go and passes `go test ./...` and the layer checks (`go test ./internal/layers/`); bash adds no logic, only the dispatch, through its bin/ported marker.
 - Two ready stories whose only shared touches are list files both start; two that also share a code part still clash. This is in tests/concurrency_check_test.sh.
 - The set of list files comes from merge's union rule, and a test changes it in one place and sees both follow.
 - The PR body gives the clash minutes the change would have saved over the 30 days to 2026-12-06.

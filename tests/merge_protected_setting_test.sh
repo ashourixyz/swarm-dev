@@ -8,7 +8,7 @@
 # or that changes .claude-plugin/plugin.json or Hooks/x.sh, as off does; off and on hold and merge those
 # four PRs as they did before code. A value other than off, on or code fails, naming the key, the values
 # and its line. On merge_fixture.sh, as merge_protected_hold_test.sh is; the dropped-lines case builds its
-# repos as merge_rules_test.sh does.
+# repos as merge_rules_gates_test.sh does.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

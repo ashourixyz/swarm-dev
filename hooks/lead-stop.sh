@@ -2,9 +2,10 @@
 # lead-stop.sh — the plugin's Stop hook for the lead (hooks/hooks.json). A Claude Code session acts
 # only when a message or a notification wakes it, so a lead that ends its turn promising the step
 # `next` names leaves that step waiting until the user asks. It runs in the lead's session alone,
-# as lead-session.sh's lead_project finds it: no agent, a cwd outside any worktree, and a swarm
-# project. It reads next's step with `swarm.sh _step`, next_step alone: next adds gh calls
-# (conductors_queued) for lines past the first.
+# as lead-session.sh's lead_project finds it from session_dir: no agent, a session folder outside any
+# worktree, and a swarm project. The session folder is the one the session started in, never the
+# shell's when the session names one, and none in a plugin copy. It reads next's step with
+# `swarm.sh _step`, next_step alone: next adds gh calls (conductors_queued) for lines past the first.
 # When the step is plan-epic, plan-hld, hld, story, resume, collect or conduct and has not started,
 # it prints a block decision naming the line; any other step allows the stop. collect is the lead's
 # own step, so it always blocks. hld has started once its finish board-PR worktree,
@@ -52,7 +53,7 @@ print(c if isinstance(c, str) and "\n" not in c else "")' 2>/dev/null)" || exit 
 ${out}
 EOF
 [[ -z "${active}" ]] || exit 0
-project="$(lead_project "${cwd:-${PWD}}")" || exit 0
+dir="$(session_dir "${cwd:-${PWD}}")" && project="$(lead_project "${dir}")" || exit 0
 deadline="$(perl -MTime::HiRes=time -e 'my $s = shift() * shift(); printf "%.3f", time + ($s < 1 ? 1 : $s)' \
   "${LEAD_STOP_SECONDS}" "${SWARM_SLEEP_SCALE:-1}")" || exit 0
 

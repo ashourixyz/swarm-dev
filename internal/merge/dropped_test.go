@@ -220,6 +220,7 @@ func TestDroppedCheckMergedParent(t *testing.T) {
 
 // If the first parent's part of a conflict were not read for a merge of a merged parent's branch,
 // or a copy the build's own commits added were taken as the base's, this merge would pass or print.
+// child's last commit keeps its file from being main's, which would leave nothing to drop.
 func TestDroppedCheckMergedParentOwnCopy(t *testing.T) {
 	r := droppedStart(t)
 	r.on("pr")
@@ -240,6 +241,7 @@ func TestDroppedCheckMergedParentOwnCopy(t *testing.T) {
 	sq := r.squash("pr")
 	r.on("child")
 	r.resolve("main")
+	r.commit("child's own line", "f", r.git("show", "HEAD:f")+"\nchild-added\n")
 	r.expect("a merge of a merged parent's branch dropping a } child added from child's part of a conflict: unchecked",
 		[]string{"merge " + droppedSeven(m) + " is unchecked: f: }, dropped from its first parent's part of a conflict, has" +
 			" copies the build's own commits added, so a count cannot tell whose copy it dropped"}, 2,
@@ -253,6 +255,54 @@ func TestDroppedCheckPutBack(t *testing.T) {
 	r.resolve("main", "f", droppedF("three-pr", "three-main"))
 	r.commit("put it back", "f", droppedF("three-pr", "three-main", "main-added"))
 	r.expect("a line the merge dropped and a later PR commit put back: nothing", nil, 0, "main", "pr")
+}
+
+// droppedAfter is BASE0 with line after each line named in at.
+func droppedAfter(line string, at ...string) string {
+	var out []string
+	for _, l := range droppedBase0 {
+		out = append(out, l)
+		if slices.Contains(at, l) {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
+// A merge whose PR side held two copies of a line main added once, which git's merge keeps three times
+// outside any conflict, and whose resolution dropped them all: the merge owes the PR side's two.
+// If untouched were not read, the head that put the file back as main has it would print main-added
+// once, short of those two; if it read main's tip alone, so would the same head once main moved on;
+// if it cleared a file that is not main's, the head that never put the line back would not print.
+func TestDroppedCheckRestored(t *testing.T) {
+	const line = "main-added"
+	mainF := droppedAfter(line, "two")
+	start := func(t *testing.T) (*droppedRepo, string) {
+		t.Helper()
+		r := droppedStart(t)
+		r.commit("main's line", "f", mainF)
+		r.on("pr")
+		r.commit("pr's two copies", "f", droppedAfter(line, "seven", "ten"))
+		return r, r.resolve("main", "f", droppedAfter(line))
+	}
+	t.Run("put back as main has it", func(t *testing.T) {
+		r, _ := start(t)
+		r.commit("put main's file back", "f", mainF)
+		r.expect("the head's file is main's: nothing", nil, 0, "main", "pr")
+	})
+	t.Run("put back, then main moved on", func(t *testing.T) {
+		r, _ := start(t)
+		r.commit("put main's file back", "f", mainF)
+		r.on("main")
+		r.commit("main's ten", "f", strings.Replace(mainF, "\nten\n", "\nten-main\n", 1))
+		r.on("pr")
+		r.expect("the head's file is main's at the merge base: nothing", nil, 0, "main", "pr")
+	})
+	t.Run("never put back", func(t *testing.T) {
+		r, m := start(t)
+		dropped := droppedSeven(m) + " f: " + line
+		r.expect("the head still lacks main's line: it prints for each copy owed", []string{dropped, dropped}, 1, "main", "pr")
+	})
 }
 
 // If a head line that extends a dropped one did not clear it, the row would print.
