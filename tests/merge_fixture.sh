@@ -131,6 +131,32 @@ case "$1 $2" in
     for a in "$@"; do [ "${a}" = -i ] || path="${a}"; done   # the gh shim appends -i to a conditional read
     sha="${path#*/commits/}"; sha="${sha%%/*}"
     case "${path}" in
+      # A head's checks in one GraphQL query (ci_gate poll: merge's head read, wait-pr's poll). With
+      # ${FX}/gq it is built from the fixtures REST's reads serve (<sha>.checks, <sha>.status and, when
+      # there is one, <sha>.runs, each read as serve reads it), its budget ${FX}/gq.rate (`<remaining>
+      # <limit> <reset epoch>`, else 4000 of 5000 an hour ahead). Else it is serve poll, which no case
+      # writes: a 404, so the caller reads by REST.
+      *statusCheckRollup*)
+        [ -e "${FX}/gq" ] || { serve poll; exit; }
+        get ph "${FX}/head"; h="${ph}"; for a in "$@"; do case "${a}" in h=*) h="${a#h=}" ;; esac; done
+        c="$(serve "${h}.checks")" || exit 1; s="$(serve "${h}.status")" || exit 1
+        w='{"workflow_runs":[]}'; [ ! -e "${FX}/${h}.runs" ] || { w="$(serve "${h}.runs")" || exit 1; }
+        get rl "${FX}/gq.rate" "4000 5000 $(($(date +%s) + 3600))"; read -r left limit reset <<< "${rl}"
+        get st "${FX}/state"; get b "${FX}/base"; get nf "${FX}/nfiles"; get mg "${FX}/mergeable" MERGEABLE; get hr "${FX}/headref" story/s
+        jq -nc --argjson r "$(printf '%s\n' "${c}" | jq -s '[.[].check_runs[]]')" --argjson s "$(printf '%s\n' "${s}" | jq -s '[.[].statuses[]]')" \
+          --argjson w "$(printf '%s\n' "${w}" | jq -s '[.[].workflow_runs[]]')" --arg h "${h}" --arg ph "${ph}" --arg st "${st}" --arg b "${b}" \
+          --argjson nf "${nf}" --arg mg "${mg}" --arg hr "${hr}" --argjson rl "[${left},${limit},${reset}]" '
+          def up: if . == null then null else ascii_upcase end;
+          # REST lists check runs newest first; a fixture run with no id gets one in that order.
+          ([$r | to_entries[] | .value as $x | {__typename: "CheckRun", databaseId: ($x.id // (($r | length) - .key)), name: $x.name,
+             status: ($x.status | up), conclusion: ($x.conclusion | up), permalink: $x.html_url}]
+           + [$s[] | {__typename: "StatusContext", context, state: (.state | up), targetUrl: .target_url}]) as $nodes
+          | {oid: $h, statusCheckRollup: {contexts: {totalCount: ($nodes | length), nodes: $nodes}},
+             checkSuites: {totalCount: ($w | length), nodes: [$w[] | {status: (.status | up), conclusion: (.conclusion | up),
+               workflowRun: {databaseId: .id, event, url: .html_url, file: {path}}}]}} as $c
+          | {data: {rateLimit: {remaining: $rl[0], limit: $rl[1], resetAt: ($rl[2] | todate)}, repository: {
+              pullRequest: {headRefOid: $ph, mergeable: $mg, baseRefName: $b, state: $st, changedFiles: $nf, headRefName: $hr,
+                commits: {nodes: [{commit: $c}]}}, object: $c}}}' ;;
       # The merge queue's read of the PR (api graphql); a read that says merged marks the PR so.
       *"mergeQueue(branch"*) serve mq ;;   # whether the base has a merge queue
       # Turning auto-merge off and dequeuing: they succeed, unless ${FX}/mutation.fail.

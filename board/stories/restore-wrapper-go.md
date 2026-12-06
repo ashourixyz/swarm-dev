@@ -1,0 +1,19 @@
+---
+kind: code
+status: blocked
+epic: port-agent-starts
+risk: high
+port: true
+depends_on: [agentenv-go, store-start-methods, resume-report-outside, start-fixtures, readers-exit]
+needs: agentenv-go: the lists, ZDOT values and names.go constants. store-start-methods: WritePrivate and MakePrivateDir. resume-report-outside: tests/resume_report_test.sh driven from outside. start-fixtures: the claude and refused-resume fixtures.; the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/agentenv/restore.go, internal/agentenv/restore_test.go, internal/agentenv/testdata/restore.json, cmd/swarm/restore.go, bin/ported/_resume-file, bin/ported/_resume-refusal, bin/lib/agents.sh:resume_file, bin/lib/agents.sh:resume_refusal]
+estimate_lines: 290
+easy: false
+---
+
+# resume_file and resume_refusal run in Go
+
+Uses agentenv-go's lists, ZDOT values and names.go constants, store-start-methods' WritePrivate and MakePrivateDir, and resume-report-outside's outside checks. Protected: the restore wrapper is the agents' environment. internal/agentenv gains Keep (the names and prefixes the wrapper keeps: HERDR_ENV, HERDR_PANE_ENV, AGENT_ENV, <names>, AGENT_PREFIXES), RestoreText (the wrapper exactly as resume_file's Python writes it today, bin/lib/agents.sh:609-657, every SWARM_ name from names.go) and ResumeRefusal (resume_refusal, :569: 64 arguments, 8 KiB, an apostrophe, a control character). The wrapper stays Python text that Go writes (user, contradictions), so the command herdr stores, hooks/agent-state.sh's SWARM_RESUME and merge.sh's agent_projects, which reads SWARM_PROJECT back from the .py with a regex and ast.literal_eval (bin/lib/merge.sh:3583-3590), do not change. Its 8 values are written as Python reads them back (repr's choice of quote, a backslash, control characters, printable non-ASCII kept). Entries `_resume-file <name> <session> <names> <gh-log> <arg>...` (the .argv and .py through WritePrivate, so 0600 whatever the umask) and `_resume-refusal <arg>...`, which fails closed: exit 0 when herdr would take the command, the reason and exit 3 when it would refuse. Bash resume_refusal keeps its contract for its two callers (start_agent, bin/lib/agents.sh:714; upgrade_one, bin/lib/lifecycle.sh:6901), so neither caller changes: it prints the reason and succeeds on 3, fails on 0, and dies on any other code. Bash resume_file and resume_refusal become binary_run wrappers, and resume_file's python3 writer goes (P13 for the writer; the restore itself still runs python3). resume_file's bash comment keeps naming what the wrapper sets, so bin/lib/agents.sh stays in those swarm-names.tsv rows and this story edits none. docs/port/sites.tsv has no resume_file row (its heredoc imports no bin/lib helper).
+
+**Done when:**
+- (0) bin/lib/agents.sh's resume_file and resume_refusal are binary_run wrappers with no python3. (1) tests/resume_report_test.sh, tests/upgrade_test.sh and tests/env_allowlist_test.sh (its restored-wrapper checks, :368-372) pass; on a worktree copy without .git the Go goes red, FAIL lines quoted, with the 64-argument limit raised, the 8 KiB limit raised, the apostrophe check dropped, the control-character check dropped and the wrapper's uid check dropped. (2) A check where `_resume-refusal` exits 1 (an error) stops the start with no pane opened. (3) go test ./internal/agentenv/ compares RestoreText with resume_file's output recorded as testdata, byte for byte, for a path with both quote kinds, a backslash, a space and a non-ASCII letter, and a name with a dot; and a Go test reads SWARM_PROJECT back from RestoreText as agent_projects does. (4) tests/diff_run.sh is clean on start-fixtures' claude and refused-resume fixtures, and internal/layers' protected check and tests/port_swarm_names_test.sh pass.

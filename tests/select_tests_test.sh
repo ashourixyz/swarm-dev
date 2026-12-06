@@ -388,7 +388,16 @@ check "--run runs make test on the whole selection, JOBS=4, with no SHARD" "${ou
 rm -f "${tmp}/make.args"
 out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --functions 2>&1)" && rc=0 || rc=$?
 check "--run with --functions is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
-  "select-tests: --run takes no other option, so it cannot run --functions' or --check-map's output|2|"
+  "select-tests: --run takes no other option but --docker, so it cannot run --functions' or --check-map's output|2|"
+rm -f "${tmp}/make.args"
+out="$(PATH="${tmp}/bin:${PATH}" SHARD=1/8 sel 'echo 1 >> commands/swarm.md' --run --docker)"
+want="$(lines "${CMD_FLOOR[@]}" tests/names_swarm_test.sh | tr '\n' ' ')"
+check "--run --docker runs make test-docker on the same selection, JOBS=4, with no SHARD" "${out}|$(cat "${tmp}/make.args")" \
+  "|$(printf '%s\n' test-docker "TESTS=${want% }" JOBS=4 "SHARD unset")"
+rm -f "${tmp}/make.args"
+out="$(cd "${G}" && PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run --docker --functions 2>&1)" && rc=0 || rc=$?
+check "--run --docker with --functions is refused and runs nothing" "${out}|${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
+  "select-tests: --run takes no other option but --docker, so it cannot run --functions' or --check-map's output|2|"
 out="$(PATH="${tmp}/bin:${PATH}" sel "echo 1 >> board/stories/a.md; ${commit}" --run)"
 check "--run on an empty selection runs nothing and says so" "${out}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
   "select-tests: nothing to run|"

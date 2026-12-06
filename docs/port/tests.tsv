@@ -100,6 +100,7 @@ tests/merge_board_note_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/merge_board_root_test.sh	lib	rewrite-from-outside		port-next
 tests/merge_ci_budget_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-ci-gate
 tests/merge_costs_setting_test.sh	lib	rewrite-from-outside		port-reconcile
+tests/merge_graphql_reads_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_guard_test.sh	py,python3-stub	rewrite-from-outside		helpers-shared
 tests/merge_lock_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_main_ci_test.sh	lib	rewrite-from-outside		port-merge
