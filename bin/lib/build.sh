@@ -388,9 +388,14 @@ above says for an opened PR.
 EOF
 }
 
-# stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes.
+# stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes. With
+# stack_on_clash = on, also that the one story such a line names may be one it only clashes with
+# (clash_parent), which then holds it back no more.
 stacked_start_rule() {
   printf '%s' "A story printed \`(stacked on <parents>)\` starts on its parents' branches while their PRs are still open, and its PR says \`Merge after\` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A \`not stacked: <slug>\` line names a story whose old build is in the way: list it in your report for the lead."
+  # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
+  [[ "${CFG_stack_on_clash}" != on ]] \
+    || printf '%s' " With stack_on_clash on, the one story such a line names may be one it does not depend on and only clashes with: start it all the same, as that clash does not hold it back."
 }
 
 # A test that passes with its fix removed proves nothing; a builder shows each one can fail, and
@@ -683,7 +688,7 @@ goal_preflight() {
 
 build_story() {
   local slug="$1" strict="${2:-}" story="${BOARD}/stories/$1.md" kind repo src role wt branch prompt base epic goal="" parents names since
-  local try rc err why class pane
+  local try rc err why class pane clash=""
   [[ -f "${story}" ]] || die "no story ${story}"
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
   kind="$(fm "${story}" kind)"; kind="${kind:-code}"
@@ -693,7 +698,9 @@ build_story() {
     operator) die "${slug} is kind: operator, which is now kind: lead: change it, and mark the user's step **You:**" ;;
     *) die "${slug} has kind: ${kind}; an agent builds only code, docs or chore" ;;
   esac
-  touches_overlap "${slug}" "${strict}"   # before anything is made, so --strict leaves nothing behind
+  # With stack_on_clash = on, the one open PR it clashes with, which it stacks on in place of waiting.
+  clash="$(clash_parent "${story}")" || clash=""
+  touches_overlap "${slug}" "${strict}" "${clash}"   # before anything is made, so --strict leaves nothing behind
   repo=$(sed -n 's/^repo: *//p' "${story}" | head -1)   # a repo in repos_dir; empty is the project's own
   role="$(story_role "${slug}")" || die "${role}"
   names="$(story_env "${story}")" || die "${names}"
@@ -710,6 +717,9 @@ build_story() {
       || die "${slug} was held until its parents merged, and its build is kept in ${wt}: never start it again. Act on the Stacked line swarm.sh status prints for ${slug}, then review it again and run swarm.sh review ${slug} <PR URL>"
     die "${slug} has a build already (${branch} or ${wt} exists in ${src}): it has started, so wait on its builder, and to build it again from scratch remove that worktree and branch first"
   fi
+  # Recorded as the story's stacked_on:, which story_deps reads, so review holds it, unblock readies it
+  # and reconcile restacks it as a depends_on child.
+  [[ -z "${clash}" ]] || state_set "${story}" stacked_on "${clash}"
   parents="$(open_parents "${story}")"
   if [[ -n "${parents}" ]]; then stack_start "${story}" "${src}" "${wt}" "${parents}"
   else git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"; fi
@@ -717,6 +727,7 @@ build_story() {
   rm -f "${prompt%.md}.goal.md"   # an earlier build's, which a goal-off retry must not keep
   story_brief "${slug}" "${src}" "${base}" > "${prompt}"
   [[ -z "${parents}" ]] || stack_brief "${base}" >> "${prompt}"
+  [[ -z "${clash}" ]] || printf '%s\n' "${clash} is no depends_on of this story: its touches clash with yours, and stack_on_clash = on started you on its branch in place of waiting for its merge." >> "${prompt}"
   [[ -z "${goal}" ]] || printf '%s\n' "${goal}" > "${prompt%.md}.goal.md"
   # An epic's story gets a pane in the epic's tab; a one-off gets a tab of its own.
   epic="$(fm "${story}" epic)"
@@ -2058,20 +2069,21 @@ merge_clash() {
   echo "$2 and ${other:-${3%% *}} conflict in ${files//$'\n'/, }"
 }
 
-# touches_overlap <slug> [strict] — warn on stderr for each story of another epic (no epic counts as
+# touches_overlap <slug> [strict] [skip] — warn on stderr for each story of another epic (no epic counts as
 # another) that is open, in review, held (held_by:, its PR open) or with its builder open, and whose
-# touches overlap <slug>'s; with
+# touches overlap <slug>'s, but for the story [skip], which <slug> stacks on (clash_parent); with
 # strict, die naming it. builder_state runs only for overlapping ready stories (touches_rows finds
 # them; no other status can have a builder). When it is unknown, or touches_rows fails, strict
 # refuses and plain mode warns that it cannot tell.
 touches_overlap() {
-  local slug="$1" strict="${2:-}" rows other epic status entry state msg
+  local slug="$1" strict="${2:-}" skip="${3:-}" rows other epic status entry state msg
   if ! rows="$(touches_rows "${slug}")"; then
     msg="cannot read the board's touches, so cannot tell whether another epic's open story overlaps ${slug}; retry ${slug} once they can be read"
     [[ -z "${strict}" ]] || die "${slug}: ${msg}"
     echo "warning: ${msg}" >&2; return 0
   fi
   while IFS=$'\t' read -r other epic status entry; do
+    [[ -z "${skip}" || "${other}" != "${skip}" ]] || continue
     case "${status}" in
       review|held) state=open ;;
       ready) state="$(builder_state "${other}" </dev/null)" ;;
@@ -2089,20 +2101,14 @@ touches_overlap() {
   done <<< "${rows}"
 }
 
-# touches_rows <slug> — a line per story of another epic whose touches overlap <slug>'s: slug, epic
-# (none for no epic), status (held for a story with held_by:; both read from its state file first)
-# and its overlapping entries. <slug>'s
-# depends_on parents, and the stories that name <slug> in theirs, are left out: a stacked story starts
-# on its parents' branches. Touches are a bracketed list split on commas
-# outside parentheses, parentheticals dropped. An entry is [<repo>: ]<file>[:<fn>]. One with no / or .
-# before its : is a fn of the previous entry's file and repo, unless that head is a file in its own
-# repo's checkout (Makefile, Makefile:lint). (repo, file, fn) are compared: fn by its first word, and a
-# file-only entry overlaps only the same file-only entry. An entry on a list file (touches_rows.py's
-# list_file, merge's union set) overlaps none. An empty status prints as -. Its own function, not inside a <(...):
-# bash 3.2 misreads the parentheses in a heredoc there.
-touches_rows() {
-  python3 "${SWARM_HOME}/bin/lib/touches_rows.py" "${BOARD}/stories" "$1" "${PROJECT_DIR}" "${REPOS_DIR}" "${BOARD_STATE_DIR}/stories"
-}
+# touches_rows <slug> — a line per story of another epic (no epic counts as another) whose touches
+# clash with <slug>'s: slug, epic (none for no epic), status (held for a story with held_by:; both read
+# from its state file first; - for none) and its clashing entries. <slug>'s depends_on parents, and the
+# stories that name <slug> in theirs, are left out: a stacked story starts on its parents' branches. The
+# binary's _touches-rows entry reads the board (cmd/swarm/touches_rows.go); internal/touchesrows' Rows,
+# Entries and Overlap give the rules: how touches are split, when two entries clash, and that a list
+# file never does. It fails, printing no row, when it cannot read the board or <slug> has no story.
+touches_rows() { binary_run _touches-rows "$1"; }
 
 # board_pr_merge_rule — who lands a conductor's board PR: the conductor with merge = agent, the user
 # with merge = human. A story-scope edit, a hold or a finish PR gets no codex-review under either.

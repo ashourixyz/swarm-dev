@@ -18,6 +18,7 @@ gh auth status                  # PRs, checks and merges go through gh
 git remote get-url origin       # a GitHub origin; swarm.sh resolves the owner from it
 ```
 
+`swarm.sh doctor` runs these checks and the rest a first run needs, one line each, with the command that fixes each missing piece.
 A read-only review (codex, /code-review, a skeptic) skips these four checks.
 It reads a diff and needs none of them, and `gh auth status` fails inside codex's sandbox.
 
@@ -118,6 +119,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
 - `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](#working-on-this-repository).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 
 ### Cost
 
@@ -142,6 +144,7 @@ One line each. The full form of each is in [docs/reference.md](docs/reference.md
 
 The chain:
 
+- `swarm.sh doctor`: checks this machine for everything a first run needs, and prints the command that installs or fixes each missing piece.
 - `swarm.sh next`: the next step, without doing it (also `release`, `retro v<x.y.z>`, `stage v<T>` and `idle:` lines).
 - `/swarm-dev:swarm`: runs the chain from wherever it stands; run it again after each user decision.
 - `/hld <title>`, `/plan-hld <hld>`, `/epic <title>`, `/plan-epic <epic-slug>`: HLD, epics, one epic, stories.

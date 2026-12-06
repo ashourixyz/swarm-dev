@@ -22,6 +22,18 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - About 1,000 lines: four port stories after one tests-only story.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- size. The epic says about 1,000 lines in four port stories after one tests-only story (board/epics/port-step-up.md:22). This plan is 39 stories, about 8,000 estimated lines with tests and fixtures. Wave 1 has 22: 3 tests-only, 4 fixture stories, 1 bash arm and 14 Go stories. Wave 2 has 14, wave 3 the 2 command switches, and wave 4 one clean-up. The first plan had 23. The reviewers' fixes added the rest: one new command per story (the ladder, holds, restart and ladder-read splits), a bounded git read under the brief, the interrupt path, and removing the helper entries. Each story is about 300 lines or less. Accept, or raise the cap?
+- dependency gaps. Stories here wait on stories of epics outside this epic's depends_on: port-tell, port-wait-pr, port-board-writers, port-review-agent and port-agent-starts, and now port-reconcile (reconcile-arms), port-conduct (conduct-brief-go) and port-merge-base (adapter-group-kill), whose stories edit the same lines. None of those epics depends on this one, so no story waits in a loop. Each story's depends_on names them. Add those epics to this epic's depends_on? port-close's plan asks the same.
+- port-wait-agent's order. It has no order with this epic (board/epics/port-wait-agent.md: depends_on [readers-exit]), and its Done when covers stall_reads (bin/lib/agents.sh:1584-1812). This plan assumes it comes after: stall-reads-arm always adds the `_stall-reads` bridge, and port-wait-agent replaces it with its Go stall_reads under the same name and calls stepup.LadderStep directly. Add port-step-up to port-wait-agent's depends_on? If not, the lead re-plans stall-reads-arm before it builds.
+- one 4-deep chain, step-up-retire, the only story at depth 4 (for example step-up-go, step-up-wire, step-up-switch, step-up-retire). The shared wrappers and the five helper entries can go only once step-up-switch and restart-switch have both removed their bash callers. restart-switch is at depth 3 because the brief's entry is a wave-2 story: with the bounded git read in (codex), the brief no longer fits one story of about 300 lines. step-up-switch is at depth 3 behind step-up-wire. Folding the clean-up into either switch puts it far past 300 lines. Accept the one 4-deep chain?
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

@@ -227,5 +227,66 @@ rc1=0; out1="$(run story --strict kbare)" || rc1=$?; rc2=0; out2="$(run story --
 check "story --strict between backlog stories starts one whose bare file the open one names a part of, and refuses one naming the same part" \
   "0|no|fail|yes" "${rc1}|$(hasnt "kopen" "${out1}")|$([[ ${rc2} -ne 0 ]] && echo fail || echo ok)|$(has "kpart: kopen (epic none) is open and touches bin/swarm.sh:load_config" "${out2}")"
 
+# --- stack on clash: with stack_on_clash = on, a ready story whose touches clash with one open PR's
+# story starts stacked on that PR's branch; with off, or with two such PRs, it waits as before. gh
+# answers `pr list --head story/<p>` with a URL only where ${ROOT}/open-prs/<p> exists, so a parent with
+# no open PR reads as one. pa is in review with an open PR; pb and pc both are, on another part, and
+# pd is ready with its build started (its worktree is there) and no PR yet.
+cat > "${ROOT}/bin/gh" <<EOF
+#!/bin/sh
+case "\$*" in
+  *"--head story/"*) b="\$*"; b="\${b##*--head story/}"; b="\${b%% *}"
+                     [ -e "${ROOT}/open-prs/\${b}" ] && cat "${ROOT}/open-prs/\${b}"; exit 0 ;;
+esac
+echo "[]"
+EOF
+mkdir -p "${ROOT}/open-prs"
+for o in pa:a:1 pb:b:2 pc:b:3 pd:d:4; do
+  n="${o##*:}"; f="${o#*:}"; f="${f%:*}"; o="${o%%:*}"
+  if [[ "${o}" == pd ]]; then
+    mkdir -p "${ROOT}/svc-wt/pd"; item "${b}" stories/pd.md "status: ready" "kind: code" "repo: svc" "touches: [lib/d.sh:shared part]"
+    continue
+  fi
+  echo "https://github.com/o/svc/pull/${n}" > "${ROOT}/open-prs/${o}"
+  item "${b}" "stories/${o}.md" "status: review" "kind: code" "repo: svc" "prs: https://github.com/o/svc/pull/${n}" \
+    "touches: [lib/${f}.sh:shared part]"
+  g -C "${ROOT}/svc" checkout -q -b "story/${o}" origin/main
+  g -C "${ROOT}/svc" commit -q --allow-empty -m "${o}"; g -C "${ROOT}/svc" push -q origin "story/${o}"
+done
+g -C "${ROOT}/svc" checkout -q --detach origin/main
+item "${b}" stories/ca.md "status: ready" "kind: code" "repo: svc" "touches: [lib/a.sh:shared part]"
+item "${b}" stories/cb.md "status: ready" "kind: code" "repo: svc" "touches: [lib/b.sh:shared]"
+: > "${p}/.claude/swarm/config"
+rc=0; out="$(run story --strict ca)" || rc=$?
+check "stack on clash off: ca, clashing with pa's open PR, is listed plain, and story --strict refuses it naming pa and makes nothing" \
+  "yes|no|fail|yes|no" \
+  "$(has "startable: ca" "$(run unblock --startable --backlog)")|$(hasnt "startable: ca (stacked" "$(run unblock --startable --backlog)")|$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "ca: pa (epic none) is open and touches lib/a.sh:shared part" "${out}")|$([[ -e "${ROOT}/svc-wt/ca" ]] && echo made || echo no)"
+echo "stack_on_clash = on" > "${p}/.claude/swarm/config"
+st="$(run unblock --startable --backlog)"
+rc=0; out="$(run story --strict cb)" || rc=$?
+check "stack on clash on, two open PRs: cb, clashing with pb's and pc's, is listed plain, and story --strict refuses it and makes nothing" \
+  "yes|no|fail|yes|no" \
+  "$(has "startable: cb" "${st}")|$(hasnt "startable: cb (stacked" "${st}")|$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "cb: pb (epic none) is open" "${out}")|$([[ -e "${ROOT}/svc-wt/cb" ]] && echo made || echo no)"
+rc=0; out="$(run story --strict ca)" || rc=$?
+check "stack on clash on, one open PR: ca is listed stacked on pa, and story --strict starts it on story/pa with Merge after pa's PR, recorded as its stacked_on" \
+  "yes|0|same|yes|yes|stacked_on: pa" \
+  "$(has "startable: ca (stacked on pa)" "${st}")|${rc}|$([[ "$(git -C "${ROOT}/svc-wt/ca" rev-parse HEAD 2>/dev/null)" == "$(git -C "${ROOT}/svc" rev-parse origin/story/pa)" ]] && echo same || echo differs)|$(has "Merge after $(cat "${ROOT}/open-prs/pa")" "$(cat "${p}/.swarm/briefs/ca.md" 2>/dev/null)")|$(has "pa is no depends_on of this story" "$(cat "${p}/.swarm/briefs/ca.md" 2>/dev/null)")|$(grep '^stacked_on:' "${p}/.swarm/board-state/stories/ca" 2>/dev/null)"
+# cd clashes only with pd, whose build has started but has no PR on story/pd yet: nothing to stack on.
+item "${b}" stories/cd.md "status: ready" "kind: code" "repo: svc" "touches: [lib/d.sh:shared part]"
+st="$(run unblock --startable --backlog)"
+check "stack on clash on: a clash with one running build that has no open PR is listed plain" "yes|no" \
+  "$(has "startable: cd" "${st}")|$(hasnt "startable: cd (stacked" "${st}")"
+
+# ce clashes with pf, in review with an open PR, and with pe, a story of repo svc2 whose touches name
+# svc's file and whose build has started in svc2: two running builds, so ce waits.
+g -c init.defaultBranch=main init -q "${ROOT}/svc2"; mkdir -p "${ROOT}/svc2-wt/pe"
+echo "https://github.com/o/svc/pull/6" > "${ROOT}/open-prs/pf"
+item "${b}" stories/pf.md "status: review" "kind: code" "repo: svc" "prs: https://github.com/o/svc/pull/6" "touches: [lib/e.sh:shared part]"
+item "${b}" stories/pe.md "status: ready" "kind: code" "repo: svc2" "touches: [svc: lib/e.sh:shared part]"
+item "${b}" stories/ce.md "status: ready" "kind: code" "repo: svc" "touches: [lib/e.sh:shared part]"
+st="$(run unblock --startable --backlog)"
+check "stack on clash on: a clash with one open PR and with a build started in another repo is listed plain" "yes|no" \
+  "$(has "startable: ce" "${st}")|$(hasnt "startable: ce (stacked" "${st}")"
+
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

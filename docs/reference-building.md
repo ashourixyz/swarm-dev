@@ -359,7 +359,9 @@ put back as it was given after them.
 `escalated_from`, `held_for`, `held_by`, `kept` and `protected`) out of tracked story and epic files. `review`, `unblock`,
 `close`, `reset`, `reconcile` and `conduct` write them as `key: value` lines to
 `.swarm/board-state/stories/<slug>` or `.swarm/board-state/epics/<slug>`, so a story and an epic with
-the same slug keep separate state, and `git status` in the main checkout stays clean. Every command
+the same slug keep separate state, and `git status` in the main checkout stays clean.
+`story` also writes `stacked_on` there, for a story that `stack_on_clash` stacks on a story it clashes with (**Stacking on a clash.**).
+Every command
 reads a key from that file first and from the item's front matter second, so a key with no line
 there, as on an existing board, reads from the file. A line
 with no value clears the key, and swarm.sh writes no line that would only repeat the file's value.
@@ -482,6 +484,16 @@ With no builder open, a base it cannot read, or a tell that failed or that a new
 `.swarm/restack/<slug>` records each merge handled, so a reconcile that sees the same merge again does nothing.
 A PR that gh cannot read is skipped with a line saying so, and the child's Stacked line still says what to do.
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
+
+**Stacking on a clash.** With `stack_on_clash = on`, a story need not wait for a story it only clashes with.
+A ready story with no open `depends_on`, no `held_by:` and no build yet looks at the stories whose `touches` clash with its own, in any epic, leaving out its parents and children.
+When exactly one of them is running (in review, held, or ready with its build started), and that one is in the same repo, ready or in review, with an open PR, the story stacks on it.
+`swarm.sh unblock --startable` then prints `startable: <slug> (stacked on <p>)`, and the conductor's brief says that clash no longer holds it back.
+`story` writes `stacked_on: <p>` to the story's board state, skips `<p>` in the `--strict` overlap check, and starts it as a stacked `depends_on` build, with `Merge after <p's PR>` in its brief.
+Every rule above then reads `<p>` as a parent: `review` holds the child until `<p>` merges, `unblock` readies it, and reconcile restacks it.
+A clash with two or more running stories, or with one whose build has no open PR yet, waits as with `off`.
+The trade is a later merge of the base for less waiting.
+Try it on one epic first, and compare its clash holds and merge-ins per PR (`swarm.sh flow`, `merge_ins`) with the epic before it.
 
 ```bash
 swarm.sh story [--strict] <slug>   # worktree on story/<slug>, a pane, the agent, its brief
