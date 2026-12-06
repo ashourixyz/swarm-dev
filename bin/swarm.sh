@@ -786,7 +786,7 @@ done
 INTERVENE_KINDS="lead-hand user-caught"
 
 # INTERVENE_CAUSES: why a person stepped in, intervene's cause= field; other is for a cause not listed.
-INTERVENE_CAUSES="review-rounds false-stall start-failed gpg-locked panes-open story-gone pr-no-story dropped-lines pr-churn load-or-logs no-conductor flaky-test classifier upgrade stuck-builder red-main reported-early missing-review tell-lost review-stopped other"
+INTERVENE_CAUSES="review-rounds false-stall start-failed gpg-locked panes-open story-gone pr-no-story dropped-lines pr-churn load-or-logs no-conductor flaky-test classifier upgrade stuck-builder red-main reported-early missing-review tell-lost review-stopped hold budget other"
 
 # intervene <kind> <cause> <line...> — log one time a person had to step in: an incident line, target
 # -, outcome `<kind>: <line>`, which flow's incidents section counts per day and kind, with the field
@@ -935,6 +935,7 @@ dispatch() {
 # all the time (wait, wait-pr, watch), and the test hooks (_name ...; _pane opens a pane for a layout test only).
 # _require-trusted is the binary's helper entry that require_trusted runs: it reads .claude.json and writes nothing.
 # _declines is the one codex_story_prompt runs: it reads findings.tsv and writes nothing.
+# _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
 # _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
@@ -944,7 +945,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _dropped-lines _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _session-log _dropped-lines _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main _close-when-idle"
 
 # timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
 # run_time_start <command> — note the run's start, its time and the 1-minute load average then.

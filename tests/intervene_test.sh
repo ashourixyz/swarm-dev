@@ -35,7 +35,7 @@ lines() { if [[ -f "${EV}" ]]; then wc -l < "${EV}" | tr -d ' '; else echo 0; fi
 KINDS="$(sed -n 's/^INTERVENE_KINDS="\(.*\)"$/\1/p' "${REPO}/bin/swarm.sh")"
 check "swarm.sh names the two kinds" "${KINDS}" "lead-hand user-caught"
 CAUSES="$(sed -n 's/^INTERVENE_CAUSES="\(.*\)"$/\1/p' "${REPO}/bin/swarm.sh")"
-check "swarm.sh names the causes" "$(wc -w <<< "${CAUSES}" | tr -d ' ')" 21
+check "swarm.sh names the causes" "$(wc -w <<< "${CAUSES}" | tr -d ' ')" 23
 # outcome() and fields() of events.tsv's last line, read by bin/lib/events_outcome.py.
 last_line() { python3 -c 'import csv, sys; sys.path.insert(0, sys.argv[1]); import events_outcome as e; row = list(csv.reader(open(sys.argv[2]), delimiter="\t"))[-1]; print(e.outcome(row)); print(" ".join("%s=%s" % kv for kv in sorted(e.fields(row).items())))' "${REPO}/bin/lib" "${EV}" | no_version; }
 
@@ -45,6 +45,7 @@ check "intervene with an unknown kind logs nothing" "$(lines)" 0
 rc=0; out="$(sw intervene lead-hand flaky-tests "a test failed twice" 2>&1)" || rc=$?
 check "intervene with an unknown cause fails and logs nothing" "${rc} $(lines)" "1 0"
 check "its error lists every cause" "$(grep -cF -- "${CAUSES}" <<< "${out}")" 1
+check "its error lists hold and budget" "$(grep -cE -- ' hold budget other, not' <<< "${out}")" 1
 rc=0; sw intervene user-caught other "  " >/dev/null 2>&1 || rc=$?
 check "intervene with an empty line fails and logs nothing" "${rc} $(lines)" "1 0"
 rc=0; sw intervene user-caught flaky-test >/dev/null 2>&1 || rc=$?
@@ -76,6 +77,13 @@ P2="${ROOT}/p2"; mkdir -p "${P2}/.swarm" "${P2}/docs/stories"; git -C "${P2}" in
 (cd "${P2}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" intervene lead-hand review-stopped "restarted a review that stopped on a moved head" >/dev/null 2>&1) || true
 check "intervene lead-hand review-stopped logs one incident with cause=review-stopped" \
   "$(lines2) $(cut -f2,3 "${P2}/.swarm/events.tsv" 2>/dev/null) $(grep -c 'cause=review-stopped' "${P2}/.swarm/events.tsv" 2>/dev/null || true)" $'1 incident\t- 1'
+# hold (a story held back by hand) and budget (work paused for the GitHub API or usage budget): without
+# them in INTERVENE_CAUSES, intervene refuses each and logs nothing, so the retro could not count them.
+for c in hold budget; do
+  (cd "${P2}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" intervene lead-hand "${c}" "a ${c} line" >/dev/null 2>&1) || true
+done
+check "intervene lead-hand hold and budget each log one incident with their cause" \
+  "$(lines2) $(tail -n 2 "${P2}/.swarm/events.tsv" 2>/dev/null | grep -oE 'cause=[a-z-]+' | tr '\n' ' ')" "3 cause=hold cause=budget "
 
 # The fixture: on top of those two, interventions 1, 3 and 6 days ago (two kinds), one 8 days ago that
 # the 7 days leave out, and other incidents that are not interventions. One pinned now dates them

@@ -483,8 +483,10 @@ archive_session() {
   [[ -n "${session}" && "${session}" != - ]] || return 0
   dir="${SESSIONS_DIR}"
   for f in "${dir}"/*-"${session}".jsonl.gz; do [[ ! -e "${f}" ]] || return 0; done
-  src="$(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c 'import os, sys; sys.path.insert(0, os.environ["SWARM_LIB"]); from report import *; print(session_log(*sys.argv[1:3]))' \
-    "${CLAUDE_PROJECTS}" "${session}" 2>/dev/null || true)"
+  # The binary's _session-log entry (cmd/swarm/session_log.go). With no binary, binary_run's die ends
+  # only the $(...); the || true outside it keeps that from stopping a caller under set -e, and src
+  # stays empty, so nothing is archived.
+  src="$(binary_run _session-log "${CLAUDE_PROJECTS}" "${session}" 2>/dev/null)" || true
   [[ -n "${src}" ]] || return 0
   # Readable by this user only: the copy may hold secrets.
   ( umask 077 && mkdir -p "${dir}" && gzip -c "${src}" > "${dir}/.${session}.tmp" \
@@ -5138,7 +5140,7 @@ no_agent_theirs() {
 # restart would refuse it as no_agent_lines lets it through: held_by:, no worktree (a branch left), or no
 # builder in agents.tsv (a first start that failed before it was recorded). A story in review with one PR whose findings file is a pass on its
 # 40-hex head: line (review_pass): `swarm.sh merge --head <sha> <pr>` (merge refuses a head that moved
-# since, unless the move added only git's own clean merges of the base, base_merges_only). With several PRs, which one head cannot pin, or no passing review, `swarm.sh review-agent
+# since, unless the move added only git's own clean merges of the base, or merges of it that leave the PR's own diff as it was, base_merges_only). With several PRs, which one head cannot pin, or no passing review, `swarm.sh review-agent
 # <slug> <pr>` for each. A story in review with no PR URL: find it by hand in the story's repo (gh pr
 # list -R <its origin> --head story/<slug>, as open_pr asks), then the review-agent exit; hold takes
 # only a ready story, so it is never that.

@@ -131,6 +131,9 @@ touch real cloud or credentials. If `<output>.partial` exists, a run was cut off
    `gh auth status` preflight fails inside codex's sandbox and stops it.
 4. **Critic** — one `critic`, role `critic`: an HLD goal, risk or rollout step that no epic owns, or
    a human step missing from an epic's `your_part`.
+   It also answers one question for the whole plan: what is the smallest set of epics that meets the HLD's goals?
+   It names each epic, `lead` step or decision the plan adds beyond that as a finding of kind `over-built`, with what it would drop.
+   The lead adopts or declines each as with any finding.
 
 Report in this order: refuted epics, contradictions, codex and critic findings the plan does not
 answer, then the surviving epics and their order, then **What you will do**: each epic's `your_part`.

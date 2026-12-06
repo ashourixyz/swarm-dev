@@ -1347,6 +1347,19 @@ check "review --head on the reviewed head plus one clean merge of the base, its 
   "rc:0|yes|review|${PRC}|${CLEAN} from ${REV}|pass" \
   "$(tail -1 <<< "${o}")|$(has "accepted: ${PRC}'s head ${CLEAN:0:7} adds only clean merges of main (${CLEAN:0:7}) to ${REV:0:7}, the reviewed head; its pass counts for ${CLEAN:0:7}" "${o}")|$(fm_of h3 status)|$(fm_of h3 prs)|$(accepted_lines)|$(h3_pass "${CLEAN}")"
 check "the clone keeps no ref of review --head's fetch" "" "$(git -C "${ROOT}/svc" for-each-ref refs/swarm)"
+# A merge of the base git cannot make on its own: main renames d1, the PR's folder, to d2, and the merge
+# keeps the PR's d1/h3 where it was. Its remerge-diff is not empty, but the PR's own diff is the same, so
+# the review carries (base_merges_only's carried).
+"${GIT[@]}" -C "${W}" checkout -q main; mkdir -p "${W}/d1"; wc3 d1/a a > /dev/null
+"${GIT[@]}" -C "${W}" checkout -q -b carry; REV="$(wc3 d1/h3 one)"
+"${GIT[@]}" -C "${W}" checkout -q main; "${GIT[@]}" -C "${W}" mv d1 d2; "${GIT[@]}" -C "${W}" commit -qm "d1 to d2"; "${GIT[@]}" -C "${W}" push -q origin main
+"${GIT[@]}" -C "${W}" checkout -q carry; "${GIT[@]}" -C "${W}" merge -q --no-ff --no-commit main > /dev/null 2>&1 || true
+mkdir -p "${W}/d1"; echo one > "${W}/d1/h3"; rm -f "${W}/d2/h3"
+"${GIT[@]}" -C "${W}" add -A; "${GIT[@]}" -C "${W}" commit -q --no-edit; CARRY="$("${GIT[@]}" -C "${W}" rev-parse HEAD)"
+h3_at "${CARRY}"; o="$(review_h3)"
+check "review --head on the reviewed head plus a merge of the base that leaves the PR's own diff as it was puts h3 in review, says the review carried, and records the pass on the new head" \
+  "rc:0|yes|review|${CARRY} from ${REV}|pass" \
+  "$(tail -1 <<< "${o}")|$(has "review carried: ${REV:0:7} -> ${CARRY:0:7} (base merged only)" "${o}")|$(fm_of h3 status)|$(accepted_lines | tail -1)|$(h3_pass "${CARRY}")"
 
 check "policy review prints claude opus high" "claude opus high" "$(run policy review)"
 

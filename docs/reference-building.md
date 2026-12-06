@@ -192,7 +192,7 @@ first commands at the same moment both send
 the rename; a record line is lost only when their writes land at the same instant, and that
 workspace's next command labels it again. swarm.sh tells the lead the way the plugin's Stop hook
 does: a session with no agent's environment (no `SWARM_AGENT` or `SWARM_GH_CALLER`), in a swarm
-project, from a folder that is not a worktree. A lead whose folder is in no project, such as a board
+project, from a folder that is not a worktree. swarm.sh takes its own folder, where the hook takes the session's. A lead whose folder is in no project, such as a board
 kept outside the repo, belongs to the project `SWARM_PROJECT` names. Nothing is renamed from an
 agent's pane, outside herdr, without herdr's socket (`HERDR_SOCKET_PATH`), by a `swarm.sh` another
 one runs (a release's `swarm.sh merge --release` runs `swarm.sh upgrade` for each project with agents), by a command run from one project's
@@ -947,7 +947,7 @@ puts the story in review. Then, under `merge = agent` or when `swarm.sh grants <
 handoff, and the PR waits on your merge; `swarm.sh review` then retires the agent, and its pane closes
 once its turn ends (§ Merging). A `grants` that fails is run once more, and a second failure
 hands the PR over too. `review --head` and `merge --head` refuse a head pushed since the review,
-unless the push added only git's own clean merges of the base. `review --head` also needs that head's
+unless the push added only git's own clean merges of the base, or merges of the base that leave the PR's own diff as it was. `review --head` also needs that head's
 own CI green, since the agent waited for green on the head it reviewed. It then puts the story in
 review on that head, logs `base-accepted <slug> <new head> from <reviewed head>` and prints an
 `accepted:` line. `merge --head` merges it. Neither needs a new review
@@ -1155,7 +1155,9 @@ rebutted in the PR with a reason and logged with `log-finding --declined <reason
 `deferred` for one the round cap holds back from round 2 or `demote_kinds` holds back before it, and a point already declined with the
 reason it was first declined with. Before a story goes to review or
 merges, `review --head` and `merge --head` check that the PR's head is still the one the agent
-reviewed. Both also take a head that adds only git's own clean merges of the base to it. A PR whose head has been green and mergeable for `queue_minutes` with no
+reviewed. Both also take a head that adds only git's own clean merges of the base to it.
+They take a head whose only new commits merge the base in and leave the PR's own diff as it was too, and print `review carried: <old> -> <new> (base merged only)`.
+A PR whose head has been green and mergeable for `queue_minutes` with no
 review agent on that head is `queued`: `watch` returns `queued: <repo> #<n> <branch> green <m>m with no review on <sha>`,
 and `next` prints the same line, naming the conductor, for the lead to send it (§ Settings, `queue_minutes`). `tell`'s kind (`findings`, `nudge`
 or `resume`) is required and goes in the audit log. `tell` sends only to an idle session. A tell

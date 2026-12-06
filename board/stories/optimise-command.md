@@ -1,7 +1,7 @@
 ---
 kind: code
 status: ready
-touches: [bin/swarm.sh:optimise, bin/lib/reports.sh:optimise, docs/reference-lead.md:optimise, docs/method.md:optimise, tests/optimise_test.sh]
+touches: [cmd/swarm/optimise.go, cmd/swarm/optimise_test.go, internal/optimise/, bin/ported/optimise, bin/swarm.sh:dispatch, docs/reference-lead.md:optimise, docs/method.md:optimise, tests/optimise_test.sh]
 estimate_lines: 400
 easy: false
 ---
@@ -26,7 +26,10 @@ It is read-only and runs `flow`'s reads once, keeping to AGENTS.md's rule on rep
 
 The user set it ready on 2026-12-06, for the next release.
 
+**Lands in Go** (the user's rule, 2026-12-06: new commands and new logic go in Go). `swarm.sh optimise` is a binary entry: cmd/swarm/optimise.go registers it from an init, as other entries do, and a marker in bin/ported/ hands it over. Its rules (ranking findings, the setting suggestions) live in a rules package, internal/optimise, which starts no process and reads no file: cmd/swarm passes it what the adapters read. Read the swarm's records through internal/adapter/store and gh through internal/adapter/gh.
+
 **Done when:**
+- The logic is in Go and passes `go test ./...` and the layer checks (`go test ./internal/layers/`); bash adds no logic, only the dispatch, through its bin/ported marker.
 - On a stand-in project with recorded CI runs, holds and test runs, optimise prints each kind of finding above with its numbers, and nothing for a kind with no evidence. A setting suggestion names the setting, its current value, the suggested value and the numbers behind it, and none prints for `codex` on a repo with no review bot. This is in tests/optimise_test.sh.
 - It writes nothing without `--file`. With `--file`, it opens one board PR whose stories are all `later`.
 - docs/reference-lead.md and docs/method.md give the command.

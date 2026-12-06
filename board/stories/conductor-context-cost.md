@@ -1,7 +1,7 @@
 ---
 kind: code
 status: ready
-touches: [bin/lib/build.sh:conduct brief, bin/lib/lifecycle.sh:conductor wakes, bin/lib/flow_conductor_wakes.py, docs/reference-logs.md:conductor wakes, tests/conductor_wakes_test.sh]
+touches: [internal/sections/conductor_wakes.go, internal/sections/conductor_wakes_test.go, cmd/swarm/section.go:conductor_wakes, bin/lib/lifecycle.sh:conductor wakes, bin/swarm.sh:CONFIG_KEYS, docs/reference-logs.md:conductor wakes, docs/method.md:wake_action_floor, tests/conductor_wakes_test.sh]
 estimate_lines: 280
 easy: false
 ---
@@ -24,7 +24,10 @@ Fresh-session handovers are out of scope, unless the measurement shows re-read t
 
 The user set it ready on 2026-12-06, for the next release.
 
+**Lands in Go** (the user's rule, 2026-12-06: new commands and new logic go in Go). The `conductor_wakes` flow section is a Go section in internal/sections, run through the `_section` entry as the Go flow sections are (https://github.com/ashourixyz/swarm-dev/pull/1252), with no .py file. The wake spacing decision is a Go function in the same package. Only the call that delays a wake stays where the conductor's waits are (bin/lib/lifecycle.sh), and it asks the binary for the decision.
+
 **Done when:**
+- The logic is in Go and passes `go test ./...` and the layer checks (`go test ./internal/layers/`); bash adds no logic, only the dispatch, through its bin/ported marker.
 - `swarm.sh flow` prints `conductor_wakes` with the per-wake, per-reason and pace numbers above. With stand-in session logs and events, the numbers match a hand count. This is in tests/conductor_wakes_test.sh.
 - With `wake_action_floor` off, wakes are as today. With it on, a reason below the floor is spaced to the repo's pace, and a reason that needs action is never delayed, in a stand-in test.
 - The PR body gives tokens per wake, the no-action share and event-to-action time per reason, before and with the floor on for one epic, and event-to-action time is no worse.
