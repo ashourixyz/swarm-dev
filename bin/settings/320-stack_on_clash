@@ -1,0 +1,3 @@
+default: off
+check: one of off on
+row: | `stack_on_clash` | `off` | `on`: a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, as a stacked `depends_on` build does, and its PR says `Merge after` that PR. A clash with two or more open PRs, or with a build that has no PR yet, still waits. `off`: every clash waits (reference-building.md § Building, **Stacking on a clash.**) |

@@ -95,6 +95,11 @@ def overlap(a, b):
 def deps(fm):
     return set(re.split(r"[\s,\[\]\"']+", fm.get("depends_on", "").split("#")[0]))
 
+# links(fm) — the slugs a story waits on: its depends_on, and the stacked_on: slug story writes to its
+# state file when stack_on_clash stacks it on a story it clashes with (board.sh's story_deps).
+def links(fm):
+    return deps(fm) | deps({"depends_on": fm.get("stacked_on", "")})
+
 # ok_events(path) — {(command, target): [secs, ...]} of events.tsv's ok lines; empty with no file.
 # A line's place in the file adds under a second, so two lines in one second keep their order (a
 # conductor's restart logs the old run's report, then its conduct).
@@ -212,7 +217,7 @@ if __name__ == "__main__":
                 continue
             mine = entries(fm, project_dir, repos_dir)
             if any(any(overlap(e, m) for e in theirs for m in mine) for s, theirs in running
-                   if s != slug and s not in deps(fm) and slug not in deps(fms[s])) or branched(slug, fm):
+                   if s != slug and s not in links(fm) and slug not in links(fms[s])) or branched(slug, fm):
                 continue
             c = conductor(epic)
             print(f"idle: {slug} is ready with no build, exit: " + (f"swarm.sh tell {c} note <file>" if c else f"swarm.sh story --strict {slug}"))
