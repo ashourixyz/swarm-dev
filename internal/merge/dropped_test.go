@@ -401,3 +401,66 @@ func TestDroppedCheckNotUTF8(t *testing.T) {
 		}
 	})
 }
+
+// droppedG is a second file, g, with four lines, for the cases where a file goes.
+const droppedG = "alpha one\nbeta two\ngamma three\ndelta four\n"
+
+// TestDroppedCheckGoneFile is the check on a file one side no longer has. If gone read a base with
+// no such file as still having its lines, "base deleted" would print main-added. If the head's
+// missing file did not cap the merge's debt at the base's own changes, "PR deletes, base changed"
+// would print every line of g and "PR deletes, base unchanged" would print all four. If gone took
+// any missing file as gone, "base deleted another file" would print nothing.
+func TestDroppedCheckGoneFile(t *testing.T) {
+	t.Run("base deleted", func(t *testing.T) {
+		r := droppedStart(t)
+		r.conflict()
+		r.resolve("main", "f", droppedF("three-pr", "three-main"))
+		r.on("main")
+		r.git("rm", "-q", "f")
+		r.git("commit", "-q", "-m", "delete f")
+		r.on("pr")
+		r.expect("a dropped line of a file main has since deleted: nothing", nil, 0, "main", "pr")
+	})
+	t.Run("base deleted another file", func(t *testing.T) {
+		r := droppedStart(t)
+		r.commit("g", "g", droppedG)
+		r.git("branch", "-f", "pr", "main")
+		r.conflict()
+		m := r.resolve("main", "f", droppedF("three-pr", "three-main"))
+		r.on("main")
+		r.git("rm", "-q", "g")
+		r.git("commit", "-q", "-m", "delete g")
+		r.on("pr")
+		r.expect("a dropped line of f, which main keeps, after main deletes g: it prints",
+			[]string{droppedSeven(m) + " f: main-added"}, 1, "main", "pr")
+	})
+	t.Run("PR deletes, base changed", func(t *testing.T) {
+		r := droppedStart(t)
+		r.commit("g", "g", droppedG)
+		r.git("branch", "-f", "pr", "main")
+		r.commit("main's g", "g", "alpha one\nbeta two main\ngamma three\ndelta four\nepsilon five main\n")
+		r.on("pr")
+		r.commit("pr's g", "g", "alpha one\nbeta two pr\ngamma three\ndelta four\n")
+		r.start("main")
+		if err := os.Remove(filepath.Join(r.dir, "g")); err != nil {
+			t.Fatal(err)
+		}
+		m := r.finish()
+		r.expect("the merge deletes g, which main changed: only main's changed lines print",
+			[]string{droppedSeven(m) + " g: beta two main", droppedSeven(m) + " g: epsilon five main"}, 1, "main", "pr")
+	})
+	t.Run("PR deletes, base unchanged", func(t *testing.T) {
+		r := droppedStart(t)
+		r.commit("g", "g", droppedG)
+		r.git("branch", "-f", "pr", "main")
+		r.commit("main's f", "f", strings.Join(droppedBase0, "\n")+"\nmain-added\n")
+		r.on("pr")
+		r.commit("pr's h", "h", "h1\n")
+		r.start("main")
+		if err := os.Remove(filepath.Join(r.dir, "g")); err != nil {
+			t.Fatal(err)
+		}
+		r.finish()
+		r.expect("the merge deletes g, which main never changed: nothing", nil, 0, "main", "pr")
+	})
+}

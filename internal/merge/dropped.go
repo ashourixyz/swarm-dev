@@ -153,6 +153,7 @@ func droppedArgText(s string) string {
 type droppedRange struct {
 	git       droppedGit
 	head      string
+	base      string   // the base as given: its tip is the base as it is now
 	mergeBase string   // git merge-base <base> <head>; empty where they have no common ancestor
 	later     []string // base, then mergeBase where there is one: where the base must still have a line (gone)
 	own       []byte   // --own's path; nil without --own
@@ -170,7 +171,7 @@ func droppedCheck(repo iface.Repo, args []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &droppedRange{git: droppedGit{repo: repo, dir: a.dir}, head: a.head, own: a.own}
+	r := &droppedRange{git: droppedGit{repo: repo, dir: a.dir}, head: a.head, base: a.base, own: a.own}
 	list := r.git.run("rev-list", "--first-parent", "--merges", "--reverse", "--end-of-options", a.base+".."+a.head, "--")
 	if list.code != 0 {
 		return nil, droppedStopf("cannot list the merges in %s..%s: %s",
@@ -395,8 +396,12 @@ type droppedSidesCounts struct {
 // first is what the first removed copy of a line sets. The merge's own sides say how many copies a
 // merge of them keeps (droppedOwed): the base side's copies where the PR side holds base commits,
 // else the base's. The file is short of those less the merge's own, or of none where the base has
-// no copy or no longer has the line (gone). A line it is short of keeps what the PR's own edits need
-// of it (droppedOrigin). In the PR side's own part of a conflict, where the PR side holds base
+// no copy or no longer has the line (gone). Where the head has no such file, the PR deleted it, and
+// the file is short of no more than the base's copies (the most any commit of holds has, so a base
+// commit a stacked build's side holds counts) beyond the merge base of the sides: only the base's
+// own changes since then can be lost, so a file the base did not change holds nothing.
+// A line it is short of keeps what the PR's own edits need of it (droppedOrigin). In the PR side's
+// own part of a conflict, where the PR side holds base
 // commits, a line it is short of with copies the build's own commits added (beyond the most the
 // merge base of the sides, or a base commit the PR side holds, has) cannot be told from the base's,
 // and the merge is unchecked.
@@ -417,6 +422,15 @@ func (s *droppedScan) first(l droppedLine, at droppedTextAt, c droppedSidesCount
 		}
 		if !gone {
 			short = droppedOwed(two.of(l.text), c.side.of(l.text), c.root.of(l.text)) - c.kept.of(l.text)
+		}
+	}
+	if short > 0 {
+		name, _, err := s.named(s.head, l.file, l.after)
+		if err != nil {
+			return err
+		}
+		if name == nil {
+			short = min(short, c.base.of(l.text)-c.root.of(l.text))
 		}
 	}
 	s.short[at] = short
@@ -496,14 +510,18 @@ func (s *droppedScan) owing(f droppedFound, printed int) (droppedEntry, error) {
 }
 
 // gone reports whether the base itself no longer has text in this file: at base, or then at the
-// merge base of base and head, the file, read under that commit's own name for it, has no copy. A
-// commit with no such file under any name git finds still counts the line. It stops at the first
-// commit that has no copy, as the Python does, so the next is not read.
+// merge base of base and head, the file, read under that commit's own name for it, has no copy. The
+// base's tip with no such file under any name git finds no longer has the line either, so nothing
+// of it can be lost. A merge base with no such file still counts the line. It stops at the first
+// commit that has no copy, so the next is not read.
 func (s *droppedScan) gone(path, after, text []byte) (bool, error) {
 	for _, rev := range s.later {
 		got, err := s.copies(rev, path, after)
 		if err != nil {
 			return false, err
+		}
+		if got == nil && rev == s.base {
+			return true, nil
 		}
 		if got != nil && got.of(text) == 0 {
 			return true, nil
