@@ -385,6 +385,38 @@ fx_at() { { echo ---; printf '%s\n' "${@:3}"; echo ---; } > "${FX}/wf.$1.$2"; }
 day() { python3 -c 'import datetime, sys; print(datetime.date.today() - datetime.timedelta(days=int(sys.argv[1])))' "$1"; }
 # board_merged <case> — merge exited 0 and merged the PR.
 board_merged() { is "$1: exits 0" 0 "${rc}"; check "$1: merged" merged; }
+# commit, gt, held, moved — commits on main, for merge_rules_test.sh and merge_rules_own_release_test.sh.
+commit() { # <file>... — a commit on main that changes each file, pushed to origin
+  local f; for f in "$@"; do mkdir -p "$(dirname "${P}/${f}")"; echo x >> "${P}/${f}"; git -C "${P}" add -f "${f}"; done
+  git -C "${P}" -c user.name=t -c user.email=t@t commit -q -m "$*"; git -C "${P}" push -q origin HEAD:refs/heads/main
+}
+gt() { git -C "${P}" -c user.name=t -c user.email=t@t "$@"; }
+# held <command>... — run it (commits on main), then put origin's main back; prints the commit, for moved.
+held() { local was; was="$(gt rev-parse HEAD)"; "$@"; gt rev-parse HEAD; gt push -q -f origin "${was}:refs/heads/main"; }
+# moved <sha> — origin's main moves to <sha> once the head's checks are read.
+moved() { echo "git -C '${ROOT}/origin.git' update-ref refs/heads/main $1" > "${FX}/on-checks"; }
+# The merge queue's helpers, for merge_queue_test.sh and merge_board_note_test.sh.
+G=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb   # the merge group's commit
+# now / ago — a fixture event's time: a minute after the enqueue the test is about to make (this
+# run's), or ten seconds before it (an earlier run's, such as its stop()'s dequeue).
+stamp() { python3 -c 'import sys, time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + int(sys.argv[1]))))' "$1"; }
+now() { stamp 60; }
+ago() { stamp -10; }
+# qread <file> <state> <in queue> <auto-merge> <group|-> <merge commit|-> [reason [when]] — one graphql
+# read of the PR, its head ${QHEAD:-H1}; a reason is a removal from the queue at <when> (default now).
+# Its queue entry is in state ${QSTATE:-AWAITING_CHECKS} (its group's CI runs) with a group, and
+# with QSTATE=QUEUED and no group it waits its turn.
+qread() {
+  local g=null m=null r=""
+  [[ "$5" == - ]] || g="{\"state\":\"${QSTATE:-AWAITING_CHECKS}\",\"headCommit\":{\"oid\":\"$5\"}}"
+  [[ "$5" != - || -z "${QSTATE:-}" ]] || g="{\"state\":\"${QSTATE}\",\"headCommit\":null}"
+  [[ "$6" == - ]] || m="{\"oid\":\"$6\"}"
+  [[ -z "${7:-}" ]] || r="{\"reason\":\"$7\",\"createdAt\":\"${8:-$(now)}\"}"
+  printf '{"data":{"repository":{"pullRequest":{"id":"PR_7","state":"%s","headRefOid":"%s","isInMergeQueue":%s,"autoMergeRequest":%s,"mergeCommit":%s,"mergeQueueEntry":%s,"timelineItems":{"nodes":[%s]}}}}}\n' \
+    "$2" "${QHEAD:-${H1}}" "$3" "$4" "${m}" "${g}" "${r}" > "$1"
+}
+WAITING='{"enabledAt":"x"}'
+# qfresh — fresh, with a merge queue on main, and lint red on the merge group's commit.
 # finish <what> — the file's last line: a summary, and exit 1 when any check failed.
 finish() {
   echo

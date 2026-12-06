@@ -91,10 +91,12 @@ tests/lib_path_test.sh	py,text	rewrite-from-outside	retired-with: helpers-panes	
 tests/lint_test.sh	py,text	rewrite-from-outside	go-layers' CI check fails any package but the clock reading the time, as scripts/lint's python-clock rule does for bin/lib/*.py	go-layers
 tests/log_finding_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/loose_match_test.sh	text	rewrite-from-outside	a Go check fails a regexp built from a variable that is not passed through regexp.QuoteMeta	first-port
+tests/merge_admin_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_base_accept_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_base_moved_test.sh	lib,py	rewrite-from-outside		helpers-ci-gate
 tests/merge_base_update_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_base_update_wait_test.sh	lib	rewrite-from-outside		port-wait-pr
+tests/merge_board_note_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/merge_board_root_test.sh	lib	rewrite-from-outside		port-next
 tests/merge_ci_budget_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-ci-gate
 tests/merge_costs_setting_test.sh	lib	rewrite-from-outside		port-reconcile
@@ -108,6 +110,7 @@ tests/merge_pull_forward_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_queue_test.sh	lib,py,text	rewrite-from-outside	a Go test of ci_gate's handling of the signals a merge sends it, in place of the test that runs a patched copy of ci_gate.py's source	helpers-ci-gate
 tests/merge_release_queue_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_rules_gates_test.sh	lib,py	rewrite-from-outside		helpers-shared
+tests/merge_rules_own_release_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/merge_rules_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-shared
 tests/merge_rules_who_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/merge_test.sh	lib,text	rewrite-from-outside	a Go test checks the release-grant refusal's message, which the test now greps out of bin/lib/merge.sh	port-merge

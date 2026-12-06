@@ -3,8 +3,9 @@
 # failing closed), the pinned merge, the wait for CI on the merge commit and main judged by its
 # required checks, reconcile after it, its events.tsv lines, and the docs that say to merge with it.
 # merge_main_ci_test.sh holds the rest of the wait for main's CI, and merge_rules_test.sh,
-# merge_rules_who_test.sh, merge_rules_gates_test.sh and merge_queue_test.sh the rest of its cases, all on
-# the same fixture (merge_fixture.sh), so that no one file runs long.
+# merge_rules_who_test.sh, merge_rules_gates_test.sh, merge_admin_test.sh, merge_queue_test.sh and
+# merge_board_note_test.sh the rest of its cases, all on the same fixture (merge_fixture.sh), so that no
+# one file runs long.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

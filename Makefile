@@ -18,14 +18,14 @@ hooks:
 # sleep_scale's own make test runs against a 5 s bound.
 TESTS ?= tests/*_test.sh
 SERIAL ?= tests/wait_stall_test.sh tests/review_agent_test.sh tests/sleep_scale_test.sh
-# SLOW: the files long enough to need a CI shard of their own: queue, merge_test and the files split
-# from it that still are (merge_rules, merge_rules_who, merge_queue; all on tests/merge_fixture.sh),
-# and wait_lead with wait_lead_heads (on tests/wait_lead_fixture.sh). They start first, CI's SHARD=i/N
-# split gives each SLOW and SERIAL file a shard of its own, so ci.yml's shard count is at least the two
-# lists' length (tests/test_shard_test.sh), and a SLOW file has three times the TEST_FILE_TIMEOUT. A
-# file joins SLOW when the shard it shares runs longer than the SLOW shards do.
-SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/merge_queue_test.sh \
-  tests/queue_test.sh tests/wait_lead_test.sh tests/wait_lead_heads_test.sh
+# SLOW: the files long enough to need a CI shard of their own: queue, and merge_test with the files
+# split from it that still are (merge_rules, merge_rules_own_release, merge_queue; all on
+# tests/merge_fixture.sh). They start first, CI's SHARD=i/N split gives each SLOW and SERIAL file a shard
+# of its own, so ci.yml's shard count is at least the two lists' length (tests/test_shard_test.sh), and a
+# SLOW file has three times the TEST_FILE_TIMEOUT. A file joins SLOW when the shard it shares runs longer
+# than the SLOW shards do.
+SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \
+  tests/merge_queue_test.sh tests/queue_test.sh
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 export SWARM_SLEEP_SCALE ?= 0.01
 # The recipe's shell execs the runner, so make's own child is scripts/test.sh and the TERM make passes

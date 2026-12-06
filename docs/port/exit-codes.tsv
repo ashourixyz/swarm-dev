@@ -173,8 +173,8 @@ wait	1	wait --lead timed out with nothing new, or its lock failed	bin/lib/lifecy
 wait	3	wait --stall: the builder stalled	bin/lib/agents.sh:wait_agent	tests/agent_liveness_test.sh,tests/wait_stall_test.sh
 wait	4	the agent is stuck, such as a model error it cannot resume	bin/lib/agents.sh:wait_agent	tests/api_model_error_test.sh
 wait	5	wait --idle ended 0 on something other than idle or done	bin/lib/lifecycle.sh:wait_command	tests/nudge_idle_test.sh
-wait	129	wait --lead got a HUP	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_test.sh
-wait	130	wait --lead got an INT	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_test.sh
+wait	129	wait --lead got a HUP	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_agents_test.sh
+wait	130	wait --lead got an INT	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_agents_test.sh
 wait	137	wait --lead was killed because a newer run replaced it	bin/lib/lifecycle.sh:lead_lock	none
 wait	143	wait --lead got USR1 or TERM, such as a newer run taking over	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_test.sh
 wait-pr	0	every check on the head is green	bin/swarm.sh:main	tests/wait_pr_test.sh

@@ -1,8 +1,9 @@
 # shellcheck shell=bash
-# wait_lead_fixture.sh — sourced by wait_lead_test.sh, wait_lead_heads_test.sh and wait_lead_lines_test.sh,
-# so that no one of them runs long: a project, the stubs, and the helpers their cases use. A file that
-# sources it first sets SWARM and ROOT, its own mktemp root, and exports CLAUDE_CONFIG_DIR under it
-# (sleep_scale_test reads each test file for that), and sets lpid and tpid for its EXIT trap.
+# wait_lead_fixture.sh — sourced by wait_lead_test.sh and the four files split from it (wait_lead_review,
+# wait_lead_agents, wait_lead_heads, wait_lead_lines), so that no one of them runs long: a project, the
+# stubs, and the helpers their cases use. A file that sources it first sets SWARM and ROOT, its own
+# mktemp root, and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test reads each test file for that),
+# and sets lpid and tpid for its EXIT trap.
 # gh is a stub on PATH answering the PR's head and its check runs from ${FX}; herdr is a stub listing a
 # running conductor, or the agents in ${FX}/agents, read once per poll for its agent list (no-agent:
 # lines, no_agent_test.sh), and once more before a poll prints a line that says an agent is missing.
