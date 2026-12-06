@@ -1497,7 +1497,7 @@ A check that starts, finishes or appears, a pending commit status, or no check r
 Once a check is read in progress, its red ends the wait within one 20-second poll.
 One that goes from queued to red between two reads is seen at the next read, up to 120 seconds later.
 A longer wait that would reach the deadline is cut to a second before it, so the wait still reads once more before it times out.
-While GitHub's REST budget is low, each pending pause is two or four times as long, and while it is nearly spent the wait lasts until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
+While the budget the last poll spent is low (GraphQL's after a GraphQL poll, REST's after a REST one, the slower of the two after both), each pending pause is two or four times as long, and while it is nearly spent the wait lasts until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
 Concurrent waits on one head, such as a builder's, its review agent's and the lead's, share each poll's reads.
 A wait keeps each check-runs, commit-status and workflow-runs read it makes in `.swarm/poll-cache/` for under one poll: one second less than the poll or the retry pause, whichever is shorter (19 seconds by default).
 Another wait on that head takes a read that recent instead of asking GitHub, and two waits that need it at once make one read between them.
@@ -1507,4 +1507,12 @@ Each of those reads is a conditional request: the gh shim keeps its ETag and out
 When nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and the shim prints the kept output, so the wait sees what a plain read would.
 A kept file that is missing, unreadable, or changed since it was written means a read with no ETag.
 The head read goes through GraphQL, which has no conditional form, so it always counts.
+Each poll reads the PR and its head's checks in one GraphQL query instead, which spends 1 point of GitHub's GraphQL budget as a rule and makes no REST call.
+Its answer stands in for the head read and the check reads above, and wait-pr prints and exits as those reads would.
+The first poll that judges the head still reads the PR's workflow files once by REST, as above.
+A GraphQL poll is never shared with another wait, and never conditional.
+When the GraphQL read fails, that poll takes the REST reads above, said once on stderr until a GraphQL read succeeds: `swarm: wait-pr: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
+When the GraphQL budget its last reply left is under 2% of its limit, polls take the REST reads until it resets, said once: `swarm: wait-pr: GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST until it resets at <UTC time>`.
+Then, and after a GraphQL read that hit a rate limit, the head read goes through REST's pull request endpoint in place of the GraphQL head read above, so a spent GraphQL budget alone cannot stop the wait.
+Merge's own wait for CI always takes the REST reads.
 From the story's review pane (`review-<slug>`'s, by the record `merge` and `tell` go by) with `escalate_ladder` set, a red head also counts toward the ladder's ci-red trigger, and the build's second red head steps it up, printing `stepped up: <slug>` ([§ The escalation ladder](reference-models.md#the-escalation-ladder)).
