@@ -252,6 +252,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A reason that woke conductors at least 10 times and acted in under the floor's share of them is held until the repo's median CI time (each PR's `pr-opened` to its `first-green`) has passed since this conductor last woke for that reason, each PR's first `pr-opened` (by `url=`) counting once.
   The watch polls on through the hold, and a line it finds meanwhile ends the hold at once: both lines print.
   Its last pause is cut to what is left of the hold, so the line comes within a poll's reads of the hold's end.
+  A watch stopped during a hold (TERM, INT or HUP) prints the line it held and stops the watch it was running, so no line it marked seen goes unread.
   Only `no-checks` and unrecognised watch lines can be held.
   A line that needs action never is: an opened PR and a queued head, which the conductor's review rule answers with a review agent at once, a finished check, which that rule answers too and `watch` prints alike for a red head and a green one, a red head's step-up, a conflict, `epic-done`, an agent waiting, and every `wait` and `wait-pr` line, note and prompt, which no watch hold sits in front of.
   A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to the event-to-action time.

@@ -72,10 +72,13 @@ var (
 	// wait only holds its delivery until the builder is idle. Like commandRE, it takes swarm.sh's path
 	// quoted too, and a command's whole word: review-yield is no review.
 	actionRE = regexp.MustCompile(`swarm\.sh["']?\s+(story|tell|review-agent|review|close|agent|step-up|board-pr|dialog|merge|reset|drop|finish|hold)(\s|$|[;&|)"'])|herdr\s+pane\s+send-keys|(^|[;&|(]\s*)kill\s+[0-9]`)
-	// reportWriteRE is a Bash redirect (> or >>, tee too) into a file whose name ends reportSuffix.
-	reportWriteRE = regexp.MustCompile(`(>>?|\btee\b)\s*['"]?\S*\.report\.md\b`)
+	// reportWriteRE is a Bash redirect (> or >>, tee too) into a file whose name ends reportSuffix, its path
+	// quoted (spaces and all) or bare.
+	reportWriteRE = regexp.MustCompile(`(>>?|\btee\b)\s*('[^']*|"[^"]*|\S*)\.report\.md\b`)
 	// heredocRE is a heredoc's start, and its delimiter.
 	heredocRE = regexp.MustCompile(`<<-?\s*['"]?([A-Za-z_][A-Za-z0-9_]*)['"]?`)
+	// redirectTargetRE ends the text before a redirect's or a tee's target.
+	redirectTargetRE = regexp.MustCompile(`(>>?|\btee)\s*$`)
 	// quotedRE is a single-quoted shell string, or a double-quoted one with its backslash escapes.
 	quotedRE = regexp.MustCompile(`'[^']*'|"(?:[^"\\]|\\.)*"`)
 	// lineNumberRE is the line number the Read tool puts before each line of a file it shows, with an
@@ -312,7 +315,7 @@ func acts(name string, in toolInput) bool {
 	switch name {
 	case "Bash":
 		body := noHeredocs(in.Command)
-		return actionRE.MatchString(unquoted(body)) || reportWriteRE.MatchString(body)
+		return actionRE.MatchString(unquoted(body)) || reportWriteRE.MatchString(redirectsOnly(body))
 	case "Write", "Edit":
 		return strings.HasSuffix(in.FilePath, reportSuffix)
 	}
@@ -320,15 +323,34 @@ func acts(name string, in toolInput) bool {
 }
 
 // unquoted is a Bash command without its quoted strings, single or double, but swarm.sh's own quoted
-// path and a double-quoted string with a $ or backtick in it, which may run a command
-// (out="$(swarm.sh story s1)"), so a nudge whose text names swarm.sh story is no action.
+// path and a double-quoted string with a command substitution, $( or a backtick, in it
+// (out="$(swarm.sh story s1)"), so a nudge whose text names swarm.sh story, even with a $slug in it, is
+// no action.
 func unquoted(cmd string) string {
 	return quotedRE.ReplaceAllStringFunc(cmd, func(q string) string {
-		if strings.HasSuffix(q[:len(q)-1], "swarm.sh") || q[0] == '"' && strings.ContainsAny(q, "$`") {
+		if strings.HasSuffix(q[:len(q)-1], "swarm.sh") || q[0] == '"' && (strings.Contains(q, "$(") || strings.Contains(q, "`")) {
 			return q // swarm.sh's own path, quoted, or a double-quoted string that runs a command
 		}
 		return "''"
 	})
+}
+
+// redirectsOnly is a Bash command without its quoted strings but those a redirect or a tee writes to,
+// so `> '<dir>/x.report.md'` is still a report write and `echo 'cat > x.report.md'` is none.
+func redirectsOnly(cmd string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range quotedRE.FindAllStringIndex(cmd, -1) {
+		b.WriteString(cmd[last:m[0]])
+		if redirectTargetRE.MatchString(cmd[:m[0]]) {
+			b.WriteString(cmd[m[0]:m[1]])
+		} else {
+			b.WriteString("''")
+		}
+		last = m[1]
+	}
+	b.WriteString(cmd[last:])
+	return b.String()
 }
 
 // noHeredocs is a Bash command without each heredoc's body, the text it only writes.

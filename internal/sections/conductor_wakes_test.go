@@ -182,8 +182,9 @@ func TestLineReasonPrefersALineThatNeedsAction(t *testing.T) {
 	if !acts("Bash", toolInput{Command: "swarm.sh hold s1 clashes with s2"}) || acts("Bash", toolInput{Command: "swarm.sh holds"}) {
 		t.Errorf("a hold is not an action, or a word that starts with hold is")
 	}
-	for _, c := range []string{"printf '%s\\n' 'swarm.sh story --strict s1' > /tmp/n.md", "printf '%s\\n' \"swarm.sh story --strict s1\" > /tmp/n.md",
-		"cat > /tmp/n.md <<'EOF'\nrun swarm.sh tell s1 nudge f\nEOF", "cat > /tmp/n.md <<'EOF'\nthen cat > /p/.swarm/conduct-e.report.md\nEOF"} {
+	for _, c := range []string{"printf '%s\\n' 'swarm.sh story --strict s1' > /tmp/n.md", "printf '%s\\n' \"swarm.sh story --strict s1\" > /tmp/n.md", "printf '%s\\n' \"Run swarm.sh story $slug\" > /tmp/n.md",
+		"cat > /tmp/n.md <<'EOF'\nrun swarm.sh tell s1 nudge f\nEOF", "cat > /tmp/n.md <<'EOF'\nthen cat > /p/.swarm/conduct-e.report.md\nEOF",
+		"printf '%s\\n' 'cat > /p/.swarm/conduct-e.report.md' > /tmp/n.md"} {
 		if acts("Bash", toolInput{Command: c}) {
 			t.Errorf("text a command only writes counts as an action: %q", c)
 		}
@@ -193,7 +194,8 @@ func TestLineReasonPrefersALineThatNeedsAction(t *testing.T) {
 	}
 	if !acts("Bash", toolInput{Command: "'/x/bin/swarm.sh' review-agent s1 https://github.com/o/r/pull/1"}) ||
 		!acts("Bash", toolInput{Command: "\"/x/bin/swarm.sh\" close s1 --drop"}) ||
-		!acts("Bash", toolInput{Command: "out=\"$(swarm.sh story --strict s1)\""}) {
+		!acts("Bash", toolInput{Command: "out=\"$(swarm.sh story --strict s1)\""}) ||
+		!acts("Bash", toolInput{Command: "printf 'done\\n' > '/p/my dir/.swarm/conduct-e.report.md'"}) {
 		t.Errorf("an action through swarm.sh's single-quoted path is not an action")
 	}
 }

@@ -7,7 +7,8 @@
 #    at once and logs no wake-held; with the floor on and that reason below it, it holds the line
 #    for the repo's median CI time since the conductor's last wake for it, and no poll past that, then
 #    logs wake-held; a line that needs action (a conflict) is never held; and a line found during a hold
-#    ends the hold at once.
+#    ends the hold at once; a watch stopped by TERM during a hold leaves no watcher polling on, and still
+#    prints the line it held.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -16,7 +17,7 @@ SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-trap 'rm -rf "${ROOT}"' EXIT
+trap 'stop_test_group; rm -rf "${ROOT}"' EXIT   # stop_test_group: the cancellation case's watch, on any exit
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 export TZ=UTC   # events.tsv's days are local: one zone, so the stand-in day is the day
 fails=0
@@ -150,6 +151,7 @@ cat > "${ROOT}/bin/gh" <<EOF
 F="${ROOT}"
 EOF
 cat >> "${ROOT}/bin/gh" <<'EOF'
+echo "$*" >> "$F/calls"
 q=""; p=""; for a in "$@"; do [ "$p" = -q ] && q="$a"; p="$a"; done
 case "$1 $2" in "repo view") echo "${3#https://github.com/}"; exit 0 ;; esac
 case "$2 $3" in
@@ -171,7 +173,7 @@ pr() { echo "{\"number\": $1, \"head\": {\"ref\": \"story/$2\", \"sha\": \"head$
 # acting, the last 1 s ago, and a CI pace of 15 s (one PR, opened to first green), so a hold is ~14 s
 # less swarm.sh's start.
 hold_case() {
-  rm -rf "${P}/.swarm/state" "${ROOT}/swap" "${ROOT}"/mergeable-*
+  rm -rf "${P}/.swarm/state" "${ROOT}/swap" "${ROOT}"/mergeable-* "${ROOT}/calls"
   mkdir -p "${P}/.swarm/state"; echo "opened o/svc#1" > "${P}/.swarm/state/watch-seen"; echo "opened o/svc#2" >> "${P}/.swarm/state/watch-seen"
   echo "[$(pr 1 a)]" > "${ROOT}/prlist.json"
   echo "repos_dir = ${ROOT}/repos" > "${P}/.claude/swarm/config"
@@ -199,13 +201,14 @@ PY
     "$(ago 60)" "$(ago 45)" > "${P}/.swarm/events.tsv"
 }
 # watch_run — the conductor's watch's stdout, its no-checks ages made <n>, a |, and the whole seconds it
-# took. Each case returns on its own: a line at once, or a hold's end. WATCH_SCALE, when set, is its
+# took; ${ROOT}/watch-rc holds its exit code. Each case returns on its own: a line at once, or a hold's end. WATCH_SCALE, when set, is its
 # sleep scale (0.002 else, a 0.12 s poll).
 watch_run() {
   local start out
+  echo 0 > "${ROOT}/watch-rc"
   start="$(date +%s)"
   out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${PROJECTS}" SWARM_SLEEP_SCALE="${WATCH_SCALE:-0.002}" WATCH_STALL_SECS=1 PATH="${ROOT}/bin:${PATH}" \
-    bash "${SWARM}" watch --epic e 2>/dev/null)" || true
+    bash "${SWARM}" watch --epic e 2>/dev/null)" || echo $? > "${ROOT}/watch-rc"
   # shellcheck disable=SC2001 # a pattern with an anchor, which ${//} has no form for
   printf '%s|%s' "$(sed 's/no checks for [0-9]*s$/no checks for <n>s/' <<< "${out}")" "$(( $(date +%s) - start ))"
 }
@@ -217,6 +220,7 @@ r="$(watch_run)"
 check "floor off: the no-checks line comes at once" "${fin}" "${r%|*}"
 check "floor off: well before the pace (under 10 s)" 1 "$(( ${r##*|} < 10 ))"
 check "floor off: no wake-held line" "" "$(held_lines)"
+check "floor off: the watch exits 0" 0 "$(cat "${ROOT}/watch-rc")"
 
 # At the real 60 s poll, so a hold that ran its last pause whole would end a minute late.
 hold_case 50
@@ -224,6 +228,7 @@ r="$(WATCH_SCALE=1 watch_run)"
 check "floor on, a reason below it: the line still comes, once" "${fin}" "${r%|*}"
 check "floor on, a reason below it: held until the CI pace passed (12 s or more)" 1 "$(( ${r##*|} >= 12 ))"
 check "floor on: at the real poll, the hold ends with its pace, not a poll late (under 30 s)" 1 "$(( ${r##*|} < 30 ))"
+check "floor on, held: the watch exits 0" 0 "$(cat "${ROOT}/watch-rc")"
 check "floor on: one wake-held line, naming the reason" "conduct-e ok ~~ reason=watch:no-checks" "$(held_lines | sed 's/ seconds=[0-9]*//; s/ version=.*//')"
 
 hold_case 50
@@ -232,12 +237,31 @@ r="$(watch_run)"
 check "floor on: a conflict, which needs action, comes at once" "o/svc #1 story/a CONFLICTS with its base" "${r%|*}"
 check "floor on: the conflict well before the pace (under 10 s)" 1 "$(( ${r##*|} < 10 ))"
 check "floor on: a conflict logs no wake-held" "" "$(held_lines)"
+check "floor on, a conflict: the watch exits 0" 0 "$(cat "${ROOT}/watch-rc")"
 
 hold_case 50
 echo "[$(pr 1 a), $(pr 2 r)]" > "${ROOT}/swap"; echo CONFLICTING > "${ROOT}/mergeable-2"
 r="$(watch_run)"
 check "floor on: a line found during the hold ends it, both lines printed" "${fin}"$'\n'"o/svc #2 story/r CONFLICTS with its base" "${r%|*}"
 check "floor on: that hold ended well before the pace (under 10 s)" 1 "$(( ${r##*|} < 10 ))"
+check "floor on, a hold a line ended: the watch exits 0" 0 "$(cat "${ROOT}/watch-rc")"
+
+# A watch stopped by TERM during its hold leaves no watcher behind: a PR that conflicts after the stop is
+# never marked seen, so the next watch still reports it. The stop comes once the hold's own watch has
+# listed the PRs (the second list call). That watch sleeps out the rest of the hold, then polls once more,
+# so the check waits past the hold's end.
+hold_case 50
+(cd "${P}" && exec env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${PROJECTS}" SWARM_SLEEP_SCALE=0.002 WATCH_STALL_SECS=1 \
+  PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" watch --epic e > "${ROOT}/stopped.out" 2>/dev/null) &
+wpid=$!
+for _ in $(seq 1 300); do [[ $(grep -c 'pulls?' "${ROOT}/calls" 2>/dev/null || true) -ge 2 ]] && break; sleep 0.1; done
+kill -TERM "${wpid}" 2>/dev/null || true
+wait "${wpid}" 2>/dev/null || true
+echo "[$(pr 1 a), $(pr 2 r)]" > "${ROOT}/prlist.json"; echo CONFLICTING > "${ROOT}/mergeable-2"
+sleep 18   # past the hold's end (a 15 s pace), when a watcher left behind would poll once more
+check "a watch stopped during its hold leaves no watcher to mark a later conflict seen" "" "$(grep -x 'conflict head2' "${P}/.swarm/state/watch-seen" || true)"
+check "a watch stopped during its hold still prints the line it held, which watch-seen already marks" "${fin}" \
+  "$(sed 's/no checks for [0-9]*s$/no checks for <n>s/' "${ROOT}/stopped.out")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} check(s) failed"; exit 1; }
 echo "all conductor_wakes checks passed"

@@ -7058,24 +7058,52 @@ past_target() {
 # It then polls on until that many seconds have passed (watch_prs's WATCH_UNTIL, which cuts its last pause
 # to what is left), prints the held line and any line that poll found, so a later line is never held, and
 # logs wake-held <conductor> with reason= and seconds=. A binary that cannot answer holds nothing. With the floor off, or for the lead's
-# bare watch, it is watch_prs.
+# bare watch, it is watch_prs. Each watch_prs it reads runs through watch_into, so a TERM, INT or HUP stops it too.
 conductor_watch() {
-  local out rc=0 name delay reason more="" start
+  local out rc=0 name delay reason start
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_wake_action_floor}" == off || ( "${1:-}" != --epic && "${1:-}" != --backlog ) ]]; then watch_prs "$@"; return; fi
   name="$(conductor_name "${2:-backlog}")"; [[ "$1" != --backlog ]] || name="$(conductor_name backlog)"
-  out="$(watch_prs "$@")" || rc=$?
-  if (( rc == 0 )) && [[ -n "${out}" ]]; then
-    read -r delay reason <<< "$(binary_run _wake-delay "${name}" "${AGENTS_LOG}" "${EVENTS_LOG}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "${out}" 2>/dev/null)" || true
+  out="$(mktemp "${TMPDIR:-/tmp}/swarm-watch.XXXXXX")" || { watch_prs "$@"; return; }
+  watch_into "${out}" "" "" "$@" || rc=$?
+  if (( rc == 0 )) && [[ -s "${out}" ]]; then
+    read -r delay reason <<< "$(binary_run _wake-delay "${name}" "${AGENTS_LOG}" "${EVENTS_LOG}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "$(<"${out}")" 2>/dev/null)" || true
     if [[ "${delay:-}" =~ ^[1-9][0-9]*$ ]]; then
       start="$(date +%s)"
-      more="$(WATCH_UNTIL=$((start + delay)) watch_prs "$@")" || true
+      watch_into "${out}.more" "$((start + delay))" "${out}" "$@" || true
       record_event wake-held "${name}" ok "reason=${reason}" "seconds=$(( $(date +%s) - start ))"
     fi
   fi
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  [[ -z "${more}" ]] || printf '%s\n' "${more}"
+  cat "${out}"
+  [[ ! -f "${out}.more" ]] || cat "${out}.more"
+  rm -f "${out}" "${out}.more"
   return "${rc}"
+}
+
+# watch_into <file> <until> <held> <watch args...> — watch_prs, with WATCH_UNTIL <until> ("" for none), its
+# stdout into <file>, and its exit. It runs in the background with a TERM, INT and HUP trap that stops it,
+# so a watch stopped while it reads leaves no watch_prs behind to mark a line seen that nobody reads. The
+# trap also prints <held> ("" for none), the file of a line held meanwhile, which watch-seen already
+# marks, so a stop during a hold still delivers it.
+watch_into() {
+  local f="$1" until="$2" held="$3" pid rc=0
+  shift 3
+  WATCH_UNTIL="${until}" watch_prs "$@" > "${f}" &
+  pid=$!
+  trap 'watch_stop "${pid}" "${f}" "${held}"; exit 143' TERM
+  trap 'watch_stop "${pid}" "${f}" "${held}"; exit 130' INT
+  trap 'watch_stop "${pid}" "${f}" "${held}"; exit 129' HUP
+  wait "${pid}" || rc=$?
+  trap - TERM INT HUP
+  return "${rc}"
+}
+
+# watch_stop <pid> <file> <held> — watch_into's trap: stop the watch_prs at <pid>, print the held line's
+# file when there is one, and remove both files.
+watch_stop() {
+  kill "$1" 2>/dev/null
+  [[ -z "$3" ]] || cat "$3" 2>/dev/null
+  rm -f "$2" "$3"
 }
 
 # wait_command [--stall] [--idle] [--past <sha>] | --until-report <name> [timeout-ms] | --lead [timeout-ms]
