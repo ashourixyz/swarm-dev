@@ -130,7 +130,7 @@ granted; changes Hooks/x.sh; merge "${URL}"
 is "merge = human, granted, a story PR changing Hooks/x.sh merges: the grant lookup matches the case as written" "${OK}" "$(events | paste -sd'|' -)"
 rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
-# --- In the plugin's own repo (plugin.json's repository, read as merge_rules_test.sh reads it), a story
+# --- In the plugin's own repo (plugin.json's repository, read as merge_fixture.sh reads it), a story
 # PR that changes one of its four Go packages, internal/layers/ (the checks that keep their rules in
 # them) or .claude-plugin/ is held too, in any case of letters.
 OWN_REPO="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' < "${REPO}/.claude-plugin/plugin.json")"

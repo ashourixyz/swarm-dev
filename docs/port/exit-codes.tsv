@@ -65,7 +65,7 @@ close	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require
 close	1	bad cause or a refusal (PR open or merged, busy, no builder); says why	bin/lib/lifecycle.sh:close_agent	tests/close_test.sh
 close	1	bad flag order, or no pane could be closed; says why	bin/swarm.sh:dispatch	tests/name_cut_test.sh
 codex-review	0	codex finished its review	bin/swarm.sh:main	tests/codex_test.sh
-codex-review	1	bad argument or story, or codex was skipped (unreachable or timed out); says why	bin/swarm.sh:codex_review	tests/codex_test.sh,tests/codex_unavailable_test.sh
+codex-review	1	bad argument or story, or codex was skipped (unreachable or timed out); says why	bin/swarm.sh:codex_review	tests/codex_test.sh,tests/codex_unavailable_test.sh,tests/codex_unavailable_timeout_test.sh
 codex-review	143	TERM or HUP: it stops codex and exits	bin/swarm.sh:codex_review	none
 conduct	0	the conductor started	bin/swarm.sh:main	tests/conduct_preflight_test.sh,tests/env_allowlist_test.sh
 conduct	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none
@@ -152,9 +152,9 @@ story	1	too many arguments or an unknown flag; says which	bin/swarm.sh:dispatch	
 swarms	0	the swarms on this machine listed	bin/swarm.sh:main	tests/swarms_test.sh
 swarms	1	herdr gave no workspace, pane or agent list, or cut it short	bin/lib/agents.sh:swarms	tests/swarms_test.sh
 swarms	1	an argument was given; swarms takes none	bin/swarm.sh:dispatch	tests/swarms_test.sh
-tell	0	the findings, nudge or resume was sent, queued, or noted	bin/swarm.sh:main	tests/next_test.sh
+tell	0	the findings, nudge or resume was sent, queued, or noted	bin/swarm.sh:main	tests/next_agents_test.sh
 tell	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-tell	1	bad kind or file, or the agent cannot be told now; says why	bin/lib/agents.sh:tell_agent	tests/next_test.sh,tests/tell_queue_test.sh,tests/escalate_triggers_test.sh
+tell	1	bad kind or file, or the agent cannot be told now; says why	bin/lib/agents.sh:tell_agent	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh
 tidy	0	empty and retired panes were listed or closed	bin/swarm.sh:main	tests/reconcile_pull_test.sh
 tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none

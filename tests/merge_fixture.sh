@@ -350,6 +350,41 @@ release_pr() {
 }
 # parent <sha> — the merge commit's first parent, as gh reads it.
 parent() { printf '{"files":[{"filename":".claude-plugin/plugin.json"}],"parents":[{"sha":"%s"}]}' "$1" > "${FX}/commit.${M}"; }
+# The helpers the files split from merge_test.sh and from merge_rules_test.sh share.
+# FM — the fix-main story a red main at M writes.
+FM="${P}/docs/stories/fix-main-${M:0:7}.md"
+# required_test — fresh, with a ruleset on main that requires the check test.
+required_test() { fresh; echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]' > "${FX}/rules"; }
+# job <name> <status> <conclusion> <run>/job/<n> — one Actions job, as gh lists it.
+job() { printf '{"name":"%s","status":"%s","conclusion":"%s","html_url":"https://github.com/o/r/actions/runs/%s"}' "$@"; }
+# OWN_REPO and OWN — the plugin's own repo (plugin.json's repository), and a PR in it.
+OWN_REPO="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' < "${REPO}/.claude-plugin/plugin.json")"
+OWN="https://github.com/${OWN_REPO}/pull/7"
+# hld <name> <grants> <epic> — an agreed HLD granting <grants>, and an active epic whose hld: names it,
+# on the board and, at any ref, as gh reads it (merge --board's epic guard reads it at both ends).
+hld() {
+  mkdir -p "${P}/docs/hld" "${P}/docs/epics"
+  printf -- '---\nstatus: agreed\ngrants: [%s]\n---\n\n# %s\n' "$2" "$1" > "${P}/docs/hld/$1.md"
+  printf -- '---\nstatus: active\nhld: %s\n---\n\n# %s\n' "$1" "$3" > "${P}/docs/epics/$3.md"
+  cp "${P}/docs/epics/$3.md" "${FX}/wf.$3.md"
+}
+# granted <grants> [front-matter line]... — merge = human, and s in review under epic g, under HLD h.
+granted() { fresh "merge = human"; hld h "$1" g; item s "status: review" "prs: ${URL}" "epic: g" "${@:2}"; }
+# epr <epics> [config line]... — fresh with the config lines, no story s, and a board PR changing
+# docs/epics/<epic>.md for each of the space-separated <epics>, in that order.
+epr() {
+  local e list=""
+  fresh "${@:2}"; rm "${S}"
+  for e in $1; do list+="${list:+,}{\"filename\":\"docs/epics/${e}.md\",\"status\":\"modified\"}"; done
+  echo "[${list}]" > "${FX}/files"; wc -w <<< "$1" | tr -d ' ' > "${FX}/nfiles"
+}
+# fx_at <file> <ref> <front-matter line>... — <file> (a basename) as gh reads it at <ref>.
+fx_at() { { echo ---; printf '%s\n' "${@:3}"; echo ---; } > "${FX}/wf.$1.$2"; }
+# day <n> — the local date <n> days before today (-1: tomorrow). An epic's agreed: is a ticket only
+# from today back AGREED_MAX_AGE (board.sh's, 7) days.
+day() { python3 -c 'import datetime, sys; print(datetime.date.today() - datetime.timedelta(days=int(sys.argv[1])))' "$1"; }
+# board_merged <case> — merge exited 0 and merged the PR.
+board_merged() { is "$1: exits 0" 0 "${rc}"; check "$1: merged" merged; }
 # finish <what> — the file's last line: a summary, and exit 1 when any check failed.
 finish() {
   echo
