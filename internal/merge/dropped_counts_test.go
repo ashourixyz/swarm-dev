@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Every want below is what dropped_lines.py's own Counter, owed, missing, extends and extended
+// Every want below is what the Python helper's own Counter, owed, missing, extends and extended
 // give for the same input, run by hand with python3 on 2026-11-24; the PR that added this file has
 // the runs.
 
@@ -250,7 +250,11 @@ func TestDroppedExtended(t *testing.T) {
 			for i, e := range r.found {
 				before[i] = droppedListed(e.spare)
 			}
-			if got := droppedExtended(left, r.found); !slices.Equal(got, r.want) {
+			got, err := droppedExtended(left, r.found, nil) // no own edits: only extending lines clear
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, r.want) {
 				t.Errorf("got %q, want %q", got, r.want)
 			}
 			for i, e := range r.found {

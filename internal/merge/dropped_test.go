@@ -266,6 +266,21 @@ func TestDroppedCheckExtendedRow(t *testing.T) {
 	r.expect("a base line the resolution kept with words inserted: nothing", nil, 0, "main", "pr")
 }
 
+// If an own edit whose made line is empty were read as no edit (an empty line taken for no match),
+// the line the PR's own commit blanked would print here; the Python prints nothing.
+func TestDroppedCheckOwnEditToBlank(t *testing.T) {
+	const line = "alpha beta gamma"
+	r := droppedNewRepo(t)
+	r.commit("A", "f", "anchor\n")
+	r.git("branch", "pr")
+	r.commit("B", "f", "anchor\n"+line+"\n")
+	r.on("pr")
+	r.commit("C", "f", "anchor\n"+line+"\n")
+	r.commit("D", "f", "anchor\n\n")
+	r.resolve("main", "f", "anchor\n\n")
+	r.expect("a line both sides added that the PR's own commit blanked, the blank line kept: nothing", nil, 0, "main", "pr")
+}
+
 // If gone did not read the base, a line main's squash took off would print for the parent's merge
 // still in a stacked child's history.
 func TestDroppedCheckGoneFromBase(t *testing.T) {
