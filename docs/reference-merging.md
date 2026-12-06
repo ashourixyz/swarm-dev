@@ -349,6 +349,9 @@ commits has no such file under any name git finds, no line stands in. Each head 
 dropped line, so two base lines joined into one still print one. A dropped line of fewer than three
 words, such as `}` or `exit 1`, never clears this way, since many lines a PR writes contain one. A line
 with a word changed, taken out or moved still prints.
+A file the head holds exactly as the base does, at the base's tip or at the PR's merge base with the base, counts no line.
+The PR's diff leaves that file as the base has it, so nothing in it can be dropped, however many copies the PR's side held at a merge.
+On 2026-12-06 counting such a file held [#1279](https://github.com/ashourixyz/swarm-dev/pull/1279) on 5 lines: one merge on the PR's side left a second copy of a block, a later merge took that copy out, and the check read both copies as owed.
 A line the PR's own commits edited does not count either.
 The check reads the PR's own commits, never its merges of the base.
 When one of them changed a line of the file, and the head's file holds the dropped line with that same edit made at the same place, the dropped line is not printed.
