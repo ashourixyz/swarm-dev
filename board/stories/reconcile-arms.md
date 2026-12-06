@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-reconcile
+port: true
+depends_on: [close-arms, close-switch, readers-exit, port-tell]
+needs: close-arms: the READ_ONLY_COMMANDS and RO_EXPECTED lines as it leaves them. close-switch: it edits the same lines.; the epics this one waits on (readers-exit, port-tell): this epic is planned ahead of them, so every story waits until they land
+touches: [bin/swarm.sh:reconcile bridge arms, bin/swarm.sh:READ_ONLY_COMMANDS, tests/events_test.sh:RO_EXPECTED, bin/lib/lifecycle.sh:close_when_idle, cmd/swarm/reconcile_arms.go, cmd/swarm/reconcile_arms_test.go, tests/reconcile_arms_test.sh, docs/port/exit-codes.tsv:reconcile arm rows, scripts/test-map.tsv:tests/reconcile_arms_test.sh row]
+estimate_lines: 230
+easy: false
+---
+
+# The bash rules this epic's Go calls and does not own get one-call arms, and one Go func bridges each
+
+Needs close-arms and close-switch, which edit the same READ_ONLY_COMMANDS and RO_EXPECTED lines; nothing from this epic. close_when_idle's starter stays bash (port-close's plan); restack_children (bin/lib/lifecycle.sh:3831), pull_board_repo (:401) and fetch_branch (bin/lib/merge.sh:4454) have no Go on the board; green_mains (bin/lib/merge.sh:2641) is ported by fix-main-switch, which reconcile-switch must not wait on. New dispatch arms, in one block, each one call of its function, printing and exiting as it does: `_restack-children <slug> <url>...`; `_pull-board-repo`, PULL_WHY on stderr and exit 1 on a failed pull; `_close-idle-start <name> <pane> <pid>`; `_fetch-branch <dir> <branch>`; `_green-mains`. close_when_idle gains an optional pid argument, `$$` when absent, so the Go passes its own swarm.sh's pid. Each arm joins READ_ONLY_COMMANDS and RO_EXPECTED, so a bridged call logs no command line, as bash's in-process call logs none. New cmd/swarm/reconcile_arms.go holds one Go func per arm that calls bridge() (cmd/swarm/bridge.go), the one copy review-switch, reconcile-switch and fix-main-switch call. Go-first: the PR names who ports each: pull_board_repo port-board-pr; green_mains fix-main-switch; close_when_idle's starter stays bash (port-close); restack_children and fetch_branch none yet, said under contradictions. docs/port/exit-codes.tsv gains each arm's rows.
+
+**Done when:**
+- (1) New tests/reconcile_arms_test.sh drives each arm through swarm.sh: a stacked child nudged and a story with none; a pull that succeeds, one that fails with its why on stderr and exit 1; close_when_idle's waiter started with the pid given, and with `$$` when none is; a fetch that succeeds and one that fails; `_green-mains` clearing a red whose base is green. (2) A Go test runs each bridge func against a stub swarm.sh and checks the argv and the exit it passes back. (3) Each case goes red on a worktree copy without .git with its arm's exit inverted or an argument dropped; the PR quotes the FAIL lines. (4) tests/events_test.sh passes, and running an arm adds no line to events.tsv. gofmt -l . prints nothing; go vet ./... and go test ./... pass, the layer checks included. shellcheck and make check pass; scripts/select-tests.sh --run passes.
