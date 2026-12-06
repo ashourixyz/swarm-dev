@@ -14,7 +14,11 @@ import "time"
 
 // AgentRunner starts, reads and stops the agents. herdr is its one implementation
 // (internal/adapter/herdr).
-type AgentRunner interface{}
+type AgentRunner interface {
+	// Version runs herdr --version from PATH and gives what it printed, killing herdr once bound
+	// passes. The error is for a herdr that could not start, that failed, or that bound cut short.
+	Version(bound time.Duration) (string, error)
+}
 
 // CodeHost reads and changes pull requests, checks and merges. gh is its one implementation
 // (internal/adapter/gh).
@@ -73,7 +77,7 @@ type GitResult struct {
 // Store reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It
 // also reads a file bash names in an argument, such as .claude.json. internal/adapter/store is its one
 // implementation.
-// It also says whether a lock's holder still runs.
+// It also says whether a lock's holder still runs, and what python3 --version says.
 type Store interface {
 	// ReadFile returns all of path's bytes, or the error the read returned.
 	ReadFile(path string) ([]byte, error)
@@ -120,4 +124,8 @@ type Store interface {
 	WriteLine(path, line string) error
 	// AppendLines adds each line, with a newline, to the end of path, making the file if it is missing.
 	AppendLines(path string, lines []string) error
+	// PythonVersion runs python3 --version from PATH and gives what it printed, killing python3 once
+	// bound passes: the one program the store runs, for doctor's check of the Python bin/lib needs. The
+	// error is for a python3 that could not start, that failed, or that bound cut short.
+	PythonVersion(bound time.Duration) (string, error)
 }

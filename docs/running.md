@@ -164,6 +164,32 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
 Settings live in `.claude/swarm/config`; [reference-models.md § Settings](reference-models.md#settings)
 lists them all.
 
+## doctor
+
+`swarm.sh doctor` checks this machine for everything a first `/swarm-dev:swarm` needs.
+Run it from the project's folder, a git repo; outside one, swarm.sh stops with `not in a swarm project`.
+Run it through Claude Code (ask it to, or let `/swarm-dev:swarm` do it): Claude Code puts the plugin's `bin/` on its own PATH, not your shell's.
+It prints one line per check, in this order:
+
+- `claude` is on PATH, and Claude Code trusts the project's main checkout, as the check before each agent starts reads it.
+- `herdr` is on PATH at 0.9.2 or later, and this shell is inside herdr (`HERDR_ENV=1`).
+- `gh` is on PATH, and `gh auth status` passes.
+- `git` is on PATH, and `origin` is a GitHub repo.
+- `python3` is on PATH at 3.9 or later.
+- `sha256sum` or `shasum` is on PATH.
+- `bash` is on PATH.
+- `codex` is on PATH, with `codex = on`.
+- The swarm binary: swarm.sh fetches or builds it before any command runs, so doctor runs in it. A fetch that fails stops swarm.sh with its `binary:` line first, as [First run](#first-run) says.
+- The merge rule: with `merge = agent`, Claude Code's settings allow `swarm.sh merge`, as `swarm.sh init` checks it.
+
+Each line is `ok: <check>: <what it found>` or `missing: <check>: <what it is for>. Fix: <command>`.
+The fix command fits the machine: brew's when `brew` is on PATH, else apt's when `apt-get` is, else the project's own install link.
+Where apt has no package, the line gives the project's own install command or page, such as herdr's install script.
+An optional check says it is not needed: `ok: codex: not needed (codex = off)` with `codex = off`, and the merge rule's line under `merge = human`.
+doctor exits 0 when no line is `missing:`, and 1 otherwise.
+It installs nothing, and never changes Claude Code's settings or trust.
+It writes no file; the gh shim logs its `gh auth status` call in `.swarm/gh-calls.tsv`, as it logs every gh call.
+
 ## First run
 
 An installed copy of swarm-dev has no `swarm` binary until its first `swarm.sh` call fetches one.

@@ -31,7 +31,8 @@ Every agent runs in its own terminal pane, so you can watch any of them.
 
 ## Getting started
 
-Install the plugin, then restart Claude Code.
+Install herdr, gh and codex first: [What you need](#what-you-need) links each one.
+Then install the plugin, and restart Claude Code.
 This installs the stable release, which moves when a stage ends.
 
 ```bash
@@ -46,13 +47,16 @@ Then, in your project:
 
 1. Run `claude` once in the project's folder and accept "do you trust this folder?".
    Agents cannot start in a folder you have not trusted.
-2. Inside herdr, run `claude`, then `/swarm-dev:swarm`. Type the whole name.
+2. Inside herdr, run `claude` in the project's folder and ask it to run `swarm.sh doctor`.
+   Claude Code puts the plugin's `bin/` on its own PATH, not your shell's.
+   doctor prints `ok` or `missing:` for each thing the swarm needs, with the command that installs or fixes each missing one.
+3. Inside herdr, run `claude`, then `/swarm-dev:swarm`. Type the whole name.
    With your yes, it sets up the board, a CI workflow and a pre-commit hook.
    It also tells you about any Claude Code setting to add first, such as the rule that lets agents run `swarm.sh merge`.
-3. Run `/swarm-dev:swarm` again.
+4. Run `/swarm-dev:swarm` again.
    The first time, it asks a few questions for the builders: your commit trailers, where credentials live, and commands that must never run.
    Commit the `.claude/swarm/brief.md` it writes.
-4. Run `/swarm-dev:hld <title>` and write your first design with the co-author.
+5. Run `/swarm-dev:hld <title>` and write your first design with the co-author.
    When you agree it, run `/swarm-dev:swarm`.
    From then on it plans, builds and reviews, and stops each time it needs you.
    Run `/swarm-dev:swarm` again after each stop.

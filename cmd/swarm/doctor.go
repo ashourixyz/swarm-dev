@@ -1,0 +1,199 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/doctor"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/trust"
+)
+
+// The bounds of doctor's probes.
+const (
+	doctorGhBound      = 30 * time.Second // gh auth status, which may ask GitHub
+	doctorVersionBound = 10 * time.Second // herdr --version and python3 --version
+	doctorGitBound     = 10 * time.Second
+)
+
+// The environment doctor reads: where programs are looked for, whether this shell is in herdr, and
+// where Claude Code keeps its config, as require_trusted and user_settings read them.
+const (
+	envPath         = "PATH"
+	envHerdr        = "HERDR_ENV"
+	envClaudeConfig = "CLAUDE_CONFIG_DIR"
+	envUserHome     = "HOME"
+)
+
+// ghShimDir is the last element of a folder of swarm-dev's gh shim, which bin/swarm.sh puts first on
+// PATH. doctor skips such a folder, as the shim does, so the gh it finds is the real one.
+const ghShimDir = "gh-shim"
+
+// doctorUsage is doctor's usage line.
+const doctorUsage = "usage: swarm.sh doctor (it takes no arguments)"
+
+func init() {
+	register("doctor", entry{needsFrame: true, run: func(c *call) int {
+		return doctorCmd(c, gh.Host{}, git.Repo{}, herdr.Runner{})
+	}})
+}
+
+// doctorCmd is swarm.sh doctor: it probes this machine for everything a first /swarm-dev:swarm needs
+// and prints one line per check, as doctor.Checks gives them. It exits 0 when no check is missing and 1
+// otherwise. It installs nothing and writes no file.
+func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.AgentRunner) int {
+	if len(c.args) != 0 {
+		return c.die(exitUsage, doctorUsage)
+	}
+	path := os.Getenv(envPath)
+	on := func(name string) bool { return onPath(c.store, path, name) }
+	f := doctor.Found{
+		Platform:     doctor.PlatformOf(on("brew"), on("apt-get")),
+		Claude:       on("claude"),
+		Herdr:        on("herdr"),
+		InHerdr:      os.Getenv(envHerdr) == "1",
+		Gh:           on("gh"),
+		Git:          on("git"),
+		Python:       on("python3"),
+		Sha:          on("sha256sum") || on("shasum"),
+		Bash:         on("bash"),
+		Codex:        on("codex"),
+		CodexSetting: settingOf(c, "codex"),
+		MergeSetting: settingOf(c, "merge"),
+	}
+	var inGit bool
+	f.Root, inGit = doctorRoot(c, repo, f.Git)
+	config, err := c.store.ReadFile(filepath.Join(claudeHome(), ".claude.json"))
+	f.Trusted = trust.Decide(config, err, f.Root, inGit) == 0
+	if f.Herdr {
+		f.HerdrVersion = versionOrNone(runner.Version(doctorVersionBound))
+	}
+	if f.Python {
+		f.PythonVersion = versionOrNone(c.store.PythonVersion(doctorVersionBound))
+	}
+	if f.Gh {
+		f.GhAuthed = ghAuthed(host)
+	}
+	if f.Git {
+		f.Origin = gitOrigin(c, repo)
+	}
+	f.UserSettings = userSettings()
+	f.MergeAllowed = doctor.MergeAllowed(mergeSettings(c, f.UserSettings), f.Origin)
+	results := doctor.Checks(f)
+	for _, r := range results {
+		_, _ = fmt.Fprintln(c.stdout, r.Line())
+	}
+	return doctor.Exit(results)
+}
+
+// onPath reports whether name is a file with an execute bit in a folder of path, a PATH value, as
+// command -v finds one. It skips an empty entry and a gh-shim folder.
+func onPath(st iface.Store, path, name string) bool {
+	for _, dir := range filepath.SplitList(path) {
+		if dir == "" || filepath.Base(dir) == ghShimDir {
+			continue
+		}
+		info, err := st.Stat(filepath.Join(dir, name))
+		if err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// settingOf is the frame's value of the setting key, or empty when the frame has none.
+func settingOf(c *call, key string) string {
+	for _, s := range c.frame.settings {
+		if s.key == key {
+			return s.value
+		}
+	}
+	return ""
+}
+
+// doctorRoot is the folder Claude Code's trust is keyed on, as require_trusted finds it: the git top
+// level, or for a linked worktree its main checkout, and true; with no git or no repo, the project's
+// physical path and false.
+func doctorRoot(c *call, repo iface.Repo, haveGit bool) (string, bool) {
+	if haveGit {
+		res, err := repo.Run(iface.GitCall{Dir: c.frame.project, Bound: doctorGitBound,
+			Args: []string{"rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"}})
+		lines := strings.Split(strings.TrimSpace(res.Stdout), "\n")
+		if err == nil && res.Code == 0 && !res.TimedOut && len(lines) == 3 {
+			top, gitDir, common := lines[0], lines[1], lines[2]
+			if gitDir != common {
+				top = filepath.Dir(common)
+			}
+			return top, true
+		}
+	}
+	if phys, err := c.store.RealPath(c.frame.project); err == nil {
+		return phys, false
+	}
+	return c.frame.project, false
+}
+
+// claudeHome is the folder that holds .claude.json: CLAUDE_CONFIG_DIR, else HOME.
+func claudeHome() string {
+	if d := os.Getenv(envClaudeConfig); d != "" {
+		return d
+	}
+	return os.Getenv(envUserHome)
+}
+
+// userSettings is the user's Claude Code settings file, as bin/lib/lifecycle.sh's user_settings names it.
+func userSettings() string {
+	dir := os.Getenv(envClaudeConfig)
+	if dir == "" {
+		dir = filepath.Join(os.Getenv(envUserHome), ".claude")
+	}
+	return filepath.Join(dir, "settings.json")
+}
+
+// mergeSettings is the bytes of each Claude Code settings file that can hold the merge rule, as
+// claude_settings lists them: the user's, then the project's shared and local ones. A file that cannot
+// be read gives no bytes.
+func mergeSettings(c *call, user string) [][]byte {
+	var out [][]byte
+	for _, p := range []string{user,
+		filepath.Join(c.frame.project, ".claude", "settings.json"),
+		filepath.Join(c.frame.project, ".claude", "settings.local.json")} {
+		if data, err := c.store.ReadFile(p); err == nil {
+			out = append(out, data)
+		}
+	}
+	return out
+}
+
+// versionOrNone is a version probe's output, or empty when the probe failed.
+func versionOrNone(out string, err error) string {
+	if err != nil {
+		return ""
+	}
+	return out
+}
+
+// ghAuthed reports whether gh auth status exits 0 within its bound. Its output, which names the
+// account, is not kept.
+func ghAuthed(host iface.CodeHost) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), doctorGhBound)
+	defer cancel()
+	res := host.Run(ctx, "auth", "status")
+	return res.NoStart == nil && !res.CutShort && res.Signal == 0 && res.Exit == 0
+}
+
+// gitOrigin is the project's origin URL, or empty when it has none or git cannot say.
+func gitOrigin(c *call, repo iface.Repo) string {
+	res, err := repo.Run(iface.GitCall{Dir: c.frame.project, Bound: doctorGitBound, Args: []string{"remote", "get-url", "origin"}})
+	if err != nil || res.Code != 0 || res.TimedOut {
+		return ""
+	}
+	return strings.TrimSpace(res.Stdout)
+}
