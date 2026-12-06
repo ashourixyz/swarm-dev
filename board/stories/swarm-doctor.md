@@ -1,7 +1,7 @@
 ---
 kind: code
 status: ready
-touches: [bin/swarm.sh:doctor, README.md:Getting started, docs/running.md:doctor, tests/doctor_test.sh]
+touches: [cmd/swarm/doctor.go, cmd/swarm/doctor_test.go, internal/doctor/, bin/ported/doctor, bin/swarm.sh:dispatch, README.md:Getting started, docs/running.md:doctor, tests/doctor_test.sh]
 estimate_lines: 260
 easy: false
 ---
@@ -27,7 +27,10 @@ README.md § Getting started gets one short step before the plugin install: inst
 
 The user set it ready on 2026-12-06, for the next release.
 
+**Lands in Go** (the user's rule, 2026-12-06: new commands and new logic go in Go). `swarm.sh doctor` is a binary entry: cmd/swarm/doctor.go, with a marker in bin/ported/. The checks' rules (what is required, which install line fits the OS) live in internal/doctor, a rules package that is given what each probe found. The probes (a program on PATH, a version, `gh auth status`) run in cmd/swarm through the adapters, each start under a deadline as AGENTS.md's layer checks require. The trust check reuses internal/trust.
+
 **Done when:**
+- The logic is in Go and passes `go test ./...` and the layer checks (`go test ./internal/layers/`); bash adds no logic, only the dispatch, through its bin/ported marker.
 - In a stand-in machine where a check's program is missing (stubs on PATH), doctor prints that check's `missing:` line with its install command and exits 1. With all present, every line is `ok` and it exits 0. This is in tests/doctor_test.sh, one case per check.
 - With `codex = off` and no codex on PATH, doctor exits 0 and prints codex as not needed.
 - doctor writes nothing: the stand-in home and project are unchanged after a run.
