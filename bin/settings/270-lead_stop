@@ -1,0 +1,3 @@
+default: on
+check: one of off on
+row: | `lead_stop` | `on` | `off`: the lead's Stop hook lets every turn end at once, and reads no step. It suits a lead that `/loop` drives, which wakes on its own schedule. `on`: the hook blocks a turn's end while `next`'s step has not started, and reuses a step it read in the last minute (reference-lead.md § The lead) |

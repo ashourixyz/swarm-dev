@@ -92,6 +92,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
 - One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same first word of a part (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
+- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
@@ -199,6 +200,8 @@ bin/swarm.sh          the entry point: usage, settings, the model policy, the co
 bin/lib/*.sh          the commands by group (agents, board, build, lifecycle, merge, reports)
 bin/lib/*.py          the Python helpers the commands run
 bin/lib/binary.sh     finds, fetches, checks and builds the swarm binary an installed copy runs
+bin/settings/         one file per setting, <NNN>-<key>: its default, its check and its table row;
+                      swarm.sh reads them, and internal/config embeds them through settings.go
 bin/ported/           one marker file per command the binary runs in place of bash, inside bash's frame
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
@@ -293,6 +296,13 @@ The job has no push trigger, so main's CI after a merge does not wait for it.
 Development rules for anyone, agent or person, working in this repository:
 
 - Run tests only through `make test` or `scripts/select-tests.sh --run`, never a test file by hand.
+- A new registry that many stories will add to is a folder of one file per entry, read in a fixed order, never one shared line or table.
+  Two PRs that each extend one line conflict, and two stories that name it in `touches` clash and wait for each other.
+  The settings are one: a new setting is a file `bin/settings/<NNN>-<key>`, and [settings.go](bin/settings/settings.go) there gives its form.
+- While the port to Go runs, new commands and new logic land in Go, not in more bash or Python.
+  A new command is a binary entry (its own file under `cmd/swarm/` and a marker in `bin/ported/`), with its rules in a rules package under `internal/`.
+  New logic in an area the port already has in Go goes in that Go package.
+  A fix to bash or Python not yet ported stays small and in place, and its PR says which port story or epic picks it up.
 - Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
@@ -341,8 +351,7 @@ The machine-wide cap on `make test` is the file `~/.swarm/test-cap`, read only b
 A whole number N lets at most N runs go at once on the machine, whatever their project. A run waits
 for a free slot under `~/.swarm/test-slots/`. The wait has no time limit: a holder that is stopped (Ctrl-Z) or hung keeps its slot until it ends or you `rm -r` the slot directory the waiting message names. A missing file, an empty file or 0 means no cap, and
 nothing is made under `~/.swarm`. A `make test` that a test starts inside another run is nested: it
-skips the cap and takes no slot. It is no `swarm.sh` setting, so it is not in `CONFIG_KEYS` or
-docs/method.md's settings table (§ Configuring a project).
+skips the cap and takes no slot. It is no `swarm.sh` setting, so it has no file in `bin/settings/`.
 
 Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.

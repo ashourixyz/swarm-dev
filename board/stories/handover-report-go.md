@@ -1,0 +1,19 @@
+---
+kind: code
+status: blocked
+epic: port-board-writers
+risk: high
+port: true
+depends_on: [store-start-methods, wait-adapters, handover-store-methods, store-session-reads, handover-switch, retro-reads-go, lead-session-go, readers-exit]
+needs: store-start-methods: internal/iface/iface.go's Store, which it edits, and MakePrivateDir. wait-adapters, handover-store-methods and store-session-reads: iface.go's Store, which each edits (and frontmatter_test.go's failing double, the last two); handover-store-methods' ReadDir too. handover-switch: internal/handover's copy and its order. retro-reads-go: MainCheckout. lead-session-go: AgentRunner.ListAgents.; the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/handover/report.go, internal/handover/report_test.go, internal/handover/testdata/report/, internal/iface/iface.go:Store, internal/adapter/store/store.go:Chmod and MkdirTemp, internal/adapter/store/store_test.go:Chmod and MkdirTemp cases, internal/frontmatter/frontmatter_test.go:failing]
+estimate_lines: 300
+easy: false
+---
+
+# Go that nothing runs yet: handover's checks, board patch and snapshot reads, in internal/handover
+
+Needs iface.Store as store-start-methods, wait-adapters, handover-store-methods and store-session-reads leave it (the part Chmod and MkdirTemp join), store-start-methods' MakePrivateDir, handover-store-methods' ReadDir, handover-switch's internal/handover copy and order, retro-reads-go's MainCheckout and lead-session-go's AgentRunner.ListAgents. Planned ahead of its dependency epics (2026-12-06): it waits on readers-exit and the epics before it. risk high: it holds the refusal to write into .swarm/, the 0700 mode and the removal of an out folder it made. internal/handover gains Report, rule for rule from handover_report (bin/lib/handover.sh:17-107) and path_within (:6). It holds the usage and --memory texts and the board's main checkout (MainCheckout). Top, spec, commit, branch and the common dirs come through iface.Repo. The out folder must be new or empty (ReadDir, as ls -A). Report makes a new one with MakePrivateDir, sets 0700 on an empty one with Chmod (bash chmods both, :66), and removes one it made on a refusal. It holds the repo, .swarm/ and memory checks and texts (RealPath as pwd -P). It builds the board patch in a temp folder (MkdirTemp, as mktemp -d): read-tree, ls-files -z, add --pathspec-from-file and diff --cached with bash's flags, GIT_INDEX_FILE and GIT_LITERAL_PATHSPECS through GitCall.Env. The board paths, the project's CodeHost, and the bound (writer-bounds' HANDOVER_WAIT, 60 s) come in as arguments. gh pr list --state open --limit 200 runs through that CodeHost. herdr's list is read only when HERDR_ENV is 1, and each failure text is bash's. Then the copy runs in internal/handover's order with the HANDOVER_ values as arguments. iface.Store gains Chmod(path, mode) and MkdirTemp(dir, pattern), with adapter tests, and every Store double is updated and named in the PR. Testdata is recorded from the bash over git fixtures, and the PR shows that run.
+
+**Done when:**
+- (1) go test ./internal/handover/ passes with each want recorded from the bash: each refusal text; a board in the project's repo (its board paths), in a repo of its own, and nested; an untracked and a deleted board file in board.patch; a board_dir of .; gh failing; HERDR_ENV unset; herdr failing; an out folder it made removed again on a refusal, and an empty one it did not make kept. Adapter tests: Chmod sets 0700 under umask 022, and MkdirTemp makes a new folder each call. (2) On a worktree copy without .git, FAIL lines with the .swarm/ check skipped, with untracked files left out of the patch, and with an out folder it did not make removed; the PR quotes them. (3) gofmt -l . prints nothing; go vet ./... and go test ./... (internal/layers included) pass.

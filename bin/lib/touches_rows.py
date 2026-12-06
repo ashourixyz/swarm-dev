@@ -76,10 +76,21 @@ def first_word(part):
             return [w]
     return words[-1:]
 
+# The append-only list files, the Python copy of internal/listfile's Set (swarm.sh merge's union
+# rule): each path in LIST_NAMES, and each file right under a LIST_DIRS folder ending in its suffix.
+# internal/touchesrows' comparison test fails when the two copies differ.
+LIST_NAMES = ("tests/nopy_list.txt", "tests/speed_list.txt", "scripts/test-map.tsv")
+LIST_DIRS = (("docs/port/", ".tsv"),)
+
+# list_file(path) — path, as written, is one of the list files.
+def list_file(path):
+    return path in LIST_NAMES or any(path.startswith(d) and path.endswith(e) and "/" not in path[len(d):] for d, e in LIST_DIRS)
+
 # overlap(a, b) — two (repo, file, part) entries clash: the same repo and file, and either both parts
-# empty or the parts' first words the same. A bare file never clashes with a part of it.
+# empty or the parts' first words the same. A bare file never clashes with a part of it. Two entries
+# that name a list file never clash, whatever their parts: swarm.sh merge keeps both sides there.
 def overlap(a, b):
-    return a[:2] == b[:2] and first_word(a[2]) == first_word(b[2])
+    return a[:2] == b[:2] and not list_file(a[1]) and first_word(a[2]) == first_word(b[2])
 
 def deps(fm):
     return set(re.split(r"[\s,\[\]\"']+", fm.get("depends_on", "").split("#")[0]))

@@ -1,0 +1,25 @@
+---
+kind: code
+status: blocked
+epic: port-merge-base
+risk: high
+port: true
+depends_on: [base-moved-switch, base-fixtures, adapter-group-kill, wait-pr-switch, config-port, readers-exit, port-wait-pr]
+needs: base-moved-switch: PullFirst, which the head-moved refusal ends with. base-fixtures: the red, no-workflow-run, merged-elsewhere, head-moved and rounds fixtures. adapter-group-kill: the group kill on every bounded git and gh call this switch makes live. wait-pr-switch: wait-pr's loop and its wiring in cmd/swarm, run in-process, and its edit of bin/lib/merge.sh:base_ci, which this replaces. config-port: the body-fixture pattern.; the epics this one waits on (readers-exit, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/merge/baseci.go, internal/merge/baseci_test.go, cmd/swarm/base_ci.go, cmd/swarm/base_ci_test.go, bin/ported/_base-ci, bin/ported/_base-pr-now, bin/lib/merge.sh:base_ci, bin/lib/merge.sh:base_pr_now, bin/swarm.sh:_base-ci read-only line, tests/events_test.sh:_base-ci RO_EXPECTED line, tests/diff_fixtures_base_ci.sh, tests/nopy_list.txt:base_ci_body line, docs/port/exit-codes.tsv:_base-ci and _base-pr-now rows, scripts/test-map.tsv:internal/merge/baseci row]
+estimate_lines: 300
+easy: false
+---
+
+# The wait on the head a base merge made, and the PR read after it, run in Go; bash's base_ci and base_pr_now run the binary
+
+Needs PullFirst (base-moved-switch), base-fixtures' wait fixtures, the group kill (adapter-group-kill), wait-pr's loop and wiring in cmd/swarm with its edit of base_ci (wait-pr-switch) and config-port's body-fixture pattern. Planned ahead of its dependency epics (2026-12-06): every story waits on readers-exit, port-wait-pr and the epics before them. risk high: merge_pr's own wait for CI (the carve-out). P2's port PR for base_ci and base_pr_now (bin/lib/merge.sh:1024-1037,1097-1138). internal/merge/baseci.go: BaseCI reads how wait-pr ended (its exit, its last `red:` line, its last `swarm: wait-pr: ` line) into the cause (red, timed out, no check runs, conflict, head moved, no workflow run, unread) and the refusal, word for word. BasePRNow reads the PR's state and head inside the wait: open at the head, or a read that fails, goes on; MERGED has landed; closed, or another head, refuses, the latter ending with PullFirst. Entries in cmd/swarm/base_ci.go: `_base-ci <owner/repo> <n> <old> <new> <base> <grace> <why-file>` runs wait-pr's wiring in-process on --head <new>, with WAIT_PR_FRESH and <grace> as SWARM_WAIT_PR_GRACE through the Getenv overlay, prints its lines as they come, and exits 0 green, 3 for no workflow run, else 1, with the refusal in <why-file>; `_base-pr-now <owner/repo> <n> <head> <base> <url> <wait>` exits 0, 3 when landed, or 1 with the refusal. Each new entry joins READ_ONLY_COMMANDS and tests/events_test.sh's RO_EXPECTED on a line of its own (`READ_ONLY_COMMANDS+=" <names>"`), never lengthening the shared line, as _dropped-lines and _union-file are listed. bash base_ci becomes glue that passes `${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}` and sets BASE_CI_CAUSE and BASE_CI_WHY from the entry; base_pr_now becomes glue that passes the wait and sets BASE_LANDED or calls merge_fail; base_wait and base_rounds do not change. MERGE_CI_GRACE keeps its one bash copy, as merge_pr reads it too (merge.sh:1821), so swarm-names.tsv does not change. Body fixture base_ci_body in tests/diff_fixtures_base_ci.sh: `_base-pr-now` on each answer, and `_base-ci` green on a stub. Its body fixture follows config-port's pattern: on a tree with no marker for the entry it runs nothing, and it drops the entry's output, so the differential run sees no difference and tests/nopy_test.sh sees its starts; the public-command fixtures are the parity proof. docs/port/exit-codes.tsv gains their rows. Repeat merge_base_update_wait_test.sh's mutation proofs on the Go. The PR body maps the deleted bash to its Go (P6). Its scripts/test-map.tsv row goes above the internal/merge/** row (scripts/test-map.tsv:75), as select_tests.py takes the first row that matches.
+
+**Done when:**
+- tests/merge_base_update_wait_test.sh, merge_ci_budget_test.sh and merge_base_update_test.sh pass as main has them.
+- tests/diff_run.sh --base <base> HEAD is clean for tests/diff_fixtures_merge_base.sh and diff_fixtures_base_ci.sh, and the merge fixtures are clean over ten runs head against head.
+- tests/nopy_list.txt has `base_ci_body python3 awk sed perl curl`, and tests/nopy_test.sh passes.
+- bash's base_ci and base_pr_now make no gh call and run no sed.
+- The repeated mutation proofs go red on a worktree copy without .git (no workflow run read as red, the MERGED read dropped, the grace left at WAIT_PR_GRACE); the PR quotes the FAIL lines.
+- scripts/select-tests.sh on this branch maps internal/merge/baseci.go to the new row's tests, not to the internal/merge/** row's.
+- shellcheck and make check pass; gofmt -l . prints nothing; go vet ./..., go test ./... (internal/layers included) and scripts/select-tests.sh --run pass.

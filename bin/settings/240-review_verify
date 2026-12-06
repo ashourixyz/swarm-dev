@@ -1,0 +1,3 @@
+default: ci
+check: one of ci full
+row: | `review_verify` | `ci` | `full`: a review agent's first round may run the project's tests for the changed files and check the builder's mutation proofs; later rounds trust CI. `ci`: every round trusts CI (reference-models.md § Settings) |

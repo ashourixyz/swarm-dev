@@ -7,6 +7,8 @@ package touchesrows
 import (
 	"strings"
 	"unicode"
+
+	"github.com/redscaresu/swarm-dev/internal/listfile"
 )
 
 // Entry is one entry of a story's touches: its repo, its file and the part of the file it names,
@@ -101,9 +103,11 @@ func FirstWord(part string) string {
 }
 
 // Overlap reports whether two touches entries clash: the same repo and file, and either both parts
-// empty or the parts' first words the same. A bare file never clashes with a part of it.
+// empty or the parts' first words the same. A bare file never clashes with a part of it. Two entries
+// that name a list file (listfile.Is) never clash, whatever their parts: swarm.sh merge keeps both
+// sides of a conflict there.
 func Overlap(a, b Entry) bool {
-	return a.Repo == b.Repo && a.File == b.File && FirstWord(a.Part) == FirstWord(b.Part)
+	return a.Repo == b.Repo && a.File == b.File && !listfile.Is(a.File) && FirstWord(a.Part) == FirstWord(b.Part)
 }
 
 // isDepSep reports whether depends_on splits on r: a space as isSpace says, a comma, a bracket or a

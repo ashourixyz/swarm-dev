@@ -81,6 +81,19 @@ reconcile stopped after its pull) is finished after the pull in the same way: it
 its build cleared in the repo the deleted file named, and `reconcile <slug> ok (finished)` logged.
 When its builder's pane cannot be closed, its build and state stay, and the next reconcile tries
 again. One whose PRs did not all merge, such as a story a board PR dropped, only loses its state. On a board outside the repo it deletes the file of the item that merged.
+reconcile finishes three more kinds of story once their PR has merged.
+A story whose review was held for its parents (`blocked`, with its `prs:` line) is finished like one in review once every PR on that line merged, and is otherwise left as it is.
+So is a `ready` story that kept its `prs:` line when `unblock` readied it.
+A story with its worktree in place that is in review with no `prs:` line, or `ready` (its PR merged before its review), is finished when the newest merged PR on `story/<slug>` holds the worktree's HEAD and no PR on that branch is open.
+A merged PR whose head the worktree is past is an earlier story's under the same slug, and is never taken for it.
+reconcile never clears the build of a story it finishes this way while the worktree holds work the merged PR does not: uncommitted changes, or commits made after the merge.
+It keeps the story as it is, prints a `kept:` line naming the worktree, and holds the pull.
+reconcile first puts each such story in review with its merged PRs on its `prs:` line, and prints a `found:` line naming them.
+So the close of its builder counts nothing, and a reconcile that holds the pull finishes it next time.
+When gh cannot read a story's branch, reconcile holds the pull, as it does for a PR it cannot read.
+reconcile reads every PR and branch it needs in one `gh api graphql` call per repo (50 reads a call), so a board of 100 stories costs a few gh calls.
+A repo with a single PR to read reads it with `gh pr view`, which costs the same.
+A PR that call leaves out is read on its own with `gh pr view`, and a branch with `gh pr list`.
 Reconciles in one project run one at a time (merges through a merge queue run side by side): one
 waits up to 300 seconds (`SWARM_RECONCILE_WAIT`) for `.swarm/reconcile.lock`, then stops naming it.
 Direct merges (no merge queue) into one repo's base also run one at a time in a project, from the
@@ -511,6 +524,7 @@ Most Go-port PRs add rows to the same few list files, so two of them often confl
 When GitHub answers 422 and the head has not moved (a conflict), `merge` first tries to resolve the conflict itself.
 It fetches the PR's head and the base into the repo's clone, as the dropped-lines check does, and has `git merge-tree` merge them with diff3 conflict markers, which touches no branch, worktree or index.
 It resolves the conflict only when every conflicted file is an append-only list file: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+The clash rule reads the same set, from `internal/listfile`, so two stories that both name a list file build at once ([reference-building.md](reference-building.md), § Pick the wave).
 Each conflicted file must have three plain-file versions (the common ancestor's, the PR's and the base's), none with a line that starts like a conflict marker, and git must report only content conflicts.
 In every conflict hunk the base part must be empty, so both sides only added lines there.
 Each hunk then becomes the PR's lines, then the base's; everything outside the hunks stays as git merged it.

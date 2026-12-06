@@ -925,13 +925,11 @@ base_union() (
 
 # union_file <path> — true when <path> is one of the append-only list files base_union may resolve a
 # conflict in by keeping both sides: a .tsv file right under docs/port/, tests/nopy_list.txt,
-# tests/speed_list.txt or scripts/test-map.tsv. Most Go-port PRs add rows to them.
+# tests/speed_list.txt or scripts/test-map.tsv. Most Go-port PRs add rows to them. The set is
+# internal/listfile's, which the binary's _union-file entry reads, and the clash rule reads it too, so
+# two stories that only add rows to a list file build at once.
 union_file() {
-  case "$1" in
-    docs/port/*/*) return 1 ;;
-    docs/port/*.tsv | tests/nopy_list.txt | tests/speed_list.txt | scripts/test-map.tsv) return 0 ;;
-    *) return 1 ;;
-  esac
+  binary_run _union-file "$1"
 }
 
 # union_hunks — the file git merged with diff3 conflict markers, on stdin, printed with each conflict hunk

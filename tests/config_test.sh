@@ -247,35 +247,65 @@ project "${p}" "commit_trailers = Refs: #123"
 check "a commit_trailers cut short by a # says a # starts a comment" "yes" \
   "$(fails_with "commit_trailers must be trailers .*(a # starts a comment, so no trailer can hold one)" run "${p}" config)"
 
-# --- One set of keys: the method's config table, CONFIG_KEYS and load_config's case arms. A key
-# missing from any of the three is named.
+# --- One set of keys, from bin/settings/, one file per key. `swarm.sh config` and `config --table`
+# print each file's default and row, in the files' name order, byte for byte. A row's Default is its
+# file's default in backticks, or words for an empty one. Every `check: code` key has an arm in
+# load_config's case, and every arm is a code key's. A key missing from any of them is named.
 REPO="$(dirname "${SWARM}")/.."
-# shellcheck disable=SC2016 # the backticks are the table's, not a command
-table_keys="$(sed -n '/^## Configuring a project/,/^## /s/^| `\([a-z_]*\)` |.*/\1/p' "${REPO}/docs/method.md")"
-list_keys="$(sed -n 's/^CONFIG_KEYS="\(.*\)"$/\1/p' "${SWARM}" | tr ' ' '\n')"
-arm_keys="$(sed -n '/^load_config() {/,/^}/p' "${SWARM}" | sed -n 's/^      \([a-z_|]*\)).*/\1/p' | tr '|' '\n')"
-# absent <keys> — each key of the three lists that is not in <keys>, space-separated.
-absent() {
-  local k out=""
-  for k in $(printf '%s\n' "${table_keys}" "${list_keys}" "${arm_keys}" | sort -u); do
-    grep -qxF -- "${k}" <<< "$1" || out+="${k} "
-  done
-  printf '%s' "${out% }"
-}
-check "the three key lists were all read" "yes" \
-  "$([[ -n "${table_keys}" && -n "${list_keys}" && -n "${arm_keys}" ]] && echo yes || echo no)"
-check "no key is missing from the method's config table" "" "$(absent "${table_keys}")"
-check "no key is missing from CONFIG_KEYS" "" "$(absent "${list_keys}")"
-check "no key is missing from load_config's case arms" "" "$(absent "${arm_keys}")"
-# shellcheck disable=SC2016 # the backticks are the table's
-check "the table's goal row has the Default CFG_goal ships" "\`$(project "${p}"; run "${p}" config goal)\`" \
-  "$(sed -n 's/^| `goal` | \([^|]*\) |.*/\1/p' "${REPO}/docs/method.md")"
-# shellcheck disable=SC2016 # the backticks are the table's
-check "the table's codex_minutes row has the Default CFG_codex_minutes ships" "\`$(project "${p}"; run "${p}" config codex_minutes)\`" \
-  "$(sed -n 's/^| `codex_minutes` | \([^|]*\) |.*/\1/p' "${REPO}/docs/method.md")"
-# shellcheck disable=SC2016 # the backticks are the table's
-check "the table's lead row has the Default CFG_lead ships" "\`$(project "${p}"; run "${p}" config lead)\`" \
-  "$(sed -n 's/^| `lead` | \([^|]*\) |.*/\1/p' "${REPO}/docs/method.md")"
+SETTINGS="${REPO}/bin/settings"
+# setting <file> <field> — the field's value in a setting file, as load_settings reads it.
+setting() { sed -n "s/^$2: \{0,1\}//p" "$1" | tail -1; }
+p="${ROOT}/keys"; project "${p}"
+want_config="project = ${p}" want_table=$'| Key | Default | What it does |\n|---|---|---|' file_keys="" code_keys="" bad_default=""
+for f in "${SETTINGS}"/[0-9][0-9][0-9]-*; do
+  [[ -f "${f}" ]] || continue   # no files: the glob is left as it is, and the read check below fails
+  k="${f##*/}"; k="${k#*-}"; d="$(setting "${f}" default)"; row="$(setting "${f}" row)"
+  file_keys+="${k}"$'\n'
+  [[ "$(setting "${f}" check)" != code ]] || code_keys+="${k}"$'\n'
+  case "${k}" in board_dir) shown="${p}/${d}" ;; repos_dir) shown="${ROOT}" ;; *) shown="${d}" ;; esac
+  want_config+=$'\n'"${k} = ${shown}    (default)"; want_table+=$'\n'"${row}"
+  col="${row#"| \`${k}\` | "}"; col="${col%% | *}"
+  if [[ -n "${d}" && "${col}" != "\`${d}\`" ]] || [[ -z "${d}" && "${col}" == '`'* ]]; then bad_default+="${k} "; fi
+done
+check "swarm.sh config prints each setting file's default, in the files' order" "${want_config}" "$(run "${p}" config)"
+check "swarm.sh config --table prints the header and each setting file's row, in the files' order" "${want_table}" "$(run "${p}" config --table)"
+check "each row's Default is its file's default" "" "${bad_default% }"
+# The arms of load_config's case for code keys, from its first line to its esac.
+arm_keys="$(sed -n '/^load_config() {/,/^}/p' "${SWARM}" | sed -n '/ != code ]] || case /,/^    esac$/p' | sed -n 's/^      \([a-z_|]*\)).*/\1/p' | tr '|' '\n' | sort)"
+check "the setting files were read" "yes" "$([[ $(wc -l <<< "${file_keys}") -gt 20 && -n "${code_keys}" ]] && echo yes || echo no)"
+check "load_config's case arms are the check: code keys" "$(sort <<< "${code_keys%$'\n'}")" "${arm_keys}"
+
+# --- A setting added as a file of its own, in a copy of the plugin: swarm.sh lists it where its
+# number puts it, two files with one number go in their keys' order, and its check: is applied. The
+# files take 999, the last number there is, so a setting added later still comes before them.
+H="${ROOT}/home"; mkdir -p "${H}"; cp -R "${REPO}/bin" "${H}/bin"
+# shellcheck disable=SC2016 # the backticks are the row's
+printf '%s\n' 'default: b' 'check: one of a b' 'row: | `zz_new` | `b` | a new setting |' > "${H}/bin/settings/999-zz_new"
+# shellcheck disable=SC2016 # the backticks are the row's
+printf '%s\n' 'default:' 'check: positive' 'row: | `aa_new` | empty | another |' > "${H}/bin/settings/999-aa_new"
+hrun() { (cd "$1" && shift && env -u HERDR_ENV -u SWARM_PROJECT bash "${H}/bin/swarm.sh" "$@" 2>&1); }
+check "a new setting file is listed where its number puts it, its key's order within it" \
+  $'aa_new =     (default)\nzz_new = b    (default)' "$(hrun "${p}" config | tail -2)"
+# shellcheck disable=SC2016 # the backticks are the row's
+printf '%s\n' 'default: x' 'check: code' 'row: | `first_new` | `x` | first |' > "${H}/bin/settings/000-first_new"
+check "a setting file numbered 000 comes before every other" "first_new = x    (default)" "$(hrun "${p}" config | sed -n 2p)"
+rm -f "${H}/bin/settings/000-first_new"
+check "a new setting file's row ends the table" "| \`zz_new\` | \`b\` | a new setting |" "$(hrun "${p}" config --table | tail -1)"
+project "${p}" "zz_new = a"
+check "a new setting's value is read" "a" "$(hrun "${p}" config zz_new)"
+project "${p}" "zz_new = c"
+check "a new setting's one of check refuses another value" "yes" "$(fails_with "config:1: zz_new must be a or b, not 'c'" hrun "${p}" config)"
+project "${p}" "aa_new = 0"
+check "a new setting's positive check refuses 0" "yes" "$(fails_with "config:1: aa_new must be a positive whole number, not '0'" hrun "${p}" config)"
+# shellcheck disable=SC2016 # the backticks are the row's
+printf '%s\n' 'default: x' 'check: maybe' 'row: | `zz_new` | `x` | x |' > "${H}/bin/settings/999-zz_new"
+check "a setting file with an unknown check stops swarm.sh, naming the file" "yes" \
+  "$(fails_with "999-zz_new: check must be positive, non-negative, one of <words> or code, not 'maybe'" hrun "${p}" config)"
+# shellcheck disable=SC2016 # the backticks are the row's
+printf '%s\n' 'default: x' 'check: code' 'row: | `other` | `x` | x |' > "${H}/bin/settings/999-zz_new"
+check "a setting file whose row names another key stops swarm.sh" "yes" "$(fails_with "999-zz_new: its row must be the table's line for zz_new" hrun "${p}" config)"
+rm -f "${H}/bin/settings/999-zz_new"; cp "${H}/bin/settings/010-board_dir" "${H}/bin/settings/316-board_dir"
+check "two files for one key stop swarm.sh" "yes" "$(fails_with "316-board_dir: board_dir has another file" hrun "${p}" config)"
 
 # --- A non-git project whose board is outside it, and repos in repos_dir.
 remote "${ROOT}/svc.git" main main dev

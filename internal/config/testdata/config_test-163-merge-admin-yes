@@ -1,2 +1,2 @@
-# written at tests/config_test.sh:163, checked at tests/config_test.sh:164; site: merge_admin
+# written at tests/config_test.sh:163, checked at tests/config_test.sh:164; site: one-of
 merge_admin = yes

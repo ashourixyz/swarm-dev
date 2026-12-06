@@ -1,0 +1,3 @@
+default: 30
+check: positive
+row: | `stall_minutes` | `30` | a working builder with no sign of life this long is `stalled?`, and `wait --stall` flags it; `wait` also returns `stuck` on a busy agent whose pane has not changed this long while it runs no background task launched less than 3 times this long ago (a background `swarm.sh` wait, watch, wait-pr or merge counts at any age). A running test suite, or for up to 3 times this long a background task its session waits on while its process still runs, keeps it from being stalled or stuck (reference-models.md § Settings, reference-building.md § Building) |

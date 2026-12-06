@@ -1,0 +1,3 @@
+default: 2
+check: code
+row: | `top_rung_rounds` | `2` | `N`: with `escalate_ladder` set, the Nth round of review findings on its top rung holds the story for the lead instead; at least `2` (reference-models.md § Settings) |

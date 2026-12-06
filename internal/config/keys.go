@@ -1,46 +1,97 @@
 package config
 
-// key is one setting: its name in the config file and its default, as bin/swarm.sh's settings
-// block sets them.
+import (
+	"fmt"
+	"io/fs"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/redscaresu/swarm-dev/bin/settings"
+)
+
+// key is one setting: its name in the config file, its default and how a value is checked, as its
+// file in bin/settings/ gives them.
 type key struct {
-	name string
-	def  string
+	name  string
+	def   string
+	check string
 }
 
-// keys is every setting, in CONFIG_KEYS' order. Each sits on a line of its own, so a check can read
-// the names with a line regex.
-var keys = []key{
-	{name: "board_dir", def: "docs"},
-	{name: "repos_dir", def: ""},
-	{name: "base_branches", def: ""},
-	{name: "sign_commits", def: "false"},
-	{name: "merge", def: "human"},
-	{name: "stall_minutes", def: "30"},
-	{name: "queue_minutes", def: "30"},
-	{name: "question_minutes", def: "60"},
-	{name: "sonnet_share", def: "0"},
-	{name: "risky_effort", def: "xhigh"},
-	{name: "escalate_after", def: "2"},
-	{name: "escalate_ladder", def: ""},
-	{name: "step_up_findings", def: "3"},
-	{name: "top_rung_rounds", def: "2"},
-	{name: "builder_subagent_model", def: ""},
-	{name: "goal", def: "off"},
-	{name: "codex", def: "on"},
-	{name: "codex_minutes", def: "10"},
-	{name: "fallback_reviewer", def: ""},
-	{name: "lead", def: "off"},
-	{name: "merge_admin", def: "off"},
-	{name: "merge_protected", def: "off"},
-	{name: "merge_costs", def: "off"},
-	{name: "review_verify", def: "ci"},
-	{name: "demote_kinds", def: ""},
-	{name: "lead_epics", def: "off"},
-	{name: "lead_stop", def: "on"},
-	{name: "commit_trailers", def: ""},
-	{name: "agent_env", def: ""},
-	{name: "usage_warn_percent", def: ""},
-	{name: "plan_parallel", def: "3"},
+// The checks a setting's file may name. checkOneOf is followed by the words a value may be.
+const (
+	checkPositive    = "positive"
+	checkNonNegative = "non-negative"
+	checkOneOf       = "one of "
+	checkCode        = "code"
+)
+
+// settingGlob names a setting's file: <NNN>-<key>.
+const settingGlob = "[0-9][0-9][0-9]-*"
+
+var keyNameRE = regexp.MustCompile(`^[a-z_]+$`)
+
+// keys is every setting, in bin/settings/' name order, which is CONFIG_KEYS' order.
+var keys = mustParseKeys(settings.Files)
+
+// mustParseKeys is parseKeys, stopping the program when the files are bad: they are built in, so a
+// bad one is a bug that the tests catch first.
+func mustParseKeys(files fs.FS) []key {
+	ks, err := parseKeys(files)
+	if err != nil {
+		panic(err)
+	}
+	return ks
+}
+
+// parseKeys reads every setting file in files as bin/swarm.sh's load_settings reads it: each line
+// that starts `default:` gives the default (one space after the colon dropped), each `check: ` the
+// check, a later line over an earlier one. It refuses a bad name, a second file for one key and a
+// check it does not know.
+func parseKeys(files fs.FS) ([]key, error) {
+	names, err := fs.Glob(files, settingGlob)
+	if err != nil {
+		return nil, err
+	}
+	if len(names) == 0 {
+		return nil, fmt.Errorf("bin/settings: no settings: each is a file <NNN>-<key>")
+	}
+	var ks []key
+	for _, file := range names {
+		_, name, _ := strings.Cut(file, "-")
+		if !keyNameRE.MatchString(name) {
+			return nil, fmt.Errorf("bin/settings/%s: a setting's name is lowercase letters and _, not '%s'", file, name)
+		}
+		if slices.ContainsFunc(ks, func(k key) bool { return k.name == name }) {
+			return nil, fmt.Errorf("bin/settings/%s: %s has another file in bin/settings", file, name)
+		}
+		data, err := fs.ReadFile(files, file)
+		if err != nil {
+			return nil, err
+		}
+		k := key{name: name}
+		for _, line := range lines(data) {
+			if v, ok := strings.CutPrefix(line, "default:"); ok {
+				k.def = strings.TrimPrefix(v, " ")
+			} else if strings.HasPrefix(line, "check:") {
+				k.check = strings.TrimPrefix(line, "check: ")
+			}
+		}
+		if !knownCheck(k.check) {
+			return nil, fmt.Errorf("bin/settings/%s: check must be positive, non-negative, one of <words> or code, not '%s'", file, k.check)
+		}
+		ks = append(ks, k)
+	}
+	return ks, nil
+}
+
+// knownCheck reports whether check is one a setting's file may name.
+func knownCheck(check string) bool {
+	switch check {
+	case checkPositive, checkNonNegative, checkCode:
+		return true
+	}
+	return strings.HasPrefix(check, checkOneOf) && len(check) > len(checkOneOf)
 }
 
 // removedKeys are the keys an older swarm-dev read, in REMOVED_KEYS' order: a config that sets one

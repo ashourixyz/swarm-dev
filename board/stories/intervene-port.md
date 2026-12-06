@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-board-writers
+port: true
+depends_on: [writers-tests-outside, flowq-incidents, retro-incidents-reaped-go, nopy-expect, readers-exit]
+needs: writers-tests-outside: tests/intervene_test.sh reading the kinds and causes from outside. flowq-incidents: internal/sections/flow_incidents.go, whose kinds this points at intervene.Kinds. retro-incidents-reaped-go: internal/sections/retro_incidents.go, likewise. nopy-expect: FX_EXPECT.; the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/intervene/intervene.go, internal/intervene/intervene_test.go, cmd/swarm/intervene.go, cmd/swarm/intervene_test.go, bin/ported/intervene, bin/swarm.sh:INTERVENE_KINDS, bin/swarm.sh:INTERVENE_CAUSES, bin/swarm.sh:intervene, bin/swarm.sh:intervene dispatch arm, internal/sections/flow_incidents.go:kinds, internal/sections/retro_incidents.go:kinds, docs/reference-logs.md:intervene cause field line, docs/reference-logs.md:intervene command line, tests/diff_fixtures_intervene.sh, tests/nopy_list.txt:intervene_body line, tests/speed_list.txt:intervene line, docs/port/exit-codes.tsv:intervene rows, scripts/test-map.tsv:internal/intervene row]
+estimate_lines: 260
+easy: false
+---
+
+# intervene runs in Go, and flow's incident kinds come from intervene's list
+
+Needs writers-tests-outside's tests/intervene_test.sh, which reads the kinds and causes from outside, the incident sections flowq-incidents and retro-incidents-reaped-go write in Go, and nopy-expect's FX_EXPECT. Planned ahead of its dependency epics (2026-12-06): it waits on readers-exit and the epics before it. Reuses internal/events' Appender (on main). New rules package internal/intervene: Kinds and Causes (INTERVENE_KINDS and INTERVENE_CAUSES, bin/swarm.sh:786-789, unchanged) and Intervene (:796: its checks and texts, the incident line with target -, outcome `<kind>: <line>` and cause=, the logged: line). Lines go through the Appender, and main's target stays !. Entry intervene, with marker. Delete INTERVENE_KINDS, INTERVENE_CAUSES, intervene and its dispatch arm. internal/sections' flow_incidents.go and retro_incidents.go take their kinds from intervene.Kinds, so the list has one copy. The Go check (docs/port/tests.tsv:87): a Go test gives flow's incidents section one incident for each intervene.Kinds kind with each intervene.Causes cause, and one of a kind that is not listed. It checks the section counts exactly the listed ones, per kind and per cause, false-stall's own count among them. docs/reference-logs.md:49 and :1161 name the Go file in place of bin/swarm.sh. Public fixture fx_intervene in tests/diff_fixtures_intervene.sh compares events.tsv: each kind and cause, each refusal, an events file that cannot be written. Body fixture fx_intervene_body, FX_EXPECT `logged: `; tests/speed_list.txt gains an intervene line.
+
+**Done when:**
+- (1) bin/ has no INTERVENE_KINDS, INTERVENE_CAUSES or intervene, and no Go file outside internal/intervene lists the kinds or causes. (2) tests/intervene_test.sh, incidents_test.sh and escalate_triggers_test.sh pass. (3) tests/diff_run.sh --base origin/main HEAD is clean for fx_intervene and fx_intervene_body. tests/nopy_list.txt has `intervene_body python3 awk sed perl date mkdir`, every program the deleted bash started (append_event's mkdir among them), and tests/nopy_test.sh passes. (4) On a worktree copy without .git, the Go check goes red with the incidents section counting a kind that is not in intervene.Kinds, and with false-stall dropped from intervene.Causes; the PR quotes them. (5) go test ./... and scripts/select-tests.sh --run pass.

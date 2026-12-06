@@ -204,7 +204,9 @@ shares no touches part with it and needs nothing from it` for each blocked story
 with no `held_by:`, whose `depends_on` story an agent builds too and is neither done nor in review.
 Both must have `touches`. It compares them by part, as `story --strict` does: two entries share a
 part when they name the same file and the same first word of the part (past a leading `§`, `#`,
-"the", "a" or "an"), or both name the bare file. Another part of the same file shares nothing. The
+"the", "a" or "an"), or both name the bare file. Another part of the same file shares nothing.
+An entry on a list file shares nothing (§ Pick the wave).
+The
 line stays quiet when a word of the story's `needs:` line is the dependency's slug, so
 `needs: <dep> (its --flag)` keeps a dependency the check calls over-broad. The lead
 either drops the dependency or names it in `needs:` (step 1 of `/swarm-dev:swarm`).
@@ -390,7 +392,11 @@ checked, since its builder reads the board's own copy.
 **Pick the wave.** Only `ready` stories that do not clash. Two stories clash only when their
 `touches` name the same file in the same repo and the same first word of a part (`file:part`), or when both name
 the bare file. A bare file does not clash with a part of it. A part's first word skips a leading `§`, `#`, "the", "a" or "an". Otherwise both build at once, even in the same file: git merges edits to
-different parts of one file, and a story names the functions it changes. A builder whose PR
+different parts of one file, and a story names the functions it changes.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+The set is the one merge uses ([reference-merging.md § Merging](reference-merging.md#merging), base merge conflicts in list files).
+Every other file clashes as above, including `bin/swarm.sh:CONFIG_KEYS` and the settings tables.
+A builder whose PR
 conflicts with its base merges its base in, resolves it, reruns the tests and pushes; a conflict
 never sends a story back to `ready`. A builder merges the base in only on a conflict or when a
 swarm.sh line says to (a Stacked line, a merge refusal, a nudge), never just because the base moved:
@@ -422,7 +428,9 @@ for a merge. `--strict` may come before or after the slug. Conductors always pas
 
 A `<file>:<part>` entry matches an entry in the same file whose part has the same first word, past a
 leading `§`, `#`, "the", "a" or "an" (so `docs/method.md:§ Building` matches `docs/method.md:Building`), and a
-file-only entry matches only another file-only entry for that file. An entry with no `/` or `.` before its `:` names a fn in the previous entry's file and
+file-only entry matches only another file-only entry for that file.
+An entry on a list file matches none (§ Pick the wave).
+An entry with no `/` or `.` before its `:` names a fn in the previous entry's file and
 repo, so `bin/swarm.sh:config defaults, CONFIG_KEYS` covers `bin/swarm.sh:CONFIG_KEYS`. When the
 entry's own repo (its prefix, or the story's `repo:`) has a file of that name, it is that file
 instead, so `Makefile` or `Makefile:lint` after another entry still matches. A `<repo>: ` prefix sets the entry's repo, and otherwise the
@@ -1327,6 +1335,21 @@ run under codex, and so does its `make test`: when `CODEX_SANDBOX` or `CODEX_THR
 and `make test` then exits 2 with make's own error line after it. `init` copies no test runner, so a
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
+
+**The security pass.** Some stories get a security checklist in codex's review prompt, after the scope rule.
+A story gets it when it is `risk: high`, or when its touches, its title or its scope (the text above its first bold line) name credentials, tokens, secrets, auth, identity or permissions.
+The match ignores case, and "author" does not count as auth.
+The fallback reviewer gets the checklist too, since its brief carries the same prompt.
+The checklist asks about five things, each with its own finding kind:
+- `security-secrets`: a secret printed, logged, written to a file, a commit or a PR, passed on a command line, or inspected with a denylist.
+- `security-auth`: an auth or permission check that is missing, skipped on one path, or checks the wrong subject.
+- `security-injection`: outside input that reaches a shell, a query, a path or a pattern unvalidated.
+- `security-privilege`: a token, role, scope, permission or file mode wider than the change needs.
+- `security-fails-open`: an error, a timeout, a missing value or an empty result that lets the action go ahead.
+
+codex starts each such finding's title with its kind, and the builder's brief says to log the finding under that kind.
+So `swarm.sh flow reviewers` counts each kind apart.
+At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the same five questions of the plan.
 
 In this repository, `make test-docker` runs `make test` inside a Linux container.
 A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.

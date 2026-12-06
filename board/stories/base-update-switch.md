@@ -1,0 +1,24 @@
+---
+kind: code
+status: blocked
+epic: port-merge-base
+risk: high
+port: true
+depends_on: [base-update-go, union-switch, base-fixtures, union-fixtures, adapter-group-kill, ci-gate-switch, config-port, readers-exit, port-wait-pr]
+needs: base-update-go: BaseUpdate, the request, the resolver hand-off and the new head's checks. union-switch: Union, its resolver for a list-file conflict. base-fixtures: the update fixtures the differential run reads. union-fixtures: the union fixtures. adapter-group-kill: the group kill on every bounded git and gh call this switch makes live. ci-gate-switch: its edit of bin/lib/merge.sh:merge_base_update, which this replaces. config-port: the body-fixture pattern.; the epics this one waits on (readers-exit, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [cmd/swarm/base_update.go, cmd/swarm/base_update_test.go, bin/ported/_base-update, bin/lib/merge.sh:merge_base_update, bin/lib/merge.sh:base_union_try, bin/lib/merge.sh:base_union, bin/lib/merge.sh:MERGE_UPDATE_READS constant, bin/lib/merge.sh:base_rounds comment, bin/swarm.sh:_base-update read-only line, tests/events_test.sh:_base-update RO_EXPECTED line, tests/diff_fixtures_base_update.sh, tests/nopy_list.txt:base_update_body line, docs/port/exit-codes.tsv:_base-update rows, scripts/test-map.tsv:cmd/swarm/base_update row]
+estimate_lines: 260
+easy: false
+---
+
+# The base update runs in Go: GitHub's merge of the base, and merge's own when the conflict is only in list files
+
+Needs BaseUpdate (base-update-go), Union (union-switch), the update and union fixtures (base-fixtures, union-fixtures), the group kill (adapter-group-kill), ci-gate-switch's edit of merge_base_update and config-port's body-fixture pattern. Planned ahead of its dependency epics (2026-12-06): every story waits on readers-exit, port-wait-pr and the epics before them. risk high: it changes the head merge merges and pushes to a PR's branch. P2's port PR for merge_base_update and base_union_try (bin/lib/merge.sh:744-848), and the end of base_union's wrapper. Entry `_base-update <owner/repo> <pr> <head> <base> <count> <slug> <branch> <ci seconds> <compare wait> <read wait> <fetch wait> [<merged>]` in cmd/swarm/base_update.go: BaseUpdate with merge.Union as its resolver (the list-file test from listfile.Is, the trailers bash's brief_trailers prints on stdin, so brief_trailers keeps its one copy), and a record func that appends `merge <slug> <outcome>` through internal/events' Appender (on main), as record_event does. It prints BaseUpdate's lines as they come, then the new head and whether merge resolved it on its last line, or the refusal with exit 1. Each new entry joins READ_ONLY_COMMANDS and tests/events_test.sh's RO_EXPECTED on a line of its own (`READ_ONLY_COMMANDS+=" <names>"`), never lengthening the shared line, as _dropped-lines and _union-file are listed. bash merge_base_update becomes glue that pipes brief_trailers in, passes `${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}` and the three waits, and sets BASE_NEW and BASE_RESOLVED or calls merge_fail; no Go reads SWARM_MERGE_CI_SECONDS here, so internal/waitpr's reader (wait-pr-head-go) stays its one Go reader. base_union_try and base_union's wrapper go; MERGE_UPDATE_READS, which only merge_base_update reads, moves into internal/merge. base_rounds' comment names the Go in place of base_union. Body fixture base_update_body in tests/diff_fixtures_base_update.sh runs `_base-update` on a stub GitHub merge it accepts. Its body fixture follows config-port's pattern: on a tree with no marker for the entry it runs nothing, and it drops the entry's output, so the differential run sees no difference and tests/nopy_test.sh sees its starts; the public-command fixtures are the parity proof. docs/port/exit-codes.tsv gains its rows. Repeat merge_base_update_test.sh's and merge_base_moved_test.sh's mutation proofs on the Go. The PR body maps each deleted function to its Go (P6).
+
+**Done when:**
+- tests/merge_base_update_test.sh, merge_base_moved_test.sh, merge_base_update_wait_test.sh and merge_test.sh pass as main has them.
+- tests/diff_run.sh --base <base> HEAD is clean for tests/diff_fixtures_merge_base.sh, diff_fixtures_merge_union.sh and diff_fixtures_base_update.sh, and the merge fixtures are clean over ten runs head against head.
+- tests/nopy_list.txt has `base_update_body python3 awk sed perl curl`, and tests/nopy_test.sh passes.
+- git grep finds no definition under bin/ of base_union_try or base_union, nor MERGE_UPDATE_READS, and merge_base_update makes no gh call.
+- The repeated mutation proofs go red on a worktree copy without .git (the web-flow check dropped, the union commit made unsigned, base-resolved logged after base-merged); the PR quotes the FAIL lines.
+- shellcheck and make check pass; gofmt -l . prints nothing; go vet ./..., go test ./... (internal/layers included) and scripts/select-tests.sh --run pass.

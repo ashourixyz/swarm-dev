@@ -23,6 +23,19 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - About 850 lines: three port stories after one tests-only story.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- size. The epic says about 850 lines, three port stories after one tests-only story (board/epics/port-close.md:23). The bash is about 1,050 lines plus 90 of tidy_panes.py, and close calls rules from five later epics. After the reviews, the plan is 30 stories: 1 tests-only, 4 fixture stories, 1 bash arms story, 1 frame story, 14 Go rules stories, 6 wiring stories and 3 switch stories. Each is near 300 lines or less, since stories like these landed at 2.6 to 3.4 times their estimate. Accept, or raise the cap?
+- failed_build, clear_build and impossible_refused move from port-step-up's range (lifecycle.sh:748-1741) into close-decide-go and close-clear-go. failed_build and impossible_refused have only close's callers; clear_build's others are board.sh's merged_build and reconcile, which run `_clear-build`. port-step-up's Done when still holds: they are gone. The other way is to bridge them through close-arms, and then no close that counts a build could pass the harness.
+- close_when_idle, the starter (lifecycle.sh:2389-2401), stays bash, with its nohup python3 setsid start. The epic's Areas range 'close_panes to close_idle_wait' takes it in, but its Done when names only close_idle_wait. Its callers are merge_pr (port-merge) and merged_review and handed_review (port-reconcile). Porting it needs a setsid detached start no story plans: bridge-starts' detached start has no setsid. Leave it to port-reconcile?
+- the plan waits on stories of sibling epics that are not in this epic's depends_on: port-tell (tell-arms, tell-switch, bridge-starts), port-wait-pr (watch-arms, red-scan-switch, rate-backoff-entry, wait-adapters), port-board-writers (state-writer-switch, writer-frame-fields) and port-story (story-frame-fields). Each story's depends_on holds them. Add port-tell, port-wait-pr, port-board-writers and port-story to the epic's depends_on?
+- port-reconcile does not wait on port-close (board/epics/port-reconcile.md: depends_on [readers-exit, port-tell]). Its merged_build and reconcile call close_agent and clear_build (board.sh:3596-3603,3870), which close-switch turns into binary_run lines. If the two epics build at once, either can break the other's callers. Make port-reconcile depend on port-close?
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

@@ -3643,11 +3643,177 @@ merged_review() {
   wait $! || echo "review-$1 was left open (exit $?); close it with swarm.sh close review-$1"
 }
 
+# PR_BATCH_MAX: the most PRs and branches one gh api graphql call of pr_batch asks a repo for.
+PR_BATCH_MAX=50
+# PR_STATES: what pr_batch read, one line per PR, "<owner>/<repo>#<number> <state>", and one per
+# branch, "<owner>/<repo>@story/<slug> <url> <head>" for its newest merged PR and that PR's head
+# commit, or "- -" when it has none, or has an open PR.
+PR_STATES=""
+# BRANCH_ASKED: the branches pr_batch asked for, one "<owner>/<repo> <slug>" line each.
+BRANCH_ASKED=""
+
+# pr_key <url> — "<owner>/<repo> <number>" for a GitHub PR URL; fails for any other.
+pr_key() {
+  [[ "$1" =~ ^https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] || return 1
+  echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+}
+
+# repo_nwo <repo-dir> — the repo's <owner>/<repo> on GitHub: read from its origin URL when that is a
+# github.com one, else asked of gh. Fails when neither gives one.
+repo_nwo() {
+  local url nwo
+  url="$(git -C "$1" remote get-url origin 2>/dev/null)" || return 1
+  if [[ "${url}" =~ ^(https://([^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$ ]]; then
+    nwo="${BASH_REMATCH[3]%.git}"
+  else
+    nwo="$(gh repo view "${url}" --json nameWithOwner -q .nameWithOwner </dev/null 2>/dev/null)" || return 1
+  fi
+  [[ "${nwo}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] && echo "${nwo}"
+}
+
+# pr_batch <reads> — read what <reads> names ("<owner>/<repo> pr <number>" or "<owner>/<repo> branch
+# <slug>" lines) into PR_STATES: one gh api graphql call for each repo, or each PR_BATCH_MAX of its
+# reads. A repo with a single PR to read is left to pr_state, which reads it with gh pr view, as
+# that costs the same one call. A call that fails, or leaves out a PR or branch, adds nothing for it:
+# pr_state then reads that PR on its own, and branch_merged that branch.
+pr_batch() {
+  local repo kind val last="" q="" n=0 single
+  PR_STATES=""
+  BRANCH_ASKED="$(awk '$2 == "branch" { print $1, $3 }' <<< "$1")"
+  single="$(awk 'NF == 3 { n[$1]++; k[$1] = $2 } END { for (r in n) if (n[r] == 1 && k[r] == "pr") print r }' <<< "$1")"
+  while read -r repo kind val; do
+    [[ -n "${repo}" ]] || continue
+    ! grep -qxF -- "${repo}" <<< "${single}" || continue
+    if [[ "${repo}" != "${last}" || ${n} -ge ${PR_BATCH_MAX} ]]; then
+      [[ -z "${q}" ]] || pr_batch_read "${last}" "${q}"
+      last="${repo}"; q=""; n=0
+    fi
+    if [[ "${kind}" == pr ]]; then
+      q+=" p${val}: pullRequest(number: ${val}) { state }"
+    else
+      # Its newest merged PR, and a count of its open ones, which no window of merged ones can hide.
+      q+=" h_${val//-/_}: pullRequests(headRefName: \"story/${val}\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } }"
+      q+=" o_${val//-/_}: pullRequests(headRefName: \"story/${val}\", states: OPEN) { totalCount }"
+    fi
+    n=$((n + 1))
+  done < <(sort -u <<< "$1")
+  [[ -z "${q}" ]] || pr_batch_read "${last}" "${q}"
+}
+
+# PR_BATCH_PY: pr_batch_read's reading of a graphql answer (stdin). One alias per PR, p<number>, and two
+# per branch, h_<slug> and o_<slug> (the slug with _ for -). A line that starts with # or @ is the
+# queried repo's; a merged PR's own URL names its repo as it is now. An alias that came back null (an
+# error) prints nothing.
+PR_BATCH_PY='import json, sys
+r = (json.load(sys.stdin).get("data") or {}).get("repository") or {}
+for k, v in r.items():
+    if v and k[0] == "p" and k[1:].isdigit():
+        print("#%s %s" % (k[1:], v["state"]))
+    elif v and k.startswith("h_") and r.get("o_" + k[2:]) is not None:
+        slug, n = k[2:].replace("_", "-"), (v.get("nodes") or [None])[0]
+        if r["o_" + k[2:]].get("totalCount") or not n:
+            print("@story/%s - -" % slug)
+        else:
+            print("@story/%s %s %s" % (slug, n["url"], n["headRefOid"]))
+            print("%s#%s MERGED" % ("/".join(n["url"].split("/")[3:5]), n["url"].split("/")[-1]))'
+
+# pr_batch_read <owner/repo> <fields> — one gh api graphql read of <fields> in the repo, its answer
+# added to PR_STATES as pr_batch says. GitHub answers a renamed or moved repo under its old name too.
+# Fields gh could not resolve (a PR number not in the repo) come back null, beside the rest.
+pr_batch_read() {
+  local out
+  out="$(gh api graphql -f query="query { repository(owner: \"${1%/*}\", name: \"${1#*/}\") {$2 } }" </dev/null 2>/dev/null)" || [[ -n "${out}" ]] || return 0
+  out="$(python3 -c "${PR_BATCH_PY}" <<< "${out}" 2>/dev/null)" || return 0
+  PR_STATES+="$(awk -v r="$1" '/^[#@]/ { $0 = r $0 } NF { print }' <<< "${out}")"$'\n'
+}
+
+# reconcile_reads — what reconcile_board reads, as pr_batch takes it: each PR on the prs: line of an
+# item in review, or of a story ready or review held (blocked) with one, and the branch story/<slug>
+# of each story with its build in place (its worktree is there) but in review with a prs: line: one
+# with no prs: line, in review or ready (a PR merged before its review), and one ready or held with one. A story whose repo cannot be found, or is not on GitHub,
+# asks nothing, and reconcile treats it as before.
+reconcile_reads() {
+  local f st prs url key src nwo seen=""
+  while IFS= read -r f; do
+    st="$(fm "${f}" status)"
+    case "${st}" in review|blocked|ready) ;; *) continue ;; esac
+    [[ "${st}" == review || "${f}" == "${BOARD}/stories/"* ]] || continue
+    prs="$(fm "${f}" prs)"
+    if [[ -n "${prs}" ]]; then
+      for url in ${prs}; do key="$(pr_key "${url}")" && echo "${key% *} pr ${key#* }"; done
+      # A held or readied story's branch too, with its build in place: kept_build checks that a merged
+      # PR holds its worktree.
+      [[ "${st}" != review ]] || continue
+    fi
+    [[ "${f}" == "${BOARD}/stories/"* && ( -n "${prs}" || "${st}" != blocked ) ]] || continue
+    src="$(repo_dir "$(fm "${f}" repo)")" || continue
+    [[ -e "$(worktree_for "${src}" "$(basename "${f}" .md)")" ]] || continue
+    # One origin read per repo: a board of many stories in one repo asks gh once, at most.
+    nwo="$(awk -F'\t' -v s="${src}" '$1 == s { print $2; exit }' <<< "${seen}")"
+    if [[ -z "${nwo}" ]]; then nwo="$(repo_nwo "${src}")" || nwo=-; seen+="${src}"$'\t'"${nwo}"$'\n'; fi
+    [[ "${nwo}" == - ]] || echo "${nwo} branch $(basename "${f}" .md)"
+  done < <(board stories; board epics)
+}
+
+# branch_merged <story-file> — the URL of the newest merged PR on story/<slug>, when no PR on the branch
+# is open and the story's worktree holds nothing that PR did not: its HEAD is the PR's head commit,
+# or an ancestor of it. So an earlier story's PR under the same slug is never taken for the build in
+# place, whose HEAD is past that merge. Nothing otherwise. It takes what pr_batch read; a branch
+# pr_batch asked for and did not get is read on its own with gh pr list, and fails when gh cannot.
+# A head the worktree's repo lacks (the PR updated on GitHub) is fetched from refs/pull/<n>/head
+# first, and it fails when that fetch does.
+branch_merged() {
+  local slug url="" head nwo row open src wt
+  slug="$(basename "$1" .md)"
+  read -r url head <<< "$(awk -v k="@story/${slug}" 'substr($1, index($1, "@")) == k { print $2, $3; exit }' <<< "${PR_STATES}")"
+  nwo="$(awk -v s="${slug}" '$2 == s { print $1; exit }' <<< "${BRANCH_ASKED}")"
+  if [[ -z "${url}" && -n "${nwo}" ]]; then
+    open="$(gh pr list -R "${nwo}" --head "story/${slug}" --state open --json url --jq length </dev/null 2>/dev/null)" || return 1
+    row="$(gh pr list -R "${nwo}" --head "story/${slug}" --state merged --json url,headRefOid \
+      --jq '.[0] // empty | "\(.url) \(.headRefOid)"' </dev/null 2>/dev/null)" || return 1
+    url=-; [[ "${open}" != 0 ]] || read -r url head <<< "${row}"
+  fi
+  [[ -n "${url}" && "${url}" != - && "${head}" =~ ^[0-9a-f]{40}$ ]] || return 0
+  src="$(repo_dir "$(fm "$1" repo)")" || return 0
+  wt="$(worktree_for "${src}" "${slug}")"
+  git -C "${wt}" rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
+  git -C "${wt}" cat-file -e "${head}^{commit}" 2>/dev/null \
+    || git -C "${wt}" fetch -q origin "refs/pull/${url##*/}/head" </dev/null 2>/dev/null || return 1
+  ! git -C "${wt}" merge-base --is-ancestor HEAD "${head}" 2>/dev/null || echo "${url}"
+}
+
+# kept_build <story-file> — why a merged story's build in place must stay, as "<worktree> has ...": it
+# has uncommitted changes, or a HEAD the newest merged PR on story/<slug> does not hold (branch_merged),
+# such as commits made after the merge. Fails with nothing when there is no worktree or no such reason;
+# exits 2 when gh cannot read the branch.
+kept_build() {
+  local src wt url
+  src="$(repo_dir "$(fm "$1" repo)")" || return 1
+  wt="$(worktree_for "${src}" "$(basename "$1" .md)")"
+  [[ -d "${wt}" ]] || return 1
+  if [[ -n "$(git -C "${wt}" status --porcelain 2>/dev/null)" ]]; then echo "${wt} has uncommitted changes"; return 0; fi
+  url="$(branch_merged "$1")" || return 2
+  [[ -z "${url}" ]] || return 1
+  echo "${wt} has commits that no merged PR on story/$(basename "$1" .md) holds"
+}
+
 # pr_state <url> — the PR's state as gh gives it (OPEN, CLOSED or MERGED); fails when gh cannot read it.
-pr_state() { gh pr view "$1" --json state | json "d['state']"; }
+# A state pr_batch read is taken from PR_STATES, with no call.
+pr_state() {
+  local key st=""
+  key="$(pr_key "$1")" && st="$(awk -v k="${key% *}#${key#* }" '$1 == k { print $2; exit }' <<< "${PR_STATES}")"
+  if [[ -n "${st}" ]]; then echo "${st}"; return 0; fi
+  gh pr view "$1" --json state | json "d['state']"
+}
 
 # reconcile — for each item in review: finish it once every PR it lists has merged; send it back to
-# ready, saying which, if any closed without merging; otherwise leave it waiting. A story's build is
+# ready, saying which, if any closed without merging; otherwise leave it waiting. A story review held
+# (blocked), or ready, with a prs: line is finished the same way once every PR on it merged, and
+# otherwise left as it is. A story with its build in place and no prs: line, in review or ready, is finished when the PR on
+# story/<slug> that holds its worktree's HEAD merged (branch_merged); a branch gh cannot read holds the pull,
+# as an unread PR does. Each such story goes in review with its merged PRs first, with a found: line
+# naming them; one whose worktree holds work its merged PR does not (kept_build) holds the pull. The PRs are read first, in
+# one gh call per repo (pr_batch over reconcile_reads), and afresh after the pull. A story's build is
 # cleared (clear_build) before the pull, while its file still names its repo: always once it merged,
 # after closing its builder if one is open (still in review, so close counts nothing), and saying so
 # when herdr cannot tell whether one is; after a
@@ -3664,12 +3830,27 @@ pr_state() { gh pr view "$1" --json state | json "d['state']"; }
 # now is cleared, and its unstarted fix retired (green_mains). Before the pull, each story stacked on a
 # merged story's PR is restacked, once per merge (restack_children).
 reconcile_board() {
-  local f slug url state closed waiting urls unread="" merged=() merged_files=() merged_prs=() i
+  local f slug url state closed waiting urls st was why rc unread="" kept="" merged=() merged_files=() merged_prs=() i
+  pr_batch "$(reconcile_reads)"
   while IFS= read -r f; do
-    [[ "$(fm "${f}" status)" == review ]] || continue
+    st="$(fm "${f}" status)"
+    case "${st}" in review|blocked|ready) ;; *) continue ;; esac
+    [[ "${st}" == review || "${f}" == "${BOARD}/stories/"* ]] || continue
     slug="$(basename "${f}" .md)"
+    # A ready story with a prs: line (a held one unblock readied) goes by it, as one in review does.
     read -r -a urls <<< "$(fm "${f}" prs)"
-    if [[ ${#urls[@]} -eq 0 ]]; then echo "in review with no prs: line: ${slug}"; continue; fi
+    if [[ ${#urls[@]} -eq 0 ]]; then
+      # Not a review held for its parents (blocked with no prs: line): unblock's, never reconcile's.
+      [[ "${st}" != blocked ]] || continue
+      # An epic has no branch: one with no prs: line waits, as before.
+      if [[ "${f}" != "${BOARD}/stories/"* ]]; then echo "in review with no prs: line: ${slug}"; continue; fi
+      # A branch gh cannot read holds the pull, as an unread PR does: its PR may delete the story.
+      if ! url="$(branch_merged "${f}")"; then
+        echo "cannot read the PRs on story/${slug}; ${slug} stays ${st}"; unread+="${unread:+, }story/${slug} (${slug})"; continue
+      fi
+      if [[ -z "${url}" ]]; then [[ "${st}" != review ]] || echo "in review with no prs: line: ${slug}"; continue; fi
+      urls=("${url}")
+    fi
     closed=""; waiting=0
     for url in "${urls[@]}"; do
       if ! state="$(pr_state "${url}")"; then
@@ -3682,6 +3863,8 @@ reconcile_board() {
       esac
     done
     if [[ -n "${closed}" ]]; then
+      # A held review's closed PR is the lead's: swarm.sh status lists the story as blocked.
+      [[ "${st}" == review ]] || continue
       if [[ "${f}" == "${BOARD}/stories/"* ]]; then
         case "$(builder_state "${slug}")" in
           none) clear_build "${slug}" "the PR of ${slug} closed unmerged" "[]" </dev/null ;;
@@ -3693,6 +3876,24 @@ reconcile_board() {
       record_event reconcile "${slug}" "ok (reopened)"
       echo "back to ready: ${slug} (closed without merging:${closed})"
     elif [[ ${waiting} -eq 0 ]]; then
+      # A merged story that was ready, held, or in review with no prs: line goes in review with its PRs
+      # first: the close then counts nothing, and a reconcile that holds the pull still finds them.
+      if [[ "${st}" != review || -z "$(fm "${f}" prs)" ]]; then
+        # Its build is never cleared under work its merged PR does not hold. The pull is held too: the
+        # PR may delete the story, and with it the way to finish it.
+        rc=0; why="$(kept_build "${f}")" || rc=$?
+        if [[ ${rc} == 2 ]]; then
+          echo "cannot read the PRs on story/${slug}; ${slug} stays ${st}"; unread+="${unread:+, }story/${slug} (${slug})"; continue
+        fi
+        if [[ ${rc} == 0 ]]; then
+          echo "kept: ${slug}'s PR ${urls[*]} merged, but ${why}, so ${slug} stays as it is; move that work to a new branch or drop it, then run reconcile again"
+          kept+="${kept:+, }${slug}"; continue
+        fi
+        was="${st}"; [[ "${st}" != blocked ]] || was="blocked, its review held"
+        [[ "${st}" != review ]] || was="in review with no prs: line"
+        state_set "${f}" status review prs "${urls[*]}" held_by ""
+        echo "found: ${slug}'s PR ${urls[*]} merged while ${slug} was ${was}; it is in review with that PR now, to finish"
+      fi
       if [[ "${f}" == "${BOARD}/stories/"* ]]; then
         merged_build "${slug}" </dev/null   # stdin is this loop's list
         [[ -z "${CLOSE_PANE_KEPT}" ]] \
@@ -3717,6 +3918,10 @@ reconcile_board() {
   if [[ ${#merged[@]} -gt 0 ]]; then has_upstream || due=0; else behind_upstream || due=0; fi
   if [[ ${due} == 1 && -n "${unread}" ]]; then
     echo "reconcile: not pulling ${PROJECT_DIR}: gh cannot read ${unread}; fix that, then run reconcile again" >&2
+    due=0
+  fi
+  if [[ ${due} == 1 && -n "${kept}" ]]; then
+    echo "reconcile: not pulling ${PROJECT_DIR}: the merged builds of ${kept} hold work their merged PR does not; move it to a new branch or drop it, then run reconcile again" >&2
     due=0
   fi
   if [[ ${due} == 1 ]]; then
@@ -3747,6 +3952,8 @@ reconcile_board() {
   # holds inside it, a failed step or a die there is said and reconcile goes on.
   ( set -e; green_mains ) &
   wait $! || echo "clearing a red main failed (exit $?); reconcile goes on"
+  # A PR may have merged since the batch read it: the stories the pull took off are read afresh.
+  PR_STATES=""; BRANCH_ASKED=""
   [[ ${BOARD_IN_REPO} == 0 ]] || drop_gone_state
 }
 

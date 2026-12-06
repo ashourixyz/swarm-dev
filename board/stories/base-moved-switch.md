@@ -1,0 +1,25 @@
+---
+kind: code
+status: blocked
+epic: port-merge-base
+risk: high
+port: true
+depends_on: [base-fixtures, origin-repo-switch, adapter-group-kill, ci-gate-go-behind, ci-gate-switch, merge-deps-context, config-port, readers-exit, port-wait-pr]
+needs: base-fixtures: the board-only and compare fixtures the differential run reads. origin-repo-switch: OriginRepo, the own-repo rule. adapter-group-kill: the group kill on every bounded git and gh call this switch makes live. ci-gate-go-behind: the behind mode, run in-process. ci-gate-switch: its edit of bin/lib/merge.sh:base_moved, which this replaces. merge-deps-context: Deps.Context, the compare's deadline. config-port: the body-fixture pattern.; the epics this one waits on (readers-exit, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/merge/basemoved.go, internal/merge/basemoved_test.go, cmd/swarm/base_moved.go, cmd/swarm/base_moved_test.go, bin/ported/_base-moved, bin/ported/_pull-first, bin/lib/merge.sh:base_moved, bin/lib/merge.sh:pull_first, bin/swarm.sh:_base-moved read-only line, tests/events_test.sh:_base-moved RO_EXPECTED line, tests/diff_fixtures_base_moved.sh, tests/nopy_list.txt:base_moved_body line, docs/port/exit-codes.tsv:_base-moved and _pull-first rows, scripts/test-map.tsv:internal/merge/basemoved row]
+estimate_lines: 280
+easy: false
+---
+
+# base_moved's check runs in Go, and bash's base_moved and pull_first run the binary
+
+Needs base-fixtures' fixtures, OriginRepo (origin-repo-switch), the group kill (adapter-group-kill), the behind mode run in-process (ci-gate-go-behind), ci-gate-switch's edit of base_moved, Deps.Context (merge-deps-context) and config-port's body-fixture pattern. Planned ahead of its dependency epics (2026-12-06): every story waits on readers-exit, port-wait-pr and the epics before them. risk high: it decides whether merge merges the base in first. P2's port PR for base_moved and pull_first (bin/lib/merge.sh:688-743,1038). internal/merge/basemoved.go: BaseMoved runs the behind mode in-process, with the board's paths bash passes (board_paths stays bash) and the waits bash passes, inside the compare wait. It gives nothing to merge in, the count to merge in, or the refusal word for word: the compare's error, BEHIND_UNLISTED's merge-in text, the timeout, a count that does not parse. For a gain only on board paths, OriginRepo must name <owner/repo> in lower case, each of its causes worded as base_moved words it now (no origin, no answer within the wait, gh failed, no name), so the rule has one copy. With <merged> set each says to pull first. PullFirst is the pull_first sentence, its one copy. Entries in cmd/swarm/base_moved.go: `_base-moved <owner/repo> <head> <base> <pr> <board paths> <compare wait> <read wait> [<merged>]` (exit 0 nothing to merge in, 3 with the count, 1 with the refusal) and `_pull-first`. Each new entry joins READ_ONLY_COMMANDS and tests/events_test.sh's RO_EXPECTED on a line of its own (`READ_ONLY_COMMANDS+=" <names>"`), never lengthening the shared line, as _dropped-lines and _union-file are listed. bash base_moved becomes glue that passes `${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}` and `${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}` and sets BASE_BEHIND or calls merge_fail with the line; pull_first becomes one binary_run line; base_rounds, base_wait and merge_pr do not change. The waits keep their one bash copy, so swarm-names.tsv does not change. Body fixture base_moved_body in tests/diff_fixtures_base_moved.sh runs both entries. Its body fixture follows config-port's pattern: on a tree with no marker for the entry it runs nothing, and it drops the entry's output, so the differential run sees no difference and tests/nopy_test.sh sees its starts; the public-command fixtures are the parity proof. docs/port/exit-codes.tsv gains their rows. Repeat merge_base_moved_test.sh's mutation proofs on the Go. The PR body maps the deleted bash to its Go (P6). Its scripts/test-map.tsv row goes above the internal/merge/** row (scripts/test-map.tsv:75), as select_tests.py takes the first row that matches.
+
+**Done when:**
+- tests/merge_base_moved_test.sh, merge_base_update_test.sh and merge_test.sh pass as main has them.
+- tests/diff_run.sh --base <base> HEAD is clean for tests/diff_fixtures_merge_base.sh and diff_fixtures_base_moved.sh, and the merge fixtures are clean over ten runs head against head.
+- tests/nopy_list.txt has `base_moved_body python3 awk sed perl curl`, and tests/nopy_test.sh passes.
+- bash's base_moved makes no compare, gh or git call, and pull_first is one binary_run line.
+- The repeated mutation proofs go red on a worktree copy without .git (the own-repo check dropped, the lower-casing dropped, the pull-first tail dropped); the PR quotes the FAIL lines.
+- scripts/select-tests.sh on this branch maps internal/merge/basemoved.go to the new row's tests, not to the internal/merge/** row's.
+- shellcheck and make check pass; gofmt -l . prints nothing; go vet ./..., go test ./... (internal/layers included) and scripts/select-tests.sh --run pass.
