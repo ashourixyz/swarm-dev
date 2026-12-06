@@ -101,13 +101,15 @@ story() {
 }
 # commit <message> — commit the fixture's tree; the commit's SHA in SHA.
 commit() { tick && git -C "${P}" add -A && git -C "${P}" commit -q -m "$1" && SHA="$(git -C "${P}" rev-parse HEAD)"; }
-# pr <number> <head> <sha> — gh lists PR <number> from <head>, merged as <sha>.
+# pr <number> <head> <sha> [<author>] — gh lists PR <number> from <head>, merged as <sha>, by <author>
+# (t by default): a bot as gh names one, app/<name> with is_bot true, else a user.
 PRS=""
-pr() { PRS+="$1 $2 $3${NL}"; }
+pr() { PRS+="$1 $2 $3 ${4:-t}${NL}"; }
 write_prs() {
   python3 -I -c '
 import json, sys
-prs = [{"number": int(n), "headRefName": h, "mergeCommit": {"oid": s}} for n, h, s in (l.split() for l in sys.stdin if l.strip())]
+prs = [{"number": int(n), "headRefName": h, "mergeCommit": {"oid": s}, "author": {"login": a, "is_bot": a.startswith("app/")}}
+       for n, h, s, a in (l.split() for l in sys.stdin if l.strip())]
 prs.append({"number": 99, "headRefName": "story/s2", "mergeCommit": None})   # a merged PR gh gives no commit for
 json.dump(prs, sys.stdout)' <<< "${PRS}" > "${ROOT}/prs.json"
 }
@@ -212,7 +214,7 @@ check "a rebase-merged fix: true PR whose earlier commit deleted its own story f
 check "a --no-ff merge of a fix: true story a direct push added is read at its first parent: not printed" no "$(starts "${OUT}" "${NOFF2:0:7} " && echo yes || echo no)"
 check "a direct push that takes fix: true away, then a rebase PR that deletes the story first: printed as a non-fix" yes "$(has "${OUT}" "${L_UNMARK2}" && echo yes || echo no)"
 check "one gh pr list of the PRs merged from the day before the tag's commit date" \
-  "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit --limit 1000" "$(cat "${ROOT}/gh.log")"
+  "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000" "$(cat "${ROOT}/gh.log")"
 check "no git log call" 0 "$(grep -cE '(^| )log( |$)' "${ROOT}/git.log" || true)"
 # The walk itself: today's git gives a first-parent walk's merges the same answer with or without
 # --full-history, so only the call shows the flag that keeps a merge TREESAME to its second parent on
@@ -281,7 +283,7 @@ rm "${ROOT}/gh.fail"
 nf v1.2.0 "${C4}"
 check "the next run gives the real answer, and caches it" "0|${WIN}|1" "${CODE}|${OUT}|$(cached_files)"
 check "the cache file is named for the rule, the board's path and both SHAs" \
-  "${P}/.swarm/gh-cache/o--r/non-fix/rule2-docs%2F-${OLD}-${C4}.json" "$(find "${P}/.swarm/gh-cache" -name '*.json')"
+  "${P}/.swarm/gh-cache/o--r/non-fix/rule3-docs%2F-${OLD}-${C4}.json" "$(find "${P}/.swarm/gh-cache" -name '*.json')"
 : > "${ROOT}/gh.fail"
 nf v1.2.0 "${C4}"
 check "a second run on the same SHAs with gh failing prints the first run's answer from the cache" "0|${WIN}|no gh" \
@@ -356,5 +358,35 @@ ${C1:0:7} #3 story/s1: no board/stories/s1.md before the merge
 ${C2:0:7} #4 story/s2: no board/stories/s2.md before the merge
 ${C3:0:7} #5 story/s3: no board/stories/s3.md before the merge
 ${L_X}|2" "${CODE}|${OUT}|$(cached_files)"
+
+# --- A dependency bot's version bump, after s13: a fix when gh names its author as the Dependabot or
+# Renovate bot, its head starts with that bot's name and a /, and it changes only dependency pins.
+board_dir docs
+mkdir -p "${P}/.github/workflows" "${P}/.github/actions/setup" "${P}/sub"
+printf 'uses: actions/checkout@1111111\n' > "${P}/.github/workflows/ci.yml"; printf 'module x\n' > "${P}/go.mod"; : > "${P}/sub/go.sum"
+printf 'uses: actions/setup-go@1111111\n' > "${P}/.github/actions/setup/action.yml"
+commit "workflows by hand"; WF="${SHA}"; pr 30 story/s1 "${WF}"
+printf 'uses: actions/checkout@2222222\n' > "${P}/.github/workflows/ci.yml"; commit "dependabot: bump checkout"; DB="${SHA}"
+pr 31 dependabot/github_actions/actions-9b754199e2 "${DB}" app/dependabot
+write_prs
+nf "${WF}" "${DB}" SWARM_GH_FRESH=1
+check "the only change since <from> is a Dependabot PR that moves a workflow's pinned SHA: nothing prints, so the patch passes" "0|" "${CODE}|${OUT}"
+printf 'uses: actions/checkout@3333333\n' > "${P}/.github/workflows/ci.yml"; echo b > "${P}/bin/b"; commit "dependabot: bump and more"; DB_MORE="${SHA}"
+pr 32 dependabot/github_actions/more "${DB_MORE}" app/dependabot
+printf 'uses: actions/checkout@4444444\n' > "${P}/.github/workflows/ci.yml"; commit "a person on a dependabot/ branch"; DB_USER="${SHA}"
+pr 33 dependabot/github_actions/by-hand "${DB_USER}" alice
+printf 'uses: actions/checkout@5555555\n' > "${P}/.github/workflows/ci.yml"; commit "dependabot on another branch"; DB_BRANCH="${SHA}"
+pr 34 bump-actions "${DB_BRANCH}" app/dependabot
+printf 'uses: actions/checkout@6666666\n' > "${P}/.github/workflows/ci.yml"; commit "dependabot on renovate's branch"; DB_CROSS="${SHA}"
+pr 35 renovate/actions "${DB_CROSS}" app/dependabot
+printf 'module x\ngo 1.22\n' > "${P}/go.mod"; echo h > "${P}/sub/go.sum"; printf 'uses: actions/setup-go@2222222\n' > "${P}/.github/actions/setup/action.yml"
+commit "renovate: go.mod, a go.sum below the root and an action"; RV="${SHA}"; pr 36 renovate/go-deps "${RV}" app/renovate
+write_prs
+nf "${DB}" "${RV}" SWARM_GH_FRESH=1
+check "a Dependabot PR that changes a file outside the pins, a user's PR on a dependabot/ branch, a bot's PR on another branch and Dependabot on renovate/ each print; Renovate's go.mod, nested go.sum and action bump does not" \
+  "0|${DB_MORE:0:7} #32 dependabot/github_actions/more: not a story or fix-main branch
+${DB_USER:0:7} #33 dependabot/github_actions/by-hand: not a story or fix-main branch
+${DB_BRANCH:0:7} #34 bump-actions: not a story or fix-main branch
+${DB_CROSS:0:7} #35 renovate/actions: not a story or fix-main branch" "${CODE}|${OUT}"
 
 if [[ ${fails} -eq 0 ]]; then echo "all non_fix_change checks passed"; else echo "${fails} non_fix_change check(s) failed"; exit 1; fi

@@ -1201,8 +1201,11 @@ Otherwise the line names the first `tests/` file they do not list.
 Any other `port:` value is no fix, as for `fix:`.
 When the story's `fix:` has a value, `port:` is not read: `fix: true` passes as above, and any other value is no fix.
 An empty `fix:` counts as no `fix:` at all.
+A merged PR by Dependabot or Renovate is a fix too, in any repo, when gh names its author `app/dependabot` or `app/renovate` and its head branch starts `dependabot/` or `renovate/` to match.
+It must also change only files in the `workflows` and `actions` folders of `.github/`, `go.mod`, `go.sum` or a lock or manifest file in `BOT_PIN_FILES` (bin/lib/board.sh).
 Each change is judged as one commit, so a rebase merge's earlier commits, which no PR lists, are still no fix.
 In any other repo, or when the plugin's `plugin.json` names no GitHub repository, only `fix: true` stories and fix-main builds count.
+A dependency bot's version bump counts there too.
 When every change is a fix, `next` prints a bare `release`, and a bare release is always a patch.
 Any other change makes the release a minor, and so does a check that cannot answer.
 A minor needs a done retro file first: `<board>/retros/v<version>.md` on `origin/<base>`, with `covers:` and `done:` in the [retros README](../templates/docs/retros/README.md)'s format.
@@ -1345,6 +1348,7 @@ A tag that is missing, or not on the base, refuses the patch, even one whose bod
 There is no pass for a first release: tag the last release on origin.
 Every change from that tag to the base must come from a `fix: true` story or a `story/fix-main-<sha7>` build, as `next` tells a fix (§ Releases above).
 In swarm-dev's own repo it may also come from a `port: true` story whose changed `tests/` files are all in its `touches`, or change only files under `tests/`.
+In any repo it may also be a dependency bot's version bump: a merged PR whose author gh names `app/dependabot` or `app/renovate`, whose head branch starts `dependabot/` or `renovate/` to match, and which changes only dependency pins (§ Releases above).
 merge reads the merged PRs from gh each time, skipping the cache `next` uses.
 A change that is no fix refuses with `--release: v<new> is a patch, but <change>: cut a minor after its retro`.
 Once a feature lands, no patch can go out until the next minor, which needs its retro.
@@ -1353,8 +1357,8 @@ Before the merge it prints `note: <slug> has no fix: true or port: true, so the 
 It reads the two keys from the story's front matter as the gate does.
 It prints no note for a story with either key set to `true`, or for a PR that changes only files under `tests/` and the board.
 A read that fails refuses too, naming it.
-On a pass, merge prints `retro gate: v<new> is a minor; <board>/retros/v<new>.md covers v<a.b.c>..v<new>, done <date>`, or `retro gate: v<new> is a patch; every change since v<old> is from a fix: true story or a fix-main build`.
-In swarm-dev's own repo the patch's line is `retro gate: v<new> is a patch; every change since v<old> is from a fix: true or port: true story, a fix-main build or a change only under tests/`.
+On a pass, merge prints `retro gate: v<new> is a minor; <board>/retros/v<new>.md covers v<a.b.c>..v<new>, done <date>`, or `retro gate: v<new> is a patch; every change since v<old> is from a fix: true story, a fix-main build or a dependency bot's version bump`.
+In swarm-dev's own repo the patch's line is `retro gate: v<new> is a patch; every change since v<old> is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/`.
 On a board outside the project's repo, git holds no retro file or story history to read, so the gate refuses every release, and the refusal ends `merge it yourself if it may ship without a retro`.
 
 ### Publishing a release

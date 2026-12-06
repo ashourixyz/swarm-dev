@@ -202,7 +202,7 @@ exit 1
 GH
 } > "${ROOT}/bin/gh"
 chmod +x "${ROOT}/bin/gh"
-GATE_FILE="o--r/non-fix/rule2-docs%2F-$(git -C "${G}" rev-parse v1.2.0)-$(git -C "${G}" rev-parse origin/main).json"
+GATE_FILE="o--r/non-fix/rule3-docs%2F-$(git -C "${G}" rev-parse v1.2.0)-$(git -C "${G}" rev-parse origin/main).json"
 S9="$(git -C "${G}" rev-parse --short=7 origin/main) #3 story/s9: docs/stories/s9.md had no fix: true before the merge"
 # gate_next <cache> [VAR=value...] — swarm.sh next in G with the cache in <cache>: its output in OUT.
 gate_next() {

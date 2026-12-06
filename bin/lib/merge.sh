@@ -3712,9 +3712,9 @@ elif json.dumps(o, sort_keys=True) != json.dumps(n, sort_keys=True):
 # (release_tag, by its SHA, never the local tag) is on the base and every change from it to RELEASE_BASE
 # is a fix (non_fix_change, through release_changes, read fresh, not from its cache). RELEASE_TAG is set
 # to that tag's commit for a patch, else empty. On a pass it prints one line, which merge's output keeps;
-# for a patch in this plugin's own repo (plugin_own) that line names the fixes non_fix_change takes
-# there alone, port: true stories and changes only under tests/, beside fix: true stories and fix-main
-# builds. Otherwise it refuses, naming the retro file, the change that is no fix or the read that failed. Every
+# for a patch that line names the fixes non_fix_change takes: fix: true stories, fix-main builds and
+# dependency bots' version bumps, and in this plugin's own repo (plugin_own) port: true stories and
+# changes only under tests/ too. Otherwise it refuses, naming the retro file, the change that is no fix or the read that failed. Every
 # refusal on a board outside the repo, where neither read can pass, says to merge the PR by hand.
 release_retro() {
   local a b c d out err rc=0 hand=""
@@ -3736,9 +3736,9 @@ release_retro() {
     || merge_fail "--release: v$4 is a patch, but the fixes since v$3 cannot be read (${err#failed: })${hand}"
   [[ -z "${out}" ]] || merge_fail "--release: v$4 is a patch, but ${out%%$'\n'*}: cut a minor after its retro${hand}"
   if plugin_own "$1"; then
-    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true or port: true story, a fix-main build or a change only under tests/"
+    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"
   else
-    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true story or a fix-main build"
+    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true story, a fix-main build or a dependency bot's version bump"
   fi
 }
 
