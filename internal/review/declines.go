@@ -1,5 +1,6 @@
 // Package review holds the rules of codex's story review that read the board's logs: what the
-// review prompt says about the findings declined on a PR before.
+// review prompt says about the findings declined on a PR before. It also maps an agent's name, which
+// herdr may hold cut, back to the slug it is for (names.go).
 package review
 
 import (

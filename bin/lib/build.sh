@@ -2522,6 +2522,8 @@ conductor_inbox() { echo "${PROJECT_DIR}/.swarm/inbox/$1"; }
 # conduct_epic <agent> — the epic a conductor's agent name is for. The name may be cut at 32
 # characters, so it is matched against the conductors started here (their briefs), which outlive
 # the epic's own file. Two long epics can share a cut name; the newest brief is the one running.
+# With no brief, it is the one epic on the board whose conductor's name it is (name_to_slug), so a
+# cut name still finds its epic; else the name without conduct-.
 conduct_epic() {
   local f e want
   want="$(agent_name "$1")"
@@ -2531,7 +2533,7 @@ conduct_epic() {
     e="$(basename "${f}" .md)"; e="${e#conduct-}"
     [[ "$(conductor_name "${e}")" == "${want}" ]] && { echo "${e}"; return; }
   done < <(ls -t "${PROJECT_DIR}/.swarm/briefs"/conduct-*.md 2>/dev/null)
-  echo "${want#conduct-}"
+  board epics | name_to_slug "${want}" conduct- 2>/dev/null || echo "${want#conduct-}"
 }
 
 # epic_env <epic> — the env: names of the stories in <epic> (empty: the stories with no epic) that a
