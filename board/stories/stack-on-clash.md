@@ -1,7 +1,7 @@
 ---
 kind: code
 status: ready
-touches: [bin/lib/board.sh:unblock stacked, bin/swarm.sh:CONFIG_KEYS, docs/reference-building.md:Stacked builds, tests/backlog_test.sh:stack on clash]
+touches: [bin/lib/board.sh:unblock stacked, bin/settings/stack_on_clash, docs/reference-building.md:Stacked builds, tests/backlog_test.sh:stack on clash]
 estimate_lines: 220
 easy: false
 ---
@@ -16,5 +16,5 @@ The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - With `on`, a story clashing with one open PR starts stacked on its branch. With `off`, or with two clashing PRs, it waits as today. These are in tests/backlog_test.sh.
-- The setting is in CONFIG_KEYS and docs/method.md's settings table.
+- The setting is its own file under bin/settings/ (since https://github.com/ashourixyz/swarm-dev/pull/1380) and in docs/method.md's settings table.
 - Each case fails when its part is removed (proved on a worktree copy, as AGENTS.md says).
