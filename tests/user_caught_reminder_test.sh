@@ -13,7 +13,7 @@ root="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${root}"' EXIT
 root="$(cd "${root}" && pwd -P)"
 export CLAUDE_CONFIG_DIR="${root}/claude-config"   # under its own root, so parallel runs share no ~/.claude
-unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT   # a builder running make test has them
+unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT CLAUDE_PROJECT_DIR   # a builder running make test, or a hook, has them
 REMINDER='If this message points out a problem the swarm or the lead missed, log it first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the list in /swarm-dev:swarm; an unknown one fails and lists them.'
 fails=0
 
@@ -64,6 +64,14 @@ SWARM_PROJECT="${project}" run "${root}/project-wt/story-a"
 check "nor with SWARM_PROJECT naming the project" [ "${out}|${rc}" = "|0" ]
 run "${other}"
 check "outside a swarm project it prints nothing" [ "${out}|${rc}" = "|0" ]
+# The lead's session folder (CLAUDE_PROJECT_DIR) counts before the shell's, and a plugin copy (which
+# holds swarm-dev's own config) is no lead's project.
+cache="${CLAUDE_CONFIG_DIR}/plugins/cache/swarm-dev/swarm-dev/1.0.0"
+mkdir -p "${cache}/.claude/swarm"; : > "${cache}/.claude/swarm/config"
+CLAUDE_PROJECT_DIR="${project}" run "${other}"
+check "the session folder counts before the shell's: the lead's shell elsewhere still gets the reminder" [ "${out}|${rc}" = "${REMINDER}|0" ]
+run "${cache}"
+check "a shell in the plugin cache with no session folder gets nothing" [ "${out}|${rc}" = "|0" ]
 
 # hooks.json's UserPromptSubmit commands, run as Claude Code would (through sh, under
 # CLAUDE_PLUGIN_ROOT), on an input naming the project, from outside it: agent-state.sh prints
