@@ -22,6 +22,15 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Sleeps honour SWARM_SLEEP_SCALE, and the binary ends on the same signals with the same exit codes.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the user (2026-12-06):**
+- ci-gate-go-poll moves ci_gate.py's poll rule into internal/merge as a port, with no new rule; merge-deps-context changes only its plumbing.
+
 **Your part:**
 - Carve-out (HLD:480-485): none expected. A story is listed only if it edits merge_pr's own wait for CI.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

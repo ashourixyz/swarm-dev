@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -272,6 +273,7 @@ type droppedScan struct {
 	hasMB   bool
 	counted map[droppedAt]*droppedCounts   // each file read, its lines counted once
 	spares  map[droppedFile]*droppedCounts // spare's
+	asBase  map[droppedFile]bool           // untouched's
 	mosts   map[droppedMostAt]*droppedCounts
 	short   map[droppedTextAt]int // the copies of a line the merge's file is short of, less those printed
 	counts  map[droppedTextAt]droppedKept
@@ -301,7 +303,7 @@ func (r *droppedRange) scan(m string, sd droppedSides) ([]droppedEntry, error) {
 	}
 	s := &droppedScan{
 		droppedRange: r, reads: droppedReadsOf(r.git, m), merge: m, sides: sd, ours: droppedSecond,
-		counted: map[droppedAt]*droppedCounts{}, spares: map[droppedFile]*droppedCounts{},
+		counted: map[droppedAt]*droppedCounts{}, spares: map[droppedFile]*droppedCounts{}, asBase: map[droppedFile]bool{},
 		mosts: map[droppedMostAt]*droppedCounts{}, short: map[droppedTextAt]int{}, counts: map[droppedTextAt]droppedKept{},
 		origins: map[droppedTextAt]*droppedOrigin{}, baseDiffs: map[droppedFile][]droppedChange{},
 		replaced: map[droppedEditAt]map[string]bool{}, edited: map[droppedEditAt]int{},
@@ -396,7 +398,8 @@ type droppedSidesCounts struct {
 // first is what the first removed copy of a line sets. The merge's own sides say how many copies a
 // merge of them keeps (droppedOwed): the base side's copies where the PR side holds base commits,
 // else the base's. The file is short of those less the merge's own, or of none where the base has
-// no copy or no longer has the line (gone). Where the head has no such file, the PR deleted it, and
+// no copy or no longer has the line (gone), or where the head holds the file as the base does
+// (untouched). Where the head has no such file, the PR deleted it, and
 // the file is short of no more than the base's copies (the most any commit of holds has, so a base
 // commit a stacked build's side holds counts) beyond the merge base of the sides: only the base's
 // own changes since then can be lost, so a file the base did not change holds nothing.
@@ -431,6 +434,15 @@ func (s *droppedScan) first(l droppedLine, at droppedTextAt, c droppedSidesCount
 		}
 		if name == nil {
 			short = min(short, c.base.of(l.text)-c.root.of(l.text))
+		}
+	}
+	if short > 0 {
+		same, err := s.untouched(l.file, l.after)
+		if err != nil {
+			return err
+		}
+		if same {
+			short = 0
 		}
 	}
 	s.short[at] = short
@@ -528,6 +540,45 @@ func (s *droppedScan) gone(path, after, text []byte) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// untouched reports whether the head holds the file line for line as base, or the merge base of base
+// and head, holds it, each read under its own name for it. The PR's diff then leaves the file as the
+// base has it, so no line of it is dropped, however many copies the PR's side held at a merge: a
+// duplicate an earlier merge left on the PR's side and a later one took out is the PR's own, not
+// the base's. It is false where the head has no such file. Read once per file.
+func (s *droppedScan) untouched(path, after []byte) (bool, error) {
+	key := droppedFileOf(path, after)
+	if got, ok := s.asBase[key]; ok {
+		return got, nil
+	}
+	head, err := s.lines(s.head, path, after)
+	if err != nil {
+		return false, err
+	}
+	same := false
+	for _, rev := range s.later {
+		if head == nil || same {
+			break
+		}
+		base, err := s.lines(rev, path, after)
+		if err != nil {
+			return false, err
+		}
+		same = base != nil && slices.EqualFunc(head, base, bytes.Equal)
+	}
+	s.asBase[key] = same
+	return same, nil
+}
+
+// lines is the file's lines at rev, read under rev's own name for it; nil where rev has none of
+// its names.
+func (s *droppedScan) lines(rev string, path, after []byte) ([][]byte, error) {
+	if err := droppedEncodable(rev); err != nil {
+		return nil, err
+	}
+	_, got, err := s.reads.named(rev, path, after)
+	return got, err
 }
 
 // spare is the head's copies of each line of the file beyond the most that base or the merge base

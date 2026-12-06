@@ -28,7 +28,7 @@ diff_gate_git_env() {
     GIT_CONFIG_KEY_1=tag.forceSignAnnotated GIT_CONFIG_VALUE_1=false GIT_CONFIG_KEY_2=commit.gpgSign GIT_CONFIG_VALUE_2=false
 }
 
-# --- next: next_test.sh's release_repo, in the own repo.
+# --- next: next_fixture.sh's release_repo, in the own repo.
 
 # diff_gate_next_project — a project at ${ROOT}/proj whose plugin.json says 1.2.0, tagged v1.2.0, with
 # an origin at ${ROOT}/origin.git and a board in docs/. Its gh stub, ${ROOT}/bin/gh, names the own repo
