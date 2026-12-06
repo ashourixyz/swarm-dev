@@ -32,6 +32,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # Before the gate, so no board_only condition applies: the check is quick, and a config-only PR must not skip it. A bad value
+      # (sonnet_share = 0.3 once merged) otherwise breaks every swarm.sh call after the merge.
+      # SWARM_PROJECT names the checkout, so the call reads this PR's own config and nothing else.
+      - name: Load the project's .claude/swarm/config
+        env:
+          SWARM_PROJECT: ${{ github.workspace }}
+        run: bash bin/swarm.sh config
       - name: Gate a board-only or version-only PR
         id: gate
         env:
