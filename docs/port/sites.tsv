@@ -20,7 +20,6 @@ bin/lib/agents.sh	sign_blocked	panes	1	helpers-panes
 bin/lib/agents.sh	sign_held	panes	1	helpers-panes
 bin/lib/agents.sh	test_running	panes	1	helpers-panes
 bin/lib/agents.sh	usage_state	panes	1	helpers-panes
-bin/lib/board.sh	non_fix_cache	gh_cache	1	helpers-shared
 bin/lib/lifecycle.sh	archive_session	report	1	helpers-shared
 bin/lib/lifecycle.sh	prompt_lines	panes	1	helpers-panes
 bin/lib/lifecycle.sh	prompt_lines	report	1	helpers-panes

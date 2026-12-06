@@ -20,6 +20,10 @@ M=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; URL=https://github.com/o/r/pull/7
 mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/state" "${ROOT}/bin"
 # The user's settings allow swarm.sh merge, so a conductor may start under merge = agent (merge_rule_stop).
 mkdir -p "${CLAUDE_CONFIG_DIR}"; echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${CLAUDE_CONFIG_DIR}/settings.json"
+# Claude Code records one install, swarm-dev@swarm-dev: a release run from this checkout updates that one
+# (plugin_installed in bin/swarm.sh).
+mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"
+echo '{"version":2,"plugins":{"swarm-dev@swarm-dev":[{"scope":"user","installPath":"x","version":"1.2.0"}]}}' > "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"
 git -C "${P}" init -q
 # The board's repo has an origin, a local bare repo the gh stub names o/r (${FX}/origin).
 git init -q --bare "${ROOT}/origin.git"; git -C "${P}" remote add origin "${ROOT}/origin.git"

@@ -3368,7 +3368,8 @@ wait_pr() {
 # release_upgrade <owner/repo> <merge commit> <version> <main-ci exit> <base> <checked> <upgrade> — after
 # merge --release of this plugin's own repo (plugin_repo), with CI on the base green and <checked> set
 # (the merge commit is on the base release_check read: release_parent): once release_confirmed, update
-# the marketplace and the plugin, else warn, naming what RELEASE_UNMET says is unmet. Then, once release_move says yes (<upgrade> set by --upgrade, or a y
+# the marketplace and the plugin (plugin_installed names them for a copy outside the plugin cache; when
+# it cannot, warn, naming the installs it found and what to run, and update nothing), else warn, naming what RELEASE_UNMET says is unmet. Then, once release_move says yes (<upgrade> set by --upgrade, or a y
 # on a terminal), start the new version's swarm.sh upgrade (detached; bounded by UPGRADE_START_WAIT;
 # with release_path's PATH, so the agents it restarts find the new swarm.sh) in each of
 # agent_projects; else start none and print `upgrade not run: <why>` with the command for each. Last,
@@ -3378,9 +3379,10 @@ wait_pr() {
 # then and still exits 0) warns and moves on to the next project. None of these changes merge's exit code.
 # Each claude, gh and herdr call is bounded (within).
 release_upgrade() {
-  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at
+  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at unnamed=""
   own="$(plugin_repo)" || { echo "the plugin's plugin.json names no GitHub repository, so it is not updated"; return 0; }
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]] || { echo "$1 is not this plugin's repo (${own}), so the plugin is not updated"; return 0; }
+  plugin_installed || unnamed="${PLUGIN_WHY}"
   new="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/${MARKETPLACE}/${PLUGIN%@*}/$3/bin/swarm.sh"
   hint="run swarm.sh update, then ${new} upgrade in each project with agents"
   [[ $4 -eq ${MAIN_CI_OK} ]] || { echo "warning: CI on the base is not green, so the plugin was not updated: once v$3 is published, ${hint}"; return 0; }
@@ -3397,6 +3399,7 @@ release_upgrade() {
     esac
     return 0
   fi
+  [[ -z "${unnamed}" ]] || { echo "warning: the plugin was not updated and no agent was moved: ${unnamed}, then ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/<marketplace>/${PLUGIN%@*}/$3/bin/swarm.sh upgrade in each project with agents"; return 0; }
   if ! { within "${PLUGIN_UPDATE_WAIT}" claude plugin marketplace update "${MARKETPLACE}" \
       && within "${PLUGIN_UPDATE_WAIT}" claude plugin update "${PLUGIN}"; } </dev/null; then
     echo "warning: updating the plugin to $3 failed, so no agent was moved: ${hint}"; return 0

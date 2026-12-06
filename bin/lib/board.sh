@@ -1614,7 +1614,7 @@ staged_chain() {
 # looks there to tell a bare file from a part, so a local edit changes no answer it gives in another
 # repo. Exits 1, why on stderr, when the board is outside the repo (git holds no story history then),
 # <owner/repo> is not one, git cannot read <from> or <ref>, or gh fails, is cut or gives no list. A
-# caller counts exit 1 as a non-fix change. The answer is cached through gh_cache.py (GH_CACHE;
+# caller counts exit 1 as a non-fix change. The answer is cached through non_fix_cache (GH_CACHE;
 # SWARM_GH_FRESH set skips the cached read) under NON_FIX_RULE, the board's path and both SHAs, written only
 # once git and gh both answered, no line says no merged PR, no read passed a commit no PR lists (gh's
 # search can lag a fresh merge) and no change sits at a shallow clone's edge, which prints whatever its
@@ -1772,30 +1772,18 @@ port_unlisted() {
 }
 
 # non_fix_cache get|put <rule> <owner/repo> <board rel> <from> <to> — non_fix_change's cached answer, through
-# gh_cache.py: get prints it and fails when there is none (or SWARM_GH_FRESH is set); put writes stdin,
-# its last newline off. The file is <GH_CACHE>/<owner--repo>/non-fix/rule<rule>-<board>-<from>-<to>.json,
-# <board> the board's path from the repo root (board_rel, which swarm.sh resolves from board_dir) with
-# every byte but a-z, 0-9, ., _ and - as %XX. So it stays one file name, and two paths that differ only
-# in case stay two files on a disk that ignores case. With no cache (GH_CACHE empty), or a get under
-# SWARM_GH_FRESH, it fails at once, as gh_cache.py would, without starting python.
+# the binary's _non-fix-cache entry (cmd/swarm/non_fix_cache.go), with GH_CACHE as SWARM_GH_CACHE: get prints it
+# and fails when there is none (or SWARM_GH_FRESH is set); put writes stdin, its last newline off. The file is
+# <GH_CACHE>/<owner--repo>/non-fix/rule<rule>-<board>-<from>-<to>.json, <board> the board's path from the repo
+# root (board_rel, which swarm.sh resolves from board_dir) with every byte but a-z, 0-9, ., _ and - as %XX. So
+# it stays one file name, and two paths that differ only in case stay two files on a disk that ignores case.
+# With no cache (GH_CACHE empty), or a get under SWARM_GH_FRESH, it fails at once, starting no process.
+# binary_run runs in a subshell of its own: with no binary, or a build that fails, it dies, and that ends the
+# subshell alone, so the cache fails and non_fix_change works its answer out.
 non_fix_cache() {
   local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}"
   [[ -n "${GH_CACHE:-}" && ( "$1" == put || -z "${fresh}" ) ]] || return 1
-  SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${fresh}" python3 -I -c '
-import re, sys
-sys.path.insert(0, sys.argv[1])
-import gh_cache
-op, rule, repo, rel, a, b = sys.argv[2:8]
-board = "".join(chr(c) if re.fullmatch(rb"[a-z0-9._-]", bytes([c])) else "%%%02X" % c for c in rel.encode("utf-8", "surrogateescape"))
-name = "non-fix/rule%s-%s-%s-%s" % (rule, board, a, b)
-if op == "put":
-    gh_cache.put(repo, name, sys.stdin.read()[:-1])
-    sys.exit(0)
-got = gh_cache.get(repo, name)
-if not isinstance(got, str):
-    sys.exit(1)
-sys.stdout.write(got)
-' "${SWARM_HOME}/bin/lib" "$@" 2>/dev/null
+  ( export SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${fresh}"; binary_run _non-fix-cache "$@" ) 2>/dev/null
 }
 
 # stage_of <stage: value> — x.y.z for v<x.y.z> (a trailing # comment and whitespace off, as slug_list

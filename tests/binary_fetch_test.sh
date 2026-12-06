@@ -477,6 +477,10 @@ clear_logs
 C12="${ROOT}/c12"; copy "${C12}"
 CL="${ROOT}/claude-stub"; mkdir -p "${CL}"
 printf '#!/bin/sh\necho "$*" >> "%s/claude"\nexit 0\n' "${LOGS}" > "${CL}/claude"; chmod +x "${CL}/claude"
+# The copy sits outside the plugin cache, so update takes the one install Claude Code records
+# (plugin_installed in bin/swarm.sh): one is recorded here.
+mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"
+echo '{"version":2,"plugins":{"swarm-dev@swarm-dev":[{"scope":"user","installPath":"x","version":"1.0.0"}]}}' > "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"
 sw "${C12}" PATH="${CL}:${RUN_PATH}" -- update
 check "update: exits 0 and ran claude twice" "0|2" "${rc}|$(lines "$(log claude)")"
 check "update: no gh call and no <copy>/swarm" "|none" "$(log gh)|$(installed "${C12}")"

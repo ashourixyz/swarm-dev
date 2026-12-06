@@ -127,18 +127,60 @@ SWARM_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # MARKETPLACE, the marketplace it was installed from, from <root>'s path. Claude Code installs a plugin
 # at <dir>/plugins/cache/<marketplace>/<plugin>/<version>, so swarm-dev@swarm-dev-pre sits at
 # plugins/cache/swarm-dev-pre/swarm-dev/<version>. Only whole path segments count: the two above
-# <marketplace> must be exactly plugins, then cache. Any other path (a git checkout, a test's tree)
-# leaves swarm-dev@swarm-dev and swarm-dev. It uses parameter expansion alone, as every call pays for it.
+# <marketplace> must be exactly plugins, then cache, and PLUGIN_CACHED is then set. Any other path (a
+# git checkout, a test's tree) leaves swarm-dev@swarm-dev and swarm-dev, and PLUGIN_CACHED empty: an
+# update reads the install from Claude Code's record then (plugin_installed). It uses parameter
+# expansion alone, as every call pays for it.
 PLUGIN=swarm-dev@swarm-dev
 MARKETPLACE=swarm-dev
+PLUGIN_CACHED=""
 plugin_id() {
   local up="${1%/*}" plugin market
   plugin="${up##*/}"; up="${up%/*}"
   market="${up##*/}"; up="${up%/*}"
   [[ -n "${plugin}" && -n "${market}" && "${up}" == */plugins/cache ]] || return 0
-  PLUGIN="${plugin}@${market}"; MARKETPLACE="${market}"
+  PLUGIN="${plugin}@${market}"; MARKETPLACE="${market}"; PLUGIN_CACHED=1
 }
 plugin_id "${SWARM_HOME}"
+
+# plugin_installed — for a copy outside the plugin cache (PLUGIN_CACHED empty: plugin_id), such as a git
+# checkout, set PLUGIN and MARKETPLACE to the one install of this plugin (the name in PLUGIN) that has a
+# user entry in Claude Code's installed_plugins.json, under CLAUDE_CONFIG_DIR or ~/.claude. With none
+# (or no file), more than one, or a file it cannot read, it changes neither, sets PLUGIN_WHY to why,
+# ending with the claude plugin update to run for each install it found, and returns 1. A copy in the
+# cache returns 0 at once and reads nothing. Only an update calls it: the read is a process start.
+PLUGIN_WHY=""
+plugin_installed() {
+  local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" out
+  PLUGIN_WHY=""
+  [[ -z "${PLUGIN_CACHED}" ]] || return 0
+  if out="$(python3 -I -c '
+import json, sys
+f, name = sys.argv[1], sys.argv[2]
+run = "run claude plugin update %s@<marketplace> for the install you mean" % name
+try:
+    with open(f) as fh:
+        d = json.load(fh)
+    ids = sorted(k for k, es in d["plugins"].items()
+                 if k.partition("@")[0] == name and k.partition("@")[2] and isinstance(es, list)
+                 and any(isinstance(e, dict) and e.get("scope") == "user" for e in es))
+except FileNotFoundError:
+    ids = []
+except Exception:
+    print("%s could not be read: %s" % (f, run)); sys.exit(1)
+if len(ids) == 1:
+    print(ids[0]); sys.exit(0)
+if not ids:
+    print("%s records no user install of %s: %s" % (f, name, run))
+else:
+    print("%s records %d user installs of %s (%s): run %s" % (f, len(ids), name, ", ".join(ids),
+          " or ".join("claude plugin update " + i for i in ids)))
+sys.exit(1)' "${file}" "${PLUGIN%@*}" 2>/dev/null)"; then
+    PLUGIN="${out}"; MARKETPLACE="${out#*@}"; return 0
+  fi
+  PLUGIN_WHY="${out:-python3 could not read ${file}}"
+  return 1
+}
 
 # Where the newest version this copy can get is published: plugin.json on the ref its marketplace
 # follows, prerelease for swarm-dev-pre and stable for any other (a checkout included). main runs ahead
@@ -272,13 +314,16 @@ print(p)' "$1" "$2" 2>/dev/null)" && { printf '%s\n' "${out}"; return 0; }
 }
 
 # update_plugin — fetch the newest version of the plugin this copy is installed as (MARKETPLACE, then
-# PLUGIN: plugin_id), then run the copy Claude Code loads next (installed_path) once: its swarm.sh version
+# PLUGIN: plugin_id, or from a copy outside the cache plugin_installed, which with no one install prints
+# a warning: line naming why and what to run, updates nothing and exits 0), then run the copy Claude
+# Code loads next (installed_path) once: its swarm.sh version
 # fetches or builds that copy's binary, within UPDATE_WAIT seconds, its output shown. When that copy cannot
 # be found, or its run fails or passes the bound, one line says why and that swarm.sh version after the
 # restart fetches it; update still exits 0. This copy fetches nothing for itself. Claude Code loads the new
 # version on its next start.
 update_plugin() {
   local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" path why="" rc=0
+  plugin_installed || { echo "warning: the plugin was not updated: ${PLUGIN_WHY}"; return 0; }
   claude plugin marketplace update "${MARKETPLACE}"
   claude plugin update "${PLUGIN}"
   if ! path="$(installed_path "${file}" "${PLUGIN}")"; then

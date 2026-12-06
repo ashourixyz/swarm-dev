@@ -7,10 +7,13 @@
 #   A no-.git copy at <config>/plugins/cache/swarm-dev-pre/swarm-dev/1.0.0: the marketplace
 #     swarm-dev-pre, then swarm-dev@swarm-dev-pre, and nothing else.
 #   A copy at <config>/plugins/cache/swarm-dev/swarm-dev/1.0.0: swarm-dev, then swarm-dev@swarm-dev.
+#   A -pre copy with two installs recorded: still swarm-dev-pre, as the path names it and no record is read.
 #   Copies of the -pre layout whose two segments above the marketplace are not exactly plugins, then
-#     cache (plugins/caches, xplugins/cache): swarm-dev, then swarm-dev@swarm-dev, so only whole
-#     segments match.
-#   The checkout these tests run from: swarm-dev, then swarm-dev@swarm-dev.
+#     cache (plugins/caches, xplugins/cache), with only swarm-dev@swarm-dev recorded: swarm-dev, then
+#     swarm-dev@swarm-dev, so only whole segments match.
+#   The checkout these tests run from, outside the cache, takes the install Claude Code records
+#     (plugin_installed): only swarm-dev@swarm-dev-pre recorded, swarm-dev-pre, then that ID. Two
+#     recorded, or none: no claude call, and a warning naming them and the claude plugin update to run.
 # Then the new copy's run. The stub's `plugin update` copies ${ROOT}/next.json, when there is one, to
 # <config>/plugins/installed_plugins.json, as Claude Code's update writes it; a new copy's bin/swarm.sh is a
 # stub that logs `$0 $*` to the same log and prints a line. From a swarm-dev@swarm-dev copy:
@@ -78,19 +81,33 @@ copy() {
   cp "${REPO}/scripts/build.sh" "$1/scripts/"
 }
 # update <plugin root> — <root>'s swarm.sh update; sets rc, and log: the claude stub's calls, then each
-# new copy's run, joined by |. It removes installed_plugins.json first, so only the stub's update writes one.
+# new copy's run, joined by |. It removes installed_plugins.json first, then moves ${ROOT}/now.json there
+# when there is one (installs), so only that and the stub's update write one.
 update() {
   rm -f "${ROOT}/claude.log" "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"; rc=0
+  [[ ! -f "${ROOT}/now.json" ]] || { mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"; mv "${ROOT}/now.json" "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"; }
   (cd "${W}" || exit 1
    env -u HERDR_ENV -u SWARM_PROJECT PATH="${TOOLS}:${PATH}" bash "$1/bin/swarm.sh" update) \
     < /dev/null > "${ROOT}/out" 2>&1 || rc=$?
   log="$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null || true)"
 }
 
+# installs <plugin ID>... — write now.json, the record update puts in place before its call: one user
+# entry for each <plugin ID>.
+installs() {
+  python3 -I -c 'import json, sys
+json.dump({"version": 2, "plugins": {i: [{"scope": "user", "installPath": "x", "version": "1.0.0"}] for i in sys.argv[2:]}}, open(sys.argv[1], "w"))' "${ROOT}/now.json" "$@"
+}
+INSTALLED="${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"
+
 # --- Installed as swarm-dev@swarm-dev-pre: that marketplace, then that ID.
 C="${CACHE}/swarm-dev-pre/swarm-dev/1.0.0"; copy "${C}"; update "${C}"
 check "swarm-dev-pre copy: exits 0" 0 "${rc}"
 check "swarm-dev-pre copy: updates marketplace swarm-dev-pre, then swarm-dev@swarm-dev-pre" \
+  "plugin marketplace update swarm-dev-pre|plugin update swarm-dev@swarm-dev-pre" "${log}"
+# Two installs recorded, which a read would refuse: the copy in the cache reads no record.
+installs swarm-dev@swarm-dev swarm-dev@swarm-dev-pre; update "${C}"
+check "swarm-dev-pre copy, two installs recorded: still updates swarm-dev-pre, then swarm-dev@swarm-dev-pre" \
   "plugin marketplace update swarm-dev-pre|plugin update swarm-dev@swarm-dev-pre" "${log}"
 
 # --- Installed as swarm-dev@swarm-dev: as before the ID was read from the path.
@@ -99,17 +116,30 @@ check "swarm-dev copy: exits 0" 0 "${rc}"
 check "swarm-dev copy: updates marketplace swarm-dev, then swarm-dev@swarm-dev" "${STABLE}" "${log}"
 
 # --- Not Claude Code's layout above the marketplace: the fixed ID, never swarm-dev-pre.
-C="${CLAUDE_CONFIG_DIR}/plugins/caches/swarm-dev-pre/swarm-dev/1.0.0"; copy "${C}"; update "${C}"
+C="${CLAUDE_CONFIG_DIR}/plugins/caches/swarm-dev-pre/swarm-dev/1.0.0"; copy "${C}"; installs swarm-dev@swarm-dev; update "${C}"
 check "plugins/caches copy: exits 0" 0 "${rc}"
 check "plugins/caches copy (not cache): updates swarm-dev, then swarm-dev@swarm-dev" "${STABLE}" "${log}"
-C="${ROOT}/xplugins/cache/swarm-dev-pre/swarm-dev/1.0.0"; copy "${C}"; update "${C}"
+C="${ROOT}/xplugins/cache/swarm-dev-pre/swarm-dev/1.0.0"; copy "${C}"; installs swarm-dev@swarm-dev; update "${C}"
 check "xplugins/cache copy: exits 0" 0 "${rc}"
 check "xplugins/cache copy (not plugins): updates swarm-dev, then swarm-dev@swarm-dev" "${STABLE}" "${log}"
 
-# --- The checkout: the fixed ID.
+# --- The checkout: the one install Claude Code records, here swarm-dev@swarm-dev-pre.
+installs swarm-dev@swarm-dev-pre; update "${REPO}"
+check "checkout, swarm-dev-pre recorded: exits 0" 0 "${rc}"
+check "checkout, swarm-dev-pre recorded: updates marketplace swarm-dev-pre, then swarm-dev@swarm-dev-pre" \
+  "plugin marketplace update swarm-dev-pre|plugin update swarm-dev@swarm-dev-pre" "${log}"
+installs swarm-dev@swarm-dev swarm-dev@swarm-dev-pre; update "${REPO}"
+check "checkout, two installs recorded: exits 0" 0 "${rc}"
+check "checkout, two installs recorded: no claude call" "" "${log}"
+check "checkout, two installs recorded: warns, naming both and the update for each" \
+  "warning: the plugin was not updated: ${INSTALLED} records 2 user installs of swarm-dev (swarm-dev@swarm-dev, swarm-dev@swarm-dev-pre): run claude plugin update swarm-dev@swarm-dev or claude plugin update swarm-dev@swarm-dev-pre" \
+  "$(cat "${ROOT}/out")"
 update "${REPO}"
-check "checkout: exits 0" 0 "${rc}"
-check "checkout: updates swarm-dev, then swarm-dev@swarm-dev" "${STABLE}" "${log}"
+check "checkout, no install recorded: exits 0" 0 "${rc}"
+check "checkout, no install recorded: no claude call" "" "${log}"
+check "checkout, no install recorded: warns, naming the update to run" \
+  "warning: the plugin was not updated: ${INSTALLED} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean" \
+  "$(cat "${ROOT}/out")"
 
 # --- The new copy's swarm.sh version, run once after the plugin update.
 # new_copy <dir> [sleep seconds] — a new version's folder whose bin/swarm.sh logs `$0 $*` and prints a line
