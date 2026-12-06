@@ -2628,57 +2628,22 @@ init_config() {
   echo "added a commented commit_trailers line to ${f}"
 }
 
-# MERGE_RULE: the Claude Code permissions.allow rule that lets an agent run swarm.sh merge as the
-# conductor's and the lead's briefs write it. Without one, Claude Code refuses an agent every merge
-# (v0.28.0: the user merged 8 approved PRs by hand).
-MERGE_RULE='Bash(swarm.sh merge *)'
+# user_settings — the user's Claude Code settings file: the first of claude_settings.
+user_settings() { local f; f="$(claude_settings)" && printf '%s\n' "${f%%$'\n'*}"; }
 
-# user_settings — the user's Claude Code settings file.
-user_settings() { echo "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/settings.json"; }
-
-# claude_settings — the Claude Code settings files that can hold MERGE_RULE, one per line: the user's
-# first, then the project's shared and local ones.
-claude_settings() {
-  user_settings
-  echo "${PROJECT_DIR}/.claude/settings.json"
-  echo "${PROJECT_DIR}/.claude/settings.local.json"
-}
+# claude_settings — the Claude Code settings files that can hold the merge rule, one per line: the
+# user's first (under CLAUDE_CONFIG_DIR, or ~/.claude), then the project's shared and local ones. The
+# binary's _merge-rule files (cmd/swarm/merge_rule.go, internal/allowrule) names them.
+claude_settings() { binary_run _merge-rule files "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"; }
 
 # merge_allowed — true when the permissions.allow lists of the claude_settings files, pooled, let
-# through every form of swarm.sh merge an agent runs: --head and --board (a conductor), --release
-# --head and the plain form (the lead), each on two PRs and SHAs of the project's GitHub origin (o/r
-# with none), so a rule tied to one PR or SHA does not count.
-# A rule is Bash(<command>), with * for any text and the older :* suffix. Bash alone, or a pattern of
-# only *, does not count: agents run in auto mode, which sets such broad rules aside. It reads only
-# those allow lists, so a deny or ask rule, or managed settings, can still block a merge it passes.
-# It prints nothing (these files can hold tokens under env) and writes no file. A missing or broken
-# file counts as no rule.
-merge_allowed() {
-  local origin
-  origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || origin=""
-  claude_settings | python3 -I -c '
-import json, re, sys
-m = re.search(r"github\.com[:/]+([^/]+)/([^/]+?)(?:\.git)?/*$", sys.argv[1])
-prs = "https://github.com/%s/%s/pull/" % (m.groups() if m else ("o", "r"))
-FORMS = ("--head {0} ", "--board ", "--release --head {0} ", "")
-CMDS = ["swarm.sh merge %s%s%d" % (f.format(sha), prs, n) for sha, n in (("0123abc", 1), ("fedcba9", 98765)) for f in FORMS]
-def allows(rule, cmd):
-    m = re.fullmatch(r"Bash\((.*)\)", rule, re.S) if isinstance(rule, str) else None
-    if not m:
-        return False
-    pat = m.group(1)[:-2] + "*" if m.group(1).endswith(":*") else m.group(1)
-    if not pat.strip("*"):
-        return False
-    return re.fullmatch(".*".join(re.escape(p) for p in pat.split("*")), cmd, re.S) is not None
-rules = []
-for f in sys.stdin.read().splitlines():
-    try:
-        allow = json.load(open(f, encoding="utf-8"))["permissions"]["allow"]
-    except (OSError, ValueError, LookupError, TypeError):
-        continue
-    rules += allow if isinstance(allow, list) else []
-sys.exit(0 if all(any(allows(r, c) for r in rules) for c in CMDS) else 1)' "${origin}"
-}
+# through every form of swarm.sh merge an agent runs, on two PRs and SHAs of the project's GitHub
+# origin, so a rule tied to one PR or SHA does not count. Bash alone, or a pattern of only *, does not
+# count: agents run in auto mode, which sets such broad rules aside. The binary's _merge-rule allowed
+# (internal/allowrule) decides, and its header gives the rule. It reads only those allow lists, so a
+# deny or ask rule, or managed settings, can still block a merge it passes. It prints nothing (these
+# files can hold tokens under env) and writes no file. A missing or broken file counts as no rule.
+merge_allowed() { binary_run _merge-rule allowed "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"; }
 
 # AUTO_MODE_DONE — the user's word that auto mode's setup ran, the date swarm.sh init --auto-mode-done
 # wrote. v0.28.0: the 'Teach auto mode' dialog and permission prompts froze builder panes for hours.
@@ -2710,17 +2675,19 @@ auto_mode_done() {
 }
 
 # init_claude — the Claude Code steps only the user can take: when merge_allowed finds no rule, the
-# step that adds MERGE_RULE to the user's settings, naming the files it read; until auto_mode_set_up,
-# the step that runs /auto-mode-setup, and the command that records it ran.
+# step that adds the merge rule (the binary's _merge-rule rule) to the user's settings, naming the
+# files it read; until auto_mode_set_up, the step that runs /auto-mode-setup, and the command that
+# records it ran.
 init_claude() {
-  local f user="" files=""
+  local f user="" files="" rule
   if ! merge_allowed; then
     while IFS= read -r f; do
       [[ -n "${user}" ]] || user="${f}"
       files+="${files:+, }${f#"${PROJECT_DIR}/"}"
     done < <(claude_settings)
+    rule="$(binary_run _merge-rule rule)"
     echo "Claude Code's settings have no permissions.allow rule that lets swarm.sh merge run (read ${files})."
-    echo "Your step: add \"${MERGE_RULE}\" to permissions.allow in ${user}. Under merge = agent, or an HLD that grants merge, Claude Code refuses every swarm.sh merge an agent runs without it, and you merge each PR by hand."
+    echo "Your step: add \"${rule}\" to permissions.allow in ${user}. Under merge = agent, or an HLD that grants merge, Claude Code refuses every swarm.sh merge an agent runs without it, and you merge each PR by hand."
   fi
   auto_mode_set_up && return
   echo "Auto mode has not learned your environment: $(user_settings) has no autoMode.environment, and nobody ran swarm.sh init --auto-mode-done here."

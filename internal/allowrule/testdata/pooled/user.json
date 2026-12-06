@@ -1,0 +1,1 @@
+{"permissions": {"allow": ["Bash(swarm.sh merge --head *)", "Bash(swarm.sh merge --release *)"]}}
