@@ -260,6 +260,11 @@ completed as success, skipped or neutral, and every commit status a success.
 Merge also checks the PR's expected workflows, as `swarm.sh wait-pr` does (§ Commands): each workflow that a `pull_request` into the base runs with the PR's files needs a `pull_request` run on the head that finished green.
 An expected workflow with no run on the head yet counts as pending, so a head with one fast green check is refused as not green, naming the workflow: `the head <sha> is not green: <path> (no run on <sha>)`.
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
+Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
+It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
+The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
+When that query fails or takes over 120 seconds (`MERGE_GRAPHQL_SECONDS`), or the GraphQL budget is under 2% of its limit, merge reads the head by REST as before.
+It says so on stderr, as wait-pr does: `swarm: merge: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
 When the read of the head's CI fails on the network, merge reads it again: 3 tries in all, about 2 and then 5 seconds apart.
 A failure on the network is a gh error with no HTTP status: a timeout, a reset or refused connection, an EOF, or a TLS or DNS error.
 When the last try fails too, merge refuses with `cannot tell whether the head <sha> is green: the read failed on the network after 3 tries: <gh's error>; run swarm.sh merge again`, and never calls the head red.
@@ -1547,5 +1552,5 @@ A GraphQL poll is never shared with another wait, and never conditional.
 When the GraphQL read fails, that poll takes the REST reads above, said once on stderr until a GraphQL read succeeds: `swarm: wait-pr: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
 When the GraphQL budget its last reply left is under 2% of its limit, polls take the REST reads until it resets, said once: `swarm: wait-pr: GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST until it resets at <UTC time>`.
 Then, and after a GraphQL read that hit a rate limit, the head read goes through REST's pull request endpoint in place of the GraphQL head read above, so a spent GraphQL budget alone cannot stop the wait.
-Merge's own wait for CI always takes the REST reads.
+Merge's own wait for CI, on a head it made by merging the base in, polls by GraphQL the same way.
 From the story's review pane (`review-<slug>`'s, by the record `merge` and `tell` go by) with `escalate_ladder` set, a red head also counts toward the ladder's ci-red trigger, and the build's second red head steps it up, printing `stepped up: <slug>` ([§ The escalation ladder](reference-models.md#the-escalation-ladder)).
