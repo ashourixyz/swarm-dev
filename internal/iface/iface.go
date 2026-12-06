@@ -100,6 +100,12 @@ type Store interface {
 	// WriteAtomic makes path hold data through a temp file in path's folder renamed over it. When a step
 	// fails it removes the temp file, leaves path as it was and returns the os error.
 	WriteAtomic(path string, data []byte) error
+	// WriteFile makes path hold data and nothing else, as Python's open(path, "w") and one write do,
+	// returning the os error.
+	WriteFile(path string, data []byte) error
+	// Rename moves the file oldpath to newpath, over any file there, as Python's os.replace does,
+	// returning the os error.
+	Rename(oldpath, newpath string) error
 	// Remove deletes the file or symlink path, never a folder, returning the os error.
 	Remove(path string) error
 	// CreateExclusive makes path holding data, or fails with an error wrapping fs.ErrExist when

@@ -117,10 +117,11 @@ item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } > "$
 fmv() { (export BOARD="${P}/docs" PROJECT_DIR="${P}"; . "${SWARM%/*}/lib/board.sh"; get_fm "${BOARD}/stories/$1.md" "$2"); }
 # put <slug> <key: value>... — lines in the story's state file, as swarm.sh writes them.
 put() { mkdir -p "${P}/.swarm/board-state/stories"; printf '%s\n' "${@:2}" >> "${P}/.swarm/board-state/stories/$1"; }
-started() { # <slug> [pane] — its worktree on story/<slug>, pushed, and an untracked file; with a pane, its builder open there
+started() { # <slug> [pane] — its worktree on story/<slug>, pushed with a .gitignore, and an untracked file it covers; with a pane, its builder open there
   local wt="${ROOT}/proj-wt/$1"
   "${GIT[@]}" -C "${P}" worktree add -q -b "story/$1" "${wt}"
-  "${GIT[@]}" -C "${wt}" commit -q --allow-empty -m "$1" && git -C "${wt}" push -q origin "story/$1"
+  echo untracked > "${wt}/.gitignore"; git -C "${wt}" add .gitignore
+  "${GIT[@]}" -C "${wt}" commit -q -m "$1" && git -C "${wt}" push -q origin "story/$1"
   touch "${wt}/untracked"
   [[ -z "${2:-}" ]] || { echo "$2 $1" > "${P}/.swarm/state/$1"; echo "$1 $2" >> "${ROOT}/agents"; }
 }
@@ -889,9 +890,10 @@ is "closing the backlog conductor's tab logs its pane under conductor_name backl
   "$(tr -d '\n' < "${CLOSED}")|$(pane_closed_lines "${BN}")"
 
 # --- A close that would clear a build first checks its worktree and branch for work origin does not
-# have: commits no branch on origin reaches, and tracked changes not committed. With any, it closes the
-# pane alone: the worktree and branch stay, stderr names them and the count, and nothing is counted,
-# held or cleared. Untracked files do not count (started leaves one), so a pushed, clean build clears.
+# have: commits no branch on origin reaches, tracked changes not committed, and new files not added.
+# With any, it closes the pane alone: the worktree and branch stay, stderr names them and the counts,
+# and nothing is counted, held or cleared. A file .gitignore covers does not count (started leaves
+# one), so a pushed, clean build clears.
 echo '[]' > "${ROOT}/prs.json"
 kept_line() { # <slug> <what> — 1 when close.out's stderr line names its worktree, branch and <what>
   grep -c "^swarm: $1: kept its worktree ${ROOT}/proj-wt/$1 and branch story/$1 in ${P}: $2\. So this close closed its pane only" "${ROOT}/close.out" || true
@@ -901,20 +903,20 @@ item un1 "status: ready" "kind: code" "attempts: 1"; started un1 w:p110
 close un1 paused; cp "${ROOT}/close.out" "${ROOT}/un1.out"
 is "close un1 paused with a commit not pushed keeps its worktree and branches, names them, holds and counts nothing" \
   "worktree branch origin|1|closed|code|1|" \
-  "$(left un1)|$(kept_line un1 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed')|$([[ -e "${P}/.swarm/state/un1" ]] && echo open || echo closed)|$(fmv un1 kind)|$(attempts un1)|$(fmv un1 held_for)"
+  "$(left un1)|$(kept_line un1 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed, 0 new file(s) not added')|$([[ -e "${P}/.swarm/state/un1" ]] && echo open || echo closed)|$(fmv un1 kind)|$(attempts un1)|$(fmv un1 held_for)"
 item un2 "status: ready" "kind: code"; started un2 w:p111
 echo staged > "${ROOT}/proj-wt/un2/new"; git -C "${ROOT}/proj-wt/un2" add new
 close un2
 is "a bare close of un2 with a staged change not committed keeps its build, names it, counts nothing" "worktree branch origin|1|" \
-  "$(left un2)|$(kept_line un2 '0 commit(s) origin does not have, 1 tracked file(s) changed and not committed')|$(attempts un2)"
+  "$(left un2)|$(kept_line un2 '0 commit(s) origin does not have, 1 tracked file(s) changed and not committed, 0 new file(s) not added')|$(attempts un2)"
 # Pushed, then deleted on origin: the clone's origin/story/un3 still names the commit, but origin does not.
 item un3 "status: ready" "kind: code"; started un3 w:p112; git -C "${ROOT}/origin.git" branch -q -D story/un3
 close un3 impossible --drop
 is "close un3 impossible --drop, its commit gone from origin though origin/story/un3 is still fetched, keeps it" "worktree branch|1|code" \
-  "$(left un3)|$(kept_line un3 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed')|$(fmv un3 kind)"
+  "$(left un3)|$(kept_line un3 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed, 0 new file(s) not added')|$(fmv un3 kind)"
 item un4 "status: ready" "kind: code" "attempts: 1"; started un4 w:p113
 close un4 paused
-is "close un4 paused, pushed with only an untracked file left, clears its build and holds it as before" "|0|lead|paused" \
+is "close un4 paused, pushed with only a file .gitignore covers left, clears its build and holds it as before" "|0|lead|paused" \
   "$(left un4)|$(grep -c 'kept its worktree' "${ROOT}/close.out")|$(fmv un4 kind)|$(fmv un4 held_for)"
 is "un1's line, a ready story with no hold, says swarm.sh restart un1 starts its builder there again" "1" \
   "$(grep -c '^swarm: un1: kept its worktree .*Push the work, and swarm.sh restart un1 starts its builder there again, or remove' "${ROOT}/un1.out" || true)"
@@ -933,7 +935,7 @@ item un6 "status: review" "kind: code"; started un6 w:p115
 "${GIT[@]}" -C "${ROOT}/proj-wt/un6" commit -q --allow-empty -m "not pushed"
 close un6 --drop
 is "close un6 --drop, in review with a commit not pushed, keeps its build and story and offers no restart" "worktree branch origin|1|0|review" \
-  "$(left un6)|$(kept_line un6 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed')|$(grep -c 'swarm.sh restart' "${ROOT}/close.out")|$(fmv un6 status)"
+  "$(left un6)|$(kept_line un6 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed, 0 new file(s) not added')|$(grep -c 'swarm.sh restart' "${ROOT}/close.out")|$(fmv un6 status)"
 echo '[]' > "${ROOT}/prs.json"
 # un7 is cut from a base pushed to origin's main and commits nothing, and origin's main then moves on
 # (a merge on GitHub) while this clone never fetches it. No origin head this clone has reaches that
@@ -966,7 +968,14 @@ item un9 "status: ready" "kind: code"; started un9 w:p118
 "${GIT[@]}" -C "${ROOT}/proj-wt/un9" commit -q --allow-empty -m "un9, on no origin head"
 close un9
 is "close un9, origin's unfetched story/un9-child not reaching its last commit, keeps its build" "worktree branch origin|1|" \
-  "$(left un9)|$(kept_line un9 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed')|$(attempts un9)"
+  "$(left un9)|$(kept_line un9 '1 commit(s) origin does not have, 0 tracked file(s) changed and not committed, 0 new file(s) not added')|$(attempts un9)"
+# un10 is pushed, and its builder wrote two new files in a new folder and never added them: each
+# file counts, not the folder, and started's ignored file is still left out.
+item un10 "status: ready" "kind: code"; started un10 w:p119
+mkdir "${ROOT}/proj-wt/un10/src"; touch "${ROOT}/proj-wt/un10/src/a" "${ROOT}/proj-wt/un10/src/b"
+close un10
+is "close un10, pushed with only two new files not added, keeps its build and names them, counts nothing" "worktree branch origin|1|" \
+  "$(left un10)|$(kept_line un10 '0 commit(s) origin does not have, 0 tracked file(s) changed and not committed, 2 new file(s) not added')|$(attempts un10)"
 
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

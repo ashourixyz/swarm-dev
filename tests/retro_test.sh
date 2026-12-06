@@ -9,7 +9,12 @@
 # skips a note about something else, with swarm only in its body, and counts it after the list, says so for an empty
 # or missing folder, and with no --memory reads the folder named for the project's main checkout
 # under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, a section that raises prints its error while the next still runs,
-# and a section imports bin/lib's report.py, not the project's. A full run makes no gh call.
+# and a section imports bin/lib's report.py, not the project's. A full run makes no gh call. In the copy,
+# with no marker a missing binary (SWARMDEV_BIN naming no file) changes nothing; given the fixture's
+# marker bin/sections/retro/fixture, the Go fixture section runs through the binary (SWARMDEV_BIN,
+# which make test sets) in name order and prints the context, the findings_open lines and
+# SWARM_FINDING_REVIEWERS a .py section gets; a 3 in <memory>/fixture-exit is its error, and with a
+# missing binary it prints the binary's line as its error while the .py sections still run.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -131,6 +136,51 @@ check "reading that version imports no json.py from the project" "$([[ -e "${ROO
 check "a section that raises prints its error and fails the run" "$(grep '^error:' <<< "${out}") rc=${rc}" "error: aa_boom: broken on purpose rc=1"
 check "the sections still run, in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## findings ## incidents ## memories ## reaped ## recurring ## zz_lib "
 check "a section imports bin/lib's report.py" "$(sed -n '/^## zz_lib$/{n;p;}' <<< "${out}")" "${C}/bin/lib/report.py"
+
+# Go sections, in the copy. zz_ctx prints the context as the fixture does, so the two blocks must match.
+[[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
+retro_c() { (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "${C}/bin/swarm.sh" retro --since v0.1.0 --memory "${M}" 2>&1); }
+block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
+missing="${ROOT}/no-such-binary"
+rm -f "${C}/bin/lib/retro_aa_boom.py"
+nomarker="$(retro_c)" && rc=0 || rc=$?
+check "with no marker and every section passing, retro exits 0" "${rc}" 0
+nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
+check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
+check "with no marker, a missing binary still exits 0" "${rc}" 0
+
+cat > "${C}/bin/lib/retro_zz_ctx.py" <<'SECTION'
+import os
+for k in "tag day project board events findings memory findings_open".split():
+    print(f"{k} = {globals()[k]}")
+with open(findings_open, encoding="utf-8", errors="replace") as f:
+    for l in f.read().splitlines():
+        print(f"open = {l}")
+print(f"reviewers = {os.environ.get('SWARM_FINDING_REVIEWERS', '')}")
+SECTION
+mkdir -p "${C}/bin/sections/retro"
+: > "${C}/bin/sections/retro/fixture"
+out="$(retro_c)" && rc=0 || rc=$?
+check "retro exits 0 with a Go section" "${rc}" 0
+check "the Go section runs in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## findings ## fixture ## incidents ## memories ## reaped ## recurring ## zz_ctx ## zz_lib "
+check "the Go section prints the context, findings_open lines and reviewers a .py section gets" "$(block fixture "${out}")" "$(block zz_ctx "${out}")"
+check "the Go section's context names the window and the open finding" \
+  "$(block fixture "${out}" | grep -E '^(tag|day|memory|open) = ')" \
+  "$(printf '%s\n' "tag = v0.1.0" "day = 2026-01-05" "memory = ${M}" $'open = out-of-scope\t2026-02-11 docs redscaresu/x#1: the README names a gone flag')"
+check "the Go section is handed the reviewer list" "$(block fixture "${out}" | grep -c '^reviewers = .*codex')" 1
+
+echo 3 > "${M}/fixture-exit"
+rc=0; out="$(retro_c)" || rc=$?
+rm -f "${M}/fixture-exit"
+check "a Go section's exit 3 is its error, under its heading" "$(block fixture "${out}" | tail -1)" "error: fixture: exit 3"
+check "the sections after a failing Go section still run" "$(block zz_ctx "${out}" | sed -n 1p)" "tag = v0.1.0"
+check "retro exits 1 when a Go section failed" "${rc}" 1
+
+out="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
+check "with no binary, the Go section prints the binary's line as its error" "$(block fixture "${out}")" \
+  "error: fixture: binary: SWARMDEV_BIN names '${missing}', which is not a file"
+check "with no binary, the .py sections still run" "$(block zz_ctx "${out}" | sed -n 1p)" "tag = v0.1.0"
+check "retro exits 1 with no binary for its Go section" "${rc}" 1
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
