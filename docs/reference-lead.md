@@ -239,6 +239,21 @@ whose read failed. When a repo's read fails on 3 heads passes in a row (`SWARM_L
 clears it: check `gh auth status` and that gh can see the repo. A repo with no clone or no origin has no
 PR to list.
 
+**A stacked story whose parent merged with no builder to restack it wakes the lead too.**
+When reconcile sees a parent's PR merged, it restacks each story stacked on it ([reference-building.md § Building](reference-building.md#building), Stacked builds).
+A child whose builder is open is told to merge the base in.
+A child with no builder open, or whose builder could not be told (a tell refused or replaced, or a base reconcile could not read), gets a line instead:
+
+- `restack: <slug> <PR URL> (parent <p> merged), exit: start a builder in <slug>'s worktree to merge the base in and push, as its Stacked line in swarm.sh status says`
+
+The lead runs the exit, or hands it to the child's conductor.
+The builder's brief is the one the conductor's Stacked rule gives for a `(no builder)` line.
+The line reads `.swarm/restack/<slug>` and the last heads pass's `.swarm/lead/prs`, so a poll makes no gh call.
+It goes for good once a heads pass made after the merge reads the child's PR on a new head.
+An older pass's head says nothing about a push since the merge, so it keeps the line.
+The record goes once the story is off the board or done.
+A PR the heads pass did not list keeps its line.
+
 **A red base wakes the lead too, whoever merged into it.** The same heads pass reads the base of the
 project's repo and of each repo the board's stories name, picked as a build picks it: the first
 `base_branches` entry GitHub has, else the repo's default branch, asked once a run. It also reads the base
@@ -1017,6 +1032,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
+- a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
 - any other line [§ The lead](reference-lead.md#the-lead) lists

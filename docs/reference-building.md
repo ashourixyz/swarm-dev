@@ -464,6 +464,16 @@ cleared-on-error close), which also drops the `prs:` line the hold kept. `story`
 whose worktree or branch already exists, and points a held one at its Stacked line.
 Parents always merge first: you are never handed a child before its parents, and `swarm.sh merge`
 refuses one too, since it merges only an item in review.
+A parent's merge restacks each stacked child once.
+When reconcile sees every PR of a parent merged (in `swarm.sh merge`, or run by itself), it looks for the stories stacked on it.
+A story is stacked on it when it is ready, blocked or in review, its `depends_on` names the parent, and its open PR's body says `Merge after` one of the parent's PR URLs, matched as a whole word.
+A fork's PR on a branch of the same name does not count.
+With the child's builder open, reconcile tells it, as a nudge, to pull its branch, merge `origin/<base>` in, keep its own changes, re-run its tests and push.
+Reconcile prints `restacked: <slug> <PR URL> (parent <p> merged): told <slug>`, and the conductor's review rule then starts the review on the new head.
+With no builder open, a base it cannot read, or a tell that failed or that a newer nudge replaced, reconcile prints why, and `wait --lead` lists the child as `restack: <slug> <PR URL> (parent <p> merged), exit: ...` ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+`.swarm/restack/<slug>` records each merge handled, so a reconcile that sees the same merge again does nothing.
+A PR that gh cannot read is skipped with a line saying so, and the child's Stacked line still says what to do.
+A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
 
 ```bash
 swarm.sh story [--strict] <slug>   # worktree on story/<slug>, a pane, the agent, its brief
