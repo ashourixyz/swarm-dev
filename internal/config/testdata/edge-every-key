@@ -8,6 +8,7 @@ stall_minutes = 45
 queue_minutes = 15
 question_minutes = 90
 sonnet_share = 4
+min_model = opus
 risky_effort = high
 escalate_after = 0
 escalate_ladder = sonnet,opus,fable

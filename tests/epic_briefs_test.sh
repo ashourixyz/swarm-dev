@@ -406,8 +406,8 @@ build() { # <slug> <front-matter line>... — build a ready story in svc, then p
   row "${s}"
 }
 : > "${p}/.claude/swarm/config"
-check "sonnet_share = 0 (the default): roles resolve as before" \
-  "code opus high|code-risky opus xhigh|docs sonnet medium|chore haiku medium" \
+check "sonnet_share = 0 (the default): roles resolve as before, a chore on min_model's default, sonnet" \
+  "code opus high|code-risky opus xhigh|docs sonnet medium|chore sonnet medium" \
   "$(build r0-code "kind: code")|$(build r0-risky "kind: code" "risk: high")|$(build r0-docs "kind: docs")|$(build r0-chore "kind: chore")"
 item "${b}" stories/r0-verify.md "status: ready" "repo: svc" "kind: verify"
 rc=0; out="$(run story r0-verify)" || rc=$?
@@ -420,7 +420,7 @@ check "sonnet_share = 4: code stories split by cksum mod 4, and a sampled one st
   "code opus high|code opus high|code-sonnet sonnet high|code-sonnet sonnet high" \
   "$(build r4-a "kind: code" "easy: true")|$(build r4-b "easy: true")|$(build r4-f "kind: code" "easy: true")|$(build r4-g "kind: code" "easy: true")"
 check "sonnet_share = 4: risk: high stays code-risky, and docs and chore are unchanged" \
-  "code-risky opus xhigh|docs sonnet medium|chore haiku medium" \
+  "code-risky opus xhigh|docs sonnet medium|chore sonnet medium" \
   "$(build s4-risky4 "kind: code" "risk: high")|$(build s4-docs4 "kind: docs")|$(build s4-chore2 "kind: chore")"
 printf '2026-10-13\tcode-sonnet\ts4-retry2\tclaude\tsonnet\thigh\tsess-r\n' >> "${p}/.swarm/agents.tsv"
 check "only a first attempt is sampled: a slug already in agents.tsv goes back to code" "code opus high" \

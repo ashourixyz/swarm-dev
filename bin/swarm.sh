@@ -7,7 +7,7 @@
 #   swarm.sh wait [--stall] [--idle] [--past <sha>] <name> [timeout-ms]  block until the agent settles (a review agent: until its findings file exists too); exit 1 at the timeout; exit 4 with "stuck: api error" (an API-error stop wait's resumes did not clear), "stuck: model error (<line>)" (a 400 or 404 that names the model, never resumed) or "stuck: no output for <N>m (<pane>)"; on the usage limit it picks "continue automatically" and waits on; --stall: also exit 3 when a builder stalls; --idle, on a builder's wait (not a conductor's or a review agent's): exit 5 when it ends on anything but idle or done (auth, waiting, gone, stepped up:, stepping up:); --past <sha>, on a builder (<name> its story's slug): also exit 0 with "pushed <new sha>" on the first poll its story worktree is clean at another commit that is the PR's head (gh is asked only once the worktree has moved); a short <sha>, a conductor, a review agent, --until-report, --lead or a name with no story or worktree is refused
 #   swarm.sh wait --until-report conduct-<epic>             block, with no timeout, until the conductor reports, waits on a prompt, is gone or needs a login; exit 4 when stuck, as wait
 #   swarm.sh wait --lead [timeout-ms]                       block until the lead's queue gains a held, escalated or kept story, a green PR in review that waits on the user (merge = human, or merge holds it), a started story with no live agent (no-agent: <slug>, exit: <exit>), a PR whose review agent never started or went (no-review: ...), a failed step-up (step-up failed: ...), a brief still unsent (unsent brief: ...), an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode (prompt: <agent> (<kind>), exit: <exit>), a blocked story whose dependency shares no touches part with it (idle: <story> waits on <dep> ...), or a ready story with no build past queue_minutes (idle: <story> is ready with no build, exit: <exit>), as next prints them, a reviewed green story PR left unmerged past queue_minutes (unmerged: <slug> <PR URL>, ...), a story PR that conflicts with its base (conflict: <slug> <PR URL>, ...), or any other line § The lead in docs/reference-lead.md lists; print each new one
-#   swarm.sh policy <role>                                  print the model and effort for a role
+#   swarm.sh policy <role>                                  print the model and effort for a role, its model raised to min_model
 #   swarm.sh close <name> [cause] [--drop] [--all]          close a story's pane, a conductor's epic tab, or a tab and its overflow, keeping each tab that holds an agent working, waiting or with its story's PR open (named as kept; a conductor's own pane still closes) unless --all; closing a ready story's builder counts a failed build (attempts:) and clears its worktree and branch, but while its PR is open it keeps the PR, branch and worktree and counts nothing, unless --drop, which clears them too and prints each head SHA; cause: met, impossible, stalled, bound, paused or cleared-on-error (the last three count nothing; impossible makes the story the lead's, and paused and cleared-on-error hold it for the lead), required with goal on while the story is ready
 #   swarm.sh step-up <slug> <trigger> [findings-file]       with escalate_ladder set, close a story's builder without counting an attempt and start the ladder's next model in the same worktree and branch, with a handover brief (and the file's findings); trigger: findings-<step_up_findings> (findings-3 by default), ci-red-2, stalled or no-pr. close, wait --stall, tell, watch and a review pane's wait-pr run it themselves
 #   swarm.sh step-up --resume <slug>                        start the rung a step-up closed the old builder for but could not start, from the brief it wrote
@@ -632,7 +632,9 @@ base_for() {
 
 # The model and effort for each role. This is the one place the policy lives
 # (docs/reference-models.md § Model and effort explains the reasoning). ROLE_GROUPS lists every role policy
-# knows, by group: the usage message reads it.
+# knows, by group: the usage message reads it. A role whose model is one of LADDER_MODELS below min_model
+# runs on min_model at its own effort; any other model (codex's, a full model name in fallback_reviewer)
+# is left as it is.
 ROLE_GROUPS="design:epic,epic-review,hld,hld-review,hld-lead planning:survey,lead,skeptic,critic,codex building:code,code-risky,code-sonnet,docs,chore,escalate conducting:conduct,review,review-fallback"
 roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r//,/ }"; echo "${r# }"; }
 # BUILDER_ROLES: the building group, the roles that build a story (outcomes, builder_subagent_model),
@@ -641,29 +643,35 @@ roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r/
 LEGACY_BUILDER_ROLES="verify"
 BUILDER_ROLES="${ROLE_GROUPS#*building:}"; BUILDER_ROLES="${BUILDER_ROLES%% *}"; BUILDER_ROLES="${BUILDER_ROLES//,/ } ${LEGACY_BUILDER_ROLES}"
 policy() {
-  # shellcheck disable=SC2154 # CFG_risky_effort is set from bin/settings/ by load_settings
+  local line model below=" ${LADDER_MODELS} "
+  # shellcheck disable=SC2154 # CFG_risky_effort and CFG_min_model are set from bin/settings/ by load_settings
   case "$1" in
-    epic)       echo "claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
-    epic-review) echo "claude fable xhigh" ;;  # attacks the finished draft before it is agreed
-    hld)        echo "claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
-    hld-review) echo "claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
-    hld-lead)   echo "claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
-    survey)     echo "claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
-    lead)       echo "claude opus xhigh" ;;    # one decomposition decides the whole epic
-    skeptic)    echo "claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
-    critic)     echo "claude opus high" ;;
-    codex)      echo "codex default high" ;;   # a different model family, read-only
-    code)       echo "claude opus high" ;;
-    code-risky) echo "claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
-    code-sonnet) echo "claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
-    docs)       echo "claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
-    chore)      echo "claude haiku medium" ;;  # mechanical edits with a checkable result
-    escalate)   echo "claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
-    conduct)    echo "claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
-    review)     echo "claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
-    review-fallback) echo "claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
+    epic)       line="claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
+    epic-review) line="claude fable xhigh" ;;  # attacks the finished draft before it is agreed
+    hld)        line="claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
+    hld-review) line="claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
+    hld-lead)   line="claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
+    survey)     line="claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
+    lead)       line="claude opus xhigh" ;;    # one decomposition decides the whole epic
+    skeptic)    line="claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
+    critic)     line="claude opus high" ;;
+    codex)      line="codex default high" ;;   # a different model family, read-only
+    code)       line="claude opus high" ;;
+    code-risky) line="claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
+    code-sonnet) line="claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
+    docs)       line="claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
+    chore)      line="claude haiku medium" ;;  # mechanical edits with a checkable result
+    escalate)   line="claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
+    conduct)    line="claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
+    review)     line="claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
+    review-fallback) line="claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
     *) die "unknown role '$1' ($(roles))" ;;
   esac
+  # The models below the floor, each between spaces; builtins only, so a policy read starts no process.
+  below="${below%%" ${CFG_min_model} "*} "
+  model="${line#* }"; model="${model%% *}"
+  [[ "${below}" != *" ${model} "* ]] || line="${line%% *} ${CFG_min_model} ${line##* }"
+  echo "${line}"
 }
 
 # LADDER_MODELS: the models a building role runs on, low to high (the policy's). escalate_ladder names

@@ -11,14 +11,19 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   attacked at `xhigh` before it is agreed.
 - **Judgment is Opus.** An epic's decomposition into stories runs at `xhigh`. Skeptics and the
   critic run at `high`; a `risk: high` story gets a skeptic, and the critic checks every story.
-- **Reading is Sonnet, chores are Haiku.** Surveys read and cite at `high`, since they feed the
-  lead, and docs run on Sonnet at `medium`. Chores run on Haiku at `medium`: their result is a
-  mechanical diff, checked by the conductor.
+- **Reading is Sonnet, and so are chores.** Surveys read and cite at `high`, since they feed the
+  lead, and docs run on Sonnet at `medium`. Chores run at `medium`: their result is a mechanical
+  diff, checked by the conductor. Their policy model is Haiku, which `min_model` raises to Sonnet.
 - **Building code is Opus at `high`**, and at `xhigh` for a story marked `risk: high`
   (`risky_effort` sets that effort). To find out whether Sonnet would do as well,
   `sonnet_share = N` builds one in N of the other code stories marked `easy: true` on Sonnet at
   `high` (`code-sonnet`); every other code story stays on Opus. The slug fixes the pick, a retry
   goes back to Opus, and each build's agents.tsv line says which model built it. It ships off (`0`).
+- **`min_model` is the floor** (`sonnet` by default).
+  `swarm.sh policy <role>` puts any Claude role whose model is below it on `min_model` instead, at the role's own effort.
+  On another swarm, Haiku chore builds invented GitHub Action SHAs and stopped on permission prompts, so a chore builds on Sonnet unless a board sets `min_model = haiku`.
+  `min_model = opus` puts every Claude role on Opus or Fable.
+  A full model name in `fallback_reviewer`, and codex, are left as set.
 - **Codex is the cross-model check**, read-only, because a different model family shares fewer
   blind spots with the one that wrote the plan.
 - **Below the design level, Fable is escalation only**: a story that failed twice, or an epic whose
@@ -172,6 +177,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `swarm.sh status` lists each such agent under Waiting on you, as `question: <agent> waiting <N> min, exit: <exit>`.
   A value that is not a positive whole number stops `swarm.sh` with the file and line
 - `sonnet_share` (default `0`): `N`: one in N `kind: code` stories marked `easy: true` and without `risk: high` is built on Sonnet (role `code-sonnet`), so `swarm.sh outcomes` can compare it with Opus. The pick is the `cksum` of the slug mod N, so a slug always gets the same model. Only a story's first build is picked: a retry is built on Opus, or on Fable once `escalate_after` applies. `0` is off (§ Model and effort)
+- `min_model` (default `sonnet`): `haiku`, `sonnet`, `opus` or `fable`: the lowest model `swarm.sh policy` gives a Claude role. A role below it runs on it at its own effort, and `escalate_ladder` skips the rungs below it. `haiku` keeps chores on Haiku. Any other value stops `swarm.sh` with the file and line (§ Model and effort)
 - `risky_effort` (default `xhigh`): the effort a `kind: code` story marked `risk: high` is built at, on Opus (role `code-risky`). `high` builds it at the effort other code stories get. It exists for a trial of `high` against `xhigh`, and `swarm.sh flow`'s `model_fit` section gives the figures. Any other value stops `swarm.sh` with the file and line. A `swarm.sh` older than the release that added the key refuses the line as an `unknown key`, so add it only once that release is installed
 - `escalate_after` (default `2`): `N`: a story an agent builds whose `attempts:` has reached N is built on Fable (role `escalate`), whatever its kind, risk or `sonnet_share` pick. An absent `attempts:` is 0, and a value that is not a whole number is refused. `0` is off (§ Model and effort)
 - `escalate_ladder` (default empty): models from low to high, separated by commas, such as `sonnet,opus,fable`.
@@ -287,7 +293,8 @@ the ladder's next model in the same worktree and on the same `story/<slug>` bran
 left as it is. The trigger says why: `findings-<step_up_findings>` (that round of review findings; the label follows the value, so it is `findings-3` at the default of 3 and `findings-2` with `step_up_findings = 2`), `ci-red-2` (CI
 red twice), `stalled`, or `no-pr` (the builder stopped with no PR). The build is the newest
 agents.tsv line for its builder, and the next model is the ladder's first one above that build's
-model, so a chore on Haiku steps to the first rung. The new builder keeps its build's role family. On
+model, so a chore on Haiku steps to the first rung. A rung below `min_model` is skipped, so with
+`min_model = opus` that chore steps to Opus. The new builder keeps its build's role family. On
 the escalate role's model (Fable) it runs as `escalate`. Otherwise a code build runs as `code-sonnet`
 on Sonnet and as `code` on Opus, and a docs or chore build keeps its role, and that role's effort, on
 the new model. `escalate_ladder` changes nothing about `escalate_after`: a step-up counts no

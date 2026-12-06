@@ -274,6 +274,14 @@ for s in d1:docs:sonnet c1:chore:haiku; do
 done
 check "a docs build steps up as docs, and a chore below the first rung as a chore on it" "docs opus medium|chore sonnet medium" "$(newest d1)|$(newest c1)"
 check "a story whose only PR closed unmerged has no open PR, and its brief says so" "yes" "$(has "No open PR on story/c1." "$(cat "${P}/.swarm/briefs/c1.md")")"
+# With min_model = opus the sonnet rung is below the floor, so c1 built on haiku again (a build started
+# before the floor was set) skips it and steps up to opus.
+printf '%s\n' "escalate_ladder = sonnet,opus,fable" "min_model = opus" > "${P}/.claude/swarm/config"
+printf '2026-10-01\tchore\tc1\tclaude\thaiku\tmedium\tsess-c1b\n' >> "${P}/.swarm/agents.tsv"
+echo "w:2 c1" > "${P}/.swarm/state/c1"; echo "c1 w:2" > "${ROOT}/agents"
+run step-up c1 stalled >/dev/null || true
+check "with min_model = opus a step-up from haiku skips the sonnet rung below it" "chore opus medium" "$(newest c1)"
+echo "escalate_ladder = sonnet,opus,fable" > "${P}/.claude/swarm/config"
 
 # The open PR's checks: k1's PR has none reported, gh cannot read k2's, and k3's all pass. Each is
 # said plainly, never as gh failing when it did not.

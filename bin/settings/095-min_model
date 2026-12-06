@@ -1,0 +1,3 @@
+default: sonnet
+check: one of haiku sonnet opus fable
+row: | `min_model` | `sonnet` | `haiku`, `sonnet`, `opus` or `fable`: the lowest model any Claude role runs on. `swarm.sh policy` raises a role below it to it, keeping its effort, and `escalate_ladder` skips the rungs below it. `haiku` keeps chores on Haiku (reference-models.md § Settings) |
