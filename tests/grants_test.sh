@@ -238,7 +238,7 @@ norepo_expect() { local SWARM="${NOREPO}/bin/swarm.sh"; expect "$@"; }
 norepo_expect no-plugin-repo-story-pr-touching-internal-merge-none https://github.com/o/r/pull/15 none
 echo '[{"filename":"bin/x.sh"},{"filename":"README.md"}]' > "${FX}/repos_o_r_pulls_15_files_per_page=100"
 norepo_expect no-plugin-repo-story-pr-touching-no-protected-path https://github.com/o/r/pull/15 "$(printf '%s\nmerge\nstories' "${A}")"
-# In the plugin's own repo (plugin.json's repository, read as merge_rules_test.sh reads it), with the
+# In the plugin's own repo (plugin.json's repository, read as merge_fixture.sh reads it), with the
 # board in it: story PR #20 (s-own, under A) touching internal/merge/ is under none; touching
 # bin/x.sh alone, it is A's.
 OWN_REPO="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' < "$(dirname "${SWARM}")/../.claude-plugin/plugin.json")"

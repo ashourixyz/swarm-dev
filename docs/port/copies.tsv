@@ -49,7 +49,7 @@ events_outcome	tests/agent_liveness_test.sh	test
 events_outcome	tests/codex_rate_limit_test.sh	test
 events_outcome	tests/codex_retry_test.sh	test
 events_outcome	tests/codex_test.sh	test
-events_outcome	tests/codex_unavailable_test.sh	test
+events_outcome	tests/codex_unavailable_fixture.sh	test
 events_outcome	tests/escalate_triggers_test.sh	test
 events_outcome	tests/events_tail_agents_test.sh	test
 events_outcome	tests/events_tail_flow_test.sh	test
@@ -59,11 +59,11 @@ events_outcome	tests/incidents_test.sh	test
 events_outcome	tests/intervene_test.sh	test
 events_outcome	tests/lead_stop_test.sh	test
 events_outcome	tests/merge_guard_test.sh	test
-events_outcome	tests/merge_rules_test.sh	test
+events_outcome	tests/merge_rules_gates_test.sh	test
 events_outcome	tests/reconcile_pull_test.sh	test
 events_outcome	tests/tell_blocked_test.sh	test
 events_outcome	tests/test_file_timeout_test.sh	test
-events_outcome	tests/wait_pr_test.sh	test
+events_outcome	tests/wait_pr_deadline_test.sh	test
 events_outcome	tests/watch_opened_test.sh	test
 gh_cache	bin/lib/flow_ci_health.py	py
 gh_cache	bin/lib/flow_merge_ins.py	py

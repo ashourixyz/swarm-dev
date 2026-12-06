@@ -20,6 +20,7 @@
 # --check-map: it names each unmapped path under bin/, scripts/, commands/, hooks/ and docs/, and each
 # unmapped Go file, go.mod or go.sum anywhere, refuses a map that lists a missing test, and passes the
 # real repo's ls-files.
+# A helper under tests/ that only a fixture names selects the tests that source the fixture.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -43,7 +44,7 @@ lines() { printf '%s\n' "$@" | LC_ALL=C sort -u; }
 # The fixture: the files the cases change, the real map, each row's floor tests (which name none of
 # those files), the selector's own test naming a hook it does not test, and a test naming each named
 # path, one per test.
-DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade_backlog; do DOC_FLOOR+=("tests/${t}_test.sh"); done
 CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
 SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
 BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_flow events_tail_lead events_tail_merge events_tail_stall events lib_path loose_match outcome_scan removed roles skill timeouts port_sites port_copies port_swarm_names port_locks port_names port_fields; do BIN_FLOOR+=("tests/${t}_test.sh"); done
@@ -56,7 +57,7 @@ mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" 
 for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
   hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
 cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
-for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/binary_dispatch_test.sh tests/nopy_test.sh tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/binary_dispatch_test.sh tests/nopy_test.sh tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/next_release_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The review carry's row (internal/merge/carry*.go cmd/swarm/carry*.go) names these.
 for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
@@ -71,6 +72,9 @@ echo 'cp scripts/board-only.sh .' > "${G}/tests/names_gate_test.sh"
 echo 'bin/gh-shim/gh api' > "${G}/tests/names_shim_test.sh"
 echo 'cat commands/renamed.md' > "${G}/tests/names_renamed_test.sh"
 echo 'source tests/helper.sh' > "${G}/tests/names_helper_test.sh"
+# A stub only a fixture names: the test that sources the fixture names the stub through it.
+echo base > "${G}/tests/stub.sh"; echo 'cp tests/stub.sh x' > "${G}/tests/via_fixture.sh"
+echo 'source tests/via_fixture.sh' > "${G}/tests/names_fixture_test.sh"
 echo 'cat rules.md' > "${G}/tests/names_rules_test.sh"
 echo 'echo plan-swarm.md old-board-only.sh merge-guard.shx' > "${G}/tests/x_test.sh"   # near misses
 # --functions' fixture: a dispatch case in bin/swarm.sh, and functions of both forms in bin/lib/x.sh,
@@ -234,6 +238,8 @@ check "a test selects itself and the six tests that read every test file" "$(sel
 check "a new untracked test selects itself and those six" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
 check "a test helper selects the test that names it, removed_test.sh, which greps every tests/*.sh, port_tests_list_test.sh and port_copies_test.sh" \
   "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh)"
+check "a stub only a fixture names selects the test that sources the fixture, beside the helper row's floor" \
+  "$(sel "echo 1 >> tests/stub.sh; ${commit}")" "$(lines tests/names_fixture_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh)"
 check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, diff_run_hooks_test.sh, which runs the hook ones, removed_test.sh, port_tests_list_test.sh and port_copies_test.sh" \
   "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh)"
 check "an allow list entry selects diff_allow_test.sh, which parses every entry on disk" \
@@ -241,9 +247,9 @@ check "an allow list entry selects diff_allow_test.sh, which parses every entry 
 check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, the port tests that scan Go, command_names_test.sh, which greps it for a bare /swarm, binary_dispatch_test.sh, which runs the binary, removed_test.sh, which greps it for a removed name, and events_fixture_test.sh, whose redact.py takes its words from it, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" \
   "$(lines tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
-check "a dropped-lines Go file selects the tests that drive its check (dropped_lines_test.sh, merge_rules_test.sh and nopy_test.sh) beside the Go row's, as its row comes first" \
+check "a dropped-lines Go file selects the tests that drive its check (dropped_lines_test.sh, merge_rules_test.sh, merge_rules_gates_test.sh and nopy_test.sh) beside the Go row's, as its row comes first" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/dropped_diff.go; ${commit}")" \
-  "$(lines tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
+  "$(lines tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/nopy_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
 check "a change to ci_gate's Go alone selects ci_gate_cases_test.sh, which runs its case files on the binary, beside the Go floor, and no other" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/cigate.go; ${commit}")" \
   "$(lines tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"

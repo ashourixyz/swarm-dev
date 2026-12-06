@@ -13,7 +13,7 @@
 #                 longer quoted string (a pattern or a message) are no reach.
 #   python3-stub  a file written, copied or linked to a path ending in /python3
 # A test also takes each kind of a helper under tests/ (not a *_test.sh) that it names by file name, so
-# the 16 tests that source tests/merge_fixture.sh are lib. The rule runs first on samples of its own, so a
+# the tests that source tests/merge_fixture.sh are lib. The rule runs first on samples of its own, so a
 # pattern that stops matching fails here rather than passing every test by.
 # It fails, naming the file and its reach, on a test with no row; on a row whose mark is neither
 # rewrite-from-outside nor becomes-a-Go-test; on a text row (its reach says text, or the rule finds text
