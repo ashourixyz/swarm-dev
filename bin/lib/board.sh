@@ -2917,8 +2917,19 @@ has_child_epics() {
   return 1
 }
 
-# story_deps <story> — the depends_on slugs in its front matter (fm_list).
-story_deps() { fm_list "$1" depends_on; }
+# story_deps <story> — the depends_on slugs in its front matter (fm_list), then the stacked_on: slug
+# build_story wrote to its state file when stack_on_clash stacked it on a story it clashes with: the
+# stories it waits on. The state file is read with builtins first, so a story with no stacked_on:
+# line costs no process more.
+story_deps() {
+  local l on=""
+  fm_list "$1" depends_on
+  state_path "$1" stacked_on
+  if [[ -r "${STATE_PATH}" ]]; then
+    while IFS= read -r l || [[ -n "${l}" ]]; do [[ "${l}" != stacked_on:* ]] || { on=1; break; }; done < "${STATE_PATH}"
+  fi
+  [[ -z "${on}" ]] || printf ' %s' "$(fm_list "$1" stacked_on)"
+}
 
 # fm_list <file> <key> — <key>'s slugs in its front matter (slug_list).
 fm_list() { slug_list "$(get_fm "$1" "$2")"; }
@@ -2985,6 +2996,34 @@ open_pr() {
   [[ -n "${pr}" ]] && echo "${pr}"
 }
 
+# clash_parent <story> — with stack_on_clash = on, the one story a ready <story> starts stacked on in
+# place of waiting for it to merge, and succeed; fail with nothing printed otherwise. That is when
+# <story> has no open depends_on, no held_by: and no build yet, and of the stories whose touches clash
+# with its own (the binary's _clashes, any epic, its parents and children left out) exactly one is
+# running: in review, held, or ready with its build started in its own repo. That one must be one stacked_on would
+# start it on: in its repo, ready or in review, with an open PR. A clash with two running stories, or
+# with one that has no open PR yet, waits as with off. A board _clashes cannot read waits too.
+clash_parent() {
+  local story="$1" slug rows other status src osrc running=""
+  # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
+  [[ "${CFG_stack_on_clash}" == on ]] || return 1
+  [[ -z "$(open_deps "$(story_deps "${story}")")" && -z "$(get_fm "${story}" held_by)" ]] || return 1
+  slug="$(basename "${story}" .md)"
+  src="$(repo_dir "$(fm "${story}" repo)")" || return 1
+  rows="$(binary_run _clashes "${slug}" 2>/dev/null)" || return 1
+  while IFS=$'\t' read -r other status; do
+    case "${status}" in
+      review|held) ;;
+      # Its build is in its own repo; one whose repo cannot be resolved counts as running, so it waits.
+      ready) if osrc="$(repo_dir "$(fm "${BOARD}/stories/${other}.md" repo)")"; then build_exists "${osrc}" "${other}" || continue; fi ;;
+      *) continue ;;
+    esac
+    [[ -z "${running}" ]] || return 1
+    running="${other}"
+  done <<< "${rows}"
+  [[ -n "${running}" ]] && stacked_on "${story}" "${running}"
+}
+
 # unblock — a finished story is deleted or marked done, so a blocked story whose every depends_on
 # slug is finished, and names no hand step, is ready. So is one stacked_on its open ones; one that
 # only an old build keeps from it is printed as not stacked. A child review held keeps its worktree
@@ -3023,7 +3062,8 @@ unblock() {
 # unblock readied it: unblock never prints a story a board PR added already ready. It reads the board as
 # reconcile last left it and never pulls: pulling is reconcile's. An epic whose file is gone has
 # finished, so after unblock (its last merge may ready another epic's stories) nothing is startable. A
-# line ends (stacked on <parents>) while depends_on has open stories, as story stacks it, and (its PR
+# line ends (stacked on <parents>) while depends_on has open stories, as story stacks it, or, with
+# none, (stacked on <p>) for the one story clash_parent names, which story stacks it on too, and (its PR
 # <url> was closed unmerged) when the story's last event is reconcile's reopen, for the lead.
 unblock_startable() {
   local want="$1" slug e f open why
@@ -3034,6 +3074,7 @@ unblock_startable() {
     [[ "${e}" == "${want}" ]] || continue
     f="${BOARD}/stories/${slug}.md"; why=""
     open="$(open_deps "$(story_deps "${f}")")"
+    [[ -n "${open}" ]] || open="$(clash_parent "${f}")" || open=""
     [[ -z "${open}" ]] || why="stacked on ${open}"
     if [[ "$(last_event "${slug}")" == $'reconcile\tok (reopened)' ]]; then
       why="its PR$(fm "${f}" prs | sed 's/^./ &/') was closed unmerged"
@@ -3214,9 +3255,10 @@ set_status() { state_set "$1" status "$2" prs "${3:-}"; }
 # SET_FM_KEYS: the front-matter keys swarm.sh writes (set_fm refuses any other): status and prs
 # too, which review and unblock write, held_by, which review writes on a stacked story it holds, and
 # an epic's unasked_plan, which plan-unasked writes, and protected, which merge writes on the item in
-# review when it holds a PR for a protected path (protected_record).
+# review when it holds a PR for a protected path (protected_record), and stacked_on, which story writes
+# on a story stack_on_clash stacks on one it clashes with (story_deps reads it).
 # They live in BOARD_STATE_DIR, never in a tracked file.
-SET_FM_KEYS="attempts kind escalated_from held_for held_by kept status prs protected unasked_plan"
+SET_FM_KEYS="attempts kind escalated_from held_for held_by kept status prs protected unasked_plan stacked_on"
 
 # set_fm <file> <key> [value] — set <key> of a story or epic on the board to <value> (state_set);
 # an empty <value> clears it. <key> must be one of SET_FM_KEYS.
