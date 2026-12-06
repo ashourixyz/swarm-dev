@@ -310,6 +310,7 @@ starts on one of those epics, `next` stops offering it.
   and never runs every test file. When a changed file would put every test file on the list, `--run` prints a line
   naming that file and saying CI's full run covers it. It still runs the tests that file's own row lists, and the
   tests for the other changed files. When none of them has a test, it runs nothing and exits 0. `--known` prints the list `--run` runs. To run every test file locally, run `make test`.
+  A test's text, for these matches, takes in the text of each helper under `tests/` it names, such as a fixture it sources; `tests/test_helpers.sh`, which every test sources, is left out.
   `--functions` prints, instead, the functions the branch changed in `bin/swarm.sh` and `bin/lib/*.sh`:
   `<file>:<function>`, or `bin/swarm.sh:arm <command>` for a dispatch arm. For a changed `bin/lib/*.py`
   it prints the functions that run it. It prints `full` when a changed line in those files is outside
