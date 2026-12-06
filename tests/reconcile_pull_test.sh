@@ -53,12 +53,42 @@ for r in (r for r in rows if r[1] == "incident"):
     "${SWARM%/*}/lib" "${ROOT}/$1/.swarm/events.tsv" | no_version
 }
 
-# gh answers pr view with the state ROOT/prs gives the URL; anything else fails.
+# gh answers pr view with the state ROOT/prs gives the URL, and repo view with o/r. api graphql
+# answers each PR alias (p<number>) of the repository it names with the state ROOT/prs gives
+# https://github.com/<owner>/<repo>/pull/<number>, null when it gives none, and each branch alias
+# with the PRs that ROOT/branches gives for "<owner>/<repo> <slug>" (lines of "<owner>/<repo> <slug>
+# <url> <state> <head>", newest first): h_<slug> with the newest merged one, o_<slug> with a count of
+# the open ones. While ROOT/gql.fail is there, it fails; once it has answered, it runs ROOT/flip once. Anything else
+# fails. Each call's first two words go to ROOT/gh.log.
 mkdir -p "${ROOT}/bin"
 printf '#!/bin/sh\nF="%s/prs"\n' "${ROOT}" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'EOF'
+echo "$1 $2" >> "${F%/prs}/gh.log"
 case "$1 $2" in
   "pr view") st=$(awk -v u="$3" '$1 == u { print $2 }' "$F"); [ -n "$st" ] || exit 1; echo "{\"state\":\"$st\"}" ;;
+  "repo view") echo o/r ;;
+  "api graphql") [ ! -e "${F%/prs}/gql.fail" ] || exit 1
+                 python3 - "$F" "$@" <<'GQL'
+import json, os, re, sys
+f = sys.argv[1]
+q = next(a[len("query="):] for a in sys.argv[2:] if a.startswith("query="))
+o, r = re.search(r'repository\(owner: "([^"]+)", name: "([^"]+)"\)', q).groups()
+rows = lambda p: [l.split() for l in open(p) if l.strip()] if os.path.exists(p) else []
+prs = {l[0]: l[1] for l in rows(f)}
+br = {}
+for l in rows(os.path.dirname(f) + "/branches"):
+    br.setdefault((l[0], l[1].replace("-", "_")), []).append({"url": l[2], "state": l[3], "headRefOid": l[4]})
+repo = {}
+for k, n in re.findall(r'(p\d+): pullRequest\(number: (\d+)\)', q):
+    st = prs.get("https://github.com/%s/%s/pull/%s" % (o, r, n))
+    repo[k] = {"state": st} if st else None
+for k in re.findall(r'(h_\w+): pullRequests\(headRefName: "story/', q):
+    repo[k] = {"nodes": [{"url": p["url"], "headRefOid": p["headRefOid"]} for p in br.get((o + "/" + r, k[2:]), []) if p["state"] == "MERGED"][:1]}
+for k in re.findall(r'(o_\w+): pullRequests\(headRefName: "story/', q):
+    repo[k] = {"totalCount": sum(p["state"] == "OPEN" for p in br.get((o + "/" + r, k[2:]), []))}
+print(json.dumps({"data": {"repository": repo}}))
+GQL
+                 [ ! -e "${F%/prs}/flip" ] || { sh "${F%/prs}/flip"; rm -f "${F%/prs}/flip"; } ;;
   *) echo "stub gh: unexpected $*" >&2; exit 1 ;;
 esac
 EOF
@@ -404,6 +434,166 @@ setup nu; git -C "${ROOT}/nu" branch -q --unset-upstream
 rc=0; out="$(at nu reconcile)" || rc=$?
 check "no upstream: a merged item is marked done, not left in review" "0|done||yes" \
   "${rc}|$(val "${ROOT}/nu/docs/stories/a.md" status)|$(git -C "${ROOT}/nu" status --porcelain)|$(has "merged: a, marked done" "${out}")"
+
+# board_of <name> <story>... — a bare origin and its main checkout <name>, whose committed board has each
+# <story> ("<slug> <front-matter line>..." in one word list, lines split on |), .swarm/ ignored.
+board_of() {
+  local d="${ROOT}/$1" spec slug lines
+  shift
+  "${GIT[@]}" init -q --bare "${d}.git"
+  "${GIT[@]}" clone -q "${d}.git" "${d}" 2>/dev/null
+  for spec in "$@"; do
+    slug="${spec%% *}"; IFS='|' read -r -a lines <<< "${spec#* }"
+    item "${d}/docs/stories/${slug}.md" "${lines[@]}" "kind: code"
+  done
+  echo ".swarm/" > "${d}/.gitignore"
+  "${GIT[@]}" -C "${d}" add .gitignore docs && "${GIT[@]}" -C "${d}" commit -q -m board && "${GIT[@]}" -C "${d}" push -q origin main
+}
+# pr_on <name> <slug> <url> <state> [head] — a PR <url> on story/<slug> in o/r, newest so far, for the gh
+# stub: its head is [head], else the HEAD of <slug>'s worktree in <name>-wt.
+pr_on() { echo "o/r $2 $3 $4 ${5:-$(git -C "${ROOT}/$1-wt/$2" rev-parse HEAD)}" >> "${ROOT}/branches"; }
+
+# --- Stories reconcile used to leave on the board after their PR merged, each with a board state
+# that shows why, beside a control in review (rv):
+#   rd: ready, its build in place, its PR merged before any review (a merge by hand or by the queue);
+#   bh: blocked, its review held for a parent (prs: and held_by:), its PR merged since;
+#   np: in review with no prs: line, its build in place and its PR on story/np merged;
+#   mv: in review, its prs: line naming the PR under its repo's former owner (old/r);
+#   rq: ready and built, its PR's head updated on GitHub (a merge of the base) before it merged, so
+#   only refs/pull/37/head on origin has that head.
+# reconcile finishes each, rd, bh, np and rq with a found: line. These stay as they are:
+#   rn: ready, never built, with a merged PR on story/rn from an earlier story with the slug;
+#   rw: ready and built, with a merged PR on story/rw whose head its build is past (an earlier story's);
+#   ro: in review, its PR open; bo: held, its PR open; ro2: ready and built, a PR on its branch merged
+#   and a newer one open; rp: ready and built, a held story unblock readied with its prs: line, one PR
+#   on it merged (also on its branch) and one open; and the epic np, in review with no prs: line.
+cp "${ROOT}/prs" "${ROOT}/prs.kept"   # the cases below this one read it again
+printf '%s\n' "${U}/21 MERGED" "${U}/22 MERGED" "${U}/23 OPEN" "${U}/24 OPEN" "https://github.com/old/r/pull/25 MERGED" \
+  "${U}/26 MERGED" "${U}/27 OPEN" > "${ROOT}/prs"
+: > "${ROOT}/branches"
+board_of mx "rv status: review|prs: ${U}/21" "rd status: ready" "bh status: blocked|prs: ${U}/22|held_by: p" \
+  "np status: review" "mv status: review|prs: https://github.com/old/r/pull/25" "rn status: ready" "rw status: ready" \
+  "ro status: review|prs: ${U}/23" "bo status: blocked|prs: ${U}/24|held_by: p" "ro2 status: ready" "rq status: ready" "rp status: ready|prs: ${U}/26 ${U}/27"
+item "${ROOT}/mx/docs/epics/np.md" "status: review"
+"${GIT[@]}" -C "${ROOT}/mx" add docs && "${GIT[@]}" -C "${ROOT}/mx" commit -q -m "epic np" && "${GIT[@]}" -C "${ROOT}/mx" push -q origin main
+built mx rd; built mx np; built mx rw; built mx ro2; built mx rq; built mx rp; pr_on mx rp "${U}/26" MERGED
+"${GIT[@]}" clone -q "${ROOT}/mx.git" "${ROOT}/mx-gh" && "${GIT[@]}" -C "${ROOT}/mx-gh" checkout -q -b rq origin/story/rq
+"${GIT[@]}" -C "${ROOT}/mx-gh" commit -q --allow-empty -m "merge main into story/rq" && "${GIT[@]}" -C "${ROOT}/mx-gh" push -q origin HEAD:refs/pull/37/head
+pr_on mx rq "${U}/37" MERGED "$(git -C "${ROOT}/mx-gh" rev-parse HEAD)"
+pr_on mx rd "${U}/31" MERGED; pr_on mx np "${U}/32" MERGED; pr_on mx rn "${U}/33" MERGED "$(git -C "${ROOT}/mx" rev-parse HEAD)"
+pr_on mx rw "${U}/34" MERGED "$(git -C "${ROOT}/mx" rev-parse HEAD)"; pr_on mx ro2 "${U}/36" OPEN; pr_on mx ro2 "${U}/35" MERGED
+: > "${ROOT}/gh.log"
+rc=0; out="$(at mx reconcile)" || rc=$?
+status_of() { local s r=""; for s in "$@"; do r+="${s}=$(val "${ROOT}/mx/docs/stories/${s}.md" status) "; done; echo "${r}"; }
+check "reconcile finishes every story whose PR merged: the control, a ready one, a held one, one with no prs: line, one under a former owner, one whose PR head moved" \
+  "0|rv=done rd=done bh=done np=done mv=done rq=done |bh mv np rd rq rv " "${rc}|$(status_of rv rd bh np mv rq)|$(finished mx)"
+check "and says it put the three in review with their merged PR first" "yes|yes|yes" \
+  "$(has "found: rd's PR ${U}/31 merged while rd was ready; it is in review with that PR now, to finish" "${out}")|$(has "found: np's PR ${U}/32 merged while np was in review with no prs: line; it is in review with that PR now" "${out}")|$(has "found: bh's PR ${U}/22 merged while bh was blocked, its review held; it is in review" "${out}")"
+check "a ready story's build is cleared once its PR merged" "  " "$(left mx rd)"
+check "one never built, one whose build is past its branch's merged PR, and the open ones stay as they were" \
+  "rn=ready rw=ready ro=review bo=blocked ro2=ready rp=ready |worktree branch origin|worktree branch origin|worktree branch origin" \
+  "$(status_of rn rw ro bo ro2 rp)|$(left mx rw)|$(left mx ro2)|$(left mx rp)"
+check "and the epic np, which shares a slug with the story np, waits in review" "review|yes" \
+  "$(val "${ROOT}/mx/docs/epics/np.md" status)|$(has "in review with no prs: line: np" "${out}")"
+check "every PR in o/r was read in one gh call, with one more for its name, and the one in old/r on its own" "api graphql|pr view|repo view" \
+  "$(sort "${ROOT}/gh.log" | paste -sd'|' -)"
+
+# --- A board of 100 stories in one repo: 10 in review with their PR merged, 60 in review with it
+# open, 5 ready with their build in place and its PR merged, 25 ready and never built. reconcile
+# finishes the 15 merged, and its gh calls are two graphql reads (PR_BATCH_MAX reads each) and one
+# repo view, not one per story.
+: > "${ROOT}/prs"; : > "${ROOT}/branches"; specs=()
+for i in $(seq 1 100); do
+  if (( i <= 10 )); then specs+=("s${i} status: review|prs: ${U}/${i}"); echo "${U}/${i} MERGED" >> "${ROOT}/prs"
+  elif (( i <= 70 )); then specs+=("s${i} status: review|prs: ${U}/${i}"); echo "${U}/${i} OPEN" >> "${ROOT}/prs"
+  else specs+=("s${i} status: ready"); fi
+done
+board_of big "${specs[@]}"
+for i in $(seq 71 75); do built big "s${i}"; pr_on big "s${i}" "${U}/${i}" MERGED; done
+: > "${ROOT}/gh.log"
+rc=0; out="$(at big reconcile)" || rc=$?
+check "a board of 100 stories: reconcile finishes the 15 merged" "0|15" "${rc}|$(finished big | wc -w | tr -d ' ')"
+check "with three gh calls in all: two graphql reads and one repo view" "2|1|3" \
+  "$(grep -c '^api graphql$' "${ROOT}/gh.log")|$(grep -c '^repo view$' "${ROOT}/gh.log")|$(wc -l < "${ROOT}/gh.log" | tr -d ' ')"
+
+# --- gh cannot read the branches (graphql and pr list both fail): rd2, ready and built, whose merged PR
+# deletes it on the base, holds the pull, as an unread PR does, and stays ready with its build. bh2,
+# held, its PR read on its own and merged, goes in review with that PR, so the next reconcile, once gh
+# reads again, finishes both: rd2 by its PR, which the pull brings, and bh2 marked done.
+printf '%s\n' "${U}/41 MERGED" > "${ROOT}/prs"; : > "${ROOT}/branches"
+board_of hd "rd2 status: ready" "bh2 status: blocked|prs: ${U}/41|held_by: p"
+built hd rd2; pr_on hd rd2 "${U}/42" MERGED
+"${GIT[@]}" clone -q "${ROOT}/hd.git" "${ROOT}/hd-up"
+"${GIT[@]}" -C "${ROOT}/hd-up" rm -q docs/stories/rd2.md && "${GIT[@]}" -C "${ROOT}/hd-up" commit -q -m "rd2's PR" && "${GIT[@]}" -C "${ROOT}/hd-up" push -q origin main
+touch "${ROOT}/gql.fail"
+rc=0; out="$(at hd reconcile)" || rc=$?
+rm -f "${ROOT}/gql.fail"
+check "a branch gh cannot read holds the pull: rd2 stays ready with its build, and the checkout is not pulled" \
+  "0|yes|yes|ready|worktree branch origin|$(git -C "${ROOT}/hd.git" rev-parse main~1)" \
+  "${rc}|$(has "cannot read the PRs on story/rd2; rd2 stays ready" "${out}")|$(has "not pulling ${ROOT}/hd: gh cannot read story/rd2 (rd2)" "${out}")|$(val "${ROOT}/hd/docs/stories/rd2.md" status)|$(left hd rd2)|$(git -C "${ROOT}/hd" rev-parse HEAD)"
+check "and bh2, merged, waits in review with its PR for the pull" "review|${U}/41|yes" \
+  "$(val "${ROOT}/hd/docs/stories/bh2.md" status)|$(val "${ROOT}/hd/docs/stories/bh2.md" prs)|$(has "merged: bh2, not pulled yet; it stays in review" "${out}")"
+rc=0; out="$(at hd reconcile)" || rc=$?
+check "once gh reads again, the next reconcile pulls and finishes both" "0|$(git -C "${ROOT}/hd.git" rev-parse main)|gone|  |done|yes" \
+  "${rc}|$(git -C "${ROOT}/hd" rev-parse HEAD)|$(gone "${ROOT}/hd/docs/stories/rd2.md")|$(left hd rd2)|$(val "${ROOT}/hd/docs/stories/bh2.md" status)|$(has "merged: rd2" "${out}")"
+
+# --- rx, ready and built, its PR merged and deleting it on the base, and bx, held, its PR merged, each
+# with an uncommitted file in its worktree, and cx, held, its PR merged, with a commit made after it:
+# reconcile keeps the three builds and holds the pull, saying why, so rx is still there to finish.
+# Once the files are gone and cx's commit is dropped, the next reconcile pulls and finishes them all,
+# clearing their builds.
+printf '%s\n' "${U}/39 MERGED" "${U}/40 OPEN" "${U}/43 MERGED" > "${ROOT}/prs"; : > "${ROOT}/branches"
+board_of dk "rx status: ready" "bx status: blocked|prs: ${U}/39|held_by: p" "ox status: review|prs: ${U}/40" \
+  "cx status: blocked|prs: ${U}/43|held_by: p"
+built dk rx; pr_on dk rx "${U}/38" MERGED; echo "a fix in progress" > "${ROOT}/dk-wt/rx/notes.txt"
+built dk bx; pr_on dk bx "${U}/39" MERGED; echo "a fix in progress" > "${ROOT}/dk-wt/bx/notes.txt"
+built dk cx; pr_on dk cx "${U}/43" MERGED; "${GIT[@]}" -C "${ROOT}/dk-wt/cx" commit -q --allow-empty -m "after the merge"
+"${GIT[@]}" clone -q "${ROOT}/dk.git" "${ROOT}/dk-up"
+"${GIT[@]}" -C "${ROOT}/dk-up" rm -q docs/stories/rx.md && "${GIT[@]}" -C "${ROOT}/dk-up" commit -q -m "rx's PR" && "${GIT[@]}" -C "${ROOT}/dk-up" push -q origin main
+rc=0; out="$(at dk reconcile)" || rc=$?
+check "a merged build with uncommitted work is kept, and the pull held: rx stays ready, its file and its file in progress there" \
+  "0|yes|yes|ready|worktree branch origin|there|$(git -C "${ROOT}/dk.git" rev-parse main~1)" \
+  "${rc}|$(has "kept: rx's PR ${U}/38 merged, but ${ROOT}/dk-wt/rx has uncommitted changes, so rx stays as it is" "${out}")|$(has "not pulling ${ROOT}/dk: the merged builds of bx, cx, rx hold work their merged PR does not" "${out}")|$(val "${ROOT}/dk/docs/stories/rx.md" status)|$(left dk rx)|$(gone "${ROOT}/dk-wt/rx/notes.txt")|$(git -C "${ROOT}/dk" rev-parse HEAD)"
+check "and so does bx, held: it stays blocked with its PR and its build" "yes|blocked|${U}/39|worktree branch origin|there" \
+  "$(has "kept: bx's PR ${U}/39 merged, but ${ROOT}/dk-wt/bx has uncommitted changes, so bx stays as it is" "${out}")|$(val "${ROOT}/dk/docs/stories/bx.md" status)|$(val "${ROOT}/dk/docs/stories/bx.md" prs)|$(left dk bx)|$(gone "${ROOT}/dk-wt/bx/notes.txt")"
+check "and cx, its commit after the merge in no merged PR, stays blocked with its build" "yes|blocked|worktree branch origin" \
+  "$(has "kept: cx's PR ${U}/43 merged, but ${ROOT}/dk-wt/cx has commits that no merged PR on story/cx holds" "${out}")|$(val "${ROOT}/dk/docs/stories/cx.md" status)|$(left dk cx)"
+rm "${ROOT}/dk-wt/rx/notes.txt" "${ROOT}/dk-wt/bx/notes.txt"; "${GIT[@]}" -C "${ROOT}/dk-wt/cx" reset -q --hard HEAD~1
+rc=0; out="$(at dk reconcile)" || rc=$?
+check "once the worktrees hold only what merged, the next reconcile pulls and finishes them all" "0|$(git -C "${ROOT}/dk.git" rev-parse main)|gone|  |yes|done|  |done|  " \
+  "${rc}|$(git -C "${ROOT}/dk" rev-parse HEAD)|$(gone "${ROOT}/dk/docs/stories/rx.md")|$(left dk rx)|$(has "merged: rx" "${out}")|$(val "${ROOT}/dk/docs/stories/bx.md" status)|$(left dk bx)|$(val "${ROOT}/dk/docs/stories/cx.md" status)|$(left dk cx)"
+
+# --- The story sp, in review with no prs: line, its PR on story/sp merged, and the epic sp, also in
+# review with no prs: line. Inside herdr, sp's builder pane cannot be closed, so sp's build stays: its
+# worktree, at the merged PR's head, is still there when reconcile reaches the epic. The epic has no
+# branch, so it is never given the story's PR: it waits in review.
+printf '%s\n' "${U}/61 OPEN" "${U}/62 OPEN" > "${ROOT}/prs"; : > "${ROOT}/branches"
+board_of es "sp status: review" "so status: review|prs: ${U}/61" "sq status: review|prs: ${U}/62"
+item "${ROOT}/es/docs/epics/sp.md" "status: review"
+"${GIT[@]}" -C "${ROOT}/es" add docs && "${GIT[@]}" -C "${ROOT}/es" commit -q -m "epic sp" && "${GIT[@]}" -C "${ROOT}/es" push -q origin main
+built es sp; pr_on es sp "${U}/63" MERGED
+mkdir -p "${ROOT}/es/.swarm/state"; printf '%s\n' "w:0" "w:1 sp" > "${ROOT}/es/.swarm/state/sp"
+echo "sp w:1" > "${ROOT}/agents"; : > "${ROOT}/herdr.log"; touch "${ROOT}/stuck"
+rc=0; out="$(in_herdr es reconcile)" || rc=$?
+rm -f "${ROOT}/stuck"; : > "${ROOT}/agents"
+check "a story whose builder pane cannot be closed keeps its build, and the epic sharing its slug waits in review" \
+  "0|worktree branch origin|review|yes" \
+  "${rc}|$(left es sp)|$(val "${ROOT}/es/docs/epics/sp.md" status)|$(has "in review with no prs: line: sp" "${out}")"
+
+# --- fl in review, its PR open when reconcile reads it, merges before the pull, which brings the
+# commit deleting fl: reconcile reads fl's PR afresh after the pull, so it finishes fl, clearing its
+# build, rather than taking the batch's OPEN and only dropping its state.
+printf '%s\n' "${U}/51 OPEN" "${U}/52 OPEN" > "${ROOT}/prs"; : > "${ROOT}/branches"
+board_of fs "fl status: ready" "fo status: ready"
+built fs fl; at fs review fl "${U}/51" >/dev/null; at fs review fo "${U}/52" >/dev/null
+"${GIT[@]}" clone -q "${ROOT}/fs.git" "${ROOT}/fs-up"
+"${GIT[@]}" -C "${ROOT}/fs-up" rm -q docs/stories/fl.md && "${GIT[@]}" -C "${ROOT}/fs-up" commit -q -m "fl's PR" && "${GIT[@]}" -C "${ROOT}/fs-up" push -q origin main
+# shellcheck disable=SC2028 # the backslash is the flip script's own, for its printf
+echo "printf '%s\\n' '${U}/51 MERGED' '${U}/52 OPEN' > '${ROOT}/prs'" > "${ROOT}/flip"
+rc=0; out="$(at fs reconcile)" || rc=$?
+check "a PR that merged after the batch read it is read afresh once the pull took its story: fl is finished, its build cleared" \
+  "0|gone|yes|  |fl " "${rc}|$(gone "${ROOT}/fs/docs/stories/fl.md")|$(has "merged: fl, its file already pulled off the board" "${out}")|$(left fs fl)|$(finished fs)"
+mv "${ROOT}/prs.kept" "${ROOT}/prs"; : > "${ROOT}/branches"
 
 # setup_root <name> — a bare origin whose board is the project root (board_dir = .), with stories e,
 # x and y, .swarm/ ignored; its main checkout <name>; and a clone <name>-up.
