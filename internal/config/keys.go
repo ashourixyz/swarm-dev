@@ -17,6 +17,7 @@ var keys = []key{
 	{name: "merge", def: "human"},
 	{name: "stall_minutes", def: "30"},
 	{name: "queue_minutes", def: "30"},
+	{name: "question_minutes", def: "60"},
 	{name: "sonnet_share", def: "0"},
 	{name: "risky_effort", def: "xhigh"},
 	{name: "escalate_after", def: "2"},

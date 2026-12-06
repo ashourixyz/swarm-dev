@@ -4199,7 +4199,8 @@ stacked_lines() {
 # --lead prints it; none when there are none), then the agents that need a look or are working, the stacked
 # builds whose parent moved or merged (stacked_lines; no section when there are none), what is
 # waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr); idle agents and blocked stories are only counted unless
-# --all. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
+# --all. Waiting on you starts with question_waits' lines: agents wait --lead found on a prompt question_minutes
+# or more ago, which herdr's list still shows stopped. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
 # tab lists, each read once, after pane_check's pane reads and before status_report.py's, with the Stacked,
 # Waiting on you and Next reads after them, all under the one deadline; a tab with no label shows the name
 # swarm-dev gave it, as where does). A pane with no agent in it is shown as empty: a start that failed. Panes
@@ -4294,6 +4295,9 @@ status_report() {
   else
     echo "Waiting on you"
     waiting="$(waiting_on_user)"
+    # An agent wait --lead found on a prompt question_minutes or more ago, still stopped there.
+    local questions; questions="$(question_waits "${agents}")"
+    [[ -z "${questions}" ]] || waiting="${questions}${waiting:+$'\n'}${waiting}"
     if [[ "${all}" != --all ]]; then
       local blocked
       blocked=$(grep -c '^  blocked:' <<< "${waiting}" || true)

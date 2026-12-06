@@ -7,8 +7,7 @@ level runs in its own herdr pane so you can watch it. This is the short guide. T
 
 1. **HLD** (optional): `/hld <title>` opens a pane where you write `docs/hld/YYYY-MM-DD-<slug>.md`
    with a co-author: a release's worth of work, and the `grants:` (`epics`, `stories`, `merge`,
-   `release`) that say what the lead may do under it unasked. `/plan-hld` then splits the agreed
-   HLD into epics (reference-planning.md § Writing an HLD, § Decomposing an HLD).
+   `release`) that say what the lead may do under it unasked. `/plan-hld` then splits the agreed HLD into epics (reference-planning.md § Writing an HLD, § Decomposing an HLD).
 2. **Epic**: `/epic <title>` opens a pane on the most capable model, where you write
    `docs/epics/<slug>.md` with it as `status: draft`: the problem with evidence, goals that can be
    checked, non-goals and constraints. A reviewer attacks the draft, and it becomes `active` only
@@ -119,6 +118,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 | `merge` | `human` | `human`: a green, reviewed PR waits for you. The lead merges one only when the agreed HLD over it grants `merge`, and never a `costs: money` one; under that grant a story's review agent may also merge that story's PR. `agent`: each story's review agent merges that story's PR, except a story with `costs: money` or a story PR that changes `.claude/`, `.github/`, `hooks/` or a root makefile, which `swarm.sh merge` holds for you (reference-merging.md § Merging); the conductor merges no story PR |
 | `stall_minutes` | `30` | a working builder with no sign of life this long is `stalled?`, and `wait --stall` flags it; `wait` also returns `stuck` on a busy agent whose pane has not changed this long while it runs no background task launched less than 3 times this long ago (a background `swarm.sh` wait, watch, wait-pr or merge counts at any age). A running test suite, or for up to 3 times this long a background task its session waits on while its process still runs, keeps it from being stalled or stuck (reference-models.md § Settings, reference-building.md § Building) |
 | `queue_minutes` | `30` | a story PR green and mergeable this long with no review agent on its head is `queued:` in `watch` and `next` (reference-building.md § Building); one reviewed and left unmerged this long is `unmerged:` in `wait --lead` |
+| `question_minutes` | `60` | an agent `wait --lead` finds on the same prompt this long gets its `prompt:` line again, naming its wait, once each period: `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`. `swarm.sh status` lists it under Waiting on you (reference-lead.md § The lead) |
 | `sonnet_share` | `0` | `N`: one in N `kind: code` stories marked `easy: true` and without `risk: high` is built on Sonnet, to compare it with Opus. `0` is off (reference-models.md § Model and effort) |
 | `risky_effort` | `xhigh` | the effort a `kind: code` story marked `risk: high` is built at, on Opus: `xhigh`, or `high` to trial it (reference-models.md § Settings) |
 | `escalate_after` | `2` | `N`: a story whose `attempts:` has reached N is built on Fable. `0` is off (reference-models.md § Model and effort) |

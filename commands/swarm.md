@@ -337,7 +337,9 @@ Repeat until a step below says stop:
      then `swarm.sh conduct <epic>`. A
      `prompt: <agent> (<kind>), exit: <exit>` line means an agent herdr shows blocked, idle or done
      is stuck, and no agent can clear it. For `(prompt)`, a permission prompt or dialog, tell the
-     user to answer it in the pane the exit names. For `(login)`, tell the user to run `/login`,
+     user to answer it in the pane the exit names.
+     A `prompt: <agent> (prompt) waiting <N> min, exit: <exit>` line is the same prompt, still unanswered after N minutes: tell the user again, with the wait.
+     For `(login)`, tell the user to run `/login`,
      then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`.
      On Bedrock the exit is different, because `/login` renews nothing there and a resume keeps the
      dead token. Run that exit. For a ready story's builder it closes the pane, then restarts or
