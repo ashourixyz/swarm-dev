@@ -257,6 +257,9 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to the event-to-action time.
   Its replay table shows what each floor would hold and save before you set one.
   A binary that cannot answer holds nothing, and `off` leaves every watch as it was.
+- `stack_on_clash` (default `off`): `on`: a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, and its PR says `Merge after` that PR ([reference-building.md § Building](reference-building.md#building), **Stacking on a clash.**).
+  A clash with two or more running builds, or with one that has no open PR yet, still waits.
+  The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).

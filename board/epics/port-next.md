@@ -26,6 +26,18 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - next-origin-tags changes newest_tag (bin/lib/board.sh:1843), which sits with the release gates: the user merges that PR.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- next reads helpers that bash calls across bin/lib, often per story in a loop: is_escalated, reset_at, last_event, story_prs, costs_tag, epic_stories, epic_has_stories, epic_built, worktree_for, repo_dir, conductor_report, hld_pr_open, and the report window (report_start and the rest, which status keeps until port-status). A binary start per call is what the HLD's exception 1 exists to avoid. The plan keeps one Go copy (internal/boardstate, internal/reportwindow) with a test that compares it with the bash copy until the last bash caller is ported, as stage-gate-go already does for stage_of and version_gt. Agree this as a widening of exception 1, or the plan adds a story that turns every bash caller into a batched binary form.
+- next-origin-tags: should epicguard's NewestTag move to origin's tags for its other callers too (the epic guard's allowed_stage, retro's default tag)? The plan changes only next's two reads.
+- next-origin-tags adds a git ls-remote, a network read, to next, status and the lead-stop hook's `_step`. The plan bounds it by the report's deadline, else 10 s, and keeps the answer for at most 300 s per origin URL and base SHA, never a failed read. On a failed read the story is written to fail closed: no release or stage step, and next names the read on the existing release-held: line, as merge's gate refuses. The other answer is to fall back to local tags (today's step); if the user picks it, done_when (4) changes to that.
+- next-starts-gaps needs conduct_ready to run after steps other than wait, since an epic whose stories are all in review gets a gate or done step today. The plan keeps the existing `started:` line and adds no step or line kind, but it changes when an existing line prints. The epic's Out of scope bars 'any new step or line'; say whether this counts.
+
 **Your part:**
 - Carve-out (HLD:480-485): two stories are listed: next-origin-tags, since newest_tag sits with the release gates, and the one that swaps merge's own calls to next's step and conduct_ready. You clear them on the board PR.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
