@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-close
+port: true
+depends_on: [agent-field-go, frame-report-fields, readers-exit, port-agent-starts]
+needs: agent-field-go: internal/agentnames, which this adds files to; frame-report-fields: AGENT_NAME_MAX; the epics this one waits on (readers-exit, port-agent-starts): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/agentnames/cut.go, internal/agentnames/cut_test.go, internal/agentnames/fields.go, internal/agentnames/fields_test.go, internal/closepanes/closed.go, internal/closepanes/closed_test.go]
+estimate_lines: 260
+easy: false
+---
+
+# Go that nothing runs yet: agent_name's per-byte cut, agent_fields, the pane-closed line's fields and tab_conductor
+
+Needs agent-field-go's internal/agentnames, which this adds files to, and frame-report-fields' AGENT_NAME_MAX accessor. (1) internal/agentnames/cut.go: Cut is bash's agent_name (bin/swarm.sh:707-712), per byte: ASCII upper case lowered, each byte outside [a-z0-9_-] one dash, an s first when the name does not start with a letter, cut at AGENT_NAME_MAX bytes. It is not report.AgentName, which works per code point (internal/report/text.go:267-270). Every close package cuts names through it. (2) internal/agentnames/fields.go: Fields is agent_fields (bin/lib/agents.sh:1025), rule for rule: the role from agents.tsv's newest line under the cut name; a -done name shorter than AGENT_NAME_MAX read as the name before it; the s-prefix rule; review-<slug> and conduct-<epic>; none for the backlog conductor; whole names at any length. BUILDER_ROLES, AGENT_NAME_MAX and the backlog name are parameters. (3) internal/closepanes/closed.go: PaneClosed (pane_closed, lifecycle.sh:1975: the recorded name, a retired one read through RETIRED_LOG's exact pane and name, `conductor` read as the name given) returns the pane-closed line's target and fields for the caller to append through internal/events. TabConductor (tab_conductor, :1993), with conductor_name's rule through Cut. closed.go adds no doc comment and names its types and test doubles with a closed prefix (ClosedLine, ClosedDeps, closedFakeStore), so the three closepanes stories merge in any order; close-panes-go owns doc.go. Testdata records the bash's outputs.
+
+**Done when:**
+- (1) go test ./internal/agentnames/ ./internal/closepanes/ pass with cases from the bash's recorded outputs: a builder, a review agent, a conductor, the backlog conductor, an s-prefixed slug either way, a -done name, a 32-character name whole and cut, a retired pane's record, and Cut on a name with é and with an upper-case letter, each equal to bash's. (2) On a worktree copy without .git, Cut made per code point, the -done rule applied at AGENT_NAME_MAX, and the backlog conductor given a slug, each go red; the PR quotes the FAIL lines. (3) gofmt, go vet and go test ./internal/layers/ pass.
