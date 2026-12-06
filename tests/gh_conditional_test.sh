@@ -13,6 +13,8 @@
 # budget 304 with many -, and flow's gh_calls gives those rows no share; a list of two pages prints what
 # a plain read prints and its next read is plain; a -q filter that reads the clock is never conditional;
 # the prune deletes a kept file a day old and keeps a fresh one.
+# The stub fails every GraphQL call, so wait-pr and watch take the REST reads this test is about and say
+# so once on stderr; a run's output here leaves that line out (no_rest_note).
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -106,7 +108,7 @@ waitpr() {
   local rc=0 out
   out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=1 SWARM_WAIT_PR_RETRY=1 \
     SWARM_MERGE_CI_SECONDS=60 "$@" bash "${SWARM}" wait-pr "${URL}" 2>&1)" || rc=$?
-  printf '%s\nexit %s\n' "${out}" "${rc}"
+  printf '%s\nexit %s\n' "$(no_rest_note <<< "${out}")" "${rc}"
 }
 # watchrun [VAR=value]... — swarm.sh watch, polling about once a second (the poll cache off), until it
 # says something or WATCH_LIMIT seconds (60) pass; its output and exit code (124 past the limit).
@@ -114,7 +116,7 @@ watchrun() {
   local rc=0 out
   out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" SWARM_SLEEP_SCALE=0.02 "$@" \
     timeout "${WATCH_LIMIT:-60}" bash "${SWARM}" watch 2>&1)" || rc=$?
-  printf '%s\nexit %s\n' "${out}" "${rc}"
+  printf '%s\nexit %s\n' "$(no_rest_note <<< "${out}")" "${rc}"
 }
 # reads <ERE> — the calls whose arguments match <ERE>, one line each, as conditional (-i, and inm when
 # they sent an ETag) or plain.

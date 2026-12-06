@@ -90,7 +90,9 @@ seconds (`SWARM_MERGE_LOCK_WAIT`) for `.swarm/merge-<owner>-<repo>-<base>.lock`,
 pid that holds it. A lock whose pid is gone, or that has no pid file 10 seconds after it was made, was
 left by a merge that died: merge takes it over and says so, one merge at a time. A merge that has
 GitHub merge a moved base into its PR frees the lock while it waits for the new head's CI, and takes
-it again before it checks the base once more (§ Merging, Waiting for the new head). `swarm.sh unblock` then readies a
+it again before it checks the base once more (§ Merging, Waiting for the new head).
+A merge through a merge queue takes the same lock for its enqueue alone, and `merge --release` holds it until the release has merged (§ Merge queue).
+`swarm.sh unblock` then readies a
 blocked story once every slug in its `depends_on` is finished.
 It leaves an old `blocked_by` line as it is, since nothing reads it.
 With `merge = agent` each story's review agent merges that story's PR instead, only through `swarm.sh merge`, except for a story with `costs: money`: `swarm.sh merge` holds a PR whose story, or a story it stacks on, has `costs: money` or any other value but `none` for you, on every route (`held: <slug> costs money`).
@@ -690,12 +692,19 @@ while `merge` enqueues or waits each turn auto-merge off and take the PR out of 
 unconfirmed (`stopped by SIGTERM` for a signal), naming anything it could not undo for you to do by
 hand; running `merge` again enqueues it again. A PR that never reads as queued after gh failed on
 the enqueue is a refusal instead. If the queue cannot be read (three tries), `merge` refuses and merges nothing: on a
-base with a queue, a direct merge would enqueue the PR with nothing watching its head. `--release`
-never joins the queue, where a PR queued behind it could share its push and so its tag, and a base
-that requires a queue takes no direct merge but `--admin`'s, which `merge_admin = off` rules out. So
-`merge --release` refuses there, naming the queue, and the release is yours to merge once the queue
-is empty. With no
-queue the path is the one above.
+base with a queue, a direct merge would enqueue the PR with nothing watching its head.
+Each enqueue first takes the project's merge lock (`.swarm/merge-<owner>-<repo>-<base>.lock`, § Merging), and a story or board merge frees it once it has enqueued.
+`merge --release` goes through the queue too, but joins it only while it is empty: a PR queued with the release could land in the same push, and the release workflow would tag that push's commit.
+It takes the lock, runs the release check again if the base moved, and reads the queue's entries just before it enqueues.
+While the queue holds any other PR, it refuses and enqueues nothing: `--release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued`, naming each PR and ending with the same command to run again once they have landed.
+It refuses the same way when that read fails.
+It holds the lock until the release has merged, so no other `swarm.sh merge` in the project enqueues behind it: each waits on the lock, up to its 900 seconds.
+The lock does not hold back a PR queued by hand or from another machine.
+So once the release has merged, `merge` checks that its `v<version>` tag is on the release's own merge commit.
+A tag on another commit means another PR landed in the release's push: `merge` prints `warning: v<version>'s tag is on <sha>, not on <sha>, the release's own merge commit through the merge queue`, and updates no plugin and moves no agent.
+A release the queue drops on a failed check exits 1 with the `merge dequeued (<reason>): <checks>` line, as a red head does, and nothing runs again.
+Otherwise it goes on as a direct release does: CI on the base, the release check (the tag, its files uploaded, `prerelease` at the tag's commit), the plugin update and, with `--upgrade`, the agents' upgrade.
+With no queue the path is the one above.
 
 To turn a queue on for a base, in GitHub, either add a ruleset on the base branch with the
 `merge_queue` rule, or turn on the merge queue in the base's branch protection. Every workflow the
@@ -1497,7 +1506,7 @@ A check that starts, finishes or appears, a pending commit status, or no check r
 Once a check is read in progress, its red ends the wait within one 20-second poll.
 One that goes from queued to red between two reads is seen at the next read, up to 120 seconds later.
 A longer wait that would reach the deadline is cut to a second before it, so the wait still reads once more before it times out.
-While GitHub's REST budget is low, each pending pause is two or four times as long, and while it is nearly spent the wait lasts until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
+While the budget the last poll spent is low (GraphQL's after a GraphQL poll, REST's after a REST one, the slower of the two after both), each pending pause is two or four times as long, and while it is nearly spent the wait lasts until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
 Concurrent waits on one head, such as a builder's, its review agent's and the lead's, share each poll's reads.
 A wait keeps each check-runs, commit-status and workflow-runs read it makes in `.swarm/poll-cache/` for under one poll: one second less than the poll or the retry pause, whichever is shorter (19 seconds by default).
 Another wait on that head takes a read that recent instead of asking GitHub, and two waits that need it at once make one read between them.
@@ -1507,4 +1516,12 @@ Each of those reads is a conditional request: the gh shim keeps its ETag and out
 When nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and the shim prints the kept output, so the wait sees what a plain read would.
 A kept file that is missing, unreadable, or changed since it was written means a read with no ETag.
 The head read goes through GraphQL, which has no conditional form, so it always counts.
+Each poll reads the PR and its head's checks in one GraphQL query instead, which spends 1 point of GitHub's GraphQL budget as a rule and makes no REST call.
+Its answer stands in for the head read and the check reads above, and wait-pr prints and exits as those reads would.
+The first poll that judges the head still reads the PR's workflow files once by REST, as above.
+A GraphQL poll is never shared with another wait, and never conditional.
+When the GraphQL read fails, that poll takes the REST reads above, said once on stderr until a GraphQL read succeeds: `swarm: wait-pr: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
+When the GraphQL budget its last reply left is under 2% of its limit, polls take the REST reads until it resets, said once: `swarm: wait-pr: GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST until it resets at <UTC time>`.
+Then, and after a GraphQL read that hit a rate limit, the head read goes through REST's pull request endpoint in place of the GraphQL head read above, so a spent GraphQL budget alone cannot stop the wait.
+Merge's own wait for CI always takes the REST reads.
 From the story's review pane (`review-<slug>`'s, by the record `merge` and `tell` go by) with `escalate_ladder` set, a red head also counts toward the ladder's ci-red trigger, and the build's second red head steps it up, printing `stepped up: <slug>` ([§ The escalation ladder](reference-models.md#the-escalation-ladder)).

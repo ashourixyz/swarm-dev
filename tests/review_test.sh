@@ -629,12 +629,13 @@ EOF
 # Every PR here was reported opened already (watch_opened_test.sh covers that line), so the checks
 # below see what watch says after it.
 mkdir -p "${w}/.swarm/state"; printf 'opened o/svc#%s\n' 1 2 3 4 5 > "${w}/.swarm/state/watch-seen"
-# Each watch is bounded, so one that polls on fails here rather than hangs the run.
+# Each watch is bounded, so one that polls on fails here rather than hangs the run. The gh stub answers no
+# GraphQL, so watch takes its REST reads and says so once on stderr, a line these checks leave out.
 check "watch --backlog reports a no-epic story's PR and skips every epic story's PR in the same repo" "o/svc #4 story/c checks finished on head4" \
-  "$(cd "${w}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" perl -e 'alarm 10; exec @ARGV' bash "${SWARM}" watch --backlog 2>&1)"
+  "$(cd "${w}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" perl -e 'alarm 10; exec @ARGV' bash "${SWARM}" watch --backlog 2>&1 | no_rest_note)"
 : > "${ROOT}/gh/calls"
 check "watch --epic skips another epic's PR and the epic/<slug> head in the same repo" "o/svc #3 story/a checks finished on head3" \
-  "$(cd "${w}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" perl -e 'alarm 10; exec @ARGV' bash "${SWARM}" watch --epic mine 2>&1)"
+  "$(cd "${w}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" perl -e 'alarm 10; exec @ARGV' bash "${SWARM}" watch --epic mine 2>&1 | no_rest_note)"
 check "watch --epic reads the mergeable state of its own story's PR alone" "api repos/o/svc/pulls/3" \
   "$(grep -o '^api repos/o/svc/pulls/[0-9]*' "${ROOT}/gh/calls" | tr '\n' ' ' | sed 's/ $//')"
 # A fix-main story has no epic, but every conductor builds and merges it: an epic's watch wakes for
@@ -644,7 +645,7 @@ cp "${ROOT}/gh/prlist.json" "${ROOT}/gh/prlist.keep"
 { sed 's/}]$/},/' "${ROOT}/gh/prlist.keep"
   echo ' {"number": 5, "headRefName": "story/fix-main-abcdef1", "headRefOid": "head5", "mergeable": "MERGEABLE", "updatedAt": "2026-01-01T00:00:00Z"}]'; } > "${ROOT}/gh/prlist.json" # vacuous-test: ok, the tail of a list
 check "watch --epic wakes for a fix-main story's PR" "o/svc #5 story/fix-main-abcdef1 checks finished on head5" \
-  "$(cd "${w}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" perl -e 'alarm 10; exec @ARGV' bash "${SWARM}" watch --epic mine 2>&1)"
+  "$(cd "${w}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" perl -e 'alarm 10; exec @ARGV' bash "${SWARM}" watch --epic mine 2>&1 | no_rest_note)"
 mv "${ROOT}/gh/prlist.keep" "${ROOT}/gh/prlist.json"; rm -f "${w}/docs/stories/fix-main-abcdef1.md"
 
 # A check-runs read that fails (a spent rate limit: an error body, exit 1) is unknown for that poll: no
@@ -722,7 +723,7 @@ watchrun() {
   fi
   { wait "${wpid}"; } 2>/dev/null || true
   watchstop "${wpid}"   # what it left in its group, and its record line
-  cat "${ROOT}/watch.out"
+  no_rest_note < "${ROOT}/watch.out"
 }
 wagents idle idle; wsession waiting "permission prompt"
 check "watch names this project's agent whose session waits (herdr: idle), with what it waits for" "agent(s) waiting: mine-builder (permission prompt)" "$(watchrun)"
