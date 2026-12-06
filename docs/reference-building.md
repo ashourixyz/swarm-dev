@@ -1318,6 +1318,22 @@ and `make test` then exits 2 with make's own error line after it. `init` copies 
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
 
+In this repository, `make test-docker` runs `make test` inside a Linux container.
+A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
+`scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.
+It takes the same `TESTS`, `JOBS` and `SHARD`, with `JOBS` 4 when none is given, and the container gets 4 CPUs.
+The image has the Ubuntu and Go that the test-shard job in `.github/workflows/ci.yml` names, so a change there reaches the container.
+The checkout is mounted read-only, and the container copies its tracked files and the untracked ones git does not ignore, so an ignored file such as a `.env` never reaches it.
+The run writes nothing into the checkout, and its output comes to the terminal as `make test`'s does.
+Its `.swarm/test-runs.tsv` and `events.tsv` lines land in the main checkout's `.swarm`, as `make test`'s do.
+It takes no slot under the machine-wide cap in `~/.swarm/test-cap`, since the container's processes are not the host's; `--cpus 4` holds its load instead.
+A TERM to the `make` or `select-tests.sh` you started stops the container and removes it.
+Each run copies the checkout and builds the binary before the first file starts, so it pays off on a run of more than a few quick files.
+The first run also builds the image, which takes a few minutes.
+With no docker on PATH, or a docker whose daemon does not answer, it prints one line saying so and fails.
+It never falls back to running the tests on the host.
+The container runs on the machine's own CPU type (arm64 on an Apple Silicon Mac), and CI's runner is amd64, so CI's full run is still the gate.
+
 ## Commands
 
 **`swarm.sh conduct <epic>`**
