@@ -46,6 +46,9 @@ type Input struct {
 	TestRuns []byte            // .swarm/test-runs.tsv
 	Settings map[string]string // the project's settings, as swarm.sh config shows them
 	CI       CI
+	// RootFiles is the names of the files in the project's root, which tell a bare file name in a hold
+	// reason (Makefile) from a word.
+	RootFiles []string
 	// LastCommits is the time of the last commit of each PR HoldCases names, by URL; a PR gh could not
 	// read is missing.
 	LastCommits map[string]time.Time
@@ -59,7 +62,11 @@ func Findings(in Input) []Finding {
 	runs := parseTestRuns(in.TestRuns, since)
 	var out []Finding
 	out = append(out, ciFindings(in.CI)...)
-	out = append(out, clashFindings(ev, since, in.Now)...)
+	roots := map[string]bool{}
+	for _, f := range in.RootFiles {
+		roots[f] = true
+	}
+	out = append(out, clashFindings(ev, since, roots)...)
 	out = append(out, holdFindings(ev, since, in.LastCommits)...)
 	out = append(out, localFindings(runs, in.CI)...)
 	out = append(out, settingFindings(in.Settings, runs, in.CI)...)

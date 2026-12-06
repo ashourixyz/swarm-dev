@@ -37,19 +37,27 @@ func TestClashFindings(t *testing.T) {
 		at(100) + "\tstory\te\tp\tok",
 		at(95) + "\thold\tg\tp\tok (clashes with y on docs/port/env.tsv:a and docs/port/env.tsv:b)",
 		at(92) + "\tstory\tg\tp\tok",
+		at(89) + "\thold\tm\tp\tok (clashes with y on Makefile:test and both)",
+		at(88) + "\tstory\tm\tp\tok",
+		at(87) + "\thold\tq\tp\tok (clashes with y on docs/port/env.tsv and Makefile)",
+		at(86) + "\tstory\tq\tp\tok",
+		at(85) + "\thold\tr\tp\tok (clashes with y on Dockerfile)",
+		at(83) + "\tstory\tr\tp\tok",
 		at(90) + "\thold\tf\tp\tok (clashes with y on lib.sh:x)",
 		at(80) + "\tdrop\tf\tp\tok (gone)",
 	}, "\n") + "\n"
-	got := lines(clashFindings(parseEvents([]byte(ev)), testNow.Add(-24*time.Hour), testNow))
+	got := lines(clashFindings(parseEvents([]byte(ev)), testNow.Add(-24*time.Hour), map[string]bool{"Dockerfile": true}))
 	want := strings.Join([]string{
 		"1. clashes: bin/swarm.sh:CONFIG_KEYS held 2 stories 110 min in 2 clash holds in 30 days; 3 stories in all were held on bin/swarm.sh. Fix: give each entry of bin/swarm.sh a file of its own in a folder, as the Go port registers each command from its own file.",
 		"2. clashes: docs/port/env.tsv held 2 stories 103 min in 2 clash holds in 30 days; it is a list file swarm.sh merge already unions, so the holds bought nothing. Fix: count no clash between two stories whose only shared touches are list files merge unions.",
 		"3. clashes: bin/swarm.sh:dispatch held 1 story 10 min in 1 clash hold in 30 days; 3 stories in all were held on bin/swarm.sh. Fix: give each entry of bin/swarm.sh a file of its own in a folder, as the Go port registers each command from its own file.",
+		"4. clashes: Dockerfile held 1 story 2 min in 1 clash hold in 30 days. Fix: split Dockerfile along the part these stories share, so each names a part of its own.",
+		"5. clashes: Makefile:test held 1 story 1 min in 1 clash hold in 30 days. Fix: split Makefile along the part these stories share, so each names a part of its own.",
 	}, "\n")
 	if got != want {
 		t.Errorf("clash findings:\n%s\nwant:\n%s", got, want)
 	}
-	if got := clashFindings(parseEvents([]byte(ev)), testNow, testNow); len(got) != 0 {
+	if got := clashFindings(parseEvents([]byte(ev)), testNow, nil); len(got) != 0 {
 		t.Errorf("holds before the window: %v, want none", got)
 	}
 }
@@ -74,22 +82,33 @@ func TestHoldFindings(t *testing.T) {
 		at(170) + "\treview\th\tp\tok (" + pr("8") + ")",
 		at(165) + "\tmerge\th\tp\t" + held,
 		at(160) + "\treconcile\th\tp\tok (finished) ~~ version=1",
+		at(160) + "\treview\tn\tp\tok (" + pr("6") + " https://github.com/o/other/pull/6)",
 		at(150) + "\tmerge\tn\tp\t" + held,
 		at(140) + "\treconcile\tn\tp\tok (finished by its PR)",
+		at(140) + "\treview\tk\tp\tok (" + pr("9") + ")",
+		at(130) + "\tmerge\tk\tp\t" + held,
+		at(125) + "\treconcile\tk\tp\tok (reopened)",
+		at(110) + "\tmerge\tk\tp\t" + held,
+		at(100) + "\treconcile\tk\tp\tok (finished by its PR)",
 		at(100) + "\tmerge\tc\tp\theld: c (protected path: x) ~~ hold=protected",
+		at(99) + "\treview\tw\tp\tok (" + pr("10") + ")",
+		at(98) + "\tmerge\tw\tp\t" + held,
+		at(97) + "\treconcile\tw\tp\tok (finished by its PR)",
+		at(96) + "\tmerge\tw\tp\tok ~~ version=1",
 		at(90) + "\treconcile\tc\tp\tok (finished by its PR)",
 	}, "\n") + "\n"
-	last := map[string]time.Time{pr("1"): testNow.Add(-400 * time.Minute), pr("5"): testNow.Add(-215 * time.Minute), pr("8"): testNow.Add(-400 * time.Minute)}
+	last := map[string]time.Time{pr("1"): testNow.Add(-400 * time.Minute), pr("5"): testNow.Add(-215 * time.Minute), pr("8"): testNow.Add(-400 * time.Minute), pr("6"): testNow.Add(-400 * time.Minute), pr("7"): testNow.Add(-400 * time.Minute),
+		pr("9"): testNow.Add(-115 * time.Minute), pr("10"): testNow.Add(-400 * time.Minute)} // after k's first hold, which its reopen ended, and before its second
 	got := lines(holdFindings(parseEvents([]byte(ev)), testNow.Add(-24*time.Hour), last))
-	want := "1. holds: 2 of 5 dropped-lines holds in 30 days ended with the PR merged by hand after its answer and no commit after the hold, so the user ruled the hold false; they waited 65 min. Fix: read those PRs' answers for what the dropped-lines check flags that it should pass, and fix the check."
+	want := "1. holds: 3 of 7 dropped-lines holds that ended in 30 days ended in a hand merge after the PR's answer, with no commit after the hold, so the user ruled them false; they waited 75 min. Fix: read those PRs' answers for what the dropped-lines check flags that it should pass, and fix the check."
 	if got != want {
 		t.Errorf("hold findings:\n%s\nwant:\n%s", got, want)
 	}
 	var prs []string
 	for _, h := range HoldCases([]byte(ev), testNow) {
-		prs = append(prs, h.Slug+"="+h.PR)
+		prs = append(prs, h.Slug+"="+h.PR+strings.Join(h.Aliases, "+"))
 	}
-	if got := strings.Join(prs, " "); got != "a="+pr("1")+" e="+pr("5")+" h="+pr("8")+" n=" {
+	if got := strings.Join(prs, " "); got != "a="+pr("1")+"https://github.com/old/r/pull/1 e="+pr("5")+" h="+pr("8")+" n= k="+pr("9") {
 		t.Errorf("HoldCases: %s", got)
 	}
 }
@@ -180,9 +199,49 @@ func TestParseWorkflow(t *testing.T) {
 	if w.MergeGroup {
 		t.Errorf("a path and an input that say merge_group: %+v, want no merge_group trigger", w)
 	}
-	w = ParseWorkflow("l.yml", []byte("on:\n  - push\n  - merge_group\njobs:\n  t:\n"))
-	if !w.MergeGroup {
-		t.Errorf("merge_group in an on: list: %+v", w)
+	for _, list := range []string{"on:\n  - push\n  - merge_group\njobs:\n  t:\n", "on:\n- push\n- merge_group\njobs:\n  t:\n"} {
+		if w = ParseWorkflow("l.yml", []byte(list)); !w.MergeGroup || strings.Join(w.Checks, ",") != "t" {
+			t.Errorf("merge_group in an on: list %q: %+v", list, w)
+		}
+	}
+	if w = ParseWorkflow("fm.yml", []byte("on: {pull_request: {branches: [main]}, merge_group: {}}\njobs:\n  t:\n")); !w.MergeGroup {
+		t.Errorf("merge_group as a flow map's key: %+v", w)
+	}
+	if w = ParseWorkflow("fp.yml", []byte("on: {pull_request: {paths: [merge_group/x]}}\njobs:\n  t:\n")); w.MergeGroup {
+		t.Errorf("a flow map's path that says merge_group: %+v, want no merge_group", w)
+	}
+	if w = ParseWorkflow("f.yml", []byte("on: [push,\n  pull_request,\n  merge_group]\njobs:\n  t:\n")); !w.MergeGroup || strings.Join(w.Checks, ",") != "t" {
+		t.Errorf("merge_group on a flow list's later line: %+v", w)
+	}
+	// A check an exact name and a queue workflow's matrix name both give: no blocker either.
+	exactPR := Workflow{File: "e.yml", Name: "e", Checks: []string{"test (ubuntu-latest)"}}
+	matrixQ := Workflow{File: "mq.yml", Name: "mq", MergeGroup: true, Checks: []string{"test (${{ matrix.os }})"}}
+	if got := requiredFindings(CI{Queue: true, Required: []string{"test (ubuntu-latest)"}, Workflows: []Workflow{exactPR, matrixQ}}); len(got) != 0 {
+		t.Errorf("a check from an exact PR job and a queue matrix job: %v, want no blocker", got)
+	}
+	// A check two workflows give: the queue's one runs on merge_group, so there is no blocker.
+	prOnly := Workflow{File: "pr.yml", Name: "pr", Checks: []string{"test"}}
+	queue := Workflow{File: "q.yml", Name: "q", MergeGroup: true, Checks: []string{"test"}}
+	if got := requiredFindings(CI{Queue: true, Required: []string{"test"}, Workflows: []Workflow{prOnly, queue}}); len(got) != 0 {
+		t.Errorf("a check from a PR workflow and a queue workflow: %v, want no blocker", got)
+	}
+	// A matrix name's text after its ${{ }} must match too.
+	unit := Workflow{File: "u.yml", Checks: []string{"test (${{ matrix.os }}) - unit"}}
+	integ := Workflow{File: "i.yml", Checks: []string{"test (${{ matrix.os }}) - integration"}}
+	if got := checkWorkflow([]Workflow{unit, integ}, "test (ubuntu-latest) - integration"); got == nil || got.File != "i.yml" {
+		t.Errorf("checkWorkflow by suffix: %+v, want i.yml", got)
+	}
+	// A matrix job's filled name wins over an earlier plain job whose name starts it.
+	plain := Workflow{File: "p.yml", Checks: []string{"test"}}
+	mat := Workflow{File: "m.yml", MergeGroup: true, Checks: []string{"test (${{ matrix.os }})"}}
+	if got := checkWorkflow([]Workflow{plain, mat}, "test (ubuntu-latest)"); got == nil || got.File != "m.yml" {
+		t.Errorf("checkWorkflow, plain before matrix: %+v, want m.yml", got)
+	}
+	// An exact check name wins over an earlier workflow's matrix name that starts it.
+	matrix := Workflow{File: "a.yml", Checks: []string{"test (${{ matrix.os }})"}}
+	exact := Workflow{File: "b.yml", MergeGroup: true, Checks: []string{"test (lint)"}}
+	if got := checkWorkflow([]Workflow{matrix, exact}, "test (lint)"); got == nil || got.File != "b.yml" {
+		t.Errorf("checkWorkflow: %+v, want b.yml", got)
 	}
 	w = ParseWorkflow("m.yml", []byte("on: push\njobs:\n  t:\n    name: test (${{ matrix.os }})\n"))
 	if got := requiredFindings(CI{Queue: true, Required: []string{"test (ubuntu-latest)"}, Workflows: []Workflow{w}}); len(got) != 1 {
@@ -197,7 +256,7 @@ func TestParseWorkflow(t *testing.T) {
 // If the CI findings drop a slow job or file, a flaky check, a required check the queue never runs or
 // one that never fails, or print one with no evidence, this goes red.
 func TestCIFindings(t *testing.T) {
-	ci := CI{Read: true, Slowest: Run{ID: 7, Workflow: "CI", Minutes: 10},
+	ci := CI{Read: true, Slowest: Run{ID: 7, Workflow: "CI", WorkflowID: 1, Minutes: 10},
 		Jobs:     map[string]float64{"shard 1": 300, "shard 2": 100},
 		Files:    map[string]float64{"tests/a_test.sh": 280},
 		Reruns:   map[string]int{"shard 1": 2},
@@ -208,9 +267,9 @@ func TestCIFindings(t *testing.T) {
 			{File: ".github/workflows/z.yml", Name: "zizmor", MergeGroup: true, Checks: []string{"zizmor"}},
 		}}
 	for i := 0; i < neverFailRuns; i++ {
-		ci.Runs = append(ci.Runs, Run{Workflow: "zizmor", Conclusion: "success"})
+		ci.Runs = append(ci.Runs, Run{Workflow: "zizmor", WorkflowID: 2, Conclusion: "success"})
 	}
-	ci.Runs = append(ci.Runs, Run{Workflow: "CI", Conclusion: "failure"})
+	ci.Runs = append(ci.Runs, Run{Workflow: "CI", WorkflowID: 1, Conclusion: "failure"})
 	got := lines(ciFindings(ci))
 	cancelled := ci
 	cancelled.Runs = nil
@@ -238,6 +297,24 @@ func TestCIFindings(t *testing.T) {
 	}
 	if got := ciFindings(CI{}); len(got) != 0 {
 		t.Errorf("CI gh could not read: %v, want none", got)
+	}
+	// A workflow file unread: it may give the check in the queue, so no blocker.
+	unread := ci
+	unread.Unread = true
+	if got := lines(ciFindings(unread)); strings.Contains(got, "does not run on merge_group") {
+		t.Errorf("CI with a workflow file unread:\n%s\nwant no merge_group blocker", got)
+	}
+	// Another workflow file named zizmor: its runs and z.yml's cannot be told apart, so no never-fails line.
+	twin := ci
+	twin.Workflows = append(append([]Workflow{}, ci.Workflows...), Workflow{File: ".github/workflows/z2.yml", Name: "zizmor"})
+	if got := lines(ciFindings(twin)); strings.Contains(got, "failed none") {
+		t.Errorf("two workflow files named zizmor:\n%s\nwant no never-fails line", got)
+	}
+	// The runs unread, the blocker still prints: it needs no run history.
+	noRuns := ci
+	noRuns.Read, noRuns.Runs = false, nil
+	if got := lines(ciFindings(noRuns)); !strings.Contains(got, "does not run on merge_group") || strings.Contains(got, "job ") {
+		t.Errorf("CI with its runs unread:\n%s\nwant the merge_group blocker alone", got)
 	}
 }
 

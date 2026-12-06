@@ -973,8 +973,9 @@ The kinds:
 - `ci`: from gh, over the newest 100 runs.
   Of each workflow's newest green run, it reads the longest: its slowest jobs, and its slowest test files from its jobs' logs (scripts/test.sh's `ok` and `FAIL` lines; at most 20 logs, with `--allow-escape-sequences` where gh knows it).
   A check that was red on one attempt and green itself on the rerun of the same head (at most 10 reruns read).
-  A required check of the default branch (from its rulesets and classic branch protection) whose workflow file has no `merge_group` while the branch has a merge queue.
-  A required check whose workflow passed 20 of the runs or more and failed none; a cancelled or skipped run counts as neither.
+  A required check of the default branch (from its rulesets and classic branch protection) that no workflow file running on `merge_group` may give, while the branch has a merge queue (GitHub's `mergeQueue` answer, from a ruleset or classic protection).
+  It prints none of these while a workflow file could not be read, as that file may be the one.
+  A required check whose workflow passed 20 of the runs or more and failed none; a cancelled or skipped run counts as neither, and a workflow whose `name:` another file shares gets no such line, as the runs name workflows by `name:`.
 - `clashes`: the file:part entries behind the most clash-hold minutes over 30 days, as `flow`'s holds section counts them, read from each `hold` reason's `on <file>:<part>`.
   A list file `swarm.sh merge` unions (`union_file` in bin/lib/merge.sh) is counted whole, apart from the rest, and only for holds whose shared files are all list files: a hold that also shares code would still wait.
   For another file that held 3 stories or more, it suggests one file per entry in a folder, as the Go port registers each command from its own file.
@@ -982,6 +983,7 @@ The kinds:
   The user reads the answer before a hand merge, so such a merge with nothing changed is the user ruling the hold false.
   The PR is the one the story's last `review` line names, and gh reads its commits, for at most 40 PRs.
   A PR gh cannot read, or one with 100 commits or more, is not counted false.
+  Nor is a story whose review line names several PRs, or one PR under two owners that GitHub does not resolve to one repo.
 - `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.

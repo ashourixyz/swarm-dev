@@ -65,6 +65,7 @@ func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	r := &optReader{host: host, skipped: skipped}
 	in.CI = r.ci(c, repo)
 	in.LastCommits = r.lastCommits(optimise.HoldCases(in.Events, now))
+	in.RootFiles = optRootFiles(c)
 	found := optimise.Findings(in)
 	if len(found) == 0 {
 		_, _ = fmt.Fprintln(c.stdout, "no finding: the records read show nothing that slows the swarm")
@@ -117,6 +118,8 @@ type optReader struct {
 	skipped []string
 	more    map[string]int    // a part's failed reads after its first, which skipped notes once
 	first   map[string]string // a part's first failed read, as skipped notes it
+	canon   map[string]string // owner/repo to the name GitHub gives it, lower-cased
+	unread  bool              // a workflow file could not be read
 }
 
 // skip notes that a read of part failed, and why. A part's later failures are counted, not repeated.
@@ -186,7 +189,8 @@ func firstLine(s string) string {
 // print nothing, and notes why.
 func (r *optReader) ci(c *call, repo iface.Repo) optimise.CI {
 	ci := optimise.CI{Jobs: map[string]float64{}, Files: map[string]float64{}, Reruns: map[string]int{}}
-	ci.Workflows = optWorkflows(c)
+	ci.Workflows = r.optWorkflows(c)
+	ci.Unread = r.unread
 	got, err := repo.Run(iface.GitCall{Dir: c.frame.project, Bound: optGitSeconds * time.Second, Args: []string{"config", "--get", "remote.origin.url"}})
 	m := optGitHub.FindStringSubmatch(strings.TrimSpace(got.Stdout))
 	if err != nil || got.Code != 0 || m == nil {
@@ -209,16 +213,32 @@ func (r *optReader) ci(c *call, repo iface.Repo) optimise.CI {
 	return ci
 }
 
-// optWorkflows reads the project's .github/workflows files.
-func optWorkflows(c *call) []optimise.Workflow {
+// optRootFiles is the names of the files in the project's root.
+func optRootFiles(c *call) []string {
+	paths, _ := c.store.Glob(c.frame.project, "*")
+	var out []string
+	for _, p := range paths {
+		if c.store.IsFile(p) {
+			out = append(out, filepath.Base(p))
+		}
+	}
+	return out
+}
+
+// optWorkflows reads the project's .github/workflows files; one it cannot read is skipped, and said.
+func (r *optReader) optWorkflows(c *call) []optimise.Workflow {
 	var out []optimise.Workflow
 	for _, pattern := range []string{".github/workflows/*.yml", ".github/workflows/*.yaml"} {
 		paths, _ := c.store.Glob(c.frame.project, pattern)
 		for _, p := range paths {
-			if data, err := c.store.ReadFile(p); err == nil {
-				rel, _ := filepath.Rel(c.frame.project, p)
-				out = append(out, optimise.ParseWorkflow(filepath.ToSlash(rel), data))
+			rel, _ := filepath.Rel(c.frame.project, p)
+			data, err := c.store.ReadFile(p)
+			if err != nil {
+				r.skip("ci workflow files", rel+": "+err.Error())
+				r.unread = true
+				continue
 			}
+			out = append(out, optimise.ParseWorkflow(filepath.ToSlash(rel), data))
 		}
 	}
 	return out
@@ -274,7 +294,24 @@ func (r *optReader) rules(ci *optimise.CI, branch string) {
 		}
 	}
 	ci.Required = slices.Compact(slices.Sorted(slices.Values(ci.Required)))
+	// A queue set through classic protection has no ruleset rule: GitHub's own answer covers both, as
+	// ci_gate.py's has_queue reads it.
+	owner, name, _ := strings.Cut(r.repo, "/")
+	var queue struct {
+		Data struct {
+			Repository struct {
+				MergeQueue *struct{ ID string } `json:"mergeQueue"`
+			}
+		}
+	}
+	if !ci.Queue && r.gh("ci merge queue", optGhSeconds, &queue, "api", "graphql", "-f", "query="+optQueueQuery,
+		"-f", "o="+owner, "-f", "n="+name, "-f", "b="+branch) {
+		ci.Queue = queue.Data.Repository.MergeQueue != nil
+	}
 }
+
+// optQueueQuery asks whether a branch has a merge queue, from a ruleset or classic protection.
+const optQueueQuery = `query($o:String!,$n:String!,$b:String!){repository(owner:$o,name:$n){mergeQueue(branch:$b){id}}}`
 
 // runs reads the repo's newest completed runs.
 func (r *optReader) runs(ci *optimise.CI) bool {
@@ -282,6 +319,7 @@ func (r *optReader) runs(ci *optimise.CI) bool {
 		DatabaseID   int64  `json:"databaseId"`
 		HeadSha      string `json:"headSha"`
 		WorkflowName string `json:"workflowName"`
+		WorkflowID   int64  `json:"workflowDatabaseId"`
 		Event        string `json:"event"`
 		Status       string `json:"status"`
 		Conclusion   string `json:"conclusion"`
@@ -290,12 +328,12 @@ func (r *optReader) runs(ci *optimise.CI) bool {
 		UpdatedAt    time.Time
 	}
 	if !r.gh("ci", optGhSeconds, &runs, "run", "list", "-R", r.repo, "--limit", strconv.Itoa(optRunLimit),
-		"--json", "databaseId,headSha,workflowName,event,status,conclusion,attempt,startedAt,updatedAt") {
+		"--json", "databaseId,headSha,workflowName,workflowDatabaseId,event,status,conclusion,attempt,startedAt,updatedAt") {
 		return false
 	}
 	for _, x := range runs {
 		if x.Status == "completed" {
-			ci.Runs = append(ci.Runs, optimise.Run{ID: x.DatabaseID, Head: x.HeadSha, Workflow: x.WorkflowName, Event: x.Event,
+			ci.Runs = append(ci.Runs, optimise.Run{ID: x.DatabaseID, Head: x.HeadSha, Workflow: x.WorkflowName, WorkflowID: x.WorkflowID, Event: x.Event,
 				Conclusion: x.Conclusion, Attempt: x.Attempt, Minutes: x.UpdatedAt.Sub(x.StartedAt).Minutes()})
 		}
 	}
@@ -314,10 +352,10 @@ type optJob struct {
 // slowest picks the longest of each workflow's newest green run, reads its jobs' times, and reads the
 // test files' times from the logs of its slowest optLogCap jobs.
 func (r *optReader) slowest(ci *optimise.CI) {
-	seen := map[string]bool{}
+	seen := map[int64]bool{} // by the workflow's id: two workflow files may share a name:
 	for _, run := range ci.Runs {
-		if run.Conclusion == "success" && !seen[run.Workflow] {
-			seen[run.Workflow] = true
+		if run.Conclusion == "success" && !seen[run.WorkflowID] {
+			seen[run.WorkflowID] = true
 			if run.Minutes > ci.Slowest.Minutes {
 				ci.Slowest = run
 			}
@@ -327,19 +365,21 @@ func (r *optReader) slowest(ci *optimise.CI) {
 		return
 	}
 	var jobs struct{ Jobs []optJob }
+	var ok bool
 	id := strconv.FormatInt(ci.Slowest.ID, 10)
-	if !r.gh("ci jobs", optGhSeconds, &jobs, "api", "repos/"+r.repo+"/actions/runs/"+id+"/jobs?per_page=100") {
+	if jobs.Jobs, ok = r.allJobs("ci jobs", "repos/"+r.repo+"/actions/runs/"+id+"/jobs"); !ok {
 		return
 	}
 	ran := jobs.Jobs[:0] // a skipped job took no time and has no log
+	secs := func(j optJob) float64 { return j.CompletedAt.Sub(j.StartedAt).Seconds() }
 	for _, j := range jobs.Jobs {
-		if secs := j.CompletedAt.Sub(j.StartedAt).Seconds(); j.Conclusion != "skipped" && secs > 0 {
-			ci.Jobs[j.Name] = secs
+		if s := secs(j); j.Conclusion != "skipped" && s > 0 {
+			ci.Jobs[j.Name] = max(ci.Jobs[j.Name], s) // two jobs may share a name: the longer is the one that waits
 			ran = append(ran, j)
 		}
 	}
 	jobs.Jobs = ran
-	sort.SliceStable(jobs.Jobs, func(i, k int) bool { return ci.Jobs[jobs.Jobs[i].Name] > ci.Jobs[jobs.Jobs[k].Name] })
+	sort.SliceStable(jobs.Jobs, func(i, k int) bool { return secs(jobs.Jobs[i]) > secs(jobs.Jobs[k]) })
 	for i, j := range jobs.Jobs {
 		if i == optLogCap {
 			break
@@ -355,6 +395,28 @@ func (r *optReader) slowest(ci *optimise.CI) {
 	}
 }
 
+// The jobs API's page size, and the pages allJobs reads at most.
+const (
+	optJobPage  = 100
+	optJobPages = 5
+)
+
+// allJobs reads a jobs listing at path, page by page until a page is not full, at most optJobPages.
+func (r *optReader) allJobs(what, path string) ([]optJob, bool) {
+	var all []optJob
+	for page := 1; page <= optJobPages; page++ {
+		var jobs struct{ Jobs []optJob }
+		if !r.gh(what, optGhSeconds, &jobs, "api", path+"?per_page="+strconv.Itoa(optJobPage)+"&page="+strconv.Itoa(page)) {
+			return nil, false
+		}
+		all = append(all, jobs.Jobs...)
+		if len(jobs.Jobs) < optJobPage {
+			break
+		}
+	}
+	return all, true
+}
+
 // reruns reads, for each green run that is a rerun (up to optRerunCap), the jobs of its last attempt
 // and of the one before: a job red there and green on the last was red, then green on a rerun of the
 // same head. A job list cut at a page of 100 can only miss such a job, never add one.
@@ -366,13 +428,13 @@ func (r *optReader) reruns(ci *optimise.CI) {
 		}
 		n++
 		attempt := func(a int) (map[string]string, bool) {
-			var jobs struct{ Jobs []optJob }
-			path := "repos/" + r.repo + "/actions/runs/" + strconv.FormatInt(run.ID, 10) + "/attempts/" + strconv.Itoa(a) + "/jobs?per_page=100"
-			if !r.gh("ci reruns", optGhSeconds, &jobs, "api", path) {
+			path := "repos/" + r.repo + "/actions/runs/" + strconv.FormatInt(run.ID, 10) + "/attempts/" + strconv.Itoa(a) + "/jobs"
+			jobs, ok := r.allJobs("ci reruns", path)
+			if !ok {
 				return nil, false
 			}
 			got := map[string]string{}
-			for _, j := range jobs.Jobs {
+			for _, j := range jobs {
 				got[j.Name] = j.Conclusion
 			}
 			return got, true
@@ -400,7 +462,7 @@ var optPR = regexp.MustCompile(`^https://github\.com/([^/]+/[^/]+)/pull/([0-9]+)
 // commit is unknown.
 const optCommitPage = 100
 
-// lastCommits reads the time of the last commit of each case's PR, trying at most optHoldCap PRs. A
+// lastCommits reads the latest commit date of each case's PR, trying at most optHoldCap PRs. A
 // PR whose read failed, or whose commits fill a page, is left out: its hold is not counted false.
 func (r *optReader) lastCommits(cases []optimise.HoldCase) map[string]time.Time {
 	out, tried := map[string]time.Time{}, map[string]bool{}
@@ -414,6 +476,9 @@ func (r *optReader) lastCommits(cases []optimise.HoldCase) map[string]time.Time 
 			break
 		}
 		tried[h.PR] = true
+		if !r.oneRepo(h.PR, h.Aliases) {
+			continue // the URLs may name two repos' PRs: which was held is unknown
+		}
 		var commits []struct {
 			Commit struct {
 				Committer struct{ Date time.Time }
@@ -421,10 +486,50 @@ func (r *optReader) lastCommits(cases []optimise.HoldCase) map[string]time.Time 
 		}
 		if r.gh("holds", optGhSeconds, &commits, "api", "repos/"+m[1]+"/pulls/"+m[2]+"/commits?per_page="+strconv.Itoa(optCommitPage)) &&
 			len(commits) > 0 && len(commits) < optCommitPage {
-			out[h.PR] = commits[len(commits)-1].Commit.Committer.Date
+			// The latest date, not the last commit's: a rebase can leave dates out of order.
+			for _, cm := range commits {
+				if d := cm.Commit.Committer.Date; d.After(out[h.PR]) {
+					out[h.PR] = d
+				}
+			}
 		}
 	}
 	return out
+}
+
+// oneRepo reports whether pr and each alias name one repo, as GitHub resolves each owner/repo (a
+// moved repo answers under its new name). A read that fails says no.
+func (r *optReader) oneRepo(pr string, aliases []string) bool {
+	if len(aliases) == 0 {
+		return true
+	}
+	if r.canon == nil {
+		r.canon = map[string]string{}
+	}
+	name := func(u string) string {
+		m := optPR.FindStringSubmatch(u)
+		if m == nil {
+			return ""
+		}
+		if got, read := r.canon[m[1]]; read {
+			return got
+		}
+		var repo struct {
+			FullName string `json:"full_name"`
+		}
+		if !r.gh("holds", optGhSeconds, &repo, "api", "repos/"+m[1]) {
+			repo.FullName = ""
+		}
+		r.canon[m[1]] = strings.ToLower(repo.FullName)
+		return r.canon[m[1]]
+	}
+	want := name(pr)
+	for _, a := range aliases {
+		if want == "" || name(a) != want {
+			return false
+		}
+	}
+	return true
 }
 
 // optReviewQuery reads the newest merged PRs and the kind of each review's author.

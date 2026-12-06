@@ -57,13 +57,17 @@ case "$*" in
   "repo view o/r --json defaultBranchRef") echo '{"defaultBranchRef":{"name":"main"}}' ;;
   "run list -R o/r "*) cat "${FX}/runs.json" ;;
   "api repos/o/r/rules/branches/main") cat "${FX}/rules.json" ;;
+  # The repo moved from old/r to o/r, unless old-repo says old/r is a repo of its own.
+  "api repos/o/r") echo '{"full_name":"o/r"}' ;;
+  "api repos/old/r") if [ -e "${FX}/old-repo" ]; then echo '{"full_name":"old/r"}'; else echo '{"full_name":"o/r"}'; fi ;;
   "api repos/o/r/branches/main/protection")
     [ ! -e "${FX}/protection.403" ] || { echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit 1; }
     cat "${FX}/protection.json" 2>/dev/null || { echo "gh: Branch not protected (HTTP 404)" >&2; exit 1; } ;;
   "api repos/o/r/pulls/"*"/commits?per_page=100") n="${2#repos/o/r/pulls/}"; cat "${FX}/commits-${n%%/*}.json" ;;
-  "api repos/o/r/actions/runs/101/jobs?per_page=100") cat "${FX}/jobs.json" ;;
-  "api repos/o/r/actions/runs/102/attempts/1/jobs?per_page=100") cat "${FX}/attempt.json" ;;
-  "api repos/o/r/actions/runs/102/attempts/2/jobs?per_page=100") cat "${FX}/attempt2.json" ;;
+  "api repos/o/r/actions/runs/101/jobs?per_page=100&page=1") cat "${FX}/jobs.json" ;;
+  "api repos/o/r/actions/runs/101/jobs?per_page=100&page=2") cat "${FX}/jobs-2.json" 2>/dev/null || echo '{"jobs":[]}' ;;
+  "api repos/o/r/actions/runs/102/attempts/1/jobs?per_page=100&page=1") cat "${FX}/attempt.json" ;;
+  "api repos/o/r/actions/runs/102/attempts/2/jobs?per_page=100&page=1") cat "${FX}/attempt2.json" ;;
   # An older gh (old-gh) does not know --allow-escape-sequences.
   "api repos/o/r/actions/jobs/"*"/logs --allow-escape-sequences")
     [ ! -e "${FX}/old-gh" ] || { echo "unknown flag: --allow-escape-sequences" >&2; exit 1; }
@@ -71,6 +75,7 @@ case "$*" in
   "api repos/o/r/actions/jobs/"*"/logs")
     [ -e "${FX}/old-gh" ] || { echo "the response contains terminal escape sequences" >&2; exit 1; }
     j="${2#repos/o/r/actions/jobs/}"; cat "${FX}/log-${j%/logs}.txt" 2>/dev/null || true ;;
+  "api graphql "*mergeQueue*) cat "${FX}/queue.json" ;;
   "api graphql "*) cat "${FX}/reviews.json" ;;
   "pr list "*) echo '[]' ;;
   "pr create "*) echo "${URL}" ;;
@@ -82,9 +87,17 @@ chmod +x "${ROOT}/bin/gh"
 # CI: three green CI runs on pull_request (10, 20 and 12 min; 102 a rerun whose first attempt had shard 2
 # red), one still running, and 20 green lint runs in the merge queue. 101 is the newest green CI run and
 # the longest newest green run, so its jobs and logs are read.
-run() { printf '{"databaseId":%s,"headSha":"%s","workflowName":"%s","event":"%s","status":"%s","conclusion":"%s","attempt":%s,"startedAt":"2026-12-01T10:00:00Z","updatedAt":"2026-12-01T10:%02d:00Z"}' "$@"; }
+# run <id> <head> <workflow> <event> <status> <conclusion> <attempt> <minutes> [<workflow id>] — one run;
+# the workflow id is 1 for CI and 2 for lint unless given.
+run() {
+  local wf="${9:-}"; [[ -n "${wf}" ]] || { wf=1; [[ "$3" != lint ]] || wf=2; }
+  printf '{"databaseId":%s,"headSha":"%s","workflowName":"%s","workflowDatabaseId":%s,"event":"%s","status":"%s","conclusion":"%s","attempt":%s,"startedAt":"2026-12-01T10:00:00Z","updatedAt":"2026-12-01T10:%02d:00Z"}' \
+    "$1" "$2" "$3" "${wf}" "$4" "$5" "$6" "$7" "$8"
+}
 {
-  printf '['; run 100 h0 CI pull_request in_progress '' 1 5; printf ','
+  # 99, the newest, is a green run of another workflow file named CI too (id 3), in the merge queue.
+  printf '['; run 99 q0 CI merge_group completed success 1 1 3; printf ','
+  run 100 h0 CI pull_request in_progress '' 1 5; printf ','
   run 101 h1 CI pull_request completed success 1 10; printf ','
   run 102 h2 CI pull_request completed success 2 20; printf ','
   run 103 h3 CI pull_request completed success 1 12
@@ -94,9 +107,11 @@ run() { printf '{"databaseId":%s,"headSha":"%s","workflowName":"%s","event":"%s"
 # The required checks: shellcheck and an app's check from a ruleset, test from classic branch protection.
 echo '[{"type":"merge_queue"},{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"shellcheck"},{"context":"external-app"}]}}]' > "${FX}/rules.json"
 echo '{"required_status_checks":{"contexts":["test"],"checks":[]}}' > "${FX}/protection.json"
+echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/queue.json"
 job() { printf '{"id":%s,"name":"%s","conclusion":"%s","started_at":"2026-12-01T10:00:00Z","completed_at":"2026-12-01T10:%02d:%02dZ"}' "$1" "$2" "$3" $(($4 / 60)) $(($4 % 60)); }
-# A skipped job (deploy) took no time: it is no slow job, and its log is not read.
-echo "{\"jobs\":[$(job 11 'shard 1' success 300),$(job 12 'shard 2' success 200),$(job 13 lint success 30),$(job 14 deploy skipped 0)]}" > "${FX}/jobs.json"
+# A skipped job (deploy) took no time: it is no slow job, and its log is not read. A second job named
+# shard 1 took 30 s: the longer of the two is shard 1's time.
+echo "{\"jobs\":[$(job 11 'shard 1' success 300),$(job 12 'shard 2' success 200),$(job 13 lint success 30),$(job 14 deploy skipped 0),$(job 15 'shard 1' success 30)]}" > "${FX}/jobs.json"
 # Run 102's first attempt had shard 2 and shard 3 red; its rerun had shard 2 green and shard 3 skipped,
 # so only shard 2 was red, then green.
 echo "{\"jobs\":[$(job 21 'shard 1' success 300),$(job 22 'shard 2' failure 200),$(job 23 'shard 3' failure 10)]}" > "${FX}/attempt.json"
@@ -123,7 +138,7 @@ reviews 0 6
   printf '%s\thold\tb\tw:p\tok (clashes with y (building) on bin/swarm.sh:dispatch; starts once that PR merges) ~~ version=1\n' "$(ago 400)"
   printf '%s\tstory\tb\tw:p\tok ~~ version=1\n' "$(ago 340)"
   held="(dropped base lines: 1, first f: x); the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand ~~ hold=dropped-lines version=1"
-  printf '%s\treview\tc\tw:p\tok (https://github.com/o/r/pull/3) ~~ round=1\n' "$(ago 310)"
+  printf '%s\treview\tc\tw:p\tok (https://github.com/o/r/pull/3 https://github.com/old/r/pull/3) ~~ round=1\n' "$(ago 310)"
   printf '%s\tmerge\tc\tw:p\theld: c %s\n' "$(ago 300)" "${held}"
   printf '%s\treconcile\tc\tw:p\tok (finished by its PR) ~~ version=1\n' "$(ago 190)"
   printf '%s\tmerge\td\tw:p\theld: d %s\n' "$(ago 150)" "${held}"
@@ -133,7 +148,8 @@ reviews 0 6
   printf '%s\treconcile\te\tw:p\tok (finished by its PR) ~~ version=1\n' "$(ago 100)"
 } > "${P}/.swarm/events.tsv"
 echo "[{\"commit\":{\"committer\":{\"date\":\"$(ago 320)\"}}}]" > "${FX}/commits-3.json"
-echo "[{\"commit\":{\"committer\":{\"date\":\"$(ago 320)\"}}},{\"commit\":{\"committer\":{\"date\":\"$(ago 120)\"}}}]" > "${FX}/commits-5.json"
+# PR 5's commit after the hold comes first in the list: its dates are out of order, as a rebase can leave them.
+echo "[{\"commit\":{\"committer\":{\"date\":\"$(ago 120)\"}}},{\"commit\":{\"committer\":{\"date\":\"$(ago 320)\"}}}]" > "${FX}/commits-5.json"
 # Test runs: tests/a_test.sh alone on main twice (900 and 1100 s, against 280 s in CI), tests/c_test.sh
 # once (200 s, against 190), and five builder runs of 40 to 50 min.
 tr_line() { printf '%s\t%s\t%s\t1\t%s\t%s\t1.0\t4\t0\t0\t42\n' "$(ago 90)" "$(ago 80)" "$1" "$2" "$3"; }
@@ -162,12 +178,12 @@ sw optimise
 is "optimise exits 0, with nothing on stderr" "0|" "${rc}|$(cat "${ROOT}/err")"
 want <<'WANT'
 1. ci: required check "test" comes from .github/workflows/ci.yml, which does not run on merge_group, so the merge queue waits for a check that never comes. Fix: add merge_group to .github/workflows/ci.yml's on:.
-6. ci: job "shard 1" took 300 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 23 runs. Fix: split the job, or cut what it waits on.
+6. ci: job "shard 1" took 300 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
 7. ci: tests/a_test.sh took 280 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
-8. ci: check "shard 2" was red, then green on a rerun of the same head, 1 time in the last 23 runs. Fix: find why it flakes from a red run's log and fix the test or the code under it.
-9. ci: job "shard 2" took 200 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 23 runs. Fix: split the job, or cut what it waits on.
+8. ci: check "shard 2" was red, then green on a rerun of the same head, 1 time in the last 24 runs. Fix: find why it flakes from a red run's log and fix the test or the code under it.
+9. ci: job "shard 2" took 200 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
 10. ci: tests/c_test.sh took 190 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
-11. ci: job "lint" took 30 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 23 runs. Fix: split the job, or cut what it waits on.
+11. ci: job "lint" took 30 s in run 101 (CI), one of its 3 jobs, and the workflow ran 3 times of the last 24 runs. Fix: split the job, or cut what it waits on.
 12. ci: tests/b_test.sh took 15 s in run 101 (CI), of the 3 test files its logs timed. Fix: split it into files by what it checks, or cut its fixed sleeps and slow polls.
 13. ci: required check "shellcheck" (.github/workflows/lint.yml): its workflow passed 20 of the last runs and failed none. Fix: break what it guards and see it go red; if it cannot, stop requiring it.
 WANT
@@ -178,7 +194,7 @@ want <<'WANT'
 WANT
 is "clashes: the list file merge unions, apart from the rest" "${W}" "$(kind clashes)"
 is "holds: the dropped-lines hold merged by hand with no commit after it is false; one merge passed later, or answered by a commit, is not" \
-  "2. holds: 1 of 3 dropped-lines holds in 30 days ended with the PR merged by hand after its answer and no commit after the hold, so the user ruled the hold false; they waited 110 min. Fix: read those PRs' answers for what the dropped-lines check flags that it should pass, and fix the check." "$(kind holds)"
+  "2. holds: 1 of 3 dropped-lines holds that ended in 30 days ended in a hand merge after the PR's answer, with no commit after the hold, so the user ruled them false; they waited 110 min. Fix: read those PRs' answers for what the dropped-lines check flags that it should pass, and fix the check." "$(kind holds)"
 is "local tests: tests/a_test.sh's local median against CI's time; tests/c_test.sh's small gap is no finding" \
   "5. local tests: tests/a_test.sh takes 1000 s locally (the median of 2 runs) against 280 s in CI run 101, 3.6 times as long. Fix: run the tests where CI runs them, such as a Linux container with CI's tools, or let CI be the gate." "$(kind 'local tests')"
 want <<'WANT'
@@ -204,6 +220,45 @@ sw optimise
 is "an older gh: the test files' times still come from the logs, and nothing is skipped" "3|0" \
   "$(grep -c '^[0-9]*\. ci: tests/' "${ROOT}/out" || true)|$(grep -c '^skipped:' "${ROOT}/out" || true)"
 rm "${FX}/old-gh"
+
+# --- A merge queue set through classic protection, with no ruleset rule: GitHub's mergeQueue says so.
+cp "${FX}/rules.json" "${ROOT}/rules.json"
+echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"shellcheck"}]}}]' > "${FX}/rules.json"
+echo '{"data":{"repository":{"mergeQueue":{"id":"q"}}}}' > "${FX}/queue.json"
+sw optimise
+is "a queue from classic protection: the required check the queue never runs still prints" 1 \
+  "$(grep -c '^[0-9]*\. ci: required check "test" comes from .github/workflows/ci.yml, which does not run on merge_group' "${ROOT}/out" || true)"
+mv "${ROOT}/rules.json" "${FX}/rules.json"; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/queue.json"
+
+# --- A workflow file that cannot be read is skipped, and said.
+chmod 000 "${P}/.github/workflows/lint.yml"
+sw optimise
+is "an unreadable workflow file: a skipped: line naming it, and no merge_group blocker, as it may give the check" "1|0" \
+  "$(grep -c '^skipped: ci workflow files: .github/workflows/lint.yml: ' "${ROOT}/out" || true)|$(grep -c 'does not run on merge_group' "${ROOT}/out" || true)"
+chmod 644 "${P}/.github/workflows/lint.yml"
+
+# --- c's review named its PR under two owners: when GitHub says they are two repos, which was held is
+# unknown, and the hold is not counted false.
+touch "${FX}/old-repo"
+sw optimise
+is "two repos' PRs of one number: no false hold" "" "$(kind holds)"
+rm "${FX}/old-repo"
+
+# --- A run with more than a page of jobs: 100 quick ones on page 1, run 101's own jobs on page 2.
+mv "${FX}/jobs.json" "${FX}/jobs-2.json"
+{ printf '{"jobs":['; for i in $(seq 100 199); do printf '%s' "$(job "${i}" "quick ${i}" success 1)"; [ "${i}" = 199 ] || printf ','; done; printf ']}\n'; } > "${FX}/jobs.json"
+sw optimise
+is "the jobs on a second page: its slowest job still prints, as one of the 103 that ran" 1 \
+  "$(grep -c '^[0-9]*\. ci: job "shard 1" took 300 s in run 101 (CI), one of its 103 jobs' "${ROOT}/out" || true)"
+mv "${FX}/jobs-2.json" "${FX}/jobs.json"
+
+# --- A hold on a bare file name: it counts when the project's root holds that file.
+cp "${P}/.swarm/events.tsv" "${ROOT}/events.bak"; : > "${P}/Makefile"
+{ printf '%s\thold\tz\tw:p\tok (clashes with y (building) on Makefile; starts once that PR merges)\n' "$(ago 50)"
+  printf '%s\tstory\tz\tw:p\tok\n' "$(ago 20)"; } >> "${P}/.swarm/events.tsv"
+sw optimise
+is "a bare file name in the project's root: its clash hold counts" 1 "$(grep -c '^[0-9]*\. clashes: Makefile held 1 story 30 min in 1 clash hold' "${ROOT}/out" || true)"
+mv "${ROOT}/events.bak" "${P}/.swarm/events.tsv"; rm "${P}/Makefile"
 
 # --- No evidence: no records, no runs, no rules, no workflows. Only the no-finding line.
 mv "${P}/.swarm/events.tsv" "${P}/.swarm/test-runs.tsv" "${P}/.github/workflows/ci.yml" "${P}/.github/workflows/lint.yml" "${ROOT}"

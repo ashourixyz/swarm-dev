@@ -2,6 +2,7 @@ package optimise
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -105,6 +106,7 @@ type clashHold struct {
 	start   time.Time
 	minutes float64
 	shared  []string // the file:part entries its reason names
+	unread  bool     // its reason names something else too, which may be a file
 }
 
 // clashTop is how many file:part entries the clash findings name at most.
@@ -117,14 +119,15 @@ const manyStories = 3
 // episode from a story's first hold line to its next ok story line (an ok drop line ends one with no
 // build). A reason counts as a clash when it names the shared files after " on ", as a conductor's
 // `clashes with <story> (building) on <file>:<part>` does.
-func clashHolds(ev []event, since time.Time) []clashHold {
+func clashHolds(ev []event, since time.Time, roots map[string]bool) []clashHold {
 	open := map[string]*clashHold{}
 	var done []clashHold
 	for _, e := range ev {
 		switch {
 		case e.cmd == "hold" && strings.HasPrefix(e.outcome, "ok (") && strings.HasSuffix(e.outcome, ")"):
 			if open[e.target] == nil {
-				open[e.target] = &clashHold{slug: e.target, start: e.at, shared: sharedEntries(e.outcome[4 : len(e.outcome)-1])}
+				shared, unread := sharedEntries(e.outcome[4:len(e.outcome)-1], roots)
+				open[e.target] = &clashHold{slug: e.target, start: e.at, shared: shared, unread: unread}
 			}
 		case e.cmd == "story" && e.outcome == "ok" && open[e.target] != nil:
 			h := open[e.target]
@@ -141,22 +144,27 @@ func clashHolds(ev []event, since time.Time) []clashHold {
 }
 
 // sharedEntries is the file:part entries a hold reason names after " on ", up to a ";": each split on
-// ", " and " and ", kept when its file has a / or a . and no space.
-func sharedEntries(reason string) []string {
+// ", " and " and ", kept when its file has no space and has a / or a ., or a :part after it, as
+// Makefile:test does, or is a file in the project's root (roots), as a bare Makefile is. A bare word such
+// as "both" is no file.
+// unread is true when a piece is not read as a file: a bare name such as Makefile may be one, so a hold
+// with one is never counted as sharing list files only.
+func sharedEntries(reason string, roots map[string]bool) (out []string, unread bool) {
 	_, after, ok := strings.Cut(reason, " on ")
 	if !ok || !strings.Contains(strings.ToLower(reason), "clash") {
-		return nil
+		return nil, false
 	}
 	after, _, _ = strings.Cut(after, ";")
-	var out []string
 	for _, piece := range strings.Split(strings.ReplaceAll(after, " and ", ", "), ", ") {
 		piece = strings.TrimSpace(strings.TrimRight(piece, ")"))
-		file, _, _ := strings.Cut(piece, ":")
-		if file != "" && !strings.ContainsAny(file, " \t") && strings.ContainsAny(file, "/.") {
+		file, part, hasPart := strings.Cut(piece, ":")
+		if file != "" && !strings.ContainsAny(file, " \t") && (strings.ContainsAny(file, "/.") || hasPart && part != "" || roots[file]) {
 			out = append(out, piece)
+		} else if piece != "" {
+			unread = true
 		}
 	}
-	return out
+	return out, unread
 }
 
 // clashTally is the clash holds behind one file:part entry, or behind one list file.
@@ -167,12 +175,12 @@ type clashTally struct {
 	stories map[string]bool
 }
 
-func clashFindings(ev []event, since, now time.Time) []Finding {
+func clashFindings(ev []event, since time.Time, roots map[string]bool) []Finding {
 	tallies := map[string]*clashTally{}
 	byFile := map[string]map[string]bool{} // a shared file that is not a list file: the stories held on it
-	for _, h := range clashHolds(ev, since) {
+	for _, h := range clashHolds(ev, since, roots) {
 		counted := map[string]bool{} // a hold counts once for each key, though it names two parts of a list file
-		onlyLists := true            // a hold that shares a list file and code would still wait on the code
+		onlyLists := !h.unread       // a hold that shares a list file and code would still wait on the code
 		for _, entry := range h.shared {
 			file, _, _ := strings.Cut(entry, ":")
 			onlyLists = onlyLists && UnionFile(file)
@@ -251,46 +259,91 @@ const answerHold = "the user reads the PR's answer"
 // prURL is a GitHub pull request URL in a review line's outcome.
 var prURL = regexp.MustCompile(`https://github\.com/[^/ ]+/[^/ ]+/pull/[0-9]+`)
 
+// onePR is the PR a review line's outcome names, and its other URLs, or "" when it names none, or
+// several PRs: the merge line names only the story, so which of them was held is unknown. URLs that
+// differ only in their owner may be one PR, named under a repo's old owner and its new one; cmd/swarm
+// asks GitHub whether they name one repo before it reads the PR (HoldCase.Aliases).
+func onePR(outcome string) (string, []string) {
+	urls := prURL.FindAllString(outcome, -1)
+	// The repo's name and the number, past the owner: a repo move changes only the owner.
+	same := func(u string) string {
+		return u[strings.Index(u[len("https://github.com/"):], "/")+len("https://github.com/"):]
+	}
+	for _, u := range urls[min(1, len(urls)):] {
+		if same(u) != same(urls[0]) {
+			return "", nil
+		}
+	}
+	if len(urls) == 0 {
+		return "", nil
+	}
+	var aliases []string
+	for _, u := range urls[1:] {
+		if u != urls[0] && !slices.Contains(aliases, u) {
+			aliases = append(aliases, u)
+		}
+	}
+	return urls[0], aliases
+}
+
 // HoldCase is a merge hold that asked for the PR's answer and ended with its story finished by its PR,
 // with no swarm.sh merge passing after it: the PR was merged by hand. PR is the story's PR, from its
 // newest review line before the end, or empty when none names one.
 type HoldCase struct {
 	Slug, Kind, PR string
+	Aliases        []string // the story's review line's other URLs for PR, under another owner
 	Start, End     time.Time
 }
 
 // holdCases is the merge holds started at or after since that asked for the PR's answer: those merged
 // by hand, and how many there were of each kind in all. A story's holds until it merges are one.
 func holdCases(ev []event, since time.Time) ([]HoldCase, map[string]int) {
-	open, pr := map[string]HoldCase{}, map[string]string{}
+	open, pr, alias := map[string]HoldCase{}, map[string]string{}, map[string][]string{}
 	var cases []HoldCase
+	handMerged := map[string]int{} // a slug's last case, by index, until another hold opens for it
 	all := map[string]int{}
 	for _, e := range ev {
 		h, isOpen := open[e.target]
 		switch {
 		case e.cmd == "review" && strings.HasPrefix(e.outcome, "ok"):
-			if u := prURL.FindString(e.outcome); u != "" {
-				pr[e.target] = u
-			}
+			u, aliases := onePR(e.outcome)
+			pr[e.target], alias[e.target] = u, aliases
 		case e.cmd == "merge" && strings.HasPrefix(e.outcome, "held:") && strings.Contains(e.outcome, answerHold) && e.fields["hold"] != "":
 			if !isOpen {
 				open[e.target] = HoldCase{Slug: e.target, Kind: e.fields["hold"], Start: e.at}
+				delete(handMerged, e.target)
 			}
 		case e.cmd == "merge" && strings.HasPrefix(e.outcome, "ok") && isOpen:
 			delete(open, e.target)
 			if !h.Start.Before(since) {
 				all[h.Kind]++
 			}
+		case e.cmd == "merge" && strings.HasPrefix(e.outcome, "ok"):
+			// Another session's reconcile can log the finish before swarm.sh merge logs its ok: the merge
+			// passed the hold after all, so the case is no hand merge.
+			if i, ok := handMerged[e.target]; ok {
+				cases[i].Slug = ""
+				delete(handMerged, e.target)
+			}
+		case e.cmd == "reconcile" && e.outcome == "ok (reopened)":
+			delete(open, e.target) // its PR closed unmerged: the next build's hold starts its own episode
 		case e.cmd == "reconcile" && (e.outcome == "ok (finished by its PR)" || e.outcome == "ok (finished)") && isOpen:
 			delete(open, e.target)
 			if !h.Start.Before(since) {
 				all[h.Kind]++
-				h.End, h.PR = e.at, pr[e.target]
+				h.End, h.PR, h.Aliases = e.at, pr[e.target], alias[e.target]
+				handMerged[e.target] = len(cases)
 				cases = append(cases, h)
 			}
 		}
 	}
-	return cases, all
+	kept := cases[:0]
+	for _, h := range cases {
+		if h.Slug != "" {
+			kept = append(kept, h)
+		}
+	}
+	return kept, all
 }
 
 // HoldCases is the merge holds in the window merged by hand, whose PRs cmd/swarm reads the last commit
@@ -320,8 +373,8 @@ func holdFindings(ev []event, since time.Time, lastCommit map[string]time.Time) 
 	var out []Finding
 	for _, k := range kinds {
 		out = append(out, Finding{Kind: KindHold, Cost: falseMin[k],
-			What: strconv.Itoa(falseN[k]) + " of " + strconv.Itoa(all[k]) + " " + k + " holds in " + strconv.Itoa(WindowDays) +
-				" days ended with the PR merged by hand after its answer and no commit after the hold, so the user ruled the hold false; they waited " + round(falseMin[k]) + " min",
+			What: strconv.Itoa(falseN[k]) + " of " + strconv.Itoa(all[k]) + " " + k + " holds that ended in " + strconv.Itoa(WindowDays) +
+				" days ended in a hand merge after the PR's answer, with no commit after the hold, so the user ruled them false; they waited " + round(falseMin[k]) + " min",
 			Fix:   "read those PRs' answers for what the " + k + " check flags that it should pass, and fix the check",
 			Title: "The " + k + " merge hold no longer holds PRs its answer shows are fine"})
 	}
