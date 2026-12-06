@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
 // FlowRunner is flow's runner name: its markers are bin/sections/flow/<name>.
@@ -179,6 +181,16 @@ const fixtureName = "fixture"
 // fixtureExitPrefix: an epic named fixtureExitPrefix<n> makes the fixture exit with n.
 const fixtureExitPrefix = "exit-"
 
+// fixtureGHEpic: an epic named this makes the fixture call gh once, as fixtureGHArgs.
+const fixtureGHEpic = "gh"
+
+// fixtureGHArgs is the fixture's one gh call.
+var fixtureGHArgs = []string{"api", "rate_limit"}
+
+// envGHState names the file that hands gh's spent hourly limit between flow's sections (report.py's
+// GH_STATE).
+const envGHState = "SWARM_GH_STATE"
+
 func init() {
 	Register(FlowRunner, fixtureName, Section{Fixture: true, Run: flowFixture})
 }
@@ -191,6 +203,12 @@ func init() {
 //	row = <col>=<value>\t...          each row, its columns in the header's order
 //	dep <slug> = <slug> <slug>...     each dep
 //	story <slug> = <estimate>\t<touches>   each story
+//
+// When its epic is gh, it then calls gh once, through report.GH with SWARM_GH_STATE's file, and
+// prints one more line:
+//
+//	gh = <the answer, as text>        when gh answered
+//	gh error = <GH's Error>           when it did not, or made no call
 //
 // Then, when its epic is exit-<n> with n from 1 to 255, it exits with n. With the wrong number of
 // arguments it says so on stderr and exits 2.
@@ -218,14 +236,26 @@ func flowFixture(in Input) int {
 	for _, s := range f.Stories {
 		b.WriteString("story " + s.Slug + " = " + s.Estimate + "\t" + s.Touches + "\n")
 	}
+	epic := f.Args[2].Value
+	if epic == fixtureGHEpic {
+		b.WriteString(fixtureGH(in) + "\n")
+	}
 	if _, err := io.WriteString(in.Stdout, b.String()); err != nil {
 		return 1
 	}
-	epic := f.Args[2].Value
 	if v, ok := strings.CutPrefix(epic, fixtureExitPrefix); ok {
 		if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= 255 {
 			return n
 		}
 	}
 	return 0
+}
+
+// fixtureGH is the fixture's gh line: its one call's answer, or GH's Error when it gave none.
+func fixtureGH(in Input) string {
+	g := &report.GH{Host: in.Host, Store: in.Store, State: in.Getenv(envGHState)}
+	if v, ok := g.Call(report.GHSeconds, report.Text, fixtureGHArgs...).(string); ok {
+		return "gh = " + strings.TrimSuffix(v, "\n")
+	}
+	return "gh error = " + g.Error
 }
