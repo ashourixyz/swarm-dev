@@ -3,6 +3,7 @@ OK = ("success", "skipped", "neutral")
 READ_TRIES = 3   # main_ci's reads in a row that may fail before the wait ends in error
 CI_OK, CI_RED, CI_TIMEOUT, CI_ERROR, CI_COVERED = 0, 1, 2, 3, 4   # ci_gate main's exit codes (merge.sh's MAIN_CI_*)
 UNLISTED = 4   # behind's exit when the compare cannot list what the base gained (merge.sh's BEHIND_UNLISTED)
+POLL_UNJUDGED, POLL_REST = 4, 5   # poll's exits: no checks judged; its GraphQL read failed (merge.sh's POLL_UNJUDGED, POLL_REST)
 # A gh error worth retrying, as merge.sh's WAIT_PR_TRANSIENT: matched against gh's own words only.
 TRANSIENT = re.compile(r"\b(rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (408|429|50[0234]))\b")
 RUN_ID = re.compile(r"https://github\.com/[^ ;]+/actions/runs/([0-9]+)")   # an Actions run's id in a check's URL
@@ -74,9 +75,12 @@ def judge(runs, red, wait, ok):
         else:
             ok.append("%s (%s)" % (r.get("name"), r.get("conclusion")))
 
-def checks(repo, sha, required=(), need_run=True, done=None):
-    runs = pages("repos/%s/commits/%s/check-runs?per_page=100" % (repo, sha), "check_runs")
-    sts = pages("repos/%s/commits/%s/status?per_page=100" % (repo, sha), "statuses")
+def checks(repo, sha, required=(), need_run=True, done=None, read=None):
+    """sha's red, pending and green lines, from its check runs and statuses: REST's reads of them, or
+    read, the two lists in REST's shapes (poll's GraphQL read, poll_checks)."""
+    runs, sts = read if read is not None else (
+        pages("repos/%s/commits/%s/check-runs?per_page=100" % (repo, sha), "check_runs"),
+        pages("repos/%s/commits/%s/status?per_page=100" % (repo, sha), "statuses"))
     if done is not None:   # when each run and status last finished or changed, for age
         done += [r.get("completed_at") for r in runs] + [s.get("updated_at") for s in sts]
     red, wait, ok = [], ([] if runs or not need_run else ["no check runs"]), []
@@ -664,13 +668,13 @@ def sha_runs(repo, sha):
     return [r for r in pages("repos/%s/actions/runs?head_sha=%s&per_page=100" % (repo, sha), "workflow_runs")
             if r.get("head_sha") == sha]
 
-def head_expected(repo, sha, args):
+def head_expected(repo, sha, args, runs=None):
     """head's red and pending lines for the expected workflows (pr_expected), and its unread lines. Only
     the newest pull_request run of each counts (a push run on sha is not the PR's, and a run a reopen
     or a newer run replaced is over): none is pending, as is one not finished, and one that finished
     other than green is red, check run or not. args are <base> <pr> <changed> and, optionally, a file
     that keeps pr_expected's answer, so a wait reads the workflows once, at the merge commit or the head
-    as pr_tree found it on the first read."""
+    as pr_tree found it on the first read. The runs are sha_runs', or runs in its shape (poll_checks)."""
     memo = args[3] if len(args) > 3 else None
     try:
         with open(memo) as fh:
@@ -683,7 +687,7 @@ def head_expected(repo, sha, args):
     if not want:
         return [], [], unread
     newest = {}
-    for r in sha_runs(repo, sha):
+    for r in sha_runs(repo, sha) if runs is None else runs:
         p = run_path(r)
         if r.get("event") == "pull_request" and (r.get("id") or 0) >= (newest.get(p, {}).get("id") or 0):
             newest[p] = r
@@ -693,6 +697,101 @@ def head_expected(repo, sha, args):
             wait.append("%s (no run on %s)" % (p, sha[:7]))
         judge([dict(newest[p], name=p)] if p in newest else [], red, wait, [])
     return red, wait, unread
+
+# What poll reads of the commit it judges: its check runs and statuses (the rollup GitHub shows on the
+# PR, the newest run of each check) and its check suites, whose workflow runs are Actions'.
+POLL_COMMIT = ("fragment C on Commit { oid statusCheckRollup { contexts(first: 100) { totalCount nodes { __typename "
+               "... on CheckRun { databaseId name status conclusion permalink } "
+               "... on StatusContext { context state targetUrl } } } } "
+               "checkSuites(first: 100) { totalCount nodes { status conclusion workflowRun { databaseId event url file { path } } } } }")
+
+class Unpolled(Err):
+    """poll's GraphQL read failed, or its answer is one REST's reads might not match: wait-pr reads by REST."""
+
+def poll_read(repo, n, head):
+    """One GraphQL read of PR n, the whole of a wait-pr poll: GitHub's GraphQL budget as (remaining,
+    limit, reset epoch); the PR's head fields as wait-pr's head read has them (head, mergeable state,
+    base, state, changed file count, head branch); and the commit to judge, head's when given, else the
+    PR's last. A read gh fails, or an answer of another shape, is Unpolled, naming gh's last line only:
+    the query is too long to print."""
+    owner, name = repo.split("/")
+    pr = "pullRequest(number: $n) { headRefOid mergeable baseRefName state changedFiles headRefName%s }" % (
+        "" if head else " commits(last: 1) { nodes { commit { ...C } } }")
+    q = "query($o: String!, $r: String!, $n: Int!%s) { rateLimit { remaining limit resetAt } repository(owner: $o, name: $r) { %s%s } } %s" % (
+        ", $h: GitObjectID!" if head else "", pr, " object(oid: $h) { ...C }" if head else "", POLL_COMMIT)
+    args = ["gh", "api", "graphql", "-f", "o=" + owner, "-f", "r=" + name, "-F", "n=" + n] + (["-f", "h=" + head] if head else [])
+    p = subprocess.run(args + ["-f", "query=" + q], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if p.returncode:
+        raise Unpolled((p.stderr.strip().splitlines() or ["gh exit %d" % p.returncode])[-1])
+    try:
+        d = json.loads(p.stdout)["data"]
+        rl, pr = d["rateLimit"], d["repository"]["pullRequest"]
+        rate = (rl["remaining"], rl["limit"], calendar.timegm(time.strptime(rl["resetAt"], "%Y-%m-%dT%H:%M:%SZ")))
+        fields = [pr["headRefOid"], pr["mergeable"], pr["baseRefName"], pr["state"], pr["changedFiles"], pr["headRefName"]]
+        c = d["repository"]["object"] if head else pr["commits"]["nodes"][-1]["commit"]
+    except (ValueError, KeyError, TypeError, IndexError) as e:
+        raise Unpolled("unreadable GraphQL answer: %r" % e)
+    if not all(isinstance(x, int) for x in rate + (fields[4],)) or not all(
+            isinstance(x, str) and re.fullmatch(r"\S+", x) for x in fields[:4] + fields[5:]) or not isinstance(c, dict):
+        raise Unpolled("unreadable GraphQL answer for #%s" % n)
+    return rate, [str(x) for x in fields], c
+
+def poll_checks(c):
+    """Commit c's check runs (newest first, as REST lists them), statuses and workflow runs, from poll's
+    read, in the shapes REST's reads give, so checks and head_expected judge them as they judge REST's.
+    A status GitHub expects but has not had (EXPECTED) is left out, as REST never lists one. A list past
+    its first page, a workflow run with no file, or another shape is Unpolled."""
+    def low(v):
+        return v.lower() if isinstance(v, str) else v
+    try:
+        roll, suites = c["statusCheckRollup"], c["checkSuites"]
+        ctx = roll["contexts"] if roll else {"totalCount": 0, "nodes": []}
+        for conn in (ctx, suites):
+            if conn["totalCount"] > len(conn["nodes"]):
+                raise Unpolled("%d checks or check suites on %s, past one page" % (conn["totalCount"], c["oid"][:7]))
+        runs = sorted(({"id": x["databaseId"], "name": x["name"], "status": low(x["status"]), "conclusion": low(x["conclusion"]),
+                        "html_url": x["permalink"]} for x in ctx["nodes"] if x["__typename"] == "CheckRun"),
+                      key=lambda r: r["id"], reverse=True)
+        sts = [{"context": x["context"], "state": low(x["state"]), "target_url": x["targetUrl"]}
+               for x in ctx["nodes"] if x["__typename"] == "StatusContext" and x["state"] != "EXPECTED"]
+        wf = [{"id": w["databaseId"], "event": w["event"], "path": w["file"]["path"], "head_sha": c["oid"],
+               "status": low(s["status"]), "conclusion": low(s["conclusion"]), "html_url": w["url"]}
+              for s in suites["nodes"] for w in [s["workflowRun"]] if w]
+    except (KeyError, TypeError, AttributeError) as e:
+        raise Unpolled("unreadable GraphQL checks: %r" % e)
+    return runs, sts, wf
+
+def poll(repo, n, head, want, memo, base=None, changed=None):
+    """wait-pr's poll by GraphQL (poll_read): its lines are the budget (`<remaining> <limit> <reset>`),
+    the head fields, then, when it judged the commit, head mode's lines for it, its exit head mode's;
+    with the head memo, the expected workflows as head mode judges them (base and changed, else the
+    PR's own). A first read (no head) judges nothing (POLL_UNJUDGED) when the PR conflicts, its head is
+    not want's, or its last commit is not its head: wait-pr judges no checks there. Unpolled is
+    POLL_REST: wait-pr reads by REST, after the budget line when the read itself came back, as it spent
+    points all the same."""
+    try:
+        rate, fields, c = poll_read(repo, n, head)
+    except Unpolled as e:
+        print("error %s" % e)
+        return POLL_REST
+    print("%d %d %d" % rate)
+    try:
+        runs, sts, wf = poll_checks(c)
+    except Unpolled as e:
+        print("error %s" % e)
+        return POLL_REST
+    print(" ".join(fields))
+    if not head and (c.get("oid") != fields[0] or fields[1] == "CONFLICTING" or (want and not fields[0].startswith(want))):
+        return POLL_UNJUDGED
+    sha = head or fields[0]
+    expect = [base or fields[2], n, changed or fields[4], memo] if memo else []
+    red, wait, ok = checks(repo, sha, read=(runs, sts))
+    bad, more, unread = head_expected(repo, sha, expect, runs=wf) if expect and not red else ([], [], [])
+    red, wait = red + bad, wait + more
+    print("; ".join(red + wait or ok))
+    if unread:
+        print("not waited on: " + "; ".join(unread))
+    return 1 if red else 2 if wait else 0
 
 def required(repo, base):
     """The status checks base requires, as base_rules reads them (context, the app that must report
@@ -999,6 +1098,9 @@ if __name__ == "__main__":
                 print("not waited on: " + "; ".join(unread))
             if red or wait:
                 sys.exit(1 if red else 2)
+        elif mode == "poll":
+            # <n> <head|-> <want|-> <memo|-> [<base> <changed>]: wait-pr's poll by GraphQL (poll).
+            sys.exit(poll(repo, *[a if a != "-" else "" for a in args]))
         elif mode == "fixed":
             why = fixed(repo, args[0], args[1], args[2], [b for b in args[3].split("\n") if b], args[4:])
             print(why or "fixed")

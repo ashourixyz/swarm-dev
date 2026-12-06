@@ -362,11 +362,12 @@ check "a TERM during the enqueue: auto-merge off and out of the queue, logged as
 # A null repository on the queue read is a failed read, tried again, not a crash.
 fresh; echo '{"data":{"repository":null}}' > "${FX}/mq.1"; merge "${URL}"
 is "a null repository on the queue read: read again, then merges" "0|2" "${rc}|$(grep -c mergeQueue "${ROOT}/gh.log")"
-# --release on a base with a merge queue, merge_admin off: refused, naming the queue, with no merge,
-# no enqueue and never --admin.
+# --release on a base with a merge queue, merge_admin off, whose read of the queue's entries finds
+# none (this stub answers it as the queue read): refused, naming the read, with no merge, no enqueue
+# and never --admin. tests/merge_release_queue_test.sh has the release that joins the queue.
 release_pr; echo '{"data":{"repository":{"mergeQueue":{"id":"MQ_1"}}}}' > "${FX}/mq"; echo '[{"type":"merge_queue"}]' > "${FX}/rules"
 merge --release "${URL}"
-refused "--release on a base with a merge queue, merge_admin off" "--release: main requires a merge queue, which a release must not join"
+refused "--release on a base with a merge queue, merge_admin off" "--release: cannot read the merge queue on main (an answer with no queue entries), so #7 was not enqueued"
 check "--release on a base with a merge queue, merge_admin off: never passes --admin" bash -c "! grep -q -- '--admin' '${ROOT}/gh.log'"
 # A queue that cannot be read (three tries) refuses: a direct merge would enqueue unwatched.
 fresh; touch "${FX}/mq.fail"; merge "${URL}"

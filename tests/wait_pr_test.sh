@@ -18,7 +18,11 @@
 # while it is under a line's <until>, the first such line's phase answers the check-runs read with
 # ${FX}/checks.<phase>, and past every line ${FX}/checks does; each gh call logs "<phase> <clock>" to
 # ${FX}/phase.log (phase last past every line). With ${FX}/nosleep the sleep stub logs a pause and returns.
-# With ${FX}/stamp each check read logs the epoch second it came at to ${FX}/stamps.
+# With ${FX}/late it returns late enough that wait-pr's whole-second clock reads one second more than the
+# pause (see the stub). With ${FX}/stamp each check read logs the epoch second it came at to ${FX}/stamps.
+# With ${FX}/order each check read logs "read" and each pause "pause <seconds>" to ${FX}/order, in turn.
+# It answers no GraphQL, at once and before any of that, so wait-pr takes the REST reads this test is
+# about, says so once on stderr, and the counts here are those reads'.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -43,8 +47,11 @@ git -C "${P}" init -q
 # follows, so swarm.sh's start-up does not eat into it. Only the cases that run to a deadline or wait
 # out a pause pay for these.
 ROOM=7; SLACK=8; LATE=$((ROOM + SLACK)); HANG=$((LATE + 12)); PAUSE=${HANG}; PAST=$((ROOM + 3))
+# The seconds a back-off pause leaves before the deadline for one more read: WAIT_PR_EDGE in bin/lib/merge.sh.
+EDGE=2
 printf '#!/usr/bin/env bash\nFX="%s"; LOG="%s"; H="%s"; HANG="%s"; SLEEPS="%s"\n' "${FX}" "${ROOT}/gh.log" "${H}" "${HANG}" "${ROOT}/sleeps.log" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'STUB'
+case "$1 $2" in "api graphql") echo "stub: no GraphQL" >&2; exit 1 ;; esac
 echo "$*" >> "${LOG}"
 phase=""
 if [ -e "${FX}/timeline" ]; then
@@ -64,6 +71,7 @@ case "$*" in
   *check-runs*)
     fail checks; [ ! -e "${FX}/checks.hang" ] || sleep "${HANG}"
     [ ! -e "${FX}/stamp" ] || date +%s >> "${FX}/stamps"
+    [ ! -e "${FX}/order" ] || echo read >> "${FX}/order"
     if [ -n "${phase}" ] && [ "${phase}" != last ]; then cat "${FX}/checks.${phase}"
     elif [ -e "${FX}/checks.${n}" ]; then cat "${FX}/checks.${n}"; else cat "${FX}/checks"; fi ;;
   "api rate_limit"*) [ ! -e "${FX}/reset.hang" ] || sleep "${HANG}"
@@ -76,8 +84,21 @@ esac
 STUB
 # sleep: logs each pause it is given to sleeps.log, then sleeps it (unless ${FX}/nosleep), so a case can
 # read wait-pr's pause without waiting out a long one to time it.
-# shellcheck disable=SC2016 # expanded when the stub runs
-printf '#!/bin/sh\necho "$*" >> "%s"\n[ ! -e "%s/nosleep" ] || exit 0\nexec /bin/sleep "$@"\n' "${ROOT}/sleeps.log" "${FX}" > "${ROOT}/bin/sleep"
+# With ${FX}/late, a pause of p seconds ends LATE_LAND into the whole second p + 1 after the one it started
+# in, so SECONDS, read just before the pause, reads p + 1 after it, as a slow return late in a second does
+# on a loaded runner. A start under LATE_EDGE into its second may have crossed into it since wait-pr read
+# the clock, so that pause ends LATE_LAND into the second p after: never more than p + 1 either way. Each
+# late pause ends LATE_LAND (past LATE_EDGE) into its second, so the next one, after a read shorter than
+# the gap to the next second, starts past LATE_EDGE and gets the extra second.
+printf '#!/bin/sh\nSLEEPS="%s"; FX="%s"; LATE_EDGE=0.3; LATE_LAND=0.4\n' "${ROOT}/sleeps.log" "${FX}" > "${ROOT}/bin/sleep"
+cat >> "${ROOT}/bin/sleep" <<'STUB'
+echo "$*" >> "${SLEEPS}"
+[ ! -e "${FX}/order" ] || echo "pause $*" >> "${FX}/order"
+[ ! -e "${FX}/nosleep" ] || exit 0
+[ -e "${FX}/late" ] || exec /bin/sleep "$@"
+exec perl -MTime::HiRes=time,sleep -e 'my ($p, $edge, $land) = @ARGV; my $s = time; my $f = $s - int($s);
+  my $d = int($s) + $p + ($f >= $edge ? 1 : 0) + $land - time; sleep($d) if $d > 0;' "$1" "${LATE_EDGE}" "${LATE_LAND}"
+STUB
 chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/sleep"
 
 fails=0
@@ -144,17 +165,28 @@ is "queued, running, then red: exits 1" 1 "${rc}"
 check "queued, running, then red: names the red check" said "red: test (failure)"
 red_at="$(awk '$1 == "last" { print $2; exit }' "${FX}/phase.log")"
 check "queued, running, then red: reads it red within one poll (at ${red_at:-no read})" test "${red_at:-99}" -le $((17 + BPOLL))
-# A back-off pause that would reach the deadline is cut to a second before it, so the stretch before the
-# deadline still gets a read: the wait's last check read comes within a poll, and a second each way for
-# the whole-second clocks, of its end. At 15s, a read about 8s in would otherwise pause the 7s left.
+# A back-off pause that would end less than two seconds before the deadline is cut to end two seconds
+# before it, so the stretch before the deadline still gets a read: the wait's last check read comes within
+# those two seconds, and a second for the whole-second clocks, of its end. At 15s, a read about 8s in
+# would otherwise pause the 7s left.
 fresh; : > "${FX}/stamp"; checks "${FX}/checks" "$(run test queued)"
 wait_pr SWARM_MERGE_POLL=1 SWARM_WAIT_PR_POLL_MAX="${PAUSE}" --timeout 15
 ended="$(date +%s)"
 is "queued to the deadline: exits 2" 2 "${rc}"
 check "queued to the deadline: times out" said "timed out after"
 check "queued to the deadline: returns at the deadline" test "${took}" -ge 14 -a "${took}" -lt $((15 + SLACK))
-check "queued to the deadline: reads within a poll of it (last read $((ended - $(tail -1 "${FX}/stamps")))s before the end)" \
-  test $((ended - $(tail -1 "${FX}/stamps"))) -le 3
+check "queued to the deadline: reads within the room a cut leaves (last read $((ended - $(tail -1 "${FX}/stamps")))s before the end)" \
+  test $((ended - $(tail -1 "${FX}/stamps"))) -le $((EDGE + 1))
+# A pause can end late enough that the whole-second clock reads a second more than it lasted. Every pause
+# longer than the deadline's own last one (EDGE, the room a cut leaves) still has a read after it.
+# One second of room would be gone by then, and the wait would time out with no read.
+fresh; : > "${FX}/late"; : > "${FX}/order"; checks "${FX}/checks" "$(run test queued)"
+wait_pr SWARM_MERGE_POLL=1 SWARM_WAIT_PR_POLL_MAX="${PAUSE}" --timeout 15
+is "late pauses to the deadline: exits 2" 2 "${rc}"
+check "late pauses to the deadline: times out" said "timed out after"
+unread="$(awk -v edge="${EDGE}" '$1 == "pause" && $2 > edge { p = $2; next } $1 == "read" { p = "" } END { print p }' "${FX}/order")"
+check "late pauses to the deadline: reads after each pause over ${EDGE}s (${unread:-none} had no read after it; $(paste -sd' ' "${FX}/order"))" \
+  test -z "${unread}"
 
 # --- Red: exit 1, naming the check.
 fresh; checks "${FX}/checks" "$(run test completed failure)" "$(run lint completed success)"; wait_pr

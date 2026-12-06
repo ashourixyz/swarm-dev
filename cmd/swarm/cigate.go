@@ -21,8 +21,9 @@ func ciGate(c *call) int {
 }
 
 // ciGateDeps is what the modes work through: the real code host, store, environment and clock, a sleep
-// no scale reaches, and the call's stdout and stderr.
+// no scale reaches, the call's stdout and stderr, and the real catch and ignore of TERM, HUP and INT
+// (signals.go).
 func ciGateDeps(c *call) merge.Deps {
 	return merge.Deps{Host: gh.Host{}, Store: c.store, Getenv: os.Getenv, Now: clock.Real, Sleep: clock.Sleep,
-		Stdout: c.stdout, Stderr: c.stderr}
+		Stdout: c.stdout, Stderr: c.stderr, StopContext: stopContext, IgnoreStops: ignoreStops}
 }

@@ -151,7 +151,8 @@ git -C "${ROOT}/svc.git" symbolic-ref HEAD refs/heads/dev
 
 # --- close --drop counts a failed build: story, close, story, close, story on one ready code story builds it
 # as code, code, then escalate, each in a fresh worktree. Before each close the builder has committed
-# and pushed story/x1, left an untracked file and opened a PR; the close clears them all away.
+# and pushed story/x1 with a .gitignore, left an untracked file it covers and opened a PR; the close
+# clears them all away (a file .gitignore does not cover would keep the build).
 gh_stub; : > "${ROOT}/gh.log"
 : > "${p}/.claude/swarm/config"
 item "${b}" stories/x1.md "status: ready" "kind: code" "repo: svc"
@@ -165,7 +166,8 @@ for i in 1 2 3; do
   if run story x1 >/dev/null; then adds+="ok "; else adds+="failed "; fi
   fresh+="$([[ "$(tip "${wt}" HEAD)" == "$(tip "${ROOT}/svc.git" dev)" && ! -e "${wt}/untracked" ]] && echo yes || echo no) "
   [[ ${i} -lt 3 ]] || break
-  "${GIT[@]}" -C "${wt}" commit -q --allow-empty -m "attempt ${i}" && "${GIT[@]}" -C "${wt}" push -q origin story/x1
+  echo untracked > "${wt}/.gitignore"; git -C "${wt}" add .gitignore
+  "${GIT[@]}" -C "${wt}" commit -q -m "attempt ${i}" && "${GIT[@]}" -C "${wt}" push -q origin story/x1
   touch "${wt}/untracked"
   echo "[{\"number\":${i},\"state\":\"OPEN\",\"url\":\"https://github.com/o/svc/pull/${i}\"}]" > "${ROOT}/prs.json"
   run close x1 --drop >/dev/null
@@ -183,7 +185,8 @@ check "each close closed its attempt's open PR" "2|yes|yes" \
 echo '[]' > "${ROOT}/prs.json"; item "${b}" stories/y1.md "status: ready" "kind: code" "repo: svc"; cleared=""; adds=""; holds=""
 for c in paused cleared-on-error impossible; do
   if run story y1 >/dev/null; then adds+="ok "; else adds+="failed "; fi
-  "${GIT[@]}" -C "${ROOT}/svc-wt/y1" commit -q --allow-empty -m "${c}" && "${GIT[@]}" -C "${ROOT}/svc-wt/y1" push -q origin story/y1
+  echo untracked > "${ROOT}/svc-wt/y1/.gitignore"; git -C "${ROOT}/svc-wt/y1" add .gitignore
+  "${GIT[@]}" -C "${ROOT}/svc-wt/y1" commit -q -m "${c}" && "${GIT[@]}" -C "${ROOT}/svc-wt/y1" push -q origin story/y1
   touch "${ROOT}/svc-wt/y1/untracked"
   run close y1 "${c}" >/dev/null
   cleared+="$(left y1)|"

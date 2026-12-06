@@ -3619,9 +3619,10 @@ pr_state() { gh pr view "$1" --json state | json "d['state']"; }
 # marked done; while an unread PR holds the pull, it stays in review for the reconcile that pulls. On a board in the repo, each item a commit took off the board
 # loses its state, however that commit was pulled, and a merged story whose file went in a pull this
 # loop never saw is finished then (drop_gone_state). A red main whose base is green
-# now is cleared, and its unstarted fix retired (green_mains).
+# now is cleared, and its unstarted fix retired (green_mains). Before the pull, each story stacked on a
+# merged story's PR is restacked, once per merge (restack_children).
 reconcile_board() {
-  local f slug url state closed waiting urls unread="" merged=() merged_files=()
+  local f slug url state closed waiting urls unread="" merged=() merged_files=() merged_prs=() i
   while IFS= read -r f; do
     [[ "$(fm "${f}" status)" == review ]] || continue
     slug="$(basename "${f}" .md)"
@@ -3655,9 +3656,18 @@ reconcile_board() {
         [[ -z "${CLOSE_PANE_KEPT}" ]] \
           || echo "build kept: ${slug}'s builder pane is still open, so its worktree and story/${slug} stay; clear them once it is closed"
       fi
-      merged+=("${slug}"); merged_files+=("${f}")
+      merged+=("${slug}"); merged_files+=("${f}"); merged_prs+=("${urls[*]}")
     fi
   done < <(board stories; board epics)
+  # Each story stacked on a merged one is told to restack once per merge (restack_children), before the
+  # pull, which a failure would stop: the merge has landed either way. In the background, as green_mains
+  # below, so set -e holds inside it and a failed step stops it, said, and reconcile goes on.
+  for ((i = 0; i < ${#merged[@]}; i++)); do
+    [[ "${merged_files[i]}" == "${BOARD}/stories/"* ]] || continue
+    read -r -a urls <<< "${merged_prs[i]}"
+    ( set -e; restack_children "${merged[i]}" "${urls[@]}" ) </dev/null &
+    wait $! || echo "restacking the stories stacked on ${merged[i]} failed (exit $?); their Stacked lines in swarm.sh status still say what to do"
+  done
   # A pull is due after an item merged when there is an upstream, and otherwise when the checkout is
   # behind it (a PR merged with no review item: a board PR, a one-off). It is held after an unread PR:
   # if that merged, the pull would take its file before its build is cleared.
@@ -3670,7 +3680,6 @@ reconcile_board() {
   if [[ ${due} == 1 ]]; then
     pull_board_repo || die "reconcile: cannot pull ${PROJECT_DIR}: ${PULL_WHY}, then run reconcile again"
   fi
-  local i
   for ((i = 0; i < ${#merged[@]}; i++)); do
     slug="${merged[i]}"; f="${merged_files[i]}"
     if [[ -f "${f}" && "$(fm "${f}" status)" != "done" && ${BOARD_IN_REPO} == 1 ]] \
