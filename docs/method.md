@@ -106,7 +106,7 @@ and no lines, since a hook there runs in every repo. Last, init lists the files 
 track yet, for you to commit: CI runs only once its workflow is committed. The next `/swarm-dev:swarm` asks
 once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an empty file means you declined.
 
-`.claude/swarm/config` holds `key = value` lines and `#` comments, parsed and never run; an unknown key or a bad value stops `swarm.sh` with the file and line. `swarm.sh config` prints each setting and its source.
+`.claude/swarm/config` holds `key = value` lines and `#` comments, parsed and never run; an unknown key or a bad value stops `swarm.sh` with the file and line. `swarm.sh config` prints each setting and its source. `swarm.sh optimise` prints, worst first, what in the repo slows the swarm down, each with its evidence and fix, and names each setting whose value does not fit the repo's own numbers with the value it suggests; it never changes one, and `--file <n>,...` files the findings you pick as `later` stories in one board PR (reference-lead.md § Commands).
 
 | Key | Default | What it does |
 |---|---|---|
@@ -144,11 +144,6 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 
 In swarm-dev's own repo, `merge = agent` also holds for you a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/`, `internal/layers/` (whose Go checks keep those four packages' rules inside them) or `.claude-plugin/` (reference-merging.md § Merging).
 The project is `$SWARM_PROJECT` if set, else the nearest directory up with `.claude/swarm/config`, else the git repo you are in; a worktree resolves to its main checkout. It need not be a git repo: a board in a notes vault works if every story names its `repo:`. When the board is not in the story's repo, the builder leaves the story file alone and the lead runs `swarm.sh finish <slug>` on merge.
-
-To see which settings fit the repo, run `swarm.sh optimise`.
-It reads what the swarm records and prints, worst first, what in the repo slows the swarm down: CI, clash holds, false merge holds, local test times and the settings above that do not fit the repo's own numbers.
-Each line gives its evidence and the fix it suggests, and a setting's line names the setting, its value and the value it suggests.
-It never changes a setting; `--file <n>,...` files the findings you pick as `later` stories in one board PR (reference-lead.md § Commands).
 
 ## Where the rest is
 

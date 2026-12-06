@@ -53,7 +53,6 @@ false statements; the rest is logged as deferred. Each time a person steps in, l
 | `swarm.sh next` / `status` | the next step / agents that need a look and what waits on the user |
 | `swarm.sh wait --lead` | block until something needs the lead, then print it with its exit |
 | `swarm.sh flow` | the project's numbers, one section per question (cost, start failures, holds, ...) |
-| `swarm.sh optimise` | what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones you pick as later stories |
 | `swarm.sh reset <slug> <reason>` | requeue an escalated story, or lift a held one's hold |
 | `swarm.sh version` / `update` | the installed version / fetch the newest (restart after) |
 

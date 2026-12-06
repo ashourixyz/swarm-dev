@@ -502,7 +502,7 @@ func optFile(c *call, found []optimise.Finding, picks []int, now time.Time) int 
 		if err := c.store.MkdirAll(filepath.Dir(path)); err != nil {
 			return c.die(optFailed, "optimise: cannot make "+filepath.Dir(path)+": "+err.Error())
 		}
-		if err := c.store.CreateExclusive(path, []byte(optimise.Story(f, day))); err != nil {
+		if err := c.store.WriteFile(path, []byte(optimise.Story(f, day))); err != nil { // the loop above found the slug free
 			return c.die(optFailed, "optimise: cannot write "+path+": "+err.Error())
 		}
 		body = append(body, "- "+slug+": "+optimise.Line(n, f))
