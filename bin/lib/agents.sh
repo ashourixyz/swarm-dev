@@ -1000,6 +1000,12 @@ append_event() {
   { mkdir -p "${EVENTS_LOG%/*}" && printf '%s\t%s\t%s\t%s\t%s\n' "${cols[@]}" >> "${EVENTS_LOG}"; } 2>/dev/null
 }
 
+# name_to_slug <name> <prefix> — the one slug on stdin (a slug a line, or a board file as `board` lists
+# it) whose agent name, <prefix><slug> as agent_name cuts it, is <name>: a long epic's conductor runs as
+# conduct-<epic> cut at AGENT_NAME_MAX characters, and this maps the cut back. Fails, printing nothing,
+# when no slug matches or two share the cut. The binary's _name-slug entry (cmd/swarm/names.go) decides.
+name_to_slug() { binary_run _name-slug "$1" "$2"; }
+
 # agent_fields <name> [slug] — the fields an incident or reap line on agent <name> carries, on one line
 # for append_event's tail: slug=<slug> role=<role>. A field it cannot know is left out, never empty.
 # role is agents.tsv's column 2 on <name>'s last line there (as tell_gone reads it), <name> read as
