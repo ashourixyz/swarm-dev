@@ -2,7 +2,7 @@ package merge
 
 // The PR's own edits, for the dropped-lines check: the rules the Python helper it replaced gained in
 // tag v0.34.0 (bin/lib's dropped_lines there), its own_edits, Edits, hunks, like, common and rebased,
-// and scan's base_edits, base_edited and base_hunks. A printed line of droppedExtendedWords words or
+// and scan's base_edits, base_edited and base_hunks, with tag v0.35.0's moved line in Edits.made. A printed line of droppedExtendedWords words or
 // more that the head holds with an edit of the PR's own commits made in it does not print
 // (droppedExtended's ours, in dropped_counts.go).
 
@@ -317,10 +317,12 @@ func (c *droppedCopy) end() { c.outs = droppedCount(nil) }
 // stand, read a commit at a time, oldest first, each commit's hunks in their order. A copy is an old
 // line a hunk cut, with the new lines paired to it; it stands while one of them does. A later commit
 // that removes such a new line ends the copy whose old line that commit adds back (each added line
-// matched once), else takes it, where copies of more than one old line hold it, from the first copy of
-// each, as which went is not known, else from the first copy. A commit's added line that matched no
-// copy so ends a standing copy of it, its own or an earlier one's. So an edit a later commit reverted,
-// edited again, deleted or undid counts for nothing, nor does one made after the merge.
+// matched once), else leaves it standing where that commit only moved the line (tag v0.35.0's rule: a
+// hunk that adds nothing removed it, and one that removes nothing added it back, each line matched
+// once), else takes it, where copies of more than one old line hold it, from the first copy of each, as
+// which went is not known, else from the first copy. A commit's added line that matched no copy so ends
+// a standing copy of it, its own or an earlier one's. So an edit a later commit reverted, edited again,
+// deleted or undid counts for nothing, nor does one made after the merge.
 func (e *droppedEdits) made(side string) (*droppedMade, error) {
 	if got, ok := e.sides[side]; ok {
 		return got, nil
@@ -343,15 +345,10 @@ func (e *droppedEdits) made(side string) (*droppedMade, error) {
 			continue
 		}
 		hunks := per[commits[i]]
-		back := droppedCount(nil) // the commit's added lines not yet matched to an edit it undid
-		for _, h := range hunks {
-			for _, line := range h.put {
-				back.add(line, 1)
-			}
-		}
+		adds := droppedAddsOf(hunks)
 		for _, h := range hunks {
 			for _, line := range h.gone {
-				droppedRetire(copies, back, line)
+				adds.retire(copies, line, len(h.put) == 0)
 			}
 		}
 		for _, h := range hunks {
@@ -372,8 +369,8 @@ func (e *droppedEdits) made(side string) (*droppedMade, error) {
 				}
 			}
 		}
-		for _, line := range back.held() { // an old line added back, not yet matched, ends a copy of it
-			for t := back.of(line); t > 0; t-- {
+		for _, line := range adds.back.held() { // an old line added back, not yet matched, ends a copy of it
+			for t := adds.back.of(line); t > 0; t-- {
 				at := slices.IndexFunc(copies, func(c *droppedCopy) bool { return bytes.Equal(c.old, line) && c.standing() })
 				if at < 0 {
 					break
@@ -398,10 +395,34 @@ func (e *droppedEdits) made(side string) (*droppedMade, error) {
 	return m, nil
 }
 
-// droppedRetire is what a commit's removed line does to the copies before it (made): it ends the
-// first copy that holds it whose old line the commit adds back (back), using up that added line, else
-// takes it from the first copy of each old line that holds it.
-func droppedRetire(copies []*droppedCopy, back *droppedCounts, line []byte) {
+// droppedAdds is what one commit's hunks added, as made reads its removed lines: back, its added lines
+// not yet matched to an edit it undid; moves, the lines added by its hunks that remove nothing, which a
+// line removed by a hunk that adds nothing can be a move to. A hunk that both removes and adds may have
+// edited the line, so it moves none.
+type droppedAdds struct {
+	back, moves *droppedCounts
+}
+
+// droppedAddsOf is what hunks, one commit's, added.
+func droppedAddsOf(hunks []droppedOwnHunk) *droppedAdds {
+	a := &droppedAdds{back: droppedCount(nil), moves: droppedCount(nil)}
+	for _, h := range hunks {
+		for _, line := range h.put {
+			a.back.add(line, 1)
+			if len(h.gone) == 0 {
+				a.moves.add(line, 1)
+			}
+		}
+	}
+	return a
+}
+
+// retire is what the commit's removed line does to the copies before it (made). It ends the first copy
+// that holds it whose old line the commit adds back, using up that added line. Else, where a hunk that
+// adds nothing (pure) removed it and the commit adds it back in a hunk that removes nothing, the commit
+// only moved it: the copies keep it, and the move uses up that added line. Else it takes the line from
+// the first copy of each old line that holds it.
+func (a *droppedAdds) retire(copies []*droppedCopy, line []byte, pure bool) {
 	var held []*droppedCopy // an earlier edit's new line, removed
 	for _, c := range copies {
 		if c.outs.of(line) > 0 {
@@ -409,11 +430,16 @@ func droppedRetire(copies []*droppedCopy, back *droppedCounts, line []byte) {
 		}
 	}
 	for _, c := range held {
-		if back.of(c.old) > 0 { // the copy whose old line this commit adds back: it ends
-			back.add(c.old, -1)
+		if a.back.of(c.old) > 0 { // the copy whose old line this commit adds back: it ends
+			a.back.add(c.old, -1)
 			c.end()
 			return
 		}
+	}
+	if len(held) > 0 && pure && a.moves.of(line) > 0 && a.back.of(line) > 0 { // moved: the edit stands
+		a.moves.add(line, -1)
+		a.back.add(line, -1)
+		return
 	}
 	seen := map[string]bool{} // copies of different lines held it: which went is not known
 	for _, c := range held {
