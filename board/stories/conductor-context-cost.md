@@ -1,25 +1,32 @@
 ---
 kind: code
-status: later
-touches: [bin/lib/build.sh:conduct brief, bin/lib/lifecycle.sh:conductor handover, docs/reference-building.md:conductors, tests/conductor_handover_test.sh]
-estimate_lines: 260
+status: ready
+touches: [bin/lib/build.sh:conduct brief, bin/lib/lifecycle.sh:conductor wakes, bin/lib/flow_conductor_wakes.py, docs/reference-logs.md:conductor wakes, tests/conductor_wakes_test.sh]
+estimate_lines: 280
 easy: false
 ---
 
-# Conductors cost less by re-reading less, while staying on Opus
+# Conductors wake when the repo's own pace says something may need them, and never later than now for anything that does
 
-`swarm.sh flow --since 2026-11-06` (run 2026-12-06) priced conductors at $2,689 over 93 agents at list price, more than half the builders' $4,723 over 329, and about twice the review agents' $1,433 over 666. Their tokens are almost all re-read context: 2.0 billion cache-read input tokens against 4.8 million output tokens. A conductor's session lives as long as its epic and wakes on every watch, wait and note, so each wake re-reads everything before it. Conductors make the calls that need a strong model (when to give up on a builder, how to read a stop, what to report), so the user wants them to stay on `opus high` (2026-12-06).
+`swarm.sh flow --since 2026-11-06` (run 2026-12-06) priced conductors at $2,689 over 93 agents at list price, more than half the builders' $4,723 over 329. Their tokens are almost all re-read context: 2.0 billion cache-read input tokens against 4.8 million output. Each wake re-reads the session. The user wants conductors to stay on `opus high` and stay responsive (2026-12-06), so the fix is to measure each wake and tune when the conductor wakes to the repo's real pace, not to cut context or wake less across the board.
 
-Measure first: from the session logs, the tokens per conductor wake, and the share of wakes that ended with no action (no command beyond re-arming a wait). Then cut the re-reading:
-- A conductor whose context passes a size, set as `conductor_handover_tokens`, writes a handover (as `swarm.sh upgrade` already has it write) and is restarted on it in a fresh session, keeping its inbox.
-- A wake that needs nothing from the conductor (a watch line for another epic's PR, a poll with nothing new) is dropped before it reaches the session, where the code can tell.
+Measure, as a new flow section `conductor_wakes`, from the session logs and events.tsv:
+- per wake: why it woke (which watch, wait or note line, or a poll), the tokens it re-read, the seconds the turn took, and whether it acted (started a build, told an agent, wrote its report) or only re-armed its wait;
+- per wake reason: how often it led to action, and the time from the event to the conductor's first action on it;
+- the repo's pace: median and p90 CI time per PR, review time per round, PR open rate and merge-queue time.
 
-Keep the conductor's model and effort as they are.
+Then tune, from those numbers:
+- A wake reason that needs action is never delayed: a red check, a finished review, a held or escalated story, a stop note, a note from the lead, a login or API error.
+- A wake reason that has led to action in under a set share of its wakes over the last window (a setting, `wake_action_floor`, default off) is spaced to the repo's own pace. For example, a check on a PR's CI does not wake the conductor before that repo's median CI time has passed since the PR's last push.
+- Responsiveness is the guard: the event-to-action time for every reason that acts must not get worse. The PR shows it before and after.
 
-`later` until the user starts it: they asked to file it on 2026-12-06.
+Fresh-session handovers are out of scope, unless the measurement shows re-read tokens per wake growing with session age on their own. If so, say so in the PR and file a story.
+
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
-- The PR body gives tokens per wake and the no-action share before the change, from the session logs, and the same after on at least one epic.
-- A conductor past the size writes its handover and comes back in a fresh session that carries on: the handover names its open stories and inbox, and a stand-in test shows the restart. This is in tests/conductor_handover_test.sh.
-- A wake with nothing for the conductor reaches no session, in a stand-in test.
+- `swarm.sh flow` prints `conductor_wakes` with the per-wake, per-reason and pace numbers above. With stand-in session logs and events, the numbers match a hand count. This is in tests/conductor_wakes_test.sh.
+- With `wake_action_floor` off, wakes are as today. With it on, a reason below the floor is spaced to the repo's pace, and a reason that needs action is never delayed, in a stand-in test.
+- The PR body gives tokens per wake, the no-action share and event-to-action time per reason, before and with the floor on for one epic, and event-to-action time is no worse.
+- The setting is in CONFIG_KEYS and docs/method.md's settings table, off by default.
 - Each case fails when its part is removed (proved on a worktree copy, as AGENTS.md says).

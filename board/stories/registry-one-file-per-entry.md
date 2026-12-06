@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 touches: [AGENTS.md:Working on this repository, bin/swarm.sh:CONFIG_KEYS, docs/method.md:settings table, tests/config_test.sh:keys folder]
 estimate_lines: 300
 easy: false
@@ -17,7 +17,7 @@ The Go port already avoids this: each command registers from an init in its own 
 
 Stay within bash 3.2 and the speed check: reading the folder must not add a process start per entry on the default path.
 
-`later` until the user starts it: they asked to file it on 2026-12-06.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - The PR body names the registries chosen, with their clash minutes from `flow holds`.

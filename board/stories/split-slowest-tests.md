@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 fix: true
 touches: [tests/tell_queue_test.sh, tests/merge_rules_test.sh, tests/wait_lead_test.sh, scripts/test-map.tsv]
 estimate_lines: 250
@@ -13,7 +13,7 @@ Each CI run is as long as its slowest test-shard, and a shard is as long as its 
 
 Split the three slowest files into files of their own by what they check, or cut the time they spend waiting (fixed sleeps, polls slower than they need), keeping every check they make today. A split file keeps its parent's `tests/test_helpers.sh` source line, its SLOW or SERIAL marking where it still needs one, and its rows in scripts/test-map.tsv, so `select-tests.sh` still picks it for the same changes. Name the slowest files again from a fresh CI run before starting, since the list moves.
 
-`later` until the user starts it: they asked to file it on 2026-12-06 and hold it until the v0.37.0 release is out.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - No test file in a fresh CI run on the PR takes more than 180 s, and the PR body gives the before and after times of each file it touched, from CI.
