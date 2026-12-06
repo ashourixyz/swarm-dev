@@ -28,3 +28,4 @@ lead_stop = off
 commit_trailers = Co-Authored-By: A <a@b>; Signed-off-by: B <b@c>
 agent_env = FOO_KEY BAR
 usage_warn_percent = 80
+plan_parallel = 5
