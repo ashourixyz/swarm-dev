@@ -239,6 +239,21 @@ whose read failed. When a repo's read fails on 3 heads passes in a row (`SWARM_L
 clears it: check `gh auth status` and that gh can see the repo. A repo with no clone or no origin has no
 PR to list.
 
+**A stacked story whose parent merged with no builder to restack it wakes the lead too.**
+When reconcile sees a parent's PR merged, it restacks each story stacked on it ([reference-building.md § Building](reference-building.md#building), Stacked builds).
+A child whose builder is open is told to merge the base in.
+A child with no builder open, or whose builder could not be told (a tell refused or replaced, or a base reconcile could not read), gets a line instead:
+
+- `restack: <slug> <PR URL> (parent <p> merged), exit: start a builder in <slug>'s worktree to merge the base in and push, as its Stacked line in swarm.sh status says`
+
+The lead runs the exit, or hands it to the child's conductor.
+The builder's brief is the one the conductor's Stacked rule gives for a `(no builder)` line.
+The line reads `.swarm/restack/<slug>` and the last heads pass's `.swarm/lead/prs`, so a poll makes no gh call.
+It goes for good once a heads pass made after the merge reads the child's PR on a new head.
+An older pass's head says nothing about a push since the merge, so it keeps the line.
+The record goes once the story is off the board or done.
+A PR the heads pass did not list keeps its line.
+
 **A red base wakes the lead too, whoever merged into it.** The same heads pass reads the base of the
 project's repo and of each repo the board's stories name, picked as a build picks it: the first
 `base_branches` entry GitHub has, else the repo's default branch, asked once a run. It also reads the base
@@ -318,7 +333,7 @@ check `gh auth status`, that gh can see the repo, and `base_branches`.
 **The poll loops slow down as GitHub's REST budget runs low.**
 Between 2026-12-04 21:41 and 2026-12-05 10:32 UTC the swarm spent all 5,000 of its hourly REST calls four times.
 Each time, `watch`, `wait-pr` and `wait --lead` polled at full speed until the budget hit 0, then every gh call failed until the reset, and merges stopped partway.
-So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, one line: `<remaining> <limit> <reset, in epoch seconds>`.
+So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, as its first line: `<remaining> <limit> <reset, in epoch seconds>`.
 `watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
 Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
 `wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
@@ -327,9 +342,17 @@ Under 10%, they pause four times their interval.
 Under 2%, they wait until 5 seconds past the reset, and say so once on stderr: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when it resets (<remaining> of <limit> REST calls left)`.
 A missing file, one that cannot be read, and one whose reset time has passed mean the normal interval.
 `wait-pr` treats that wait like its wait for a spent budget: the default deadline and the no-check grace move by it.
-With `--timeout`, a longer pause is cut to a second before the deadline, as its queued back-off is, so it still reads once more there.
+With `--timeout`, a longer pause is cut to end two seconds before the deadline, as its queued back-off is, so it still reads once more there.
 `wait --lead` never sleeps past its timeout.
 Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
+`watch` and `wait-pr` poll by GraphQL ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
+Each writer keeps the other's line.
+After a poll that read by GraphQL, the pause goes by GraphQL's line, with the same thresholds, so a spent REST budget does not slow it.
+Under 2% of GraphQL's limit, the next polls read by REST, and REST's line sets their pauses.
+A poll that read by both, such as a watch over repos read each way, takes the slower of the two pauses.
+When both are nearly spent and GraphQL's resets first, the wait ends at GraphQL's reset: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when GraphQL's resets (<remaining> of <limit> REST calls and <remaining> of <limit> GraphQL points left)`.
+`wait --lead` goes by REST's line alone.
+With the two loops polling by GraphQL, fewer reads write REST's line, so it is more often past its reset, and then `wait --lead` keeps its normal interval.
 
 **A usage estimate past `usage_warn_percent` wakes the lead once a week.** With the key set, each poll
 reads the session logs at most once every 10 minutes (`SWARM_USAGE_EVERY`, 600 seconds). The first time
@@ -411,6 +434,12 @@ The kinds and their exits:
 - `prompt`: a permission prompt, a menu or a dialog waits on an answer, with no command running
   under it. Exit: `the user answers it in pane <pane>`. Claude Code's usage-limit dialog is not one:
   `wait` answers it.
+  `.swarm/lead/stuck` also keeps when the stop was first found on the prompt.
+  Once it has waited `question_minutes` (default 60), the line comes again with its wait: `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`.
+  N counts whole periods of `question_minutes`, so the line changes, and prints again, once each period.
+  A stop that has waited less gets its line once, with no wait in it.
+  `swarm.sh status` lists each such agent first under Waiting on you, as `question: <agent> waiting <N> min, exit: <exit>`, with N in whole minutes and the exit its last `prompt:` line named.
+  It lists one only while herdr still shows it blocked, idle or done in that pane, and its session log shows no work since `wait --lead` last read it.
 - `login`: the turn ended on "Please run /login". Exit: `the user runs /login, then swarm.sh tell
   <agent> resume <file>`.
   On Bedrock (`CLAUDE_CODE_USE_BEDROCK` is 1 or true in the session that runs `wait --lead`), /login renews nothing, and a resumed agent keeps its dead token.
@@ -1005,10 +1034,12 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
 - a PR whose review agent never started or went (`no-review: <slug> <PR URL>, exit: swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`; for a review-agent start cut short with tries left, it starts the next try itself and the line says `(started N of 3)` after the PR, [§ The lead](reference-lead.md#the-lead))
 - an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode (`prompt: <agent> (<kind>), exit: <exit>`)
+- an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
+- a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
 - any other line [§ The lead](reference-lead.md#the-lead) lists

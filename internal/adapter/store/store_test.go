@@ -468,6 +468,59 @@ func TestWriteAtomicLeavesNoTempFileWhenTheWriteFails(t *testing.T) {
 	}
 }
 
+// If WriteFile appended, or kept the tail of a longer file it replaced, a record written over a stale
+// temp would not read as JSON; if it lost the error, main_ci would think its wait recorded: this goes
+// red.
+func TestWriteFileReplacesWhatThePathHeld(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "r.json.tmp")
+	if err := os.WriteFile(path, []byte("stale content, longer than the new"), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Files{}).WriteFile(path, []byte(`{"a": 1}`)); err != nil {
+		t.Fatalf("WriteFile(%s) = %v, want nil", path, err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != `{"a": 1}` {
+		t.Errorf("%s holds %q, %v; want %q", path, got, err, `{"a": 1}`)
+	}
+	fresh := filepath.Join(dir, "new")
+	if err := (Files{}).WriteFile(fresh, []byte("x")); err != nil {
+		t.Fatalf("WriteFile(%s) = %v, want nil", fresh, err)
+	}
+	if got, err := os.ReadFile(fresh); err != nil || string(got) != "x" {
+		t.Errorf("%s holds %q, %v; want %q", fresh, got, err, "x")
+	}
+	missing := filepath.Join(dir, "none", "r.json.tmp")
+	if err := (Files{}).WriteFile(missing, []byte("x")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("WriteFile(%s) = %v, want an error wrapping fs.ErrNotExist: its folder is missing", missing, err)
+	}
+}
+
+// If Rename copied and left the old file, or refused a target that is there, a record's temp would
+// stay beside it or a rewrite of the record would fail; if it lost the error, the caller would take a
+// rename that never happened for one that did: this goes red.
+func TestRenameMovesAFileOverAnother(t *testing.T) {
+	dir := t.TempDir()
+	from, to := filepath.Join(dir, "r.json.tmp"), filepath.Join(dir, "r.json")
+	for path, data := range map[string]string{from: "new", to: "old content"} {
+		if err := os.WriteFile(path, []byte(data), fileMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (Files{}).Rename(from, to); err != nil {
+		t.Fatalf("Rename(%s, %s) = %v, want nil", from, to, err)
+	}
+	if got, err := os.ReadFile(to); err != nil || string(got) != "new" {
+		t.Errorf("%s holds %q, %v; want %q", to, got, err, "new")
+	}
+	if got := dirNames(t, dir); strings.Join(got, ",") != "r.json" {
+		t.Errorf("%s holds %q after Rename; want only r.json", dir, got)
+	}
+	if err := (Files{}).Rename(from, to); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Rename of a moved file = %v, want an error wrapping fs.ErrNotExist", err)
+	}
+}
+
 // If Remove takes an empty folder, as os.Remove does and Python's os.remove does not, follows a
 // symlink to its target, or drops the error for a missing file, a caller deletes what it never named
 // or takes a failed delete for a done one: this goes red.

@@ -38,8 +38,9 @@ var judgedNames = map[string][]string{
 
 // wiringNames is what wiring may use beyond judgedNames: the process's arguments, its exit and the
 // standard streams, and its pid, which a lock the process takes holds.
+// It also holds os.Signal, the type of the signals cmd/swarm's signals.go catches.
 var wiringNames = map[string][]string{
-	"os":  {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Getpid"},
+	"os":  {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal", "Getpid"},
 	"fmt": {"Print", "Printf", "Println", "Scan", "Scanf", "Scanln"},
 }
 
