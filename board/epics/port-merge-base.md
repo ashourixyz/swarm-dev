@@ -24,6 +24,16 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - About 570 lines: two port stories after one tests-only story.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- Done when (1) says everything from base_moved to base_accepted_from is gone from bash, which takes in base_rounds and base_wait. They free and retake merge_lock around each wait, under merge_pr's EXIT trap, and merge_lock is port-merge's. A Go round cannot free and retake a lock that bash holds under its own trap. So this plan keeps both as the bash loop and lock hand-off, calling one entry per step. But port-merge's Done when range (board/epics/port-merge.md:13: merge.sh:135-516,1081-1479) leaves out base_rounds and base_wait, which still hold rules: the round cap and its refusal (merge.sh:983) and the no-workflow-run case (merge.sh:1014). The user adds both functions to port-merge's epic on the board PR, or has this epic port merge_lock, which is port-merge's ground.
+- Done when (1)'s 'gone from bash' is read as 'no rule left in bash'. merge_fail, protected_note and merge_pr stay bash until port-merge. So base_moved, merge_base_update, base_ci, base_pr_now, dropped_hold and pull_forward keep their names as a few lines of glue that run one entry and pass its answer to merge_fail, protected_note or swarm.sh tell. base_merged_from, base_accepted_from, base_merges_only, pull_first, net_read, net_error and origin_repo are one binary_run line each, because other bash still calls them (P3). base_merged stays red-scan-switch's one binary_run line. The user agrees this reading on the board PR.
+
 **Your part:**
 - Carve-out (HLD:480-485): every story is listed: both checks are merge's. You clear them on the board PR.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
