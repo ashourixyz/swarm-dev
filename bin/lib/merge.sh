@@ -13,6 +13,7 @@ WAIT_PR_GRACE=300       # how long wait-pr gives a head with no check runs for t
 WAIT_PR_RETRY=60        # wait-pr's pause after a transient gh error, longer than a poll (SWARM_WAIT_PR_RETRY)
 WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next one ends it
 WAIT_PR_POLL_MAX=120    # the most seconds between wait-pr's reads, which double from MERGE_POLL while every pending check stays queued (SWARM_WAIT_PR_POLL_MAX)
+WAIT_PR_EDGE=2          # seconds a longer wait-pr pause leaves before the deadline for one more read: SECONDS counts whole seconds, so one second of room can be gone when the pause ends
 WATCH_POLL=60           # seconds between watch's polls, scaled (nap); its poll-cache max age is one under it
 MAIN_CI_OK=0            # ci_gate main's exit codes, as ci_gate.py names them (CI_OK, CI_RED, CI_COVERED)
 MAIN_CI_RED=1
@@ -43,6 +44,8 @@ BASE_MOVED_WAIT=60      # how long each compare read of base_moved's, merge_base
 PULL_FORWARD_WAIT=120   # how long pull_forward's fetch into a builder's worktree, and its tell to the builder, may each take
 DROPPED_FETCH_WAIT=120  # how long dropped-lines' fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests)
 DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which dropped_lines.py reads
+UNION_GIT_MIN=2.38      # the oldest git with merge-tree --write-tree, which base_union merges with
+UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may wait on a locked key)
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
 BEHIND_UNLISTED=4       # ci_gate behind's exit when the compare cannot list what the base gained (ci_gate.py's UNLISTED)
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
@@ -50,6 +53,14 @@ MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the sam
 # words against the error with every word holding a / (a URL, a repo path) taken out, so a repo
 # named geofabrik or timeout does not make Bad credentials transient.
 WAIT_PR_TRANSIENT='rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (408|429|50[0234])'
+# A gh error on the network (net_error): a timeout, a connection reset or refused, an EOF, a TLS
+# handshake, a DNS lookup that failed (gh's own line for one is "check your internet connection"), a
+# broken stream. Matched as WAIT_PR_TRANSIENT is, and only in an error that names no HTTP status.
+NET_ERRORS='timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|server misbehaving|check your internet connection|network is unreachable|stream error'
+NET_TRIES=3             # tries of a read net_read retries, when each fails on the network
+NET_WAITS="2 5"         # seconds before the second and the third of those tries, scaled (nap)
+NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
+CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (ci_gate.py's CI_ERROR)
 
 # ci_gate head <owner/repo> <sha> — succeed when <sha> is green: at least one check run, every
 # run completed as success, skipped or neutral, and every commit status success, printing each check.
@@ -143,6 +154,57 @@ WAIT_PR_TRANSIENT='rate limit|timeout|timed out|connection reset|connection refu
 ci_gate() {
   python3 "${SWARM_HOME}/bin/lib/ci_gate.py" "$@"
 }
+
+# net_error <text> — succeed when <text>, gh's error line or ci_gate's line naming one, is a failure on
+# the network: it names one of NET_ERRORS, as whole words in any case, and no HTTP status. A 404, a 422
+# or a 403 rate limit names its status, so none of them is one. Every word holding a / (a URL, a repo
+# path) is taken out first, as merge_files does, so a repo named timeout makes no error a network one.
+net_error() {
+  local t
+  t="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "$1")"
+  ! grep -qwE 'HTTP [0-9]{3}' <<< "${t}" && grep -qiwE "${NET_ERRORS}" <<< "${t}"
+}
+
+# net_read <seconds> <code> <command>... — run <command> with stdin from /dev/null, print its stdout and
+# then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first (within's
+# @ deadline, at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try
+# the deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0
+# and 142) on a network error (net_error over its last line of stderr, or of stdout when it wrote none)
+# runs again after a nap of the next of NET_WAITS, NET_TRIES tries in all. When the last of them fails
+# on the network too, it prints one line on stdout in place of that try's output, "the read failed on
+# the network after <n> tries: <that line>", and exits NET_FAILED. merge_gh and ci_green read through it.
+net_read() {
+  local secs="$1" code="$2" i rc out err msg naps=() run=()
+  shift 2
+  read -r -a naps <<< "${NET_WAITS}"
+  [[ "${secs}" == - ]] || run=(within "@$(($(date +%s) + (secs > 0 ? secs : 1)))")
+  err="$(mktemp)" || { echo "cannot make a temp file for the error of $1" >&2; return 1; }
+  for ((i = 1; ; i++)); do
+    rc=0; out="$(${run[@]+"${run[@]}"} "$@" < /dev/null 2> "${err}")" || rc=$?
+    [[ ${rc} -ne 0 && ${rc} -ne 142 && ( "${code}" == - || ${rc} -eq ${code} ) ]] || break
+    msg="$(awk 'NF { l = $0 } END { print l }' "${err}")"; [[ -n "${msg}" ]] || msg="${out##*$'\n'}"
+    net_error "${msg}" || break
+    if [[ ${i} -ge ${NET_TRIES} ]]; then
+      rm -f "${err}"; echo "the read failed on the network after ${i} tries: ${msg}"; return "${NET_FAILED}"
+    fi
+    nap "${naps[i - 1]}"
+  done
+  [[ -z "${out}" ]] || printf '%s\n' "${out}"
+  cat "${err}" >&2; rm -f "${err}"
+  return "${rc}"
+}
+
+# merge_gh <seconds> <gh args>... — gh <args> as net_read runs it, every try within <seconds> of the
+# first: merge's reads of a PR's commits for the dropped-lines check (dropped_hold, dropped_lines,
+# merged_parent), whose callers name a failure by its last line, so one on the network after
+# NET_TRIES tries says so.
+merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
+
+# ci_green <owner/repo> <sha> <base> <pr> <changed> — merge's read of whether its head is green: ci_gate
+# head with those arguments, its lines and exit as ci_gate gives them, except that an error
+# (CI_GATE_ERROR) on the network is read again, the whole read, through net_read with no time bound,
+# as the read had none before. A red or pending head is never read again: its line is no error.
+ci_green() { net_read - "${CI_GATE_ERROR}" ci_gate head "$@"; }
 
 # merge_caller <pr-url> [--board|--release] — why the pane running this may not merge <pr-url>, or
 # nothing when it may. Outside herdr it is the lead's own session, which merges under merge = human
@@ -408,10 +470,32 @@ origin_repo() {
 # merge_hold <pr-url> — stop merge when pr_held holds the PR for the user (a story's costs:). The
 # protected-path hold is protected_hold's, later in merge_pr. Every hold here is the costs: hold, a story
 # that cannot be read included (it fails closed on money), so its line carries hold=money whatever the why.
+# Under costs_lifted (merge = agent, merge_costs = on) a story's costs: is not held: it sets COSTS_LIFTED
+# to a line naming the story and its costs: value with the setting, which costs_note says and logs once
+# merge_pr knows the item it merges, and merge_pr goes on to its other holds. A story it cannot read
+# still holds the PR: that why starts with the URL, never a slug.
+COSTS_LIFTED=""
 merge_hold() {
-  local why
-  why="$(pr_held "$1")"
-  [[ -z "${why}" ]] || { MERGE_TARGET="${why%% *}"; merge_fail "held: ${why}; the user merges it" hold=money; }
+  local why slug
+  why="$(pr_held "$1" raw)"
+  [[ -n "${why}" ]] || return 0
+  slug="${why%% *}"
+  if [[ "${slug}" != "$1" ]] && costs_lifted; then
+    COSTS_LIFTED="costs: ${slug} has costs: $(costs_value "${BOARD}/stories/${slug}.md"), merged under merge_costs = on"
+    return 0
+  fi
+  MERGE_TARGET="${slug}"; merge_fail "held: ${why}; the user merges it" hold=money
+}
+
+# costs_note — merge_hold's COSTS_LIFTED line, when it set one: printed, and logged as a merge line with
+# no hold= field under MERGE_TARGET, the item merge_pr merges (the URL with --board or --release). Never
+# under the story the line names, which may be a stacked parent: a merge line there would be that
+# story's last, and hide a hold swarm.sh merge gave it for the user (merge_refused).
+costs_note() {
+  [[ -n "${COSTS_LIFTED}" ]] || return 0
+  echo "${COSTS_LIFTED}"
+  record_event merge "${MERGE_TARGET}" "${COSTS_LIFTED}"
+  COSTS_LIFTED=""
 }
 
 # protected_hold <rc> <out> — on the story route under merge = agent, once the story lookup has set MERGE_TARGET to
@@ -426,26 +510,33 @@ merge_hold() {
 # .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
 # its route never calls this. With merge = human it does not run: merge_grant, later in merge_pr,
 # refuses such a PR (pr_hld puts it under no HLD). With merge_protected = on, a PR that changes a
-# protected path is not held: it prints the path and the setting, logs that line as a merge line with no
-# hold= field and drops the record, and merge_pr goes on to its other holds. A list it could not read
-# still holds the PR.
+# protected path is not held: it prints the first one and the setting, logs that line as a merge line
+# with no hold= field and drops the record, and merge_pr goes on to its other holds. With
+# merge_protected = code, the same goes only for a PR whose protected paths are all under OWN_CODE, in
+# any case of letters; a PR with any other protected path is held as with off, its held: line naming
+# the first path outside OWN_CODE. A list it could not read still holds the PR.
 protected_hold() {
-  local why
+  local why held
   if [[ $1 -ne 0 ]]; then
     protected_note "unreadable: ${2%%$'\n'*}"
     merge_fail "held: ${MERGE_TARGET} (its files at ${head:0:7} could not be read: $2, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
   fi
   why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)"
-  why="${why%%$'\n'*}"
   # shellcheck disable=SC2154 # assigned in another file
-  if [[ -n "${why}" && "${CFG_merge_protected}" == on ]]; then
+  case "${CFG_merge_protected}" in
+    on) held="" ;;
+    code) held="$(grep -ivE "^(${OWN_CODE})" <<< "${why}" || true)" ;;   # loose-match: ok a constant regex of literal paths
+    *) held="${why}" ;;
+  esac
+  why="${why%%$'\n'*}"; held="${held%%$'\n'*}"
+  if [[ -n "${why}" && -z "${held}" ]]; then
     protected_note
-    echo "protected path: ${why}, merged under merge_protected = on"
-    record_event merge "${MERGE_TARGET}" "protected path: ${why}, merged under merge_protected = on"
+    echo "protected path: ${why}, merged under merge_protected = ${CFG_merge_protected}"
+    record_event merge "${MERGE_TARGET}" "protected path: ${why}, merged under merge_protected = ${CFG_merge_protected}"
     return 0
   fi
-  protected_note "${why}"
-  [[ -z "${why}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${why}, which only the user merges$(own_unknown "${repo}" "${why}"); the user merges it" hold=protected
+  protected_note "${held}"
+  [[ -z "${held}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${held}, which only the user merges$(own_unknown "${repo}" "${held}"); the user merges it" hold=protected
 }
 
 # own_unknown <owner/repo> <path> — protected_hold's note when <path> is under OWN_PROTECTED, in any case
@@ -474,7 +565,7 @@ protected_note() {
 # (pinned_files), as the grant's are, so a push after the pin cannot hide an epic, and only where a
 # check reads them: protected_hold under merge = agent, and the guard when the board is in the
 # project's repo, lead_epics is off and the PR changes a file. With merge = agent a story PR that
-# changes a protected path (unless merge_protected = on), or whose files cannot be read, is the user's (protected_hold): after the
+# changes a protected path (unless merge_protected lifts the hold), or whose files cannot be read, is the user's (protected_hold): after the
 # story lookup, so a PR no story in review lists is refused as such, and after the head's CI check, so
 # a red head costs no compare read; before the guard, so its hold is the line said. A story PR in
 # another repo changes that repo's epics/, not the board's (story_elsewhere, asked only of a PR with a
@@ -493,6 +584,33 @@ story_files() {
   rc=0; why="$(story_elsewhere)" || rc=$?
   [[ ${rc} -ne 2 ]] || merge_fail "cannot tell whether ${url}, whose story names repo $(fm "${f}" repo), is in the board's repo: ${why}"
   [[ ${rc} -ne 0 ]] || files=""
+}
+
+# minor_note — merge_pr's note, before it merges a story PR in this plugin's own repo, that the story
+# has neither fix: true nor port: true, so the retro gate refuses a patch after it and the next release
+# is a minor. It reads both keys from the story's front matter as non_fix_change does (a # comment and
+# trailing spaces cut off, then exactly true). It prints nothing for a story with either, for a PR in
+# any other repo, and for a PR whose files at the pinned head (pinned_files) are all under tests/ or on
+# the board, one under tests/ at least: the gate ships that change as a patch too. A failed read of the
+# files still prints the note. It never fails the merge.
+minor_note() {
+  local k v txt fl p t=""
+  [[ "${f}" == "${BOARD}/stories/"* ]] || return 0
+  txt="$(cat "${f}" 2>/dev/null)" || return 0
+  for k in fix port; do
+    v="$(fm_text "${k}" <<< "${txt}")"; v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
+    [[ "${v}" != true ]] || return 0
+  done
+  plugin_own "${repo}" || return 0
+  if fl="$(pinned_files)"; then
+    while read -r _ p; do
+      if [[ "${p}" == tests/* ]]; then t=1
+      elif [[ -n "${rel}" && "${p}" == "${rel}"* ]] || { [[ -z "${rel}" ]] && on_board_paths "${p}"; }; then :   # loose-match: ok rel ends in /
+      else t=""; break; fi
+    done <<< "${fl}"
+    [[ -z "${t}" ]] || return 0
+  fi
+  echo "note: ${MERGE_TARGET} has no fix: true or port: true, so the next release after it is a minor"
 }
 
 # pinned_files — a story PR's files read as <base>...<head> at the pinned head (ci_gate files-status on
@@ -589,17 +707,21 @@ base_moved() {
 # `base-merged <new head> from <head>`, print a `base merged:` line and set BASE_NEW to the new head, for
 # base_rounds to wait on and merge. A 422 while the head is still <head> is a conflict; a 422 once it has moved (a push since
 # merge read it, or GitHub's merge for another merge of this PR) sends that head through the same
-# checks. A conflict refuses ending in the builder's merge of the base, the one failure here that needs
-# it; with <merged> set, <head> is GitHub's earlier merge, which the builder's worktree lacks, so it says
-# to pull the branch first. Another failed request, a request with no answer in time, a 422 whose head
-# gh cannot read again and a head that never moves need no merge-in: each says merge brings the base in
-# itself and to run `merge --head <head> <PR URL>` again. Any other head, or a
-# read of it that fails, refuses as `base merge unchecked:`, for a review of the new head. Each read
+# checks. A conflict goes to base_union first, with merge_pr's local branch, the PR's branch: when it
+# resolves the conflict (every conflicted file an append-only list file, every hunk only added lines),
+# it logs `base-resolved <new head>` (base_resolved), then `base-merged <new head> from <head>`, prints a
+# `resolved:` line and the `base merged:` line, and sets BASE_NEW and BASE_RESOLVED. Otherwise it prints
+# a `not resolved:` line naming why, and refuses ending in the builder's merge of the base, the one
+# failure here that needs it; with <merged> set, <head> is GitHub's earlier merge, which the builder's
+# worktree lacks, so it says to pull the branch first. Another failed request, a request with no answer
+# in time, a 422 whose head gh cannot read again and a head that never moves need no merge-in: each
+# says merge brings the base in itself and to run `merge --head <head> <PR URL>` again. Any other head,
+# or a read of it that fails, refuses as `base merge unchecked:`, for a review of the new head. Each read
 # stops after BASE_MOVED_WAIT, as base_moved's do. It returns only with BASE_NEW set, and never merges.
 merge_base_update() {
   local repo="$1" n="$2" head="$3" base="$4" url="https://github.com/$1/pull/$2" wait out i new="" seen="" ps who sig p1 p2 more tip st why rc=0
   local limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" fix="merge origin/$4 in, push, and merge the new head" again
-  wait="${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}"
+  wait="${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}"; BASE_RESOLVED=""
   why="the base ${base} moved past ${head:0:7}'s CI ($5 commits it lacks)"
   [[ -z "${6:-}" ]] || fix="pull the branch first (it holds GitHub's merge ${head:0:7}), then ${fix}"
   # Only a conflict needs the builder's merge-in. Every other failure here is GitHub's request, which
@@ -616,7 +738,10 @@ merge_base_update() {
     out="${out% (HTTP 422)}"
     new="$(within "${limit}" gh pr view "${n}" --repo "${repo}" --json headRefOid < /dev/null | json "d['headRefOid']")" && [[ -n "${new}" ]] \
       || merge_fail "${why}, and GitHub would not merge it in (HTTP 422: ${out}), and gh cannot read the head again to tell a conflict from a branch that moved: ${again}"
-    [[ "${new}" != "${head}" ]] || merge_fail "${why}, and GitHub cannot merge it in, a conflict (HTTP 422: ${out}), which only the builder can resolve: ${fix}"
+    if [[ "${new}" == "${head}" ]]; then
+      base_union_try "${repo}" "${n}" "${head}" "${base}" && return 0
+      merge_fail "${why}, and GitHub cannot merge it in, a conflict (HTTP 422: ${out}), which only the builder can resolve: ${fix}"
+    fi
   fi
   # GitHub merges in the background: the head moves a moment after it says yes.
   if [[ -z "${new}" ]]; then
@@ -665,10 +790,152 @@ merge_base_update() {
   BASE_NEW="${new}"
 }
 
+# base_union_try <owner/repo> <pr> <head> <base> — merge_base_update's step on a conflict GitHub would
+# not merge in: base_union, on merge_pr's local branch (the PR's branch). When it pushed its merge, log
+# `merge <slug> base-resolved <new>` (base_resolved), then `merge <slug> base-merged <new> from <head>`
+# (base_merged: merge's own head, which it waits on and merges), print a
+# `resolved:` line naming the files, the new commit and the branch, then the `base merged:` line, set
+# BASE_NEW and BASE_RESOLVED, and succeed. Otherwise print `not resolved: <PR URL>'s conflict with
+# <base>: <why>` and fail, so merge_base_update refuses the conflict as before.
+base_union_try() {
+  local url="https://github.com/$1/pull/$2" out rc=0 ok new files
+  out="$(base_union "$1" "$2" "$3" "$4" "${branch:-}" 2>&1)" || rc=$?
+  ok="$(grep -E '^union: [0-9a-f]{40} ' <<< "${out}" || true)"
+  if [[ ${rc} -ne 0 || -z "${ok}" ]]; then
+    # A row's tabs become spaces, so its words stay apart; no other control character is kept.
+    out="$(tr '\t' ' ' <<< "${out##*$'\n'}" | tr -d '\000-\037\177')"; out="${out#swarm: }"; out="${out#base-union: }"
+    echo "not resolved: ${url}'s conflict with $4: ${out:-the try said nothing}"
+    return 1
+  fi
+  ok="${ok#union: }"; new="${ok%% *}"; files="${ok#* }"
+  # base-resolved first: a reader of a slug's last merge line (merge_refused) still finds base-merged.
+  record_event merge "${MERGE_TARGET}" "base-resolved ${new}"
+  record_event merge "${MERGE_TARGET}" "base-merged ${new} from $3"
+  echo "resolved: ${url}'s conflict with $4 was only in ${files// /, }, where both sides only added lines: merge kept both sides (ours, then theirs) in ${new:0:7}, a signed commit it pushed to ${branch}"
+  echo "base merged: ${url} is now ${new:0:7} (${3:0:7} with $4 merged in); waiting up to ${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}s for its CI"
+  BASE_NEW="${new}"; BASE_RESOLVED=1
+}
+
+# base_union <owner/repo> <pr> <head> <base> <branch> — merge <base> into PR <pr>'s <head> when their
+# conflict is only in append-only list files, keeping both sides, and push the merge to <branch>
+# (base_union_try). It needs git at UNION_GIT_MIN or newer. gh must say the PR's branch is in <owner/repo>
+# itself (isCrossRepository false): a fork's PR is never pushed to, though origin may have a branch of the
+# same name at the same commit. It fetches as dropped_lines does (pr_fetch), and origin's <branch> must be
+# <head> (git ls-remote), so a push since stops it. git merge-tree merges the fetched <base> into <head> with diff3
+# conflict markers, and touches no branch, worktree or index. Every conflicted file must be one
+# union_file names, with all three versions plain files (mode 100644) and none holding a line that
+# starts like a conflict marker, and git must report only content conflicts. union_hunks then resolves
+# each file, which goes into a temp index read from the merged tree. The commit of that tree, with
+# parents <head> and the fetched base, is signed (-S, whatever sign_commits says: merge pushes no
+# unsigned commit of its own) and ends with the brief's trailers (brief_trailers). A plain push, never
+# a forced one, sends it to origin's <branch>. It prints `union: <new commit> <file>...` and succeeds.
+# Otherwise it prints why on its last line (a die's on stderr) and fails, having pushed nothing, except
+# when the push timed out, which it says. Its body is a subshell whose EXIT trap drops the refs
+# pr_fetch made (dropped_refs_drop) and its temp folder.
+base_union() (
+  local gh_repo="$1" pr="$2" old="$3" into="$4" br="$5" ver src tip out rc=0 tree info msgs p m files oid ntree msg new tmp=""
+  local fetch="${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
+  trap 'dropped_refs_drop; [[ -z "${tmp}" ]] || rm -rf "${tmp}" 2>/dev/null' EXIT
+  [[ -n "${br}" ]] || { echo "merge does not know the PR's branch"; exit 1; }
+  # remerge_git's version check, against merge-tree's oldest git.
+  ver="$(DROPPED_GIT_MIN="${UNION_GIT_MIN}" remerge_git)" \
+    || { echo "git ${ver:-of unknown version} is below ${UNION_GIT_MIN}, the first with merge-tree --write-tree"; exit 1; }
+  # Only True or False passes the read; anything else is a read that failed.
+  out="$(within "${limit}" gh pr view "${pr}" --repo "${gh_repo}" --json isCrossRepository < /dev/null 2>/dev/null \
+    | json "{True: 'True', False: 'False'}[d['isCrossRepository']]")" || { echo "gh cannot say whether the PR's branch is in ${gh_repo}"; exit 1; }
+  [[ "${out}" == False ]] || { echo "the PR's branch is in a fork, not ${gh_repo}, so merge does not push to it"; exit 1; }
+  pr_fetch base-union "${gh_repo}" "${pr}" "${old}" "${into}"
+  src="${DROPPED_DIR}"; tip="${DROPPED_TIP}"
+  out="$(within "${fetch}" git -C "${src}" ls-remote origin "refs/heads/${br}" < /dev/null 2>&1)" || rc=$?
+  [[ ${rc} -ne 142 ]] || { echo "git did not read ${br} on origin within ${fetch}s"; exit 1; }
+  [[ ${rc} -eq 0 ]] || { echo "git cannot read ${br} on origin: ${out##*$'\n'}"; exit 1; }
+  [[ -n "${out}" ]] || { echo "origin has no branch ${br}"; exit 1; }
+  [[ "${out%%[[:space:]]*}" == "${old}" ]] || { echo "origin's ${br} is at ${out:0:7}, not ${old:0:7}: the branch moved"; exit 1; }
+  # Exit 1 is a merge with conflicts; its output is the tree, a `<mode> <oid> <stage>\t<path>` line for
+  # each version of each conflicted file, a blank line, then git's messages.
+  rc=0; out="$(git -C "${src}" -c merge.conflictStyle=diff3 merge-tree --write-tree "${old}" "${tip}" < /dev/null 2>&1)" || rc=$?
+  [[ ${rc} -ne 0 ]] || { echo "git merges ${into} (${tip:0:7}) into ${old:0:7} with no conflict, so GitHub's refusal is no conflict merge can resolve"; exit 1; }
+  [[ ${rc} -eq 1 ]] || { echo "git merge-tree failed (exit ${rc}): ${out##*$'\n'}"; exit 1; }
+  tree="${out%%$'\n'*}"
+  [[ "${tree}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || { echo "git merge-tree printed no tree"; exit 1; }
+  info="$(awk 'NR > 1 && $0 == "" { exit } NR > 1' <<< "${out}")"
+  msgs="$(awk 'f; NR > 1 && $0 == "" { f = 1 }' <<< "${out}")"
+  files="$(awk -F'\t' 'NF && !seen[$2]++ { print $2 }' <<< "${info}")"
+  [[ -n "${files}" ]] || { echo "git merge-tree listed no conflicted file"; exit 1; }
+  while IFS= read -r p; do
+    union_file "${p}" || { echo "${p} conflicts too, and it is not one of the append-only list files"; exit 1; }
+    [[ "$(awk -F'\t' -v p="${p}" '$2 == p { split($1, f, " "); s = s f[1] ":" f[3] " " } END { print s }' <<< "${info}")" == "100644:1 100644:2 100644:3 " ]] \
+      || { echo "${p}'s conflict is not one between three plain-file versions of it"; exit 1; }
+  done <<< "${files}"
+  while IFS= read -r m; do
+    case "${m}" in "CONFLICT (content): Merge conflict in "*) ;; CONFLICT*) echo "git reports ${m}"; exit 1 ;; esac
+  done <<< "${msgs}"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/swarm-union.XXXXXX")" || { echo "cannot make a temp folder for the merge"; exit 1; }
+  GIT_INDEX_FILE="${tmp}/index" git -C "${src}" read-tree "${tree}" 2>/dev/null || { echo "git cannot read the merged tree"; exit 1; }
+  while IFS= read -r p; do
+    # The base's, ours and theirs: a line in one that starts like a marker would be read as one.
+    while read -r _ oid _; do
+      git -C "${src}" cat-file blob "${oid}" > "${tmp}/side" 2>/dev/null || { echo "git cannot read a version of ${p}"; exit 1; }
+      ! grep -Eq '^(<{7}|[|]{7}|={7}|>{7})' "${tmp}/side" || { echo "${p} holds a line that starts like a conflict marker, so its conflict cannot be read"; exit 1; }
+    done < <(awk -F'\t' -v p="${p}" '$2 == p { print $1 }' <<< "${info}")
+    git -C "${src}" cat-file blob "${tree}:${p}" > "${tmp}/merged" 2>/dev/null || { echo "git cannot read the merge of ${p}"; exit 1; }
+    # union_hunks' awk ends every line it prints with a newline.
+    [[ "$(tail -c 1 "${tmp}/merged" | wc -l)" -eq 1 ]] || { echo "the merge of ${p} does not end in a newline"; exit 1; }
+    out="$(union_hunks < "${tmp}/merged" 2>&1 > "${tmp}/resolved")" || { echo "${p}: ${out:-its conflict cannot be read}"; exit 1; }
+    oid="$(git -C "${src}" hash-object -w --stdin < "${tmp}/resolved" 2>/dev/null)" || { echo "git cannot store the resolved ${p}"; exit 1; }
+    GIT_INDEX_FILE="${tmp}/index" git -C "${src}" update-index --cacheinfo "100644,${oid},${p}" 2>/dev/null \
+      || { echo "git cannot stage the resolved ${p}"; exit 1; }
+  done <<< "${files}"
+  ntree="$(GIT_INDEX_FILE="${tmp}/index" git -C "${src}" write-tree 2>/dev/null)" || { echo "git cannot write the resolved tree"; exit 1; }
+  files="$(paste -sd' ' - <<< "${files}")"
+  msg="Merge ${into} into ${br}, keeping both sides of ${files// /, }"
+  msg+=$'\n\n'"GitHub could not merge ${into} in: it conflicted only in append-only list files, where both sides only added lines. swarm.sh merge kept both sides' lines, ours then theirs."
+  out="$(brief_trailers)"; [[ -z "${out}" ]] || msg+=$'\n\n'"${out}"
+  rc=0; new="$(within "${UNION_SIGN_WAIT}" git -C "${src}" commit-tree -S -p "${old}" -p "${tip}" -m "${msg}" "${ntree}" < /dev/null 2> "${tmp}/err")" || rc=$?
+  [[ ${rc} -ne 142 ]] || { echo "git did not sign the merge commit within ${UNION_SIGN_WAIT}s (a locked signing key?)"; exit 1; }
+  [[ ${rc} -eq 0 && "${new}" =~ ^[0-9a-f]{40}$ ]] || { echo "git cannot make the signed merge commit: $(tail -n 1 "${tmp}/err")"; exit 1; }
+  rc=0; out="$(within "${fetch}" git -C "${src}" push -q origin "${new}:refs/heads/${br}" < /dev/null 2>&1)" || rc=$?
+  [[ ${rc} -ne 142 ]] || { echo "git did not push ${new:0:7} to origin's ${br} within ${fetch}s, so it may yet land there: pull the branch before any push"; exit 1; }
+  [[ ${rc} -eq 0 ]] || { echo "git cannot push ${new:0:7} to origin's ${br}: ${out##*$'\n'}"; exit 1; }
+  echo "union: ${new} ${files}"
+)
+
+# union_file <path> — true when <path> is one of the append-only list files base_union may resolve a
+# conflict in by keeping both sides: a .tsv file right under docs/port/, tests/nopy_list.txt,
+# tests/speed_list.txt or scripts/test-map.tsv. Most Go-port PRs add rows to them.
+union_file() {
+  case "$1" in
+    docs/port/*/*) return 1 ;;
+    docs/port/*.tsv | tests/nopy_list.txt | tests/speed_list.txt | scripts/test-map.tsv) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# union_hunks — the file git merged with diff3 conflict markers, on stdin, printed with each conflict hunk
+# resolved as our lines, then theirs (base_union). It fails, saying why on stderr, unless the file holds
+# at least one hunk, every hunk has a base part (after |||||||) and that part is empty, so both sides
+# only added lines there and neither changed or deleted a line of the base, and no other line starts
+# like a conflict marker. The markers are spelt out, as mawk has no {7}.
+union_hunks() {
+  awk '
+    function stop(why) { print why > "/dev/stderr"; bad = 1; exit 1 }
+    function marker(s) { return s ~ /^(<<<<<<<|[|][|][|][|][|][|][|]|=======|>>>>>>>)/ }
+    part == 0 && /^<<<<<<<( |$)/ { part = 1; ours = ""; theirs = ""; hunks++; next }
+    part == 0 { if (marker($0)) stop("line " NR " starts like a conflict marker outside a conflict hunk"); print; next }
+    part == 1 && /^[|][|][|][|][|][|][|]( |$)/ { part = 2; next }
+    part == 1 { if (marker($0)) stop("conflict hunk " hunks " has no base part, so what each side did there is unknown"); ours = ours $0 "\n"; next }
+    part == 2 && $0 == "=======" { part = 3; next }
+    part == 2 { stop("conflict hunk " hunks " is not only added lines: a side changed or deleted the base line \"" substr($0, 1, 80) "\"") }
+    part == 3 && /^>>>>>>>( |$)/ { printf "%s%s", ours, theirs; part = 0; next }
+    part == 3 { if (marker($0)) stop("conflict hunk " hunks " has a stray conflict marker on line " NR); theirs = theirs $0 "\n"; next }
+    END { if (bad) exit 1; if (part != 0) stop("conflict hunk " hunks " does not end"); if (hunks == 0) stop("no conflict hunk") }'
+}
+
 # base_rounds — merge_pr's moved-base step for a story PR on the direct path, on its locals repo, n,
 # head, base, url, branch and lock: while base_moved finds code on the base that head lacks, merge_base_update
 # has GitHub merge the base in, head becomes the new head, pull_forward brings the builder's worktree
-# to it (or nudges the builder), and base_wait waits for its green. Then
+# to it (or nudges the builder), and base_wait waits for its green. A head merge made itself, keeping
+# both sides of a list-file conflict (BASE_RESOLVED), then gets dropped_hold, as any head does. Then
 # base_pr_now reads the PR again and base_moved runs again, right before gh pr merge. A head an earlier
 # merge run made this way (base_merged) gets the same wait first, after merge_pr's own check on the head,
 # which has read its expected workflows as wait-pr does; merge_pr has run pull_forward for it already. A base that has moved again after MERGE_BASE_ROUNDS rounds refuses,
@@ -676,7 +943,7 @@ merge_base_update() {
 # elsewhere meanwhile.
 base_rounds() {
   local round old merged waited="" state
-  BASE_LANDED=""; BASE_UNGREEN=""
+  BASE_LANDED=""; BASE_UNGREEN=""; BASE_RESOLVED=""
   if base_merged "${MERGE_TARGET}" "${head}"; then
     old="$(base_merged_from "${MERGE_TARGET}" "${head}")"
     base_wait "${old:-${head}}" || return 0
@@ -696,6 +963,9 @@ base_rounds() {
     head="${BASE_NEW}"
     pull_forward "${old}" "${head}" "${branch}"
     base_wait "${old}" || return 0
+    # A head base_union made is merge's own merge, not GitHub's: the dropped-lines check runs on it as
+    # on any head, once its CI is done, by when GitHub's refs/pull/<n>/head has it.
+    [[ -z "${BASE_RESOLVED}" ]] || dropped_hold
     waited=1
   done
 }
@@ -746,7 +1016,8 @@ base_pr_now() {
 # PR's branch but not in the builder's worktree, so a push from there would be refused.
 pull_first() { echo "the builder pulls its branch (git pull --ff-only) before it pushes: GitHub's merge commit is not in its worktree"; }
 
-# pull_forward <old> <new> <branch> — after GitHub merged the base into story MERGE_TARGET's PR (its
+# pull_forward <old> <new> <branch> — after GitHub, or base_union keeping both sides of a list-file
+# conflict (base_resolved, which its lines then name), merged the base into story MERGE_TARGET's PR (its
 # head <new>, merge_base_update's `base-merged <new> from <old>`, this run's or an earlier one's), bring
 # the builder's worktree along, so its next push is not refused and a review agent can start on <new>;
 # merge_pr's local base names the base. A target with no story file or no worktree (an epic's PR, a
@@ -757,7 +1028,7 @@ pull_first() { echo "the builder pulls its branch (git pull --ff-only) before it
 # told to pull (swarm.sh tell <slug> nudge, which queues it for a busy builder), with a `nudged:` line,
 # or a warning when the tell fails. It never fails, so merge goes on, or refuses, as before.
 pull_forward() {
-  local old="$1" new="$2" branch="$3" slug="${MERGE_TARGET}" story src wt at why="" out rc=0 msg
+  local old="$1" new="$2" branch="$3" slug="${MERGE_TARGET}" story src wt at why="" out rc=0 msg by="GitHub's merge of ${base}" did="had GitHub merge ${base} into"
   story="${BOARD}/stories/${slug}.md"
   [[ -f "${story}" ]] || return 0
   src="$(repo_dir "$(fm "${story}" repo)")" || return 0
@@ -765,6 +1036,8 @@ pull_forward() {
   [[ -d "${wt}" ]] || return 0
   at="$(git -C "${wt}" rev-parse HEAD 2>/dev/null)" || at=""
   ! git -C "${wt}" merge-base --is-ancestor "${new}" HEAD 2>/dev/null || return 0
+  # A head base_union made is merge's own merge, not GitHub's.
+  ! base_resolved "${new}" || { by="merge's own merge of ${base}, keeping both sides of a list-file conflict"; did="merged ${base} itself, keeping both sides of a list-file conflict, into"; }
   if [[ -n "$(git -C "${wt}" status --porcelain 2>/dev/null)" ]]; then
     why="it has uncommitted changes"
   elif [[ "${at}" != "${old}" ]]; then
@@ -774,12 +1047,12 @@ pull_forward() {
   elif ! out="$(git -C "${wt}" merge -q --ff-only "${new}" </dev/null 2>&1)"; then
     why="git merge --ff-only ${new:0:7} failed: ${out##*$'\n'}"
   else
-    echo "pulled: ${slug}'s worktree ${wt} is now at ${new:0:7}, fast-forwarded from ${old:0:7} to GitHub's merge of ${base}"
+    echo "pulled: ${slug}'s worktree ${wt} is now at ${new:0:7}, fast-forwarded from ${old:0:7} to ${by}"
     return 0
   fi
   msg="$(mktemp "${TMPDIR:-/tmp}/swarm-pull.XXXXXX")" \
     || { echo "warning: ${slug}'s worktree lacks ${new:0:7} (${why}), and its builder was not told: mktemp failed"; return 0; }
-  printf '%s\n' "swarm.sh merge had GitHub merge ${base} into your PR's branch ${branch}: its head is now ${new} (${old:0:7} with ${base} merged in), which your worktree lacks, and merge left your worktree as it is: ${why}." \
+  printf '%s\n' "swarm.sh merge ${did} your PR's branch ${branch}: its head is now ${new} (${old:0:7} with ${base} merged in), which your worktree lacks, and merge left your worktree as it is: ${why}." \
     "Before your next push, run git pull --ff-only origin ${branch}; a push without it is refused. Commit your changes first if git refuses to pull over them, and if your branch has commits of its own since ${old:0:7}, run git pull --no-rebase origin ${branch} instead." > "${msg}"
   out="$(SWARM_PROJECT="${PROJECT_DIR}" within "${PULL_FORWARD_WAIT}" "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "${slug}" nudge "${msg}" </dev/null 2>&1)" || rc=$?
   rm -f "${msg}"
@@ -855,6 +1128,15 @@ base_merged_from() {
     END { if (h ~ /^[[:alnum:]]+$/) print h }' "${EVENTS_LOG}" 2>/dev/null || true
 }
 
+# base_resolved <sha> — succeed when events.tsv records <sha> as a head merge base_union made, keeping both
+# sides of a conflict in list files (base_union_try's `merge <slug> base-resolved <sha>`, read without its
+# key=value tail). It is merge's own commit, not GitHub's, so dropped_lines scans it.
+base_resolved() {
+  awk -F'\t' -v o="base-resolved $1" "${EVENT_OUTCOME_AWK}"'
+    $2 == "merge" && outcome($5) == o { f = 1; exit }
+    END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
+}
+
 # base_accepted_from <slug> <sha> — the reviewed head review --head took <sha> in place of, as adding
 # to it only git's own clean merges of the base (mark_review's `base-accepted <slug> <sha> from <head>`,
 # read without its key=value tail), or nothing.
@@ -871,14 +1153,15 @@ base_accepted_from() {
 # `--own <path>`, and counts no line of it when <head> deletes it, as a story PR does (v0.31.2's holds
 # on #1003, #1006 and #1008, each a line a board PR added to the file). A story PR in another repo, or
 # one gh cannot name the project's repo for, counts that file as any other. It stops unless gh lists <head>
-# among the PR's commits (every page, within BASE_MOVED_WAIT; GitHub lists at most 250). Then
+# among the PR's commits (every page, within BASE_MOVED_WAIT, a read that fails on the network tried
+# again within it: merge_gh; GitHub lists at most 250). Then
 # pr_fetch fetches the PR's head and <base> into refs of this run's own in <owner/repo>'s clone, kept
 # through the scan so git cannot prune what it reads, and deleted on exit by swarm.sh's trap; the
 # fetched head must be <head>, else it stops naming both. The merges on <head>'s
 # first-parent chain since that base commit are scanned, except those events.tsv records as
 # GitHub's merge of the base for any story (base_merged; merge_base_update's `base-merged <sha>`, shown
 # to bring only the base's content); any other merge is scanned, web-flow's too (a conflict resolved in
-# GitHub's web editor).
+# GitHub's web editor), and so is merge's own keeping both sides of a list-file conflict (base_resolved).
 # With none left it exits 0 with no scan; else, with git at DROPPED_GIT_MIN or newer, it asks
 # merged_parent about each merge left, passes dropped_lines.py each second parent and squash it names as
 # `--merged <sha>:<squash>`, so a stacked build's merge of a merged parent's branch is scanned against
@@ -897,7 +1180,7 @@ dropped_lines() {
   [[ $# -eq 4 && "${repo}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && "${n}" =~ ^[0-9]+$ && "${head}" =~ ^[0-9a-f]{40}$ \
      && "${base}" =~ ^[A-Za-z0-9._/-]+$ ]] || die "${usage}"
   url="https://github.com/${repo}/pull/${n}"
-  shas="$(within "${limit}" gh api --paginate "repos/${repo}/pulls/${n}/commits?per_page=100" --jq '.[].sha' < /dev/null 2>&1)" || rc=$?
+  shas="$(merge_gh "${limit}" api --paginate "repos/${repo}/pulls/${n}/commits?per_page=100" --jq '.[].sha' 2>&1)" || rc=$?
   [[ ${rc} -ne 142 ]] || die "dropped-lines: gh did not list ${url}'s commits within ${limit}s"
   [[ ${rc} -eq 0 ]] || die "dropped-lines: gh cannot list ${url}'s commits: ${shas##*$'\n'}"
   grep -qxF "${head}" <<< "${shas}" || die "dropped-lines: ${head} is not among ${url}'s commits as gh lists them: the PR's head moved"
@@ -906,7 +1189,7 @@ dropped_lines() {
   merges="$(git -C "${src}" rev-list --first-parent --merges --reverse "${tip}..${head}" --)" \
     || die "dropped-lines: git cannot list the merges in ${base} (${tip:0:7})..${head:0:7}"
   for m in ${merges}; do
-    base_merged "" "${m}" || keep+=("${m}")
+    if ! base_merged "" "${m}" || base_resolved "${m}"; then keep+=("${m}"); fi
   done
   [[ ${#keep[@]} -gt 0 ]] || return 0
   ver="$(remerge_git)" \
@@ -943,7 +1226,7 @@ dropped_lines() {
 # Nothing for any other merge, which dropped_lines.py scans or refuses as before. gh's
 # commits/<sha>/pulls is GitHub's record of the PRs whose commits hold <sha>, a merged PR's commits too,
 # so no branch name or story is guessed at. When gh fails or does not answer within BASE_MOVED_WAIT, it
-# prints why and returns 1.
+# prints why and returns 1; a read that fails on the network is tried again within it (merge_gh).
 merged_parent() {
   local repo="$1" m="$2" src="${DROPPED_DIR}" tip="${DROPPED_TIP}" out sha rc=0 ps=()
   local limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
@@ -951,8 +1234,8 @@ merged_parent() {
   [[ ${#ps[@]} -eq 3 ]] || return 0
   ! git -C "${src}" merge-base --is-ancestor "${ps[1]}" "${tip}" 2>/dev/null || return 0
   ! git -C "${src}" merge-base --is-ancestor "${ps[2]}" "${tip}" 2>/dev/null || return 0
-  out="$(within "${limit}" gh api "repos/${repo}/commits/${ps[2]}/pulls?per_page=100" \
-    --jq '.[] | select(.merged_at != null) | .merge_commit_sha' < /dev/null 2>&1)" || rc=$?
+  out="$(merge_gh "${limit}" api "repos/${repo}/commits/${ps[2]}/pulls?per_page=100" \
+    --jq '.[] | select(.merged_at != null) | .merge_commit_sha' 2>&1)" || rc=$?
   if [[ ${rc} -eq 142 ]]; then echo "gh did not list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent, within ${limit}s"; return 1; fi
   if [[ ${rc} -ne 0 ]]; then echo "gh cannot list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent: ${out##*$'\n'}"; return 1; fi
   for sha in ${out}; do
@@ -1053,7 +1336,8 @@ dropped_refs_drop() {
 
 # dropped_hold — merge's hold on a PR whose own merges of the base dropped base lines (#693), on the
 # pinned head, on the story and --board routes (merge_pr's locals repo, n, head, base, url and f). It
-# lists the PR's commits through gh first, every page within BASE_MOVED_WAIT: when the list holds the
+# lists the PR's commits through gh first, every page within BASE_MOVED_WAIT, a read that fails on the
+# network tried again within it (merge_gh), and one that fails so every time says so: when the list holds the
 # pinned head, none has two parents and there are fewer than PR_COMMITS_MAX, the PR has no merge to
 # scan, and it passes with no fetch. A list without the head passes too when gh pr view now reads
 # another head (the PR moved: the merge, pinned with --match-head-commit, refuses it), and otherwise
@@ -1072,8 +1356,8 @@ dropped_hold() {
   # dropped_lines' two lines for a moved head: the fetched refs/pull/<n>/head, and gh's list.
   local moved_ref='\(refs/pull/[0-9]+/head\) is ([0-9a-f]{40}), not [0-9a-f]{40}: the PR moved'
   local moved_list="^[0-9a-f]{40} is not among .+'s commits as gh lists them: the PR's head moved\$"
-  out="$(within "${limit}" gh api --paginate --jq '.[] | "\(.sha) \(.parents | length)"' \
-    "repos/${repo}/pulls/${n}/commits?per_page=100" < /dev/null 2>&1)" || rc=$?
+  out="$(merge_gh "${limit}" api --paginate --jq '.[] | "\(.sha) \(.parents | length)"' \
+    "repos/${repo}/pulls/${n}/commits?per_page=100" 2>&1)" || rc=$?
   if [[ ${rc} -eq 142 ]]; then why="gh did not list ${url}'s commits within ${limit}s"
   elif [[ ${rc} -ne 0 ]]; then why="gh cannot list ${url}'s commits: ${out##*$'\n'}"
   elif [[ -z "${out}" ]] || grep -Evq '^[0-9a-f]{40} [0-9]+$' <<< "${out}"; then why="gh listed ${url}'s commits in a form merge cannot read"
@@ -1191,7 +1475,7 @@ short_shas() {
 # and merges that head, the head for every check below), a story or epic in review
 # lists the URL (with merge = agent, by any route, pr_held finds nothing: whoever calls it, a PR whose
 # story or stacked parent costs money is the user's; and on this route, once the head's CI check has
-# passed, its files at the pinned head change no protected path, unless merge_protected = on (protected_hold: .claude/, .github/,
+# passed, its files at the pinned head change no protected path, unless merge_protected lifts the hold (protected_hold: .claude/, .github/,
 # hooks/ or a root Makefile, and in this plugin's own repo internal/guard/, internal/merge/,
 # internal/release/, internal/agentenv/, internal/layers/ or .claude-plugin/, a renamed file's old path
 # too), which only
@@ -1210,7 +1494,9 @@ short_shas() {
 # with merge = human release_check also finds at least one story merged since the last tag, each
 # under an agreed HLD granting release), and ci_gate head passes on the head with the PR's base, number
 # and changed file count, as wait-pr reads it: a workflow a pull_request runs there with no run on the
-# head, or one not finished, is pending, so the merge refuses it as not green. A story PR on the direct path
+# head, or one not finished, is pending, so the merge refuses it as not green. That read goes through
+# ci_green, so one that fails on the network is read again, NET_TRIES tries in all, and after the last
+# the refusal says the head's CI could not be read, not that it is red. A story PR on the direct path
 # (it joins no merge queue: the base has none, or merge_admin = on, which never reads one) is refused
 # too when its base has commits the head lacks that change a path off the board (base_moved): the
 # head's CI never ran with them. Then merge_base_update has GitHub merge the base into the PR's branch,
@@ -1232,10 +1518,14 @@ short_shas() {
 # On the direct path, the base check through the merge read back runs under merge_lock, one merge
 # into a repo's base at a time; base_rounds frees it while it merges the base in and waits on the new
 # head, and takes it again before the next base check.
+# Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
+# port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
 # Merge with the repo's method (squash, else merge, else rebase), --match-head-commit and, only with
 # merge_admin = on, --admin; never --auto, unless (merge_admin off) GitHub says the base has a merge
-# queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead, except with
-# --release, which refuses there (only --admin merges past a queue). Then wait for CI on the merge commit and, without --board or --release, run
+# queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead. Every enqueue
+# waits on merge_lock first. A --release enqueue holds it until the release has merged, and joins only
+# while release_queue_empty finds no other PR in the queue; any other merge frees it once it has
+# enqueued. Then wait for CI on the merge commit and, without --board or --release, run
 # reconcile, even after a red main, since the PR has merged, then for a story story_note notes its
 # conductor, saying so when reconcile failed, CI on the base is not green or the queue merged another
 # head; with --board, on a green main with an
@@ -1245,6 +1535,8 @@ short_shas() {
 # then fix_main's main-red, an ok one main-green when it clears a red main), then reconcile's own.
 # A story's merge leaves its wait for CI on the base to a newer story merge's that covers it (covered by:
 # ci_gate main's <waits dir>). Fails on anything but a green main or one left to that newer merge.
+# With merge = agent and merge_costs = on, a story's costs: and a --board PR's costs: line hold nothing:
+# merge_hold and the --board check say so (costs_note), and merge goes on to its other checks.
 merge_pr() {
   local only="" clash="" whose want="" upgrade="" url repo n info state head base changed headref f="" any="" p rel own method oid why note="" rc=0 rrc ran=1 admin queue ready="" files="" moid="" prev k grp="" branch="" from="" rwhy="" caveat="" flist="" lock="" before="" waits=""
   while [[ $# -gt 1 ]]; do
@@ -1282,7 +1574,8 @@ merge_pr() {
     }
     echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} ($(short_shas "${why##*$'\n'}")) to ${want:0:7}, the reviewed head; merging ${head:0:7}"
   fi
-  # With merge = agent a PR whose story costs money is the user's, by any route (--board and --release too).
+  # With merge = agent a PR whose story costs money is the user's, by any route (--board and --release
+  # too), unless merge_costs = on (merge_hold).
   [[ "${CFG_merge}" != agent ]] || merge_hold "${url}"
   # A board at the project root has no folder to be under: its own paths (board_paths) stand in.
   rel="$(board_rel)"
@@ -1320,6 +1613,8 @@ merge_pr() {
     done <<< "${info}"
     [[ "${only}" == --board ]] || release_check "${repo}" "${base}" "${head}" "${n}"
   fi
+  # merge_hold's lifted costs: line, under the item now that it is known.
+  costs_note
   # A head an earlier merge run made by merging the base in (base_merged): the story's worktree is brought
   # to it before any refusal below, a red or pending head's included.
   if [[ -z "${only}" ]]; then
@@ -1331,8 +1626,13 @@ merge_pr() {
   fi
   # With the base, number and file count, as wait-pr passes them: a workflow the PR's pull_request should
   # start, with no run on the head yet, is pending, not green. ci_gate's "not waited on:" line joins the
-  # first in a refusal, and is printed on its own on a green head, as wait-pr prints it.
-  why="$(ci_gate head "${repo}" "${head}" "${base}" "${n}" "${changed}")" || merge_fail "the head ${head:0:7} is not green: ${why//$'\n'/; }"
+  # first in a refusal, and is printed on its own on a green head, as wait-pr prints it. A read that
+  # failed on the network every try (ci_green) says the head's CI is unknown, never that it is red.
+  why="$(ci_green "${repo}" "${head}" "${base}" "${n}" "${changed}")" || {
+    rc=$?
+    [[ ${rc} -ne ${NET_FAILED} ]] || merge_fail "cannot tell whether the head ${head:0:7} is green: ${why}; run swarm.sh merge again"
+    merge_fail "the head ${head:0:7} is not green: ${why//$'\n'/; }"
+  }
   [[ "${why}" != *$'\n'* ]] || echo "${why#*$'\n'}"
   # An epic set active with no ticket is the user's under either merge mode: after the head's CI check,
   # so a red PR costs no reads; before the grant, so the grant's refusal cannot hide this one.
@@ -1360,7 +1660,13 @@ merge_pr() {
     # A board PR could lift a hold (costs: money to none, or a story deleted) before it merges.
     info="$(gh pr diff "${n}" --repo "${repo}" --color never)" || merge_fail "--board: gh cannot read the diff of ${url}, so whether it changes a costs: line is unknown"
     p="$(costs_diff <<< "${info}")"
-    [[ -z "${p}" ]] || merge_fail "held: ${url} changes a costs: line in ${p}; the user merges it" hold=money
+    # Under costs_lifted it is no hold: said and logged as merge_hold's lifted line is, with no hold= field.
+    if [[ -n "${p}" ]] && costs_lifted; then
+      why="costs: ${url} changes a costs: line in ${p}, merged under merge_costs = on"
+      echo "${why}"; record_event merge "${MERGE_TARGET}" "${why}"
+    else
+      [[ -z "${p}" ]] || merge_fail "held: ${url} changes a costs: line in ${p}; the user merges it" hold=money
+    fi
   fi
   method="$(gh repo view "${repo}" --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed \
     | json "'squash' if d['squashMergeAllowed'] else 'merge' if d['mergeCommitAllowed'] else 'rebase' if d['rebaseMergeAllowed'] else ''")" \
@@ -1370,7 +1676,7 @@ merge_pr() {
   # checks them first.
   # Without it, a merge queue on the base sends the head through the queue (queue_merge). A queue that
   # cannot be read refuses: on a queued base a direct merge would enqueue with nothing watching it.
-  admin=(); queue=no; QUEUE_BAD=""; QUEUE_OID=""
+  admin=(); queue=no; QUEUE_BAD=""; QUEUE_OID=""; QUEUE_FREE=""; RELEASE_EXACT=""
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_merge_admin}" == on ]]; then
     why="$(ci_gate admin "${repo}" "${base}" "${head}" "${method}")" || merge_fail "--admin may not merge ${head:0:7} into ${base}: ${why}"
@@ -1379,17 +1685,30 @@ merge_pr() {
     queue="$(ci_gate queue "${repo}" "${base}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")" \
       || merge_fail "could not read whether ${base} has a merge queue: ${queue}"
   fi
-  # A release never joins the queue, where a PR queued behind it could share its push and its tag,
-  # and a base that requires one takes no direct merge but --admin's, which merge_admin = off rules out.
-  [[ "${queue}" != yes || "${only}" != --release ]] \
-    || merge_fail "--release: ${base} requires a merge queue, which a release must not join (a PR queued behind it could share its tag) and which only --admin merges past, with merge_admin = off; merge ${url} yourself once the queue is empty"
   # What is ready before the merge, for ready_tell: a reconcile during the CI wait may pull the board.
   [[ "${only}" != --board ]] || ready="$(board_ready --review)"
+  # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
+  [[ -n "${only}" ]] || minor_note
   if [[ "${queue}" == yes ]]; then
     # The conductor's brief keys on this line: every PR goes through the queue at once.
     echo "merge queue: ${base} has one, so #${n} goes through it"
+    # A PR queued with a release could land in its push, and release.yml would tag that push's commit.
+    # So every enqueue here takes merge's lock first. A release holds it until it has merged, and joins
+    # only an empty queue; any other merge frees it once it has enqueued (queue_merge, QUEUE_FREE).
+    merge_lock "${repo}" "${base}"; lock="${MERGE_LOCK}"
+    # shellcheck disable=SC2064 # the path is fixed now
+    trap "rm -rf '${lock}'" EXIT
+    QUEUE_FREE="${lock}"
+    if [[ "${only}" == --release ]]; then
+      QUEUE_FREE=""
+      release_moved "${repo}" "${base}" "${head}" "${n}"
+      release_queue_empty "${repo}" "${base}" "${n}" "swarm.sh merge --release${upgrade:+ --upgrade} ${url}"
+    fi
     queue_merge "${n}" "${repo}" "${head}" "${base}"
+    [[ -n "${QUEUE_FREE}" ]] || { rm -rf "${lock}"; trap - EXIT; }
     oid="${QUEUE_OID}"; moid="${oid}"   # the PR's own merge commit, for ready_tell: oid becomes the batch's
+    # The release's tag must name its own merge commit, not a later one in the same push (release_confirmed).
+    [[ "${only}" != --release ]] || RELEASE_EXACT="${moid}"
     # A batch is pushed at its last commit, and the push-only workflows run there alone.
     [[ -z "${oid}" ]] || oid="$(ci_gate pushed "${repo}" "${base}" "${oid}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")"
   else
@@ -1510,9 +1829,10 @@ merge_pr() {
   # A release of this plugin moves the installed plugin onto it, and the running agents with --upgrade
   # or a yes on a terminal, unless it shipped commits no release check read, which any release reports;
   # neither ever fails the merge.
+  # Through a queue, the release's own merge commit (moid), not the batch's.
   if [[ "${only}" == --release && -n "${oid}" ]]; then
-    p=checked; release_parent "${repo}" "${oid}" "${base}" || p=""
-    release_upgrade "${repo}" "${oid}" "${RELEASE_VERSION}" "${rc}" "${base}" "${p}" "${upgrade}"
+    p=checked; release_parent "${repo}" "${moid:-${oid}}" "${base}" || p=""
+    release_upgrade "${repo}" "${moid:-${oid}}" "${RELEASE_VERSION}" "${rc}" "${base}" "${p}" "${upgrade}"
   fi
   if [[ -z "${only}" ]]; then
     # In the background, so set -e holds inside it; its die line is reconcile's, as main would log it.
@@ -2309,7 +2629,8 @@ main_red() {
 # waited on again. A dequeue fails naming the checks red on the merge group's commit. A head that
 # moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
 # out of the queue, so no head merges unwatched (it says what it could not do); so does a TERM, HUP or
-# INT: ci_gate runs in the background, so the trap reaches it at once. A merge at another
+# INT: ci_gate runs in the background, so the trap reaches it at once. Right after the enqueue it frees
+# QUEUE_FREE, the merge lock merge_pr took, when set (a release keeps it). A merge at another
 # head is logged as one, and sets QUEUE_BAD: merge_pr reconciles, since main changed, then fails. A
 # merge with no merge commit, or a PR never read as queued, is unconfirmed.
 queue_merge() {
@@ -2324,6 +2645,8 @@ queue_merge() {
   else
     ran=""; echo "gh pr merge --auto failed (${err##*$'\n'}); reading #$1 back, as GitHub may have queued it"
   fi
+  # Enqueued, or tried: a merge that is no release frees merge's lock now, so queued merges wait side by side.
+  [[ -z "${QUEUE_FREE}" ]] || { rm -rf "${QUEUE_FREE}"; trap - EXIT; }
   [[ -z "${QUEUE_SIG}" ]] || queue_stopped "$1" "$2"
   python3 "${SWARM_HOME}/bin/lib/ci_gate.py" queued "$2" "$1" "$3" "$4" "${since}" \
     "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" > "${out}" &
@@ -2492,6 +2815,254 @@ rate_reset() {
     </dev/null 2>/dev/null || true
 }
 
+# GH_RATE: GitHub's budgets as the loops' reads last left them. Its first line is REST's, as the gh shim last
+# read it from a reply's headers (bin/gh-shim/gh's SWARM_GH_RATE, which watch_prs and wait_pr set to this
+# file for their reads): `<remaining> <limit> <reset epoch>`. A line `graphql <remaining> <limit> <reset
+# epoch>` follows it, or stands alone, with GraphQL's points as a GraphQL poll's reply gave them
+# (pr_poll_graphql, rate_keep_graphql). Each writer keeps the other's line. The poll loops read it before
+# each pause (rate_backoff), and before each GraphQL poll (poll_graphql_due).
+GH_RATE="${PROJECT_DIR}/.swarm/gh-rate"
+RATE_SLOW_PERCENT=20     # under this share of the limit left, a poll loop pauses RATE_SLOW_TIMES its interval
+RATE_SLOW_TIMES=2
+RATE_SLOWER_PERCENT=10   # under this share, RATE_SLOWER_TIMES its interval
+RATE_SLOWER_TIMES=4
+RATE_STOP_PERCENT=2      # under this share, it waits until the budget resets; GraphQL's, its polls read by REST
+RATE_RESET_SLACK=5       # seconds past the reset that wait lasts, so the next read meets the new budget
+RATE_SAID=""             # the reset rate_backoff last said a wait for, so a loop says each wait once
+POLL_UNJUDGED=4          # ci_gate poll's exits: it judged no checks; its GraphQL read failed (ci_gate.py's POLL_UNJUDGED, POLL_REST)
+POLL_REST=5
+POLL_SAID=" "            # what pr_poll_graphql has said it reads by REST for: `budget`, and each repo whose read failed
+POLL_SPENT="" POLL_REPLIED="" POLL_RC=""   # set by each pr_poll_graphql call (its header); empty before the first
+# wait-pr's head read by REST's PR endpoint (gh api repos/<o>/<r>/pulls/<n>), for when GraphQL's budget is
+# spent: the fields gh pr view's GraphQL read gives, in its words (mergeable null is UNKNOWN, still computing).
+PR_REST_HEAD='[.head.sha, (if .mergeable == null then "UNKNOWN" elif .mergeable then "MERGEABLE" else "CONFLICTING" end), .base.ref, (if .merged then "MERGED" elif .state == "open" then "OPEN" else "CLOSED" end), (.changed_files | tostring), .head.ref] | join(" ")'
+
+# rate_lines — set RATE_REST and RATE_GQL to GH_RATE's REST and GraphQL lines (graphql's word cut off), each
+# empty when the file has none or cannot be read. Builtins only.
+rate_lines() {
+  local l1="" l2=""
+  RATE_REST="" RATE_GQL=""
+  { IFS= read -r l1; IFS= read -r l2; } 2>/dev/null < "${GH_RATE}" || true
+  if [[ "${l1}" == "graphql "* ]]; then RATE_GQL="${l1#graphql }"; return 0; fi
+  RATE_REST="${l1}"; [[ "${l2}" != "graphql "* ]] || RATE_GQL="${l2#graphql }"
+}
+
+# rate_parse <line> — set RATE_LEFT, RATE_LIMIT and RATE_RESET from `<remaining> <limit> <reset epoch>`,
+# base 10 (in (( )) a leading 0 is octal); fail when it does not parse.
+rate_parse() {
+  local left="" limit="" reset=""
+  read -r left limit reset <<< "$1"
+  [[ "${left}" =~ ^[0-9]{1,12}$ && "${limit}" =~ ^[0-9]{1,12}$ && "${reset}" =~ ^[0-9]{1,12}$ ]] || return 1
+  RATE_LEFT=$((10#${left})) RATE_LIMIT=$((10#${limit})) RATE_RESET=$((10#${reset}))
+}
+
+# rate_spent <line> — true when the budget <line> gives (rate_parse) is under RATE_STOP_PERCENT of its
+# limit and its reset is still ahead, setting RATE_RESET; reads the clock only for one under that share.
+rate_spent() {
+  rate_parse "$1" && (( RATE_LEFT * 100 < RATE_STOP_PERCENT * RATE_LIMIT )) && (( $(date +%s) < RATE_RESET ))
+}
+
+# rate_utc <epoch> — that time in UTC, as the loops say it: BSD date reads an epoch with -r, GNU date with -d @.
+rate_utc() {
+  date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "epoch $1"
+}
+
+# rate_backoff <loop> [graphql|rest|both] — a poll loop's read of GH_RATE before its pause (watch, wait-pr, wait
+# --lead, named by <loop>): sets RATE_TIMES to how many of its intervals the pause lasts, and RATE_WAIT to 0,
+# or to the seconds until RATE_RESET_SLACK past a reset. It judges the budget the loop's next poll spends.
+# That is REST's for wait --lead, which passes no second word, and for a loop whose last poll fell back to
+# REST (rest). For a loop whose last poll read by GraphQL (graphql) it is GraphQL's, unless that is nearly
+# spent (rate_spent): the next poll reads by REST then, so REST's budget sets the pause. A poll that read
+# by both (both: a watch over repos read each way, a GraphQL pass with a REST check read) pauses the longer
+# of the two.
+# Under RATE_STOP_PERCENT of the limit left it waits for the reset, said once a reset on stderr, `swarm:
+# <loop>: waiting for GitHub's API budget until <reset, UTC>, when it resets (<remaining> of <limit> REST
+# calls left)`. A GraphQL-polling loop whose GraphQL budget is nearly spent too waits only until that
+# resets, when it is sooner, said as `... until <reset, UTC>, when GraphQL's resets (<remaining> of <limit>
+# REST calls and <remaining> of <limit> GraphQL points left)`. Under RATE_SLOWER_PERCENT the pause is
+# RATE_SLOWER_TIMES intervals; under RATE_SLOW_PERCENT RATE_SLOW_TIMES. A reading that is missing, cannot
+# be read or does not parse, or whose reset has passed (a reading from an earlier hour), is one interval.
+# It reads the clock only for a budget under RATE_SLOW_PERCENT, so a normal poll starts no process.
+# Merges and one-off reads never call it: only the loops that repeat. wait --lead's own reads are plain,
+# so it goes by the readings watch's and wait-pr's conditional reads leave.
+rate_backoff() {
+  local left limit reset now at gql_reset="" gql_said="" why="when it resets" times wait judged
+  if [[ "${2:-}" == both ]]; then
+    # A poll that spent both budgets pauses the longer of what each alone would give.
+    rate_backoff "$1" graphql; times=${RATE_TIMES} wait=${RATE_WAIT}
+    rate_backoff "$1" rest
+    (( RATE_TIMES >= times )) || RATE_TIMES=${times}
+    (( RATE_WAIT >= wait )) || RATE_WAIT=${wait}
+    return 0
+  fi
+  RATE_TIMES=1 RATE_WAIT=0
+  rate_lines
+  if [[ -n "${2:-}" ]] && rate_spent "${RATE_GQL}"; then
+    gql_reset=${RATE_RESET}; gql_said=" and ${RATE_LEFT} of ${RATE_LIMIT} GraphQL points"
+  fi
+  # A GraphQL poll whose budget is not nearly spent: the next poll reads by GraphQL, and its budget decides.
+  judged="${RATE_REST}"
+  if [[ "${2:-}" == graphql && -z "${gql_reset}" ]]; then judged="${RATE_GQL}"; fi
+  rate_parse "${judged}" || return 0
+  left=${RATE_LEFT} limit=${RATE_LIMIT} reset=${RATE_RESET}
+  (( left * 100 < RATE_SLOW_PERCENT * limit )) || return 0
+  now="$(date +%s)"
+  (( now < reset )) || return 0
+  if (( left * 100 >= RATE_STOP_PERCENT * limit )); then
+    RATE_TIMES=${RATE_SLOW_TIMES}; (( left * 100 >= RATE_SLOWER_PERCENT * limit )) || RATE_TIMES=${RATE_SLOWER_TIMES}
+    return 0
+  fi
+  # REST is nearly spent too: the next poll waits for whichever budget resets first.
+  if [[ -n "${gql_reset}" ]] && (( gql_reset < reset )); then reset=${gql_reset}; why="when GraphQL's resets"; fi
+  RATE_WAIT=$((reset - now + RATE_RESET_SLACK))
+  [[ "${RATE_SAID}" != "${reset}" ]] || return 0
+  RATE_SAID="${reset}"
+  at="$(rate_utc "${reset}")"
+  echo "swarm: $1: waiting for GitHub's API budget until ${at}, ${why} (${left} of ${limit} REST calls${gql_said} left)" >&2
+}
+
+# rate_keep_graphql <remaining> <limit> <reset epoch> — write GraphQL's budget to GH_RATE as its graphql
+# line, after the REST line the file holds, to a temp file renamed over the old one, so a reader never
+# sees half a file. A reading that is not three whole numbers, or one the file already holds, writes
+# nothing, so an unchanged poll costs no process. Best effort: a line not written, or one a write of the
+# other line at the same moment drops, only leaves the loops at their last reading.
+rate_keep_graphql() {
+  local line="graphql $1 $2 $3" tmp="${GH_RATE}.$$.tmp"
+  rate_parse "$1 $2 $3" || return 0
+  rate_lines
+  [[ "${RATE_GQL}" != "${line#graphql }" ]] || return 0
+  { printf '%s\n' ${RATE_REST:+"${RATE_REST}"} "${line}" > "${tmp}" && mv -f "${tmp}" "${GH_RATE}"; } 2>/dev/null || rm -f "${tmp}"
+}
+
+# poll_graphql_due <loop> — true when a poll may read by GraphQL: GH_RATE's GraphQL budget is not nearly
+# spent (rate_spent). Else it says once, until a later poll finds it no longer spent, `swarm: <loop>:
+# GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST
+# until it resets at <reset, UTC>`, and fails.
+poll_graphql_due() {
+  rate_lines
+  if ! rate_spent "${RATE_GQL}"; then POLL_SAID="${POLL_SAID// budget / }"; return 0; fi
+  if [[ "${POLL_SAID}" == *" budget "* ]]; then return 1; fi
+  POLL_SAID+="budget "
+  echo "swarm: $1: GitHub's GraphQL budget is nearly spent (${RATE_LEFT} of ${RATE_LIMIT} points left), so polls read by REST until it resets at $(rate_utc "${RATE_RESET}")" >&2
+  return 1
+}
+
+# The open-PR list a watch poll reads of a repo, by GraphQL (pr_poll_graphql open): the newest-updated 100
+# (WATCH_GRAPHQL_PAGE), each with its head, its mergeable state and its last commit's checks, and the budget.
+WATCH_GRAPHQL_PAGE=100
+WATCH_GRAPHQL="query(\$o: String!, \$r: String!) { rateLimit { remaining limit resetAt } repository(owner: \$o, name: \$r) {"
+WATCH_GRAPHQL+=" pullRequests(states: OPEN, first: ${WATCH_GRAPHQL_PAGE}, orderBy: {field: UPDATED_AT, direction: DESC}) { totalCount nodes {"
+WATCH_GRAPHQL+=" number headRefOid headRefName updatedAt mergeable commits(last: 1) { nodes { commit { oid"
+WATCH_GRAPHQL+=" statusCheckRollup { contexts(first: ${WATCH_GRAPHQL_PAGE}) { totalCount nodes { __typename ... on CheckRun { status } } } } } } } } } } }"
+# Its answer as lines (gh's --jq): the budget, `<remaining> <limit> <reset epoch>`, then each story/* PR as
+# `<number> <head> <branch> <updated epoch> <mergeable state> <check runs> <ones not completed>`, the two
+# counts `- -` where the last commit is not the head or has more checks than one page, as watch's REST
+# read of a head's check runs counts its first page. A list of more PRs than one page is an error. Both
+# strings are one line, built in parts, so no log or error that quotes a call spans lines.
+# shellcheck disable=SC2016 # jq's own $ names, not the shell's
+WATCH_GRAPHQL_ROWS='.data.rateLimit as $l | "\($l.remaining) \($l.limit) \($l.resetAt | fromdateiso8601)",'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' (.data.repository.pullRequests | if .totalCount > (.nodes | length) then error("\(.totalCount) open PRs, past one page") else .nodes[] end'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' | select(.headRefName | startswith("story/")) | .headRefOid as $h'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' | (.commits.nodes[-1].commit // {}) as $c | ($c.statusCheckRollup.contexts // {totalCount: 0, nodes: []}) as $x'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' | [.number, $h, .headRefName, (.updatedAt | fromdateiso8601), .mergeable]'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' + (if $c.oid == $h and $x.totalCount <= ($x.nodes | length)'
+# shellcheck disable=SC2016
+WATCH_GRAPHQL_ROWS+=' then [$x.nodes[] | select(.__typename == "CheckRun")] | [length, ([.[] | select(.status != "COMPLETED")] | length)]'
+WATCH_GRAPHQL_ROWS+=' else ["-", "-"] end) | map(tostring) | join(" "))'
+POLL_WHY_CHARS=200   # the most of a failed GraphQL read's reason pr_poll_graphql says
+
+# poll_rate <output> — set POLL_RATE to the first line of <output> that is a budget, `<remaining> <limit>
+# <reset epoch>` (rate_parse), else empty. A row of watch's list has more fields, and a notice none such.
+# Builtins only.
+poll_rate() {
+  local line
+  POLL_RATE=""
+  while IFS= read -r line; do
+    if rate_parse "${line}"; then POLL_RATE="${line}"; return 0; fi
+  done <<< "$1"
+}
+
+# pr_poll_graphql <loop> <seconds> <owner/repo> pr <n> <head|-> <want|-> <memo|-> [<base> <changed>]
+# pr_poll_graphql <loop> <seconds> <owner/repo> open
+# One poll's reads of a repo as one GraphQL query, run within <seconds>, in place of the loop's REST reads,
+# while GitHub's GraphQL budget allows (poll_graphql_due). It records the budget its reply gives in GH_RATE
+# (rate_keep_graphql), for the pause after it (rate_backoff) and the next poll's check.
+# pr: wait-pr's poll of PR <n>, through ci_gate poll: sets POLL_HEAD to the head fields as wait-pr's REST head
+# read gives them, and, when it judged the commit (<head>, else the PR's last), POLL_RC and POLL_WHY to
+# ci_gate head's exit and lines for it, the expected workflows as head mode reads them (<memo>, <base>,
+# <changed>); POLL_RC is empty when it judged nothing.
+# open: watch's list (WATCH_GRAPHQL): sets POLL_ROWS to watch_rows' rows, each with three more fields, the
+# PR's mergeable state and its head's check run counts (WATCH_GRAPHQL_ROWS; `- -` for none read).
+# Returns 0 on an answer, 142 when a pr read is cut at <seconds>, and 1 when the loop reads by REST, with
+# POLL_REPLIED set when a reply came back all the same (past one page), whose points count toward the pause,
+# and POLL_SPENT set when that is for GraphQL's budget (nearly spent, or a rate limit in the read's error), so
+# the loop's REST reads leave GraphQL out too (wait-pr's head read, PR_REST_HEAD): the
+# budget is nearly spent, or the read failed (a reply past one page too, whose budget is still kept),
+# said once per repo on stderr, `swarm: <loop>: the GraphQL
+# read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`, until one does. An
+# open read cut at <seconds> is such a failure: watch's REST reads are not bounded either.
+pr_poll_graphql() {
+  local loop="$1" secs="$2" repo="$3" kind="$4" out rc=0 left limit reset now err why line
+  shift 4
+  POLL_HEAD="" POLL_RC="" POLL_WHY="" POLL_ROWS="" POLL_SPENT="" POLL_REPLIED=""
+  poll_graphql_due "${loop}" || { POLL_SPENT=1; return 1; }
+  if [[ "${kind}" == pr ]]; then
+    # Its REST reads (the expected workflows, read once a wait) are conditional, as ci_gate head's are.
+    out="$(within "${secs}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" poll "${repo}" "$@")" || rc=$?
+    (( rc != 142 )) || return 142
+    # Any exit but head mode's, POLL_UNJUDGED's and POLL_REST's is no answer: a python3 that is missing or died.
+    (( rc <= POLL_REST )) || { out="ci_gate poll exited ${rc}"; rc=${POLL_REST}; }
+  else
+    # gh's stderr goes to a file of this shell's, read with builtins and removed, so the reason a failure
+    # gives is gh's own last line and never a line of its answer.
+    err="${TMPDIR:-/tmp}/swarm-poll-graphql.$$"
+    out="$(within "${secs}" gh api graphql -f query="${WATCH_GRAPHQL}" -f o="${repo%%/*}" -f r="${repo#*/}" -q "${WATCH_GRAPHQL_ROWS}" 2> "${err}")" || rc=$?
+    why=""; while IFS= read -r line; do [[ -z "${line}" ]] || why="${line}"; done 2>/dev/null < "${err}" || true
+    rm -f "${err}"
+    (( rc != 142 )) || why="no answer within ${secs}s"
+    (( rc == 0 )) || [[ -n "${why}" ]] || why="gh exited ${rc}"
+    (( rc == 0 )) || rc=${POLL_REST}
+    # An answer with no budget line is no reply to this query: an empty one would read as no open PRs, and
+    # the watch would see none of them.
+    poll_rate "${out}"
+    if (( rc == 0 )) && [[ -z "${POLL_RATE}" ]]; then why="an unreadable GraphQL answer"; rc=${POLL_REST}; fi
+    out="${out}${why:+$'\n'error ${why}}"
+  fi
+  poll_rate "${out}"
+  read -r left limit reset <<< "${POLL_RATE}" || true
+  if (( rc == POLL_REST )); then
+    # A reply that came back but cannot stand in for the REST reads (past one page) spent points all the
+    # same: its budget is kept.
+    [[ -z "${POLL_RATE}" ]] || POLL_REPLIED=1
+    rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
+    # The reason: the last line, `error <why>` (ci_gate poll's, or gh's stderr's for watch), cut to POLL_WHY_CHARS.
+    out="${out##*$'\n'}"; out="${out#error }"; out="${out:0:${POLL_WHY_CHARS}}"
+    # A rate limit is GraphQL's budget gone, or GitHub's per-minute limit: the fallback leaves GraphQL out.
+    [[ "${out}" != *[Rr]ate\ [Ll]imit* ]] || POLL_SPENT=1
+    if [[ "${POLL_SAID}" == *" ${repo} "* ]]; then return 1; fi
+    POLL_SAID+="${repo} "
+    echo "swarm: ${loop}: the GraphQL read of ${repo} failed (${out}), so polls read it by REST until one succeeds" >&2
+    return 1
+  fi
+  POLL_SAID="${POLL_SAID// ${repo} / }"
+  rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
+  if [[ "${kind}" == pr ]]; then
+    # ci_gate poll's lines: the budget, the head fields, then its verdict.
+    out="${out#*$'\n'}"
+    POLL_HEAD="${out%%$'\n'*}"; POLL_WHY="${out#"${POLL_HEAD}"}"; POLL_WHY="${POLL_WHY#$'\n'}"
+    (( rc == POLL_UNJUDGED )) || POLL_RC=${rc}
+    return 0
+  fi
+  [[ -z "${out}" ]] || now="$(date +%s)"
+  [[ -z "${out}" ]] || POLL_ROWS="$(awk -v now="${now}" '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && NF == 7 { a = now - $4; print $1, $2, $3, (a > 0 ? a : 0), $5, $6, $7 }' <<< "${out}")"
+  return 0
+}
+
 # first_green <owner/repo> <n> <branch> <sha> — log `first-green <slug>`, outcome ok and the field
 # sha=<sha>, for a PR on story/<slug>, once per PR: wait-pr runs again and again, the builder's and the
 # review agent's at once, so the wait whose mkdir makes the PR's marker (.swarm/first-green/<owner>+<repo>#<n>)
@@ -2518,6 +3089,13 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # pull_request runs there; one still with no run WAIT_PR_GRACE after the first read that found it
 # missing ends the wait the same way, naming it. With no count read, only the checks are judged.
 # ci_gate's "not waited on:" line is printed once, apart from the checks.
+# Each pass reads by one GraphQL query (pr_poll_graphql, ci_gate poll) while GitHub's GraphQL budget allows:
+# its head fields stand in for the head read and its verdict on the head, by ci_gate head's rules, for the
+# check read, so it prints and exits as those reads do. Its first judged read also reads the expected
+# workflows once by REST, as ci_gate head does. A GraphQL read that fails, or a budget under
+# RATE_STOP_PERCENT, sends the pass to the reads below, said once on stderr; merge's own wait
+# (WAIT_PR_FRESH) always takes them. When that is for GraphQL's budget (POLL_SPENT), the head read is
+# REST's PR endpoint (PR_REST_HEAD) in place of gh pr view, which is GraphQL.
 # Concurrent waits on one head share each poll's reads: the ci_gate call alone gets SWARM_POLL_CACHE
 # (.swarm/poll-cache), SWARM_POLL_CACHE_SECONDS, under one poll and one retry pause, and
 # SWARM_POLL_CACHE_AGE, so a read another wait made that recently stands in for this one's
@@ -2531,8 +3109,14 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # runner picks one up: each read that finds the same pending line as the read before, all of it queued,
 # pauses twice as long as the last, from MERGE_POLL up to WAIT_PR_POLL_MAX (SWARM_WAIT_PR_POLL_MAX). Any
 # other pending read (a run in progress, one that finished or appeared, a pending status, no runs yet)
-# pauses MERGE_POLL again. Such a pause that would reach the deadline is cut to a second before it, never
-# under MERGE_POLL, so the wait still reads once more there.
+# pauses MERGE_POLL again. Such a pause that would end less than WAIT_PR_EDGE seconds before the deadline
+# is cut to end that far before it, never under MERGE_POLL, so the wait still reads once more there.
+# Before each pending pause it reads GitHub's budget as its reads last left it (rate_backoff, GH_RATE),
+# GraphQL's after a GraphQL pass, else REST's:
+# low, the pause is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long, cut before the deadline as a back-off
+# is; nearly spent, it lasts until just past the reset, said once on stderr, and moves the default
+# deadline and the graces as the spent budget's wait below does. Merge's own wait (WAIT_PR_FRESH) is
+# never slowed.
 # At <seconds> (default MERGE_CI_SECONDS) it ends naming what it still waits on, with no read after
 # it: no pause runs past it, and each read runs within the time left, so one that hangs ends it too.
 # No read starts at or past the deadline, so --timeout 0 reads nothing and ends timed out (exit 2).
@@ -2556,7 +3140,10 @@ wait_pr() {
   local repo n head="" why what="" err rc pause left missed=0 last="" empty="" start=${SECONDS} oid mergeable base state unknown="" reset="" at
   local spent budget bounded="" ref branch="" changed expect=() unstarted="" item missing gone note noted=""
   local want="" stale="" share aged=0 cache=() queued grown="" cap="${SWARM_WAIT_PR_POLL_MAX:-${WAIT_PR_POLL_MAX}}" backoff
+  local polled pargs prc via
   local usage="usage: swarm.sh wait-pr [--timeout <seconds>] [--head <sha>] <pr-url>"
+  # The file the ci_gate call's REST replies leave the budget in (GH_RATE), which each poll's pause reads.
+  local -x SWARM_GH_RATE="${GH_RATE}"
   # Whole seconds, checked here: sleep failing on 20s or 1m would exit 1, which reads as red.
   for v in SWARM_MERGE_CI_SECONDS SWARM_WAIT_PR_GRACE SWARM_MERGE_POLL SWARM_WAIT_PR_RETRY SWARM_WAIT_PR_POLL_MAX; do
     [[ -z "${!v:-}" || "${!v}" =~ ^[0-9]+$ ]] || wait_pr_fail "${v} is '${!v}', not whole seconds"
@@ -2585,14 +3172,43 @@ wait_pr() {
     # No read starts at or past the deadline: here, and before the check read below, which follows a head
     # read in the same pass (UNKNOWN) or one pass later.
     (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
-    if [[ -z "${head}" || -n "${unknown}" ]]; then
+    # The pass's one GraphQL poll (pr_poll_graphql), while the budget allows: its head fields stand in for
+    # the head read and its verdict on the head for the check read, each used only where the REST reads
+    # below would run. A first read judges the PR's last commit, its expected workflows from the PR's own
+    # base and file count. It failing falls back to those reads; cut at the deadline, it ends the wait as
+    # theirs does. Merge's own wait (WAIT_PR_FRESH) reads by REST, as merges do.
+    polled=""; POLL_RC=""; POLL_SPENT=""; via=rest
+    if [[ -z "${WAIT_PR_FRESH:-}" ]]; then
+      pargs=("${n}" "${head:--}" "${want:--}")
+      if [[ -z "${head}" ]]; then pargs+=("${WAIT_PR_TMP}.expected")
+      elif (( ${#expect[@]} )); then pargs+=("${expect[3]}" "${expect[0]}" "${expect[2]}")
+      else pargs+=(-); fi
+      prc=0; pr_poll_graphql wait-pr "${left}" "${repo}" pr "${pargs[@]}" || prc=$?
+      if (( prc == 0 )); then polled=1; via=graphql; elif (( prc == 142 )); then rc=142; fi
+      # A reply that came back but could not stand in (past one page) spent GraphQL's points as well.
+      [[ -z "${POLL_REPLIED}" ]] || via=both
+      # A poll that fell back took some of the time left: the REST reads get what remains.
+      if [[ -z "${polled}" && ${rc} -eq 0 ]]; then
+        left=$((limit - (SECONDS - start)))
+        (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
+      fi
+    fi
+    if [[ ${rc} -eq 0 ]] && [[ -z "${head}" || -n "${unknown}" ]]; then
       # The head read is retried like a check read: a transient error is as likely here. Its stderr
       # is only the error: a notice beside a good answer (a gh update) is not one.
       # A conflicted PR runs no checks, so it ends here. UNKNOWN on an open PR is GitHub still
       # computing: the PR is read again each poll, its checks read beside it, so a red or green
       # check still ends the wait. A merged or closed PR stays UNKNOWN, so it is not read again.
-      why="$(within "${left}" gh pr view "${n}" --repo "${repo}" --json headRefOid,mergeable,baseRefName,state,changedFiles,headRefName \
-        -q '[.headRefOid, .mergeable, .baseRefName, .state, (.changedFiles | tostring), .headRefName] | join(" ")' 2> "${WAIT_PR_TMP}")" || rc=$?
+      if [[ -n "${polled}" ]]; then why="${POLL_HEAD}"
+      elif [[ -n "${POLL_SPENT}" ]]; then
+        # GraphQL's budget is spent or nearly (POLL_SPENT): the head read goes by REST as well, a conditional
+        # read, so that budget alone cannot stop the wait.
+        why="$(within "${left}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" gh api "repos/${repo}/pulls/${n}" \
+          -q "${PR_REST_HEAD}" 2> "${WAIT_PR_TMP}")" || rc=$?
+      else
+        why="$(within "${left}" gh pr view "${n}" --repo "${repo}" --json headRefOid,mergeable,baseRefName,state,changedFiles,headRefName \
+          -q '[.headRefOid, .mergeable, .baseRefName, .state, (.changedFiles | tostring), .headRefName] | join(" ")' 2> "${WAIT_PR_TMP}")" || rc=$?
+      fi
       read -r oid mergeable base state changed ref <<< "${why}"
       if [[ ${rc} -eq 0 && "${oid}" =~ ^[0-9a-f]{40}$ && -z "${head}" && -n "${want}" && "${oid:0:${#want}}" != "${want}" ]]; then
         # Not --head's head yet: pending, its checks not read. Its mergeable state is that head's, so
@@ -2608,7 +3224,8 @@ wait_pr() {
           head="${oid}"; branch="${ref}"; missed=0; echo "head ${head}"
           [[ ! "${changed}" =~ ^[0-9]+$ ]] || expect=("${base}" "${n}" "${changed}" "${WAIT_PR_TMP}.expected")
         fi
-        [[ -n "${unknown}" ]] || continue
+        # A poll that judged the head goes on to its verdict in this pass: the read the next pass would make.
+        [[ -n "${unknown}" || -n "${POLL_RC}" ]] || continue
       elif [[ ${rc} -ne 142 ]]; then
         rc=3; why="gh cannot read the head of ${url}: $(tail -1 "${WAIT_PR_TMP}")"
       fi
@@ -2616,13 +3233,21 @@ wait_pr() {
     if [[ ${rc} -eq 0 ]]; then
       left=$((limit - (SECONDS - start)))
       (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
-      # The age note is emptied and read with builtins: no process more per poll.
-      aged=0; (( share == 0 )) || : > "${WAIT_PR_TMP}.age"
-      why="$(within "${left}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" ${cache[@]+"${cache[@]}"} \
-        python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" \
-        ${expect[@]+"${expect[@]}"})" || rc=$?
-      (( share == 0 )) || read -r aged 2>/dev/null < "${WAIT_PR_TMP}.age" || true
-      [[ "${aged}" =~ ^[0-9]+$ ]] || aged=0
+      aged=0
+      if [[ -n "${POLL_RC}" ]]; then
+        # The GraphQL poll's verdict: ci_gate head's exit and lines, from its read of the head's checks.
+        why="${POLL_WHY}"; rc=${POLL_RC}
+      else
+        # The age note is emptied and read with builtins: no process more per poll. A pass whose poll
+        # judged nothing reads by REST here, and its pause goes by both budgets.
+        [[ -z "${polled}" ]] || via=both
+        (( share == 0 )) || : > "${WAIT_PR_TMP}.age"
+        why="$(within "${left}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" ${cache[@]+"${cache[@]}"} \
+          python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" \
+          ${expect[@]+"${expect[@]}"})" || rc=$?
+        (( share == 0 )) || read -r aged 2>/dev/null < "${WAIT_PR_TMP}.age" || true
+        [[ "${aged}" =~ ^[0-9]+$ ]] || aged=0
+      fi
       note=""; if [[ "${why}" == *$'\n'* ]]; then note="${why#*$'\n'}"; why="${why%%$'\n'*}"; fi
       [[ -z "${note}" || "${note}" == "${noted}" ]] || { echo "${note}"; noted="${note}"; }
       [[ ${rc} -ne 2 || -z "${unknown}" ]] || why="${why}; mergeable state UNKNOWN"
@@ -2668,9 +3293,25 @@ wait_pr() {
            backoff=${poll}
          fi
          grown=""; (( backoff <= poll )) || grown=1
-         # A read another wait made <aged> seconds ago stood in for this one's: the next poll comes that much
-         # sooner, in step with that wait's.
-         last="${why}"; what="still pending: ${why}"; pause=${backoff}; (( aged <= 0 || aged >= pause )) || pause=$((pause - aged)) ;;
+         last="${why}"; what="still pending: ${why}"; pause=${backoff}
+         # A low budget, GraphQL's after a GraphQL poll, else REST's (rate_backoff; never on merge's own
+         # wait, WAIT_PR_FRESH), stretches the pause, as a back-off does, or waits until the budget resets,
+         # which moves the graces and the default deadline as the spent budget's wait does; with --timeout
+         # that wait is cut before the deadline as a back-off is.
+         RATE_TIMES=1 RATE_WAIT=0
+         [[ -n "${WAIT_PR_FRESH:-}" ]] || rate_backoff wait-pr "${via}"
+         if (( RATE_WAIT > 0 )); then
+           pause=${RATE_WAIT}; grown=1
+           [[ -z "${empty}" ]] || empty=$((empty + pause))
+           [[ -z "${unstarted}" ]] || unstarted=$((unstarted + pause))
+           [[ -z "${stale}" ]] || stale=$((stale + pause))
+           [[ -n "${bounded}" ]] || limit=$((limit + pause))
+         else
+           (( RATE_TIMES == 1 )) || { pause=$((pause * RATE_TIMES)); grown=1; }
+           # A read another wait made <aged> seconds ago stood in for this one's: the next poll comes that
+           # much sooner, in step with that wait's.
+           (( aged <= 0 || aged >= pause )) || pause=$((pause - aged))
+         fi ;;
       142) wait_pr_fail "timed out after $((SECONDS - start))s: a read of ${head:-the head of ${url}} did not return${what:+; ${what}}" ;;
       *) err="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "${why}")"
          # The budget is read once, while the one reset wait is unspent, and never on a secondary limit,
@@ -2704,11 +3345,14 @@ wait_pr() {
          fi ;;
     esac
     # A pause that would reach the deadline is cut to it, and the wait ends there with no more reads:
-    # a read after it could be green and exit 0 past the deadline. A back-off pause (grown) is first cut
-    # to a second before the deadline, when that is still a poll or more, so the stretch before the
-    # deadline gets a read as it would without the back-off.
+    # a read after it could be green and exit 0 past the deadline. A back-off pause (grown) that would
+    # end less than WAIT_PR_EDGE seconds before the deadline is first cut to end that far before it,
+    # when that is still a poll or more, so the stretch before the deadline gets a read as it would
+    # without the back-off. One second is too little: SECONDS counts whole seconds, so after a pause
+    # it can read a second more than the pause lasted, and the next pass then finds the deadline
+    # passed and ends with no read.
     left=$((limit - (SECONDS - start)))
-    [[ -z "${grown}" ]] || (( pause < left || left - 1 < poll )) || pause=$((left - 1))
+    [[ -z "${grown}" ]] || (( left - pause >= WAIT_PR_EDGE || left - WAIT_PR_EDGE < poll )) || pause=$((left - WAIT_PR_EDGE))
     grown=""
     if (( pause >= left )); then
       (( left <= 0 )) || sleep "${left}"
@@ -2744,6 +3388,8 @@ release_upgrade() {
       files\ *) echo "warning: v$3's GitHub release has no uploaded ${RELEASE_UNMET#files }, so the plugin was not updated: once each is uploaded, ${hint}" ;;
       branch\ *) at="${RELEASE_UNMET#branch }"
         echo "warning: ${RELEASE_BRANCH} is at ${at% *}, not at v$3's tag commit ${at##* }, so the plugin was not updated: once release.yml has moved it there, ${hint}" ;;
+      other\ *) at="${RELEASE_UNMET#other }"
+        echo "warning: v$3's tag is on ${at:0:7}, not on ${2:0:7}, the release's own merge commit through the merge queue, so the plugin was not updated and no agent was moved: v$3 may hold another PR's code; check what it holds, then ${hint}" ;;
       *) echo "warning: no tag v$3 on the base at or after ${2:0:7} with a published GitHub release, so the plugin was not updated: once there is, ${hint}" ;;
     esac
     return 0
@@ -2822,7 +3468,7 @@ plugin_own() {
 
 # release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: its
 # tag is on <merge commit>, or on a later commit of <base> (a later push's release run can tag first:
-# release.yml runs one at a time); its GitHub release is published and lists each file release_files
+# release.yml runs one at a time; through a merge queue, on <merge commit> alone, RELEASE_EXACT); its GitHub release is published and lists each file release_files
 # names, by exact name, in state uploaded; and RELEASE_BRANCH is at the tag's commit. Equal, not ahead:
 # a later release run that moved it on means an update would install that later version. It waits up
 # to RELEASE_WAIT seconds for the release workflow, which a green main need not have waited for and
@@ -2834,6 +3480,8 @@ plugin_own() {
 #   branch <sha7> <tag sha7>     RELEASE_BRANCH is not at the tag; <sha7> is `a commit gh cannot read`
 #                                on a failed or malformed read
 #   tag                          no tag on the base, or a release that is a draft or cannot be read
+#   other <tag sha>              with RELEASE_EXACT set (a release through a merge queue, merge_pr), the
+#                                tag is on another commit than RELEASE_EXACT: it fails at once
 release_confirmed() {
   local end tag seen="" good="" v files rel ref
   RELEASE_UNMET=tag
@@ -2842,6 +3490,11 @@ release_confirmed() {
   while :; do
     RELEASE_UNMET=tag
     tag="$(within "$(release_left "${end}")" gh api "repos/$1/git/ref/tags/v$3" 2>/dev/null | json "d['object']['sha']" 2>/dev/null)" || tag=""
+    # Through a merge queue the tag must be on the release's own merge commit: on a later one, a PR
+    # queued with it landed in the same push, and the release holds that PR's code too.
+    if [[ -n "${RELEASE_EXACT:-}" && "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${RELEASE_EXACT}" ]]; then
+      RELEASE_UNMET="other ${tag}"; return 1
+    fi
     if [[ "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${seen}" ]]; then
       v="$(release_on_base "$1" "$2" "${tag}" "$4" "${end}")"
       [[ -z "${v}" ]] || { seen="${tag}"; good="${v}"; }
@@ -2958,6 +3611,23 @@ release_moved() {
   [[ "${now}" != "${RELEASE_BASE}" ]] || return 0
   echo "origin/$2 moved from ${RELEASE_BASE:0:7} to ${now:0:7} since the release check, so it runs again"
   release_check "$@"
+}
+
+# release_queue_empty <owner/repo> <base> <pr> <command> — merge --release's read of <base>'s merge queue,
+# under merge's lock and just before it enqueues <pr>. It refuses, enqueuing nothing, while the queue
+# holds any PR but <pr> (naming each, and how many more past the first 100), saying to run <command>
+# again once they have landed. It refuses too when the read fails, or finds no queue on <base>.
+release_queue_empty() {
+  local out others query
+  # The PRs in the queue (GraphQL repository.mergeQueue(branch:).entries).
+  # shellcheck disable=SC2016 # GraphQL variables, not shell ones
+  query='query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }'
+  out="$(gh api graphql -f o="${1%%/*}" -f r="${1#*/}" -f b="$2" -f query="${query}" 2>&1)" \
+    || merge_fail "--release: cannot read the merge queue on $2 (${out##*$'\n'}), so #$3 was not enqueued: run ${4} again"
+  others="$(N="$3" json "(lambda q, n: ', '.join(['#%d' % x['pullRequest']['number'] for x in q['nodes'] if x['pullRequest']['number'] != n] + ['%d more' % (q['totalCount'] - len(q['nodes']))] * (q['totalCount'] > len(q['nodes']))))(d['data']['repository']['mergeQueue']['entries'], int(e['N']))" <<< "${out}" 2>/dev/null)" \
+    || merge_fail "--release: cannot read the merge queue on $2 (an answer with no queue entries), so #$3 was not enqueued: run ${4} again"
+  [[ -z "${others}" ]] \
+    || merge_fail "--release: the merge queue on $2 holds ${others}, so #$3 was not enqueued: a PR queued with the release could land in its push and take its tag; run ${4} again once they have landed"
 }
 
 # release_parent <owner/repo> <merge commit> <base> — 0 when the merge commit's first parent, read
@@ -3336,7 +4006,12 @@ queued_sent() {
 # poll finds that agent no longer waiting (state in .swarm/state). With escalate_ladder set, a watch
 # with --epic or --backlog steps up a story of its own whose PR went red on STEP_UP_RED_HEADS heads of
 # its build (ci_red_scan); the lead's bare watch leaves that to the story's conductor.
-# Concurrent watches share each poll's reads: the open-PR list (watch_rows), each head's check runs and
+# Each repo's poll reads by one GraphQL query (pr_poll_graphql open) while GitHub's GraphQL budget allows:
+# the open-PR list, each PR's mergeable state and its head's check run counts, which stand in for the
+# REST reads below, and for those alone; queued_line's and the ladder's reads stay as they are. A GraphQL
+# read that fails, or a budget under RATE_STOP_PERCENT, sends that repo's poll to the REST reads, said
+# once on stderr. A GraphQL read is never shared or conditional.
+# On the REST reads, concurrent watches share each poll's reads: the open-PR list (watch_rows), each head's check runs and
 # queued_line's ci_gate age reads go through the poll cache (bin/lib/poll_cache.py, .swarm/poll-cache),
 # which takes a read another watch, or next's queued: lines (next_queued), made under WATCH_SHARE seconds
 # ago, and keeps a read only when it succeeded. WATCH_SHARE is one second under a poll (WATCH_POLL,
@@ -3347,6 +4022,10 @@ queued_sent() {
 # Those reads, the mergeable one too, are conditional (WATCH_ETAG, bin/gh-shim/gh's SWARM_GH_ETAG): a
 # read GitHub finds unchanged since the last is its 304, which costs no rate limit, and gives the answer
 # a plain read would, so it is never stale. The ladder's reads (ci_red_scan) stay plain.
+# Their replies leave GitHub's REST budget in GH_RATE (SWARM_GH_RATE), and a GraphQL poll's reply its
+# GraphQL budget; each pause between polls reads the budget the poll spent, GraphQL's when every repo
+# read by GraphQL (rate_backoff): low, the poll is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long; nearly
+# spent, the watch waits until just past the reset, said once on stderr.
 # A conductor's `watch --epic <slug>`, with no repos named, prints `epic-done: <slug> has no agent work
 # left` and exits 0 on a poll that lists every repo, finds no open PR of the epic's stories
 # (epic_pr) and no agent work left in the epic (agent_work_left, the rule of conductor_note's finish:
@@ -3356,8 +4035,10 @@ queued_sent() {
 # sees only those, so it never says it.
 watch_prs() {
   local WATCH_HEADS WATCH_NAMES WATCH_REPOS repo WATCH_SHARE epic="" listed epic_open
-  # The folder watch's polling reads (watch_gh, watch_mergeable, queued_line's) keep their ETags in.
+  # The folder watch's polling reads (watch_gh, watch_mergeable, queued_line's) keep their ETags in, and
+  # the file their replies' REST budget goes to (GH_RATE), which each pause reads (rate_backoff).
   local WATCH_ETAG="${PROJECT_DIR}/.swarm/gh-etag"
+  local -x SWARM_GH_RATE="${GH_RATE}"
   [[ "${1:-}" != --epic || $# -ne 2 ]] || epic="$2"
   watch_scope "$@"; watch_repos die
   WATCH_SHARE="$(watch_share)"
@@ -3375,14 +4056,20 @@ watch_prs() {
   # warned: a mergeable read failed this poll, said once. Each PR's state is read only where a branch
   # below uses it, so a watch that returns at one PR reads none past it. unlisted: the repos whose list
   # failed, said once until it next succeeds. unread: the PRs whose check-runs read failed, likewise.
-  local warned unlisted=" " rows runs why unread=" "
+  local warned unlisted=" " rows runs why unread=" " via used prc row_merge row_total row_pending
   # epic_known, epic_extra, epic_said: epic_unlisted's resolved repo names, the owner/names it added and
   # the failures it has said.
   local epic_known=" ${WATCH_NAMES[*]} " epic_extra="" epic_said=" "
   while :; do
-    warned=""; listed=1; epic_open=""
+    warned=""; listed=1; epic_open=""; used=" "
     for repo in "${repos[@]}"; do
-      if ! rows="$(watch_rows "${repo}")"; then
+      # The repo's one GraphQL poll (pr_poll_graphql open), while the budget allows: its rows carry each PR's
+      # mergeable state and check run counts, which stand in for watch_mergeable's and the check-runs read.
+      # It failing falls back to the REST list (watch_rows) and those reads, as does a row with no counts
+      # for its check runs alone.
+      prc=0; pr_poll_graphql watch "${WATCH_POLL}" "${repo}" open || prc=$?
+      if (( prc == 0 )); then rows="${POLL_ROWS}"; used+="graphql "
+      elif ! { used+="rest "; [[ -z "${POLL_REPLIED}" ]] || used+="graphql "; rows="$(watch_rows "${repo}")"; }; then
         listed=""
         if [[ "${unlisted}" != *" ${repo} "* ]]; then
           echo "swarm: watch: gh cannot list ${repo}'s open PRs: ${rows##*$'\n'}" >&2; unlisted+="${repo} "
@@ -3390,7 +4077,7 @@ watch_prs() {
         continue
       fi
       unlisted="${unlisted// ${repo} / }"
-      while read -r n sha br age; do
+      while read -r n sha br age row_merge row_total row_pending; do
         [[ -n "${n}" ]] || continue
         [[ -z "${epic}" ]] || ! epic_pr "${epic}" "${heads}" "${br}" || epic_open=1
         [[ -z "${heads}" || " ${heads} " == *" ${br} "* ]] || continue
@@ -3424,9 +4111,13 @@ watch_prs() {
           continue
         fi
         # A failed read (a spent rate limit prints an error body and exits 1) counts as unknown for this
-        # poll, said once per PR, with gh's reason, until a read of that PR next succeeds.
-        if ! runs="$(watch_gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100" \
-          -q '"\(.check_runs|length) \([.check_runs[]|select(.status!="completed")]|length)"' 2>&1)" \
+        # poll, said once per PR, with gh's reason, until a read of that PR next succeeds. The GraphQL
+        # row's counts, when it has them, are that read's answer; a REST read in their place counts toward
+        # the pause as a REST read (used). queued_line's and the ladder's reads, which fail quietly, do not.
+        if [[ "${row_total}" =~ ^[0-9]+$ && "${row_pending}" =~ ^[0-9]+$ ]]; then
+          runs="${row_total} ${row_pending}"
+        elif ! { used+="rest "; runs="$(watch_gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100" \
+          -q '"\(.check_runs|length) \([.check_runs[]|select(.status!="completed")]|length)"' 2>&1)"; } \
           || ! [[ "${runs}" =~ ^[0-9]+\ [0-9]+$ ]]; then
           if [[ "${unread}" != *" ${repo}#${n} "* ]]; then
             why="$(sed -n 's/.*"message": *"\([^"]*\)".*/\1/p' <<< "${runs}" | head -n 1)"
@@ -3485,7 +4176,13 @@ for a in json.load(sys.stdin)["result"]["agents"]:
       && epic_unlisted "${epic}" "${heads}" "${repos[@]}"; then
       echo "epic-done: ${epic} has no agent work left"; return 0
     fi
-    nap "${WATCH_POLL}"
+    # A low budget stretches the poll, or waits for its reset, which is a time of day, not scaled: the one
+    # the poll read by, or the slower of the two when it read by both.
+    via=rest
+    [[ "${used}" != *" graphql "* ]] || via=graphql
+    [[ "${used}" != *" graphql "* || "${used}" != *" rest "* ]] || via=both
+    rate_backoff watch "${via}"
+    if (( RATE_WAIT > 0 )); then sleep "${RATE_WAIT}"; else nap "$((WATCH_POLL * RATE_TIMES))"; fi
   done
 }
 
@@ -3578,9 +4275,9 @@ opened_due() {
   ! grep -qx "head: $2" "${r}.md" 2>/dev/null && [[ "$(cat "${r}.head" 2>/dev/null)" != "$2" ]]
 }
 
-# watch_rows <owner/repo> — watch's list: each open story/* PR as `<number> <head sha> <head ref>
-# <seconds since its last update>` (0 when the local clock is behind GitHub's), through REST, whose budget
-# is apart from GraphQL's (gh pr list spent that dry under a swarm). A row that does not parse is left
+# watch_rows <owner/repo> — watch's list when its GraphQL poll falls back: each open story/* PR as
+# `<number> <head sha> <head ref> <seconds since its last update>` (0 when the local clock is behind
+# GitHub's), through REST, whose budget is apart from GraphQL's. A row that does not parse is left
 # out. When gh fails it fails, printing gh's output, its last line the error. Read through watch_gh, so
 # concurrent watches share it. gh prints each PR's last update as epoch seconds, and the age is taken
 # from the local clock here: a filter that read the clock (jq's now) would make a conditional read's kept
@@ -3597,11 +4294,14 @@ watch_rows() {
   awk -v now="${now}" '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && NF == 4 { a = now - $4; print $1, $2, $3, (a > 0 ? a : 0) }' <<< "${list}"
 }
 
-# watch_mergeable — watch's read of the PR it is on (repo, n), through REST, a conditional read (WATCH_ETAG,
+# watch_mergeable — watch's mergeable state of the PR it is on (repo, n): the GraphQL row's (row_merge), else
+# a read through REST, a conditional read (WATCH_ETAG,
 # watch_gh): sets its mergeable to MERGEABLE, CONFLICTING or UNKNOWN (null: GitHub still computing it). A failed read, or another answer,
 # is UNKNOWN, said once a poll (warned): a state kept from an earlier read could be a stale MERGEABLE on a
 # head that now conflicts.
 watch_mergeable() {
+  # The poll's GraphQL row gave it (watch_prs' row_merge): no read.
+  if [[ "${row_merge:-}" =~ ^(MERGEABLE|CONFLICTING|UNKNOWN)$ ]]; then mergeable="${row_merge}"; return 0; fi
   mergeable="$(SWARM_GH_ETAG="${WATCH_ETAG:-}" gh api "repos/${repo}/pulls/${n}" -q 'if .mergeable == null then "UNKNOWN" elif .mergeable then "MERGEABLE" else "CONFLICTING" end' 2>/dev/null)" \
     && [[ "${mergeable}" =~ ^(MERGEABLE|CONFLICTING|UNKNOWN)$ ]] && return 0
   mergeable=UNKNOWN
@@ -3821,7 +4521,8 @@ stacked_lines() {
 # --lead prints it; none when there are none), then the agents that need a look or are working, the stacked
 # builds whose parent moved or merged (stacked_lines; no section when there are none), what is
 # waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr); idle agents and blocked stories are only counted unless
-# --all. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
+# --all. Waiting on you starts with question_waits' lines: agents wait --lead found on a prompt question_minutes
+# or more ago, which herdr's list still shows stopped. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
 # tab lists, each read once, after pane_check's pane reads and before status_report.py's, with the Stacked,
 # Waiting on you and Next reads after them, all under the one deadline; a tab with no label shows the name
 # swarm-dev gave it, as where does). A pane with no agent in it is shown as empty: a start that failed. Panes
@@ -3916,6 +4617,9 @@ status_report() {
   else
     echo "Waiting on you"
     waiting="$(waiting_on_user)"
+    # An agent wait --lead found on a prompt question_minutes or more ago, still stopped there.
+    local questions; questions="$(question_waits "${agents}")"
+    [[ -z "${questions}" ]] || waiting="${questions}${waiting:+$'\n'}${waiting}"
     if [[ "${all}" != --all ]]; then
       local blocked
       blocked=$(grep -c '^  blocked:' <<< "${waiting}" || true)

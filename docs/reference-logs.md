@@ -53,13 +53,18 @@ The stall rule skips those lines, because none is a sign of life.
 - `merge`: `merge` writes all its own lines, under the story's or epic's slug (the PR URL with `--board`, or before it knows the item):
   a refusal is one `merge` line saying why, and nothing else (a hold for the user, `held: ...`, ends in a `hold=` field: `hold=protected` for a protected path, `hold=money` for a `costs:` line, and `hold=dropped-lines` when the PR's own merges of the base dropped base lines or could not be checked for them; no other refusal has a field);
   each merge of the base into the PR's branch is one `merge base-merged <new head> from <old head>` line, before the `merge ok` or the refusal that follows it, or `merge merged elsewhere` when the PR merged during the wait, by another `swarm.sh merge` or by hand (§ Merging);
+  a merge of the base that `merge` made itself, keeping both sides of a list-file conflict, has a `merge base-resolved <new head>` line just before its `base-merged` line;
   a story PR that changes a protected path, under `merge_protected = on`, gets one `merge protected path: <path>, merged under merge_protected = on` line, with no field, before the `merge ok` or the refusal that follows it;
+  a PR whose story, or a story it stacks on, has a `costs:` line, under `merge_costs = on`, gets one `merge costs: <slug> has costs: <value>, merged under merge_costs = on` line under the item merged, never under a stacked parent the line names, with no field, before the `merge ok` or the refusal that follows it;
+  a `--board` PR that changes a `costs:` line, under `merge_costs = on`, gets one `merge costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on` line, with no field, in the same place;
   a PR that `gh pr merge` ran on but that never reads as merged is one `merge unconfirmed (<state>)` line;
   otherwise `merge ok`, then `main-ci` with `ok`, `red <checks>`, `timeout (<what it waited on>)` or `error <why>` (a red one followed by `main-red`, target the merge commit, outcome its repo, base and checks; an ok one that clears a red main of that repo and base by `main-green`, outcome its repo, base and the red commit it clears, and a `fix-main` line, outcome `retired: <why>`, for each unstarted fix-main story that retires), then reconcile's lines.
+  Under `merge_protected = code`, the protected-path line ends `merged under merge_protected = code` instead.
   A story's merge that left its wait to a newer merge (§ Merging) logs `main-ci` with `covered by <short sha> (PR #<n>)`, naming that merge's commit and PR.
   Before an ok `main-ci` comes a `flake` line for each run whose rerun went green, outcome `<jobs> <run URL>: <FAIL lines>`, a record that no command reads yet.
   Through a merge queue (§ Merging) it is the same `merge ok`, `main-ci` and reconcile lines, or a single line: `merge dequeued (<reason>): <checks>`, `merge closed while queued`, `merge the head is <sha>, not <sha>, the head that was checked; ...`, `merge gh pr merge --auto failed: <error>`, `merge could not read whether <base> has a merge queue: <error>`, or `merge unconfirmed (<why>)` for a timeout (`timeout (<what it waited on>)`), an error, a PR never read as queued, or a merge with no merge commit.
   A merge at a head other than the checked one is `merge merged at head <sha>, not <sha>, ...` and then reconcile's lines.
+  A `--release` that finds other PRs in the queue logs one line, `merge --release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued: ...`, under the PR's URL.
 - merge guard: The plugin's merge guard (§ Merging) writes an `incident` line, target `-` and outcome `merge-blocked: <form>` or `guard-blocked: <form>`, for each call it blocks.
   A swarm agent's call (`SWARM_AGENT` set) adds the fields `slug=` and `role=`.
   The role comes from `.swarm/agents.tsv`.
@@ -94,6 +99,7 @@ The stall rule skips those lines, because none is a sign of life.
   Both take the incidents' tail.
   `codex-review`'s `slug=` is `SWARM_STORY`, absent when that is unset, and its `role=` that of the agent running it.
   Its own `codex-review` line carries the same `slug=` and `role=`, and `codex=`, how the run ended: `reviewed` (codex reviewed), `fallback`, `skipped` or `failed` (codex exited non-zero with no limit, timeout or unreachable output); flow's `reviewers` section reads it.
+  With `codex = off`, every run says `codex=off`: it started no codex.
   `make test` writes `slug=<slug> role=builder` when the run's branch is `story/<slug>`, and neither on any other branch.
   Its `version=` is the one in the checkout's `.claude-plugin/plugin.json`, left out when that cannot be read.
   A command that finishes in time writes no `reap` line.
@@ -324,11 +330,19 @@ no sign that an agent is alive.
 ## Flow and features
 
 `swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]` prints the project's
-numbers in sections, one per `bin/lib/flow_<name>.py` in name order, each under a `## <name>` line:
+numbers in sections, one per section in name order, each under a `## <name>` line:
 `ci_health`, `cost`, `epic_totals`, `features`, `gh_calls`, `holds`, `idle_slots`, `incidents`, `lead_queue`, `merge_ins`, `merges`, `model_fit`, `panes`, `predictions`, `review_loops`, `reviewers`, `run_times`, `start_failures`, `tell_refusals`, `test_runs`, `throughput` and `time_in_state`. Each section gets the window (`--since` and
 `--until`, which must be real dates, and `--epic`), the log paths and the `outcomes` rows, and calls
 `gh` itself if it needs to. A new section is a new file, so adding one changes neither `flow` nor
-the others. `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
+the others.
+A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, a folder that holds no marker yet.
+`flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
+When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
+`flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
+A name that is both a `.py` file and a marker fails the run before any section runs.
+With no marker, `flow` needs no binary and starts nothing new.
+`flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 
 GitHub history that is finished never changes, so `flow`
@@ -384,6 +398,8 @@ A read of many pages is not kept: the shim reads it again plainly and marks its 
 A 304 names no next page, so a kept full page cannot show that a second page appeared; watch's list puts the most recently updated PR first for that reason, and the CI reads carry a total count, which changes when they grow.
 A `-q` filter that reads the clock or the environment (jq's `now`, `env` or `$ENV`) is never conditional, since a kept output would hold an old value.
 About one write in 1000 (`SWARM_GH_TRIM_EVERY`) deletes the files there older than a day, so a marked list is tried again.
+A conditional read's reply also names GitHub's REST budget, and the shim writes it to `.swarm/gh-rate` as its first line, `<remaining> <limit> <reset epoch>`, through a temp file it renames; the poll loops read it before each pause ([§ The lead](reference-lead.md#the-lead)).
+The shim keeps the file's `graphql` line, which wait-pr's and watch's GraphQL polls write, after it.
 
 The `ci_health` section prints one TSV row, `prs heads ci_min_median red_runs_per_pr flakes`, over
 the github.com PRs of the `outcomes` rows dated in the window (with `--epic`, that epic's); a PR
@@ -1001,15 +1017,15 @@ code scanner often does), so the lead also triages `swarm.sh findings <repo> <pr
 every check run of the PR's head, and its open code-scanning alerts (the first 100 of each). Each is fixed, or rebutted in
 the PR with a reason; none is silenced or dismissed.
 GitHub's runner-migration notice (a runner image such as `ubuntu-latest` moving to a new version) is not about the PR and is not a finding, so it is neither fixed nor rebutted.
-findings also reads the PR's diff and body. A
-test the diff adds (Go `func TestX`, Python `def test_x`, a `check` line in `tests/*_test.sh`, a JS
-`it(` or `test(`) needs a line in the body with FAIL and its name, which the builder pastes from the
-mutation run. findings prints each test without one as `rules-unchecked`, with the command that
-logs it, `log-finding --reviewer ci`. A moved test is skipped: an added test line that matches a test
-line the same diff removes, from another file or elsewhere in the same one, with leading and
-trailing whitespace ignored. A removed line counts only where an added one would: in a test file,
-outside a heredoc. Each removed line covers one added line, so a test added beside a moved one
-still needs its FAIL line.
+findings also reads the PR's diff and body.
+A test the PR creates needs a line in the body with FAIL and its name, which the builder pastes from the mutation run.
+A test is named on a line the diff adds: Go `func TestX`, Python `def test_x`, a `check` line in `tests/*_test.sh`, a JS `it(` or `test(`.
+findings prints each test without one as `rules-unchecked`, with the command that logs it, `log-finding --reviewer ci`.
+A test whose name is on a test line the diff removes is not new, so it is skipped: the PR changed its lines, or moved it from another file or elsewhere in the same one.
+A removed line counts only where an added one would: in a test file, outside a heredoc.
+A test named on no line the diff adds, such as a Go test whose body changed below its `func` line, needs no FAIL line.
+A new `tests/*_test.sh` file is one test, named by its path.
+A FAIL line covers it when it names the file by its path or bare file name, such as make test's `FAIL tests/fail_lines_test.sh 3s`, or names one of its checks.
 
 ### swarm.sh retro
 
@@ -1020,10 +1036,15 @@ Its window starts on the day of the tag's commit (`git log -1 --format=%cs <tag>
 With `origin/HEAD` unset it stops and asks for `--since <tag>`, and a tag the repo does not have stops it with an error that names the tag.
 The first line names the tag and the window's first day.
 The second names the `swarm.sh` that wrote the report: its short commit when it runs from the top of a git checkout, or else the version in its `.claude-plugin/plugin.json` and that it is not a git checkout, as in the plugin cache.
-Then `bin/lib/retro_report.py` runs each `bin/lib/retro_<name>.py` in name order, under a `## <name>` heading.
+Then `bin/lib/retro_report.py` runs each section in name order, under a `## <name>` heading.
 Each section gets the tag, the window's day, the project and board folders, the paths of `events.tsv` and `findings.tsv`, the memory folder, and a file of the declined out-of-scope and deferred findings since that day that no story has picked up.
 A section that fails prints `error: <name>: <message>`, the other sections still run, and retro exits 1.
-A new list is a new `retro_<name>.py`, and the runner does not change.
+A new list is a new `retro_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/retro/, and the runner does not change.
+That folder holds no marker yet.
+`retro` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
+When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+A name that is both a `.py` file and a marker fails the run before any section runs.
+With no marker, `retro` needs no binary and starts nothing new.
 The lists, in name order:
 
 **findings.** The declined out-of-scope and deferred findings since the tag that no story has picked up.

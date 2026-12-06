@@ -150,8 +150,13 @@ trees() {
   # runs, on b's once it has exited.
   printf '%s\n' '(exec gh api solo > /dev/null 2>&1) &' 'sleep 2' 'exit 0' > "${A}/solo.sh"
   printf '%s\n' '(sleep 0.5; exec gh api solo > /dev/null 2>&1) &' 'exit 0' > "${B}/solo.sh"
-  # a: the step ends (it leaves done) before the command makes its last call and exits.
-  printf '( gh api st-1; gh api st-2; : > done ) > /dev/null 2>&1 &\nwhile [ ! -e done ]; do sleep 0.05; done\ngh api fg-1 > /dev/null 2>&1\nexit 0\n' > "${A}/step.sh"
+  # a: the step ends (it renames go to done, so a leaves the same files as b) before the command makes
+  # its last call and exits. The command waits for done in a foreground subshell, which leaves go, and
+  # the step calls only once go is there.
+  # So the step is never the command's youngest child while it calls: a sleep loop in the command
+  # itself left the step its youngest child between two sleeps, and a call made then was taken as
+  # waited on at once, on calls:fg.
+  printf '( while [ ! -e go ]; do sleep 0.05; done; gh api st-1; gh api st-2; mv go done ) > /dev/null 2>&1 &\n( : > go; while [ ! -e done ]; do sleep 0.05; done )\ngh api fg-1 > /dev/null 2>&1\nexit 0\n' > "${A}/step.sh"
   # b: the command makes that call and exits first; the step's calls come once it has gone.
   printf 'gh api fg-1 > /dev/null 2>&1\n( sleep 0.3; gh api st-1; gh api st-2; : > done ) > /dev/null 2>&1 &\nexit 0\n' > "${B}/step.sh"
 }

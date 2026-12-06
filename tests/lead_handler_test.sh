@@ -13,7 +13,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 HOME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SWARM="${HOME_DIR}/bin/swarm.sh"
-KINDS="held|escalated|merge|kept|no-agent|no-review|step-up failed|unsent brief|idle|prompt|unmerged|conflict|planned|plan-missing"
+KINDS="held|escalated|merge|kept|no-agent|no-review|step-up failed|unsent brief|idle|prompt|unmerged|conflict|planned|plan-missing|plan-stalled"
 GAPS=""   # none now: every kind has its arm
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
@@ -111,6 +111,13 @@ board() {
                   perl -e 'my $t = time - 3600; utime $t, $t, shift' "${P}/docs/epics/s.md"
                   echo "w:p1 survey-s" > "${P}/.swarm/state/scope-s"; echo '{"summary":"s","facts":[]}' > "${P}/.swarm/s/survey.json"
                   touch "${P}/.swarm/s/started/critic"; perl -e 'my $t = time - 1800; utime $t, $t, shift' "${P}/.swarm/s/started/critic" ;;
+    # The same plan swarm, its survey working in pane w:p1 with a .partial unchanged for 61 minutes.
+    plan-stalled) mkdir -p "${P}/docs/epics" "${P}/.swarm/s/started"; printf -- '---\nstatus: active\n---\n\n# s\n' > "${P}/docs/epics/s.md"
+                  perl -e 'my $t = time - 10800; utime $t, $t, shift' "${P}/docs/epics/s.md"
+                  echo "w:p1 survey-s" > "${P}/.swarm/state/scope-s"; touch "${P}/.swarm/s/started/survey-s"
+                  echo '{"summary":"s"}' > "${P}/.swarm/s/survey.json.partial"
+                  perl -e 'my $t = time - 3660; utime $t, $t, @ARGV' "${P}/.swarm/s/started/survey-s" "${P}/.swarm/s/survey.json.partial"
+                  echo '{"name":"survey-s","agent_status":"working","pane_id":"w:p1"}' > "${ROOT}/agents" ;;
     *) echo "FAIL no board for kind ${1}: add one"; fails=$((fails + 1)) ;;
   esac
 }

@@ -239,6 +239,21 @@ whose read failed. When a repo's read fails on 3 heads passes in a row (`SWARM_L
 clears it: check `gh auth status` and that gh can see the repo. A repo with no clone or no origin has no
 PR to list.
 
+**A stacked story whose parent merged with no builder to restack it wakes the lead too.**
+When reconcile sees a parent's PR merged, it restacks each story stacked on it ([reference-building.md § Building](reference-building.md#building), Stacked builds).
+A child whose builder is open is told to merge the base in.
+A child with no builder open, or whose builder could not be told (a tell refused or replaced, or a base reconcile could not read), gets a line instead:
+
+- `restack: <slug> <PR URL> (parent <p> merged), exit: start a builder in <slug>'s worktree to merge the base in and push, as its Stacked line in swarm.sh status says`
+
+The lead runs the exit, or hands it to the child's conductor.
+The builder's brief is the one the conductor's Stacked rule gives for a `(no builder)` line.
+The line reads `.swarm/restack/<slug>` and the last heads pass's `.swarm/lead/prs`, so a poll makes no gh call.
+It goes for good once a heads pass made after the merge reads the child's PR on a new head.
+An older pass's head says nothing about a push since the merge, so it keeps the line.
+The record goes once the story is off the board or done.
+A PR the heads pass did not list keeps its line.
+
 **A red base wakes the lead too, whoever merged into it.** The same heads pass reads the base of the
 project's repo and of each repo the board's stories name, picked as a build picks it: the first
 `base_branches` entry GitHub has, else the repo's default branch, asked once a run. It also reads the base
@@ -314,6 +329,30 @@ base's read fails on 3 heads passes in a row (`SWARM_LEAD_PRS_WARN_AFTER`, the s
 `wait --lead` prints one `warning: wait --lead could not read CI on <base> of <owner/repo> ...` line on
 stderr, or `could not tell the base of <owner/repo>` when it could not pick the base. The lead clears it:
 check `gh auth status`, that gh can see the repo, and `base_branches`.
+
+**The poll loops slow down as GitHub's REST budget runs low.**
+Between 2026-12-04 21:41 and 2026-12-05 10:32 UTC the swarm spent all 5,000 of its hourly REST calls four times.
+Each time, `watch`, `wait-pr` and `wait --lead` polled at full speed until the budget hit 0, then every gh call failed until the reset, and merges stopped partway.
+So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, as its first line: `<remaining> <limit> <reset, in epoch seconds>`.
+`watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
+Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
+`wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
+Under 20% of the limit left, they pause twice their interval.
+Under 10%, they pause four times their interval.
+Under 2%, they wait until 5 seconds past the reset, and say so once on stderr: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when it resets (<remaining> of <limit> REST calls left)`.
+A missing file, one that cannot be read, and one whose reset time has passed mean the normal interval.
+`wait-pr` treats that wait like its wait for a spent budget: the default deadline and the no-check grace move by it.
+With `--timeout`, a longer pause is cut to end two seconds before the deadline, as its queued back-off is, so it still reads once more there.
+`wait --lead` never sleeps past its timeout.
+Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
+`watch` and `wait-pr` poll by GraphQL ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
+Each writer keeps the other's line.
+After a poll that read by GraphQL, the pause goes by GraphQL's line, with the same thresholds, so a spent REST budget does not slow it.
+Under 2% of GraphQL's limit, the next polls read by REST, and REST's line sets their pauses.
+A poll that read by both, such as a watch over repos read each way, takes the slower of the two pauses.
+When both are nearly spent and GraphQL's resets first, the wait ends at GraphQL's reset: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when GraphQL's resets (<remaining> of <limit> REST calls and <remaining> of <limit> GraphQL points left)`.
+`wait --lead` goes by REST's line alone.
+With the two loops polling by GraphQL, fewer reads write REST's line, so it is more often past its reset, and then `wait --lead` keeps its normal interval.
 
 **A usage estimate past `usage_warn_percent` wakes the lead once a week.** With the key set, each poll
 reads the session logs at most once every 10 minutes (`SWARM_USAGE_EVERY`, 600 seconds). The first time
@@ -395,8 +434,19 @@ The kinds and their exits:
 - `prompt`: a permission prompt, a menu or a dialog waits on an answer, with no command running
   under it. Exit: `the user answers it in pane <pane>`. Claude Code's usage-limit dialog is not one:
   `wait` answers it.
+  `.swarm/lead/stuck` also keeps when the stop was first found on the prompt.
+  Once it has waited `question_minutes` (default 60), the line comes again with its wait: `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`.
+  N counts whole periods of `question_minutes`, so the line changes, and prints again, once each period.
+  A stop that has waited less gets its line once, with no wait in it.
+  `swarm.sh status` lists each such agent first under Waiting on you, as `question: <agent> waiting <N> min, exit: <exit>`, with N in whole minutes and the exit its last `prompt:` line named.
+  It lists one only while herdr still shows it blocked, idle or done in that pane, and its session log shows no work since `wait --lead` last read it.
 - `login`: the turn ended on "Please run /login". Exit: `the user runs /login, then swarm.sh tell
   <agent> resume <file>`.
+  On Bedrock (`CLAUDE_CODE_USE_BEDROCK` is 1 or true in the session that runs `wait --lead`), /login renews nothing, and a resumed agent keeps its dead token.
+  The exit there starts a new agent where a command can, and the new agent takes the lead's live token.
+  For a ready story's builder the exit is `herdr pane close <pane> then swarm.sh restart <slug>, or swarm.sh hold <slug> <reason>`, as a `no-agent:` line would name it.
+  For a builder whose story is not ready it is `tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready`, since `swarm.sh restart` refuses that story.
+  For any other agent it is `start <agent> again by the restart rule in commands/swarm.md, which closes its pane first`.
 - `api-error`: the turn ended on Claude Code's `API Error:` (or `API Error (<model>):`) line, a model
   error among them. It comes only while no
   `swarm.sh wait` naming the agent runs, since a running `wait` resumes it and ends once it gives
@@ -404,6 +454,24 @@ The kinds and their exits:
   the wait runs, `.swarm/lead/stuck` keeps the work time from before it, so when the wait ends the
   same API error wakes the lead again only if the agent did new work in between. Exit:
   `herdr agent read <agent>, then tell the user what it shows`.
+- `sleep`: the turn ended on Claude Code's `API Error: Your computer went to sleep mid-response`, which it prints when the machine the swarm runs on sleeps mid-turn.
+  `wait --lead` resumes the agent itself, with `swarm.sh tell <agent> resume <file>` run in the background.
+  The file, `.swarm/lead/resume/<agent>.md`, says the machine slept and asks the agent to check again the state it was acting on before it repeats any step.
+  The tell logs its own `tell:resume` line.
+  Exit: `none, wait --lead resumed it (swarm.sh tell <agent> resume <file>)`.
+  The exit is `swarm.sh tell <agent> resume <file>, which wait --lead could not start` when no resume started.
+  That happens when the file cannot be written, when another poll holds `.swarm/lead/resume/<agent>.lock` while it starts one, or when the tell for an earlier stop still runs.
+  It resumes once per stop: the next poll of the same stop, with no new turn, sends nothing.
+  Neither does a poll that overlaps the one that resumed it, while a new `wait --lead` takes over, when it reads the same pane and turn as the one the resume was sent on.
+  If the tell ends without sending the resume or queueing it, the next poll of that stop wakes the lead with `swarm.sh tell <agent> resume <file>, since wait --lead's resume did not go (<the tell's output file>)`.
+  If it failed after herdr may have sent it, the exit is `herdr agent read <agent>, then swarm.sh tell <agent> resume <file> only if it is still on the sleep stop, since wait --lead's resume may have reached it (<the tell's output file>)`.
+  A sleep stop after the agent moved on, or after a turn, is a new stop and gets one more resume.
+  So is one in a new pane, and one whose turn, from its last prompt to the error, differs from the one resumed, as when the resumed turn hit the sleep error again before it did any work of its own.
+  Text in the input box or the footer, and lines that scroll off above that prompt, do not count.
+  When the prompt is missing from either read, the error line decides, as it does for the stops `wait` logs.
+  Such a new stop wakes the lead with its line again, as any new stop does.
+  Each resume's text ends with its time, so two resumed turns never read the same.
+  Like `api-error`, it comes only while no `swarm.sh wait` naming the agent runs, since that wait resumes it as an API error.
 - `manual`: the footer under the input box says manual mode. Exit, for a ready story's builder:
   `herdr pane close <pane> then` the restart or hold a `no-agent:` line names (restart refuses a
   builder herdr still lists). For any other agent: `the user turns manual mode off in pane <pane>`.
@@ -429,7 +497,7 @@ pane the resend sent Enter to in a poll is left for the next poll to read.
 counts a story only when all of these hold:
 
 - It is ready, or in review under `merge = agent`. A story waiting on the user is left out:
-  awaiting their merge under `merge = human`, `costs: money` or `kept:`, green or not. A story in
+  awaiting their merge under `merge = human`, `costs: money` (with `merge_costs` off) or `kept:`, green or not. A story in
   review under a `merge` grant counts until an ok close ends its builder's newest start, as the
   handover's close does; after that it gets only the `no-review:` line (below).
 - It is of a kind an agent builds. That rules out `kind: lead`, and so every held or escalated
@@ -570,7 +638,9 @@ is quiet. When no review agent can start, the exit's `or the fallback reviewer` 
 reviews the PR itself with `swarm.sh codex-review`, run from the story's worktree (codex-review
 reviews the directory it runs in) with `SWARM_STORY=<slug>`: codex, or at codex's usage or rate limit, an unreachable codex or a timeout the
 model `fallback_reviewer` names. The lead runs it only while the worktree is at the PR's head with
-nothing uncommitted, as `review-agent` checks; otherwise the builder is still at work. Its findings
+nothing uncommitted, as `review-agent` checks; otherwise the builder is still at work.
+With `codex = off`, that run prints `codex skipped: off` and reviews nothing, so the lead triages the PR's review bot comments in its place, from both comment stores, as a review agent does (reference-building.md § Building).
+Its findings
 go to the builder with `swarm.sh tell <slug> findings <file>`, which is a round under way, so the
 line goes quiet. A clean run clears nothing: the line stays in `status` until a
 review agent starts on the PR, findings go to the builder, or the PR merges and the story leaves the
@@ -602,7 +672,7 @@ the poll's herdr list with no report written, and must not have been started aga
 new start clears its inbox. So a note whose tell failed comes to the lead even after a conductor
 starts for the story, and so does one that reached a conductor that has since stopped. A story in
 review whose PR waits on the user's merge gets no line: under `merge = human` with no `merge` grant,
-one that costs money, or one whose merge `held:` it for the user. An `unconfirmed` merge, or one to
+one that costs money (with `merge_costs` off), or one whose merge `held:` it for the user. An `unconfirmed` merge, or one to
 check by hand, goes to the lead, so its note does get a line. `review-agent` removes the note when it starts a new agent, so the line goes
 then; a start that fails with no agent running puts the note back. It reads the same herdr list as
 `no-agent:`; a poll whose list failed keeps the `stopped:` lines it saw last.
@@ -640,8 +710,8 @@ the brief's delivery, which a larger `SWARM_PROMPT_TIMEOUT_MS` makes longer), an
 tab records, or shows it idle or done with no background task still running in its session that it
 launched less than 3 times `stall_minutes` ago (a swarm.sh wait counts at any age; a task whose
 process has ended counts at no age). An agent
-of the same name in another plan's pane does not count: plan agents share bare names such as
-`critic`. While any agent's file does not count, there is no `planned:` line. The board PR
+of the same name in another plan's pane does not count: plans started before agents were named per
+plan share bare names such as `critic`. While any agent's file does not count, there is no `planned:` line. The board PR
 worktree does not hold this line back, so an in-repo HLD plan, which runs with its worktree there
 from the start, gets it too. A split critic can be named only while that worktree, its reference,
 exists. A poll
@@ -649,6 +719,16 @@ whose herdr list failed keeps the `plan-missing:` lines it saw last. Both lines 
 records, the start marks, the board and `.swarm` files, with one `python3` for the JSON, one for
 the poll's herdr list and one for each idle agent's session log, and make no gh or herdr call of their own. Both are alerts, so a run's first
 read prints them.
+
+An agent that stays in one turn and writes nothing gets a line too:
+`plan-stalled: <epic> <name> (output unchanged 60 min, working), exit: herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)`,
+with the `/swarm-dev:plan-hld <hld>` exit for an HLD's plan.
+It comes for a marked agent whose file does not count, that the poll's herdr list shows working in a pane of this plan's own tab records, and whose start mark, output file and `.partial` (those that exist) are all 60 minutes old or more.
+An agent whose `.partial` changed in that time is not stalled.
+The line always says 60 min, so a later poll with nothing written reads the same line and prints nothing new: one line per stall.
+A note sent with `swarm.sh tell` queues behind the stalled turn and never arrives, so close the pane the line names, then run the exit, whose resume rule starts the agent again and carries on from its `.partial`.
+A poll whose herdr list failed keeps the `plan-stalled:` lines it saw last.
+It is an alert, so a run's first read prints it.
 
 **A conductor that reported with agent work left wakes the lead too.** A conductor writes
 `.swarm/conduct-<epic>.report.md` as its last act, and a new `swarm.sh conduct` removes an earlier
@@ -794,8 +874,8 @@ line is named again if it comes back. A run that stopped at `fix-main`, or whose
 check, forgets nothing. `wait --lead` keeps its own record, so the lead may hear of a line from both.
 Two `next` runs at once may both name the same line, and a `next` that cannot write the file still
 prints its step. A `step-up failed:` line is never the step: `wait --lead`
-hands that one to the lead. Working out the step makes no gh call, because `status` and the lead's Stop hook read it on
-every call. `status` hands `next` the lines it has already read, so it does not ask herdr and `ps`
+hands that one to the lead. Working out the step makes no gh call, because `status` reads it on every call and the lead's Stop hook
+on most. `status` hands `next` the lines it has already read, so it does not ask herdr and `ps`
 twice.
 
 **`next` names a PR of yours that no story lists.** `swarm.sh merge` refuses a PR that no story or
@@ -821,6 +901,16 @@ it, and the Agents line then says herdr gave no pane list. Outside herdr, or whe
 list, it says it did not check. It says so too when a started story is left to check and herdr's list
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
+
+**The lead's Stop hook reuses a step it read in the last minute.**
+When a turn of the lead's ends, `hooks/lead-stop.sh` reads `next`'s step with `swarm.sh _step`, and blocks the turn's end while that step has not started.
+On a busy board that read takes 30 to 60 seconds.
+So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read started, and reuses it for 60 seconds.
+A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
+A kept `collect` step is read again too, since collecting it changes no story or epic.
+The board and the panes the hook checks to tell whether the step has started are read on every stop.
+With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
+That suits a lead that `/loop` drives, which wakes on its own schedule.
 
 **The lead is reminded to log what the user caught.** `/swarm-dev:swarm` tells the lead to run
 `swarm.sh intervene user-caught <cause> "<what they found>"` as soon as the user finds a problem the
@@ -893,6 +983,45 @@ It logs `restart <slug> ok (...)`.
 The story's `attempts:`, its review round and the build the step-up triggers count from stay as they were.
 In `outcomes`, a resumed session is the same build row, and a fresh builder is a new row with the next attempt number, as for any new builder.
 
+**`swarm.sh tidy [--yes]`**
+List the panes that have nothing left to read and the worktrees that have nothing left to lose.
+With `--yes`, close those panes and remove those worktrees.
+The panes are the empty ones, where a start failed, and those of retired agents.
+The worktrees are the project repo's, under `<repo>-wt/`.
+A worktree is removed only when all of these hold:
+
+- its folder name is not a story on the board
+- git has not locked it
+- no herdr pane is open in it
+- its branch has no open PR, so a board-pr or release worktree still in use stays
+- `git status --porcelain` in it prints nothing
+- its HEAD is on origin: `origin/<its branch>`, as the clone last saw it, or the base branch contains it
+
+`tidy` lists each one it would remove, then each one it keeps, with the first reason that kept it.
+`tidy --yes` removes them with `git worktree remove` without `--force`, so git refuses one that has gained uncommitted changes since the check, then runs `git worktree prune`.
+It prints `removed <n> of <m> worktrees, freed <size>`.
+The main checkout is never listed.
+Local branches stay, and so do the worktrees of a story's other repo (`repo:`).
+Run it when nothing is starting: a pane whose agent is still starting looks empty.
+
+**`swarm.sh tidy --board`**
+List the stories and epics for the lead to go through with the user.
+It changes no file, makes no gh call and needs no herdr pane.
+Each line names the story or epic, every reason it is listed, and the day git last changed its file.
+A file with uncommitted changes, or never committed, counts as changed today.
+It lists:
+
+- a story whose status is `later` or `blocked` and whose file no commit changed in 30 days
+- a story whose `epic:` names an epic not on the board
+- a story whose `depends_on` names a slug that is neither on the board nor a story or epic file in the board's git history (a hand step such as `operator:<x>` is skipped)
+- an active epic whose stories have all left the board but that is still there, a missed finish: `swarm.sh finish <epic>` takes it off
+
+The swarm cannot tell on its own that a story is no longer wanted, so it only lists them.
+The retro step in commands/swarm.md has the lead run it and go through each line with the user.
+A story the user drops leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated, as `drop` takes only those.
+A keep needs nothing.
+On a board outside git it reads no dates or history: it says so, judges no story's age and reads every `depends_on` not on the board as gone.
+
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
 
@@ -905,10 +1034,12 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
 - a PR whose review agent never started or went (`no-review: <slug> <PR URL>, exit: swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`; for a review-agent start cut short with tries left, it starts the next try itself and the line says `(started N of 3)` after the PR, [§ The lead](reference-lead.md#the-lead))
 - an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode (`prompt: <agent> (<kind>), exit: <exit>`)
+- an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
+- a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
 - any other line [§ The lead](reference-lead.md#the-lead) lists

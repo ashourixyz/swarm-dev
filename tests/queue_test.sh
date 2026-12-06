@@ -38,6 +38,7 @@ case "$1 $2" in
   "pr list")   f="$F/prlist.json"; [ "$r" = o/svc ] || f="$F/prlist-${r#o/}.json"; jq -r "$q" "$f"; exit 0 ;;
 esac
 # watch's REST reads, from the same fixture: the list, and each PR's mergeable state (null for UNKNOWN).
+# It answers no GraphQL, so watch takes those reads and says so once on stderr, a line watchrun leaves out.
 # With list-fails the list fails as gh does, its error JSON on stdout (with list-flaky, all but its third
 # call); with pr-fails each PR read fails.
 f="$F/prlist.json"; r="${path#repos/}"; r="${r%%/pulls*}"; [ "$r" = o/svc ] || f="$F/prlist-${r#o/}.json"
@@ -109,7 +110,7 @@ watchrun() {
   (cd "${p}" && in_new_group env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" watch --epic e1 > "${ROOT}/watch.out" 2>&1) &
   pid=$!; group_record "${pid}" "${ROOT}/groups" || note=" (no group ${pid})"
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do kill -0 "${pid}" 2>/dev/null || break; sleep 0.5; done
-  if kill -0 "${pid}" 2>/dev/null; then stopped="(still watching)"; else stopped="$(cat "${ROOT}/watch.out")"; fi
+  if kill -0 "${pid}" 2>/dev/null; then stopped="(still watching)"; else stopped="$(no_rest_note < "${ROOT}/watch.out")"; fi
   stop_group "${pid}" "${ROOT}/groups" || note+=" (group ${pid} not stopped)"
   printf '%s\n' "${stopped}${note}"
 }

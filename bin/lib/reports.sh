@@ -478,7 +478,8 @@ dataset_report() {
 #     ready_wait's median and p90 minutes over the first builds dated in the window, merged or not;
 #     then green_to_review's median and p90 minutes over the row's merged PRs that have one; then
 #     review_wait's median and p90 minutes over the same merged PRs, from their review_wait_min phase.
-# A new section is a new flow_<name>.py; neither this nor flow_report.py changes. It writes nothing but
+# A new section is a new flow_<name>.py, or a Go section with its marker bin/sections/flow/<name>;
+# neither this nor flow_report.py changes. It writes nothing but
 # its gh calls' lines in .swarm/gh-calls.tsv (bin/gh-shim's log), its cache of finished GitHub records
 # (GH_CACHE, bin/lib/gh_cache.py; --no-cache reads them all from gh again and rewrites them), the PR heads merge_ins
 # fetches and the trees and blobs its git merge-tree writes into each repo.
@@ -512,9 +513,12 @@ flow_report() {
 # over the window, with each windowed slug's depends_on, and its estimate_lines and touches (read with
 # story_text, so merged stories count); <lead session> (empty for none) is the calling session, counted as lead.
 # SWARM_REPO_DIRS gives each windowed slug's repo, as repo_dir resolves its repo: (or `!<why>` when it
-# cannot), for merge_ins.
+# cannot), for merge_ins. SWARM_SECTION_BIN is section_bin's answer for flow, the binary a Go section
+# runs in. SWARM_GH_STATE names an empty file under TMPDIR, made for the run and removed after it, where
+# report.py's gh and the Go GH write gh's line once a section spends the hourly limit, so the sections
+# after it make no call, whichever process each runs in. It returns flow_report.py's exit.
 flow_sections() {
-  local since="$1" until="$2" epic="$3" rows="$4" lead="$5" deps="" stories="" repos="" dir slug text own="${CLAUDE_PROJECTS}/${PROJECT_DIR//[^A-Za-z0-9]/-}"
+  local since="$1" until="$2" epic="$3" rows="$4" lead="$5" deps="" stories="" repos="" dir slug text own="${CLAUDE_PROJECTS}/${PROJECT_DIR//[^A-Za-z0-9]/-}" state rc=0
   shift 5
   while IFS= read -r slug; do
     [[ "${slug}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
@@ -525,10 +529,32 @@ flow_sections() {
     dir="$(repo_dir "$(sed -n 's/^repo: *//p' <<< "${text}" | head -1)")" || dir="!${dir}"
     repos+="${slug}"$'\t'"${dir//[$'\t\n']/ }"$'\n'
   done <<< "$(awk -F'\t' -v s="${since}" -v u="${until}" 'NR > 1 && $1 >= s && $1 <= u { print $2 }' <<< "${rows}" | sort -u)"
+  state="$(mktemp "${TMPDIR:-/tmp}/swarm-gh-state.XXXXXX")" || die "flow: cannot make the gh state file under ${TMPDIR:-/tmp}"
   # shellcheck disable=SC2154 # assigned in another file
-  SWARM_BOARD="${BOARD}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" SWARM_REPOS_DIR="${REPOS_DIR}" SWARM_AGENT_KINDS="${AGENT_KINDS}" SWARM_NO_AGENT_STARTS="${NO_AGENT_STARTS}" SWARM_AGENT_NAME_MAX="${AGENT_NAME_MAX}" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_LADDER="${CFG_escalate_ladder}" SWARM_ROWS="${rows}" SWARM_DEPS="${deps}" SWARM_STORIES="${stories}" SWARM_REPO_DIRS="${repos}" SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" python3 "${SWARM_HOME}/bin/lib/flow_report.py" \
+  SWARM_GH_STATE="${state}" SWARM_BOARD="${BOARD}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" SWARM_REPOS_DIR="${REPOS_DIR}" SWARM_AGENT_KINDS="${AGENT_KINDS}" SWARM_NO_AGENT_STARTS="${NO_AGENT_STARTS}" SWARM_AGENT_NAME_MAX="${AGENT_NAME_MAX}" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_LADDER="${CFG_escalate_ladder}" SWARM_ROWS="${rows}" SWARM_DEPS="${deps}" SWARM_STORIES="${stories}" SWARM_REPO_DIRS="${repos}" SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" SWARM_SECTION_BIN="$(section_bin flow)" python3 "${SWARM_HOME}/bin/lib/flow_report.py" \
     "${since}" "${until}" "${epic}" "${AGENTS_LOG}" "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" \
-    "${SWARM_FEATURES:-${PROJECT_DIR}/docs/features.tsv}" "${BUILDER_ROLES}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "${lead}" "${own}" "$@"
+    "${SWARM_FEATURES:-${PROJECT_DIR}/docs/features.tsv}" "${BUILDER_ROLES}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "${lead}" "${own}" "$@" || rc=$?
+  rm -f "${state}"
+  return "${rc}"
+}
+
+# section_bin <runner> — the binary <runner>'s Go sections run in: nothing when
+# SWARM_HOME/bin/sections/<runner>/ holds no marker, found with a glob, so it starts no process and
+# needs no binary; otherwise binary_path's answer (./<name> for a bare name, as binary_run runs it), or
+# ! and the first line of why there is none, which each Go section then prints as its error. It always
+# returns 0, so a missing binary fails only the Go sections, never the run.
+section_bin() {
+  local m bin
+  for m in "${SWARM_HOME}/bin/sections/$1/"*; do
+    [[ -e "${m}" ]] || return 0
+    if bin="$(binary_path "${SWARM_HOME}" 2>&1)"; then
+      [[ "${bin}" == */* ]] || bin="./${bin}"
+      printf '%s\n' "${bin}"
+    else
+      printf '!%s\n' "${bin%%$'\n'*}"
+    fi
+    return 0
+  done
 }
 
 # retro [--since <tag>] [--memory <dir>] — the release retro's report, read-only, with no gh call.
@@ -539,10 +565,13 @@ flow_sections() {
 # commit when SWARM_HOME is a git checkout's top, else plugin.json's version (the plugin cache).
 # --memory defaults to Claude Code's memory folder for this project (CLAUDE_PROJECTS, then the main
 # checkout's path with each character outside A-Za-z0-9 turned into -, then /memory).
-# Then retro_report.py runs each bin/lib/retro_<name>.py under `## <name>`, with the context below.
-# findings_open is a temp file holding `out_of_scope_findings <day>`, removed after the run, and
-# SWARM_FINDING_REVIEWERS is set for report.py's finding readers. A new
-# section is a new retro_<name>.py; neither this nor retro_report.py changes. Exits 1 when a section fails.
+# Then retro_report.py runs each bin/lib/retro_<name>.py and each Go section under `## <name>`, with
+# the context below. findings_open is a temp file holding `out_of_scope_findings <day>`, removed after
+# the run, SWARM_FINDING_REVIEWERS is set for report.py's finding readers, and SWARM_SECTION_BIN is
+# section_bin's answer for retro, the binary a Go section runs in: with no marker under
+# bin/sections/retro/ it is empty, so retro needs no binary and starts nothing new. A new section is a
+# new retro_<name>.py, or a Go section with its marker bin/sections/retro/<name>; neither this nor
+# retro_report.py changes. Exits 1 when a section fails.
 retro_report() {
   local usage="usage: swarm.sh retro [--since <tag>] [--memory <dir>]" tag="" memory="" main base day home top writer v open rc=0
   while [[ $# -gt 0 ]]; do
@@ -579,7 +608,7 @@ retro_report() {
   echo
   open="$(mktemp "${TMPDIR:-/tmp}/retro-findings.XXXXXX")" || die "retro: cannot make a temp file"
   out_of_scope_findings "${day}" > "${open}"
-  SWARM_LIB="${SWARM_HOME}/bin/lib" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" python3 -I "${SWARM_HOME}/bin/lib/retro_report.py" "${tag}" "${day}" "${PROJECT_DIR}" "${BOARD}" \
+  SWARM_LIB="${SWARM_HOME}/bin/lib" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_SECTION_BIN="$(section_bin retro)" python3 -I "${SWARM_HOME}/bin/lib/retro_report.py" "${tag}" "${day}" "${PROJECT_DIR}" "${BOARD}" \
     "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${memory}" "${open}" || rc=$?
   rm -f "${open}"
   return "${rc}"
@@ -629,11 +658,12 @@ for a in json.load(sys.stdin):
   fail_lines "${full}" "$2"
 }
 
-# fail_lines <owner/repo> <pr> — a rules-unchecked line for each test named on a line the PR's diff
-# adds (Go func TestX, Python def test_x, a check line in tests/*_test.sh, a JS it or test call) when
-# no line of the PR body holds both FAIL and its name: the builder's proof that the test can fail.
-# A moved test is not new: an added test line that matches a test line the diff removes, leading and
-# trailing whitespace aside, is skipped, one removed line for each added one.
+# fail_lines <owner/repo> <pr> — a rules-unchecked line for each test the PR creates (Go func TestX,
+# Python def test_x, a check line in tests/*_test.sh, a JS it or test call, named on a line the diff
+# adds) when no line of the PR body holds both FAIL and its name: the builder's proof that the test
+# can fail. A test whose name is on a test line the diff removes is not new: the PR changed its lines
+# or moved it. A new tests/*_test.sh file is one test, named by its path; a FAIL line that names the
+# file or one of its checks covers it.
 fail_lines() {
   local pr diff
   pr="$(gh pr view "$2" --repo "$1" --json body,url)" || die "findings: cannot read the body of $1#$2"
@@ -641,7 +671,7 @@ fail_lines() {
   diff="$(gh pr diff "$2" --repo "$1")" \
     || { echo "  FAIL lines: not checked, gh pr diff failed on $1#$2 (a diff over 20,000 lines or 300 files is refused)"; return 0; }
   PR="${pr}" python3 -c '
-import collections, json, os, re, sys
+import json, os, re, sys
 pr = json.loads(os.environ["PR"])
 body = [l for l in (pr.get("body") or "").splitlines() if "FAIL" in l]
 tests = [  # (path pattern, pattern whose group n is the test name)
@@ -650,13 +680,34 @@ tests = [  # (path pattern, pattern whose group n is the test name)
     (r"(^|/)tests/[^/]*_test\.sh$", r"\s*check\s+\x22(?P<n>(\\.|[^\x22\\])*)\x22"),
     (r"\.(test|spec)\.[cm]?[jt]sx?$", r".*?\b(it|test)\(\s*(?P<q>[\x22\x27`])(?P<n>(\\.|(?!(?P=q))[^\\])*)(?P=q)"),
 ]
-def named(diff, side):
-    """(name, stripped line) for each test named on a line on one side of the diff, + or -."""
-    path, end, out = "", None, []
+SH = 2  # a new file of this kind is one test, named by its path
+def kind(path):
+    return next((k for k, (p, _) in enumerate(tests) if path and re.search(p, path)), None)
+def side_path(p):
+    p = p.rstrip("\t")
+    return None if p == "/dev/null" else p[2:] if p[:2] in ("a/", "b/") else p
+def split(diff):
+    """{old, new, lines} for each file of the diff: its paths (None for /dev/null) and its hunks."""
+    out = []
     for line in diff:
-        if line.startswith(side * 3 + " "):
-            path, end = line[4:], None  # a/ or b/<path>: each pattern ends at $ or starts at (^|/)
-        elif line.startswith("@@"):
+        if line.startswith("diff --git "):
+            out.append({"old": None, "new": None, "lines": [], "head": True})
+        elif not out:
+            continue
+        elif out[-1]["head"] and line.startswith(("--- ", "+++ ")):
+            out[-1]["old" if line[0] == "-" else "new"] = side_path(line[4:])
+        else:
+            out[-1]["head"] = out[-1]["head"] and not line.startswith("@@")
+            if not out[-1]["head"]:
+                out[-1]["lines"].append(line)
+    return out
+def named(path, lines, side):
+    """(kind, name) for each test named on a line on one side of a file of the diff, + or -."""
+    k, end, out = kind(path), None, []
+    if k is None:
+        return out
+    for line in lines:
+        if line.startswith("@@"):
             end = None  # ponytail: a hunk that opens inside a heredoc reads its fixture as tests
         elif line[:1] in (side, " "):
             # A heredoc in a shell file is a fixture, not tests: skip to its end word, on context
@@ -667,29 +718,35 @@ def named(diff, side):
             if path.endswith(".sh"):
                 h = re.search(r"(?<!<)<<(?!<)-?\s*[\x22\x27]?([A-Za-z_]\w*)", line[1:])  # not 1<<3
                 end = h and h[1]
-            if line[0] != side:
-                continue
-            for p, t in tests:
-                m = re.search(p, path) and re.match(t, line[1:])
-                if m:
-                    out.append((m["n"], line[1:].strip()))
+            m = line[0] == side and re.match(tests[k][1], line[1:])
+            if m:
+                out.append((k, m["n"]))
     return out
-diff = sys.stdin.read().splitlines()
-# A test line the diff removes, as a test (not a fixture or a doc), pays for one added twin: moved.
-removed = collections.Counter(l for _, l in named(diff, "-"))
-names = []
-for n, l in named(diff, "+"):
-    if removed[l] > 0:
-        removed[l] -= 1
-    elif n not in names:
-        names.append(n)
-for n in names:
+def name_pat(n):
     # The whole name as the test prints it: each unescaped expansion (a dollar sign, \x24, then a
     # word, braces or parentheses) stands for what it expands to, maybe nothing, and the rest is
     # unescaped.
     parts = re.split(r"(?<!\\)\x24(?:\{[^}]*\}|\([^)]*\)|\w+)", n)
     parts = [re.escape(re.sub(r"\\(\W)", r"\1", x)) for x in parts]
-    pat = r"(?<!\w)" + ".*".join(parts) + r"(?!\w)"
-    if not any(re.search(pat, l) for l in body):
+    return r"(?<!\w)" + ".*".join(parts) + r"(?!\w)"
+files = split(sys.stdin.read().splitlines())
+# A test line the diff removes, as a test (not a fixture or a doc), names a test the base has.
+base = set()
+for f in files:
+    base.update(named(f["old"], f["lines"], "-"))
+need = []  # (what the line names, the patterns of which a FAIL line may match one)
+for f in files:
+    added = named(f["new"], f["lines"], "+")
+    if f["old"] is None and kind(f["new"]) == SH:
+        # Its path, maybe after ./, or its bare file name, but not the tail or head of another path:
+        # a full stop may end the sentence, never start an extension.
+        file_pat = r"(?<![\w./-])(\./)?(%s|%s)(?![\w/-]|\.\w)" % (re.escape(f["new"]), re.escape(os.path.basename(f["new"])))
+        need.append((f["new"], [file_pat] + [name_pat(n) for _, n in added]))
+        continue
+    for k, n in added:
+        if (k, n) not in base and n not in [w for w, _ in need]:
+            need.append((n, [name_pat(n)]))
+for n, pats in need:
+    if not any(re.search(pat, l) for pat in pats for l in body):
         print("  rules-unchecked: %s has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked %s …)" % (n, pr["url"]))' <<< "${diff}"
 }

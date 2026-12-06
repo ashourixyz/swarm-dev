@@ -94,10 +94,11 @@ from collections import Counter
 # edited stands for one dropped line, however many lines the hunk made of it and whether the line clears
 # by this check or by extending L with the edit made in it (or a longer line that extends that), and an
 # edit whose X' a later commit of its own removed (reverting it, editing it again or deleting it), or that
-# one undid by adding X back in any hunk, stands for none; a merge of the PR's own (its first-parent diff)
-# retires an edit the same way, though no merge makes one. The edit is read under the commit's own name
-# for F, which must be the head's, and a hunk of either change with more than OWN_HUNK_LINES removed or
-# added lines edits nothing.
+# one undid by adding X back in any hunk, stands for none; one whose X' a later commit only moved (removed
+# by a hunk that adds nothing and added back by one that removes nothing) still stands. A merge of the PR's
+# own (its first-parent diff) retires an edit the same way, though no merge makes one. The edit is read
+# under the commit's own name for F, which must be the head's, and a hunk of either change with more than
+# OWN_HUNK_LINES removed or added lines edits nothing.
 # Each side's F is read
 # under that side's own name for it: a file renamed on one side is found through `git diff -M`
 # against the merge. Inside a conflict section a line's side is the section's (the first parent's
@@ -476,11 +477,13 @@ class Edits:
         (old, new) and each old counted over the copies those edits cut that still stand, read a commit at a
         time, oldest first. A copy is an old line a hunk cut, with the new lines paired to it; it stands while
         one of them does. A later commit that removes such a new line ends the copy whose old line that commit
-        adds back (each added line matched once), else takes it, when copies of more than one old line hold it,
-        from one copy of each, as which went is not known, else from the one copy; so an edit whose line a later
-        commit reverted, edited again or deleted counts for nothing. A commit that adds an old line back, in any
-        hunk, and has not matched that line to a copy so, ends a copy of it that stands, its own or an earlier
-        one's, so an edit undone that way counts for nothing either. So an edit made after a merge counts for
+        adds back (each added line matched once), else leaves it standing where that commit only moved the line (a
+        hunk that adds nothing removed it, and one that removes nothing added it back, each line matched once), else
+        takes it, when copies of more than one old line hold it, from one copy of each, as which went is not known,
+        else from the one copy; so an edit whose line a later commit reverted, edited again or deleted counts for
+        nothing. A commit that adds an old line back, in any hunk, and has not matched that line to a copy so,
+        ends a copy of it that stands, its own or an earlier one's, so an edit undone that way counts for nothing
+        either. So an edit made after a merge counts for
         none of its dropped lines"""
         if side not in self.sides:
             copies, commits = [], {}   # copies: [old, Counter of its new lines still standing], oldest first
@@ -491,12 +494,18 @@ class Edits:
                     continue
                 put = Counter(line for _, _, lines, _ in commits[commit] for line in lines)
                 back = Counter(put)   # the commit's added lines not yet matched to an edit it undid
-                for line in (line for _, _, _, lines in commits[commit] for line in lines):
+                # the lines added by hunks that remove nothing, which a line removed by a hunk that adds nothing
+                # can be a move to; a hunk that both removes and adds may have edited the line, so it moves none
+                moves = Counter(line for _, _, adds, drops in commits[commit] if not drops for line in adds)
+                for line, pure in ((line, not adds) for _, _, adds, drops in commits[commit] for line in drops):
                     held = [c for c in copies if c[1][line] > 0]   # an earlier edit's new line, removed
                     undone = next((c for c in held if back[c[0]] > 0), None)
                     if undone is not None:   # the copy whose old line this commit adds back: it ends
                         back[undone[0]] -= 1
                         undone[1].clear()
+                    elif held and pure and moves[line] > 0 and back[line] > 0:   # moved: the edit stands
+                        moves[line] -= 1
+                        back[line] -= 1
                     elif len({c[0] for c in held}) > 1:   # copies of different lines held it: which went is not known
                         for old in {c[0] for c in held}:
                             next(c for c in held if c[0] == old)[1][line] -= 1

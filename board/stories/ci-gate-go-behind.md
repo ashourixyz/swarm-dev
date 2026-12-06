@@ -1,6 +1,7 @@
 ---
 kind: code
 status: blocked
+port: true
 epic: helpers-ci-gate-modes
 depends_on: [ci-gate-go-gh, ci-gate-go-pyvalues, ci-gate-go-reads, ci-gate-go-entry]
 touches: [internal/merge/behind.go, internal/merge/behind_test.go, tests/ci_gate_cases/behind.cases, tests/ci_gate_cases/merged.cases]

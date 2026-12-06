@@ -183,7 +183,7 @@ func check(name, value, home string) (string, string) {
 		if value != "human" && value != "agent" {
 			return value, bad("human or agent")
 		}
-	case "stall_minutes", "queue_minutes", "codex_minutes", "step_up_findings":
+	case "stall_minutes", "queue_minutes", "question_minutes", "codex_minutes", "step_up_findings", "plan_parallel":
 		if !positiveRE.MatchString(value) {
 			return value, bad("a positive whole number")
 		}
@@ -219,7 +219,19 @@ func check(name, value, home string) (string, string) {
 		if value != "off" && value != "session" {
 			return value, bad("off or session")
 		}
-	case "merge_admin", "merge_protected":
+	case "merge_admin":
+		if value != "off" && value != "on" {
+			return value, bad("off or on")
+		}
+	case "merge_costs":
+		if value != "off" && value != "on" {
+			return value, bad("off or on")
+		}
+	case "merge_protected":
+		if value != "off" && value != "on" && value != "code" {
+			return value, bad("off, on or code")
+		}
+	case "codex":
 		if value != "off" && value != "on" {
 			return value, bad("off or on")
 		}
@@ -230,6 +242,10 @@ func check(name, value, home string) (string, string) {
 	case "demote_kinds":
 		return value, checkKinds(value)
 	case "lead_epics":
+		if value != "off" && value != "on" {
+			return value, bad("off or on")
+		}
+	case "lead_stop":
 		if value != "off" && value != "on" {
 			return value, bad("off or on")
 		}

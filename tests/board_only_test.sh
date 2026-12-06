@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # board_only_test.sh — scripts/board-only.sh on a fixture git repo: board-only for board/ paths only
 # (not a board README), fast-path for a version-only plugin.json bump on main's latest, green commit,
-# and the full suite for anything else, a change to the gate's own files included. Then the five
+# and the full suite for anything else, a change to the gate's own files included. Only the PR's own
+# changes count: when origin/main is a later main than the event's base, merged into the branch or under
+# GitHub's merge commit, main's changes are not the PR's. Then the five
 # workflows that run the gate (ci.yml, diff-run.yml, go.yml, macos.yml, speed.yml): the seven gated jobs
 # are the only ones that run it or read checks and statuses, each one's checkout fetches the base, Go is
 # set up once, before the gate, every step after the gate runs only when the gate says no (a conjunct,
@@ -104,6 +106,34 @@ for f in scripts/board-only.sh .github/workflows/ci.yml tests/board_only_test.sh
   branch "own-${f//\//-}" "mkdir -p \"\$(dirname ${f})\" && echo '# more' >> ${f}"
   SH="${tmp}/loose.sh" check "the loose gate runs everything for a change to ${f}" says false
 done
+
+# Main moved on after the event's base: origin/main (as actions/checkout fetches it) is a later commit
+# that changes bin/ or only board/. Only the PR's own changes count, so main's are not the PR's.
+branch later-bin 'echo later >> bin/x.sh'
+LATER_BIN="$(git -C "${G}" rev-parse HEAD)"
+branch later-board 'echo later > board/stories/c.md'
+# merged <name> <shell> <later> — a branch off the base with <shell>'s changes, then <later> merged in.
+merged() {
+  branch "$1" "$2"
+  git -C "${G}" merge -q --no-edit --no-ff "$3"
+}
+git -C "${G}" update-ref "refs/remotes/origin/main" "${LATER_BIN}"
+merged board-merged 'echo more >> board/stories/a.md' later-bin
+check "a board-only PR with a later main merged in, which changes bin/, is board-only" says true
+branch board-pr 'echo more >> board/stories/a.md'
+git -C "${G}" checkout -q --detach later-bin; git -C "${G}" merge -q --no-edit --no-ff board-pr
+check "a board-only PR checked out as GitHub's merge onto a later main is board-only" says true
+for later in later-bin later-board; do
+  git -C "${G}" update-ref "refs/remotes/origin/main" "$(git -C "${G}" rev-parse "${later}")"
+  merged "bin-${later}" 'echo y > bin/y.sh' "${later}"
+  check "a PR that changes bin/, with ${later} merged in, runs everything" says false
+done
+# A PR stacked on a branch main does not hold is judged against its own base, BASE_SHA.
+branch stack-base 'echo stack >> bin/x.sh'
+STACK="$(git -C "${G}" rev-parse HEAD)"
+branch stacked 'echo more >> board/stories/a.md' "${STACK}"
+check "a board-only PR on a base main does not hold is judged against that base" says true BASE_SHA="${STACK}"
+git -C "${G}" update-ref -d "refs/remotes/origin/main"
 
 # A release: main's tip is the base and its CI is green, unless a case says otherwise.
 echo "${BASE}" > "${FX}/tip"; checks "${BASE}" completed '"success"'
@@ -229,13 +259,13 @@ for wf, names in GATED.items():
         check("%s: a checkout before the gate fetches the base" % at,
               any((field(s, "uses") or "").startswith("actions/checkout@")
                   and re.search(r"^\s*fetch-depth:\s*0\b", "\n".join(s), re.M) for s in steps[:g]))
-        # Go before the gate, on every run: the base's copy of the gate may build and run the binary.
+        # Go before the gate, on every run the gate makes: the base's copy of the gate may build and run the binary.
         early = [s for s in steps[:g] if sets_go(s)]
         check("%s: one step before the gate sets Go up" % at, len(early) == 1)
         for s in early:
             body = "\n".join(s)
-            check("%s: '%s' runs on every run, reads go.mod and pins setup-go by SHA with cache: false" % (at, field(s, "name")),
-                  field(s, "if") is None and re.match(r"actions/setup-go@[0-9a-f]{40}(\s|$)", field(s, "uses")) is not None
+            check("%s: '%s' runs whenever the gate does, reads go.mod and pins setup-go by SHA with cache: false" % (at, field(s, "name")),
+                  field(s, "if") == field(steps[g], "if") and re.match(r"actions/setup-go@[0-9a-f]{40}(\s|$)", field(s, "uses")) is not None
                   and re.search(r"^\s*go-version-file:\s*go\.mod\s*$", body, re.M) is not None
                   and re.search(r"^\s*cache:\s*false\s*$", body, re.M) is not None)
         late = ["'%s'" % field(s, "name") for s in steps[g + 1:] if sets_go(s)]
