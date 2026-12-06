@@ -104,6 +104,7 @@ tests/merge_protected_hold_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/merge_protected_setting_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/merge_pull_forward_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_queue_test.sh	lib,py,text	rewrite-from-outside	a Go test of ci_gate's handling of the signals a merge sends it, in place of the test that runs a patched copy of ci_gate.py's source	helpers-ci-gate
+tests/merge_release_queue_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_rules_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-shared
 tests/merge_test.sh	lib,text	rewrite-from-outside	a Go test checks the release-grant refusal's message, which the test now greps out of bin/lib/merge.sh	port-merge
 tests/model_fit_test.sh	py	rewrite-from-outside		helpers-shared

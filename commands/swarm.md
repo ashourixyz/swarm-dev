@@ -754,11 +754,17 @@ Repeat until a step below says stop:
        The next release is a minor, after its retro.
        When the refusal ends `merge it yourself if it may ship without a retro` (a board outside the repo), keep the PR and tell the user it waits on their merge.
        Then go back to 1.
+     - It refused because the base's merge queue holds other PRs (`--release: the merge queue on <base> holds #<n>, ...`), under both settings.
+       A release joins only an empty queue, so nothing was enqueued.
+       Keep the PR, the worktree and the branch.
+       Once the PRs it named have left the queue, run the command the refusal ends with again, in the background, and go by its output as above.
+     - It printed `warning: v<new>'s tag is on <sha>, not on <sha>, the release's own merge commit through the merge queue`: another PR landed in the release's push, so v<new> may hold that PR's code.
+       Merge updated no plugin and moved no agent: tell the user, with both commits, and stop.
      - Any other refusal: under `merge = human` the release-grant refusal ("waits on the user's merge"),
-       a merge queue, a failed fetch of the base, a missing `v<version>` tag, a gh error. Keep the
+       a failed fetch of the base, a missing `v<version>` tag, a gh error. Keep the
        worktree and the branch. Tell the user what the refusal
        printed and that the PR waits on their merge, show what `swarm.sh status` lists under Waiting on
-       you, and stop. Under `merge = agent` that holds for the merge-queue refusal and a missing tag,
+       you, and stop. Under `merge = agent` that holds for a missing tag,
        which only the user clears; for any other refusal, tell the user what it printed and stop.
    - `gate`: show the list `next` printed and, for each item, what the user must do (a lead
      story: that you will run it once they say go, and its **You:** steps; a story of any other
