@@ -1,6 +1,6 @@
 ---
 story: registry-one-file-per-entry
-pr: 0
+pr: 1380
 kind: stage
 ---
 
