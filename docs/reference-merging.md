@@ -689,6 +689,7 @@ With no conductor working, `next` names the `conduct` (or `story`) step, and the
 `swarm.sh conduct` that step runs. The line names every file it read, so a rule written in a form
 swarm.sh does not read (a full path to `swarm.sh`, say) still shows why no conductor starts. Under
 `merge = human` nothing is checked.
+When the check itself cannot run (no binary, or one that fails), no conductor starts either, and the line says the check failed.
 
 **Merge queue.** With `merge_admin` off, `merge` asks GitHub whether the base has a merge queue
 (GraphQL `repository.mergeQueue(branch:)`, which covers a ruleset's `merge_queue` rule and classic

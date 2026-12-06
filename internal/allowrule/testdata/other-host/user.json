@@ -1,0 +1,1 @@
+{"permissions": {"allow": ["Bash(swarm.sh merge --* https://github.com/o/r/pull/*)", "Bash(swarm.sh merge https://github.com/o/r/pull/*)"]}}
