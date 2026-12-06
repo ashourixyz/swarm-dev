@@ -378,7 +378,11 @@ Repeat until a step below says stop:
      wait exits 0 only when it prints `idle` or `done`, once the builder's turn is over. A wait that times out or prints anything but `idle` or `done` (`stuck:`, `auth`, `waiting`, `gone`) sends nothing: deal with what it printed, then send the file again the same way. If no builder is open, start one in the
      story's worktree with `swarm.sh agent`, as the `kept:` arm says. If the story has no worktree, add
      one on the PR's branch first: `git -C <repo> fetch origin story/<slug>`, then
-     `git -C <repo> worktree add <repo>-wt/<slug> story/<slug>`. A
+     `git -C <repo> worktree add <repo>-wt/<slug> story/<slug>`.
+     A `restack: <slug> <PR URL> (parent <p> merged), exit: <exit>` line means the story is stacked on <p>, whose PR merged, and reconcile had no builder to tell.
+     Start one in the story's worktree with `swarm.sh agent`, as the `kept:` arm says, with a brief that says to pull its branch (`git pull --ff-only origin story/<slug>`), merge `origin/<base>` in, keep its own changes, re-run its tests, push and reply with the PR URL.
+     Once it has pushed, start the story's review agent on the new head with `swarm.sh review-agent <slug> <PR URL>`; the line goes once the PR's head moves.
+     A
      `stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`
      line names a builder with an open PR and a pending item: findings it was told, or a conflict with
      the base. It has sat idle on the same head for N minutes (60 unless `SWARM_STUCK_MINUTES` says
