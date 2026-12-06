@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
@@ -50,9 +51,13 @@ max=$(cat "$d/max")
 exec /bin/sh "$d/r$n"
 `
 
+// stateVar names the file that hands the spent limit between flow's sections (GH_STATE).
+const stateVar = "SWARM_GH_STATE"
+
 // ghDriver runs report.py's gh and search_merged over the cases on stdin (ghCases' fields) and prints
 // ghResults as JSON. argv[1] is bin/lib. Each call case starts with ERROR and LIMIT empty, and its
-// steps share them, as one flow run's calls do.
+// steps share them, as one flow run's calls do. A case with a state file runs with SWARM_GH_STATE
+// naming it, and one without runs with it unset.
 const ghDriver = `
 import json, os, sys
 sys.path.insert(0, sys.argv[1])
@@ -61,6 +66,9 @@ c = json.load(sys.stdin)
 calls = []
 for case in c["calls"]:
     os.environ["` + stubDirVar + `"] = case["dir"]
+    os.environ.pop("` + stateVar + `", None)
+    if case["state"]:
+        os.environ["` + stateVar + `"] = case["state"]
     report.ERROR[0], report.LIMIT[0] = "", ""
     steps = []
     for st in case["steps"]:
@@ -96,6 +104,7 @@ type callCase struct {
 	answers []string
 	Steps   []step `json:"steps"`
 	Dir     string `json:"dir"`
+	State   string `json:"state"` // the case's SWARM_GH_STATE file, or "" for none
 }
 
 // searchCase is one search_merged against one scripted gh.
@@ -277,14 +286,45 @@ func dumps(t *testing.T, v any) string {
 // would differ: for example GH trying a 404 again, calling gh once the hourly limit is spent, or
 // reading text without turning CR into LF, or report.py's gh alone keeping CR. Each case runs against
 // its own copy of one scripted gh, once for report.py and once for the Go, and the answers, Error,
-// Limit and the calls the stub logged must match byte for byte.
+// Limit and the calls the stub logged must match byte for byte. It runs with no state file, as
+// outside flow, and with an empty one for each side of each call case, as in flow, whose contents
+// after the case must match too.
 func TestGHMatchesPython(t *testing.T) {
+	t.Run("no state file", func(t *testing.T) { compareGH(t, false) })
+	t.Run("a state file", func(t *testing.T) { compareGH(t, true) })
+}
+
+// emptyState makes an empty state file in dir and gives its path.
+func emptyState(t *testing.T, dir string) string {
+	t.Helper()
+	path := filepath.Join(dir, "state")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// readState is a state file's bytes, as text.
+func readState(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// compareGH is TestGHMatchesPython with or without a state file for each call case.
+func compareGH(t *testing.T, withState bool) {
 	path := ghStubPath(t)
 	py, goes := ghCaseList, ghCases{Probes: ghCaseList.Probes}
 	py.Calls, py.Searches = nil, nil
 	for _, c := range ghCaseList.Calls {
 		pc, gc := *c, *c
 		pc.Dir, gc.Dir = caseDir(t, c.answers), caseDir(t, c.answers)
+		if withState {
+			pc.State, gc.State = emptyState(t, pc.Dir), emptyState(t, gc.Dir)
+		}
 		py.Calls, goes.Calls = append(py.Calls, &pc), append(goes.Calls, &gc)
 	}
 	for _, c := range ghCaseList.Searches {
@@ -315,7 +355,7 @@ func TestGHMatchesPython(t *testing.T) {
 	t.Setenv(scaleVar, sleepScale)
 	for i, c := range goes.Calls {
 		t.Setenv(stubDirVar, c.Dir)
-		g := &GH{Host: gh.Host{}}
+		g := &GH{Host: gh.Host{}, Store: store.Files{}, State: c.State}
 		for j, s := range c.Steps {
 			parse := JSON
 			if s.Text {
@@ -328,6 +368,11 @@ func TestGHMatchesPython(t *testing.T) {
 		}
 		if pyCalls, goCalls := callsLog(t, py.Calls[i].Dir), callsLog(t, c.Dir); pyCalls != goCalls {
 			t.Errorf("%s: report.py's gh called\n%s\nand the Go\n%s", c.name, pyCalls, goCalls)
+		}
+		if withState {
+			if pyState, goState := readState(t, py.Calls[i].State), readState(t, c.State); pyState != goState {
+				t.Errorf("%s: report.py's gh left the state file %q and the Go %q", c.name, pyState, goState)
+			}
 		}
 	}
 	for i, c := range goes.Searches {

@@ -29,6 +29,10 @@ const appendMode = 0o666
 // lock opens its lock file.
 const exclusiveMode = 0o644
 
+// writeMode is the mode WriteFile makes a file with, before the umask, as Python's open(path, "w")
+// makes it.
+const writeMode = 0o666
+
 // dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it. MkdirAll makes one with it too, as Python's os.makedirs does.
 const dirMode = 0o777
 
@@ -312,6 +316,20 @@ func (Files) WriteAtomic(path string, data []byte) (err error) {
 		return err
 	}
 	return os.Rename(f.Name(), path)
+}
+
+// WriteFile makes path hold data and nothing else, as Python's open(path, "w") and one write do: it
+// truncates path, following a symlink as the open does, or makes it 0666 before the umask. It
+// returns the os error, so errors.Is tells fs.ErrNotExist and fs.ErrPermission apart.
+func (Files) WriteFile(path string, data []byte) error {
+	return os.WriteFile(path, data, writeMode)
+}
+
+// Rename moves the file oldpath to newpath, as Python's os.replace does: rename(2), which takes the
+// place of a file at newpath in one step, so a reader sees the old file or the new one. It returns the
+// os error, an *os.LinkError naming both paths.
+func (Files) Rename(oldpath, newpath string) error {
+	return os.Rename(oldpath, newpath)
 }
 
 // Remove deletes the file or symlink path, as Python's os.remove does, and never a folder, which

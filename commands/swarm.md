@@ -337,7 +337,9 @@ Repeat until a step below says stop:
      then `swarm.sh conduct <epic>`. A
      `prompt: <agent> (<kind>), exit: <exit>` line means an agent herdr shows blocked, idle or done
      is stuck, and no agent can clear it. For `(prompt)`, a permission prompt or dialog, tell the
-     user to answer it in the pane the exit names. For `(login)`, tell the user to run `/login`,
+     user to answer it in the pane the exit names.
+     A `prompt: <agent> (prompt) waiting <N> min, exit: <exit>` line is the same prompt, still unanswered after N minutes: tell the user again, with the wait.
+     For `(login)`, tell the user to run `/login`,
      then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`.
      On Bedrock the exit is different, because `/login` renews nothing there and a resume keeps the
      dead token. Run that exit. For a ready story's builder it closes the pane, then restarts or
@@ -378,7 +380,11 @@ Repeat until a step below says stop:
      wait exits 0 only when it prints `idle` or `done`, once the builder's turn is over. A wait that times out or prints anything but `idle` or `done` (`stuck:`, `auth`, `waiting`, `gone`) sends nothing: deal with what it printed, then send the file again the same way. If no builder is open, start one in the
      story's worktree with `swarm.sh agent`, as the `kept:` arm says. If the story has no worktree, add
      one on the PR's branch first: `git -C <repo> fetch origin story/<slug>`, then
-     `git -C <repo> worktree add <repo>-wt/<slug> story/<slug>`. A
+     `git -C <repo> worktree add <repo>-wt/<slug> story/<slug>`.
+     A `restack: <slug> <PR URL> (parent <p> merged), exit: <exit>` line means the story is stacked on <p>, whose PR merged, and reconcile had no builder to tell.
+     Start one in the story's worktree with `swarm.sh agent`, as the `kept:` arm says, with a brief that says to pull its branch (`git pull --ff-only origin story/<slug>`), merge `origin/<base>` in, keep its own changes, re-run its tests, push and reply with the PR URL.
+     Once it has pushed, start the story's review agent on the new head with `swarm.sh review-agent <slug> <PR URL>`; the line goes once the PR's head moves.
+     A
      `stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`
      line names a builder with an open PR and a pending item: findings it was told, or a conflict with
      the base. It has sat idle on the same head for N minutes (60 unless `SWARM_STUCK_MINUTES` says
@@ -754,11 +760,17 @@ Repeat until a step below says stop:
        The next release is a minor, after its retro.
        When the refusal ends `merge it yourself if it may ship without a retro` (a board outside the repo), keep the PR and tell the user it waits on their merge.
        Then go back to 1.
+     - It refused because the base's merge queue holds other PRs (`--release: the merge queue on <base> holds #<n>, ...`), under both settings.
+       A release joins only an empty queue, so nothing was enqueued.
+       Keep the PR, the worktree and the branch.
+       Once the PRs it named have left the queue, run the command the refusal ends with again, in the background, and go by its output as above.
+     - It printed `warning: v<new>'s tag is on <sha>, not on <sha>, the release's own merge commit through the merge queue`: another PR landed in the release's push, so v<new> may hold that PR's code.
+       Merge updated no plugin and moved no agent: tell the user, with both commits, and stop.
      - Any other refusal: under `merge = human` the release-grant refusal ("waits on the user's merge"),
-       a merge queue, a failed fetch of the base, a missing `v<version>` tag, a gh error. Keep the
+       a failed fetch of the base, a missing `v<version>` tag, a gh error. Keep the
        worktree and the branch. Tell the user what the refusal
        printed and that the PR waits on their merge, show what `swarm.sh status` lists under Waiting on
-       you, and stop. Under `merge = agent` that holds for the merge-queue refusal and a missing tag,
+       you, and stop. Under `merge = agent` that holds for a missing tag,
        which only the user clears; for any other refusal, tell the user what it printed and stop.
    - `gate`: show the list `next` printed and, for each item, what the user must do (a lead
      story: that you will run it once they say go, and its **You:** steps; a story of any other
@@ -859,10 +871,10 @@ More rules for the lead:
 
 - Plan epics whose plans do not depend on each other at the same time, not one after another.
   Do not wait for one epic's approval or build before planning the next independent one: whenever
-  fewer than PLAN_PARALLEL plans run, start the next independent
+  fewer plans run than `swarm.sh config plan_parallel` prints, start the next independent
   epic's `/plan-epic <epic>`, for an `active` epic whose `depends_on` are done (a `later` one only
   after `swarm.sh plan-unasked <epic>`, as the `plan-epic` arm says), never a `draft` one.
-  Run at most PLAN_PARALLEL (3) plans' agents at once.
+  Run at most that many plans' agents at once.
   Each plan names its agents and briefs for its epic or HLD (`<name>-<epic>`), so plans do not clash, and the cap bounds the load on the machine.
   A plan counts from its first agent's start until its last agent is closed, so one waiting for the user's approval does not count.
   When one epic must come before another, put

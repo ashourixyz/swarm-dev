@@ -659,5 +659,18 @@ project "${p}" "codex = maybe"
 check "codex = maybe is refused, naming file, line, key and value" "yes" \
   "$(fails_with "${p}/.claude/swarm/config:1: codex must be off or on, not 'maybe'" run "${p}" config)"
 
+# --- plan_parallel: how many epics the lead plans at once, a whole number from 1, 3 unless set
+# (commands/swarm.md reads it). If its default goes, the lead plans at another number; if its arm
+# goes, 0 or 2.5 loads and the lead plans none or half a plan at once. Each goes red.
+p="${ROOT}/plan-parallel-key"
+check "plan_parallel ships at 3" "3" "$(project "${p}"; run "${p}" config plan_parallel)"
+project "${p}" "plan_parallel = 5"
+check "plan_parallel = 5 is read" "5" "$(run "${p}" config plan_parallel)"
+for v in 0 2.5; do
+  project "${p}" "plan_parallel = ${v}"
+  check "plan_parallel = ${v} is refused, naming file and line" "yes" \
+    "$(fails_with "${p}/.claude/swarm/config:1: plan_parallel must be a positive whole number, not '${v}'" run "${p}" config)"
+done
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -464,6 +464,16 @@ cleared-on-error close), which also drops the `prs:` line the hold kept. `story`
 whose worktree or branch already exists, and points a held one at its Stacked line.
 Parents always merge first: you are never handed a child before its parents, and `swarm.sh merge`
 refuses one too, since it merges only an item in review.
+A parent's merge restacks each stacked child once.
+When reconcile sees every PR of a parent merged (in `swarm.sh merge`, or run by itself), it looks for the stories stacked on it.
+A story is stacked on it when it is ready, blocked or in review, its `depends_on` names the parent, and its open PR's body says `Merge after` one of the parent's PR URLs, matched as a whole word.
+A fork's PR on a branch of the same name does not count.
+With the child's builder open, reconcile tells it, as a nudge, to pull its branch, merge `origin/<base>` in, keep its own changes, re-run its tests and push.
+Reconcile prints `restacked: <slug> <PR URL> (parent <p> merged): told <slug>`, and the conductor's review rule then starts the review on the new head.
+With no builder open, a base it cannot read, or a tell that failed or that a newer nudge replaced, reconcile prints why, and `wait --lead` lists the child as `restack: <slug> <PR URL> (parent <p> merged), exit: ...` ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+`.swarm/restack/<slug>` records each merge handled, so a reconcile that sees the same merge again does nothing.
+A PR that gh cannot read is skipped with a line saying so, and the child's Stacked line still says what to do.
+A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
 
 ```bash
 swarm.sh story [--strict] <slug>   # worktree on story/<slug>, a pane, the agent, its brief
@@ -611,6 +621,10 @@ A poll that reports one PR reads nothing past it.
 A failed read counts as `UNKNOWN` for that poll and is said on stderr.
 A failed list is said once, until a list succeeds again, and watch polls on.
 A failed check-runs read counts as unknown for that poll and is said once per PR, with gh's reason, until a read of that PR succeeds.
+Each poll reads a repo's open PRs, their mergeable states and their heads' check runs in one GraphQL query, which spends about 2 points of GitHub's GraphQL budget and makes no REST call.
+It takes the REST reads below instead, said once on stderr, when that query fails or the GraphQL budget is under 2% of its limit, as wait-pr does ([§ Commands](reference-merging.md#commands)).
+A PR whose last commit is not its head, or whose head has more than 100 checks, has its check runs read by REST alone.
+A GraphQL poll is never shared with another watch, and never conditional.
 Concurrent watches, such as each conductor's and the lead's, share each poll's reads: the open-PR list, each head's check runs and the check-run and status reads behind a queued line.
 A watch keeps each of those reads that succeeded in `.swarm/poll-cache/` for 59 seconds, one less than a poll, and another watch takes a read that recent instead of asking GitHub.
 Two watches that need one at once make one read between them.
@@ -620,6 +634,8 @@ A watch running alone never reads its own entries.
 The mergeable read is never shared: it is read by PR number, not head, so a kept `MERGEABLE` could hide a new conflict.
 Each of watch's reads, the mergeable one included, is a conditional request, as wait-pr's are ([§ Commands](reference-merging.md#commands)): when nothing changed, GitHub answers `304 Not Modified`, which costs no rate limit, and watch gets the answer a plain read gives, so a kept `MERGEABLE` is never stale.
 Their replies leave GitHub's REST budget in `.swarm/gh-rate`, and while it is low watch polls every two or four minutes, or waits until just past the budget's reset ([§ The lead](reference-lead.md#the-lead) gives the thresholds).
+After a poll that read every repo by GraphQL, GraphQL's budget sets the pause in the same way.
+After one that read by both, the slower of the two budgets sets it.
 The list gives each PR's last update as a time, and watch takes the PR's age from the local clock, so a kept list never holds an old age.
 The list asks for the most recently updated PRs first, so a PR that opens or reopens heads the first page and changes it, and a 304 never hides it on a second page.
 `swarm.sh next`'s `queued:` lines use the same cached check-run and status reads: a `next` run within 59 seconds of a watch's poll takes that poll's reads of a head instead of asking GitHub, and a watch takes `next`'s.

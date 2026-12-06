@@ -34,7 +34,8 @@
 # The REST budget: with SWARM_GH_RATE naming a file (watch and wait-pr set it to the project's
 # .swarm/gh-rate), a conditional read whose reply's headers give X-RateLimit-Remaining, -Limit and -Reset
 # as whole numbers, for the core budget (REST's; a reply that names no X-RateLimit-Resource counts as
-# core), writes them there as one line, `<remaining> <limit> <reset epoch>` (keep_rate). A 304 carries them
+# core), writes them there as its first line, `<remaining> <limit> <reset epoch>`, keeping the GraphQL line
+# that wait-pr's and watch's GraphQL polls write after it (keep_rate). A 304 carries them
 # too, and so does an error reply such as a spent budget's 403. watch, wait-pr and wait --lead read the
 # file before each pause (rate_backoff, bin/lib/merge.sh). Only a conditional read has its headers, as
 # the shim adds -i to no other call.
@@ -46,6 +47,7 @@ HTTP_RE='^HTTP/[0-9.]+ ([0-9][0-9][0-9])'      # gh -i's status line, its code c
 CLOCK_RE='(^|[^A-Za-z0-9_])(now|env|[$]ENV)([^A-Za-z0-9_]|$)'   # jq's clock and environment reads, as words
 RATE_RE='^[0-9]{1,12}$'                        # an X-RateLimit- count or epoch as the shim keeps one
 RATE_CORE=core                                 # X-RateLimit-Resource's name for REST's budget
+RATE_GRAPHQL=graphql                           # the first word of SWARM_GH_RATE's GraphQL line, which the shim keeps
 
 real=""
 IFS=: read -r -a dirs <<< "${PATH}"
@@ -154,19 +156,23 @@ rate_header() {
 }
 
 # keep_rate — with SWARM_GH_RATE set, write the reply's REST budget (rate_header's values, each a whole
-# number, for RATE_CORE or no resource named) there as `<remaining> <limit> <reset>`, to a temp file
-# renamed over the old one, so a reader never sees half a line. A file that already holds that line is
-# left as it is, so an unchanged poll (a 304, which spends nothing) costs no process. Best effort: a line
-# not written only leaves the poll loops at their last reading.
+# number, for RATE_CORE or no resource named) there as its first line, `<remaining> <limit> <reset>`, to a
+# temp file renamed over the old one, so a reader never sees half a file. The file's GraphQL line
+# (RATE_GRAPHQL, which wait-pr's and watch's GraphQL polls write) stays after it. A file that already holds
+# that line is left as it is, so an unchanged poll (a 304, which spends nothing) costs no process. Best
+# effort: a line not written, or one a write of the other line at the same moment drops, only leaves the
+# poll loops at their last reading.
 keep_rate() {
-  local was="" line
+  local was="" gql="" line
   [[ -n "${SWARM_GH_RATE:-}" && -z "${sig}" ]] || return 0
   [[ "${r_left}" =~ ${RATE_RE} && "${r_limit}" =~ ${RATE_RE} && "${r_reset}" =~ ${RATE_RE} ]] || return 0   # loose-match: ok RATE_RE is a fixed regex
   [[ -z "${r_res}" || "${r_res}" == "${RATE_CORE}" ]] || return 0
   line="${r_left} ${r_limit} ${r_reset}"
-  { IFS= read -r was; } 2>/dev/null < "${SWARM_GH_RATE}" || true
+  { IFS= read -r was; IFS= read -r gql; } 2>/dev/null < "${SWARM_GH_RATE}" || true
+  [[ "${was}" != "${RATE_GRAPHQL} "* ]] || { gql="${was}"; was=""; }   # loose-match: ok RATE_GRAPHQL is a fixed word
+  [[ "${gql}" == "${RATE_GRAPHQL} "* ]] || gql=""   # loose-match: ok RATE_GRAPHQL is a fixed word
   [[ "${was}" != "${line}" ]] || return 0
-  { printf '%s\n' "${line}" > "${SWARM_GH_RATE}.$$.tmp" && mv -f "${SWARM_GH_RATE}.$$.tmp" "${SWARM_GH_RATE}"; } 2>/dev/null \
+  { printf '%s\n' "${line}" ${gql:+"${gql}"} > "${SWARM_GH_RATE}.$$.tmp" && mv -f "${SWARM_GH_RATE}.$$.tmp" "${SWARM_GH_RATE}"; } 2>/dev/null \
     || rm -f "${SWARM_GH_RATE}.$$.tmp"
 }
 
