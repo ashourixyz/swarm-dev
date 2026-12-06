@@ -12,7 +12,9 @@ Drive the chain end to end, picking up wherever the board says it stands. Requir
 for the sections method.md names, `${CLAUDE_PLUGIN_ROOT}/docs/reference.md` (the commands, and which
 `docs/reference-<group>.md` file holds each other section) and those group files first if you have not this session.
 
-If `<board>/stories/README.md` does not exist, the project has no board yet. Offer to run
+If `<board>/stories/README.md` does not exist, the project has no board yet. First run
+`swarm.sh doctor` from the project's git root. If it prints a `missing:` line, show the user each
+`missing:` line with its fix, and stop: the fixes are theirs. Once it prints none, offer to run
 `swarm.sh init` from the project's git root, and wait for the user's yes before you run it. It adds
 the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook, then tells the user to run `claude` there once
 and accept the folder trust prompt. Only the user can do that, so stop after it.

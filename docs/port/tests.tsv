@@ -49,6 +49,7 @@ tests/dataset_test.sh	py,python3-stub	rewrite-from-outside		helpers-reports
 tests/diff_allow_test.sh	text	rewrite-from-outside	retired-with: port-next	port-next
 tests/diff_run_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/doc_check_test.sh	text	rewrite-from-outside	doc_check reads the command and setting names from the Go dispatch table and settings list as well as the bash, and fails when it finds none; the settings half goes to board-store with the Go config package, the command half to port-frame with the Go dispatch table, and the bin/ported markers stand in for the table until then (agreed by the user on 2026-11-22)	board-store
+tests/doctor_test.sh	python3-stub	rewrite-from-outside		bash-retired
 tests/dropped_lines_test.sh	py	rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-conduct

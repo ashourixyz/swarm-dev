@@ -18,6 +18,7 @@ gh auth status                  # PRs, checks and merges go through gh
 git remote get-url origin       # a GitHub origin; swarm.sh resolves the owner from it
 ```
 
+`swarm.sh doctor` runs these checks and the rest a first run needs, one line each, with the command that fixes each missing piece.
 A read-only review (codex, /code-review, a skeptic) skips these four checks.
 It reads a diff and needs none of them, and `gh auth status` fails inside codex's sandbox.
 
@@ -143,6 +144,7 @@ One line each. The full form of each is in [docs/reference.md](docs/reference.md
 
 The chain:
 
+- `swarm.sh doctor`: checks this machine for everything a first run needs, and prints the command that installs or fixes each missing piece.
 - `swarm.sh next`: the next step, without doing it (also `release`, `retro v<x.y.z>`, `stage v<T>` and `idle:` lines).
 - `/swarm-dev:swarm`: runs the chain from wherever it stands; run it again after each user decision.
 - `/hld <title>`, `/plan-hld <hld>`, `/epic <title>`, `/plan-epic <epic-slug>`: HLD, epics, one epic, stories.

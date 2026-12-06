@@ -1,20 +1,23 @@
 // Package store is the one implementation of iface.Store: the files under .swarm/, the board's
 // files and the files bin/swarm.sh hands the binary (the die file and the fields file), and a file
-// bash names in an argument, such as .claude.json. It reads, lists, writes and removes them itself and
-// runs no program.
+// bash names in an argument, such as .claude.json. It reads, lists, writes and removes them itself.
 // It also says whether a pid runs, for a lock's holder.
+// The one program it runs is python3 --version, for doctor's check of the Python bin/lib needs.
 package store
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -384,4 +387,17 @@ func (Files) Alive(pid int) bool {
 	}
 	err := syscall.Kill(pid, 0)
 	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+// PythonVersion runs python3 from PATH with --version, stdin closed, and gives what it printed on
+// stdout and stderr (Python 2 printed its version on stderr). python3 is killed once bound passes, and
+// its output is read for at most bound after that. The error is for a python3 that could not start,
+// that failed, or that bound cut short.
+func (Files) PythonVersion(bound time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "python3", "--version")
+	cmd.WaitDelay = bound
+	out, err := cmd.CombinedOutput()
+	return string(out), err
 }

@@ -1,7 +1,7 @@
 // Package touchesrows holds the text rules of bin/lib/touches_rows.py: a story's front matter, a
 // touches part's first word, when two touches entries clash, and a story's depends_on. The Python
 // copy stays until its last importer is ported, and text_compare_test.go runs both over the same
-// inputs. Reading a story's files is files.go's.
+// inputs. Reading a story's files is files.go's, and the clash check's rows (Rows) are rows.go's.
 package touchesrows
 
 import (

@@ -6,7 +6,7 @@
 # is only in state; an epic and a story with one slug keep separate state; a later commit to a key
 # wins over its state line; a failed state write fails the command; a tab record named board is no
 # clash; review and unblock write an item's keys in one write; two writers to one item keep both keys,
-# and a lock left behind stops a write; touches_rows.py compares a value with a trailing space as
+# and a lock left behind stops a write; touches_rows (_touches-rows) compares a value with a trailing space as
 # state_value does; a state directory that cannot be written and a state file that cannot be read
 # each stop the command, naming the file; story refuses a story whose file in the main checkout has an
 # edit origin lacks (uncommitted, staged or in a local commit), and starts one only behind origin, one
@@ -173,12 +173,13 @@ is "review of w with its lock left behind: dies naming the lock, w still ready" 
   "${rc}|$(said "stories/w.lock is still there after 1s" && echo yes)|$(v w status)"
 
 # --- t's status had a trailing space when review wrote its base; a board PR then drops the space.
-# The file's value now differs from the base, so status and touches_rows.py both read it, as ready.
+# The file's value now differs from the base, so status and touches_rows (swarm.sh _touches-rows) both read it, as ready.
 sw review t "${U}/50"
 perl -pi -e 's/^status: ready $/status: ready/' "${P}/board/stories/t.md"; commit "t trimmed"
-sw status
-is "t's committed status, a trailing space dropped since review: status and touches_rows read it as ready" "no|ready" \
-  "$(said "awaiting your merge: t ${U}/50" && echo yes || echo no)|$(python3 "${SWARM%/*}/lib/touches_rows.py" "${P}/board/stories" o "${P}" "${ROOT}/repos" "${ST}/stories" | cut -f3)"
+sw status; trimmed="$(said "awaiting your merge: t ${U}/50" && echo yes || echo no)"
+sw _touches-rows o
+is "t's committed status, a trailing space dropped since review: status and touches_rows read it as ready" "no|0|ready" \
+  "${trimmed}|${rc}|$(cut -f3 "${ROOT}/out")"
 
 # --- A state directory that cannot be written: review dies naming the state file.
 chmod u-w "${ST}/stories"; sw review o "${U}/70"; chmod u+w "${ST}/stories"
