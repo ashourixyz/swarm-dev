@@ -72,8 +72,7 @@ A merge is never a story. A `kind` other than code, docs, chore or lead is never
 
 **Planned up front.** `/epic` writes each epic's **Your part**, the human steps it expects, and
 `/plan-epic` turns them into `lead` stories and ends its report with **What you will do**, so you see
-your share of the work before you approve it. A step found during the build that needs you is a new
-`lead` story, not done quietly.
+your share of the work before you approve it. A step found during the build that needs you is a new `lead` story, not done quietly.
 
 **Every stop names its exit.** A `lead` story says what it needs from you in its body, and each **You:** step says how the lead learns it is done. A status or flag raised for you says who clears it and how. `wait --lead` carries idle capacity too: `next`'s `idle:` lines for blocked stories and for ready stories with no build wake the lead while a conductor works, and `status` shows them. Stuck agents wake the lead the same way: an agent on a prompt, a dialog, an expired login, an API error no `wait` is resuming, or manual mode gives a `prompt:` line that names who clears it.
 So do stuck PRs: a story PR reviewed, green and left unmerged past `queue_minutes` gives an `unmerged:` line, and one that conflicts with its base a `conflict:` line, each with its exit. From v0.30.0 four more lines join them: `stuck:` for a builder idle on findings or a conflict, `main-red:` for a red base, `reported:` for a conductor that reported with agent work left, and `sign-blocked:` for builders that cannot sign their work. A plan swarm whose agents have all written their output gives a `planned:` line, whose exit runs the plan's next step, and an agent of it that ended without its output a `plan-missing:` line, whose exit starts it again. With `usage_warn_percent` set, a `usage:` line says the week's usage estimate, or Fable's own-limit estimate, has reached it; it is a warning, never a gate.
