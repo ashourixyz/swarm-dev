@@ -192,7 +192,7 @@ first commands at the same moment both send
 the rename; a record line is lost only when their writes land at the same instant, and that
 workspace's next command labels it again. swarm.sh tells the lead the way the plugin's Stop hook
 does: a session with no agent's environment (no `SWARM_AGENT` or `SWARM_GH_CALLER`), in a swarm
-project, from a folder that is not a worktree. A lead whose folder is in no project, such as a board
+project, from a folder that is not a worktree. swarm.sh takes its own folder, where the hook takes the session's. A lead whose folder is in no project, such as a board
 kept outside the repo, belongs to the project `SWARM_PROJECT` names. Nothing is renamed from an
 agent's pane, outside herdr, without herdr's socket (`HERDR_SOCKET_PATH`), by a `swarm.sh` another
 one runs (a release's `swarm.sh merge --release` runs `swarm.sh upgrade` for each project with agents), by a command run from one project's
@@ -955,7 +955,7 @@ puts the story in review. Then, under `merge = agent` or when `swarm.sh grants <
 handoff, and the PR waits on your merge; `swarm.sh review` then retires the agent, and its pane closes
 once its turn ends (§ Merging). A `grants` that fails is run once more, and a second failure
 hands the PR over too. `review --head` and `merge --head` refuse a head pushed since the review,
-unless the push added only git's own clean merges of the base. `review --head` also needs that head's
+unless the push added only git's own clean merges of the base, or merges of the base that leave the PR's own diff as it was. `review --head` also needs that head's
 own CI green, since the agent waited for green on the head it reviewed. It then puts the story in
 review on that head, logs `base-accepted <slug> <new head> from <reviewed head>` and prints an
 `accepted:` line. `merge --head` merges it. Neither needs a new review
@@ -1163,7 +1163,9 @@ rebutted in the PR with a reason and logged with `log-finding --declined <reason
 `deferred` for one the round cap holds back from round 2 or `demote_kinds` holds back before it, and a point already declined with the
 reason it was first declined with. Before a story goes to review or
 merges, `review --head` and `merge --head` check that the PR's head is still the one the agent
-reviewed. Both also take a head that adds only git's own clean merges of the base to it. A PR whose head has been green and mergeable for `queue_minutes` with no
+reviewed. Both also take a head that adds only git's own clean merges of the base to it.
+They take a head whose only new commits merge the base in and leave the PR's own diff as it was too, and print `review carried: <old> -> <new> (base merged only)`.
+A PR whose head has been green and mergeable for `queue_minutes` with no
 review agent on that head is `queued`: `watch` returns `queued: <repo> #<n> <branch> green <m>m with no review on <sha>`,
 and `next` prints the same line, naming the conductor, for the lead to send it (§ Settings, `queue_minutes`). `tell`'s kind (`findings`, `nudge`
 or `resume`) is required and goes in the audit log. `tell` sends only to an idle session. A tell
@@ -1319,12 +1321,36 @@ timeout`. A fallback that cannot start then prints `codex skipped: unreachable (
 skipped: timed out after <N> min (<why>)`. The planning `codex` panes of
 `/plan-epic` are not run this way: `wait`'s timeout bounds them, and the lead closes them.
 
+codex-review runs every codex with `-c approval_policy="never"`, `-c sandbox_mode="read-only"` and `-c web_search="disabled"`, so codex never stops to ask for approval and cannot reach the internet.
+`codex exec review` takes no `-s` or `-a` flag, only `-c`, and codex 0.164.0 accepts each of these keys.
+The read-only sandbox gives codex's commands no network, and with web search off codex has no other way to fetch a page.
+When codex's output holds its exec mode's refusal of a request for approval or input (`<request> is not supported in exec mode`), codex reviewed nothing.
+codex-review then keeps codex's last lines in the `.tail` file, logs `codex=prompted`, prints `codex did not review: <why>` with codex's line, and exits 1, even when codex exited 0.
+When codex fails for no limit, timeout or unreachable output, codex-review prints `codex did not review: codex exited <n>` and exits as codex did.
+Whoever runs codex-review treats either line as a skip: no one runs it again, a builder carries on, and the PR says `codex skipped: <why>`.
+
 A codex review reads the diff. In this repository, swarm-dev's own, its `scripts/test.sh` refuses to
 run under codex, and so does its `make test`: when `CODEX_SANDBOX` or `CODEX_THREAD_ID` is set,
 `scripts/test.sh` prints one line and exits 1 before it runs a file or writes `.swarm/test-runs.tsv`,
 and `make test` then exits 2 with make's own error line after it. `init` copies no test runner, so a
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
+
+In this repository, `make test-docker` runs `make test` inside a Linux container.
+A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
+`scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.
+It takes the same `TESTS`, `JOBS` and `SHARD`, with `JOBS` 4 when none is given, and the container gets 4 CPUs.
+The image has the Ubuntu and Go that the test-shard job in `.github/workflows/ci.yml` names, so a change there reaches the container.
+The checkout is mounted read-only, and the container copies its tracked files and the untracked ones git does not ignore, so an ignored file such as a `.env` never reaches it.
+The run writes nothing into the checkout, and its output comes to the terminal as `make test`'s does.
+Its `.swarm/test-runs.tsv` and `events.tsv` lines land in the main checkout's `.swarm`, as `make test`'s do.
+It takes no slot under the machine-wide cap in `~/.swarm/test-cap`, since the container's processes are not the host's; `--cpus 4` holds its load instead.
+A TERM to the `make` or `select-tests.sh` you started stops the container and removes it.
+Each run copies the checkout and builds the binary before the first file starts, so it pays off on a run of more than a few quick files.
+The first run also builds the image, which takes a few minutes.
+With no docker on PATH, or a docker whose daemon does not answer, it prints one line saying so and fails.
+It never falls back to running the tests on the host.
+The container runs on the machine's own CPU type (arm64 on an Apple Silicon Mac), and CI's runner is amd64, so CI's full run is still the gate.
 
 ## Commands
 

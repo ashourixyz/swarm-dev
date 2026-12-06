@@ -132,7 +132,7 @@ story's findings file. The review agent runs `swarm.sh review <slug> --head <tha
 `swarm.sh merge --head <that SHA> <PR URL>`, which merges by the literal PR number
 with `--match-head-commit` (with `--auto` only to enqueue it on a base with a merge queue), waits for CI on the base, and runs `swarm.sh reconcile`.
 `review --head` and `merge --head` refuse a head pushed since the review, unless all the push
-added is git's own clean merges of the base: `review` puts the story in review on that head and
+added is git's own clean merges of the base, or merges of the base that leave the PR's own diff as it was: `review` puts the story in review on that head and
 `merge` merges it, with no new review (Held for dropped base lines, below). Reconcile pulls the board the way it does for you, and finishes
 the story, closing its builder. Nobody closes the builder before that, because closing
 a story that is still `ready` counts a failed build. Each review agent merges as soon as its own
@@ -260,6 +260,11 @@ completed as success, skipped or neutral, and every commit status a success.
 Merge also checks the PR's expected workflows, as `swarm.sh wait-pr` does (§ Commands): each workflow that a `pull_request` into the base runs with the PR's files needs a `pull_request` run on the head that finished green.
 An expected workflow with no run on the head yet counts as pending, so a head with one fast green check is refused as not green, naming the workflow: `the head <sha> is not green: <path> (no run on <sha>)`.
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
+Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
+It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
+The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
+When that query fails or takes over 120 seconds (`MERGE_GRAPHQL_SECONDS`), or the GraphQL budget is under 2% of its limit, merge reads the head by REST as before.
+It says so on stderr, as wait-pr does: `swarm: merge: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
 When the read of the head's CI fails on the network, merge reads it again: 3 tries in all, about 2 and then 5 seconds apart.
 A failure on the network is a gh error with no HTTP status: a timeout, a reset or refused connection, an EOF, or a TLS or DNS error.
 When the last try fails too, merge refuses with `cannot tell whether the head <sha> is green: the read failed on the network after 3 tries: <gh's error>; run swarm.sh merge again`, and never calls the head red.
@@ -349,6 +354,9 @@ commits has no such file under any name git finds, no line stands in. Each head 
 dropped line, so two base lines joined into one still print one. A dropped line of fewer than three
 words, such as `}` or `exit 1`, never clears this way, since many lines a PR writes contain one. A line
 with a word changed, taken out or moved still prints.
+A file the head holds exactly as the base does, at the base's tip or at the PR's merge base with the base, counts no line.
+The PR's diff leaves that file as the base has it, so nothing in it can be dropped, however many copies the PR's side held at a merge.
+On 2026-12-06 counting such a file held [#1279](https://github.com/ashourixyz/swarm-dev/pull/1279) on 5 lines: one merge on the PR's side left a second copy of a block, a later merge took that copy out, and the check read both copies as owed.
 A line the PR's own commits edited does not count either.
 The check reads the PR's own commits, never its merges of the base.
 When one of them changed a line of the file, and the head's file holds the dropped line with that same edit made at the same place, the dropped line is not printed.
@@ -393,12 +401,20 @@ to `<reviewed>` is a merge with two parents, the second on the base, and an empt
 --remerge-diff`. Such a merge holds exactly the tree git's own merge of its parents makes,
 so a resolved conflict, a dropped line or a hand edit cannot hide in it. It prints `accepted: <PR URL>'s head <new> adds only clean merges of <base> (<merges>) to
 <reviewed>, the reviewed head; merging <new>`, and every check after that, the dropped-lines check
-included, reads the new head. Any other head is refused with a line that says why and ends `review the new head`: a
-commit of the PR's own, a merge with a resolved conflict or an edit, a merge of a branch that is not
+included, reads the new head.
+A merge of the base with a non-empty remerge-diff still keeps the review when the PR's own diff is the same on both heads.
+That is the lead's force-push check: `git diff-tree -r --no-renames --ignore-submodules=none` from each head's merge base with the base lists the same paths, modes and blob SHAs (`_review-carry`).
+`merge` then prints `review carried: <reviewed> -> <new> (base merged only)` in place of the `accepted:` line, and goes on as for an accepted head.
+A conflict inside a file the PR changes always changes that file's blob SHAs, so it still needs a new review.
+What carries is a merge that leaves every file of the PR's diff as it was, such as one that keeps the PR's file where it was when the base renamed its folder.
+Any other head is refused with a line that says why and ends `review the new head`: a
+commit of the PR's own, a merge whose resolved conflict or edit changes the PR's own diff, a merge of a branch that is not
 on the base, a reviewed head that is not on the new head's first-parent chain (a branch reset to the
 commit before it and merged with the base, say), or git below 2.36. A merge that drops a base line
-always has a non-empty remerge-diff, so under `--head` it is refused there, for a new review, before
-the dropped-lines check could hold it. The check fetches the way `dropped-lines` does, into refs of
+always has a non-empty remerge-diff and changes the PR's own diff, so under `--head` it is refused there, for a new review, before
+the dropped-lines check could hold it.
+The refusal of a merge with a non-empty remerge-diff ends `and the PR's own diff is not the same: <why>`, where `<why>` names the first path that differs.
+The check fetches the way `dropped-lines` does, into refs of
 its own, and deletes them when it ends.
 
 **A base that moved.** A PR's CI ran against its base as the base was then. Two PRs can each pass
@@ -582,7 +598,7 @@ line, so no review starts for it, and it leaves the head out of the ladder's red
 pane's `wait-pr` does. It still reads the PR's mergeable state, and says when that head conflicts with
 its base. A builder's later push is a new head, and watch reports it as before. The review checks
 count a `base-merged <head> from <old head>` head as reviewed when `<old head>` passed review. They
-count a `base-accepted <slug> <head> from <old head>` head the same way: a builder's clean merge of
+count a `base-accepted <slug> <head> from <old head>` head the same way: a builder's merge of
 the base that `review --head` took. They follow each link, 10 at most. `queued:` lines, the lead's `unmerged:` line and a give-up's `kept:` note
 all read it so. So a reviewed PR whose merge stopped on such a head still comes back to the lead as
 `unmerged:` once `queue_minutes` pass.
@@ -1458,6 +1474,7 @@ Where it has none and the base gained code since the head's CI ran, `merge` has 
 If CI on the base goes red on a commit it merged, it writes a `fix-main` story ([§ Merging](reference-merging.md#merging)).
 Under either merge mode it holds a story or `--board` PR whose own merge of the base dropped a line of the base that its head has not put back, or whose merges it cannot check, and refuses one whose head moved on GitHub for a new review ([§ Merging](reference-merging.md#merging), Held for dropped base lines).
 With `--head <sha>`, it merges a head that moved past `<sha>` only when all it added is git's own clean merges of the base (same section).
+It also takes a head whose only new commits merge the base in and leave the PR's own diff as it was, and prints `review carried: <sha> -> <new> (base merged only)` (same section).
 
 **`swarm.sh review <slug> [--head <sha>] <PR URL>...`**
 Put a story or epic whose PRs are green and reviewed in review, with its PRs on its `prs:` line; a story whose `depends_on` parents are still open is held instead.
@@ -1475,6 +1492,7 @@ every check is green, and so is each workflow that a `pull_request` into the bas
 A workflow with no run on the new head yet counts as not finished, and the refusal names it (`<path> (no run on <new>)`).
 A head that is red, not finished or unread is refused as a moved head, with a line on stderr naming its CI state and the `wait-pr --head <new> <PR URL>` to run before `review --head <sha>` again.
 Once the story goes to review, and not for a review held for its parents, it prints `accepted: <PR URL>'s head <new> adds only clean merges of <base> (<merges>) to <sha>, the reviewed head; its pass counts for <new>` and logs `base-accepted <slug> <new head> from <sha>`, so the lead's `unmerged:` line and `queued:` count the new head as reviewed.
+It takes a green head whose only new commits merge the base in and leave the PR's own diff as it was the same way, as `merge --head` reads it, and prints `review carried: <sha> -> <new> (base merged only)` in place of the `accepted:` line.
 Any other moved head needs a review of its own: the refusal names `swarm.sh review-agent --next <slug> <PR URL>`, run from `review-<slug>`'s pane after a pass as after findings, and a new `swarm.sh review-agent <slug> <PR URL>` once `review-<slug>` is gone.
 A read that fails says to run it again.
 A review that succeeds is logged in events.tsv as `review <slug> ok (<PR URLs>)`, with or without `--head`.
@@ -1535,5 +1553,5 @@ A GraphQL poll is never shared with another wait, and never conditional.
 When the GraphQL read fails, that poll takes the REST reads above, said once on stderr until a GraphQL read succeeds: `swarm: wait-pr: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
 When the GraphQL budget its last reply left is under 2% of its limit, polls take the REST reads until it resets, said once: `swarm: wait-pr: GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST until it resets at <UTC time>`.
 Then, and after a GraphQL read that hit a rate limit, the head read goes through REST's pull request endpoint in place of the GraphQL head read above, so a spent GraphQL budget alone cannot stop the wait.
-Merge's own wait for CI always takes the REST reads.
+Merge's own wait for CI, on a head it made by merging the base in, polls by GraphQL the same way.
 From the story's review pane (`review-<slug>`'s, by the record `merge` and `tell` go by) with `escalate_ladder` set, a red head also counts toward the ladder's ci-red trigger, and the build's second red head steps it up, printing `stepped up: <slug>` ([§ The escalation ladder](reference-models.md#the-escalation-ladder)).

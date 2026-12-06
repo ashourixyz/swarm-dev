@@ -194,6 +194,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A classic protection field outside the few known to be safe is refused whatever its name, and a 404 from branch protection counts as unprotected only when GitHub says `Branch not protected`, since a token that cannot read protection gets a 404 too.
   The refusal names the rule.
   A red head, a held PR or a moved head with more than clean merges of the base is still refused before `gh pr merge` runs, and an accepted head goes through these reads like any other.
+  A head whose merges of the base leave the PR's own diff as it was counts as accepted here too.
   Off, `swarm.sh merge` never passes `--admin` and reads none of these
 - `merge_protected` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a reviewed story PR that changes a protected path (`.claude/`, `.github/`, `hooks/`, a root makefile, and in swarm-dev's own repo its four Go rule packages, `internal/layers/` and `.claude-plugin/`).
   It prints `protected path: <path>, merged under merge_protected = on`, logs that line, and merges the PR as it does any other.

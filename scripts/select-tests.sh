@@ -5,6 +5,7 @@
 # stderr a line naming each path it is unsure of, which CI's full run covers.
 # --run runs --known's list through make test, 4 at a time, or says there is none to run
 # (select_tests.py says why on stderr). It never runs the full suite; make test with no TESTS does.
+# --run --docker runs the same list through make test-docker, in a Linux container, in place of make test.
 # select-tests.sh --check-map < <paths> — names each path under bin/, scripts/, commands/, hooks/ or
 # docs/, and each Go file, go.mod or go.sum wherever it sits, that the map leaves out, and fails when
 # there is one.
@@ -18,8 +19,10 @@ if [[ "${1:-}" != --run ]]; then
   exec python3 "${here}/select_tests.py" "$@"
 fi
 shift
+target="test"
+if [[ "${1:-}" == --docker ]]; then target=test-docker; shift; fi
 if [[ $# -gt 0 ]]; then
-  echo "select-tests: --run takes no other option, so it cannot run --functions' or --check-map's output" >&2
+  echo "select-tests: --run takes no other option but --docker, so it cannot run --functions' or --check-map's output" >&2
   exit 2
 fi
 tests="$(python3 "${here}/select_tests.py" --known)"
@@ -29,4 +32,4 @@ if [[ -z "${tests}" ]]; then
 fi
 cd "$(git rev-parse --show-toplevel)" || exit 1
 unset SHARD   # a SHARD from the caller would run only part of the selection
-exec make test TESTS="${tests//$'\n'/ }" JOBS=4
+exec make "${target}" TESTS="${tests//$'\n'/ }" JOBS=4

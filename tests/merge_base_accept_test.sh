@@ -3,8 +3,8 @@
 # one. It merges a head that adds only git's own clean merges of the base (base_merges_only), printing
 # an accepted: line, and refuses any other head for a new review at its head check, before
 # dropped_hold runs: a merge that resolved a conflict, dropped a base line or set a submodule pointer
-# by hand, a commit of the PR's own, a merge of a branch off the base, and a head that lost the
-# reviewed commit. Neither way leaves
+# by hand, each of which also changes the PR's own diff (_review-carry), a commit of the PR's own, a
+# merge of a branch off the base, and a head that lost the reviewed commit. Neither way leaves
 # a fetched ref. On merge_fixture.sh, with a real origin: o/r's clone ${ROOT}/r beside the project
 # (repos_dir is the project's parent), whose origin is the bare ${ROOT}/o/r.git, where W, a work
 # repo, pushes main and each case's refs/pull/7/head.
@@ -91,9 +91,9 @@ D="$(take d f one two three-pr three-main four five)"
 C="$(take c f one two three-pr three-main main-added four five)"
 NOT_OWN="is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit)"
 fresh; pr_head "${D}"; merge --head "${REV_D}" "${URL}"
-head_refused "a merge that drops a base line" "${REV_D}" "${D}" "merge ${D:0:7} ${NOT_OWN}"
+head_refused "a merge that drops a base line" "${REV_D}" "${D}" "merge ${D:0:7} ${NOT_OWN}, and the PR's own diff is not the same: its change to f is not the same"
 fresh; pr_head "${C}"; merge --head "${REV_C}" "${URL}"
-head_refused "a merge that resolved a conflict, keeping every line" "${REV_C}" "${C}" "merge ${C:0:7} ${NOT_OWN}"
+head_refused "a merge that resolved a conflict, keeping every line" "${REV_C}" "${C}" "merge ${C:0:7} ${NOT_OWN}, and the PR's own diff is not the same: its change to f is not the same"
 
 # A commit of the PR's own after the reviewed head; and one before a clean merge of main.
 branch n; REV_N="$(wput n.txt n1)"; N2="$(wput n.txt n2)"
@@ -130,7 +130,7 @@ wg -C "${W}" update-index --add --cacheinfo "160000,${REV_G},sub"; wg -C "${W}" 
 git -C "${ROOT}/r" config diff.ignoreSubmodules all
 fresh; pr_head "${GL}"; merge --head "${REV_G}" "${URL}"
 git -C "${ROOT}/r" config --unset diff.ignoreSubmodules
-head_refused "a merge that also sets a submodule pointer, diff.ignoreSubmodules=all in the clone" "${REV_G}" "${GL}" "merge ${GL:0:7} ${NOT_OWN}"
+head_refused "a merge that also sets a submodule pointer, diff.ignoreSubmodules=all in the clone" "${REV_G}" "${GL}" "merge ${GL:0:7} ${NOT_OWN}, and the PR's own diff is not the same: it now changes sub"
 
 # git below 2.36, which has no git show --remerge-diff: refused as before.
 mkdir -p "${ROOT}/oldgit"
