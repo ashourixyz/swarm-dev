@@ -81,7 +81,10 @@ if [[ "${out%%$'\n'*}" == "collect conduct-e1" ]]; then ok "next collects a shor
 else bad "next collects a short epic's conductor, with no brief" "first line '${out%%$'\n'*}'"; fi
 
 # A short name whose epic file is gone, and no brief: the name without conduct- is its epic, as before.
+# The board still has e1-two, whose conductor name starts with conduct-e1: if a short name is read as a
+# prefix, as a cut one is, next takes e1-two's report path and waits on.
 P="${ROOT}/short-gone"; project "${P}" e1 conduct-e1 yes no
+printf -- '---\nstatus: active\n---\n\n# e1-two\n' > "${P}/docs/epics/e1-two.md"
 run_in "${P}" next
 if [[ "${out%%$'\n'*}" == "collect conduct-e1" ]]; then ok "next collects a short conductor whose epic left the board"
 else bad "next collects a short conductor whose epic left the board" "first line '${out%%$'\n'*}'"; fi
