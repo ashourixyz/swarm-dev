@@ -1,6 +1,6 @@
 ---
 story: dependency-bump-patch
-pr: 1351
+pr: 1354
 kind: fix
 ---
 
