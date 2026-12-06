@@ -2,6 +2,7 @@ package layers
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,13 +21,27 @@ var allowedStd = []string{
 	"sync", "sync/atomic", "text/tabwriter", "time", "unicode", "unicode/utf8",
 }
 
-// bridgeFile may import bridgeImport, though no other file outside the four adapters may. It is
-// cmd/swarm's bridge, which runs a form of a ported command that is still bash through bin/swarm.sh.
-// It is wiring, named by its slash path relative to the root, and it goes when the last bash form does.
+// The files outside the four adapters that may import a standard package allowedStd leaves out. Each
+// is wiring, named by its slash path relative to the root.
 const (
-	bridgeFile   = "cmd/swarm/bridge.go"
-	bridgeImport = "os/exec"
+	// bridgeFile is cmd/swarm's bridge, which runs a form of a ported command that is still bash
+	// through bin/swarm.sh. It goes when the last bash form does.
+	bridgeFile = "cmd/swarm/bridge.go"
+	// signalsFile catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its
+	// stop runs.
+	signalsFile = "cmd/swarm/signals.go"
 )
+
+// leaves is, for each of those files, the packages it alone may import.
+var leaves = map[string][]string{
+	bridgeFile:  {"os/exec"},
+	signalsFile: {"os/signal", "syscall"},
+}
+
+// hasLeave reports whether file alone may import imp.
+func hasLeave(file, imp string) bool {
+	return slices.Contains(leaves[file], imp)
+}
 
 // importFinding is one import the rule fails.
 type importFinding struct {
@@ -58,7 +73,7 @@ func inModule(imp, module string) bool {
 
 // importFindings applies the import rule to the walk's records of the module named module. In every
 // package but the four adapters a dot import fails; a standard import must be on allowedStd (import
-// "C" is not), except bridgeImport in bridgeFile; an import of internal/adapter/... fails except in
+// "C" is not), unless the file's leave names it; an import of internal/adapter/... fails except in
 // wiring; and a path neither standard nor in the module fails.
 func importFindings(records []fileRecord, module string) []importFinding {
 	var found []importFinding
@@ -79,7 +94,7 @@ func importFindings(records []fileRecord, module string) []importFinding {
 					fail("an adapter, which only wiring may import")
 				}
 			case isStandard(imp.path, module):
-				if !slices.Contains(allowedStd, imp.path) && (r.path != bridgeFile || imp.path != bridgeImport) {
+				if !slices.Contains(allowedStd, imp.path) && !hasLeave(r.path, imp.path) {
 					fail("a standard package not on the allowed list")
 				}
 			default:
@@ -107,7 +122,10 @@ func TestImportsFixtures(t *testing.T) {
 	want := []string{
 		"cmd/app/main.go:4: " + fixtureModule + "/cmd/app imports os/exec: " + notAllowed,
 		"cmd/swarm/bridge.go:6: " + fixtureModule + "/cmd/swarm imports syscall: " + notAllowed,
-		"cmd/swarm/other.go:4: " + fixtureModule + "/cmd/swarm imports os/exec: " + notAllowed,
+		"cmd/swarm/other.go:5: " + fixtureModule + "/cmd/swarm imports os/exec: " + notAllowed,
+		"cmd/swarm/other.go:6: " + fixtureModule + "/cmd/swarm imports os/signal: " + notAllowed,
+		"cmd/swarm/other.go:7: " + fixtureModule + "/cmd/swarm imports syscall: " + notAllowed,
+		"cmd/swarm/signals.go:5: " + fixtureModule + "/cmd/swarm imports os/exec: " + notAllowed,
 		"internal/rules/cgo.go:3: " + rules + " imports C: " + notAllowed,
 		"internal/rules/dot.go:3: " + rules + " imports strings: a dot import",
 		"internal/rules/exec.go:5: " + rules + " imports net: " + notAllowed,
@@ -115,6 +133,8 @@ func TestImportsFixtures(t *testing.T) {
 		"internal/rules/exec.go:7: " + rules + " imports syscall: " + notAllowed,
 		"internal/rules/other.go:6: " + rules + " imports " + fixtureModule + "/internal/adapter/gh: an adapter, which only wiring may import",
 		"internal/rules/other.go:7: " + rules + " imports github.com/other/lib: neither standard nor in the module",
+		"internal/rules/signals.go:5: " + rules + " imports os/signal: " + notAllowed,
+		"internal/rules/signals.go:6: " + rules + " imports syscall: " + notAllowed,
 		"internal/rules/tagged.go:6: " + rules + " imports net/http: " + notAllowed,
 		"internal/rules/tools.go:4: " + rules + " imports go/parser: " + notAllowed,
 		"internal/rules/tools.go:5: " + rules + " imports log: " + notAllowed,
@@ -125,8 +145,8 @@ func TestImportsFixtures(t *testing.T) {
 		t.Errorf("findings on imports/bad:\n got %s\nwant %s", strings.Join(got, "\n     "), strings.Join(want, "\n     "))
 	}
 	clean := walkFixture(t, "imports/clean")
-	if len(clean) != 5 {
-		t.Errorf("the walk of imports/clean found %d files, want 5: the adapter, the wiring and its bridge, the interfaces and the rules package", len(clean))
+	if len(clean) != 6 {
+		t.Errorf("the walk of imports/clean found %d files, want 6: the adapter, the wiring, its bridge and its signals, the interfaces and the rules package", len(clean))
 	}
 	if got := importFindings(clean, fixtureModule); len(got) != 0 {
 		t.Errorf("findings on imports/clean, want none:\n%s", strings.Join(findingLines(got), "\n"))
@@ -163,7 +183,9 @@ func TestRealTreeImports(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("standard packages a package outside the four adapters may import: %s", strings.Join(allowedStd, " "))
-	t.Logf("and %s alone may import %s", bridgeFile, bridgeImport)
+	for _, file := range slices.Sorted(maps.Keys(leaves)) {
+		t.Logf("and %s alone may import %s", file, strings.Join(leaves[file], " "))
+	}
 	if !slices.ContainsFunc(records, func(r fileRecord) bool { return r.pkg == module+"/cmd/swarm" }) {
 		t.Errorf("the walk of %s found no file of cmd/swarm", root)
 	}

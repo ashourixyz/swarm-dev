@@ -1,0 +1,75 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/signal"
+	"syscall"
+)
+
+// This file catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its stop
+// runs, as bin/lib/ci_gate.py's on_signal and stop_pr do. It is the one file outside the four adapters
+// that may import os/signal and syscall (internal/layers' signalsFile), so internal/merge takes both
+// helpers as functions in its Deps. SIGQUIT is left as Go has it: it ends the run with a goroutine dump.
+
+// stopSignal is one of ci_gate.py's SIGNALS, with the name its Stopped carries: Python's
+// signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
+type stopSignal struct {
+	sig  syscall.Signal
+	name string
+}
+
+// stops are ci_gate.py's SIGNALS.
+var stops = []stopSignal{{syscall.SIGTERM, "SIGTERM"}, {syscall.SIGHUP, "SIGHUP"}, {syscall.SIGINT, "SIGINT"}}
+
+// stopSignals is stops' signals, as signal.Notify and signal.Ignore take them.
+func stopSignals() []os.Signal {
+	sigs := make([]os.Signal, 0, len(stops))
+	for _, s := range stops {
+		sigs = append(sigs, s.sig)
+	}
+	return sigs
+}
+
+// stopName is the name of s, one of stops, or Go's String for it when it is not one.
+func stopName(s os.Signal) string {
+	for _, st := range stops {
+		if st.sig == s {
+			return st.name
+		}
+	}
+	return s.String()
+}
+
+// stopContext returns a context that the first TERM, HUP or INT cancels, with an error whose text is
+// the signal's name as its cause, and a release that stops catching them. From that first signal on,
+// the three are ignored until the process exits, release or not, as on_signal ignores them before it
+// raises Stopped: the stop it starts runs once, and to the end. A release before any signal stops
+// catching them, so a signal after it does what it did before: at Go's default, it ends the process.
+func stopContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancelCause(parent)
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, stopSignals()...)
+	go func() {
+		select {
+		case s := <-caught:
+			// Before the cancel, as on_signal does: the stop the cancel starts never runs with them caught.
+			signal.Ignore(stopSignals()...)
+			cancel(errors.New(stopName(s)))
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, func() {
+		cancel(nil)
+		signal.Stop(caught)
+	}
+}
+
+// ignoreStops runs f with TERM, HUP and INT ignored. They stay ignored after f returns, until the
+// process exits, as stop_pr never undoes its SIG_IGN, so a late signal cannot end the run before it
+// prints what the stop did. A program f starts inherits the ignore, as a gh call under stop_pr does.
+func ignoreStops(f func()) {
+	signal.Ignore(stopSignals()...)
+	f()
+}

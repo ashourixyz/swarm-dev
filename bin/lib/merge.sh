@@ -13,6 +13,7 @@ WAIT_PR_GRACE=300       # how long wait-pr gives a head with no check runs for t
 WAIT_PR_RETRY=60        # wait-pr's pause after a transient gh error, longer than a poll (SWARM_WAIT_PR_RETRY)
 WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next one ends it
 WAIT_PR_POLL_MAX=120    # the most seconds between wait-pr's reads, which double from MERGE_POLL while every pending check stays queued (SWARM_WAIT_PR_POLL_MAX)
+WAIT_PR_EDGE=2          # seconds a longer wait-pr pause leaves before the deadline for one more read: SECONDS counts whole seconds, so one second of room can be gone when the pause ends
 WATCH_POLL=60           # seconds between watch's polls, scaled (nap); its poll-cache max age is one under it
 MAIN_CI_OK=0            # ci_gate main's exit codes, as ci_gate.py names them (CI_OK, CI_RED, CI_COVERED)
 MAIN_CI_RED=1
@@ -3108,8 +3109,8 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # runner picks one up: each read that finds the same pending line as the read before, all of it queued,
 # pauses twice as long as the last, from MERGE_POLL up to WAIT_PR_POLL_MAX (SWARM_WAIT_PR_POLL_MAX). Any
 # other pending read (a run in progress, one that finished or appeared, a pending status, no runs yet)
-# pauses MERGE_POLL again. Such a pause that would reach the deadline is cut to a second before it, never
-# under MERGE_POLL, so the wait still reads once more there.
+# pauses MERGE_POLL again. Such a pause that would end less than WAIT_PR_EDGE seconds before the deadline
+# is cut to end that far before it, never under MERGE_POLL, so the wait still reads once more there.
 # Before each pending pause it reads GitHub's budget as its reads last left it (rate_backoff, GH_RATE),
 # GraphQL's after a GraphQL pass, else REST's:
 # low, the pause is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long, cut before the deadline as a back-off
@@ -3344,11 +3345,14 @@ wait_pr() {
          fi ;;
     esac
     # A pause that would reach the deadline is cut to it, and the wait ends there with no more reads:
-    # a read after it could be green and exit 0 past the deadline. A back-off pause (grown) is first cut
-    # to a second before the deadline, when that is still a poll or more, so the stretch before the
-    # deadline gets a read as it would without the back-off.
+    # a read after it could be green and exit 0 past the deadline. A back-off pause (grown) that would
+    # end less than WAIT_PR_EDGE seconds before the deadline is first cut to end that far before it,
+    # when that is still a poll or more, so the stretch before the deadline gets a read as it would
+    # without the back-off. One second is too little: SECONDS counts whole seconds, so after a pause
+    # it can read a second more than the pause lasted, and the next pass then finds the deadline
+    # passed and ends with no read.
     left=$((limit - (SECONDS - start)))
-    [[ -z "${grown}" ]] || (( pause < left || left - 1 < poll )) || pause=$((left - 1))
+    [[ -z "${grown}" ]] || (( left - pause >= WAIT_PR_EDGE || left - WAIT_PR_EDGE < poll )) || pause=$((left - WAIT_PR_EDGE))
     grown=""
     if (( pause >= left )); then
       (( left <= 0 )) || sleep "${left}"
@@ -4517,7 +4521,8 @@ stacked_lines() {
 # --lead prints it; none when there are none), then the agents that need a look or are working, the stacked
 # builds whose parent moved or merged (stacked_lines; no section when there are none), what is
 # waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr); idle agents and blocked stories are only counted unless
-# --all. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
+# --all. Waiting on you starts with question_waits' lines: agents wait --lead found on a prompt question_minutes
+# or more ago, which herdr's list still shows stopped. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
 # tab lists, each read once, after pane_check's pane reads and before status_report.py's, with the Stacked,
 # Waiting on you and Next reads after them, all under the one deadline; a tab with no label shows the name
 # swarm-dev gave it, as where does). A pane with no agent in it is shown as empty: a start that failed. Panes
@@ -4612,6 +4617,9 @@ status_report() {
   else
     echo "Waiting on you"
     waiting="$(waiting_on_user)"
+    # An agent wait --lead found on a prompt question_minutes or more ago, still stopped there.
+    local questions; questions="$(question_waits "${agents}")"
+    [[ -z "${questions}" ]] || waiting="${questions}${waiting:+$'\n'}${waiting}"
     if [[ "${all}" != --all ]]; then
       local blocked
       blocked=$(grep -c '^  blocked:' <<< "${waiting}" || true)

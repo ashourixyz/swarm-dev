@@ -342,7 +342,7 @@ Under 10%, they pause four times their interval.
 Under 2%, they wait until 5 seconds past the reset, and say so once on stderr: `swarm: <loop>: waiting for GitHub's API budget until <UTC time>, when it resets (<remaining> of <limit> REST calls left)`.
 A missing file, one that cannot be read, and one whose reset time has passed mean the normal interval.
 `wait-pr` treats that wait like its wait for a spent budget: the default deadline and the no-check grace move by it.
-With `--timeout`, a longer pause is cut to a second before the deadline, as its queued back-off is, so it still reads once more there.
+With `--timeout`, a longer pause is cut to end two seconds before the deadline, as its queued back-off is, so it still reads once more there.
 `wait --lead` never sleeps past its timeout.
 Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
 `watch` and `wait-pr` poll by GraphQL ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
@@ -434,6 +434,12 @@ The kinds and their exits:
 - `prompt`: a permission prompt, a menu or a dialog waits on an answer, with no command running
   under it. Exit: `the user answers it in pane <pane>`. Claude Code's usage-limit dialog is not one:
   `wait` answers it.
+  `.swarm/lead/stuck` also keeps when the stop was first found on the prompt.
+  Once it has waited `question_minutes` (default 60), the line comes again with its wait: `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`.
+  N counts whole periods of `question_minutes`, so the line changes, and prints again, once each period.
+  A stop that has waited less gets its line once, with no wait in it.
+  `swarm.sh status` lists each such agent first under Waiting on you, as `question: <agent> waiting <N> min, exit: <exit>`, with N in whole minutes and the exit its last `prompt:` line named.
+  It lists one only while herdr still shows it blocked, idle or done in that pane, and its session log shows no work since `wait --lead` last read it.
 - `login`: the turn ended on "Please run /login". Exit: `the user runs /login, then swarm.sh tell
   <agent> resume <file>`.
   On Bedrock (`CLAUDE_CODE_USE_BEDROCK` is 1 or true in the session that runs `wait --lead`), /login renews nothing, and a resumed agent keeps its dead token.
@@ -1028,6 +1034,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
 - a PR whose review agent never started or went (`no-review: <slug> <PR URL>, exit: swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`; for a review-agent start cut short with tries left, it starts the next try itself and the line says `(started N of 3)` after the PR, [§ The lead](reference-lead.md#the-lead))
 - an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode (`prompt: <agent> (<kind>), exit: <exit>`)
+- an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)

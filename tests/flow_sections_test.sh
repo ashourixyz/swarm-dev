@@ -3,7 +3,8 @@
 # bin/lib prints its line in flow's output, under its own `## <name>` line and after the others in
 # name order, with no other file changed. A section that raises prints its error under its heading,
 # the sections after it still run, and flow exits 1. So does one that calls sys.exit(3); one that
-# calls sys.exit(0) only ends itself. A Go section, the fixture section given its marker
+# calls sys.exit(0) only ends itself. Each section sees SWARM_GH_STATE name an empty file under
+# TMPDIR, which flow removes when it ends. A Go section, the fixture section given its marker
 # bin/sections/flow/fixture, runs through the binary (SWARMDEV_BIN, which make test sets) in name
 # order and prints the context a .py section gets; its exit 3 is its error. With SWARMDEV_BIN naming a
 # missing file it prints the binary's line as its error and the .py sections still run; with no marker
@@ -43,6 +44,16 @@ check "the sections after it still run" "$(grep '^## ' <<< "${out}" | tr '\n' ' 
 check "a section's sys.exit(3) is its error, under its heading" "$(sed -n '/^## ab_exit$/,/^## /p' <<< "${out}")" "$(printf '%s\n' "## ab_exit" "error: ab_exit: exit 3" "" "## ac_done")"
 check "a section's sys.exit(0) ends it with no error" "$(sed -n '/^## ac_done$/,/^## /p' <<< "${out}")" "$(printf '%s\n' "## ac_done" "done early" "" "## ci_health")"
 check "flow exits 1 when a section raised" "${code}" 1
+
+# The gh state file: flow_sections makes it empty under TMPDIR for the run and removes it after, here
+# after a run a section failed.
+printf 'import os\np = os.environ.get("SWARM_GH_STATE", "")\nprint(os.path.dirname(p), os.path.isfile(p), os.path.getsize(p) if p else "unset")\n' > "${dir}/plugin/bin/lib/flow_ad_state.py"
+mkdir -p "${dir}/tmp"
+out="$(cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT TMPDIR="${dir}/tmp" SWARM_FLOW_SECTIONS="aa_boom ad_state" bash "${dir}/plugin/bin/swarm.sh" flow 2>/dev/null)" && code=0 || code=$?
+check "a section sees SWARM_GH_STATE name an empty file under TMPDIR" "$(sed -n '/^## ad_state$/{n;p;}' <<< "${out}")" "${dir}/tmp True 0"
+check "flow removes the gh state file when the run ends, failed or not" "$(ls -A "${dir}/tmp")" ""
+check "flow still exits 1 after removing it" "${code}" 1
+rm -f "${dir}/plugin/bin/lib/flow_ad_state.py"
 
 # Go sections. zz_test now prints the context as the fixture does, so the two blocks must match.
 [[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }

@@ -338,6 +338,8 @@ the others.
 A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, a folder that holds no marker yet.
 `flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
 When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
+`flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 A name that is both a `.py` file and a marker fails the run before any section runs.
 With no marker, `flow` needs no binary and starts nothing new.
 `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
@@ -1034,10 +1036,15 @@ Its window starts on the day of the tag's commit (`git log -1 --format=%cs <tag>
 With `origin/HEAD` unset it stops and asks for `--since <tag>`, and a tag the repo does not have stops it with an error that names the tag.
 The first line names the tag and the window's first day.
 The second names the `swarm.sh` that wrote the report: its short commit when it runs from the top of a git checkout, or else the version in its `.claude-plugin/plugin.json` and that it is not a git checkout, as in the plugin cache.
-Then `bin/lib/retro_report.py` runs each `bin/lib/retro_<name>.py` in name order, under a `## <name>` heading.
+Then `bin/lib/retro_report.py` runs each section in name order, under a `## <name>` heading.
 Each section gets the tag, the window's day, the project and board folders, the paths of `events.tsv` and `findings.tsv`, the memory folder, and a file of the declined out-of-scope and deferred findings since that day that no story has picked up.
 A section that fails prints `error: <name>: <message>`, the other sections still run, and retro exits 1.
-A new list is a new `retro_<name>.py`, and the runner does not change.
+A new list is a new `retro_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/retro/, and the runner does not change.
+That folder holds no marker yet.
+`retro` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
+When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+A name that is both a `.py` file and a marker fails the run before any section runs.
+With no marker, `retro` needs no binary and starts nothing new.
 The lists, in name order:
 
 **findings.** The declined out-of-scope and deferred findings since the tag that no story has picked up.

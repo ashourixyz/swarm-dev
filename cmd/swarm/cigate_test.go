@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"reflect"
 	"testing"
 )
 
@@ -31,4 +32,16 @@ func TestCIGateDepsCarryTheCallsStreams(t *testing.T) {
 	if d.Getenv == nil || d.Now == nil || d.Sleep == nil {
 		t.Errorf("ciGateDeps left Getenv, Now or Sleep unset: %v, %v, %v", d.Getenv != nil, d.Now != nil, d.Sleep != nil)
 	}
+	// queued and stop would get nil, or a stand-in that catches nothing, in place of signals.go's.
+	if !sameFunc(d.StopContext, stopContext) || !sameFunc(d.IgnoreStops, ignoreStops) {
+		t.Errorf("ciGateDeps gave StopContext %p and IgnoreStops %p; want signals.go's stopContext and ignoreStops",
+			d.StopContext, d.IgnoreStops)
+	}
+}
+
+// sameFunc reports whether got is the top-level function want, as a func value cannot be compared
+// with ==. A nil got is never want.
+func sameFunc(got, want any) bool {
+	g := reflect.ValueOf(got)
+	return !g.IsNil() && g.Pointer() == reflect.ValueOf(want).Pointer()
 }
