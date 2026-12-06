@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 touches: [bin/lib/touches_rows.py:clash, docs/reference-building.md:clashes, tests/concurrency_check_test.sh:list files]
 estimate_lines: 160
 easy: false
@@ -14,7 +14,7 @@ Count no clash between two `touches` entries that both name a file on the list-f
 
 First count, from `flow holds` over the same 30 days, the clash minutes whose only shared file was a list file, and put the number in the PR body.
 
-`later` until the user starts it: they asked to file it on 2026-12-06.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - Two ready stories whose only shared touches are list files both start; two that also share a code part still clash. This is in tests/concurrency_check_test.sh.

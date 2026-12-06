@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 touches: [bin/swarm.sh:doctor, README.md:Getting started, docs/running.md:doctor, tests/doctor_test.sh]
 estimate_lines: 260
 easy: false
@@ -25,7 +25,7 @@ Find herdr's real install command from herdr's own docs; do not guess one.
 
 README.md § Getting started gets one short step before the plugin install: install herdr, gh and codex, then run `swarm.sh doctor` once the plugin is in. `/swarm-dev:swarm` runs doctor before `init` and stops on its first `missing:` line.
 
-`later` until the user starts it: they asked to file it on 2026-12-06.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - In a stand-in machine where a check's program is missing (stubs on PATH), doctor prints that check's `missing:` line with its install command and exits 1. With all present, every line is `ok` and it exits 0. This is in tests/doctor_test.sh, one case per check.

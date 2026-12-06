@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 touches: [Makefile:test-docker, scripts/test-docker.sh, scripts/select-tests.sh:docker, docs/reference-building.md:running tests, tests/test_docker_test.sh]
 estimate_lines: 220
 easy: false
@@ -12,7 +12,7 @@ On the lead's Mac, local test runs are many times slower than CI. On 2026-12-06 
 
 Add `make test-docker`, which runs `make test` with the same arguments (`TESTS=`, `JOBS=`, `SHARD=`) inside a Linux container: the same Ubuntu, Go and tools CI's test-shard job uses, read from .github/workflows/ci.yml so the two cannot drift. The worktree is mounted read-only and copied inside, so the run writes nothing back but its per-file logs and the summary, which land where `make test` puts them. `scripts/select-tests.sh --run --docker` does the same for the mapped run. With no Docker, both say so in one line and exit non-zero, never falling back to a host run.
 
-`later` until the user starts it: they asked to file it on 2026-12-06 and hold it until v0.37.0 is out.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - `make test-docker TESTS=tests/<a fast file>` passes in the container, and the PR body gives that file's time in the container beside a host run on the same Mac, from the same commit.

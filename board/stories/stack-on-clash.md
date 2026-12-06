@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 touches: [bin/lib/board.sh:unblock stacked, bin/swarm.sh:CONFIG_KEYS, docs/reference-building.md:Stacked builds, tests/backlog_test.sh:stack on clash]
 estimate_lines: 220
 easy: false
@@ -12,7 +12,7 @@ A ready story whose `touches` clash with an open PR's story waits until that PR 
 
 Add `stack_on_clash = off | on`, default `off`. With `on`, a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, as a stacked `depends_on` build does, and its PR body says `Merge after <that PR>`. A clash with two or more open PRs still waits. The trade is a later merge of main for less waiting. Try it on one epic first, and compare clash-hold minutes and merge-ins per PR (`flow merge_ins`) against the epic before it.
 
-`later` until the user starts it: they asked to file it on 2026-12-06.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - With `on`, a story clashing with one open PR starts stacked on its branch. With `off`, or with two clashing PRs, it waits as today. These are in tests/backlog_test.sh.

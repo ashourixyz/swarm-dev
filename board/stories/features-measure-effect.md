@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 touches: [docs/features.tsv:goal row, docs/features.tsv:stall_minutes row, bin/lib/flow_features.py, tests/features_test.sh]
 estimate_lines: 140
 easy: false
@@ -16,7 +16,7 @@ Give each feature row a metric of what the feature does:
 
 A row prints `delete?` only when its feature is on and its own metric shows no effect over the window.
 
-`later` until the user starts it: they asked to file it on 2026-12-06.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - With stand-in events of stalls, nudges and builds that moved after them, the stall_minutes row prints those counts and no `delete?`. With `goal = off`, its row prints `off`. These are in tests/features_test.sh.

@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 depends_on: [gh-graphql-polls]
 needs: gh-graphql-polls (pr_poll_graphql, the GraphQL budget record and its fall-back to REST, which this reuses)
 touches: [bin/lib/merge.sh:merge check reads, docs/reference-merging.md:merging, tests/gh_graphql_polls_test.sh:merge reads]
@@ -16,7 +16,7 @@ Measure first. GitHub's rate limit showed 13 GraphQL points used in that hour, w
 
 If the measurement shows a saving, move merge's head check reads (check runs and commit statuses on the pinned head, and the same reads it repeats while it waits) to one GraphQL query each, as wait-pr does. Keep what merge prints and decides exactly as today. Fall back to REST, as pr_poll_graphql does, when the GraphQL budget is low or the query fails. Record the GraphQL budget from the reply in the same file the REST budget uses. If the measurement shows no saving, close the story with the numbers in its PR and change only the log's label.
 
-`later` until the user starts it: they asked to file it on 2026-12-06.
+The user set it ready on 2026-12-06, for the next release.
 
 **Done when:**
 - The PR body gives, for one merge on a real PR, the REST calls before and the GraphQL points after, from the reply's `rateLimit` and the gh log.
