@@ -287,6 +287,8 @@ func (failing) Remove(string) error                   { return errFailing }
 func (failing) CreateExclusive(string, []byte) error { return errFailing }
 func (failing) RemoveDir(string) error               { return errFailing }
 func (failing) Alive(int) bool                       { return false }
+func (failing) WriteFile(string, []byte) error       { return errFailing }
+func (failing) Rename(string, string) error          { return errFailing }
 
 // TestGetFMTextCallsNoStore: `get_fm - <key>` reads only the bytes given, with no state file and no
 // gone check, so a store that fails every call changes nothing.

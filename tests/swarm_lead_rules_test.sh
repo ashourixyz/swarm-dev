@@ -26,10 +26,9 @@ has() {
   if tr '\n' ' ' < "$1" | tr -s ' ' | grep -E "$2" > /dev/null; then echo yes; else echo no; fi
 }
 
-check "plan independent epics at the same time, the next once a plan waits for approval" yes \
-  "$(has "${DOC}" 'Plan epics whose plans do not depend on each other at the same time, not one after another.*once a plan.s agents have finished and it waits for the user.s approval, start the next independent epic.s `/plan-epic <epic>`')"
-check "never two plans' agents at once, since they share names and briefs" yes \
-  "$(has "${DOC}" 'Never run two plans. agents at once: they share agent names and brief files')"
+check "plan independent epics at the same time, the next whenever fewer plans run than plan_parallel allows" yes \
+  "$(has "${DOC}" 'Plan epics whose plans do not depend on each other at the same time, not one after another.*whenever fewer plans run than `swarm.sh config plan_parallel` prints, start the next independent epic.s `/plan-epic <epic>`')"
+# The cap on plans at once (plan_parallel) is pinned in tests/plan_names_test.sh.
 check "the plan-epic arm starts the next independent plan before it stops" yes \
   "$(has "${DOC}" 'approve the stories, that is the user.s decision: wait for it. Before you stop, start the next independent epic.s plan, as the planning rule under "More rules for the lead" says')"
 check "a conductor is restarted by its agent name, the backlog's included" yes \

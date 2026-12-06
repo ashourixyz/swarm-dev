@@ -33,7 +33,7 @@ user, unless `swarm.sh grants <url>` lists `merge` for it, which lets you run it
 (`hold-<slug>`) or a finish PR gets no `swarm.sh codex-review`: it lands on green CI alone. Only a
 plan PR (`plan-<hld>`, `scope-<epic>`) or an agreement PR (`agree-<hld or epic>`) gets one codex-review
 pass before it merges; `board-pr open` names the PR's kind on stderr. A `costs: money`
-PR, or one stacked on one, stays the user's to merge, grant or not. Once it has merged, `swarm.sh board-pr done <that name>` clears its worktree away.
+PR, or one stacked on one, stays the user's to merge, grant or not, unless `merge = agent` and `merge_costs = on`, when `swarm.sh merge` merges it. Once it has merged, `swarm.sh board-pr done <that name>` clears its worktree away.
 
 `swarm.sh board-pr start <name>` prints the worktree's path, `<repo>-wt/_board-<name>` (beside the
 story worktrees, never one of them), on a new `board/<name>` branch from origin's base. Edit the
@@ -51,6 +51,8 @@ When the user has updated the plugin while a conductor runs, run `swarm.sh upgra
 epic, it moves every agent the project started). It moves them to the new version with `--resume`,
 so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
+It ends a few minutes after those 2 hours at most, however long a herdr call takes.
+To stop it sooner, send its pid a TERM: it ends within seconds and its log's last line names the agents it had not moved.
 Only one runs per project: a second prints the running one and starts nothing. While it runs,
 `swarm.sh status` names it and the agents still on an old version. Once status no longer names it,
 read the end of its log, one line per agent, and show the user each agent left on its old version
@@ -249,7 +251,7 @@ Repeat until a step below says stop:
      Only when every PR's head is still the one that passed, run `swarm.sh review <slug>` with every
      PR URL on the line, and under `merge = agent` merge each with
      `swarm.sh merge --head <sha> <PR URL>`, <sha> the head it passed. When merge holds one for the
-     user (`costs: money`, or a parent they merge), tell the user it waits on their merge. Run `swarm.sh close <slug> --drop`
+     user (`costs: money` with `merge_costs` off, or a parent they merge), tell the user it waits on their merge. Run `swarm.sh close <slug> --drop`
      only when the PRs are not worth saving. It counts the attempt, so the next build may move up a
      model or the story may become yours, then closes the PRs and sends the story back to ready. A
      `no-agent: <slug>, exit: <exit>` line means a story whose build started has no agent on it
@@ -287,7 +289,9 @@ Repeat until a step below says stop:
      from the story's worktree (`<repo>-wt/<slug>`, beside its repo), in the background:
      `cd <repo>-wt/<slug> || exit 1 && SWARM_STORY=<slug> SWARM_PROJECT=<this project> swarm.sh codex-review <base>`
      (`swarm.sh base <repo>` prints the base). It runs codex, or at codex's usage or rate limit, an unreachable codex or a timeout the model
-     `fallback_reviewer` names. Write its findings to a file and send them with
+     `fallback_reviewer` names.
+     With `codex = off` it prints `codex skipped: off` and reviews nothing: triage the PR's review bot comments yourself in its place, from both comment stores (`issues/<n>/comments` and `pulls/<n>/comments`), as a review agent does.
+     Write its findings to a file and send them with
      `swarm.sh tell <slug> findings <file>`: that tell is a round under way, and the line goes quiet.
      If it finds nothing, the PR has passed, and no conductor acts on that: hand it on yourself, as a
      review agent does, with `swarm.sh review <slug> --head <the head you reviewed> <PR URL>` and,
@@ -334,9 +338,15 @@ Repeat until a step below says stop:
      `prompt: <agent> (<kind>), exit: <exit>` line means an agent herdr shows blocked, idle or done
      is stuck, and no agent can clear it. For `(prompt)`, a permission prompt or dialog, tell the
      user to answer it in the pane the exit names. For `(login)`, tell the user to run `/login`,
-     then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`. For
+     then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`.
+     On Bedrock the exit is different, because `/login` renews nothing there and a resume keeps the
+     dead token. Run that exit. For a ready story's builder it closes the pane, then restarts or
+     holds the story. A builder whose story is not ready goes to the user, since no command starts a
+     fresh one. Start any other agent again by the restart rule under "More rules for the lead". For
      `(api-error)`, which comes only once no `wait` is resuming the agent, read the pane with
-     `herdr agent read <agent>` and tell the user what it shows. For `(manual)`, run the exit: for
+     `herdr agent read <agent>` and tell the user what it shows.
+     For `(sleep)`, the machine slept mid-turn and `wait --lead` has already resumed the agent: do nothing, unless the exit names the tell to run.
+     For `(manual)`, run the exit: for
      a ready story's builder it closes the pane and then restarts or holds the story, as a
      `no-agent:` line would; for any other agent it asks the user to turn manual mode off in its
      pane. That restart starts the builder in a fresh session, since a resumed one comes back in
@@ -398,6 +408,11 @@ Repeat until a step below says stop:
      line means that agent of the plan's attempt has ended, or never started, and left no output
      that counts. Run the exit (`/swarm-dev:plan-hld <hld>` for an HLD's plan): its resume rule
      starts the agent again and reuses the outputs that count. A
+     `plan-stalled: <epic> <name> (output unchanged 60 min, working), exit: herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)`
+     line means that agent is still in one turn and has written nothing for 60 minutes, so a tell to it
+     would queue and never arrive. Close the pane it names with `herdr pane close <pane>`, then run
+     the exit (`/swarm-dev:plan-hld <hld>` for an HLD's plan): its resume rule starts the agent again
+     from its `.partial`. A
      `main-red: <short sha> <owner/repo> <base> (<red checks>), exit: <exit>` line means CI on that
      base is red at that commit, whoever merged it. With the exit `build fix-main-<short sha>, which
      next names first`, do the `fix-main` step for that story at once. With `build fix-main-<short sha>,
@@ -475,7 +490,7 @@ Repeat until a step below says stop:
      the board PR it opens as above: `swarm.sh merge --board <url>`, or with `merge = human` hand
      it to the user and wait until they merge it, unless `swarm.sh grants <url>` lists `merge` for
      it, which lets you run the merge (a `costs: money` PR, or one stacked on one, stays the
-     user's, grant or not). Then run `swarm.sh reconcile`, and leave
+     user's, grant or not; only `merge = agent` with `merge_costs = on` merges it). Then run `swarm.sh reconcile`, and leave
      `swarm.sh unblock` to the conductor: after each wait it runs `swarm.sh unblock --startable`
      and builds every ready story of its own with no build yet. Act on each `also:` story once. It stays on the board, and
      `next` names it again, until its `finish-<slug>` board PR merges, so skip one you have
@@ -640,7 +655,7 @@ Repeat until a step below says stop:
        `drop-<slug>` when the board is in the repo. With `merge = agent`, land that PR with the
        `swarm.sh merge --board` line it prints. With `merge = human` you never merge: hand the PR
        to the user, unless `swarm.sh grants <url>` lists `merge` for it, which lets you land it
-       as above; a `costs: money` PR, or one stacked on one, stays the user's, grant or not. Until the PR merges, `next` names the story again: that is a wait on the
+       as above; a `costs: money` PR, or one stacked on one, stays the user's, grant or not (only `merge = agent` with `merge_costs = on` merges it). Until the PR merges, `next` names the story again: that is a wait on the
        user's merge, so name the board PR, show what `swarm.sh status` lists under Waiting on
        you, and stop.
 
@@ -653,6 +668,8 @@ Repeat until a step below says stop:
      pick the version (a stage's release takes the stage's v<S>; otherwise a minor or a major,
      as a patch needs no retro), go through each item
      `swarm.sh retro --since <w>` lists with the lead, and land `<board>/retros/v<version>.md` with `covers:` and `done:` by board PR.
+     In the same retro, run `swarm.sh tidy --board` and go through each line it prints with the user.
+     A story they drop leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated; an epic listed as a missed finish goes through `swarm.sh finish <epic>`; a keep needs nothing.
      The format is in the board's `retros/README.md`. Put any question for the user on that story as a
      **You:** step. Once that file is on the base, `next` prints
      `release v<version>`: cut it as the release arm below cuts `release v<S>`. When the why says
@@ -785,6 +802,10 @@ Where a step starts a review agent, read the new head's diff yourself, then run 
 - `base merged: <PR URL> is now <new> ...`: GitHub merged the base in.
   The new head needs no review, since its only new content is the base's.
   Leave merge running until it exits.
+- `resolved: <PR URL>'s conflict with <base> was only in <files> ...`: GitHub would not merge the base in, so merge did, keeping both sides of rows added to list files, in a signed commit it pushed.
+  Its `base merged:` line follows: act on that line as above.
+- `not resolved: <PR URL>'s conflict with <base>: <why>`: merge could not resolve the conflict itself.
+  The conflict refusal after it goes to the builder, as the next step says.
 - `already merged: <PR URL> merged while this run waited ...`: the PR merged elsewhere, by another `swarm.sh merge` or by hand, and merge reconciles the board.
   When merge then fails with `merge: reconcile failed after the merge; run swarm.sh reconcile`, run `swarm.sh reconcile` yourself.
   This run did not wait for CI on the base, so start no story that waits on this one until CI on the base is green.
@@ -832,16 +853,19 @@ is `human` unless `swarm.sh grants <PR URL>` lists `merge` for the PR, and then 
 `swarm.sh merge <PR URL>` (not `gh pr merge`, not `gh api`, not the web page). Without that grant
 the user merges it, even when they ask you to, since `swarm.sh merge` refuses it. A release PR is the user's too, unless `swarm.sh merge --release`'s release check finds that an
 HLD granting `release` covers every story merged since the last tag. A `costs: money` PR, or one stacked on one,
-is the user's to merge whatever the grant says. Never give a `lead` story to an agent.
+is the user's to merge whatever the grant says, unless `merge = agent` and `merge_costs = on`, when `swarm.sh merge` merges it. Never give a `lead` story to an agent.
 
 More rules for the lead:
 
 - Plan epics whose plans do not depend on each other at the same time, not one after another.
-  Do not wait for one epic's approval or build before planning the next independent one: once a
-  plan's agents have finished and it waits for the user's approval, start the next independent
+  Do not wait for one epic's approval or build before planning the next independent one: whenever
+  fewer plans run than `swarm.sh config plan_parallel` prints, start the next independent
   epic's `/plan-epic <epic>`, for an `active` epic whose `depends_on` are done (a `later` one only
-  after `swarm.sh plan-unasked <epic>`, as the `plan-epic` arm says), never a `draft` one. Never run two plans' agents at once: they share agent names and brief
-  files, so the second plan's agents fail to start. When one epic must come before another, put
+  after `swarm.sh plan-unasked <epic>`, as the `plan-epic` arm says), never a `draft` one.
+  Run at most that many plans' agents at once.
+  Each plan names its agents and briefs for its epic or HLD (`<name>-<epic>`), so plans do not clash, and the cap bounds the load on the machine.
+  A plan counts from its first agent's start until its last agent is closed, so one waiting for the user's approval does not count.
+  When one epic must come before another, put
   that order in a story's `depends_on` once the other epic's plan exists. Make the edit in a board
   PR with `swarm.sh board-pr`, as for every board edit of yours.
 - Restart an agent at its first `Request timed out` or API-error stop that its own retries did not

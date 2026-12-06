@@ -4,6 +4,7 @@
 codex_declines
 flow_sections
 next
+resend_delivery
 retro_sections
 status
 trusted_git

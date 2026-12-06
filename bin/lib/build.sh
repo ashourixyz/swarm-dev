@@ -32,8 +32,8 @@ merge_rule() {
 # It shows no merge command: each brief gives its own (merge --head on the reviewed head, merge --board,
 # or none under merge = human), and the rule says only that it runs alone. Bash that writes merge text
 # to a file, or a gh api call that carries it, is a raw merge to the guard, so that text goes through
-# the Write tool or a quoted heredoc in a gh pr command. tests/guard_forms_test.sh feeds each Bash form
-# to the guard.
+# the Write tool or a quoted heredoc in a gh pr command. A kill goes by PID, since the guard refuses an
+# agent's pkill and killall. tests/guard_forms_test.sh feeds each Bash form to the guard.
 guard_rule() {
   # shellcheck disable=SC2016 # the forms are shown, not run
   printf '%s ' "The plugin's guard hook checks each Bash call, and these forms pass it." \
@@ -41,7 +41,8 @@ guard_rule() {
     'Text that mentions a merge (a PR body, a comment) goes in a file through the Write tool, passed with --body-file, or into a gh pr create, edit or comment as a quoted heredoc, `--body "$(cat <<'"'EOF'"' ... EOF)"`.' \
     'A gh api call that carries it is refused as a raw merge, and so is Bash that writes it to a file, through a redirect or tee, since that file could be run.' \
     'The agent that merges runs the merge command its brief gives alone in its Bash call, joined to nothing: no &&, ;, | or & around it.' \
-    "Wait with $1, in the background, never a loop of your own."
+    "Wait with $1, in the background, never a loop of your own." \
+    'Never run pkill or killall, which can hit another session'"'"'s process; kill by PID, the one you started ($!).'
   # shellcheck disable=SC2016 # the forms are shown, not run
   printf '%s' 'Delete a scratch path you made with the path spelled out in full, `rm -rf <absolute path>`: auto mode ran that for a builder with no permission prompt, where `rm -rf "$SP/$m"`, a path built from variables, stopped one on a prompt.'
 }
@@ -163,15 +164,25 @@ base_merge_rule() {
 # codex_review_cmd <base> [slug] — how a brief runs codex: through codex-review, which stops it after
 # codex_minutes. SWARM_PROJECT, as in finding_rule, so a sibling repo's worktree reads this config;
 # SWARM_STORY, given a slug, so codex reviews against that story. A builder's brief runs it, once per
-# story; a review agent's brief runs no codex (review_brief).
+# story, unless codex = off (codex_rule); a review agent's brief runs no codex (review_brief).
 codex_review_cmd() {
   [[ -z "${2:-}" ]] || printf 'SWARM_STORY=%q ' "$2"
   printf 'SWARM_PROJECT=%q %q codex-review %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "$1"
 }
-# codex_rule — how to run codex-review, and what a usage or rate limit, an unreachable codex or a timeout means, for a
-# builder (story_brief): a skip goes in the PR body, which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
+# codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
+# commits, converge on one clean pass and record the loop in the PR body. Then how to run codex-review, and what a
+# usage or rate limit, an unreachable codex or a timeout means: a skip goes in the PR body, which its review agent
+# passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
+# With codex = off, none of that: the builder runs no codex, and its PR body says `codex: off (review bot)` where
+# the loop's record would go, since its review agent triages the repo's review bot in codex's place (review_brief).
 codex_rule() {
+  # shellcheck disable=SC2154 # assigned in another file
+  if [[ "${CFG_codex}" == off ]]; then
+    printf '%s' "codex is off for this project (\`codex = off\`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write \`codex: off (review bot)\` in the PR body, where the record of a codex loop would go."
+    return 0
+  fi
+  printf '%s\n%s\n%s ' "Run \`$(codex_review_cmd "$1" "$2")\` before" "committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the" "loop in the PR body."
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
   printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
@@ -263,7 +274,7 @@ EOF
 # its inbox made startable, lists the PRs that wait on the user and, for an epic, puts the epic in review
 # or finishes it; with backlog the backlog conductor's, whose stories have no epic to review or finish.
 conduct_merge_rule() {
-  local epic_end="" backlog="" kept
+  local epic_end="" backlog="" kept waits=" (a \`costs: money\` one waits for the user's merge)" money
   [[ "$1" != backlog ]] || backlog=1
   kept="A story \`swarm.sh status\` lists as \`kept:\` is not in review for this: a close kept its PR
 unreviewed, so it waits for the review agent you start for it (above)."
@@ -287,21 +298,31 @@ $(stacked_start_rule)
 $(held_ready_rule)${epic_end}
 EOF
   else
+    # merge_costs = on: swarm.sh merge merges a costs: money story's PR too (costs_lifted).
+    money="A story whose front matter says \`costs: money\` (merging it can spend money) is the user's
+to merge, as with merge = human: \`swarm.sh merge\` holds it for the user (\`held: <slug> costs
+money\`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
+PR (\`swarm.sh status\` shows it as \`awaiting your merge (costs money)\`, \`(protected path)\` or
+\`(dropped base lines)\`) in your report under Waits on the user."
+    if costs_lifted; then
+      waits=""
+      money="A story whose front matter says \`costs: money\` (merging it can spend money) merges like any
+other: with merge_costs = on, \`swarm.sh merge\` merges it and says so. When \`swarm.sh merge\` holds a
+PR for the user, its review agent leaves the PR there: list each such PR (\`swarm.sh status\` shows it
+as \`awaiting your merge (protected path)\` or \`(dropped base lines)\`) in your report under Waits on
+the user."
+    fi
     [[ -n "${backlog}" ]] || epic_end=" On a board in the project's repo,
 the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run
 \`swarm.sh finish <epic>\` only on a board outside the repo, or when the epic file is still there after
 the last story merged and the epic's **Done when** holds; on a board in the repo it opens a board PR,
 which you land with the \`swarm.sh merge --board\` line it prints. Never finish the epic while a story
-of it is still in review (a \`costs: money\` one waits for the user's merge): once the Done when will
+of it is still in review${waits}: once the Done when will
 hold when they merge, run \`swarm.sh review <epic> <every PR URL still waiting>\` instead, and the
 epic leaves the board once they all merge. ${kept}"
     cat <<EOF
 A story's review agent merges its PR itself, with \`swarm.sh merge\`: never merge a story's PR
-yourself. A story whose front matter says \`costs: money\` (merging it can spend money) is the user's
-to merge, as with merge = human: \`swarm.sh merge\` holds it for the user (\`held: <slug> costs
-money\`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
-PR (\`swarm.sh status\` shows it as \`awaiting your merge (costs money)\`, \`(protected path)\` or
-\`(dropped base lines)\`) in your report under Waits on the user.
+yourself. ${money}
 
 $(fix_main_rule)
 
@@ -339,9 +360,11 @@ startable_rule() {
 }
 
 # costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (touches_overlap):
-# only the user merges the named story, so the conductor reports instead of waiting.
+# only the user merges the named story, so the conductor reports instead of waiting. Nothing under
+# costs_lifted, where no refusal ends so (money_walk).
 costs_wait_rule() {
   [[ "${CFG_merge}" == agent ]] || return 0
+  ! costs_lifted || return 0
   printf '%s' " If the refusal ends \`(costs money)\`, only the user merges the named story, maybe days later: do not wait for it, and report yours as \`not started: <slug> (waits on <other>'s merge)\`."
 }
 
@@ -381,12 +404,17 @@ load_rule() {
 # review_tests_rule <dir> — what a builder runs before its first push and after review fixes: only
 # the tests for the change, then a push once they pass, as a full local run is slow and CI shards the
 # full suite. It names scripts/select-tests.sh only when <dir>, the tree the builder works in, has it.
+# Either way the builder pushes once the test files for what it changed pass, or once the run has gone
+# on for stall_minutes, and leaves the rest of the run going: a mapped run on a slow machine can take
+# hours, and CI's sharded run is the gate.
 review_tests_rule() {
   if [[ -f "$1/scripts/select-tests.sh" ]]; then
     printf '%s' "Before your first push, and after review fixes, run only the tests mapped to the change (\`scripts/select-tests.sh --run\`), push once they pass, and let CI run the full suite."
   else
     printf '%s' "Before your first push, and after review fixes, run only the project's own tests for the change, push once they pass, and let CI run the full suite."
   fi
+  # shellcheck disable=SC2154 # assigned in another file
+  printf ' %s' "Run them in the background. Once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (${CFG_stall_minutes} minutes), push and open the PR without waiting for the rest, and leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a later file fails, fix it and push."
 }
 
 # stop_run_rule <worktree> — the brief's sentence on stopping a test run of the builder's own before a
@@ -562,9 +590,7 @@ Title your commit and PR with a plain description of the change.
 Rules: read AGENTS.md first. ${cleanup} $(merge_rule) Never touch real cloud or
 credentials. Open the PR against \`${base}\`. Before you push, for each function, command-line flag
 or error message the diff changes, re-read its header comment, error text and every README, doc, command
-or skill line that names it, and fix each one that no longer matches. Run \`$(codex_review_cmd "${base}" "${slug}")\` before
-committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the
-loop in the PR body. $(codex_rule) $(review_tests_rule "${tree}") Run a long test run in the background
+or skill line that names it, and fix each one that no longer matches. $(codex_rule "${base}" "${slug}") $(review_tests_rule "${tree}") Run a long test run in the background
 (Bash run_in_background), so its end wakes you, and act on its result when it ends. $(stop_run_rule "${tree}") After the PR opens, push what is ready and put
 further points in the PR body, rather than a push for each: every push restarts CI. If \`gh pr view --json mergeable\` says
 CONFLICTING, merge origin/${base} into your branch, resolve it (keep both sides of any list), re-run
@@ -1215,8 +1241,9 @@ recheck_hunks() {
 CAP_ROUND=2   # the review round from which the round cap holds findings back (review_round_line)
 
 # review_round_line <round> — what review round <round> runs, for review_brief and review_next:
-# its gates (the green step, the dropped-lines check and the PR body's codex loop), and no codex of the
-# review agent's own on any round, since the builder ran it (review_brief). Then whether the
+# its gates (the green step, the dropped-lines check and the PR body's codex loop, or with codex = off the
+# review bot's comments), and no codex of the review agent's own on any round, since the builder ran it or
+# codex is off (review_brief). Then whether the
 # round may run tests (review_verify): with full, round 1 may run the project's tests for the changed files
 # and check the builder's mutation proofs, leaving the worktree clean; any other round, and every round
 # with ci, trusts CI, its line naming which of the two it is. From round CAP_ROUND on,
@@ -1225,7 +1252,11 @@ CAP_ROUND=2   # the review round from which the round cap holds findings back (r
 # Before CAP_ROUND, demote_kinds (when set) does the same for the kinds it lists; from CAP_ROUND on the
 # cap line covers them, so it prints no line of its own there.
 review_round_line() {
-  echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."
+  if [[ "${CFG_codex}" == off ]]; then
+    echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the review bot's comments, and you run no codex: codex is off."
+  else
+    echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."
+  fi
   local trust="trust CI for the tests; run no local test suite and no mutation run."
   if [[ "${CFG_review_verify:-ci}" != full ]]; then
     echo "Tests (review_verify = ci): ${trust}"
@@ -1531,17 +1562,97 @@ fails (no conductor runs for the story), your reply's first line says so: the le
 EOF
 }
 
+BOT_POLL_SECONDS=30   # how often bot_review_gate's wait reads the PR's reviews for a bot's review
+
+# codex_loop_gate <slug> <PR URL> <nudge file> — review_brief's last gate with codex on: the PR body
+# records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed by fallback`), or a nudge,
+# no round, asks the builder to add it, and the agent stops when it is still missing. It runs no codex
+# and reads no diff, not even for a body that says `codex skipped:`, which it passes on to whoever merges.
+codex_loop_gate() {
+  local nudge="$3" sw
+  sw="$(printf 'SWARM_PROJECT=%q %q' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh")"
+  cat <<EOF
+Then check the PR body, the round's last gate. The builder ran codex on the diff before it committed,
+fixed or declined its findings until a run came back clean, and recorded that loop in the PR body, so
+you run no codex of your own and never read the diff. Read the body with
+\`gh pr view $2 --json body --jq .body\`. When that read fails, run it once more: a second failure
+is no missing loop, so stop with \`stopped: could not read the PR body: <gh's last line>\`, as above.
+It records the loop when it names a codex run that came back clean, a \`codex skipped: <why>\` line or
+a \`reviewed by fallback <model>: <why>\` line.
+When it has none of them, nudge the builder, which is no round: write ${nudge} as the green step says,
+asking it to add its codex loop to the PR body with \`gh pr edit $2 --body-file <file>\` and to
+change no code, run \`${sw} tell $1 nudge ${nudge}\`, and wait for it with
+\`${sw} wait --stall --past <HEAD before the tell> $1\`, as above. On \`pushed <sha>\`, the head
+moved: $(follow_moved "$1" "$2" "${sw}"). Otherwise read the body again: with the loop there now, go
+on. Send this nudge once in this session: when the body still records no loop after it, on that head
+or one pushed since, stop with \`stopped: the PR body records no codex loop\`, as above.
+A \`codex skipped: <why>\` line passes this gate too, though no codex reviewed the diff: you still do
+not read it, and pass the line on instead, as your review's second line and in your reply, so whoever
+merges sees it.
+EOF
+}
+
+# bot_review_gate <PR URL> <head> — review_brief's last gate with codex = off: no codex reviewed the
+# story, so the review agent triages the repo's review bot in its place. It waits in the background,
+# never in a loop of its own, for a review of <head> by a bot (GitHub's user type Bot), reading the PR's
+# reviews every BOT_POLL_SECONDS until codex_minutes have passed by the clock, so slow reads count
+# against it, and sleeping no further than that time (a read still running then can overrun it: no
+# portable timeout bounds gh, which ignores SIGALRM); with none by then it goes on without one,
+# and its review file and reply say `no review bot review on <head>`. A read that fails is no answer:
+# every read failing, or a comment store failing twice, stops the review with no pass. Then it reads both comment stores
+# (issues/<n>/comments and pulls/<n>/comments) and the bot reviews' bodies: each bot comment that raises
+# a point about the code is a finding from ci, fixed or declined as any finding and logged --reviewer ci.
+bot_review_gate() {
+  local path="${1#https://}" repo n="${1##*/}" secs q cmd
+  path="${path#*/}"; repo="${path%/pull/*}"
+  # shellcheck disable=SC2154 # assigned in another file
+  secs=$((CFG_codex_minutes * 60))
+  q=".[] | select(.user.type == \"Bot\" and .commit_id == \"$2\") | .user.login"
+  # shellcheck disable=SC2016 # the $(...) and $r are for the agent's shell
+  # A failed read leaves r empty and ok unset, so GitHub failing every read is never taken for no review.
+  cmd="$(printf 'r=""; ok=""; end=$(($(date +%%s) + %s)); while [ "$(date +%%s)" -lt "$end" ]; do if r="$(gh api --paginate repos/%s/pulls/%s/reviews --jq '"'%s'"')"; then ok=1; [ -n "$r" ] && break; else r=""; fi; left=$((end - $(date +%%s))); [ "$left" -gt 0 ] || break; sleep $((left < %s ? left : %s)); done; if [ -n "$r" ]; then echo "bot review on %s: $r"; elif [ -z "$ok" ]; then echo "could not read the reviews of %s"; else echo "no review bot review on %s"; fi' \
+    "${secs}" "${repo}" "${n}" "${q}" "${BOT_POLL_SECONDS}" "${BOT_POLL_SECONDS}" "$2" "$2" "$2")"
+  cat <<EOF
+Then triage the review bot, the round's last gate. codex is off for this project (\`codex = off\`):
+the builder ran no codex, and you run none. The repo's review bot reviews the PR in codex's place, and
+you triage what it says. First wait for a bot's review of $2, for at most ${CFG_codex_minutes} minutes
+(\`codex_minutes\`), with this one command in the background (Bash run_in_background), waiting for it
+to exit, never a loop of your own:
+\`${cmd}\`
+It reads the PR's reviews every ${BOT_POLL_SECONDS} seconds until ${CFG_codex_minutes} minutes have passed, and ends
+sooner once a review by a bot (its \`user.type\` is \`Bot\`) is on $2. It never sleeps past that
+time: only a read of GitHub still running then can take it past. It prints \`bot review on $2: <the bot>\`, or
+\`no review bot review on $2\` when none came in time. On that line, go on without a review, and
+pass the line on, as your review's second line and in your reply, so whoever merges sees that no bot
+reviewed $2. It prints \`could not read the reviews of $2\` when every read of GitHub failed, which
+is no answer: run it once more, and on a second such line stop with that line as the why, as above.
+Then, with a review or without, read what the bots said, from both of GitHub's comment stores:
+\`gh api --paginate repos/${repo}/issues/${n}/comments\` (the PR's conversation) and
+\`gh api --paginate repos/${repo}/pulls/${n}/comments\` (the inline comments, each on a file:line),
+and the body of each bot review of $2 (\`gh api --paginate repos/${repo}/pulls/${n}/reviews\`).
+When one of these reads fails, run it once more: a second failure leaves the bots' findings unread, so
+stop with \`stopped: could not read the bots' comments: <gh's last line>\`, as above.
+Each comment there by a bot that raises a point about the PR's code is a finding from ci: read the
+code it names to judge it, then fix or decline it as any finding below, logged with \`--reviewer ci\`.
+One you logged as fixed or declined in an earlier round of this session is done: skip it. One you
+sent the builder that is still open is a finding again. One that raises no point about the code (a
+summary, a walkthrough, a status or usage notice) is no finding: never nudge, rebut or log it.
+EOF
+}
+
 # review_brief <slug> <PR URL> <base> <findings file> <head> <round> — a review agent's brief: it never
 # edits the code, the story's touches and Done when, the green step first (wait-pr, then triage of the PR's check-run notes
 # and code-scanning alerts, each real one, red check or conflict sent to the builder as a
 # nudge, GitHub's runner-migration notice none of them, and wait-pr again on the head it pushes; bounded at two nudges and two red heads, past which,
 # or when the builder stops pushing, it writes a findings file with the red check as its one finding,
 # sent to the builder as any finding), the dropped-lines check on the round's head (dropped_lines_rule), and
-# the PR body check: the body records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed
+# the PR body check (codex_loop_gate): the body records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed
 # by fallback`), or a nudge, no round, asks the builder to add it, and the agent stops when it is still missing.
 # It runs no codex and reads no diff, not even for a body that says `codex skipped:`: the builder ran codex
 # before it committed (story_brief), and a skip is passed on, in the review file and the reply, to whoever
-# merges. The lead's checklist (review_checklist) is the fallback reviewer's alone. Then whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
+# merges. With codex = off, the review bot's triage (bot_review_gate) takes that check's place: the bot's
+# findings are fixed or declined as any finding, and no bot review of the head in codex_minutes is passed on
+# as `no review bot review on <head>`, as a skip is. The lead's checklist (review_checklist) is the fallback reviewer's alone. Then whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
 # (from round CAP_ROUND, the round cap, and before it for demote_kinds' kinds: only a regression or a line
 # now false is to fix, the rest deferred), logs each
 # with log-finding --round (finding_rule), and writes the absolute <findings file> (the agent's cwd is
@@ -1578,6 +1689,18 @@ review_brief() {
   local story="${BOARD}/stories/$1.md" rules cr sw nudge="${4%.md}.nudge.md" round="${4%.md}.round.md" stop="${4%.md}.stop.md" repo ladder="" stepped="" stepnote="" agent cond
   local fix="One that is real and inside the story is to fix: the builder fixes it, never you."
   cr="$(review_round_line "$6")"
+  # The round's last gate, and the words for it where the brief names it: the PR body's codex loop, or
+  # with codex = off the review bot (bot_review_gate). The second line of the review file follows it.
+  local gate again="PR body check" reread="read the PR body" botfixed="" second="when the PR body says codex was skipped, its second is that
+\`codex skipped: <why>\` line."
+  if [[ "${CFG_codex}" == off ]]; then
+    gate="$(bot_review_gate "$2" "$5")"; again="review bot step"; reread="read the bots' comments"
+    second="when no bot review of $5 came in time, its second is
+\`no review bot review on $5\`."
+    botfixed=" Log a review bot's finding as fixed once the code it names, read at that head, no longer has what the bot raised."
+  else
+    gate="$(codex_loop_gate "$1" "$2" "${nudge}")"
+  fi
   # From the round cap on, the round line above narrows what is to fix (review_round_line); before it,
   # demote_kinds narrows it for the kinds it lists.
   local defer="the round cap holds back (from
@@ -1690,7 +1813,7 @@ A head that moves under a round you are in is followed in this session instead, 
 brief says to follow it. To follow a moved head, write no review file for the head you were on, run the
 green step below on the new head, then \`review-agent --next\`, which prints this round again on
 the new head (or the next round, when findings went out since), and do that round: its dropped-lines
-check and PR body check again, then triage. When --next refuses because the worktree is not at the PR's
+check and ${again} again, then triage. When --next refuses because the worktree is not at the PR's
 head or has uncommitted changes, the builder is still at work: wait for its fix with
 \`${sw} wait --stall --past <the head the green step ran on> $1\`, as above, then follow again from
 the green step. A second such refusal on the same head ends the follow: write ${4} with
@@ -1741,23 +1864,7 @@ first, as below.
 
 $(dropped_lines_rule "$2" "$5" "$3" "$4")
 
-Then check the PR body, the round's last gate. The builder ran codex on the diff before it committed,
-fixed or declined its findings until a run came back clean, and recorded that loop in the PR body, so
-you run no codex of your own and never read the diff. Read the body with
-\`gh pr view $2 --json body --jq .body\`. When that read fails, run it once more: a second failure
-is no missing loop, so stop with \`stopped: could not read the PR body: <gh's last line>\`, as above.
-It records the loop when it names a codex run that came back clean, a \`codex skipped: <why>\` line or
-a \`reviewed by fallback <model>: <why>\` line.
-When it has none of them, nudge the builder, which is no round: write ${nudge} as the green step says,
-asking it to add its codex loop to the PR body with \`gh pr edit $2 --body-file <file>\` and to
-change no code, run \`${sw} tell $1 nudge ${nudge}\`, and wait for it with
-\`${sw} wait --stall --past <HEAD before the tell> $1\`, as above. On \`pushed <sha>\`, the head
-moved: $(follow_moved "$1" "$2" "${sw}"). Otherwise read the body again: with the loop there now, go
-on. Send this nudge once in this session: when the body still records no loop after it, on that head
-or one pushed since, stop with \`stopped: the PR body records no codex loop\`, as above.
-A \`codex skipped: <why>\` line passes this gate too, though no codex reviewed the diff: you still do
-not read it, and pass the line on instead, as your review's second line and in your reply, so whoever
-merges sees it.
+${gate}
 ${cr}
 
 When the review is done, check that \`git rev-parse HEAD\` still prints $5 and \`git status --porcelain\`
@@ -1768,7 +1875,7 @@ If HEAD is still $5 but the worktree has uncommitted changes, the PR's head has 
 is at work in it. The gates read GitHub and the PR's merges, never the worktree, so what they found
 for $5 still holds. The tests this round's line may let you run read the worktree, so drop what they
 found. Wait for the builder as above, then check again. If HEAD moved by then, follow it as just said.
-If the worktree is clean at $5, review $5 again in this session, as the same round: read the PR body
+If the worktree is clean at $5, review $5 again in this session, as the same round: ${reread}
 again and run what this round's line has you run, then make this check again. Otherwise write ${4} with the Write tool holding two lines,
 \`head: $5\` and \`head moved: <what changed>\`, then stop.
 
@@ -1781,8 +1888,7 @@ below; log each one to fix only once the builder has pushed, as below. A finding
 this first review, then the round \`review-agent --next\` prints.
 
 Then write the review with the Write tool, in one go.
-Its first line is \`head: $5\`; when the PR body says codex was skipped, its second is that
-\`codex skipped: <why>\` line. Under a \`## Findings\` heading,
+Its first line is \`head: $5\`; ${second} Under a \`## Findings\` heading,
 one line per finding to fix: its reviewer (ci, or conductor for a dropped line), file:line, and the
 finding; with
 none, say so. Under a \`## Handled by the review agent\` heading, the same for each finding you
@@ -1825,7 +1931,7 @@ has run on that head the PR has it (a push that did not land ends it with \`the 
 not <sha>\`, as there). Log nothing before then: a fix in this worktree is not on the PR until the
 push lands. With the PR at that head, log each finding you sent from the gates on it, never from its
 diff: a red check or a conflict as fixed once the green step finds that head green, and a dropped line
-as fixed once a later round's dropped-lines check no longer prints it, as that check says. Log one as
+as fixed once a later round's dropped-lines check no longer prints it, as that check says.${botfixed} Log one as
 declined, with the reason that fits and \`--because "<the builder's reason, one line>"\`, when the
 builder declined it with a reason you accept; rebut those in the PR as
 above, in one comment with each finding and the builder's reason. One it did neither to, or

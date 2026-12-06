@@ -18,6 +18,7 @@
 # agreed by the user on 2026-11-20: every mark and owner as proposed (story port-tests-agree).
 internal/config/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/events/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/frontmatter/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/agent_liveness_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/agent_state_test.sh	py,text	rewrite-from-outside	a Go check fails a read of herdr's agent status outside the allowlisted places, so a Claude agent's state still comes from its session	helpers-panes
@@ -95,6 +96,7 @@ tests/merge_base_update_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_base_update_wait_test.sh	lib	rewrite-from-outside		port-wait-pr
 tests/merge_board_root_test.sh	lib	rewrite-from-outside		port-next
 tests/merge_ci_budget_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-ci-gate
+tests/merge_costs_setting_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/merge_guard_test.sh	py,python3-stub	rewrite-from-outside		helpers-shared
 tests/merge_lock_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_note_test.sh	lib	rewrite-from-outside		port-board-readers

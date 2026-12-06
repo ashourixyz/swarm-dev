@@ -3,6 +3,11 @@
 swarm-dev is a Claude Code plugin that turns an agreed high-level design (HLD) into merged PRs.
 Agents plan it into epics, split each epic into one-PR stories and build them in parallel, each in
 its own herdr pane and git worktree.
+Read [`docs/method.md`](docs/method.md) before you run anything.
+[`docs/lead-by-hand.md`](docs/lead-by-hand.md) lists the steps a lead still takes by hand.
+[`llms.txt`](llms.txt) maps the rest of the docs.
+
+## Before you start
 
 Check these first. If any fails, stop and tell the user which one:
 
@@ -13,155 +18,148 @@ gh auth status                  # PRs, checks and merges go through gh
 git remote get-url origin       # a GitHub origin; swarm.sh resolves the owner from it
 ```
 
-Then run these three, in order:
+A read-only review (codex, /code-review, a skeptic) skips these four checks.
+It reads a diff and needs none of them, and `gh auth status` fails inside codex's sandbox.
 
-1. `swarm.sh init`, from the project's git root. It leaves the board (`docs/epics/`,
-   `docs/stories/`), `.claude/swarm/` with a config, the `.gitignore` lines, a CI workflow and a
-   pre-commit hook that run `make check`. With no `check` target in the Makefile, init says so;
-   add one, or CI fails every change that is not board-only.
-2. `/hld <title>` (the plugin's full name is `/swarm-dev:hld`). It leaves
-   `docs/hld/<date>-<slug>.md`, a release's worth of work written with the user in its own pane.
-   It stays `status: draft` until the user agrees it, then becomes `agreed`. Its `grants:` list
-   what the swarm may do under it unasked: `epics`, `stories`, `merge`, `release`. Only the user
-   sets them. One epic with no HLD starts with `/epic <title>` (`/swarm-dev:epic`) instead; it
-   leaves `docs/epics/<slug>.md`, `active` once the user agrees it.
-3. `/swarm-dev:swarm`. It reads the board with `swarm.sh next`, plans the HLD into epics, each
-   epic into stories, builds them and loops until the user must decide. It leaves
-   `docs/epics/<slug>.md` and `docs/stories/<slug>.md` files and one PR per story. With the
-   default `merge = human` the user merges each PR, unless the HLD over it grants `merge`; with
-   `merge = agent` the swarm merges them. Run it again after each decision.
+Then set the project up and run the chain, in order:
 
-The method, and why it is shaped this way, is in [`docs/method.md`](docs/method.md). Read it before
-you run anything. [`docs/lead-by-hand.md`](docs/lead-by-hand.md) lists the steps a lead still
-takes by hand, each with its open issue; every release removes the ones it fixes.
-[`llms.txt`](llms.txt) maps the rest of the docs.
+1. `swarm.sh init`, from the project's git root.
+   It leaves the board (`docs/epics/`, `docs/stories/`), `.claude/swarm/` with a config, the `.gitignore` lines, a CI workflow and a pre-commit hook that run `make check`.
+   With no `check` target in the Makefile, init says so. Add one, or CI fails every change that is not board-only.
+2. `/hld <title>` (full name `/swarm-dev:hld`).
+   It leaves `docs/hld/<date>-<slug>.md`, `status: draft` until the user agrees it, then `agreed`.
+   Its `grants:` (`epics`, `stories`, `merge`, `release`) say what the swarm may do under it unasked. Only the user sets them.
+   One epic with no HLD starts with `/epic <title>` instead; it leaves `docs/epics/<slug>.md`, `active` once the user agrees it.
+3. `/swarm-dev:swarm`.
+   It reads the board with `swarm.sh next`, plans the HLD into epics and stories, builds them, and loops until the user must decide.
+   With the default `merge = human` the user merges each PR, unless the HLD over it grants `merge`. With `merge = agent` the swarm merges them.
+   Run it again after each decision.
 
-## Using swarm-dev in a project
+The board is `swarm.sh config board_dir` (`docs` by default).
+If `<board>/stories/README.md` does not exist, run `swarm.sh init` and follow the root README.md's § Getting started from step 3.
+Ask the user for the contents of `.claude/swarm/brief.md` (their commit trailers, where credentials live, commands that must not run). Do not invent them.
 
-A read-only review (codex, /code-review, a skeptic) skips the four checks above: it reads a diff
-and needs none of them, and `gh auth status` fails inside codex's sandbox.
+## Rules you must not break
 
-If `swarm.sh` stops with "Claude Code does not trust <folder> yet", ask the user to run `claude` in
-that folder once and accept the trust prompt. Never accept it for them, and never edit
-`~/.claude.json`.
+Each rule has its reason after the colon.
+The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` page that [docs/reference.md](docs/reference.md) names.
 
-If `swarm.sh` is missing, the user runs `claude plugin marketplace add ashourixyz/swarm-dev` and
-`claude plugin install swarm-dev@swarm-dev`, then restarts Claude Code.
+### Every agent
 
-**Set the project up** if `<board>/stories/README.md` does not exist, where `<board>` is what
-`swarm.sh config board_dir` prints (`docs` by default, so `docs/stories/README.md`): run `swarm.sh init` and follow the root README.md's § Getting started from step 3. Keep links as
-markdown links, never `[[wikilinks]]`. Ask the user for the contents of `.claude/swarm/brief.md`
-(their commit trailers, where credentials live, commands that must not run); do not invent them.
+- Never merge a PR whose checks are not all green on its head commit: a red head ships a broken main.
+- Merge only with `swarm.sh merge <PR URL>`, run alone: the guard refuses any other merge, and `swarm.sh merge` pins the head and waits for CI on main ([merging](docs/reference-merging.md#merging)).
+- With `merge = human` (the default), never merge: the user does.
+  Two exceptions: a PR whose agreed HLD grants `merge` (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is under an HLD that grants `release`.
+  Otherwise `swarm.sh review <slug> <PR URL>` hands the PR to the user.
+- Never accept the trust prompt for the user: if `swarm.sh` says "Claude Code does not trust <folder> yet", ask them to run `claude` there and accept the prompt. Never accept it for them, and never edit `~/.claude.json`.
+- If `swarm.sh` is missing, the user runs `claude plugin marketplace add ashourixyz/swarm-dev` and `claude plugin install swarm-dev@swarm-dev`, then restarts Claude Code.
+- Agents start with an allowlisted environment (`AGENT_ENV` in bin/lib/agents.sh, plus `LC_*`, `SWARM_*` and `XDG_*`): a variable you exported reaches an agent only when its story names it under `env:` or the board's config lists it in `agent_env`.
+- With Foundry on (`CLAUDE_CODE_USE_FOUNDRY`), the session's `ANTHROPIC_FOUNDRY_*` and `ANTHROPIC_DEFAULT_<MODEL>_MODEL` settings pass to every agent too.
+- With Bedrock on (`CLAUDE_CODE_USE_BEDROCK`), so do `AWS_BEARER_TOKEN_BEDROCK` and the model settings.
+- On a Claude subscription nothing extra passes: the login lives under `CLAUDE_CONFIG_DIR` (or `~/.claude`), which every agent already gets.
+- Keep links in docs as markdown links, never `[[wikilinks]]`: the board's files are plain markdown.
+- The plugin's guard hook refuses these in any session, the lead's too:
+  - a raw merge;
+  - a `cd <dir>` followed by `;` (write `cd <dir> || exit 1 &&`);
+  - a `git checkout` that drops uncommitted changes;
+  - a `git reset --hard`, `restore` or `clean` that would drop uncommitted changes or untracked files in the main checkout.
+- The guard also refuses these for an agent: `git checkout`, `switch`, `restore`, `reset --hard`, `stash` or `clean` in the main checkout; `pkill`; `killall`; `gh pr checks` loops (use `swarm.sh wait-pr`).
+- The guard refuses an agent's `make test` with no `TESTS=` where the checkout has `scripts/select-tests.sh`: run the tests mapped to your change.
 
-**Run the chain with `/swarm-dev:swarm`.** It reads the board with `swarm.sh next`, does the next step, and
-loops until the user must decide; run it again after they do. The steps it takes, which you can
-also run one by one, and which each wait for the user's approval:
+### Builders
 
-| Step | You run | It produces |
-|---|---|---|
-| HLD | `/hld <title>` | `docs/hld/<date>-<slug>.md`, a draft co-written in its own pane and attacked by a reviewer; `agreed` once the user agrees it, with the `grants:` only they set |
-| Epics | `/plan-hld <hld>` | `docs/epics/<slug>.md` per epic, as drafts the user agrees one by one through `/epic`, or `active` at once when the HLD grants `epics` |
-| Epic | `/epic <title>` | `docs/epics/<slug>.md`, a draft co-written in its own pane and attacked by a reviewer; `active` once the user agrees it |
-| Stories | `/plan-epic <epic-slug>` | `docs/stories/<slug>.md` per story, after approval; a large epic is split into child epics first |
-| Build | `swarm.sh conduct <epic-slug>` or `conduct --backlog` | a fresh conductor that starts the epic's builds (or the ready stories with no epic) and a review agent on each PR as it opens, and ends the epic with its report once no agent work is left; it never reviews or merges a PR. The review agent merges the PR, or hands it to the user with `merge = human` |
+- Run tests only through `make test` or `scripts/select-tests.sh --run`, never a test file by hand: the runner gives each file its own sandbox.
+- Docs move with behaviour: a PR that changes what a user runs, sees or must do updates every doc that states it (README.md, AGENTS.md, `docs/`, `commands/`, `skills/swarm-dev/`) in the same PR, never a later one.
+- In the docs, a new event, field, line kind, flow section, setting or command goes in as its own list item or block, at its sorted place, one sentence per line.
+- Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that extend one line clash.
+- `tests/doc_check_test.sh` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
+- Never bump `version` in a story PR: the lead cuts releases.
+- Never hand-write a CI wait: use `swarm.sh wait-pr --head <sha> <pr-url>`.
+- The rest of the builder's rules (layers, mutation proofs, load limits) are in [Working on this repository](#working-on-this-repository).
 
-Useful while it runs:
+### Review agents
 
-- `swarm.sh status [--all]`: agents that need a look (including empty panes where a start failed), stacked builds whose parent moved or merged, and what waits on the user; `--all` lists idle agents and blocked stories too.
-- `swarm.sh where <agent>`: the pane, workspace and tab of one of this project's agents. `swarm.sh swarms`: every swarm running on this machine.
-- `swarm.sh tidy [--yes]`: close empty panes and retired agents' panes; lists them first.
-- `swarm.sh next`: the next step, without doing it. It prints `release` when `main` has changes since the last `v<version>` tag and every one is a fix (a patch), `retro v<x.y.z>` before a minor release that no done retro file covers, `stage v<T>` when staged draft epics can go active because the base has a tag at or above the minor before their stage, and `idle:` lines for capacity nothing uses.
-- `swarm.sh conduct <epic>|--backlog`: a fresh conductor for one epic, or for the ready stories with no epic. It starts builds and review agents, never reviews or merges a PR, and ends the epic with its report, written only once no agent work is left (the `finish:` line on a merge or handover note says so). `swarm.sh watch [--epic <slug>|--backlog] [repo...]` returns when a story PR needs the lead, and with `--epic` or `--backlog` also once when a story PR of theirs opens.
-- `swarm.sh watch --epic <slug>`, with no repos named, also returns `epic-done: <slug> has no agent work left` (exit 0) on a poll where the epic has no agent work left by the `finish:` line's rule and no PR of its stories is open, so the conductor writes its report.
-- `swarm.sh wait --lead`: returns when the lead's queue gains a held or escalated story, a green PR that waits on the user, an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode, one of `next`'s `idle:` lines for blocked stories, for ready stories with no build and for an epic that can start or has no plan running, a reviewed story PR left unmerged past `queue_minutes` (`unmerged:`), a story PR that conflicts with its base (`conflict:`), a review agent's stop note that no running conductor has (`stopped:`), a plan swarm whose agents have all written their output (`planned:`) or one that ended without it (`plan-missing:`), or a `usage:` warning once the usage estimate passes `usage_warn_percent`, among others: [§ The lead](docs/reference-lead.md#the-lead) in docs/reference-lead.md lists every line.
-  A run with nothing new to report ends on `timeout:` (exit 1), `replaced:` when a newer run took over (exit 143), or `wait-failed: exit <rc>` on an error; a run killed outright or stopped before it started prints nothing (docs/reference-lead.md says when).
-  It also starts a review agent itself: when a `review-agent` start was cut short with tries left, it runs the next try, and its `no-review:` line says `(started N of 3)`.
-- `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on <sha>; exit 0 green, 1 red, 2 on a gh error, a conflict with the base, no check runs or an expected workflow that never started within 5 minutes, a head that is still not <sha> by then, or the timeout. Without `--head` it waits on the head GitHub reports first, and right after a push that can still be the old one. Every CI wait goes through it; the guard refuses a hand-written `gh pr checks` loop.
-- `swarm.sh review-agent <slug> <pr-url>`: a review agent for one PR, scoped to its story's `touches` and **Done when**.
-  It never edits the PR's code.
-  It waits for green, runs the dropped-lines check, and checks that the PR body records the builder's codex loop.
-  It runs no codex of its own: codex reviews each story in its builder alone, before the builder commits.
-  It never reads the diff itself, not even when the PR body says `codex skipped:`.
-  It decides which findings to fix and which to decline.
-  It sends the ones to fix to the builder, then reviews the builder's next head in the same session.
-  From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
-  A round with nothing to fix, because the agent declines every finding as a nit, low value, out of scope, wrong or deferred, is a pass: the review agent merges the PR with `merge = agent` or an HLD `merge` grant, and otherwise hands it to the user.
-  With `escalate_ladder` set, the `step_up_findings`-th findings round (default 3) hands the build to the next model.
-  On the top rung, the `top_rung_rounds`-th round (default 2) goes to the lead.
-- `swarm.sh outcomes` and `swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>]`: one row per build with its timings, and the project's numbers a section each: `cost`, `features`, `reviewers`, `throughput`, `time_in_state` (with time held ready while a conductor ran, and how long a ready story waited for its build) and more.
-- `swarm.sh retro [--since <tag>] [--memory <dir>]`: the release retro's report since a tag (default the newest `v<x.y.z>` tag), one section per list the lead goes through with the user before a minor release. It is read-only and makes no gh call.
-- `swarm.sh handover <dir> [--memory <dir>]`: write what another machine needs that git does not carry into a new or empty folder outside the repo: `.swarm/` without session logs, agent session ids or files named like a credential, a patch of the main checkout's uncommitted board edits, a snapshot of open PRs and agents, and a RESTORE.md with the commands that restore each into a fresh clone. The lead's memory folder goes in only with `--memory`.
-- `swarm.sh dataset`: write `.swarm/dataset.jsonl`, one JSON line per merged story, its plan beside what the build took.
-- `swarm.sh policy <role>`: model and effort for a role.
-- `swarm.sh tell <slug> <kind> <file>`: findings, nudge or resume sends an idle builder a file, and queues it for a busy one until its turn ends; `tell conduct-<epic> note <file>` appends it to a conductor's inbox, busy or not.
-- `swarm.sh merge [--board|--release [--upgrade]] <pr-url>`: merge a green PR in review with its head pinned, wait for CI on main, then reconcile; `--release` merges the lead's version-bump PR, and for swarm-dev's own release moves the running agents onto it only with `--upgrade` or a yes typed at a terminal.
-  When the base gained more than board files since the PR's CI ran, a story PR's merge merges the base into the PR's branch and waits for CI on that head; it holds a PR that costs money or changes a protected path for the user, and a story or `--board` PR whose own merge of the base dropped a line of the base that its head has not put back, or whose merges it cannot check ([reference-merging.md § Merging](docs/reference-merging.md#merging)).
-  With `merge_protected = on` and `merge = agent` it does not hold a story PR for a protected path: it names the path and the setting, then merges it.
-  After a story merge it sends the story's running conductor a note that the PR merged, naming the stories it made ready.
-  After a `--board` merge it pulls the board and sends each running conductor a note naming the stories that merge made ready.
-  When that PR is an epic's Finish PR, it closes the epic's conductor once the merge has exited, the conductor is idle and the lead has tried to close it since its report.
-  When reconcile fails, either note still goes, naming the failure.
-  Where the base has a merge queue it enqueues the PR.
-  When CI on main goes red on a commit it merged, it prints `fix-main:` and writes a `fix-main-<sha>` story, which `next` names first.
-  With `merge_admin = on` it passes `--admin` once its own checks pass.
-  In a swarm project the plugin's guard hook refuses any other merge.
-- `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default), on the same branch, without counting an attempt. With the ladder set, swarm.sh runs it itself on `no-pr`, `stalled`, `findings-3` and `ci-red-2`. `step-up --resume <slug>` starts a rung whose start failed.
-- `swarm.sh intervene lead-hand|user-caught <cause> "<one line>"`: log a time a person had to step in, and why (a cause from `INTERVENE_CAUSES` in bin/swarm.sh; an unknown one fails and lists them); `flow` counts them.
-- `swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr> <text>`: the outer loop. Log findings by kind, with the reason for a declined one (and with `--because` the builder's own reason, which codex sees on the PR's next review), who raised it (codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic, or escaped) and the review round (0 for a plan or board PR), which flow's `reviewers` section counts per round. `outcomes`' recurring block lists kinds fixed on 3+ PRs, and `swarm.sh retro`'s recurring list names each one with no check before a minor release.
-- `herdr agent read <name> --source recent-unwrapped`: what an agent is doing.
+- A review agent never edits the PR's code: it sends fixes to the builder and reviews the builder's next head in the same session.
+- It runs no codex of its own, and never reads the diff itself, not even when the PR body says `codex skipped:`: codex reviews each story in its builder alone, before the builder commits.
+- With `codex = off`, for a repo that already has a review bot, the builder runs no codex and the review agent triages the bot's comments in codex's place.
+- From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
+- A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
+- The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).
 
-**Rules that are not negotiable:**
+### The lead
 
-- You supervise; the agents do the work. Do not write an epic or story plan yourself when a
-  command exists for it. The exception is a small epic (three stories or fewer, none `risk: high`),
-  which `/plan-epic` has the lead plan alone.
-- Never merge a PR whose checks are not all green on its head commit. With `merge = human` (the
-  default), never merge, with two exceptions: a PR whose agreed HLD grants `merge`
-  (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is
-  under an HLD that grants `release`. Otherwise `swarm.sh review <slug> <PR URL>` hands it to the
-  user.
-- Agents start with an allowlisted environment (`AGENT_ENV` in bin/lib/agents.sh, plus `LC_*`,
-  `SWARM_*` and `XDG_*`). Any other variable you exported reaches an agent only when its story names
-  it under `env:` or the board's config lists it in `agent_env`. With Foundry on
-  (`CLAUDE_CODE_USE_FOUNDRY`), the session's `ANTHROPIC_FOUNDRY_*` and
-  `ANTHROPIC_DEFAULT_<MODEL>_MODEL` settings pass to every agent too. With Bedrock on
-  (`CLAUDE_CODE_USE_BEDROCK`), so do `AWS_BEARER_TOKEN_BEDROCK` and the model settings. On a
-  Claude subscription nothing extra passes: the login lives under `CLAUDE_CONFIG_DIR` (or
-  `~/.claude`), which every agent already gets.
-- The plugin's guard hook refuses a raw merge, a `cd <dir>` followed by `;` (write
-  `cd <dir> || exit 1 &&`), a `git checkout` that drops uncommitted changes, a `git reset --hard`,
-  `restore` or `clean` that would drop uncommitted changes or untracked files in the main checkout
-  (in any session, the lead's too), and, for an agent, `git checkout`, `switch`, `restore`,
-  `reset --hard`, `stash` or `clean` in the main checkout, `pkill`, `killall` and `gh pr checks`
-  loops (reference-merging.md § Merging).
-  It also refuses an agent's `make test` with no `TESTS=` where the checkout has `scripts/select-tests.sh`.
-- Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an
-  agent. List them for the user.
-- One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and
-  the same first word of a part (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file; clashing stories in two epics get a `depends_on`. Only the lead
-  edits the shared files the project's `AGENTS.md` names.
+- You supervise; the agents do the work. Do not write an epic or story plan yourself when a command exists for it. The exception is a small epic (three stories or fewer, none `risk: high`), which `/plan-epic` has the lead plan alone.
+- Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
-- Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts)
-  until every board the user runs has been checked for it. swarm-dev has no list of those boards:
-  the planner asks the user to name them, and the removal PR quotes the check on each. A removed
-  key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on
-  stderr naming it and its line (`tests/removed_test.sh` pins this).
-- A fix to the swarm's own loop (the conductor, review agent, guard or `wait` commands) ships as a
-  patch release soon after it merges. The lead cuts it, through the
-  release arm below; a builder's story PR never bumps the version.
+- One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same first word of a part (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
+- Only the lead edits the shared files the project's `AGENTS.md` names.
+- Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
+  swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
+  A removed key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on stderr naming it and its line (`tests/removed_test.sh` pins this).
+- A fix to the swarm's own loop (the conductor, review agent, guard or `wait` commands) ships as a patch release soon after it merges. The lead cuts it through the release arm, never a builder's story PR.
   The release moves `prerelease`, so the machine on `swarm-dev@swarm-dev-pre` gets the fix at once.
-  Every other machine follows `stable`, which the lead moves when the stage ends, so it gets the fix then.
-  It ships as a patch only when every change since the tag is from a `fix: true` story or a fix-main build.
+  Every other machine follows `stable`, which the lead moves when the stage ends.
+- A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
   In swarm-dev's own repo, a PR that changes only files under `tests/`, and a `port: true` story's PR whose changed `tests/` files are all in its `touches`, ship as a patch too.
   Otherwise `merge --release` refuses the patch, and the fix ships in the next minor, after its retro.
-- Docs move with behaviour: a PR that changes what a user runs, sees or must do updates every doc
-  that states it (README.md, AGENTS.md, `docs/`, `commands/`, `skills/swarm-dev/`) in the same PR, never a later one.
-- In the docs, a new event, field, line kind, flow section, setting or command goes in as its own
-  list item or block, at its sorted place, one sentence per line.
-  Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that
-  extend one line clash.
-  `tests/doc_check_test.sh` fails any line over 150 words outside a code fence, but it cannot catch a
-  short sentence that many PRs extend.
+- Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`: go through the retro with the user first ([the retro gate](docs/reference-merging.md#the-retro-gate)).
+
+## Commands
+
+One line each. The full form of each is in [docs/reference.md](docs/reference.md), which names the group file that holds it.
+
+The chain:
+
+- `swarm.sh next`: the next step, without doing it (also `release`, `retro v<x.y.z>`, `stage v<T>` and `idle:` lines).
+- `/swarm-dev:swarm`: runs the chain from wherever it stands; run it again after each user decision.
+- `/hld <title>`, `/plan-hld <hld>`, `/epic <title>`, `/plan-epic <epic-slug>`: HLD, epics, one epic, stories.
+- `swarm.sh conduct <epic-slug>|--backlog`: a conductor that starts builds and review agents and ends with the epic's report; it never reviews or merges a PR.
+- `swarm.sh review-agent <slug> <pr-url>`: a review agent for one PR ([reference-building.md](docs/reference-building.md)).
+- `swarm.sh review <slug> <PR URL>`: hand a reviewed PR to the user.
+
+Watching:
+
+- `swarm.sh status [--all]`: agents that need a look and what waits on the user.
+- `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
+- `swarm.sh tidy [--yes]`: close empty panes and retired agents' panes, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
+- `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens.
+- `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
+- `herdr agent read <name> --source recent-unwrapped`: what an agent is doing.
+
+Moving work:
+
+- `swarm.sh tell <slug> <kind> <file>`: send an agent findings, a nudge or a resume; `tell conduct-<epic> note <file>` appends to a conductor's inbox.
+- `swarm.sh merge [--board|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
+- `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default).
+- `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
+- `swarm.sh policy <role>`: model and effort for a role.
+
+Records:
+
+- `swarm.sh intervene lead-hand|user-caught <cause> "<one line>"`: log a time a person had to step in.
+- `swarm.sh log-finding [--declined <reason> | --filed] <kind> <pr> <text>`: log a finding; `outcomes`' recurring block and `swarm.sh retro`'s recurring list name the kinds fixed on 3+ PRs.
+- `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
+- `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
+- `swarm.sh handover <dir>`: what another machine needs that git does not carry.
+- `swarm.sh dataset`: one JSON line per merged story, its plan beside what the build took.
+
+Never run `flow`, `outcomes`, `retro` or `dataset` against the real repo in a loop: see [Working on this repository](#working-on-this-repository).
+
+## When something goes wrong
+
+If you see this, do that. Each entry is as the code stands at the base of this PR.
+
+- **"Not logged in · run /login" on an agent, on Bedrock or Foundry:** close the pane and start a fresh session. `/login` does nothing there, and a resume keeps the dead token. The `bedrock-login-exit` story changes `wait --lead`'s exit line to say so.
+- **`swarm.sh review` refuses with "also has https://github.com/<old-owner>/<repo>/pull/<n>" after a repo move:** pass both URLs to `swarm.sh review <slug>`.
+- **"API rate limit exceeded" (HTTP 403):** wait for the reset time `gh api rate_limit` names. If REST is spent, use the GraphQL budget for a PR create. The `gh-limit-backoff` and `gh-graphql-polls` stories slow and move the polls.
+- **"Your computer went to sleep mid-response":** resume the agent with `swarm.sh tell <agent> resume <file>`. The `sleep-resume` story makes `wait --lead` do it.
+- **`swarm.sh merge` refuses with "the read failed on the network after 3 tries":** run `swarm.sh merge <url>` again. Merge already retried the read 3 times and never calls the head red on a network failure.
+- **A reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`):** pull, merge origin/main into the branch, keep both sides of the list, push.
+- **The guard refuses a merge as "joined to another command" or "written to a file":** run `swarm.sh merge <url>` alone in its Bash call. Write text that quotes a merge with the Write tool and pass it with `--body-file`.
+
+For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-to-do).
 
 ## Working on this repository
 
@@ -181,6 +179,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
+                      the store also writes a file whole and renames a file over another
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
                       bash names, such as .claude.json)
@@ -355,6 +354,7 @@ the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is re
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, go test and the Go layer checks.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the four binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs `go test ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
+It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.

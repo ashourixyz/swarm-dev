@@ -25,17 +25,21 @@ var keys = []key{
 	{name: "top_rung_rounds", def: "2"},
 	{name: "builder_subagent_model", def: ""},
 	{name: "goal", def: "off"},
+	{name: "codex", def: "on"},
 	{name: "codex_minutes", def: "10"},
 	{name: "fallback_reviewer", def: ""},
 	{name: "lead", def: "off"},
 	{name: "merge_admin", def: "off"},
 	{name: "merge_protected", def: "off"},
+	{name: "merge_costs", def: "off"},
 	{name: "review_verify", def: "ci"},
 	{name: "demote_kinds", def: ""},
 	{name: "lead_epics", def: "off"},
+	{name: "lead_stop", def: "on"},
 	{name: "commit_trailers", def: ""},
 	{name: "agent_env", def: ""},
 	{name: "usage_warn_percent", def: ""},
+	{name: "plan_parallel", def: "3"},
 }
 
 // removedKeys are the keys an older swarm-dev read, in REMOVED_KEYS' order: a config that sets one
