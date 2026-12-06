@@ -2068,7 +2068,8 @@ touches_overlap() {
 # outside parentheses, parentheticals dropped. An entry is [<repo>: ]<file>[:<fn>]. One with no / or .
 # before its : is a fn of the previous entry's file and repo, unless that head is a file in its own
 # repo's checkout (Makefile, Makefile:lint). (repo, file, fn) are compared: fn by its first word, and a
-# file-only entry overlaps only the same file-only entry. An empty status prints as -. Its own function, not inside a <(...):
+# file-only entry overlaps only the same file-only entry. An entry on a list file (touches_rows.py's
+# list_file, merge's union set) overlaps none. An empty status prints as -. Its own function, not inside a <(...):
 # bash 3.2 misreads the parentheses in a heredoc there.
 touches_rows() {
   python3 "${SWARM_HOME}/bin/lib/touches_rows.py" "${BOARD}/stories" "$1" "${PROJECT_DIR}" "${REPOS_DIR}" "${BOARD_STATE_DIR}/stories"
@@ -2324,13 +2325,16 @@ EOF
 # only on idle or done, so a builder still working, stalled, stepped up, stuck or on an expired login is
 # never told (tests/nudge_idle_test.sh runs that form). Git merges
 # edits to different parts of one file, so only the same part (by its first word) or two bare files hold a
-# story back; a bare file does not clash with a part of it.
+# story back; a bare file does not clash with a part of it, and a list file merge keeps both sides of
+# (internal/listfile) holds none back.
 clash_rule() {
   cat <<EOF
 Two stories clash only when their \`touches\` name the same file in the same repo and the same first
 word of a part (\`file:part\`), or when both name the bare file (no \`:part\`). A bare file does not clash with a part of it.
 A part's first word skips a leading \`§\`, \`#\`, "the", "a" or "an".
-Otherwise both build at once, even in the same file. A builder whose PR conflicts with its base
+Otherwise both build at once, even in the same file.
+Two entries that both name a list file never clash, whatever their parts, since \`swarm.sh merge\` keeps both sides of a conflict in one: a \`.tsv\` file right under \`docs/port/\`, \`tests/nopy_list.txt\`, \`tests/speed_list.txt\` or \`scripts/test-map.tsv\`.
+A builder whose PR conflicts with its base
 merges the base in, resolves it, re-runs the tests and pushes. A conflict never sends a story back
 to \`ready\`: never close a builder over one. When \`swarm.sh watch\` says a PR CONFLICTS, write a
 file saying to merge origin/<base> into its branch, resolve it, re-run the tests and push, and to

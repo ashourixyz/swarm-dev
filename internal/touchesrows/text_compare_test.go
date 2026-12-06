@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/redscaresu/swarm-dev/internal/listfile"
 )
 
 // pyLib is bin/lib from this package's folder, where go test runs the test.
@@ -46,6 +48,10 @@ def run(c):
         return sorted(t.deps(c["fm"] or {}))
     if op == "skip":
         return sorted(t.SKIP_WORDS)
+    if op == "listfile":
+        return t.list_file(c["part"])
+    if op == "listset":
+        return [sorted(t.LIST_NAMES), sorted(list(d) for d in t.LIST_DIRS)]
     raise SystemExit("unknown op " + op)
 
 for c in json.load(sys.stdin):
@@ -54,7 +60,7 @@ for c in json.load(sys.stdin):
 
 // tcase is one input both sides run. Op names the rule: pairs (Lines, Stop, with Pre already in
 // out), front (Text), first (Part), split (Text, as Python's str.split()), overlap (A, B), deps
-// (FM) and skip (SkipWords itself).
+// (FM), skip (SkipWords itself), listfile (Part, a path) and listset (listfile.Set itself).
 type tcase struct {
 	Name  string            `json:"name"`
 	Op    string            `json:"op"`
@@ -72,6 +78,7 @@ func str(s string) *string { return &s }
 
 func front(name, text string) tcase { return tcase{Name: name, Op: "front", Text: text} }
 func first(name, part string) tcase { return tcase{Name: name, Op: "first", Part: part} }
+func listFile(path string) tcase    { return tcase{Name: path, Op: "listfile", Part: path} }
 func deps(name, v string) tcase {
 	return tcase{Name: name, Op: "deps", FM: map[string]string{"depends_on": v}}
 }
@@ -187,6 +194,27 @@ func cases() []tcase {
 		overlap("another repo", x("f run"), Entry{Repo: "r", File: "x.sh", Part: "f run"}),
 		overlap("bare files in two repos", Entry{Repo: "r", File: "y.sh"}, Entry{File: "y.sh"}),
 		overlap("concurrency's c.sh and y.sh", Entry{File: "c.sh"}, Entry{File: "y.sh"}),
+		overlap("a list file's bare file and bare file", Entry{File: "tests/nopy_list.txt"}, Entry{File: "tests/nopy_list.txt"}),
+		overlap("a list file's same part", Entry{File: "docs/port/names.tsv", Part: "row x"}, Entry{File: "docs/port/names.tsv", Part: "row y"}),
+		overlap("a list file in another repo", Entry{Repo: "r", File: "scripts/test-map.tsv", Part: "a"}, Entry{Repo: "r", File: "scripts/test-map.tsv", Part: "a"}),
+		overlap("a file below docs/port/ still clashes", Entry{File: "docs/port/x/a.tsv"}, Entry{File: "docs/port/x/a.tsv"}),
+		overlap("a list file and another list file", Entry{File: "tests/nopy_list.txt"}, Entry{File: "tests/speed_list.txt"}),
+
+		// list files
+		{Name: "the list-file set", Op: "listset"},
+		listFile("docs/port/names.tsv"),
+		listFile("docs/port/.tsv"),
+		listFile("docs/port/sub/names.tsv"),
+		listFile("docs/port/README.md"),
+		listFile("docs/port/names.tsv.bak"),
+		listFile("docs/port.tsv"),
+		listFile("./docs/port/names.tsv"),
+		listFile("tests/nopy_list.txt"),
+		listFile("tests/speed_list.txt"),
+		listFile("scripts/test-map.tsv"),
+		listFile("tests/other_list.txt"),
+		listFile("x/tests/nopy_list.txt"),
+		listFile(""),
 
 		// depends_on
 		deps("[a]", "[a]"),
@@ -243,9 +271,26 @@ func goRun(t *testing.T, c tcase) string {
 		return pyList(sortedKeys(Deps(c.FM)))
 	case "skip":
 		return pyList(sortedKeys(SkipWords))
+	case "listfile":
+		return fmt.Sprint(listfile.Is(c.Part))
+	case "listset":
+		return listSet()
 	}
 	t.Fatalf("case %q: unknown op %q", c.Name, c.Op)
 	return ""
+}
+
+// listSet is listfile.Set as the listset op's Python prints its copy: the sorted names, then the
+// sorted [folder, suffix] pairs.
+func listSet() string {
+	names := append([]string(nil), listfile.Set.Names...)
+	sort.Strings(names)
+	dirs := make([]string, 0, len(listfile.Set.Dirs))
+	for _, d := range listfile.Set.Dirs {
+		dirs = append(dirs, pyList([]string{d.Dir, d.Ext}))
+	}
+	sort.Strings(dirs)
+	return "[" + pyList(names) + ", [" + strings.Join(dirs, ", ") + "]]"
 }
 
 func sortedKeys[V any](m map[string]V) []string {
