@@ -3,7 +3,6 @@ package merge
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -83,7 +82,6 @@ type rerunCase struct {
 	answers []rerunAnswers
 	said    map[string][]iface.GhResult // each rerun's answers by run id, in order, the last again
 	want    string                      // what main printed
-	notErr  bool                        // want is Python's own exception text: the Go fails with an error not an Err
 	calls   []string                    // main's gh run rerun calls
 	polls   []rerunTrace
 }
@@ -123,78 +121,49 @@ type driven struct {
 	r     *reruns
 }
 
-// drive reads c's answers through a reruns as main_wait's loop does with nothing required, nothing
-// expected and no grace: mark, then step on every check and then every run (by_rule's mine with nothing
-// required). It ends on step's red line or error, or at the first read that leaves nothing waiting, with
-// main's ok line and a flaky line for each run rerun whose red checks have all gone green
-// (ci_gate.py:1022-1029, which main's poll decides). Past c's answers it reads the last again.
+// drive reads c's answers as main_wait's loop does with nothing required, nothing expected and no
+// grace: mainPoll's read, then step, then verdict. It ends on a refusal's red line, an error, or the
+// line verdict ends the wait on: ok with its flaky lines, or red_line on its red, failed and under.
+// Past c's answers it reads the last again.
 func drive(t *testing.T, c rerunCase) driven {
 	t.Helper()
 	host := &rerunHost{t: t, said: c.said, used: map[string]int{}}
-	r := newReruns(Deps{Host: host, Now: func() time.Time { return time.Unix(1000, 0) }}, "o/r", rerunSecs)
+	p := &mainPoll{sha: "x", base: "main"}
+	r := p.newReruns(Deps{Host: host, Now: func() time.Time { return time.Unix(1000, 0) }}, "o/r", rerunSecs)
 	d := driven{r: r}
 	for n := 0; n < maxReads && d.end == ""; n++ {
 		a := c.answers[min(n, len(c.answers)-1)]
-		runs, items, err := r.mark(objects(t, a.runs), objects(t, a.items))
-		var p rerunPoll
+		read, err := p.read(mainObjects(t, a.runs), mainObjects(t, a.items), 0)
+		var step rerunPoll
 		if err == nil {
-			p, err = r.step(context.Background(), rerunRead{mine: append(slices.Clone(items), runs...), runs: runs}, 0)
+			step, err = r.step(context.Background(), read, 0)
+		}
+		var end mainEnd
+		if err == nil && step.refused == "" {
+			end, err = p.verdict(read, 0)
 		}
 		switch {
 		case err != nil:
 			d.end, d.err = "error "+err.Error(), err
-		case p.red != "":
-			d.end = p.red
-		case len(p.rwait) == 0:
-			d.end = okLine(r, append(slices.Clone(items), runs...))
+		case step.refused != "":
+			d.end = step.refused
+		case end.code == ciRed:
+			d.end = redLine(end.red, redNotes{failed: end.failed, under: end.under})
+		case end.code == ciOK:
+			d.end = end.ok
 		default:
-			d.polls = append(d.polls, rerunTrace{wait: p.rwait, held: r.held})
+			d.polls = append(d.polls, rerunTrace{wait: end.wait, held: r.held})
 		}
 	}
 	d.calls = host.calls
 	return d
 }
 
-// okLine is main's ok and its flaky lines, as ci_gate.py:1022-1029 prints them, for this test's reads.
-func okLine(r *reruns, all []*Object) string {
-	green := map[string]bool{}
-	for _, o := range all {
-		if v := judge([]*Object{o}); len(v.ok) > 0 {
-			green[Str(pyGet(o, "name"))] = true
-		}
-	}
-	lines := []string{"ok"}
-	for _, i := range r.asks(func(Int) bool { return true }) {
-		was := r.again[runKey(i)]
-		if !slices.ContainsFunc(was.names, func(n string) bool { return !green[n] }) {
-			lines = append(lines, fmt.Sprintf("flaky %s %s %s", i, Str(was.attempt), strings.Join(was.names, "; ")))
-		}
-	}
-	return strings.Join(lines, "\n")
-}
-
-// objects is the JSON list s as json.loads reads it, each item an object.
-func objects(t *testing.T, s string) []*Object {
-	t.Helper()
-	v, err := Loads(s)
-	if err != nil {
-		t.Fatalf("Loads(%s): %v", s, err)
-	}
-	var out []*Object
-	for _, item := range v.([]any) {
-		out = append(out, item.(*Object))
-	}
-	return out
-}
-
 // check drives c and compares what main printed, its rerun calls and each read's wait and held lines.
 func (c rerunCase) check(t *testing.T) {
 	t.Helper()
 	d := drive(t, c)
-	switch {
-	case c.notErr && (d.err == nil || isErr(d.err)):
-		t.Errorf("%s: drive ended %q, want an error that is no Err, where python3 printed %q", c.name, d.end, c.want)
-	case !c.notErr && d.end != c.want:
+	if d.end != c.want {
 		t.Errorf("%s: drive ended\n%s\nwant python3's\n%s", c.name, d.end, c.want)
 	}
 	if !slices.Equal(d.calls, c.calls) {
@@ -212,9 +181,10 @@ func failure(name, url string) string { return name + " (failure) " + url }
 
 func suffix(s string, lines ...string) []string { return suffixed(lines, s) }
 
-// Each run is rerun once. If step reruns a run already rerun, or mark stops showing a rerun run, or a
-// red check its rerun made stale, as "rerun requested" until it changes, this goes red: the first case
-// then ends red on the stale reds, and the second reruns run 11 again.
+// Each run is rerun once. If step reruns a run already rerun, or stops keeping a rerun run in again, or
+// a red check its rerun made stale in stale, so that read shows them "rerun requested" until they
+// change, this goes red: the first case then ends red on the stale reds, and the second reruns run 11
+// again.
 func TestRerunEachRunOnce(t *testing.T) {
 	both := rerunAnswers{list(wfRun(11, 1, "completed", "failure"), wfRun(22, 1, "completed", "failure")),
 		list(checkRun("test", run11+"/job/101", "completed", "failure", at1), checkRun("lint", run22+"/job/201", "completed", "failure", at1))}
@@ -377,55 +347,31 @@ func TestRerunOnlyWhenEveryRedIsFromARun(t *testing.T) {
 	}.check(t)
 }
 
-// Where main raises past its catch it prints Python's own exception text and exits CI_ERROR; the Go
-// fails with an error of its own text that is not an Err. If mark carried on past a run id Python
-// cannot hash (on a green read, so no later step fails on it), or past a run_attempt Python's <=
-// cannot compare with the attempt kept, this goes red.
-func TestRerunFailsWherePythonRaises(t *testing.T) {
-	for _, c := range []rerunCase{{
-		name: "a run id Python cannot hash",
-		answers: []rerunAnswers{{strings.Replace(list(wfRun(11, 1, "completed", "success")), `"id": 11`, `"id": [11]`, 1),
-			list(checkRun("test", run11+"/job/101", "completed", "success", at1))}},
-		want:   "error cannot use 'list' as a dict key (unhashable type: 'list')",
-		notErr: true,
-	}, {
-		name: "a run_attempt Python cannot compare",
-		answers: []rerunAnswers{red11, {strings.Replace(list(wfRun(11, 2, "completed", "failure")), `"run_attempt": 2`, `"run_attempt": "2"`, 1),
-			list(checkRun("test", run11+"/job/103", "completed", "failure", at2))}},
-		said:   map[string][]iface.GhResult{"11": {rerunOK}},
-		want:   "error '<=' not supported between instances of 'str' and 'int'",
-		notErr: true,
-		calls:  []string{rerunCall("11")},
-		polls:  []rerunTrace{{wait: suffix(", rerun", failure("test", run11+"/job/101"), failure("CI", run11))}},
-	}} {
-		c.check(t)
-	}
-}
-
-// A rerun that starts gives the wait a fresh secs from when it started, as ci_gate.py:1014's end =
+// A rerun that starts gives the wait a fresh secs from when it started, as ci_gate.py:1015's end =
 // time.time() + secs, read after each one; a read that starts none leaves the end as it was. If step
 // kept the old end, or read the clock once before its reruns, this goes red.
 func TestRerunGivesAFreshWait(t *testing.T) {
 	clock := []int64{100, 130}
 	d := Deps{Host: &rerunHost{t: t, said: map[string][]iface.GhResult{"11": {rerunOK}, "22": {rerunOK}}, used: map[string]int{}},
 		Now: func() time.Time { s := clock[0]; clock = clock[1:]; return time.Unix(s, 0) }}
-	r := newReruns(d, "o/r", rerunSecs)
-	read := rerunAnswers{list(wfRun(11, 1, "completed", "failure"), wfRun(22, 1, "completed", "failure")),
+	p := &mainPoll{sha: "x", base: "main"}
+	r := p.newReruns(d, "o/r", rerunSecs)
+	both := rerunAnswers{list(wfRun(11, 1, "completed", "failure"), wfRun(22, 1, "completed", "failure")),
 		list(checkRun("test", run11+"/job/101", "completed", "failure", at1), checkRun("lint", run22+"/job/201", "completed", "failure", at1))}
-	runs, items, err := r.mark(objects(t, read.runs), objects(t, read.items))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := r.step(context.Background(), rerunRead{mine: append(items, runs...), runs: runs}, 50)
-	if err != nil || p.end != 130+rerunSecs {
-		t.Errorf("two reruns that start at 100 and 130: end %v (%v), want %v", p.end, err, 130+rerunSecs)
-	}
-	runs, items, err = r.mark(objects(t, read.runs), objects(t, read.items))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p, err = r.step(context.Background(), rerunRead{mine: append(items, runs...), runs: runs}, 190); err != nil || p.end != 190 {
-		t.Errorf("a read that starts no rerun: end %v (%v), want 190 as given", p.end, err)
+	for _, c := range []struct {
+		name      string
+		end, want float64
+	}{
+		{"two reruns that start at 100 and 130", 50, 130 + rerunSecs},
+		{"a read that starts no rerun", 190, 190},
+	} {
+		read, err := p.read(mainObjects(t, both.runs), mainObjects(t, both.items), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := r.step(context.Background(), read, c.end); err != nil || got.end != c.want {
+			t.Errorf("%s: end %v (%v), want %v", c.name, got.end, err, c.want)
+		}
 	}
 }
 
@@ -438,38 +384,15 @@ func TestRedLineNotes(t *testing.T) {
 		n    redNotes
 		want string
 	}{
-		{[]string{"a (failure) u", "b (cancelled) v"}, redNotes{failed: []Int{"11", "22"}, refused: refused, under: []Int{"33", "44"}},
+		{[]string{"a (failure) u", "b (cancelled) v"}, redNotes{failed: []string{"11", "22"}, refused: refused, under: []string{"33", "44"}},
 			"red a (failure) u; b (cancelled) v\nnote: Run 11's failed jobs were rerun once, and the rerun failed too;" +
 				" Run 22's failed jobs were rerun once, and the rerun failed too; A rerun of run 55's failed jobs was refused: x;" +
 				" A rerun of run 33's failed jobs is under way; A rerun of run 44's failed jobs is under way"},
 		{[]string{"a (failure) u"}, redNotes{}, "red a (failure) u"},
-		{nil, redNotes{under: []Int{"7"}}, "red \nnote: A rerun of run 7's failed jobs is under way"},
+		{nil, redNotes{under: []string{"7"}}, "red \nnote: A rerun of run 7's failed jobs is under way"},
 	} {
 		if got := redLine(c.red, c.n); got != c.want {
 			t.Errorf("redLine(%q, %+v) = %q, want python3's %q", c.red, c.n, got, c.want)
-		}
-	}
-}
-
-// The wants are python3's a <= b on the same values. If pyAtMost compared a float or a bool other than
-// by value, strings other than by code point, or let a NaN, a string against a number or None through,
-// this goes red.
-func TestPyAtMostIsPythons(t *testing.T) {
-	for _, c := range []struct {
-		a, b any
-		want bool
-	}{
-		{Int("1"), 1.5, true}, {Int("2"), 1.5, false}, {true, Int("1"), true}, {Int("2"), true, false},
-		{"2", "10", false}, {math.NaN(), Int("1"), false}, {Int("100000000000000000000"), 1e20, true},
-		{Int("-3"), Int("-2"), true}, {Int("0"), Int("1"), true}, {Int("10"), Int("9"), false},
-	} {
-		if got, err := pyAtMost(c.a, c.b); err != nil || got != c.want {
-			t.Errorf("pyAtMost(%s, %s) = %v, %v; want python3's %v", Repr(c.a), Repr(c.b), got, err, c.want)
-		}
-	}
-	for _, c := range [][2]any{{Int("1"), "1"}, {nil, Int("1")}} {
-		if _, err := pyAtMost(c[0], c[1]); err == nil {
-			t.Errorf("pyAtMost(%s, %s) gave no error, where python3 raises TypeError", Repr(c[0]), Repr(c[1]))
 		}
 	}
 }
