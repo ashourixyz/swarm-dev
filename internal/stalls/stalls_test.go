@@ -1,0 +1,176 @@
+package stalls
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/touchesrows"
+)
+
+// now is the tests' clock; old is long past queue_minutes before it.
+const (
+	now = 1_000_000.0
+	old = now - 3*60*60 - 5*60 // 3h05m before now
+)
+
+const passFile = "head: abc\n\n## Findings\n\nnone\n"
+
+// story is a story file's front matter, last changed at old.
+func story(fm ...string) Story {
+	m := map[string]string{}
+	for _, kv := range fm {
+		k, v, _ := strings.Cut(kv, "=")
+		m[k] = v
+	}
+	return Story{FM: m, Changed: old}
+}
+
+// board is a board at now with queue_minutes 30 and the stories given.
+func board(stories map[string]Story) Board {
+	return Board{Now: now, QueueMinutes: 30, Stories: stories, Epics: map[string]string{},
+		Events: map[touchesrows.EventKey][]float64{}, Reports: map[string]bool{}}
+}
+
+func TestEachKindHasItsLine(t *testing.T) {
+	reviewed := story("status=ready", "kind=code")
+	reviewed.PR, reviewed.Review = &PR{URL: "https://github.com/o/r/pull/7", Head: "abc"}, &Review{Text: passFile, MTime: old}
+	b := board(map[string]Story{
+		"ready":   story("status=ready", "kind=code"),
+		"blocked": story("status=blocked", "depends_on=[gone]"),
+		"passed":  reviewed,
+	})
+	want := []string{
+		"idle: blocked is blocked but every story it depends on has merged, for 3h05m, exit: swarm.sh unblock",
+		"unmerged: passed https://github.com/o/r/pull/7, for 3h05m, exit: swarm.sh review passed --head abc https://github.com/o/r/pull/7",
+		"idle: ready is ready with no build, for 3h05m, exit: swarm.sh story --strict ready",
+	}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("Lines:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestQuietBoardHasNoLine(t *testing.T) {
+	recent := story("status=ready", "kind=code")
+	recent.Changed = now - 60
+	building := story("status=ready", "kind=code")
+	building.Worktree = true
+	b := board(map[string]Story{
+		"recent":   recent,
+		"building": building,
+		"lead":     story("status=ready", "kind=lead"),
+		"waiting":  story("status=blocked", "depends_on=[open]"),
+		"open":     story("status=review"),
+		"hand":     story("status=blocked", "depends_on=[operator:step]"),
+	})
+	if got := Lines(b); len(got) != 0 {
+		t.Fatalf("Lines on a board with no stall: %q", got)
+	}
+}
+
+func TestBlockedAgeRunsFromTheLastMerge(t *testing.T) {
+	b := board(map[string]Story{"b": story("status=blocked", "depends_on=[x, y]")})
+	b.Events[touchesrows.EventKey{Command: "merge", Target: "x"}] = []float64{now - 40*60}
+	b.Events[touchesrows.EventKey{Command: "merge", Target: "y"}] = []float64{now - 90*60}
+	got := Lines(b)
+	if len(got) != 1 || !strings.Contains(got[0], ", for 40m, ") {
+		t.Fatalf("Lines: %q, want one line for 40m", got)
+	}
+	b.Epics["y"] = "active"
+	if got := Lines(b); len(got) != 0 {
+		t.Fatalf("a dependency that is an open epic left %q", got)
+	}
+}
+
+func TestUnmergedNeedsAPassOnTheHead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		text, merge, status string
+		want                string
+	}{
+		"another head":  {"head: def\n## Findings\nnone\n", "", "ready", ""},
+		"head moved":    {passFile + "head moved: def\n", "", "ready", ""},
+		"no findings":   {"head: abc\n", "", "ready", ""},
+		"handed over":   {passFile, "", "review", ""},
+		"merge = agent": {passFile, "agent", "ready", "exit: swarm.sh review s --head abc u, then swarm.sh merge --head abc u"},
+		"findings open": {"head: abc\n## Findings\n- a bug\n", "", "ready", "exit: triage .swarm/reviews/s.md, then swarm.sh review s --head abc u once every finding is declined"},
+	} {
+		s := story("status="+tc.status, "kind=code")
+		s.Worktree = true // its build started, so no ready line
+		s.PR, s.Review = &PR{URL: "u", Head: "abc"}, &Review{Text: tc.text, MTime: old}
+		b := board(map[string]Story{"s": s})
+		b.Merge = tc.merge
+		got := strings.Join(Lines(b), "\n")
+		if tc.want == "" && got != "" || tc.want != "" && !strings.HasSuffix(got, tc.want) {
+			t.Errorf("%s: got %q, want a line ending %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestIdleConductorTakesItsReadyLines(t *testing.T) {
+	epic := "a-very-long-epic-slug-past-the-cut"
+	cut := "conduct-a-very-long-epic-slug-pa" // herdr's name, cut at 32
+	b := board(map[string]Story{
+		"r1": story("status=ready", "kind=code", "epic="+epic),
+		"r2": story("status=ready", "kind=code", "epic="+epic),
+	})
+	b.Epics[epic] = "active"
+	b.Events[touchesrows.EventKey{Command: "conduct", Target: epic}] = []float64{old}
+	busy := Lines(b)
+	if len(busy) != 2 || !strings.HasSuffix(busy[0], "exit: swarm.sh tell "+cut+" note <file>") {
+		t.Fatalf("with no herdr read: %q", busy)
+	}
+	b.Conductors = []Agent{{Name: cut, Status: "working"}}
+	if got := Lines(b); !slices.Equal(got, busy) {
+		t.Fatalf("a working conductor changed the lines: %q", got)
+	}
+	b.Conductors = []Agent{{Name: cut, Status: "idle"}}
+	want := []string{"idle: conductor " + cut + " is idle with r1, r2 startable, for 3h05m, exit: swarm.sh tell " + cut + " note <file>"}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("an idle conductor:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestReadyClashWithARunningBuild(t *testing.T) {
+	mine := story("status=ready", "kind=code")
+	mine.Entries = []touchesrows.Entry{{File: "x.sh", Part: "f"}}
+	theirs := story("status=review")
+	theirs.Entries = []touchesrows.Entry{{File: "x.sh", Part: "f"}}
+	if got := Lines(board(map[string]Story{"a": mine, "b": theirs})); len(got) != 0 {
+		t.Fatalf("a story clashing with one in review got %q", got)
+	}
+}
+
+func TestReadHelpers(t *testing.T) {
+	if got := OwnPanes([]string{"w1:p2\nnot a pane\nw1:p3 tab extra\n"}); !slices.Equal(got, []string{"w1:p2"}) {
+		t.Errorf("OwnPanes: %q", got)
+	}
+	list := `{"result":{"agents":[{"name":"conduct-e","pane_id":"w1:p2","agent_status":"idle"},
+		{"name":"conduct-e-done2","pane_id":"w1:p2","agent_status":"idle"},
+		{"name":"conduct-f","pane_id":"w9:p9","agent_status":"idle"},{"name":"e","pane_id":"w1:p2"}]}}`
+	got, err := Conductors([]byte(list), []string{"w1:p2"})
+	if err != nil || !slices.Equal(got, []Agent{{Name: "conduct-e", Status: "idle"}}) {
+		t.Errorf("Conductors: %v %v", got, err)
+	}
+	prs, err := OpenPRs([]byte(`[{"url":"u","headRefName":"story/s","headRefOid":"abc"},{"url":"v","headRefName":"main","headRefOid":"d"},
+		{"url":"w","headRefName":"story/s","headRefOid":"fork","isCrossRepository":true}]`))
+	if err != nil || len(prs) != 1 || prs["s"] != (PR{URL: "u", Head: "abc"}) {
+		t.Errorf("OpenPRs: %v %v", prs, err)
+	}
+	for in, want := range map[string]string{"https://github.com/o/r.git\n": "o/r", "git@github.com:o/r": "o/r", "https://gitlab.com/o/r": ""} {
+		if got, _ := RepoOf(in); got != want {
+			t.Errorf("RepoOf(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := Spent("10 5000 2000000\n", now); !strings.Contains(got, "10 of 5000 REST calls left") {
+		t.Errorf("Spent on a spent budget: %q", got)
+	}
+	if got := Spent("4000 5000 2000000\ngraphql 0 5000 2000000\n", now); !strings.Contains(got, "0 of 5000 GraphQL points left") {
+		t.Errorf("Spent on a spent GraphQL budget beside a REST one with calls left: %q", got)
+	}
+	if got := Spent("4000 5000 2000000\ngraphql 4000 5000 2000000\n", now) + Spent("10 5000 10\n", now); got != "" {
+		t.Errorf("Spent on a budget with calls left, or past its reset: %q", got)
+	}
+	if got := Age(59*60) + " " + Age(125*60) + " " + Age(-5); got != "59m 2h05m 0m" {
+		t.Errorf("Age: %q", got)
+	}
+}
