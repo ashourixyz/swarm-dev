@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: helpers-flow-queues
 port: true
 depends_on: [sections-input-files, go-flow-sections, helpers-shared-base, helpers-shared-sections]
