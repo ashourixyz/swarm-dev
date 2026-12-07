@@ -318,6 +318,13 @@ pane saved it, and `flow`'s `start_failures` section counts these lines. A pane 
 may still be open, so in that case the start stops at once and opens no second pane. `story` and
 `review-agent` starts skip this retry, since they already start again on their own, up to 3 starts.
 
+Under load, herdr can refuse a step of a start because it finds no agent or pane yet, and every start, `story` and `review-agent` included, tries that step again.
+When herdr refuses `herdr agent start` as `pane_not_found`, `pane <id> not found` or `agent_not_found`, swarm.sh tries it up to twice more in the same pane, 3 seconds and then 6 seconds later.
+When herdr refuses the brief as `agent_not_found` or `pane_not_found` and has sent nothing yet, swarm.sh sends it up to twice more, with the same waits.
+Each of these retries prints a line on stderr with its wait.
+A third refusal stops the start with the same message as before.
+Any other refusal of `herdr agent start` still gets one retry, and a tell still fails at the first refusal.
+
 `agent_env = NAME ...` in `.claude/swarm/config` adds names for every agent of every role: the HLD
 and epic co-authors, planners, conductors, builders and review agents. A restart keeps the names.
 `swarm.sh upgrade` gives them the values of the session that runs it. When herdr restores a pane, the
@@ -926,7 +933,14 @@ builder with the line and stops with no pass: its review file holds `head:`,
 It runs no codex and no `/code-review`, on any round: codex reviews each story in its builder alone,
 before the builder commits, and the builder records that loop in the PR body. So the round's last gate
 is the PR body (`gh pr view <PR URL> --json body`): it must name a codex run that came back clean, a
-`codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line. With none of them, the
+`codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line.
+A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on the story with the reason the PR body names, or low value: a P3, or a case the builder shows cannot happen.
+The builder's brief and the review agent's brief give that rule in the same words.
+The builder stops its loop at such a round and names each finding it cleared, and why, in the PR body's codex section.
+The agent passes the gate on that record.
+A new P1 or P2 finding is never cleared this way, even when the body declines it.
+When the last round raised one, the agent nudges the builder to fix or decline it, run codex-review again and record the round that comes back clean.
+With no such record or line, the
 agent nudges the builder to add it, which is no round, and stops with
 `stopped: the PR body records no codex loop` when the nudge adds nothing. A read of the body that
 fails twice stops it with `stopped: could not read the PR body: <gh's last line>`. The agent never
