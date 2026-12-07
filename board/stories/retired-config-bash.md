@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: bash-retired
+port: true
+depends_on: [config-bash-moves, frame-go-wire, loop-exit, port-frame]
+needs: config-bash-moves: bin/lib/config.sh and the compare test's die prelude. frame-go-wire: bin/swarm.sh no longer sources config.sh.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+touches: [bin/lib/config.sh, internal/config/bash_compare_test.go, internal/config/golden_test.go, internal/config/testdata/golden/, docs/port/sites.tsv:load_config rows, docs/port/exit-codes.tsv:load_config rows, docs/port/tests.tsv:internal/config row, scripts/test-map.tsv:internal/config row]
+estimate_lines: 160
+easy: false
+---
+
+# bash's load_config goes, and the config compare test checks the Go against recorded answers
+
+Needs config-bash-moves (port-frame: load_settings and load_config in bin/lib/config.sh, and its compare test's own die prelude) and frame-go-wire (port-frame: bin/swarm.sh no longer sources config.sh). On the base, git grep -n 'config.sh' over bin/, hooks/, scripts/ and tests/ shows no source of bin/lib/config.sh; one stops the story for the lead. Record what bash load_config gives for each fixture in internal/config/testdata (warnings, die text and exit, each key's value and source, as compareScript renders them) into testdata/golden/, by the test's bash side run once at the base. git mv bash_compare_test.go golden_test.go; the test then compares the Go with those files. Delete bin/lib/config.sh, a whole file nothing else reads, and the bash runner (cut, loadConfigText, compareScript, runBash, bashEnv). bin/settings/ stays: internal/config embeds it. docs/port rows that name bash's load_config or load_settings (config-bash-moves' sites.tsv and exit-codes.tsv rows) name the Go.
+
+**Done when:**
+- (1) bin/lib/config.sh and internal/config/bash_compare_test.go are gone, and internal/config's tests run no bash. (2) go test ./internal/config/ passes over every fixture the compare test ran on the base, the count in the PR. (3) On a worktree copy without .git, one die text changed in the Go, and one setting's default changed, each turn the golden test red; the PR quotes the FAIL lines. (4) tests/config_test.sh and tests/port_names_test.sh pass; gofmt -l . prints nothing; go vet ./..., shellcheck over bin/lib/*.sh and scripts/select-tests.sh --run pass.
