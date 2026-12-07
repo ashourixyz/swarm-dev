@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: helpers-reports
 port: true
 depends_on: [go-flow-sections, helpers-shared-base, helpers-shared-sections]
