@@ -2251,7 +2251,10 @@ tidy_panes() {
   [[ "${yes}" != --yes || -n "${HERDR_PANE_ID:-}" ]] || die "tidy --yes: HERDR_PANE_ID is not set, so this pane could not be kept open"
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
-  closable=$(SWARM_OWN="$(own_panes)" python3 "${SWARM_HOME}/bin/lib/tidy_panes.py" "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
+  # The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go) picks them, one <pane>\t<name>\t<reason>\t<tab>
+  # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
+  # die ends only the $(...): either way tidy closes nothing and dies with its own line.
+  closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
   if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi

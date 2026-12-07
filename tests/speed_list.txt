@@ -12,6 +12,7 @@ outcomes
 resend_delivery
 retro_sections
 status
+tidy
 trusted_git
 unblock_scan
 usage
