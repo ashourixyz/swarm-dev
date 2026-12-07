@@ -48,7 +48,7 @@ func (osReader) ReadTail(path string, n int64) ([]byte, int64, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // a read-only file: its close loses nothing
 	info, err := f.Stat()
 	if err != nil {
 		return nil, 0, err
