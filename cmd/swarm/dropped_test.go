@@ -71,10 +71,16 @@ func droppedCall(args ...string) (*call, *bytes.Buffer, *bytes.Buffer) {
 	return c, &stdout, &stderr
 }
 
-// droppedPanics is an iface.Repo whose every call panics, with a message of two lines.
+// doubleRanSigner is the panic of a Repo double's RunSigner and LookPath: no double runs a signer
+// program or reads PATH, so a call fails its test.
+const doubleRanSigner = "a test double ran a signer program or read PATH"
+
+// droppedPanics is an iface.Repo whose every git call panics, with a message of two lines.
 type droppedPanics struct{}
 
-func (droppedPanics) Run(iface.GitCall) (iface.GitResult, error) { panic("git exploded\nmid-read") }
+func (droppedPanics) Run(iface.GitCall) (iface.GitResult, error)             { panic("git exploded\nmid-read") }
+func (droppedPanics) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
+func (droppedPanics) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
 
 // droppedBadPath is the adapter, with the remerge diff of every merge replaced by one whose --- path
 // holds an octal escape droppedUnquote cannot read (\9), as Python's unquote raised on.
@@ -87,6 +93,9 @@ func (droppedBadPath) Run(call iface.GitCall) (iface.GitResult, error) {
 	}
 	return got, err
 }
+
+func (droppedBadPath) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
+func (droppedBadPath) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
 
 // If the entry stops recovering a panic, Go exits 2 with a stack trace, which dropped_lines would read
 // as the check's stop. If it exits other than 1, prints on stdout, or leaves a line break in the
