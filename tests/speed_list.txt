@@ -12,4 +12,5 @@ resend_delivery
 retro_sections
 status
 trusted_git
+unblock_scan
 usage

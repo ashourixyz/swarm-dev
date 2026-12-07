@@ -3091,16 +3091,28 @@ clash_parent() {
 # and held_by:, and its line says to merge the base in and review it again; with its worktree gone
 # it is readied plainly, without held_by: or the prs: line the hold kept, to be built fresh. An old
 # blocked_by line stays; nothing reads it. Prints each story it flips.
+# The binary's _unblock-scan reads the board in one pass and names the stories left to visit, each
+# with its open deps. The loop skips every other story, and reads only a named one's status again, as
+# another agent may have moved it since. When the binary cannot run, the loop reads each story itself,
+# as it did before the scan.
 unblock() {
-  local story slug deps open on why src rc drop
+  local story slug deps open on why src rc drop rows="" scanned=""
+  if rows="$(binary_run _unblock-scan 2>/dev/null)"; then scanned=1; rows=$'\n'"${rows}"$'\n'; fi
   while IFS= read -r story; do
-    [[ "$(fm "${story}" status)" == blocked ]] || continue
-    drop=()
-    slug="$(basename "${story}" .md)"
-    deps=$(story_deps "${story}")
-    [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
-    [[ -z "$(open_deps "$(epic_deps "${story}")")" ]] || continue   # its epic still waits
-    open="$(open_deps "${deps}")"; why=""
+    slug="${story##*/}"; slug="${slug%.md}"
+    if [[ -n "${scanned}" ]]; then
+      [[ "${rows}" == *$'\n'"${slug}"$'\t'* ]] || continue
+      # Read again: another agent may have moved it since the scan (review, reconcile).
+      [[ "$(fm "${story}" status)" == blocked ]] || continue
+      open="${rows#*$'\n'"${slug}"$'\t'}"; open="${open%%$'\n'*}"
+    else
+      [[ "$(fm "${story}" status)" == blocked ]] || continue
+      deps=$(story_deps "${story}")
+      [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
+      [[ -z "$(open_deps "$(epic_deps "${story}")")" ]] || continue   # its epic still waits
+      open="$(open_deps "${deps}")"
+    fi
+    drop=(); why=""
     if [[ -n "${open}" ]]; then
       rc=0; on="$(stacked_on "${story}" "${open}")" || rc=$?
       [[ ${rc} -ne 2 ]] || echo "not stacked: ${slug} (its worktree or story/${slug} is already there, so it cannot start on ${open}; remove them, or let it wait until they merge)"
@@ -3127,11 +3139,14 @@ unblock() {
 # line ends (stacked on <parents>) while depends_on has open stories, as story stacks it, or, with
 # none, (stacked on <p>) for the one story clash_parent names, which story stacks it on too, and (its PR
 # <url> was closed unmerged) when the story's last event is reconcile's reopen, for the lead.
+# After unblock's writes it reads the board from one snapshot (board_snapshot), so board_ready's read
+# of every story starts no process; it writes nothing, so the snapshot holds to the end.
 unblock_startable() {
   local want="$1" slug e f open why
   unblock
   if [[ "${want}" == --backlog ]]; then want=-
   else [[ -f "${BOARD}/epics/${want}.md" ]] || return 0; fi
+  board_snapshot "${TMPDIR:-/tmp}/swarm-unblock-startable.$$.written" || true
   while read -r slug e; do
     [[ "${e}" == "${want}" ]] || continue
     f="${BOARD}/stories/${slug}.md"; why=""
@@ -3143,6 +3158,8 @@ unblock_startable() {
     fi
     echo "startable: ${slug}${why:+ (${why})}"
   done < <(board_ready)
+  [[ -z "${BOARD_SNAP_MARK}" ]] || rm -f "${BOARD_SNAP_MARK}"
+  board_snap_drop
 }
 
 # last_event <slug> — the command and outcome of the last events.tsv line for <slug>, tab-separated, the
