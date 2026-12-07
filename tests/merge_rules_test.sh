@@ -52,6 +52,37 @@ merge --board "${URL}"; refused "--board with a file renamed onto the board" "ch
 check "--board reads the files with --paginate" grep -q -- "--paginate repos/o/r/pulls/7/files" "${ROOT}/gh.log"
 fresh; rm "${S}"; echo '{"nameWithOwner":"other/repo"}' > "${FX}/origin"
 merge --board "${URL}"; refused "--board for a PR outside the board's repo" "is not in other/repo, the board's repo"
+# --- merge = human, a story PR under an HLD granting merge that changes a protected path: with
+# merge_protected = on the grant lifts the protected-path hold too, and merge says so; with it off the
+# grant does not cover the path. Under code, a path the grant reads as written but the hold reads in any
+# case of letters (Hooks/x.sh) is still held, after the grant.
+# protected_granted <setting> <grants> <path> — granted <grants> (merge_fixture.sh) with merge_protected =
+# <setting>, and the PR changing story s's file and <path>.
+protected_granted() {
+  granted "$2"; echo "merge_protected = $1" >> "${P}/.claude/swarm/config"
+  printf '[{"filename":"docs/stories/s.md","status":"modified"},{"filename":"%s","status":"modified"}]\n' "$3" > "${FX}/files"
+  echo 2 > "${FX}/nfiles"
+}
+GWF=.github/workflows/x.yml
+GLIFT="protected path: ${GWF}, merged under merge_protected = on"
+GWAIT="${URL} waits on the user's merge (merge = human, and no HLD grants merge for it)"
+protected_granted on merge "${GWF}"; merge "${URL}"
+is "merge = human, a merge grant and merge_protected = on: a story PR changing ${GWF} exits 0" 0 "${rc}"
+check "merge = human, a merge grant and merge_protected = on: merged" merged
+check "merge = human, a merge grant and merge_protected = on: says ${GLIFT}" said "${GLIFT}"
+is "merge = human, a merge grant and merge_protected = on: events.tsv names the path and the setting, then the merge" \
+  "merge s ${GLIFT}|merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+protected_granted off merge "${GWF}"; merge "${URL}"
+refused "merge = human, a merge grant and merge_protected = off: a story PR changing ${GWF}" "${GWAIT}"
+check "merge = human, a merge grant and merge_protected = off: no merge_protected line" bash -c "! grep -qF 'merged under merge_protected' '${ROOT}/out'"
+protected_granted on stories "${GWF}"; merge "${URL}"
+refused "merge = human, merge_protected = on and no merge grant: a story PR changing ${GWF}" "${GWAIT}"
+check "merge = human, merge_protected = on and no merge grant: no lifted line" bash -c "! grep -qF 'merged under merge_protected' '${ROOT}/out'"
+protected_granted code merge Hooks/x.sh; merge "${URL}"
+refused "merge = human, a merge grant and merge_protected = code: a story PR changing Hooks/x.sh" \
+  "held: s changes Hooks/x.sh, which only the user merges; the user merges it"
+check "merge = human, a merge grant and merge_protected = code: the hold is logged as protected" logged "^merge s held: s changes Hooks/x.sh"
+rm -rf "${P}/docs/hld" "${P}/docs/epics"
 # --release: a PR into the project's base that changes only the version in .claude-plugin/plugin.json,
 # in the project's own repo, merges with no story listing it and runs no reconcile; any other file or
 # field, another base, or another repo, is refused. origin's default branch is main, tagged v1.2.0, with

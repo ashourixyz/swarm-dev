@@ -134,7 +134,11 @@ The line it prints and logs then ends `merge_protected = code`.
 A PR that also changes `.claude/`, `.github/`, `hooks/`, a root makefile or `.claude-plugin/` (which the release reads) is held as with `off`, and the `held:` line names the first such path.
 The setting lifts only that hold. A file list it cannot read still holds the PR, and the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
 `merge_costs = on` lifts the `costs: money` hold as well (above).
-It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still does not cover a protected path.
+It ships `off`.
+Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` puts the PR under no HLD, and `swarm.sh merge` says it waits on your merge.
+With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the grant passes `swarm.sh merge` prints and logs the same `protected path:` line and merges the PR.
+With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
+The grant reads the paths as written, so after it passes, `swarm.sh merge` still holds a path that `code` does not lift when it differs only in case of letters (`Hooks/x.sh`).
 `swarm.sh merge` records either hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.
