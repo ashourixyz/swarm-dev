@@ -7,6 +7,8 @@
 //	idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock
 //	unmerged: <slug> <PR URL>, for <age>, exit: <exit>
 //	idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>
+//
+// With --ready it lists the PRs that wait only on a merge in their place (ready.go).
 package stalls
 
 import (
@@ -57,11 +59,15 @@ type Story struct {
 	Branch   bool                // story/<slug> is a branch of its checkout, or that read failed
 	PR       *PR                 // its open PR on story/<slug>, or nil when none or not read
 	Review   *Review             // its findings file, or nil when it has none
+	Costs    string              // its file's costs: (CostsValue), read only for --ready
 }
 
 // PR is a story's open pull request.
 type PR struct {
-	URL, Head string
+	URL, Head   string
+	Green       bool // its head's checks are green (green), read only for --ready
+	Conflicting bool // gh says it conflicts with its base, read only for --ready
+	Draft       bool // it is a draft, read only for --ready
 }
 
 // Review is a story's findings file, .swarm/reviews/<slug>.md.
@@ -77,15 +83,21 @@ type Agent struct {
 
 // Board is everything Lines judges.
 type Board struct {
-	Now          float64                            // epoch seconds
-	QueueMinutes int                                // queue_minutes
-	Merge        string                             // the merge setting
-	Stories      map[string]Story                   // by slug
-	Epics        map[string]string                  // each epic's status, by slug
-	Events       map[touchesrows.EventKey][]float64 // events.tsv's ok lines (touchesrows.OkEvents)
-	Reports      map[string]bool                    // epic slug, or "backlog", whose conductor's report file is there
-	Backlog      string                             // the backlog conductor's name (conductor_name backlog)
-	Conductors   []Agent                            // nil when herdr was not read
+	Now            float64                            // epoch seconds
+	QueueMinutes   int                                // queue_minutes
+	Merge          string                             // the merge setting
+	MergeCosts     string                             // the merge_costs setting
+	MergeProtected string                             // the merge_protected setting
+	Stories        map[string]Story                   // by slug
+	Epics          map[string]string                  // each epic's status, by slug
+	EpicFM         map[string]map[string]string       // each epic's front matter, by slug
+	HLDs           map[string]map[string]string       // each HLD's front matter, by name less .md, read only for --ready
+	BaseMerged     map[string]map[string]string       // Carried's merged, read only for --ready
+	BaseAccepted   map[string]map[string]string       // Carried's accepted, read only for --ready
+	Events         map[touchesrows.EventKey][]float64 // events.tsv's ok lines (touchesrows.OkEvents)
+	Reports        map[string]bool                    // epic slug, or "backlog", whose conductor's report file is there
+	Backlog        string                             // the backlog conductor's name (conductor_name backlog)
+	Conductors     []Agent                            // nil when herdr was not read
 }
 
 // Lines is every stall on b, one line each: the blocked stories, the passed reviews nobody handed on,
