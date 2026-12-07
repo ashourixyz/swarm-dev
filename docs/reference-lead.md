@@ -55,6 +55,9 @@ outside the repo is edited where it is, and `board-pr` refuses it.
   `swarm.sh merge` refuses the same change in a board PR (`--board`) or a story PR (§ Merging).
   `open` also refuses an epic set `active` before the base allows its stage (§ Writing an epic,
   Staged epics), whatever `lead_epics` says.
+  `open` also refuses a plan PR (`scope-<epic>`, `plan-<hld>`) that changes or deletes a story the base has under another epic, or under no `epic:`, and names the slug and that epic.
+  A `scope-<epic>` plan may change `<epic>`'s own stories; a `plan-<hld>` plan writes no story, so it may change none.
+  A story the body file names on a line of its own, `Folds in: <slug>` (then a space and why, or nothing), passes: the plan folds it in on purpose.
 - `done <name>` removes `board/<name>` on origin, then the worktree and the branch here, once the PR
   on the branch's tip (the local one, or origin's when there is none here) has merged or closed. A
   PR left by an earlier use of the name does not count. With no PR it removes an abandoned start:

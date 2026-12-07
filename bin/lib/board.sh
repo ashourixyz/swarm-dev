@@ -2275,6 +2275,37 @@ stage_gate() (
   done <<< "$2"
 )
 
+# story_taken <reader> <paths> <epic> <body file> — board-pr open's refusal of a plan PR that writes
+# over a story another plan owns: for the first <board>/stories/<slug>.md among <paths> (one a line;
+# README.md excepted) that the base has, read through <reader> as epic_unticketed reads it, with an
+# epic: other than <epic> or none, the line that says so, naming the slug and that epic. <epic> is the
+# plan's own (scope-<epic>, an epic: made clean as board_pr_names does matching it too), empty for a
+# plan-<hld>, which writes no story. A story the <body file>
+# names on a line of its own, "Folds in: <slug>" (then a space and why, or nothing), passes: the
+# plan's contradiction that folds it in on purpose. A read error prints why and fails.
+# The Go port of board-pr open's checks (board-pr-checks-go) picks this up.
+story_taken() {
+  local pre p s rc was e
+  pre="$(board_rel)"
+  while IFS= read -r p; do
+    s="${p#"${pre}stories/"}"
+    [[ "${p}" == "${pre}stories/"* && "${s}" =~ ^[^/]+\.md$ && "${s}" != README.md ]] || continue
+    s="${s%.md}"
+    rc=0; was="$("$1" base "${p}")" || rc=$?
+    [[ ${rc} -ne 1 ]] || continue
+    [[ ${rc} -eq 0 ]] || { echo "cannot read ${p} at the base"; return 1; }
+    e="$(slug_list "$(get_fm - epic <<< "${was}")")"
+    # The plan's name is the epic's file name made clean, as board_pr_names reads it (H.dot: h-dot).
+    [[ -z "$3" || -z "${e}" || ( "${e}" != "$3" \
+      && "$(tr '[:upper:]' '[:lower:]' <<< "${e}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')" != "$3" ) ]] || continue
+    S="Folds in: ${s}" awk '$0 == ENVIRON["S"] || index($0, ENVIRON["S"] " ") == 1 { f = 1 } END { exit !f }' "$4" \
+      && continue
+    if [[ -n "${e}" ]]; then e="epic ${e}'s story"; else e="a story with no epic:"; fi
+    echo "this plan changes ${s}, ${e} on $("$1" ref); give the plan's story another slug, or, to fold ${s} in on purpose, name it under the plan's contradictions and put the line \"Folds in: ${s}\" in the body file"
+    return 0
+  done <<< "$2"
+}
+
 # epic_was_active <reader> <path> <head bytes> — true when the epic at <path> is active at the base, as
 # epic_unticketed reads it: at <path>, or, absent there, at the old path "<reader> from" names when that
 # is an epic too and the epic keeps its heading (epic_heading); then it prints that base copy's stage
