@@ -223,6 +223,19 @@ check "the brief reads the PR body for the builder's codex loop (a failed read t
 bbrief="$(run _brief s1 | tr -s '[:space:]' ' ')"
 check "the builder's brief still runs codex-review against its story before it commits, and records the loop in the PR body" "yes" \
   "$(has "Run \`SWARM_STORY=s1 SWARM_PROJECT=${p} ${SWARM} codex-review main\` before committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the loop in the PR body." "${bbrief}")"
+# A codex round counts as clean when all it raised are nits, repeats of findings declined in an earlier
+# round, or low value, and both briefs give that rule in the same words. The gate is the review agent
+# reading the PR body against its brief, so these two checks pin the brief's verdict on two bodies.
+# Passing body: its last round raised only declined repeats and a P3. If either brief drops the rule,
+# or the gate stops counting such a round as clean, a codex loop runs on with nothing left to fix:
+# this goes red.
+CLEAN="A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen)."
+check "a PR body whose last codex round raised only declined repeats and a P3 passes the gate: both briefs count that round as clean, the builder stops there and names each cleared finding" "yes|yes|yes|yes" \
+  "$(has "${CLEAN}" "${flat}")|$(has "So a body whose last round raised only findings it clears that way, each named with why, records a clean run." "${flat}")|$(has "${CLEAN}" "${bbrief}")|$(has "Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section, which the review agent reads." "${bbrief}")"
+# Failing body: its last round raised a new P2. If the rule stops holding a new P1 or P2 back, or the
+# gate's nudge stops asking for a fix and another run, a PR passes with a real finding open: this goes red.
+check "a PR body whose last codex round raised a new P2 does not pass the gate: it records no clean run, and the nudge asks for a fix or a decline and another codex run" "yes|yes|yes|yes" \
+  "$(has "A new P1 or P2 finding is never cleared this way, even when the body declines it. So a body" "${flat}")|$(has "One whose last round raised a new P1 or P2 records none." "${flat}")|$(has "When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline it with a reason, run codex again, and record the round that comes back clean." "${flat}")|$(has "Fix a new P1 or P2, or decline it with a reason, and run codex-review again." "${bbrief}")"
 # A builder pushes once the test files for its change pass, or once its run reaches stall_minutes
 # (the config's value, 30 by default), and leaves the rest of the run going. If review_tests_rule drops
 # the sentence, or stops reading stall_minutes from the config, builders wait hours on a mapped run

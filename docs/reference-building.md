@@ -926,7 +926,14 @@ builder with the line and stops with no pass: its review file holds `head:`,
 It runs no codex and no `/code-review`, on any round: codex reviews each story in its builder alone,
 before the builder commits, and the builder records that loop in the PR body. So the round's last gate
 is the PR body (`gh pr view <PR URL> --json body`): it must name a codex run that came back clean, a
-`codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line. With none of them, the
+`codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line.
+A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on the story with the reason the PR body names, or low value: a P3, or a case the builder shows cannot happen.
+The builder's brief and the review agent's brief give that rule in the same words.
+The builder stops its loop at such a round and names each finding it cleared, and why, in the PR body's codex section.
+The agent passes the gate on that record.
+A new P1 or P2 finding is never cleared this way, even when the body declines it.
+When the last round raised one, the agent nudges the builder to fix or decline it, run codex-review again and record the round that comes back clean.
+With no such record or line, the
 agent nudges the builder to add it, which is no round, and stops with
 `stopped: the PR body records no codex loop` when the nudge adds nothing. A read of the body that
 fails twice stops it with `stopped: could not read the PR body: <gh's last line>`. The agent never

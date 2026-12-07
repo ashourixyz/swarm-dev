@@ -169,8 +169,13 @@ codex_review_cmd() {
   [[ -z "${2:-}" ]] || printf 'SWARM_STORY=%q ' "$2"
   printf 'SWARM_PROJECT=%q %q codex-review %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "$1"
 }
+# CLEAN_ROUND: when a codex round counts as clean, in the builder's codex loop (codex_rule) and the review
+# agent's PR body check (codex_loop_gate), the same words in each. Without it a loop can run on and on: a
+# PR's codex repeated findings already declined, then raised P3 edge cases, and never came back empty.
+# The Go port takes these words with codex_rule (builder-rules-go) and codex_loop_gate (review-gates-go).
+CLEAN_ROUND="A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it."
 # codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
-# commits, converge on one clean pass and record the loop in the PR body. Then how to run codex-review, and what a
+# commits, converge on one clean pass (CLEAN_ROUND) and record the loop in the PR body. Then how to run codex-review, and what a
 # usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
 # which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
@@ -185,6 +190,7 @@ codex_rule() {
     return 0
   fi
   printf '%s\n%s\n%s ' "Run \`$(codex_review_cmd "$1" "$2")\` before" "committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the" "loop in the PR body."
+  printf '%s ' "${CLEAN_ROUND} Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section, which the review agent reads. Fix a new P1 or P2, or decline it with a reason, and run codex-review again."
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
   printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
@@ -1607,7 +1613,9 @@ BOT_POLL_SECONDS=30   # how often bot_review_gate's wait reads the PR's reviews 
 
 # codex_loop_gate <slug> <PR URL> <nudge file> — review_brief's last gate with codex on: the PR body
 # records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed by fallback`), or a nudge,
-# no round, asks the builder to add it, and the agent stops when it is still missing. It runs no codex
+# no round, asks the builder to add it, and the agent stops when it is still missing. A last round whose
+# findings are all ones CLEAN_ROUND clears is a clean pass; one that raised a new P1 or P2 is not, and its
+# nudge asks the builder to fix or decline that finding and run codex again. It runs no codex
 # and reads no diff, not even for a body that says `codex skipped:`, which it passes on to whoever merges.
 codex_loop_gate() {
   local nudge="$3" sw
@@ -1620,10 +1628,14 @@ you run no codex of your own and never read the diff. Read the body with
 is no missing loop, so stop with \`stopped: could not read the PR body: <gh's last line>\`, as above.
 It records the loop when it names a codex run that came back clean, a \`codex skipped: <why>\` line or
 a \`reviewed by fallback <model>: <why>\` line.
+${CLEAN_ROUND} So a body whose last round raised only findings it clears that way, each named with
+why, records a clean run. One whose last round raised a new P1 or P2 records none.
 When it has none of them, nudge the builder, which is no round: write ${nudge} as the green step says,
 asking it to add its codex loop to the PR body with \`gh pr edit $2 --body-file <file>\` and to
 change no code, run \`${sw} tell $1 nudge ${nudge}\`, and wait for it with
-\`${sw} wait --stall --past <HEAD before the tell> $1\`, as above. On \`pushed <sha>\`, the head
+\`${sw} wait --stall --past <HEAD before the tell> $1\`, as above.
+When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline
+it with a reason, run codex again, and record the round that comes back clean. On \`pushed <sha>\`, the head
 moved: $(follow_moved "$1" "$2" "${sw}"). Otherwise read the body again: with the loop there now, go
 on. Send this nudge once in this session: when the body still records no loop after it, on that head
 or one pushed since, stop with \`stopped: the PR body records no codex loop\`, as above.
@@ -1687,7 +1699,7 @@ EOF
 # nudge, GitHub's runner-migration notice none of them, and wait-pr again on the head it pushes; bounded at two nudges and two red heads, past which,
 # or when the builder stops pushing, it writes a findings file with the red check as its one finding,
 # sent to the builder as any finding), the dropped-lines check on the round's head (dropped_lines_rule), and
-# the PR body check (codex_loop_gate): the body records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed
+# the PR body check (codex_loop_gate): the body records the builder's codex loop (a clean pass, as CLEAN_ROUND counts one, `codex skipped:` or `reviewed
 # by fallback`), or a nudge, no round, asks the builder to add it, and the agent stops when it is still missing.
 # It runs no codex and reads no diff, not even for a body that says `codex skipped:`: the builder ran codex
 # before it committed (story_brief), and a skip is passed on, in the review file and the reply, to whoever
