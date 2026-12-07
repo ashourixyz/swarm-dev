@@ -93,6 +93,7 @@ var sites = []site{
 	{"commit_trailers", "commit_trailers must be trailers"},
 	{"usage_warn_percent", "usage_warn_percent must be a whole number from 1 to 100"},
 	{"wake_action_floor", "wake_action_floor must be off or a whole number from 1 to 100"},
+	{"max_load", "max_load must be off or a positive number"},
 	{"agent_env", "is not a variable name"},
 	{"unknown-key", "unknown key '"},
 }

@@ -28,6 +28,7 @@ const (
 	trailerPattern      = `[A-Za-z][A-Za-z0-9-]*: [^;]*[^;[:space:]]`
 	trailersPattern     = `^` + trailerPattern + `([[:space:]]*;[[:space:]]*` + trailerPattern + `)*$`
 	variableNamePattern = `^[A-Z_][A-Z0-9_]*$`
+	loadPattern         = `^[0-9]+(\.[0-9]+)?$`
 )
 
 var (
@@ -40,6 +41,7 @@ var (
 	findingKindRE  = regexp.MustCompile(findingKindPattern)
 	trailersRE     = regexp.MustCompile(trailersPattern)
 	variableNameRE = regexp.MustCompile(variableNamePattern)
+	loadRE         = regexp.MustCompile(loadPattern)
 )
 
 // findingKindMax is the most characters a finding kind may have, as FINDING_KIND_MAX sets it.
@@ -232,6 +234,11 @@ func check(name, value, home string) (string, string) {
 	case "wake_action_floor":
 		if value != "off" && !isPercent(value) {
 			return value, bad("off or a whole number from 1 to 100")
+		}
+	case "max_load":
+		// A load average per core: digits with an optional fraction, not zero.
+		if value != "off" && (!loadRE.MatchString(value) || !strings.ContainsAny(value, "123456789")) {
+			return value, bad("off or a positive number such as 1.5, a load average per core")
 		}
 	case "agent_env":
 		// Reserved names are refused outside load_config, once they are known.

@@ -83,6 +83,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - A review agent never edits the PR's code: it sends fixes to the builder and reviews the builder's next head in the same session.
 - It runs no codex of its own, and never reads the diff itself, not even when the PR body says `codex skipped:`: codex reviews each story in its builder alone, before the builder commits.
 - With `codex = off`, for a repo that already has a review bot, the builder runs no codex and the review agent triages the bot's comments in codex's place.
+- With `builder_codex = off`, the same holds for builders alone: the planning passes still run codex.
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).
@@ -92,7 +93,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - You supervise; the agents do the work. Do not write an epic or story plan yourself when a command exists for it. The exception is a small epic (three stories or fewer, none `risk: high`), which `/plan-epic` has the lead plan alone.
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
-- One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same first word of a part (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
+- One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
 - Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
@@ -118,12 +119,14 @@ Each line says what it changes, what it costs and where its full entry is.
 - `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
 - `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](#working-on-this-repository).
+- `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 
 ### Cost
 
 - `codex`: `off` skips the codex review where a review bot already reviews. It saves tokens and leaves the bot as the only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
+- `builder_codex`: `off` skips only the builder's codex review, and keeps codex on the plans. It saves tokens on each story and leaves the bot as its only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - `min_model`: the lowest model any role runs on, Sonnet by default. `haiku` puts chores back on Haiku, which costs less and makes more mistakes. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
 - `sonnet_share`: builds one in N easy code stories on Sonnet. It is cheaper and may need more review rounds. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
 - The model policy: each role has a model and effort. `swarm.sh policy <role>` prints it. Changing it is a code change. [Model and effort](docs/reference-models.md#model-and-effort).
@@ -134,7 +137,7 @@ Each line says what it changes, what it costs and where its full entry is.
 
 - `merge`: `agent` lets each story's review agent merge its PR. It saves your clicks and gives up your look at each PR. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - HLD `grants:`: what the swarm may do under one agreed HLD without asking. Only you set them. [The method](docs/method.md#the-planning-chain).
-- `merge_protected`: under `merge = agent`, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- `merge_protected`: under `merge = agent` or an HLD merge grant, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
@@ -168,7 +171,7 @@ Watching:
 Moving work:
 
 - `swarm.sh tell <slug> <kind> <file>`: send an agent findings, a nudge or a resume; `tell conduct-<epic> note <file>` appends to a conductor's inbox.
-- `swarm.sh merge [--board|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
+- `swarm.sh merge [--board|--lead|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
 - `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default).
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
 - `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.

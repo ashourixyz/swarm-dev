@@ -77,7 +77,9 @@ Repeat until a step below says stop:
    `unlisted: <PR URL> (<head>): no story or epic lists it; ...` names an open PR you opened that no
    story or epic lists, so `swarm.sh merge` would refuse it. Find the `kind: lead` story that covers
    it, run `swarm.sh review <slug> <PR URL>`, then `swarm.sh merge <PR URL>` once its checks are green
-   and the merge is yours to make. With no such story, tell the user the PR waits on them. An
+   and the merge is yours to make. With no such story, under `merge = agent`, run
+   `swarm.sh merge --lead <PR URL>` once its checks are green: it merges the PR as yours, under the
+   same holds as a story PR. Under `merge = human`, tell the user the PR waits on them. An
    `unlisted: not checked (<why>)` line means the check could not run, so such a PR may be missed;
    run `swarm.sh next` again later. Lines that
    start `idle:` come after the step and name capacity no step uses; do the step, and handle each
@@ -85,7 +87,7 @@ Repeat until a step below says stop:
    - `idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it`: the
      dependency looks over-broad. Both are stories an agent builds, and the dependency is not in review
      (a story a review holds is left out too). No entry of the story's `touches` clashes with one of
-     the dependency's (the same file and the same first word of the part, or both the bare file), and
+     the dependency's (the same file and the same part or one that starts with it, or both the bare file), and
      the story's `needs:` line does not name the dependency. An entry on a list file, one whose conflicts `swarm.sh merge` resolves itself, clashes with nothing. Drop it from the story's `depends_on`, so
      the story builds beside its dependency; or keep it and name it in the story's `needs:` line with
      what the story uses from it (`needs: <dep> (the function, the flag, the file)`), which silences
@@ -464,7 +466,13 @@ Repeat until a step below says stop:
      builder its key is unlocked and to commit and carry on, and send it to each builder the line names
      with `swarm.sh tell <slug> resume <file>`. The line comes from the conductors' `wait --stall`, so
      it can come up to `stall_minutes` late. A builder leaves it once its next probe reads `clear`, it
-     commits, its worktree is clean or gone, or it stops running. A
+     commits, its worktree is clean or gone, or it stops running. An
+     `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: ...`
+     line names a builder whose last codex round was clean `queue_minutes` or more ago and that has pushed nothing since.
+     Read its pane (`herdr agent read <slug>`).
+     Then write a file telling it to push once its change's own test files have passed, and send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background.
+     It should open its PR and leave the rest of the run going, as its brief says.
+     The line goes once it pushes. A
      `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...` line (with `usage_warn_percent`
      set, once a usage week) says the estimate has reached the key. Tell the user, and ask them to check
      `/usage`, the only truth: the estimate counts Fable low until they give it a reading. Change nothing

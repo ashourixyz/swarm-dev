@@ -22,6 +22,19 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - status appends one row to .swarm/run-times.tsv through the frame's `timed`, which stays bash (bin/swarm.sh:753).
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- this epic is planned ahead of its dependencies (foundation-exit, port-lead-queue-agents) and the epics before them, on the user's say-so (2026-12-04, again 2026-12-06). Every story is written blocked on them, so nothing builds before they land. helpers-panes and port-reports are not in this epic's dependency chain, so each story names the stories it uses from them by slug.
+- the Done when says each command's bash is gone. Four rules stay as one binary_run line each, because bash left behind still calls them (P3). stacked_parents stays for review_stack_note (bin/lib/build.sh:1426) and handover_brief (bin/lib/lifecycle.sh:1472). fetch_branch and ref_in stay for fix_ancestry, fix_superseded, release_base and release_parent. path_hash stays for project_label, epic_workspace and conductor_name. within, report_read, report_wrappers and report_herdr stay too, for next-arms' `_next-reads` and lqa-arms' `_lead-reads`. The user agrees, or names what else must go.
+- two stories change behaviour on purpose, each its own fix: true story ahead of its port, so every port stays port: true (critic). refs-bound bounds fetch_branch's fetch and ls-remote outside a report and ref_in's merge-base always, at REF_READ_WAIT (60 s). A fetch cut there still asks ls-remote, as any failed fetch does, so the wait is at most twice the bound. where-bound bounds where's four herdr lists at WHERE_HERDR_WAIT (10 s, as lead-session-go's HERDR_LIST_SECONDS). A git or herdr that hangs past the bound now fails where it used to wait. The ports need a bound, since iface.Repo takes only a positive one and every herdr start needs a deadline. The user agrees, or names other bounds.
+- the constraint 'status reads herdr through the agent runner and gh through the code host' holds for status's own reads. Reads whose Go is stage 3's stay bash, as kinds of next-arms' `_next-reads` arm (status-read-kinds) or another epic's bridge: pane_check (wait-agent-pane-wire), builder_state (overlap-go), upgrade_status (port-upgrade), `claude agents --json` (lqa-arms' claude-agents kind; wait-adapters' ClaudeAgents) and own panes (next-arms' report kind; agent-field-go's OwnPanes). where takes own panes the same way (codex). Stage 3 waits on readers-exit, which waits on this epic, so this epic cannot wait for those stories. The user agrees, or moves those ports into stage 2.
+- the Done when says the harness shows none of the three starts python3, awk, sed or perl. The body fixtures stop at the bridge: a stub plugin root answers `_next-reads` and `_lead-reads` with fixed lines, as next-body-nopy builds it (P13 covers the ported body). The bridged bash still starts python3 and perl until stage 3 ports it.
+
 **Your part:**
 - Carve-out (HLD:480-485): none. status_report sits in bin/lib/merge.sh but is no part of `merge`.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

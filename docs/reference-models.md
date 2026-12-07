@@ -207,7 +207,8 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `code` does the same only for a PR whose protected paths are all under swarm-dev's own Go packages (`internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `internal/layers/`), and the line it prints ends `merge_protected = code`.
   It holds a PR that also changes any other protected path, `.claude-plugin/` included, as `off` does, and the `held:` line names that path.
   It lifts only that hold: the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a file list it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
-  Under `merge = human` it changes nothing. A value other than `off`, `on` or `code` is refused, naming the key and its line
+  Under `merge = human`, an HLD's `merge` grant covers a protected path that the setting lifts, and `swarm.sh merge` then prints and logs the same line; with `off`, the grant does not cover one.
+  A value other than `off`, `on` or `code` is refused, naming the key and its line
 - `merge_costs` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a PR whose story, or a story it stacks on, has `costs: money` or any other value but `none`, nor a `--board` PR that changes a `costs:` line.
   It prints `costs: <slug> has costs: <value>, merged under merge_costs = on` (for the board PR, `costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on`), logs that line, and merges the PR as it does any other.
   It lifts only that hold: the protected-path hold (unless `merge_protected` is on too), the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a board story it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
@@ -245,6 +246,12 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Any other value of the key stops `swarm.sh` with the file and line
 - `plan_parallel` (default `3`): a whole number from 1: how many epics the lead plans at once ([reference-planning.md](reference-planning.md)).
   Each plan runs up to about 9 agents, so a higher number costs more load and tokens.
+  Any other value stops `swarm.sh` with the file and line.
+- `max_load` (default `off`): a positive number such as `1.5`, a load average per core.
+  While the machine's 1-minute load average (from `uptime`) over its online cores (`getconf _NPROCESSORS_ONLN`) is over it, `swarm.sh story --strict` refuses a new build before it makes anything: `<slug>: the machine's 1-minute load is <load> on <n> cores, <x> a core, over max_load <max>: hold it and start it once the load drops; builds already running go on`.
+  A conductor then runs `swarm.sh hold <slug> '<the load>'` once and starts the story in a later wave, once the load has dropped ([reference-building.md § Building](reference-building.md#building)).
+  Plain `swarm.sh story`, which the lead runs by hand, does not check the load.
+  When the load or the core count cannot be read, the start goes ahead, with a warning on stderr that says so.
   Any other value stops `swarm.sh` with the file and line.
 - `stack_on_clash` (default `off`): `on`: a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, and its PR says `Merge after` that PR ([reference-building.md § Building](reference-building.md#building), **Stacking on a clash.**).
   A clash with two or more running builds, or with one that has no open PR yet, still waits.

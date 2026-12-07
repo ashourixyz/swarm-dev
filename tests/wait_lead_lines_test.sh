@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # wait_lead_lines_test.sh — wait_lead_test.sh's cases on a merge, which the next poll reads at once, a line
 # that says an agent is missing, read against herdr once more before it prints, the usage: line, the
-# plan-stalled: line, and /swarm's wait arm.
+# plan-stalled: line, the unpushed: line, and /swarm's wait arm.
 # gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
@@ -252,6 +252,81 @@ check "plan-stalled: a working plan agent whose .partial is 30 minutes old gets 
 stall; lead 0
 check "plan-stalled: a working plan agent with no output and no .partial, marked 2 hours ago, gets the line" test "$(out)|$(rc)" == "${STALLED}|0"
 rm -rf "${P}/.swarm/pl" "${P}/docs/epics" "${P}/.swarm/state/scope-pl" "${FX}/agents"
+
+# --- unpushed: a live builder whose last codex round was clean (findings=0) queue_minutes (30) or more ago, and
+# whose worktree holds work origin lacks, with origin/story/<slug> not moved since that round. Story wlu is
+# ready, its builder listed, its worktree on story/wlu one commit past main, and origin a bare repo beside the
+# project that has main alone. ucodex <when> <findings> logs one codex-review line for wlu.
+UG=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false)
+UWT="${ROOT}/proj-wt/wlu"
+ULINE="unpushed: wlu (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle wlu && swarm.sh tell wlu nudge <file>, in the background"
+ucodex() { printf '%s\tcodex-review\tmain\tw:1\tok ~~ slug=wlu role=code codex=reviewed findings=%s\n' "$1" "$2" >> "${P}/.swarm/events.tsv"; }
+# ucase <when> <findings> — a fresh board with that one codex line, and a seen file that holds h, so the poll prints.
+ucase() {
+  fresh; item wlu "kind: code" "status: ready" "touches: [u.sh]"; live wlu; ucodex "$1" "$2"
+  mkdir -p "${P}/.swarm/lead"; echo "held: h (paused)" > "${P}/.swarm/lead/seen"
+}
+"${UG[@]}" init -q --bare "${ROOT}/uorigin.git"
+"${UG[@]}" -C "${P}" commit -q --allow-empty -m base
+git -C "${P}" remote add origin "${ROOT}/uorigin.git"; "${UG[@]}" -C "${P}" push -q origin HEAD:main
+"${UG[@]}" -C "${P}" worktree add -q -b story/wlu "${UWT}"; "${UG[@]}" -C "${UWT}" commit -q --allow-empty -m work
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: a clean codex round 30+ min ago with a commit nothing pushed gets the line" test "$(out)|$(rc)" == "${ULINE}|0"
+again; lead 0
+check "unpushed: the next poll, with nothing changed, prints no second line" test "$(out)|$(rc)" == "|1"
+ucase 2026-10-01T00:00:00Z 2; lead 0
+check "unpushed: a last codex round with findings gets no line" test "$(out)|$(rc)" == "|1"
+ucase "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 0; lead 0
+check "unpushed: a clean round less than queue_minutes ago gets no line" test "$(out)|$(rc)" == "|1"
+ucase 2026-10-01T00:00:00Z 0; live; lead 0
+check "unpushed: a builder herdr does not list gets no line" test "$(out)|$(rc)" == "|1"
+# Pushed: nothing left that origin lacks.
+"${UG[@]}" -C "${UWT}" push -q origin story/wlu
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: a builder that pushed its work gets no line" test "$(out)|$(rc)" == "|1"
+# A change since that push, the push newer than the clean round: work the round did not see, so not this line's.
+echo x > "${UWT}/u.sh"
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: a change after a push made since the clean round gets no line" test "$(out)|$(rc)" == "|1"
+# The push older than the clean round (a round after review fixes), the change still uncommitted: the line.
+rm -f "${UWT}/u.sh"; "${UG[@]}" -C "${UWT}" commit -q --allow-empty -m fix
+GIT_COMMITTER_DATE="2026-09-01T00:00:00Z" "${UG[@]}" -C "${UWT}" push -q origin story/wlu
+"${UG[@]}" -C "${UWT}" commit -q --allow-empty -m fix2
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: a commit after a push older than the clean round gets the line" test "$(out)|$(rc)" == "${ULINE}|0"
+# That commit pushed too, the push still dated before the round: nothing is left that origin lacks.
+GIT_COMMITTER_DATE="2026-09-02T00:00:00Z" "${UG[@]}" -C "${UWT}" push -q origin story/wlu
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: with every commit pushed and no change, a push older than the round gives no line" test "$(out)|$(rc)" == "|1"
+# A new file alone, in a repo set to hide untracked files from git status: still work origin lacks.
+git -C "${P}" config status.showUntrackedFiles no; echo x > "${UWT}/new.sh"
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: a new file alone, with status.showUntrackedFiles = no, gets the line" test "$(out)|$(rc)" == "${ULINE}|0"
+git -C "${P}" config --unset status.showUntrackedFiles; rm -f "${UWT}/new.sh"
+# A fetch refspec that maps main alone, as a single-branch clone's: a push moves no origin/story/wlu, so
+# nothing says whether the commit below was pushed, and no line prints.
+"${UG[@]}" -C "${UWT}" commit -q --allow-empty -m fix3
+git -C "${P}" config remote.origin.fetch '+refs/heads/main:refs/remotes/origin/main'
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: an origin whose fetch refspec does not map story/wlu gives no line" test "$(out)|$(rc)" == "|1"
+# A story-scoped wildcard beside main's own mapping does map it, and the commit gets the line.
+git -C "${P}" config --add remote.origin.fetch '+refs/heads/story/*:refs/remotes/origin/story/*'
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: a refspec story/* beside main's maps story/wlu, so that commit gets the line" test "$(out)|$(rc)" == "${ULINE}|0"
+# An exclusion of story/wlu leaves no mapping, whatever maps it.
+git -C "${P}" config --add remote.origin.fetch '^refs/heads/story/wlu'
+ucase 2026-10-01T00:00:00Z 0; lead 0
+check "unpushed: a ^refs/heads/story/wlu refspec gives no line" test "$(out)|$(rc)" == "|1"
+git -C "${P}" config --unset-all remote.origin.fetch; git -C "${P}" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+# A slug that starts with a digit: its builder runs as agent_name's s0wlu, and the line still names the slug.
+"${UG[@]}" -C "${P}" worktree add -q -b story/0wlu "${ROOT}/proj-wt/0wlu" origin/main; "${UG[@]}" -C "${ROOT}/proj-wt/0wlu" commit -q --allow-empty -m work
+fresh; item 0wlu "kind: code" "status: ready" "touches: [u.sh]"; live s0wlu
+printf '2026-10-01T00:00:00Z\tcodex-review\tmain\tw:1\tok ~~ slug=0wlu role=code codex=reviewed findings=0\n' >> "${P}/.swarm/events.tsv"
+mkdir -p "${P}/.swarm/lead"; echo "held: h (paused)" > "${P}/.swarm/lead/seen"; lead 0
+check "unpushed: a builder listed under agent_name's form of its slug gets the line" test "$(out)|$(rc)" == \
+  "unpushed: 0wlu (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle 0wlu && swarm.sh tell 0wlu nudge <file>, in the background|0"
+"${UG[@]}" -C "${P}" worktree remove --force "${ROOT}/proj-wt/0wlu"
+"${UG[@]}" -C "${P}" worktree remove --force "${UWT}"; git -C "${P}" remote remove origin; rm -rf "${ROOT}/uorigin.git"
 
 # --- /swarm's wait arm starts wait --lead and handles a held: or escalated: line at once.
 arm="$(awk '/^   - `wait <agent>`/ { s = 1; print; next } s && /^   - `/ { exit } s' "$(dirname "${SWARM}")/../commands/swarm.md")"

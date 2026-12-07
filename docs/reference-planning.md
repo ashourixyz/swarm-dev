@@ -193,6 +193,10 @@ each story's scope. Once the board PR is open, each skeptic, codex and critic fi
 against it with `log-finding --reviewer <who>`, declined ones with `--declined <reason>` too. A full run is four agents (survey, lead, codex, critic) when no story is `risk: high`, plus up to five skeptics (including any added when review moves a story to `risk: high`) and, for a multi-repo epic, two more surveys, so
 scope deliberately.
 
+The plan report opens with a size line.
+It gives the plan's summed `estimate_lines` beside the size the epic states for itself.
+When the sum is more than twice the stated size, the line says so first, so the lead can split the epic or tell the user.
+
 **Ship code switched off.** Code that adds a flag or setting merges with it off, so the merge changes no behaviour; a separate `lead` story turns it on.
 Bundled, a failure cannot say whether the code or the switch broke it, and the rollback has to undo both.
 There are three exceptions.

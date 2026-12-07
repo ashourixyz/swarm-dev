@@ -2609,10 +2609,9 @@ plan_hld() {
 # and internal/layersx/ are none of them.
 OWN_PROTECTED='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/|\.claude-plugin/'
 
-# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_hold):
+# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_unlifted):
 # every one but .claude-plugin/, which the release reads. A directory added to OWN_PROTECTED and not
 # here stays held under code, so the two lists can only drift towards a hold.
-# shellcheck disable=SC2034 # protected_hold, in merge.sh, reads it
 OWN_CODE='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/'
 
 # own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), both in lower
@@ -2628,10 +2627,10 @@ own_repo() {
 # in <owner/repo>, the PR's repo, in the order given: those under .claude/, .github/ or hooks/, and a
 # root Makefile, GNUmakefile or makefile (in any repo: what checks a merge or what the agents may do);
 # and those under OWN_PROTECTED in this plugin's own repo (own_repo), or in every repo when own_repo
-# cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written;
-# protected_hold holds a story PR touching one under merge = agent, with any-case in any case of
-# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh, unless
-# merge_protected lifts the hold (code lifts it only for paths under OWN_CODE).
+# cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written,
+# unless merge_protected lifts it (protected_unlifted); protected_hold holds a story PR touching one,
+# with any-case in any case of letters, since a case-insensitive checkout (macOS's default) reads
+# Hooks/x.sh as hooks/x.sh, unless merge_protected lifts the hold.
 protected_paths() {
   local i="" rc=0 re='\.claude/|\.github/|hooks/|(GNUmakefile|makefile|Makefile)$'
   [[ "${2:-}" != any-case ]] || i=i
@@ -2640,11 +2639,26 @@ protected_paths() {
   grep "-${i}E" "^(${re})" || true   # loose-match: ok the variables are the -i flag and a regex built from constant literals
 }
 
+# protected_unlifted — the protected paths on stdin (protected_paths' output), one a line, that
+# merge_protected does not lift, in the order given: none under on, those outside OWN_CODE (in any case
+# of letters) under code, and every one under off. pr_hld and protected_hold both filter through it, so
+# under merge = human an HLD merge grant covers a protected path exactly when merge = agent's hold
+# lifts it. Ported with protected_hold's code filter by protected-switch.
+protected_unlifted() {
+  # shellcheck disable=SC2154 # load_config assigns it with printf -v
+  case "${CFG_merge_protected}" in
+    on) cat > /dev/null ;;
+    code) grep -ivE "^(${OWN_CODE})" || true ;;   # loose-match: ok a constant regex of literal paths
+    *) cat ;;
+  esac
+}
+
 # pr_hld <pr-url> [<sha> <base>] — the one agreed HLD over a PR (one_hld), or nothing: over the stories whose prs:
 # lists it (pr_stories) and, for a PR in the project's repo, over the epics/*.md and stories/*.md it
 # touches, each as the board has it (a file the PR deletes too) and as the PR's head has it, read in a
 # copy of the board's epics with the head's over them; the HLDs always the board's. A PR that touches
-# a protected path (protected_paths), or the board's hld/, is under none: only the user changes those. The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
+# a protected path (protected_paths) that merge_protected does not lift (protected_unlifted), or the
+# board's hld/, is under none: only the user changes those. The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
 # lists that touches any file but the board's epics and stories is under none too. With <sha> and
 # <base>, the head and base branch merge pinned: the files are <base>...<sha>'s (300 at most, else it
 # cannot list them all), and a PR whose head or base is not those prints "<head> <base>" and exits
@@ -2679,7 +2693,7 @@ pr_hld() (
   fi
   st="$(ci_gate files-status "${repo}" "${n}" "${count}" ${at[@]+"${at[@]}"})" || die "grants: cannot list every file ${url} changes: ${st}"
   info="$(cut -d' ' -f2- <<< "${st}")"
-  [[ -z "$(protected_paths "${repo}" <<< "${info}")" ]] || return 0
+  [[ -z "$(protected_paths "${repo}" <<< "${info}" | protected_unlifted)" ]] || return 0
   if [[ "${repo}" != "${own}" ]]; then head=""   # the board is not in its repo, so none of its files is a board file
   # A PR that touches the board's hld/ is under none, but for the board PR that plans an HLD, whose
   # head can be read.

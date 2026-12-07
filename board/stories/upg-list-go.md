@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-upgrade
+port: true
+depends_on: [conduct-names-go, agent-field-go, frame-report-fields, upgrade-gaps, readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr]
+needs: conduct-names-go: conductor.Name and conduct_epic. agent-field-go: OwnPanes. frame-report-fields: BUILDER_ROLES. upgrade-gaps: the upgrade bash as https://github.com/ashourixyz/swarm-dev/pull/1425 leaves it (the `will move:` lines, the freshrun- and fresh- marks, a no-session builder's fresh start), which this ports in place of main's today.; the epics this one waits on (readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/upgrade/list.go, internal/upgrade/list_test.go, internal/upgrade/testdata/list.json, scripts/test-map.tsv:internal/upgrade list row]
+estimate_lines: 270
+easy: false
+---
+
+# Go that nothing runs yet: upgrade's agent list, its rereads and its `will move:` line, in internal/upgrade
+
+Needs conduct-names-go (conductor.Name and conduct_epic's Go), agent-field-go (OwnPanes), frame-report-fields (BUILDER_ROLES, passed in) and upgrade-gaps: the upgrade bash as https://github.com/ashourixyz/swarm-dev/pull/1425 leaves it (the `will move:` lines, the freshrun- and fresh- marks, a no-session builder's fresh start), which this ports in place of main's today. agents.tsv's records (upg-agents-log-go's Newest), the record (upg-record-go's), the closed check (upg-closed-go's) and the agent's version come in through an interface and funcs it declares, which upg-wire fills, so it builds beside them in wave 1. It reads story files through the Store and internal/frontmatter (on main). Files added to internal/upgrade, rule for rule from bin/lib/lifecycle.sh. Want (upgrade_want). List (upgrade_list): the newest 7-field record per name first, in first-seen order, and only then its kind: a claude record only; in a pane of this project (OwnPanes) that herdr lists, never the lead's (HERDR_PANE_ID); old or new by the agent's version. Open (upgrade_open). Epic and Reviewer (upgrade_epic, upgrade_reviewer), cached in the record. Reread (upgrade_reread): a list that cannot be read, or has no result.agents to count (upgrade_read_herdr), fails; on the first read that fails, its summary line once and `will move: not known, as herdr's agent list could not be read before the first round`; on the first read that works, the closed check, then WillMove; Reopen on each later read; an agent gone from the list is left with its two texts, a paused conductor's marker removed. WillMove (upgrade_will_move): `will move:` and the open old names, or ` none (no agent in its scope is on a version older than <v>, closed ones left out)`. Cases recorded from the bash into internal/upgrade/testdata/list.json.
+
+**Done when:**
+- (1) Go tests over fakes, each line equal to the recorded bash's: an agent whose newest record is codex, after an older claude one, is not listed; one whose newest is claude, after codex, is; a name seen twice keeps its first place; a 6-field line is skipped; another project's pane and the lead's pane are not listed; a closed agent is not in the `will move:` line; a first read that fails prints the not-known line once and a later failure prints nothing; an agent that leaves the list is left, never forgotten. (2) On a worktree copy without .git, the codex-after-claude case goes red with the kind filtered before the newest record is chosen, the lead-pane case with that test removed, and the not-known case with its line printed on every failure; the PR quotes the FAIL lines. (3) go test ./internal/layers/ passes.

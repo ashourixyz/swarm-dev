@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-status
+port: true
+depends_on: [stacked-parents-go, refs-switch, status-tests-outside, frame-report-fields, nopy-expect, foundation-exit, port-lead-queue-agents]
+needs: stacked-parents-go: internal/stacked.Parents. refs-switch: the READ_ONLY_COMMANDS and RO_EXPECTED lines as it leaves them (shared touches part). status-tests-outside: tests/stacked_test.sh's parents_of check as it leaves it (shared touches part). frame-report-fields: EVENTS_LOG in the frame. nopy-expect: FX_EXPECT.; the epics this one waits on (foundation-exit, port-lead-queue-agents): this epic is planned ahead of them, so every story waits until they land
+touches: [cmd/swarm/stacked_parents.go, cmd/swarm/stacked_parents_test.go, bin/ported/_stacked-parents, bin/lib/merge.sh:stacked_parents, bin/swarm.sh:READ_ONLY_COMMANDS, tests/events_test.sh:RO_EXPECTED, tests/stacked_test.sh:parents_of, tests/events_tail_merge_test.sh:lib harness, docs/port/tests.tsv:stacked_test row, docs/port/exit-codes.tsv:_stacked-parents rows, tests/diff_fixtures_stacked_parents_body.sh, tests/nopy_list.txt:stacked_parents_body line, scripts/test-map.tsv:cmd/swarm stacked_parents row]
+estimate_lines: 200
+easy: false
+---
+
+# stacked_parents runs in Go, and its bash runs the binary
+
+Needs stacked-parents-go (Parents), refs-switch (the READ_ONLY_COMMANDS and RO_EXPECTED lines), status-tests-outside (stacked_test.sh's parents_of), frame-report-fields (EVENTS_LOG) and nopy-expect. Split from v1's stacked-switch (critic). Entry `_stacked-parents <child> [on|left]` in cmd/swarm/stacked_parents.go. It reads events.tsv through the store (EVENTS_LOG from the frame) and prints Parents' answer as stacked_parents prints it, with marker bin/ported/_stacked-parents. Bash stacked_parents becomes one binary_run line (P3) for review_stack_note (bin/lib/build.sh:1426), handover_brief (bin/lib/lifecycle.sh:1472) and stacked_child, until status-switch deletes stacked_child. stacked_parent and the lines after it are status-switch's and stay as they are. tests/stacked_test.sh's parents_of runs `swarm.sh _stacked-parents`, so the file sources no bin/lib; set its docs/port/tests.tsv row's reach. tests/events_tail_merge_test.sh's lib() (:89-99) sources bin/lib without binary.sh and calls stacked_parents (:55), so it would exit 127 (critic). It sources bin/lib/binary.sh and sets die, DIE_FILE, DIE_LEVEL, CONFIG_KEYS and BOARD, as lib-tests-frame does, with every expected value unchanged. The PR lists every other test that sources bin/lib and reaches stacked_parents, and what it does for each. The entry joins READ_ONLY_COMMANDS and RO_EXPECTED; docs/port/exit-codes.tsv gains its rows. Body fixture fx_stacked_parents_body runs the entry on the binary directly over an events.tsv and sets FX_EXPECT; its nopy line names python3, awk, sed and perl. Its scripts/test-map.tsv row.
+
+**Done when:**
+- (1) tests/stacked_test.sh sources no bin/lib and passes; tests/events_tail_merge_test.sh, stacked_status_test.sh and stacked_restack_test.sh pass. (2) tests/diff_run.sh --base <base> is clean on tests/diff_fixtures_stacked.sh and tests/diff_fixtures_stacked_git.sh. (3) On a worktree copy without .git, stacked_test.sh goes red with the entry's on mode also returning left-out parents, and events_tail_merge_test.sh with the entry keeping an event a close follows. The PR quotes the FAIL lines. (4) tests/nopy_test.sh passes with the stacked_parents_body line. (5) tests/events_test.sh, tests/port_tests_list_test.sh, gofmt -l . (empty), go vet ./..., go test ./... (internal/layers included), shellcheck and scripts/select-tests.sh --run pass.

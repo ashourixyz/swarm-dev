@@ -134,7 +134,11 @@ The line it prints and logs then ends `merge_protected = code`.
 A PR that also changes `.claude/`, `.github/`, `hooks/`, a root makefile or `.claude-plugin/` (which the release reads) is held as with `off`, and the `held:` line names the first such path.
 The setting lifts only that hold. A file list it cannot read still holds the PR, and the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
 `merge_costs = on` lifts the `costs: money` hold as well (above).
-It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still does not cover a protected path.
+It ships `off`.
+Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` puts the PR under no HLD, and `swarm.sh merge` says it waits on your merge.
+With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the grant passes `swarm.sh merge` prints and logs the same `protected path:` line and merges the PR.
+With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
+The grant reads the paths as written, so after it passes, `swarm.sh merge` still holds a path that `code` does not lift when it differs only in case of letters (`Hooks/x.sh`).
 `swarm.sh merge` records either hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.
@@ -227,7 +231,7 @@ that grants release)`, naming the
 first story it found uncovered. A board outside the project's repo never covers a release. A
 covered release still goes through the docs check below.
 
-`swarm.sh merge [--board|--release [--upgrade]] [--head <sha>] <PR URL>` merges one PR. It refuses, merging nothing,
+`swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <PR URL>` merges one PR. It refuses, merging nothing,
 unless the PR is open, its head is `<sha>` when `--head` names one (or adds to `<sha>` only git's own
 clean merges of the base, Held for dropped base lines), and a story or epic in `review`
 lists the URL on its `prs:` line. With `--board`, for a board-only PR, the PR must be in the
@@ -241,7 +245,7 @@ lists the PR's files at that head. A renamed epic is read at its old path on the
 does not remove or rename away. For a story PR each of those reads, the file list included, stops after
 60 seconds (`BASE_MOVED_WAIT`) and refuses the same way. For a `--board` PR the epic and HLD reads and the
 epic guard's file list stop there; the path list `--board` checks first has no limit. A read cut off that
-way is a passing error, which the next `swarm.sh merge` reads past. The refusal starts `--board:` only on the `--board` route. A story
+way is a passing error, which the next `swarm.sh merge` reads past. The refusal starts `--board:` or `--lead:` only on that route. A story
 PR is not checked when the board is not in the project's repo. Nor is one whose story names another
 repo (`repo:`) and whose PR is outside the board's repo, since its `epics/` files are that repo's own;
 when gh cannot name the board's repo, merge refuses, says why, and you run it again; when the project
@@ -269,6 +273,18 @@ before `gh pr merge` it fetches the base again. If the base moved, it prints `or
 from <old> to <new> since the release check, so it runs again`, runs every `--release` check again
 on the new base, and refuses if one fails. A story that landed in between under no HLD granting
 `release` is refused like any other.
+With `--lead`, for a PR you opened that no story or epic lists, such as a config change or your own doc fix, `swarm.sh merge` takes the PR as yours.
+It runs only under `merge = agent`.
+Under `merge = human` it refuses, since no HLD's grant covers a PR outside every story, and you merge it.
+A PR that a story or epic lists on its `prs:` line is refused: merge that one without `--lead`.
+So is a PR on a `story/<slug>` branch, which is a builder's: run `swarm.sh review <slug> <PR URL>` first.
+Inside herdr it runs only from your own pane, never a conductor's or a review agent's.
+It prints `lead PR: no story or epic lists <PR URL>, so it merges as the lead's own` and logs it as a `merge` line under the URL.
+Then it holds the PR for a protected path (under `merge_protected`), for an epic set `active` with no ticket, and for dropped base lines, as it holds a story PR.
+It records these holds nowhere on the board, since no item is in review.
+It holds a PR that changes a `costs:` line, as it holds a `--board` PR.
+On the direct path it refuses a PR whose base has code the head lacks (`--lead: <base> has <n> commits <sha> lacks, ...`): merge the base in, push, and run it again once the new head is green.
+It waits for CI on its own merge commit and runs no reconcile.
 The head must be green: at least one check run, every run
 completed as success, skipped or neutral, and every commit status a success.
 Merge also checks the PR's expected workflows, as `swarm.sh wait-pr` does (§ Commands): each workflow that a `pull_request` into the base runs with the PR's files needs a `pull_request` run on the head that finished green.
@@ -923,6 +939,7 @@ to the lead's queue instead) with no build of it, `next` names
 `fix-main fix-main-<short sha>` ahead of everything else, a conductor's wait included. Inside herdr it runs only
 from a pane this project did not start (the lead's), from a conductor's with `merge = agent`, or
 from `review-<slug>`'s for a PR on story `<slug>`'s `prs:` line, without `--board` or `--release`.
+With `--lead` it runs only from the lead's pane.
 It refuses a pane it cannot identify. It takes a pane as `review-<slug>`'s only when every tab
 record for the pane names `review-<slug>` (a retired `-done` name does not count), the newest
 `.swarm/agents.tsv` line for that name has role `review`, and herdr's agent in the pane holds that

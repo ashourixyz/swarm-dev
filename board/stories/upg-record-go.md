@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-upgrade
+port: true
+depends_on: [conduct-names-go, upgrade-gaps, readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr]
+needs: conduct-names-go: conductor.Name. upgrade-gaps: the upgrade bash as https://github.com/ashourixyz/swarm-dev/pull/1425 leaves it (the `will move:` lines, the freshrun- and fresh- marks, a no-session builder's fresh start), which this ports in place of main's today.; the epics this one waits on (readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/upgrade/record.go, internal/upgrade/record_test.go, internal/upgrade/testdata/record.json, scripts/test-map.tsv:internal/upgrade record row]
+estimate_lines: 270
+easy: false
+---
+
+# Go that nothing runs yet: an upgrade run's record and its tally, in internal/upgrade
+
+Needs conduct-names-go (conductor.Name, for About) and upgrade-gaps: the upgrade bash as https://github.com/ashourixyz/swarm-dev/pull/1425 leaves it (the `will move:` lines, the freshrun- and fresh- marks, a no-session builder's fresh start), which this ports in place of main's today. The agent's version is a func in its Deps. upg-list-go and upg-round-go add files to the same package beside it and take the record through an interface of their own, so none needs another. New rules package internal/upgrade, rule for rule from bin/lib/lifecycle.sh. Record holds in memory what the bash keeps in its run folder (UPGRADE_DIR), which nothing outside the run reads. Per name: done, left, kept, closed (with the ident it saw), gone, epic, reviewer, rheld, busy, closing and hint. For the run: the summary lines, the closed names, and the checked, limit, ended and list-read marks. Moved (upgrade_moved). Left (upgrade_left): one whose fresh start had not finished (its freshrun- mark, upg-fresh-go's) is left whatever version restart recorded, its mark cleared, on its own line `<name>: not moved, its fresh start did not finish: <why>`; else kept, with `already on <new>: <why>`, when the agent's version is the new one. Pending (upgrade_pending). Hint (upgrade_hint). About (upgrade_about): the builders of an epic restarted, left and skipped as closed, in its words. Tally (upgrade_tally): the `skipped (closed):` line, then `upgrade done: <n> moved, <m> left (exit <rc>)`, or for any other label `; not moved: <names>`, with ` none` and ` not known, as herdr's agent list was never read`. Rc (upgrade_rc): 1 when an agent was left or the list was never read, else 0. Version (agent_version): .swarm/versions/<name> through the Store, `unknown` when it is missing or empty. Cases recorded from the bash into internal/upgrade/testdata/record.json. Its test-map row maps the package to tests/upgrade_test.sh, upgrade_detached_test.sh and upgrade_backlog_test.sh.
+
+**Done when:**
+- (1) Go tests, each line equal to the bash's: Left of an agent already on the version keeps it and fails nothing; Left of one with a freshrun- mark leaves it with the not-finished line even when its version is the new one; Tally counts only ` -> ` lines as moved; a stop with nothing left says ` none`, and one that never read the list says the not-known words and Rc 1; About lists moved, left and closed builders and leaves out the conductor; Pending is false once moved, left, kept or closed. (2) On a worktree copy without .git, the kept case goes red with the version test removed, and the not-known case with the list-read mark ignored, and the freshrun case with that branch removed; the PR quotes the FAIL lines. (3) go test ./internal/layers/ passes.
