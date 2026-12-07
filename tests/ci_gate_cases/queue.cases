@@ -1,0 +1,71 @@
+# queue.cases — ci_gate's queue mode, `queue <owner/repo> <base> <wait>` (bin/lib/ci_gate.py, the "queue" arm and
+# has_queue): yes when GitHub names a merge queue for <base>, from a ruleset or classic protection, and no when it
+# names none. A read that fails, or whose repository has no mergeQueue, is read again after <wait> seconds, three reads
+# in all, and the third failure ends the run in error (exit 3). tests/ci_gate_cases_test.sh says how to read this file.
+sides: python go
+
+case a merge queue: yes
+args queue o/r main 0
+gh api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  out {"data":{"repository":{"mergeQueue":{"id":"MQ_kwDO1"}}}}
+want out yes
+want exit 0
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+
+case no merge queue: no
+args queue o/r main 0
+gh api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  out {"data":{"repository":{"mergeQueue":null}}}
+want out no
+want exit 0
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+
+case two failed reads are read again, and the third answers
+args queue o/r main 0
+gh api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/graphql)
+gh api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/graphql)
+gh api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  out {"data":{"repository":{"mergeQueue":{"id":"MQ_kwDO1"}}}}
+want out yes
+want exit 0
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+
+case three failed reads end in error, with the last one's gh error
+args queue o/r main 0
+gh api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/graphql)
+want out error gh api graphql -f o=o -f r=r -f b=main -f query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { id } } }: HTTP 502: Bad Gateway (https://api.github.com/graphql)
+want exit 3
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+
+case an answer with no mergeQueue is read again, and three end in Python's KeyError
+args queue o/r main 0
+gh api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  out {"data":{"repository":{}}}
+want out error 'mergeQueue'
+want exit 3
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+want call api graphql -f o=o -f r=r -f b=main -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+
+case the base goes to GitHub as it is, a / and all
+args queue o/r release/1.0 0
+gh api graphql -f o=o -f r=r -f b=release/1.0 -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+  out {"data":{"repository":{"mergeQueue":null}}}
+want out no
+want exit 0
+want call api graphql -f o=o -f r=r -f b=release/1.0 -f query=query($o:\ String!,\ $r:\ String!,\ $b:\ String!)\ {\ repository(owner:\ $o,\ name:\ $r)\ {\ mergeQueue(branch:\ $b)\ {\ id\ }\ }\ }
+
+case a wait float() refuses is an error, before any gh call
+args queue o/r main soon
+want out error could not convert string to float: 'soon'
+want exit 3
