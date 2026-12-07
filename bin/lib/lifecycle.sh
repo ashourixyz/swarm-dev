@@ -682,6 +682,21 @@ missing_heads() {
     <(awk 'NF { print $1 }' <<< "$2" | git -C "$1" cat-file --batch-check) - <<< "$2"
 }
 
+# close_name <name> — the name a close acts on, as given or the full name its cut stands for. herdr,
+# wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A cut that is the
+# cut of exactly one name this project's records hold (cut_record), and is not itself one of them,
+# stands for that name, and stderr says so. Any other name is itself: a full name, a cut two names
+# share or none has (close_panes refuses it while herdr lists it live), and a conductor's, whose cut
+# close_epic maps to its epic.
+close_name() {
+  local full
+  if [[ ${#1} -eq ${AGENT_NAME_MAX} && "$1" != conduct-* ]] && full="$(cut_record "$1")" && [[ "${full}" != "$1" ]]; then
+    echo "swarm: close: $1 is herdr's cut of ${full}, the one recorded name under it, so ${full} is closed" >&2
+    printf '%s' "${full}"; return 0
+  fi
+  printf '%s' "$1"
+}
+
 # close_agent <name> [cause] — close what was opened for <name> (shut_agent).
 # A conductor (conduct-<name>, no story of that name) that conductor_busy finds busy is refused before
 # anything closes, the refusal naming why (BUSY_WHY).

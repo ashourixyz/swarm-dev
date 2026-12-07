@@ -1560,7 +1560,10 @@ main() {
     # old form, tell <slug> <file>, would put a path there).
     tell) EV_TARGET="${2:-}"; if is_tell_kind "${3:-}"; then EV_CMD="tell:$3"; fi ;;
     # Likewise a close's cause, and only a real one.
-    close) EV_TARGET="${2:-}"; if is_close_cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
+    # A cut herdr printed stands for the one full name under it (close_name), here, so the close,
+    # its line and stepped_up_since all take the full name.
+    close) [[ $# -lt 2 ]] || set -- "$1" "$(close_name "$2")" "${@:3}"
+           EV_TARGET="${2:-}"; if is_close_cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
     upgrade) EV_TARGET=""; for a in "${@:2}"; do [[ "${a}" == --* ]] || EV_TARGET="${a}"; done ;;   # its epic, not --foreground
     reset|drop) EV_TARGET="${2:-}"; EV_OK="ok (${*:3})"
                 # Lifting a hold is not the story's one reset, so reset_at must not read it.
