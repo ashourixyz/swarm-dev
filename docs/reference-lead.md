@@ -1043,6 +1043,32 @@ It reads no more once `.swarm/gh-rate` says the GraphQL or the REST budget is un
 It reads herdr's agent list only when a ready line names a running conductor.
 A read that fails prints a `warning: stalls:` line on stderr and leaves out the stalls it would have shown.
 
+**`swarm.sh stalls --ready`**
+List the open story PRs that passed review on their current head and wait only on a merge, one line each, in place of the stalls.
+Each line is `ready: <slug> <PR URL> head <sha>, merges: <who>`, sorted by slug.
+A story is listed at once, with no `queue_minutes` wait, when all of these hold:
+
+- it is ready or in review, of a kind an agent builds, and not kept
+- it has no `held_by:`, and no `depends_on` or `stacked_on` story still open
+- its PR is not a draft and does not conflict with its base
+- its PR's head is green: at least one check run, and every check a success, skipped or neutral, as `wait --lead` reads it
+- its findings file is a pass on that head and lists no finding
+
+A head that `swarm.sh merge` or `swarm.sh review --head` made by merging the base into a passed head counts as passed, as at the review gate.
+The `base-merged` and `base-accepted` lines in `events.tsv` record it.
+`<who>` is `the swarm (merge = agent)` or `the swarm (HLD <name> grants merge to its stories; swarm.sh grants <PR URL> checks its files)` when `swarm.sh merge` would merge it unasked.
+The HLD must be the one agreed HLD over the story and every story whose `prs:` lists the PR.
+An HLD whose `grants:` holds a value `swarm.sh grants` refuses grants nothing.
+Otherwise `<who>` is `the user (<why>)`.
+`<why>` is `merge = human, and no HLD grants merge for it`, a `held by swarm.sh merge: <what>` hold recorded on that head on any story or epic, or a `held:` line for a `costs:` hold.
+Under `merge = agent` with `merge_protected = on`, a recorded protected-path hold is lifted, as `swarm.sh merge` lifts it; a hold on unreadable files or dropped base lines stays.
+The `costs:` hold is read on the story, on every story whose `prs:` lists the PR, and on the open stories they depend on or are stacked on.
+It applies under an HLD's merge grant whatever `merge_costs` says, and under `merge = agent` unless `merge_costs = on`, as `swarm.sh merge` applies it.
+`--ready` reads no PR's files, so it misses a protected path that no `swarm.sh merge` has held yet.
+Under an HLD grant, a PR that changes a protected path or another HLD's epic or story is under no HLD and waits on the user; `swarm.sh grants <PR URL>` reads its files and says which.
+It reads gh as `stalls` does, for stories in review too, asking for each head's checks, `mergeable` and `isDraft` in the same `gh pr list`.
+It never reads herdr.
+
 **`swarm.sh tidy [--yes]`**
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.
 With `--yes`, close those panes and remove those worktrees.

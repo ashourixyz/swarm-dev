@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -20,7 +22,10 @@ import (
 )
 
 // stallsUsage is stalls' usage line.
-const stallsUsage = "usage: swarm.sh stalls (it takes no arguments)"
+const stallsUsage = "usage: swarm.sh stalls [--ready]"
+
+// readyFlag is stalls' one option: list the PRs that passed review and wait only on a merge.
+const readyFlag = "--ready"
 
 // The bounds of stalls' reads. Each read has its own; nothing bounds the run as a whole.
 const (
@@ -34,6 +39,8 @@ const (
 const (
 	queueMinutesKey = "queue_minutes"
 	mergeKey        = "merge"
+	mergeCostsKey   = "merge_costs"
+	mergeProtKey    = "merge_protected"
 )
 
 func init() {
@@ -46,23 +53,28 @@ func init() {
 // open story PRs and herdr's conductors, and prints stalls.Lines, one stall a line. It writes no file
 // and takes no lock. gh is read only for a story with a findings file, and not at all while the saved
 // API budget is spent; herdr only when a ready story's conductor runs. A read that fails is said on
-// stderr and leaves its stalls out. It exits 0, or 1 when the board cannot be read.
+// stderr and leaves its stalls out. With --ready it prints stalls.ReadyLines in their place: it also
+// reads the findings files of stories in review, each story's costs: and the board's HLDs, and never
+// herdr. It exits 0, or 1 when the board cannot be read.
 func stallsCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.AgentRunner) int {
-	if len(c.args) != 0 {
+	ready := len(c.args) == 1 && c.args[0] == readyFlag
+	if len(c.args) != 0 && !ready {
 		return c.die(exitUsage, stallsUsage)
 	}
 	now, err := clock.Now()
 	if err != nil {
 		return c.die(1, "stalls: "+err.Error())
 	}
-	r := stallsRead{c: c, repo: repo, host: host}
+	r := stallsRead{c: c, repo: repo, host: host, ready: ready}
 	b, err := r.board(float64(now.UnixNano()) / float64(time.Second))
 	if err != nil {
 		return c.die(1, "stalls: "+err.Error())
 	}
 	r.prs(&b)
 	lines := stalls.Lines(b)
-	if conductorRuns(lines) {
+	if ready {
+		lines = stalls.ReadyLines(b)
+	} else if conductorRuns(lines) {
 		b.Conductors = r.conductors(runner)
 		lines = stalls.Lines(b)
 	}
@@ -87,9 +99,10 @@ func conductorRuns(lines []string) bool {
 
 // stallsRead is one run's reads.
 type stallsRead struct {
-	c    *call
-	repo iface.Repo
-	host iface.CodeHost
+	c     *call
+	repo  iface.Repo
+	host  iface.CodeHost
+	ready bool // --ready: read what stalls.ReadyLines needs too
 }
 
 // warn says on stderr that a read failed and what that leaves out.
@@ -105,8 +118,10 @@ func (r stallsRead) project(parts ...string) string {
 func (r stallsRead) board(now float64) (stalls.Board, error) {
 	st, f := r.c.store, r.c.frame
 	queue, _ := strconv.Atoi(f.setting(queueMinutesKey))
-	b := stalls.Board{Now: now, QueueMinutes: queue, Merge: f.setting(mergeKey),
-		Stories: map[string]stalls.Story{}, Epics: map[string]string{}, Reports: map[string]bool{}}
+	b := stalls.Board{Now: now, QueueMinutes: queue, Merge: f.setting(mergeKey), MergeCosts: f.setting(mergeCostsKey),
+		MergeProtected: f.setting(mergeProtKey),
+		Stories:        map[string]stalls.Story{}, Epics: map[string]string{}, EpicFM: map[string]map[string]string{},
+		Reports: map[string]bool{}, HLDs: map[string]map[string]string{}}
 	events, err := touchesrows.OkEvents(st, r.project(".swarm", "events.tsv"))
 	if err != nil {
 		return b, err
@@ -123,6 +138,7 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		}
 		slug := strings.TrimSuffix(filepath.Base(p), boardFileExt)
 		b.Epics[slug] = fm["status"]
+		b.EpicFM[slug] = fm
 		b.Reports[slug] = r.exists(r.project(".swarm", "conduct-"+slug+".report.md"))
 	}
 	b.Reports["backlog"] = r.exists(r.project(".swarm", "conduct-backlog.report.md"))
@@ -149,16 +165,49 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		if fm["status"] == "ready" {
 			s.Branch = r.branched(branches, src, slug)
 			noEpic = noEpic || fm["epic"] == ""
+		}
+		if fm["status"] == "ready" || r.ready && fm["status"] == "review" {
 			if text, err := st.ReadFile(r.project(".swarm", "reviews", slug+boardFileExt)); err == nil {
 				s.Review = &stalls.Review{Text: string(text), MTime: r.mtime(r.project(".swarm", "reviews", slug+boardFileExt))}
 			}
 		}
+		if r.ready {
+			text, err := st.ReadFile(p)
+			if err != nil {
+				return b, err
+			}
+			s.Costs = stalls.CostsValue(string(text))
+		}
 		b.Stories[slug] = s
 	}
-	if noEpic {
+	if noEpic && !r.ready {
 		b.Backlog = r.backlogName()
 	}
+	if r.ready {
+		text, err := st.ReadFile(r.project(".swarm", "events.tsv"))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return b, err
+		}
+		b.BaseMerged, b.BaseAccepted = stalls.Carried(string(text))
+		return b, r.hlds(&b)
+	}
 	return b, nil
+}
+
+// hlds reads the front matter of each HLD in the board's hld folder into b.HLDs, by name less .md.
+func (r stallsRead) hlds(b *stalls.Board) error {
+	files, err := r.c.store.Glob(filepath.Join(r.c.frame.board, "hld"), "*.md")
+	if err != nil {
+		return err
+	}
+	for _, p := range files {
+		text, err := r.c.store.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		b.HLDs[strings.TrimSuffix(filepath.Base(p), boardFileExt)] = touchesrows.FrontText(string(text))
+	}
+	return nil
 }
 
 // checkout is the folder a story's repo: names, as repo_dir and touches_rows.py's checkout find it:
@@ -273,8 +322,11 @@ func (r stallsRead) openPRs(src string) (map[string]stalls.PR, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), stallsGhBound)
 	defer cancel()
-	got := r.host.Run(ctx, "pr", "list", "-R", name, "--state", "open", "--limit", stallsPRLimit,
-		"--json", "url,headRefName,headRefOid,isCrossRepository")
+	fields := "url,headRefName,headRefOid,isCrossRepository"
+	if r.ready {
+		fields += ",statusCheckRollup,mergeable,isDraft" // --ready lists only a green head that does not conflict, off a draft
+	}
+	got := r.host.Run(ctx, "pr", "list", "-R", name, "--state", "open", "--limit", stallsPRLimit, "--json", fields)
 	if got.NoStart != nil || got.CutShort || got.Exit != 0 {
 		return nil, fmt.Errorf("gh pr list -R %s failed", name)
 	}
