@@ -1281,6 +1281,19 @@ fix_main_owner() {
   if [[ "${e}" == backlog ]]; then echo -; else echo "${e}"; fi
 }
 
+# FIX_MAIN_SLUG: the one slug shape fix_main writes, fix-main-<short sha>.
+# shellcheck disable=SC2034 # build_story reads it, in bin/lib/build.sh
+FIX_MAIN_SLUG='^fix-main-[0-9a-f]{7}$'
+
+# fix_main_slug_why <slug> — why a planner's story may not take <slug>, or nothing when it may: a slug
+# that starts with fix-main- is swarm.sh's own (fix_main), and ignore_fixes git-ignores
+# <board>/stories/fix-main-*.md in the clone's info/exclude, which every worktree of it shares, so a
+# git add skips such a story and says nothing. story --strict and board-pr open refuse it.
+fix_main_slug_why() {
+  [[ "$1" == fix-main-* ]] || return 0
+  echo "$1 starts with fix-main-, which swarm.sh keeps for its own fix-main-<short sha> stories: git ignores the board's stories/fix-main-*.md, so git add skips it; give the story another slug"
+}
+
 # note_group <slug> <epic> — the group a note about story <slug> goes to: <epic> (- for none), or for a
 # fix-main story its owner's (fix_main_owner) when one is known, since that conductor started it.
 note_group() {

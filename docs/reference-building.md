@@ -435,6 +435,8 @@ cannot list its agents or the board's `touches` cannot be read, where plain `sto
 cannot tell. Then nothing is known to be open, so the message says to retry the story, not to wait
 for a merge. `--strict` may come before or after the slug. Conductors always pass
 `--strict`.
+`story --strict` also refuses a slug that starts with `fix-main-`, unless it is `fix-main-<short sha>`, the only name swarm.sh writes for its own fix-main stories.
+git ignores `<board>/stories/fix-main-*.md` in the clone, so a planner's story with that prefix never reaches a commit.
 
 With `max_load` set, `story --strict` also refuses while the machine's 1-minute load per core is over it, naming the load (reference-models.md § Settings).
 The conductor logs a `hold` line for the story with that load, and starts it in a later wave, once the load has dropped.

@@ -153,6 +153,15 @@ board_pr() {
       # Committed and uncommitted changes since the base, new files too: each changed path, a rename's
       # old path included (a copy's source is unchanged, so not that).
       changes="$(board_changes "$(git -C "${wt}" merge-base HEAD "origin/${base}")")" || die "board-pr: cannot list the changes in ${wt}"
+      # A story here named fix-main-* is a planner's (swarm.sh writes its own in the main checkout), and
+      # git ignores the name, so neither the list above nor the add below would see it. One the base
+      # already tracks is left alone. Checked before the empty check, which it would otherwise read as
+      # a PR that changes nothing.
+      for f in "${wt}/${rel}stories/"fix-main-*.md; do
+        [[ -e "${f}" ]] || continue
+        ! git -C "${wt}" cat-file -e "origin/${base}:${rel}stories/${f##*/}" 2>/dev/null || continue
+        die "board-pr: $(fix_main_slug_why "$(basename "${f}" .md)")"
+      done
       files="$(awk -F'\t' '{ print ($1 ~ /^C/ ? $3 : $2) } $1 ~ /^R/ { print $3 }' <<< "${changes}")"
       [[ -n "${files}" ]] || die "board-pr: ${wt} changes nothing"
       where="${rel}"; [[ -n "${rel}" ]] || where="the board's paths ($(board_paths | paste -sd' ' - | sed 's/ /, /g'))"

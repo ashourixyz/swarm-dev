@@ -236,5 +236,17 @@ check "--strict after the slug is strict too; any other extra argument stops sto
   "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "xq: xb (epic e2) is open and touches bin/swarm.sh:merge_cmd" "${out}")|$(started_x xq)|$(
   has "story: unknown argument '--strct'" "$(run story xq --strct || true)")"
 
+# --- A planner's slug that starts with fix-main- is refused by --strict before anything is made: git
+# ignores <board>/stories/fix-main-*.md, which is swarm.sh's own. The one shape fix_main writes,
+# fix-main-<short sha>, still starts, since a conductor starts it with --strict.
+subject fix-main-go "[src/fm.go]"; : > "${ROOT}/herdr.log"
+rc=0; out="$(run story --strict fix-main-go)" || rc=$?
+check "story --strict refuses a planner's fix-main-go and starts nothing" "fail|yes|not started|no" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "fix-main-go starts with fix-main-, which swarm.sh keeps for its own fix-main-<short sha> stories: git ignores the board's stories/fix-main-*.md, so git add skips it; give the story another slug" "${out}")|$(
+  started_x fix-main-go)|$([[ -e "${ROOT}/svc-wt/fix-main-go" ]] && echo yes || echo no)"
+subject fix-main-abc1234 "[src/fm2.go]"
+rc=0; run story --strict fix-main-abc1234 >/dev/null || rc=$?
+check "story --strict starts fix-main-<short sha>, the slug fix_main writes" "0|started" "${rc}|$(started_x fix-main-abc1234)"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
