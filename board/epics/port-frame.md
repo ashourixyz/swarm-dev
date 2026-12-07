@@ -27,6 +27,18 @@ Stage 4 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - The wrapper still runs on bash 3.2.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- the Done when says bin/swarm.sh 'sources nothing'. Finding, fetching and checking the binary is bin/lib/binary.sh (816 lines), and the hook wrappers use its binary_find too. Inlining it would make a second copy (P3) or move 800 lines into the wrapper. The plan keeps one source of bin/lib/binary.sh, and bash-retired ('bin/lib holds no .sh') settles where it ends up. Agree, or have frame-go-wire inline it.
+- the Done when says the frame starts nothing outside the binary. In a git checkout, binary_path runs find on every call and go build when the binary is stale (bin/lib/binary.sh:244-316); on macOS binary_present runs xattr (:420-434); an installed copy with no binary runs the fetch's programs. Dropping them would leave a dev checkout on a stale binary or an unchecked download. frame-go-wire keeps them and drops only dirname; with SWARMDEV_BIN set, as make test sets it, the wrapper starts nothing. Agree, or name which to drop.
+- board-worktree-guard (board/stories/board-worktree-guard.md:8,15,18) asks for a Constraints line here naming the other board-reading commands that get its _board-* worktree check when find_project moves. The epic has no such line. frame-build-go carries the check exactly as bash's find_project has it at its base. Reaching more commands would change behaviour, so it would be its own fix: true story, which the plan does not include. Say which commands should get it, if any.
+- store-forbid-worktree (status later, no epic) wants the Go events Appender to refuse a worktree of SWARM_FORBID_PROJECT. The Done when's 'refused with the same line, named directly and through a worktree' is the frame's check, which frame-build-go and frame-build-wire carry for every run, a handed frame included. So the plan leaves that story at later. Agree, or pull it in as a fix: true story.
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
