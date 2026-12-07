@@ -30,6 +30,7 @@ var codeSample = map[string]string{
 	"commit_trailers":        "Co-Authored-By: A <a@b>; Signed-off-by: B <b@c>",
 	"agent_env":              "FOO_KEY BAR",
 	"usage_warn_percent":     "80",
+	"max_load":               "1.5",
 }
 
 var codeRefused = map[string]string{
@@ -45,6 +46,7 @@ var codeRefused = map[string]string{
 	"commit_trailers":        "no colon",
 	"agent_env":              "lower",
 	"usage_warn_percent":     "101",
+	"max_load":               "0.0",
 }
 
 // sample is a value name's check passes, and a value it refuses, or false for a code key with no

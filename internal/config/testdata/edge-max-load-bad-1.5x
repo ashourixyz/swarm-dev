@@ -1,0 +1,2 @@
+# max_load edge, a value it refuses; site: max_load
+max_load = 1.5x

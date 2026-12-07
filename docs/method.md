@@ -113,6 +113,12 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 Each setting is one file in the plugin's [`bin/settings/`](../bin/settings/), and [`settings.go`](../bin/settings/settings.go) there gives its form.
 So two PRs that each add a setting change no shared line.
 
+`max_load` keeps new builds off a busy machine.
+While the 1-minute load average per core is over it, `swarm.sh story --strict` refuses to start a build and names the load.
+The conductor then logs a `hold` line for the story with that load, and starts it once the load drops.
+Builds already running go on.
+It is `off` by default (reference-models.md § Settings).
+
 In swarm-dev's own repo, `merge = agent` also holds for you a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/`, `internal/layers/` (whose Go checks keep those four packages' rules inside them) or `.claude-plugin/` (reference-merging.md § Merging).
 The project is `$SWARM_PROJECT` if set, else the nearest directory up with `.claude/swarm/config`, else the git repo you are in; a worktree resolves to its main checkout. It need not be a git repo: a board in a notes vault works if every story names its `repo:`. When the board is not in the story's repo, the builder leaves the story file alone and the lead runs `swarm.sh finish <slug>` on merge.
 

@@ -436,6 +436,10 @@ cannot tell. Then nothing is known to be open, so the message says to retry the 
 for a merge. `--strict` may come before or after the slug. Conductors always pass
 `--strict`.
 
+With `max_load` set, `story --strict` also refuses while the machine's 1-minute load per core is over it, naming the load (reference-models.md § Settings).
+The conductor logs a `hold` line for the story with that load, and starts it in a later wave, once the load has dropped.
+With nothing of its own running to end a wave, it waits 5 minutes and tries again.
+
 A `<file>:<part>` entry matches an entry in the same file whose part has the same words, or where one part's words start the other's, past a
 leading `§`, `#`, "the", "a" or "an".
 So `docs/method.md:§ Building` matches `docs/method.md:Building` and `docs/method.md:Building waves`, and `docs/method.md:merge queue` does not match `docs/method.md:merge base`.

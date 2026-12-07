@@ -535,6 +535,10 @@ load_config() {
       usage_warn_percent)
         [[ -z "${value}" || ( "${value}" =~ ^[1-9][0-9]*$ && ${#value} -le 3 && "${value}" -le 100 ) ]] \
           || die "${where}: usage_warn_percent must be a whole number from 1 to 100, or empty for off, not '${value}'" ;;
+      max_load)
+        # A load average per core: digits with an optional fraction, not zero. awk compares it (load_hold).
+        [[ "${value}" == off || ( "${value}" =~ ^[0-9]+(\.[0-9]+)?$ && "${value}" == *[1-9]* ) ]] \
+          || die "${where}: max_load must be off or a positive number such as 1.5, a load average per core, not '${value}'" ;;
       agent_env)
         # Reserved names are refused once agents.sh, which defines them, is loaded (reserved_env).
         read -r -a words <<< "${value}"   # read, not a bare word list, so a * is never globbed

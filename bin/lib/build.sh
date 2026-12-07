@@ -395,6 +395,13 @@ costs_wait_rule() {
   printf '%s' " If the refusal ends \`(costs money)\`, only the user merges the named story, maybe days later: do not wait for it, and report yours as \`not started: <slug> (waits on <other>'s merge)\`."
 }
 
+# max_load_rule — with max_load set, what a conductor does on story --strict's load refusal (load_hold).
+max_load_rule() {
+  # shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
+  [[ "${CFG_max_load}" != off ]] || return 0
+  printf '%s' " On one that names \`over max_load\`, run \`swarm.sh hold <slug> '<the load it names>'\` once, and start the story again in a later wave, once the load has dropped. Builds already running go on. When nothing of yours is running to end a wave, wait 5 minutes (\`sleep 300\`, in the background) and try again."
+}
+
 # held_ready_rule — what to do when unblock readies a child review held, for both merge modes: its
 # build is kept, so story would refuse it.
 held_ready_rule() {
@@ -708,6 +715,25 @@ goal_preflight() {
   require_claude "${GOAL_MIN_CLAUDE}"
 }
 
+# load_hold <slug> — with max_load set, die when the machine's 1-minute load average per core
+# (uptime's load over getconf's online cores) is over it, naming the load, so the conductor holds the
+# story and starts it once the load drops. With max_load off it runs no program. A load or core count it
+# cannot read holds nothing, and says so on stderr. Bash until story-port (board/epics/port-story.md)
+# moves build_story to Go.
+load_hold() {
+  # shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
+  [[ "${CFG_max_load}" != off ]] || return 0
+  local load cores per
+  load="$(LC_ALL=C uptime 2>/dev/null | sed -nE 's/.*load averages?: *([0-9.]+).*/\1/p')" || load=""
+  cores="$(getconf _NPROCESSORS_ONLN 2>/dev/null)" || cores=""
+  if [[ ! "${load}" =~ ^[0-9]+(\.[0-9]+)?$ || ! "${cores}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "swarm: warning: $1: max_load is ${CFG_max_load}, but the machine's load could not be read (load '${load}', cores '${cores}'), so the start is not held" >&2
+    return 0
+  fi
+  per="$(LC_ALL=C awk -v l="${load}" -v c="${cores}" -v m="${CFG_max_load}" 'BEGIN { p = l / c; if (p > m + 0) { printf "%.2f", p; exit 0 } exit 1 }')" || return 0
+  die "$1: the machine's 1-minute load is ${load} on ${cores} cores, ${per} a core, over max_load ${CFG_max_load}: hold it and start it once the load drops; builds already running go on"
+}
+
 # old_build_hold <slug> <src> <base> — what keeps <slug>'s old build (its worktree, its story/<slug>
 # branch, or both) from being cleared for a new start, as one phrase; nothing when nothing does. Held
 # when, checked in this order: herdr cannot list its agents, or lists <slug>'s builder or review agent;
@@ -791,6 +817,7 @@ build_story() {
     operator) die "${slug} is kind: operator, which is now kind: lead: change it, and mark the user's step **You:**" ;;
     *) die "${slug} has kind: ${kind}; an agent builds only code, docs or chore" ;;
   esac
+  [[ -z "${strict}" ]] || load_hold "${slug}"   # before anything is made, as the clash check below
   # With stack_on_clash = on, the one open PR it clashes with, which it stacks on in place of waiting.
   clash="$(clash_parent "${story}")" || clash=""
   touches_overlap "${slug}" "${strict}" "${clash}"   # before anything is made, so --strict leaves nothing behind
@@ -2272,7 +2299,7 @@ of another epic (in review, or with its builder open) touches the same part (or 
 file, or both name the bare file. On a refusal
 that says the named story \`is open\`, start yours in a later wave, after the named story merges.$(costs_wait_rule) On
 one that says it \`cannot tell\` (herdr could not list its agents, or the board's touches could not
-be read), nothing is known to be open: retry the story in a later wave. Without --strict, story only
+be read), nothing is known to be open: retry the story in a later wave.$(max_load_rule) Without --strict, story only
 warns and starts it as the epic says.
 
 A \`could not reach <name>:\` refusal from \`swarm.sh tell\` is final: the agent has no pane, or its

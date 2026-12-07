@@ -346,5 +346,28 @@ old_build ra; g -C "${ROOT}/svc-wt/ra" commit -q --allow-empty -m "not pushed"; 
 check "a reused slug whose old worktree has a commit origin lacks is refused naming it, and keeps that commit" "fail|yes|not pushed|0" \
   "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "its worktree has commits not on origin" "${out}")|$(git -C "${ROOT}/svc-wt/ra" log -1 --format=%s 2>/dev/null)|$(started_n ra)"
 
+# --- max_load: the uptime stub on run's PATH gives ${ROOT}/load as the 1-minute load, a stand-in far
+# above or below any machine's core count. Over max_load per core, story --strict refuses naming the
+# load and makes nothing, and the backlog brief says to hold the story; below it, the story starts.
+# shellcheck disable=SC2016 # the $(cat ...) is the stub's, run when it is called
+printf '#!/bin/sh\necho "10:00  up 1 day, 2 users, load averages: $(cat "%s/load") 0.00 0.00"\n' "${ROOT}" > "${ROOT}/bin/uptime"
+chmod +x "${ROOT}/bin/uptime"
+item "${b}" stories/la.md "status: ready" "kind: code" "repo: svc" "touches: [lib/load.sh]"
+echo "max_load = 1.5" > "${p}/.claude/swarm/config"
+echo 100000.00 > "${ROOT}/load"
+rc=0; out="$(run story --strict la)" || rc=$?
+check "max_load 1.5, a load far over it: story --strict refuses la naming the load and max_load, and makes nothing" \
+  "fail|yes|yes|no" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "la: the machine's 1-minute load is 100000.00 on " "${out}")|$(has "a core, over max_load 1.5: hold it and start it once the load drops" "${out}")|$([[ -e "${ROOT}/svc-wt/la" ]] && echo made || echo no)"
+run conduct --backlog >/dev/null
+# shellcheck disable=SC2016 # the backticks are the brief's
+check "with max_load set, the backlog brief says to hold a story the load refuses and start it once the load drops" "yes" \
+  "$(has 'On one that names `over max_load`, run `swarm.sh hold <slug> '"'"'<the load it names>'"'"'` once, and start the story again in a later wave, once the load has dropped.' "$(tr -s '[:space:]' ' ' < "${brief}")")"
+run close "$(sed -n 's/^agent start \(conduct-backlog-[^ ]*\) .*/\1/p' "${ROOT}/herdr.log" | tail -1)" >/dev/null
+echo 0.00 > "${ROOT}/load"
+rc=0; out="$(run story --strict la)" || rc=$?
+check "max_load 1.5, a load of 0.00: story --strict starts la" "0|no|made" \
+  "${rc}|$(hasnt "over max_load" "${out}")|$([[ -e "${ROOT}/svc-wt/la" ]] && echo made || echo no)"
+
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

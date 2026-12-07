@@ -1,0 +1,3 @@
+default: off
+check: code
+row: | `max_load` | `off` | a positive number such as 1.5, a load average per core: while the machine's 1-minute load per core is over it, `swarm.sh story --strict` refuses a new build, naming the load, and a conductor holds the story until the load drops. Builds already running go on. `off` checks nothing (reference-models.md § Settings) |
