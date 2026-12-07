@@ -74,7 +74,7 @@ func queuedMode(d Deps, repo string, args []string) (int, error) {
 		if len(args) <= queuedWords+i {
 			return 0, errors.New(indexOut)
 		}
-		v, err := pyFloat(args[queuedWords+i])
+		v, err := pyFloatStr(args[queuedWords+i])
 		if err != nil {
 			return 0, err
 		}
@@ -372,12 +372,13 @@ func sleepLength(s float64) (time.Duration, error) {
 // any case.
 var floatSyntax = regexp.MustCompile(`(?i)^[+-]?(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?|inf|infinity|nan)$`)
 
-// pyFloat is Python's float(s) on a string. Python reads s's characters below U+007F as they are, any
+// pyFloatStr is Python's float(s) on a string. Python reads s's characters below U+007F as they are, any
 // other whitespace as a space and any other decimal digit as its ASCII digit, and refuses any other
 // character. It then trims ASCII whitespace from each end, takes an underscore only between two
 // digits, and reads the rest as floatSyntax has it. A value past the largest float is an infinity, as
-// Python has it. Any other s gets Python's ValueError, word for word.
-func pyFloat(s string) (float64, error) {
+// Python has it. Any other s gets Python's ValueError, word for word. It is not mainpoll.go's pyFloat,
+// which takes a number GitHub gave and refuses every string.
+func pyFloatStr(s string) (float64, error) {
 	refused := fmt.Errorf("could not convert string to float: %s", Repr(s))
 	var ascii strings.Builder
 	for i := 0; i < len(s); {
@@ -419,14 +420,6 @@ func pyFloat(s string) (float64, error) {
 // one space between each.
 func pyWords(s string) string {
 	return strings.Join(strings.FieldsFunc(s, pySpace), " ")
-}
-
-// pyOr is Python's v or alt.
-func pyOr(v, alt any) any {
-	if pyTruthy(v) {
-		return v
-	}
-	return alt
 }
 
 // pyEqual is Python's a == b on the values gqlValue gives: by pyKey for those it has, item by item

@@ -16,7 +16,7 @@ import (
 
 // The wants of the queued tests are python3 3.14's: ci_gate.py's queued on the same gh answers, with
 // gh answering from a table, a clock that only its sleep moves, and each signal raised as on_signal
-// raises it (the PR shows the harness and its output). The pyFloat, sleepLength and pyEqual wants are
+// raises it (the PR shows the harness and its output). The pyFloatStr, sleepLength and pyEqual wants are
 // python3's float(), time.sleep and ==.
 
 // seqHost answers each call from the answers recorded for its args, in order, and the last again once
@@ -367,9 +367,9 @@ func TestQueuedRefusesItsArgumentsBeforeAnyCall(t *testing.T) {
 	}
 }
 
-// If pyFloat read a number float() refuses, refused one it reads, or worded its error other than
+// If pyFloatStr read a number float() refuses, refused one it reads, or worded its error other than
 // Python's way, queued would wait on another deadline or poll than Python: this goes red.
-func TestPyFloatReadsAsPython(t *testing.T) {
+func TestPyFloatStrReadsAsPython(t *testing.T) {
 	refused := func(repr string) string { return "could not convert string to float: " + repr }
 	for _, c := range []struct {
 		in   string
@@ -381,18 +381,18 @@ func TestPyFloatReadsAsPython(t *testing.T) {
 		{"0x10", refused("'0x10'")}, {"", refused("''")}, {"1 2", refused("'1 2'")}, {"infinit", refused("'infinit'")},
 		{"1.5\x00", refused(`'1.5\x00'`)}, {"\x7f1", refused(`'\x7f1'`)},
 	} {
-		got, err := pyFloat(c.in)
+		got, err := pyFloatStr(c.in)
 		var have any = got
 		if err != nil {
 			have = err.Error()
 		}
 		if have != c.want {
-			t.Errorf("pyFloat(%q) = %v; want %v", c.in, have, c.want)
+			t.Errorf("pyFloatStr(%q) = %v; want %v", c.in, have, c.want)
 		}
 	}
 	for _, in := range []string{"nan", "NaN", "+nan", "-nan"} {
-		if got, err := pyFloat(in); err != nil || !math.IsNaN(got) {
-			t.Errorf("pyFloat(%q) = %v, %v; want NaN", in, got, err)
+		if got, err := pyFloatStr(in); err != nil || !math.IsNaN(got) {
+			t.Errorf("pyFloatStr(%q) = %v, %v; want NaN", in, got, err)
 		}
 	}
 }
