@@ -344,6 +344,7 @@ the others.
 A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, which holds `conductor_wakes`'s.
 `flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
 When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+A Go section that fails prints `error: <name>: <message>` under its heading, as a `.py` section that raises does, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
 Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 A name that is both a `.py` file and a marker fails the run before any section runs.
