@@ -689,9 +689,9 @@ missing_heads() {
 # with one recorded name under it, it stands for that name, and stderr says so; with two or more, it
 # stands for none, and the close arm refuses it. A cut that starts with conduct- may be a conductor's,
 # whose cut close_epic maps to its epic, and whose tab record names its pane `conductor`, never its
-# name: such a cut stands for its one name only when a tab record has a pane line under that name (a
-# builder whose slug starts with conduct-), so the close takes that line, and is otherwise left to
-# close_epic as given, refused for none. Any other name is itself: a full name and a cut no recorded
+# name: such a cut is mapped or refused as above only when a tab record has a pane line under one of
+# its names (a builder whose slug starts with conduct-), and is otherwise left to close_epic as
+# given, refused for none. Any other name is itself: a full name and a cut no recorded
 # name has. Never in a subshell, or its two answers are lost.
 CLOSE_NAME=""; CLOSE_SHARED=""
 close_cut() {
@@ -706,12 +706,14 @@ close_cut() {
     [[ "${c}" != "$1" ]] || hits+=("${n}")
   done < <(cut_names | sort -u)
   if [[ "$1" == conduct-* ]]; then
-    [[ ${#hits[@]} -eq 1 ]] || return 0
-    # The tab records cut_names reads: no dot in the file's name.
+    # Any name under the cut on a pane line of its own, in the tab records cut_names reads (no dot in
+    # the file's name), makes the cut a builder's: mapped for one name, refused for two or more.
     line=""
-    for s in "${STATE_DIR}"/*; do
-      [[ -f "${s}" && "${s##*/}" != *.* ]] || continue
-      if awk -v n="${hits[0]}" 'NF == 2 && $2 == n { f = 1 } END { exit !f }' "${s}"; then line=1; break; fi
+    for n in "${hits[@]+"${hits[@]}"}"; do
+      for s in "${STATE_DIR}"/*; do
+        [[ -f "${s}" && "${s##*/}" != *.* ]] || continue
+        if awk -v n="${n}" 'NF == 2 && $2 == n { f = 1 } END { exit !f }' "${s}"; then line=1; break 2; fi
+      done
     done
     [[ -n "${line}" ]] || return 0
   fi

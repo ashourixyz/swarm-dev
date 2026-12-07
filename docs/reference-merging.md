@@ -1230,7 +1230,7 @@ stories together.
 Closing by such a cut, such as a plan skeptic's name as `swarm.sh wait` prints it, closes that full name.
 close logs the close under the full name and says on stderr which name it took.
 Closing by a cut that two or more recorded names share is refused before anything closes, and the refusal names each of them.
-A cut that starts with `conduct-` may be a conductor's, so it stands for its one name only when `.swarm/state` has a pane line under that name, as for a builder whose slug starts with `conduct-`.
+A cut that starts with `conduct-` may be a conductor's, so it is mapped or refused this way only when `.swarm/state` has a pane line under one of its names, as for a builder whose slug starts with `conduct-`.
 Otherwise it is never refused as shared, and it closes the epic's tabs, as below.
 When two names share the cut, it stands for neither: a conductor closed by such a
 cut closes no epic's tabs, and close says so. An old brief whose name

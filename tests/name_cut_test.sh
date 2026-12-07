@@ -209,5 +209,14 @@ rc=0; close "${K2N}" || rc=$?
 is "close ${K2N}, the cut of builder ${K2} on its own pane line, closes that pane alone" "0||w:p71|w:p70 conductor|1" \
   "${rc}|$(closed)|$(cat "${P}/.swarm/state/e7" 2>/dev/null)|$(grep -cF "swarm: close: ${K2N} is herdr's cut of ${K2}, the one recorded name under it" "${ROOT}/close.out")"
 
+# Two such builders whose slugs share their first 32 characters, each on its own pane line: their cut
+# is refused, naming both, as any shared cut is, and nothing closes. If close_cut leaves every
+# shared conduct- cut to close_epic, this goes red: close exits 0 and names neither.
+fixture "w:t7 e7" "w:p70 w:t7;w:p71 w:t7;w:p72 w:t7" "conduct-e7 w:p70;${K2N} w:p71;${K2N} w:p72" e7 "w:p70 conductor\nw:p71 ${K2}\nw:p72 ${K2}-two"
+story "${K2}"; story "${K2}-two"
+rc=0; close "${K2N}" || rc=$?
+is "close ${K2N}, the cut of builders ${K2} and ${K2}-two on their own pane lines, is refused naming both" "1|||1" \
+  "${rc}|$(closed)|$(grep -cF "close: ${K2N} is herdr's cut of more than one recorded name (${K2}, ${K2}-two), so nothing was closed" "${ROOT}/close.out")"
+
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
