@@ -760,6 +760,20 @@ start_agent() {
       record_event start-retry "${name}" "ok (${first})"
     fi
   fi
+  # A pane codex's settings beside its sandbox (set in the loop below). No update check: codex's startup
+  # prompt to upgrade takes the pane, and the brief then lands in a bare shell. Hooks off: codex opens a
+  # review dialog for an untrusted hook (herdr's, ~/.codex/hooks.json) when the brief starts the session,
+  # and the brief is lost behind it. Off trusts nothing; none runs here. Approvals never: a command the
+  # sandbox refuses (a git fetch, with the shell's network off) fails back to codex, which carries on,
+  # where a prompt would block its pane (https://github.com/ashourixyz/swarm-dev/issues/1388).
+  # codex_web sets its web search, worked out once per start so its line is said once.
+  local codex_args=() web
+  if [[ "${kind}" == codex ]]; then
+    codex_args=(-c features.hooks=false -c "model_reasoning_effort=\"${effort}\"" -c check_for_update_on_startup=false
+      -c 'approval_policy="never"')
+    web="$(codex_web_search "${name}" "${codex_args[@]}")"
+    codex_args+=(-c "web_search=\"${web}\"")
+  fi
   # A freshly split pane is not always an available shell yet (agent_pane_busy): retry once. A refusal
   # that found no agent or pane (start_retryable) gets NOT_FOUND_RETRIES in all, each after a longer
   # nap and said on stderr, in words that hold none of herdr's codes: build_story and review_agent read
@@ -776,12 +790,9 @@ start_agent() {
       clean_env "${pane}" "${name}" "${names}"
     fi
     if [[ "${kind}" == codex ]]; then
-      # No update check: codex's startup prompt to upgrade takes the pane, and the brief then
-      # lands in a bare shell. A planning codex must write its one answer file, and read-only made it
-      # ask the user for every write: it runs workspace-write rooted (-C) at its tab's output dir, so
-      # it reads as before and writes only there. Any other tab stays read-only. Hooks off: codex
-      # opens a review dialog for an untrusted hook (herdr's, ~/.codex/hooks.json) when the brief
-      # starts the session, and the brief is lost behind it. Off trusts nothing; none runs here.
+      # A planning codex must write its one answer file, and read-only made it ask the user for every
+      # write: it runs workspace-write rooted (-C) at its tab's output dir, so it reads as before and
+      # writes only there. Any other tab stays read-only.
       local sandbox=(-s read-only) dir root
       dir="$(codex_out_dir "${tab}")"
       if [[ -n "${dir}" ]]; then mkdir -p "${dir}"; sandbox=(-s workspace-write -C "${dir}"); fi
@@ -795,7 +806,7 @@ start_agent() {
         sandbox+=(-c "projects={\"${root}\"={trust_level=\"trusted\"}}")
       fi
       out=$(herdr agent start "${name}" --kind codex --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
-        "${sandbox[@]}" -c features.hooks=false -c "model_reasoning_effort=\"${effort}\"" -c check_for_update_on_startup=false 2>&1) && break
+        "${sandbox[@]}" "${codex_args[@]}" 2>&1) && break
     else
       out=$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
         --session-id "${session}" "${flags[@]}" 2>&1) && break
@@ -869,6 +880,47 @@ codex_distrusts() {
     /^[[:space:]]*\[/ { sec = $0; sub(/^[[:space:]]+/, "", sec); sub(/[[:space:]]+$/, "", sec); next }
     sec == want && /^[[:space:]]*trust_level[[:space:]]*=[[:space:]]*"untrusted"/ { found = 1 }
     END { exit !found }' "${cfg}"
+}
+
+# codex_web_search <name> [codex args...] — the web_search value a pane codex starts with. codex_web = off:
+# disabled. live: live, unless codex's provider (codex_provider, given the start's codex args) is Bedrock,
+# where a turn with search on fails ("web search is not supported for this request"): then disabled,
+# with one line on stderr saying why. Bedrock is codex's built-in id (amazon-bedrock) or the plain
+# bedrock a user's own [model_providers] table may name; no other id is guessed at.
+codex_web_search() {
+  local name="$1" provider; shift
+  [[ "${CFG_codex_web:-live}" == live ]] || { echo disabled; return 0; }
+  provider="$(codex_provider "$@")"
+  case "${provider}" in
+    bedrock|amazon-bedrock)
+      echo "swarm: ${name}: codex starts with web search off, as its provider (${provider}) cannot run it" >&2
+      echo disabled ;;
+    *) echo live ;;
+  esac
+}
+
+# codex_provider [codex args...] — codex's model_provider: the last -c (or --config) model_provider=<v>
+# among the args, else the top-level model_provider key of codex's config.toml (CODEX_HOME, else
+# ~/.codex). Only that key is read: awk stops at the first table header and prints only the value of the
+# one line that sets it, so no other line of the file (which may hold a provider's token) reaches the
+# shell. A provider set in a profile is not read. Empty when neither sets it.
+codex_provider() {
+  local v="" found="" a prev="" cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
+  for a in "$@"; do
+    [[ ( "${prev}" == -c || "${prev}" == --config ) && "${a}" == model_provider=* ]] && { v="${a#model_provider=}"; found=1; }
+    prev="${a}"
+  done
+  if [[ -z "${found}" && -f "${cfg}" ]]; then
+    v="$(awk '/^[[:space:]]*\[/ { exit }
+      /^[[:space:]]*model_provider[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); print; exit }' "${cfg}")" || v=""
+  fi
+  # A TOML string, quoted either way, or a bare word up to a space or a comment.
+  case "${v}" in
+    \"*) v="${v#\"}"; v="${v%%\"*}" ;;
+    \'*) v="${v#\'}"; v="${v%%\'*}" ;;
+    *) v="${v%%[[:space:]#]*}" ;;
+  esac
+  printf '%s\n' "${v}"
 }
 
 codex_out_dir() {
