@@ -1,6 +1,6 @@
-// Package recurring holds bin/lib/recurring.py's rules as Go: the kinds of finding fixed on many
-// distinct PRs in a window of days, and the check story that merged for each. Nothing runs it yet;
-// recurring.py stays the copy outcomes and retro use until they switch to the binary.
+// This file holds recurring.py's git half: the board's log, the commits that add or delete a story,
+// and the check story CheckStory finds for a kind. Git runs through iface.Repo.Run.
+
 package recurring
 
 import (
@@ -23,7 +23,6 @@ const (
 	storiesDir  = "stories/"    // the board's story folder, the one path the log reads
 	commitMark  = "\x01"        // what begins each commit in BoardCommits' format
 	pathEnd     = "\x00"        // what ends the format and each path under git log -z
-	dayLayout   = "2006-01-02"  // git's %cs, as Python's date.fromisoformat reads it
 	gitBound    = GitSeconds * time.Second
 )
 
@@ -39,12 +38,6 @@ var ErrNotUTF8 = errors.New("git's output is not UTF-8")
 type Commit struct {
 	Format string
 	Paths  []string
-}
-
-// Check is the check story CheckStory found: its slug and the day a merge deleted it.
-type Check struct {
-	Slug string
-	Day  time.Time
 }
 
 // BoardLog is git log over board's stories on its default branch, where merges land: origin/HEAD
@@ -111,7 +104,7 @@ func CheckStory(repo iface.Repo, board, kind string) (check Check, ok bool, err 
 	if err != nil || len(commits) == 0 || len(commits[0].Paths) == 0 {
 		return Check{}, false, err
 	}
-	day, err := time.Parse(dayLayout, commits[0].Format)
+	day, err := time.Parse(time.DateOnly, commits[0].Format)
 	if err != nil {
 		return Check{}, false, err
 	}

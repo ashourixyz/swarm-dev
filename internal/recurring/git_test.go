@@ -67,8 +67,10 @@ type gitAsk struct {
 }
 
 // cutRepo runs git through the adapter and then reports every run as cut short by its bound, keeping
-// the code and output git gave. It fails the test on a call whose bound is not GitSeconds.
+// the code and output git gave. It fails the test on a call whose bound is not GitSeconds. Its other
+// methods are the adapter's.
 type cutRepo struct {
+	git.Repo
 	t *testing.T
 }
 
@@ -109,7 +111,7 @@ func TestBoardGit(t *testing.T) {
 				if got := answer(t, git.Repo{}, board, ask); !sameJSON(t, got, ask.Want) {
 					t.Errorf("call %d %s %q %q = %s, want %s", j, ask.Op, ask.Args, ask.Kind, got, compact(t, ask.Want))
 				}
-				if got, want := answer(t, cutRepo{t}, board, ask), cutWant(ask.Op); !sameJSON(t, got, want) {
+				if got, want := answer(t, cutRepo{t: t}, board, ask), cutWant(ask.Op); !sameJSON(t, got, want) {
 					t.Errorf("cut git: call %d %s %q %q = %s, want %s", j, ask.Op, ask.Args, ask.Kind, got, want)
 				}
 			}
@@ -179,7 +181,7 @@ func answer(t *testing.T, repo iface.Repo, board string, ask gitAsk) json.RawMes
 		var ok bool
 		check, ok, err = CheckStory(repo, board, ask.Kind)
 		if ok {
-			got = []string{check.Slug, check.Day.Format(dayLayout)}
+			got = []string{check.Slug, check.Day.Format(time.DateOnly)}
 		}
 	default:
 		t.Fatalf("unknown op %q", ask.Op)
