@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: helpers-reports
 port: true
 depends_on: [go-report-logs, go-touches-files, helpers-shared-base, helpers-shared-sections]

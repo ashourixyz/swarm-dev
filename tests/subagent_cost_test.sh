@@ -60,12 +60,20 @@ check "one row per agents.tsv builder line" "$(($(wc -l <<< "${out}") - 1))" \
   "$(awk -F'\t' '$2 != "conduct"' "${P}/.swarm/agents.tsv" | wc -l | tr -d ' ')"
 
 
-# outcomes_join skips a row of the wrong width (a tab from a damaged log) with a warning, and prints the rest.
-good="2026-10-01$(printf '\tx%.0s' {1..10})"$'\t1\t-'"$(printf '\t%.0s' {1..16})"
+# A damaged session log, whose cwd holds a tab, makes its builder's row one column too wide: the report skips
+# that row with a warning, prints the rest and still exits 0. Its own project, with one good builder beside it.
+P2="${dir}/repo-tab"
+mkdir -p "${P2}/.swarm" "${dir}/tab-projects/p"
+git -C "${P2}" init -q
+printf '%s\n' '{"type":"user","cwd":"/w/repo-wt/good-story","timestamp":"2026-10-01T09:00:00Z"}' > "${dir}/tab-projects/p/s-good.jsonl"
+printf '%s\n' '{"type":"user","cwd":"/w/repo-wt/bad\tstory","timestamp":"2026-10-01T09:00:00Z"}' > "${dir}/tab-projects/p/s-tab.jsonl"
+printf '%s\n' \
+  $'2026-10-01\tcode\tgood-story\tclaude\topus\txhigh\ts-good' \
+  $'2026-10-01\tcode\tbad-story\tclaude\topus\txhigh\ts-tab' > "${P2}/.swarm/agents.tsv"
 rc=0
-joined="$(SWARM_FINDING_REVIEWERS=codex SWARM_META="" SWARM_ROWS="${good}"$'\n'"${good}"$'\textra' \
-  python3 "${ROOT}/bin/lib/outcomes_join.py" "${dir}/none.tsv" "${P}" "${dir}/none.tsv" 2> "${dir}/err" | sed '/^$/,$d')" || rc=$?
+tab_out="$(cd "${P2}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/tab-projects" \
+  PATH="${dir}/nobin:${PATH}" bash "${ROOT}/bin/swarm.sh" outcomes 2> "${dir}/err" | sed '/^$/,$d')" || rc=$?
 check "a row of the wrong width is skipped with one warning, and the report goes on" \
-  "${rc} $(($(wc -l <<< "${joined}") - 1)) $(grep -c 'skipped a row of 30 columns, not 29' "${dir}/err")" "0 1 1"
+  "${rc} $(($(wc -l <<< "${tab_out}") - 1)) $(grep -c 'skipped a row of 30 columns, not 29' "${dir}/err")" "0 1 1"
 
 if [[ "${fails}" -eq 0 ]]; then echo "all passed"; else echo "${fails} failed"; exit 1; fi
