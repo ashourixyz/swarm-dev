@@ -28,8 +28,9 @@ in the [reference](reference.md).
    nothing left to fix, the review agent merges the PR or hands it to you (step 4). A story that fails twice is rebuilt once on Fable, the most capable model,
    then handed to the lead. One story waits for another only when they clash: their `touches`
    name the same file in the same repo, and either the same part or both the bare file. Parts match
-   on their first word (a function or section name), skipping a leading `§`, `#`, "the", "a" or
-   "an". A bare file does not clash with a part of that file.
+   word by word, skipping a leading `§`, `#`, "the", "a" or "an", and a part also matches a longer
+   one that starts with it: `merge` matches `merge queue`, and `merge queue` does not match
+   `merge base`. A bare file does not clash with a part of that file.
 4. **Merge.** By default you merge each green, reviewed PR yourself. The lead, or the PR's review
    agent, merges one only when the agreed HLD over its work lists `merge` in its `grants:`.
    With `merge = agent`, the review agent merges it, except a story marked `costs: money` and a story PR
@@ -144,7 +145,7 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   `.claude/`, `.github/`, `hooks/` or a root `Makefile` waits for you to merge it by hand. So does a
   PR whose own merge of the base dropped a line of the base that its head has not put back, or whose
   merges `swarm.sh merge` cannot check.
-- Under either merge mode, `swarm.sh merge --board` refuses the same board PRs as
+- Under either merge mode, `swarm.sh merge --board` refuses the same epic changes as
   `swarm.sh board-pr open`, and a plain `swarm.sh merge` refuses a story PR that sets an epic
   `active` with no ticket in the same way ([reference-merging.md § Merging](reference-merging.md#merging)).
 - Unless a story PR joins a merge queue (it never does under `merge_admin = on`), `swarm.sh merge`
@@ -294,6 +295,8 @@ Agents already running stay on the old version until
 `swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session. A builder
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
+It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+A builder with no session to resume starts fresh from a handover brief.
 
 swarm-dev's rules, [rules.md](../rules.md), ship with the plugin, so a project gets new rules with
 `claude plugin update`. They reach the agents started after the update. `swarm.sh upgrade` resumes

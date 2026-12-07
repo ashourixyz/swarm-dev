@@ -38,8 +38,8 @@ def run(c):
         return out
     if op == "front":
         return t.front_text(c["text"])
-    if op == "first":
-        return t.first_word(c["part"])
+    if op == "words":
+        return t.part_words(c["part"])
     if op == "split":
         return c["text"].split()
     if op == "overlap":
@@ -59,7 +59,7 @@ for c in json.load(sys.stdin):
 `
 
 // tcase is one input both sides run. Op names the rule: pairs (Lines, Stop, with Pre already in
-// out), front (Text), first (Part), split (Text, as Python's str.split()), overlap (A, B), deps
+// out), front (Text), words (Part), split (Text, as Python's str.split()), overlap (A, B), deps
 // (FM), skip (SkipWords itself), listfile (Part, a path) and listset (listfile.Set itself).
 type tcase struct {
 	Name  string            `json:"name"`
@@ -76,9 +76,9 @@ type tcase struct {
 
 func str(s string) *string { return &s }
 
-func front(name, text string) tcase { return tcase{Name: name, Op: "front", Text: text} }
-func first(name, part string) tcase { return tcase{Name: name, Op: "first", Part: part} }
-func listFile(path string) tcase    { return tcase{Name: path, Op: "listfile", Part: path} }
+func front(name, text string) tcase     { return tcase{Name: name, Op: "front", Text: text} }
+func partWords(name, part string) tcase { return tcase{Name: name, Op: "words", Part: part} }
+func listFile(path string) tcase        { return tcase{Name: path, Op: "listfile", Part: path} }
 func deps(name, v string) tcase {
 	return tcase{Name: name, Op: "deps", FM: map[string]string{"depends_on": v}}
 }
@@ -154,36 +154,47 @@ func cases() []tcase {
 		{Name: "pairs with an empty stop", Op: "pairs", Lines: []string{"a: 1", "", "b: 2"}, Stop: str("")},
 		{Name: "pairs over no lines", Op: "pairs"},
 
-		// first word
-		first("§ The x", "§ The x"),
-		first("A, nothing past the skip words: the last word", "A"),
-		first("Foo", "Foo"),
-		first("foo", "foo"),
-		first("THE Foo", "THE Foo"),
-		first("the foo", "the foo"),
-		first("a word split by U+001F", "f\x1frun"),
-		first("the, then U+001C", "the\x1cfoo"),
-		first("U+001D to U+001F before", "\x1d\x1e\x1fthe x"),
-		first("empty: a bare file", ""),
-		first("spaces only", " \t "),
-		first("§ #: the last word", "§ #"),
-		first("The A an: the last word", "The A an"),
-		first("An alone", "An"),
-		first("an x", "an x"),
-		first("§The, no space", "§The x"),
-		first("NBSP and ideographic space", "\u00a0the\u3000x"),
-		first("a zero-width space is no space", "\u200bthe x"),
-		first("Kelvin sign", "\u212a x"),
-		first("dotted capital I", "\u0130 the"),
-		first("concurrency's f run", "f run"),
-		first("concurrency's f check", "f check"),
+		// part words
+		partWords("§ The x", "§ The x"),
+		partWords("§ The x y z", "§ The x y z"),
+		partWords("a skip word past the first word stays", "x the y"),
+		partWords("A, nothing past the skip words: the last word", "A"),
+		partWords("Foo", "Foo"),
+		partWords("foo", "foo"),
+		partWords("THE Foo", "THE Foo"),
+		partWords("the foo", "the foo"),
+		partWords("a word split by U+001F", "f\x1frun"),
+		partWords("the, then U+001C", "the\x1cfoo"),
+		partWords("U+001D to U+001F before", "\x1d\x1e\x1fthe x"),
+		partWords("empty: a bare file", ""),
+		partWords("spaces only", " \t "),
+		partWords("§ #: the last word", "§ #"),
+		partWords("The A an: the last word", "The A an"),
+		partWords("An alone", "An"),
+		partWords("an x", "an x"),
+		partWords("§The, no space", "§The x"),
+		partWords("NBSP and ideographic space", "\u00a0the\u3000x"),
+		partWords("a zero-width space is no space", "\u200bthe x"),
+		partWords("Kelvin sign", "\u212a x"),
+		partWords("dotted capital I", "\u0130 the"),
+		partWords("concurrency's f run", "f run"),
+		partWords("concurrency's f check", "f check"),
 
 		// overlap
 		overlap("bare file and bare file", x(""), x("")),
 		overlap("bare file and a part of it", x(""), x("f run")),
 		overlap("a part and its bare file", x("f run"), x("")),
 		overlap("bare file and a part of skip words only", x(""), x("the")),
-		overlap("same first word", x("f run"), x("f check")),
+		overlap("same first word, then other words", x("f run"), x("f check")),
+		overlap("a part and a longer part that starts with it", x("f"), x("f check")),
+		overlap("a longer part and a part it starts with", x("f run now"), x("f run")),
+		overlap("the same part", x("f run"), x("f run")),
+		overlap("merge queue and merge base", x("merge queue"), x("merge base")),
+		overlap("§ The lead wakeups and the lead kinds", x("§ The lead wakeups"), x("the lead kinds")),
+		overlap("§ The lead and lead wakeups", x("§ The lead"), x("lead wakeups")),
+		overlap("a skip word past the first word counts", x("f the run"), x("f run")),
+		overlap("§ A and § A b", x("§ A"), x("§ A b")),
+		overlap("Foo bar and foo bar", x("Foo bar"), x("foo bar")),
 		overlap("different first words", x("g"), x("f run")),
 		overlap("Foo and foo", x("Foo"), x("foo")),
 		overlap("THE Foo and the foo", x("THE Foo"), x("the foo")),
@@ -258,11 +269,8 @@ func goRun(t *testing.T, c tcase) string {
 		return pyMap(out)
 	case "front":
 		return pyMap(FrontText(c.Text))
-	case "first":
-		if w := FirstWord(c.Part); w != "" {
-			return pyList([]string{w})
-		}
-		return pyList(nil)
+	case "words":
+		return pyList(PartWords(c.Part))
 	case "split":
 		return pyList(words(c.Text))
 	case "overlap":

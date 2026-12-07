@@ -55,6 +55,9 @@ outside the repo is edited where it is, and `board-pr` refuses it.
   `swarm.sh merge` refuses the same change in a board PR (`--board`) or a story PR (§ Merging).
   `open` also refuses an epic set `active` before the base allows its stage (§ Writing an epic,
   Staged epics), whatever `lead_epics` says.
+  `open` also refuses a plan PR (`scope-<epic>`, `plan-<hld>`) that changes or deletes a story the base has under another epic, or under no `epic:`, and names the slug and that epic.
+  A `scope-<epic>` plan may change `<epic>`'s own stories; a `plan-<hld>` plan writes no story, so it may change none.
+  A story the body file names on a line of its own, `Folds in: <slug>` (then a space and why, or nothing), passes: the plan folds it in on purpose.
 - `done <name>` removes `board/<name>` on origin, then the worktree and the branch here, once the PR
   on the branch's tip (the local one, or origin's when there is none here) has merged or closed. A
   PR left by an earlier use of the name does not count. With no PR it removes an abandoned start:
@@ -770,6 +773,25 @@ builder looks stalled (§ Building), so the line can come up to `stall_minutes` 
 reads the same herdr list as `no-agent:`; a poll whose list failed keeps the `sign-blocked:` line it saw
 last.
 
+**A builder that has not pushed after a clean codex round wakes the lead too.** `wait --lead` prints:
+`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`.
+The builder's brief says to push once its change's tests pass, and a builder can still sit on a slow local test run.
+A builder is on it when five things hold.
+The story's last `codex-review` line in `events.tsv` says codex or the fallback reviewed with `findings=0`, `queue_minutes` or more ago.
+The story is ready or in review, and an agent builds it.
+The builder still runs in a pane of the poll's herdr list, so the tell can reach it.
+Its worktree has work origin lacks: a change `git status --porcelain --untracked-files=normal` lists, or commits that no remote-tracking branch reaches.
+`origin/story/<slug>` has not moved since that codex line: there is no such ref, or its reflog's newest entry (a push writes one) is older.
+A codex line from before `findings=` was logged, or with `findings=-`, is not a clean round.
+A ref with no reflog does not say when it moved, so it counts as a read that failed.
+So does an origin whose fetch refspec does not map `story/<slug>` to `origin/story/<slug>`, as in a single-branch clone, since a push there moves no ref.
+`<N>` is `queue_minutes`, never the minutes that passed, so the line reads the same on every poll and wakes the lead once.
+Every read is local, with no fetch, `ls-remote` or gh call.
+Each git read runs as the `sign-blocked:` line's do: `GIT_OPTIONAL_LOCKS=0`, cut off after 10 seconds.
+A read that fails keeps the line the last poll saw for that story.
+A poll whose herdr list failed keeps every `unpushed:` line it saw last.
+The line goes once the builder pushes.
+
 **A failed step-up wakes the lead too, through a marker file.** A marker is
 `.swarm/briefs/<stem>.<kind>`, where `<stem>` names the agent's brief (the slug for a builder) and
 `<kind>` says what it marks. Its first line holds the marker's own fields. A `pid <n>` line names the
@@ -890,6 +912,7 @@ read fails, is cut at the deadline or gets no list of PRs back, `next` prints `u
 (<why>): an open PR of yours that no story or epic lists would not show here` in its place. Only that
 line names a cut of this read; the `skipped` line keeps naming the reads the step was worked out
 without. A project with no origin has no PR to list, and `next` prints no unlisted line for it.
+With no lead story to list it under, `swarm.sh merge --lead <PR URL>` merges it under `merge = agent`, as yours ([reference-merging.md § Merging](reference-merging.md#merging)).
 `status` and `hooks/lead-stop.sh` work out the step without this read, so they make no such
 call.
 
@@ -1040,6 +1063,32 @@ It reads no more once `.swarm/gh-rate` says the GraphQL or the REST budget is un
 It reads herdr's agent list only when a ready line names a running conductor.
 A read that fails prints a `warning: stalls:` line on stderr and leaves out the stalls it would have shown.
 
+**`swarm.sh stalls --ready`**
+List the open story PRs that passed review on their current head and wait only on a merge, one line each, in place of the stalls.
+Each line is `ready: <slug> <PR URL> head <sha>, merges: <who>`, sorted by slug.
+A story is listed at once, with no `queue_minutes` wait, when all of these hold:
+
+- it is ready or in review, of a kind an agent builds, and not kept
+- it has no `held_by:`, and no `depends_on` or `stacked_on` story still open
+- its PR is not a draft and does not conflict with its base
+- its PR's head is green: at least one check run, and every check a success, skipped or neutral, as `wait --lead` reads it
+- its findings file is a pass on that head and lists no finding
+
+A head that `swarm.sh merge` or `swarm.sh review --head` made by merging the base into a passed head counts as passed, as at the review gate.
+The `base-merged` and `base-accepted` lines in `events.tsv` record it.
+`<who>` is `the swarm (merge = agent)` or `the swarm (HLD <name> grants merge to its stories; swarm.sh grants <PR URL> checks its files)` when `swarm.sh merge` would merge it unasked.
+The HLD must be the one agreed HLD over the story and every story whose `prs:` lists the PR.
+An HLD whose `grants:` holds a value `swarm.sh grants` refuses grants nothing.
+Otherwise `<who>` is `the user (<why>)`.
+`<why>` is `merge = human, and no HLD grants merge for it`, a `held by swarm.sh merge: <what>` hold recorded on that head on any story or epic, or a `held:` line for a `costs:` hold.
+Under `merge = agent` with `merge_protected = on`, a recorded protected-path hold is lifted, as `swarm.sh merge` lifts it; a hold on unreadable files or dropped base lines stays.
+The `costs:` hold is read on the story, on every story whose `prs:` lists the PR, and on the open stories they depend on or are stacked on.
+It applies under an HLD's merge grant whatever `merge_costs` says, and under `merge = agent` unless `merge_costs = on`, as `swarm.sh merge` applies it.
+`--ready` reads no PR's files, so it misses a protected path that no `swarm.sh merge` has held yet.
+Under an HLD grant, a PR that changes a protected path or another HLD's epic or story is under no HLD and waits on the user; `swarm.sh grants <PR URL>` reads its files and says which.
+It reads gh as `stalls` does, for stories in review too, asking for each head's checks, `mergeable` and `isDraft` in the same `gh pr list`.
+It never reads herdr.
+
 **`swarm.sh tidy [--yes]`**
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.
 With `--yes`, close those panes and remove those worktrees.
@@ -1079,6 +1128,13 @@ A story the user drops leaves the board in a board PR, or through `swarm.sh drop
 A keep needs nothing.
 On a board outside git it reads no dates or history: it says so, judges no story's age and reads every `depends_on` not on the board as gone.
 
+Its last section, `decided by the lead:`, lists every call the lead made alone and wrote into an epic, so the user can read and overrule them in one place.
+A call is a `- ` item right under a line that starts `**Decided by the lead (<YYYY-MM-DD>)`.
+An indented line goes on with the item above it, and any other line, a blank one too, ends the list.
+Each call is one line, `<day>  <epic>  <text>`, newest day first.
+With no such list on the board, the section is one line that says so.
+To overrule a call, the user changes it in its epic in a board PR.
+
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
 
@@ -1095,6 +1151,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
+- a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)

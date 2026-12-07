@@ -1,3 +1,3 @@
 default: off
 check: one of off on code
-row: | `merge_protected` | `off` | `on`: under `merge = agent`, `swarm.sh merge` merges a reviewed story PR on a protected path instead of holding it, and says so. `code`: only on swarm-dev's protected Go packages. Other holds stay (reference-merging.md § Merging) |
+row: | `merge_protected` | `off` | `on`: under `merge = agent` or an HLD merge grant, `swarm.sh merge` merges a story PR on a protected path unheld, and says so. `code`: only on swarm-dev's protected Go packages. Other holds stay (reference-merging.md § Merging) |

@@ -1,19 +1,24 @@
 ---
 kind: code
-status: later
-depends_on: []
-touches: [bin/lib/lifecycle.sh:lead_queue failed read]
+status: blocked
+epic: lead-wait-fixes
+fix: true
+depends_on: [prq-review-items-go, prq-heads-green-go, prq-heads-switch, prq-fixtures, lqa-queue-switch, lw-lines-go, lw-switch, readers-exit, port-lead-wait]
+needs: prq-review-items-go: ReviewLines, HeadWakes, Heads, the LEAD_HEADS verdicts and testdata/review/. prq-heads-green-go: HeadsGreen's unread verdict. prq-heads-switch: the review lines run from Go, and tests/wait_lead_review_test.sh as it leaves it. prq-fixtures: tests/diff_fixtures_lead_prs.sh's scene and its heads-failure fixtures. lqa-queue-switch: the review lines run in-process in the queue. lw-lines-go: Fold prints a new kind that is not quiet. lw-switch: wait --lead runs the Go loop on both trees.; the epics this one waits on (readers-exit, port-lead-wait): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/prqueue/review.go:HeadWakes and ReviewLines unread line, internal/prqueue/review_test.go:unread cases, internal/prqueue/testdata/review/:unread case, tests/wait_lead_review_test.sh:workflow read that hangs case, tests/wait_lead_review_test.sh:head that cannot be read for a poll case, tests/lead_handler_test.sh:KINDS additions, tests/lead_handler_test.sh:board() unread arm, tests/diff_fixtures_review_unread.sh, scripts/allow/stage-3/lead-queue-failed-read.md, docs/reference-lead.md:the unread: items (its line and its wait --lead list item), commands/swarm.md:the unread: arm of the wait --lead handler]
+estimate_lines: 230
+easy: false
 ---
 
-# Print one line naming the failed read and keep the item for the next poll
+# wait --lead prints one unread: line for a review item whose head the heads pass cannot read, and keeps the item
 
-From the v0.31.0 retro (2026-11-17). lead_queue drops a read that fails instead of reporting it, so the lead hears nothing (triage cluster).
-
-Print one line naming the failed read and keep the item for the next poll.
+Needs prq-review-items-go: internal/prqueue's ReviewLines, HeadWakes and Heads, the LEAD_HEADS verdicts, and testdata/review/'s recorded case 'unread waking only with the line in LEAD_SEEN', which this changes; prq-heads-green-go: HeadsGreen's unread verdict; prq-heads-switch: the review lines run from Go, and tests/wait_lead_review_test.sh as it leaves it; prq-fixtures: tests/diff_fixtures_lead_prs.sh's scene, stubs and masks, and its heads-failure fixtures; lqa-queue-switch: the review lines run in-process in the queue; lw-lines-go: Fold, which prints a new kind that is not quiet and logs its lead-woken event; lw-switch: wait --lead runs the Go loop on both trees.
+From the v0.31.0 retro: 'lead_queue swallows a failed read' (board/retros/v0.31.0.md:284). Its first half, a producer that dies inside $(...) and is lost, goes with the port: lqa-stuck-go's queue.go fails the queue on a producer's failure, and wait --lead ends on `wait-failed: exit <rc>` with the cause on stderr.
+What still says nothing anywhere is a review item whose head the heads pass cannot read. HeadsGreen calls it unread when gh pr view or ci_gate head failed, exited 3 or was cut off. HeadWakes wakes on unread only when LEAD_SEEN already has the item's merge: line (bin/lib/lifecycle.sh:3226-3228). So an item first read while gh fails prints nothing and warns nowhere.
+The fix: an item whose verdict is unread, and whose merge: line LEAD_SEEN lacks, prints `unread: <slug> <PR URL>[ <PR URL>...] (wait --lead could not read a PR's head or CI: gh failed or timed out), exit: check gh auth status and that gh can see the repo, and tell the user if either fails`. LEAD_SEEN dedupes it, so it wakes the lead once. The item keeps its LEAD_HEADS verdict, and the next pass that reads it green prints its merge: line. An unread item whose merge: line LEAD_SEEN has keeps that line, as today.
+The heads pass's other failed reads already say so: the open-PR read and the base read warn on stderr after LEAD_PRS_WARN_AFTER passes (bin/lib/lifecycle.sh:3317,3328), the idle check warns each poll, and a held head keeps its hold. The PR lists each, with its Go file:line, so the whole class is checked.
+tests/wait_lead_review_test.sh's two unread cases (a workflow read that hangs, and a head that cannot be read for a poll) now expect the line. testdata/review/'s recorded case is rewritten to the new rule. New tests/diff_fixtures_review_unread.sh: a review item whose gh pr view fails on the run's first heads pass, then the same item read green. scripts/allow/stage-3/lead-queue-failed-read.md names those lines and, in prq-fixtures' heads-failure fixtures (a gh pr view that fails in the heads pass, a ci_gate head that exits 3), every unread: line their first read now prints (P14).
+tests/lead_handler_test.sh gets an unread arm in board() and `KINDS+="|unread"` on its own line under line 16, which it never lengthens. commands/swarm.md's wait --lead handler gets an unread: arm: run the exit. docs/reference-lead.md gets the line as its own line after the one on a head counting as unread (docs/reference-lead.md:175), and its own item in the wait --lead list. Humanizer pass over the doc lines and the PR body.
 
 **Done when:**
-- a stubbed failing read prints the line; with the change removed nothing is printed (shown on a worktree copy, quoted in the PR)
-- Docs that state the behaviour say so
-- scripts/select-tests.sh --run passes
-
-**Folded into the v0.32 Python rewrite (the user, 2026-11-18):** not built in bash. The v0.32 HLD names this as a requirement of the command it ports, with this story's Done when as the test the Python version must pass; this file goes when that plan absorbs it.
+- (1) Go tests: an item whose head read fails on its first heads pass prints the unread: line; the next poll prints it again and LEAD_SEEN keeps it from waking anyone; a pass that reads the head green prints the item's merge: line and no unread: line; an unread item whose merge: line LEAD_SEEN has keeps that line and prints no unread: line; testdata/review/'s rewritten case passes. On a worktree copy without .git, with the new line removed, the first case goes red; the PR quotes the FAIL line. (2) tests/wait_lead_review_test.sh's two unread cases and tests/lead_handler_test.sh's unread board pass, and go red on the same copy. (3) scripts/allow/stage-3/lead-queue-failed-read.md names the exact lines tests/diff_fixtures_review_unread.sh adds and every line prq-fixtures' heads-failure fixtures now add, and tests/diff_run.sh --base <base> HEAD passes with it. (4) The PR lists each failed read of the heads pass and the queue and the line that reports it, with Go file:line. (5) docs/reference-lead.md and commands/swarm.md name the unread: line and its exit. (6) gofmt -l . prints nothing; go vet ./..., go test ./... (the layer checks included) and scripts/select-tests.sh --run pass.

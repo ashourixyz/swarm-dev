@@ -128,7 +128,11 @@ tell you which of the two broke something, and cannot be rolled back one half at
   Output `{findings:[...], stories:[{slug, why}]}`.
   A story moved to `risk: high` in review (by the critic or this session) gets its `skeptic-<slug>` before the report, within the cap of five.
 
-**Then report**, in this order: which stories had a skeptic (or "no skeptic: no `risk: high` story"); refuted stories and why, with the critic's per-story problem lines beside them; contradictions; codex and critic findings
+**The size line comes first in the report.**
+It gives the plan's summed `estimate_lines` beside the epic's own stated size ("no size stated" when the epic gives none).
+When the sum is more than twice the stated size, the line says so in plain words, so the lead can split the epic or tell the user.
+
+**Then report**, after the size line, in this order: which stories had a skeptic (or "no skeptic: no `risk: high` story"); refuted stories and why, with the critic's per-story problem lines beside them; contradictions; codex and critic findings
 the plan does not answer; the surviving stories with `kind`, `estimate_lines`, `touches` and waves; which stories carry `risk: high` and why; stories ÷ longest chain (this session checks chain depth over the whole graph, since skeptics run only on `risk: high` stories); then **What you will do**: every `lead`
 story, what each needs from the user (its **You:** steps), and, with `merge = human`, that the user
 merges the resulting PRs. Ask before
@@ -141,6 +145,9 @@ has merged, and has no agent to close.) On approval write one `docs/stories/<slu
 when set, `status: ready`, or `blocked` with `depends_on` and no other blocker line, `epic: $1`, `depends_on`, `needs` when a dependency shares no `touches` part, `touches`, `estimate_lines`, `easy`, `fix: true` only on a story that fixes shipped behaviour, `risk` when
 high, `costs: money` when set; body: scope and **Done when**, with review fixes folded into each story's scope and Done when, never in a block of their own; a `lead` story also says what it needs from the user, one **You:** line per step that is theirs), open the board PR `scope-$1` with one `swarm.sh codex-review` pass, and `swarm.sh close
 scope-$1`.
+A story the base already has under another epic, or under no `epic:`, is not this plan's: give this plan's story another slug, unless the plan folds that story in on purpose (the same topic).
+To fold it in, name the fold under `contradictions` and put the line `Folds in: <slug>` in the board PR's body file, one slug to a line.
+Without that line, `board-pr open scope-$1` refuses the PR and names the slug and its epic.
 In swarm-dev's own repo, write `port: true` on a story that ports code or rewrites tests and changes no behaviour, and list in its `touches` every `tests/` file it changes: its PR then ships in a patch.
 Once the board PR is open, log every skeptic, codex and critic finding against it:
 `swarm.sh log-finding --reviewer skeptic|codex|critic <kind> <board PR URL> '…'` when the plan adopted the finding, and

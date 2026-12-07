@@ -2,7 +2,7 @@
 # swarm.sh — run agents in herdr panes so every one can be watched.
 #
 #   swarm.sh agent <tab> <name> <cwd> <role> <prompt-file>   start one agent in its own pane
-#   swarm.sh story [--strict] <slug>                        build one <board>/stories/<slug>.md; warn when another epic's open story touches the same part (by its first word) of a file or both name the bare file, and with --strict refuse
+#   swarm.sh story [--strict] <slug>                        build one <board>/stories/<slug>.md; warn when another epic's open story touches the same part (or one that starts with it) of a file or both name the bare file, and with --strict refuse
 #   swarm.sh conduct <epic>|--backlog                       a fresh conductor for one epic, in the workspace <project> · <its parent: epic, else the epic>; --backlog: for the ready stories with no epic, in <project> · backlog
 #   swarm.sh wait [--stall] [--idle] [--past <sha>] <name> [timeout-ms]  block until the agent settles (a review agent: until its findings file exists too); exit 1 at the timeout; exit 4 with "stuck: api error" (an API-error stop wait's resumes did not clear), "stuck: model error (<line>)" (a 400 or 404 that names the model, never resumed) or "stuck: no output for <N>m (<pane>)"; on the usage limit it picks "continue automatically" and waits on; --stall: also exit 3 when a builder stalls; --idle, on a builder's wait (not a conductor's or a review agent's): exit 5 when it ends on anything but idle or done (auth, waiting, gone, stepped up:, stepping up:); --past <sha>, on a builder (<name> its story's slug): also exit 0 with "pushed <new sha>" on the first poll its story worktree is clean at another commit that is the PR's head (gh is asked only once the worktree has moved); a short <sha>, a conductor, a review agent, --until-report, --lead or a name with no story or worktree is refused
 #   swarm.sh wait --until-report conduct-<epic>             block, with no timeout, until the conductor reports, waits on a prompt, is gone or needs a login; exit 4 when stuck, as wait
@@ -28,7 +28,7 @@
 #   swarm.sh status [--all]                                 agents that need a look, stacked builds whose parent moved or merged, what waits on you, and the next step
 #   swarm.sh where <agent>                                  this project's agent (a slug, review-<slug>, conduct-<epic> or a herdr agent name): its pane id, its workspace's label and its tab's label; the workspace label is - when herdr gives none, the tab the name swarm-dev gave it with the tab's id, t1 (w1:t3) (no label, a gone tab, or a list it could not give); exit 1 when herdr lists no such agent in this project's panes
 #   swarm.sh swarms                                         every swarm herdr runs on this machine: each `swarm-lead · <project>` workspace as a project, with its dir, then its workspaces (the lead's first) with their agents; a workspace is a project's by its label and its dir, never by a prefix of another project's label or a dir name two projects share
-#   swarm.sh upgrade [<epic>|backlog] [--foreground]        after claude plugin update: runs detached (log .swarm/upgrade-<version>.log; one per project, a second names it), in rounds: the epic's (backlog: the stories with no epic) conductor writes a handover (.swarm/handover-<epic>-<date>.md) and ends its turn, then each of its Claude agents (every one this project started, with no epic), once idle, is restarted in its pane with --resume on this version (its PATH's swarm.sh this one's), a builder not while its Claude review agent is busy on the old version; one still busy after SWARM_UPGRADE_WAIT_MS (2 hours) in all is named and left on its old version; worktrees are never touched; prints each agent's old and new version, exits 1 if any is left
+#   swarm.sh upgrade [<epic>|backlog] [--foreground]        after claude plugin update: runs detached (log .swarm/upgrade-<version>.log; one per project, a second names it), first printing a will move: line that leaves closed agents out, in rounds: the epic's (backlog: the stories with no epic) conductor writes a handover (.swarm/handover-<epic>-<date>.md) and ends its turn, then each of its Claude agents (every one this project started, with no epic), once idle, is restarted in its pane with --resume on this version (its PATH's swarm.sh this one's; a builder with no session to resume starts fresh, as restart does), a builder not while its Claude review agent is busy on the old version; one still busy after SWARM_UPGRADE_WAIT_MS (2 hours) in all is named and left on its old version; worktrees are never touched; prints each agent's old and new version, exits 1 if any is left
 #   swarm.sh tidy [--yes]                                   list, and with --yes close, empty panes and retired agents' panes; then list, and with --yes remove (git worktree remove, then prune), the worktrees under <repo>-wt/ whose story is off the board, with no herdr pane in them, no open PR on their branch, nothing uncommitted and HEAD on origin (origin/<branch> or the base), saying why it keeps each other one; local branches stay
 #   swarm.sh tidy --board                                   list, changing nothing and with no gh call, the stories and epics to go through with the user, one line each with its reasons and the day git last changed it: a later or blocked story unchanged for TIDY_BOARD_DAYS (30), a story whose epic: is off the board, a story whose depends_on is neither on the board nor in its git history, and an active epic whose stories have all left the board
 #   swarm.sh unblock [--startable <epic>|--backlog]         mark ready every blocked story whose depends_on are all finished, or, while it has no worktree or story/<slug> branch, finished or stories in its repo with open PRs: it starts stacked on those (with a build already there it prints not stacked:); a child review held (held_by:) only once they all finish, to merge the base in and be reviewed again; --startable: then print startable: <slug> for each ready story of that epic (--backlog: with no epic) whose build has not started, readied now or before, as reconcile last left the board (it never pulls), with (stacked on <parents>) or (its PR <url> was closed unmerged) when that applies; nothing once the epic's file is gone
@@ -41,6 +41,7 @@
 #   swarm.sh review <slug> [--head <sha>] <pr-url>...       a story or epic whose PRs are green and reviewed now waits on a human merge; --head: only while each PR's head is still <sha>, the head its review passed, and its prs: lists no other PR, else nothing changes (a moved head's refusal names review-agent --next)
 #   swarm.sh reconcile                                      finish each review item whose PRs all merged; a closed one goes back to ready
 #   swarm.sh merge [--board|--release [--upgrade]] [--head <sha>] <pr-url>  merge a green PR in review with its head pinned, wait for CI on the merge commit, then reconcile; with merge = agent, by any route, held for the user when a story listing it, or one it stacks on, has costs: money (or any value but none), and a story PR held for the user when it changes .claude/, .github/, hooks/ or a root Makefile, or in this plugin's own repo internal/guard/, internal/merge/, internal/release/, internal/agentenv/, internal/layers/ or .claude-plugin/ (the user merges it by hand); --board: a board-only PR; --release: a PR into the project's base that changes only the version in .claude-plugin/plugin.json, no reconcile; with merge = human, a story or board PR only under an agreed HLD that grants merge, and even then held for the user when it has costs: money; --release only when at least one story merged since the last tag and every one of them is under an HLD that grants release; a story or --board PR that sets an epic active with no ticket (agreed:, parent:, an HLD granting epics, or lead_epics = on), or above the stage origin's base allows (its newest v-tag below the minor before the stage, and no epic of that stage active there), is refused (a story PR's epics are read only with lead_epics = off); under either merge mode, a story or --board PR whose own merge of the base dropped a line of the base that its head has not put back (dropped-lines, on the pinned head) is held for the user, as is one whose merges cannot be checked, and one whose head moved on GitHub meanwhile is refused for a new review
+#   swarm.sh merge --lead [--head <sha>] <pr-url>           merge a green PR the lead opened that no story or epic lists, under merge = agent alone, as the lead's own: held as a story PR is for a protected path and dropped base lines, and as a board PR is for a costs: line; refused when it is on a story/<slug> branch, or when its base has code its head lacks; it waits for CI on the merge commit, with no reconcile
 #   swarm.sh dropped-lines [--story <slug>] <owner/repo> <n> <head> <base>  read-only: fetch PR <n>'s head (refs/pull/<n>/head) into the clone of <owner/repo>, check it is <head>, and print each base line a merge on its first-parent chain dropped (`<sha7> <file>: <text>`) that the base still has, at <base> and at the head's merge base with it, and that <head> has not put back, skipping only GitHub's merges of the base that merge recorded as base-merged, and with --story no line of <slug>'s own story file when <head> deletes it; exit 0 none, 1 lines dropped, 2 when it cannot check (a moved or stale head, another origin, git below 2.36)
 #   swarm.sh wait-pr [--timeout <seconds>] --head <sha> <pr-url>  wait for a PR's checks on <sha>, read again each poll until the PR's head is <sha> (a prefix of 7 or more; still another after 5 minutes exits 2); with no --head, on the head of its first read, which right after a push can be the old one: print the head SHA and each check; exit 0 green, 1 red, 2 on a gh error (a transient one is retried 3 times; a spent API budget is waited out once, to its printed reset, unless that is past --timeout), a PR that conflicts with its base, no check runs (or no run of a workflow its pull_request triggers) within 5 minutes, or still pending after <seconds> (default 1800); from the story's review pane with escalate_ladder set, a red head counts toward the ladder's ci-red step-up, which it runs itself (stepped up: <slug>)
 #   swarm.sh board-pr start <name>                          a worktree <repo>-wt/_board-<name> on a new board/<name> from origin/<base>, for a board edit; prints its path
@@ -51,6 +52,7 @@
 #   swarm.sh config [key|--table]                           the project's settings and where each came from, or one value; --table: the table of every setting, its default and what it does, from bin/settings/
 #   swarm.sh doctor                                         read-only: one line per thing a first /swarm-dev:swarm needs (claude and this folder's trust, herdr, its version and this shell inside it, gh and its login, git and a GitHub origin, python3 3.9+, sha256sum or shasum, bash, codex with codex = on, the swarm binary, the merge allow rule with merge = agent): ok, or missing: with what it is for and the command that installs or fixes it here (brew, apt, else a link); exit 1 when any is missing
 #   swarm.sh stalls                                         read-only, with no time limit: one line per stall, with its age and exit, in next's idle: and wait --lead's unmerged: forms: a ready story with no build past queue_minutes, a blocked story whose depends_on have all merged, a ready story whose PR's head passed review and nobody merged or handed on, and a conductor herdr shows idle with such ready stories; no line when nothing stalls
+#   swarm.sh stalls --ready                                 read-only: in place of the stalls, one line per open story PR whose review passed on its head and that waits only on a merge (ready or in review), with its head and who merges it: the swarm (merge = agent, or an HLD that grants merge) or the user and why
 #   swarm.sh init [--auto-mode-done]                        from a git repo's root: add the board, .claude/swarm/ and the .gitignore lines, and print the Claude Code steps left to you; --auto-mode-done: record (in .swarm/auto-mode-done) that you ran /auto-mode-setup, writing nothing outside .swarm/
 #   swarm.sh base <repo>                                    the base branch a repo's stories start from and its PRs go into
 #   swarm.sh codex-review <base>                            codex's review of this directory against origin/<base>, stopped after codex_minutes; with SWARM_STORY=<slug>, against that story's touches and Done when, and with SWARM_PR=<its PR URL> also shown the findings declined on that PR before; with codex = off, prints codex skipped: off and starts no codex
@@ -1117,9 +1119,10 @@ codex_story_prompt() {
 # exits with its output ending so, logs a `codex-unreachable` incident, and goes on as a limit does, with no retry; with fallback_reviewer
 # empty it dies "codex skipped: unreachable". On the timeout, with fallback_reviewer set, codex_fallback
 # reviews after the reap line with a whole codex_minutes of its own, since codex used all of the first.
-# codex-review's own events.tsv line carries slug=, role= and codex=<how the run ended> (codex_end).
+# codex-review's own events.tsv line carries slug=, role= and codex=<how the run ended> (codex_end), and findings=<n> for a run that reviewed.
 # With codex = off it starts no codex, for any caller: it prints "codex skipped: off" and exits 0, its
-# line saying codex=off, so a call a brief no longer asks for does nothing.
+# line saying codex=off, so a call a brief no longer asks for does nothing. builder_codex = off changes
+# nothing here: it only drops the call from the builder's brief (codex_rule), so a plan's call still runs codex.
 codex_review() {
   local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck asked
   [[ -n "$1" ]] || die "usage: swarm.sh codex-review <base>"
@@ -1204,7 +1207,7 @@ codex_review() {
         codex_end prompted
         die "codex did not review: it asked for approval or input, which codex-review never gives (${asked})"
       fi
-      if [[ ${rc} -eq 0 ]]; then codex_end reviewed; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
+      if [[ ${rc} -eq 0 ]]; then codex_end reviewed "$(codex_findings "${log}")"; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
       return "${rc}"
     fi
     # Not the slug alone, which is also its builder's agent name: login_incident would take this
@@ -1246,7 +1249,13 @@ codex_review() {
 # unreachable codex or the timeout), failed (codex exited non-zero for none of those), off (codex = off,
 # so no codex started) or prompted (codex asked for approval or input, CODEX_ASK_RE). Called once,
 # where the run ends. flow's reviewers section reads it to list the PRs that merged with no codex review.
-codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1"; }
+# With <findings>, for a run that reviewed (reviewed or fallback), it adds findings=<findings>, how many
+# findings that review printed (codex_findings); wait --lead's unpushed: line reads it as a clean round at 0.
+codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1" ${2+"findings=$2"}; }
+
+# codex_findings <file> — how many finding lines <file> holds (CODEX_FINDING_RE), 0 with none, nothing when
+# <file> cannot be read (event_fields then writes findings=-: not counted, never clean).
+codex_findings() { grep -cE "${CODEX_FINDING_RE}" "$1" 2>/dev/null || true; }   # loose-match: ok CODEX_FINDING_RE is a regex
 
 # codex_retry_wait <target> [key=value...] — codex hit its rate limit: say so, log a codex-retry line
 # (target codex-<story or base>, the incidents' slug/role tail; an event, not an incident), and sleep
@@ -1283,6 +1292,11 @@ CODEX_SAFE_ARGS=(-c 'approval_policy="never"' -c 'sandbox_mode="read-only"' -c '
 # <request> being command execution, file change, permissions, apply_patch or exec command approval, or
 # request_user_input. Matched anywhere in the output, as its prefix is not known; a false match fails safe.
 CODEX_ASK_RE="(approval|request_user_input) is not supported in exec mode"
+# CODEX_FINDING_RE: a finding line as codex 0.164.0 prints one under "Review comment:" or "Full review
+# comments:", `- [P<0-3>] <title> — <file>:<line>`, and as fallback_brief has the fallback write one. The
+# output also holds codex's transcript, so a file codex read that holds such a line counts too; a false
+# count reads as a round with findings, which fails safe (no unpushed: line).
+CODEX_FINDING_RE='^[[:space:]]*- \[P[0-3]\] '
 # CODEX_LIMIT_RE: codex's own usage-limit line, as `codex exec` prints it (ERROR: or ■ before it,
 # and a curly apostrophe: "ERROR: You’ve hit your usage limit. Upgrade to Pro ...").
 CODEX_LIMIT_RE="^(ERROR: |■ )?You(’ve|'ve| have) hit your usage limit"
@@ -1418,7 +1432,7 @@ codex_fallback() {
   trap "fallback_close ${full}; exit 143" TERM HUP
   fallback_close "${full}"
   [[ -f "${out}" ]] || fallback_skip "$5" "${name} wrote no findings in time: $(tail -1 "${err}")"
-  codex_end fallback
+  codex_end fallback "$(codex_findings "${out}")"
   echo "reviewed by fallback ${CFG_fallback_reviewer}: codex $(codex_why)"
   cat "${out}"
 }

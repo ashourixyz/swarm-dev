@@ -173,6 +173,12 @@ board_pr() {
       # So is one that goes active above the stage the base allows, whatever lead_epics says.
       f="$(stage_gate board_read "${files}")" || die "board-pr: ${f}"
       [[ -z "${f}" ]] || die "board-pr: ${f}"
+      # A plan writes over no story another plan owns, unless its body names the fold (story_taken).
+      if [[ "$(board_pr_kind "${name}" "${wt}${rel:+/${rel%/}}")" == plan ]]; then
+        f=""; [[ "${name}" != scope-* ]] || f="${name#scope-}"
+        f="$(story_taken board_read "${files}" "${f}" "$4")" || die "board-pr: ${f}"
+        [[ -z "${f}" ]] || die "board-pr: ${f}"
+      fi
       # A large epic's split (scope-<epic> leaves <epic> at status: split) waits for its split critic's
       # answer (commands/plan-epic.md step 0), written since this worktree started: an older one is an
       # abandoned draft's. Not since the children: the lead edits them after, to fix its findings. A
@@ -1164,8 +1170,11 @@ step_up_note() {
 # merged or is set to auto-merge; while its lock is held; and when its read of herdr's list or of the PRs
 # fails or takes over SWARM_RESTART_READ_WAIT seconds (default HERDR_LIST_WAIT). It logs its own `restart <slug> ok
 # (<how>)` line (main logs only a failure), which build_started and review_round never read.
+# With check (upgrade_one's, before it stops a builder with no session to resume), it reads no herdr
+# list, as that builder is still in its pane, and returns after the refusals and restart_fresh's
+# (restart_fresh_ready), starting nothing.
 restart_build() {
-  local slug="$1" f="${BOARD}/stories/$1.md" src wt gd p name listed role kind model session resume names tab url prs manual=""
+  local slug="$1" check="${2:-}" f="${BOARD}/stories/$1.md" src wt gd p name listed role kind model session resume names tab url prs manual=""
   local lock="${PROJECT_DIR}/.swarm/locks/step-up-$1" wait="${SWARM_RESTART_READ_WAIT:-${HERDR_LIST_WAIT}}"
   [[ "${slug}" =~ ^[a-z0-9-]+$ && -f "${f}" ]] || die "restart: no story ${f} (swarm.sh restart <slug>)"
   step_lock "${lock}" || die "restart: a step-up, restart or top-rung hold of ${slug} is running (it holds ${lock}); nothing was started"
@@ -1192,7 +1201,8 @@ restart_build() {
     || die "restart: ${slug}'s worktree ${wt} is not on story/${slug} (switched or detached): put it back there first; nothing was started"
   name="$(agent_name "${slug}")"
   # Both reads below are bounded (within): a hung herdr or gh would keep the lock from every step-up.
-  listed="$(within "${wait}" herdr agent list </dev/null 2>/dev/null | SWARM_NAME="${name}" json "any(a.get('name') == e['SWARM_NAME'] for a in d['result']['agents'])" 2>/dev/null)" || listed=""
+  listed=False
+  [[ -n "${check}" ]] || listed="$(within "${wait}" herdr agent list </dev/null 2>/dev/null | SWARM_NAME="${name}" json "any(a.get('name') == e['SWARM_NAME'] for a in d['result']['agents'])" 2>/dev/null)" || listed=""
   [[ "${listed}" != True ]] || die "restart: ${slug}'s builder ${name} is still listed (herdr agent list): wait on it or tell it; nothing was started"
   [[ "${listed}" == False ]] \
     || die "restart: herdr could not list its agents (it failed or took over ${wait}s), so whether ${slug}'s builder is there is not known; nothing was started"
@@ -1208,6 +1218,8 @@ restart_build() {
   [[ "$(json "any(p['state'] == 'MERGED' or (p['state'] == 'OPEN' and p.get('autoMergeRequest')) for p in d)" <<< "${prs}")" == False ]] \
     || die "restart: a PR on story/${slug} has merged or is set to auto-merge, so its build is done; nothing was started"
   names="$(story_env "${f}")" || die "${names}"
+  # A builder with no session starts fresh (upgrade's case): restart_fresh's own refusals too.
+  [[ -z "${check}" ]] || { restart_fresh_ready "${slug}" "${src}" "${role}"; return 0; }
   tab="$(fm "${f}" epic)"; tab="${tab:-${slug}}"   # as build_story: the epic's tab, or a one-off's own
   resume=""
   ! manual_marked "${name}" "${session}" || manual=manual
@@ -1349,11 +1361,8 @@ restart_fresh() {
   local slug="$1" role model manual wt base prompt="${PROJECT_DIR}/.swarm/briefs/$1.md" since goal rc=0 how="no session to resume"
   read -r role model manual <<< "$4"
   [[ -z "${manual}" ]] || how="out of manual mode"
-  (policy "${role}") >/dev/null 2>&1 \
-    || die "restart: ${slug}'s last build ran as ${role}, a role nothing starts now; nothing was started"
+  restart_fresh_ready "${slug}" "$3" "${role}"; goal="${PREFLIGHT_GOAL}"; base="${RESTART_BASE}"
   wt="$(worktree_for "$3" "${slug}")"
-  goal_preflight "${slug}" "$3"; goal="${PREFLIGHT_GOAL}"
-  base="$(base_for "$3")" || die "restart: origin's default branch could not be read (see above); nothing was started"
   mkdir -p "${prompt%/*}"
   handover_brief "${slug}" "$3" "${base}" "restart${manual:+-manual}" "${model}" "${model}" > "${prompt}"
   since="$(date +%s)"   # before the brief, for send_goal
@@ -1373,6 +1382,22 @@ restart_fresh() {
   rc=$?
   set -e
   [[ ${rc} -eq 0 ]] || echo "swarm: ${slug}: restarted, and its builder runs, but its /goal did not set (see above): send ${prompt%.md}.goal.md as its /goal by hand" >&2
+}
+
+# RESTART_BASE: the base branch restart_fresh_ready read.
+RESTART_BASE=""
+
+# restart_fresh_ready <slug> <src> <role> — restart_fresh's refusals, before it starts anything: a
+# <role> nothing starts now, a /goal Claude Code cannot run (goal_preflight, which sets PREFLIGHT_GOAL),
+# start_agent's own fixed refusals for a Claude builder (a worktree Claude Code does not trust, a herdr
+# too old), and an origin whose default branch cannot be read (base_for, into RESTART_BASE).
+# restart_build's check runs it too, so upgrade hears of them before it stops a builder.
+restart_fresh_ready() {
+  (policy "$3") >/dev/null 2>&1 \
+    || die "restart: $1's last build ran as $3, a role nothing starts now; nothing was started"
+  goal_preflight "$1" "$2"
+  if [[ "$(policy "$3" | cut -d' ' -f1)" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
+  RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
 }
 
 # builder_model <slug> — the model of the newest agents.tsv line for <slug>'s builder.
@@ -2346,10 +2371,50 @@ tidy_board() {
     line+="  epic   ${slug}  every story of it has left the board, but it is still here: finish it with swarm.sh finish ${slug}  (last changed ${when#* })"$'\n'
     n=$((n + 1))
   done 3< <(board epics)
-  if [[ ${n} -eq 0 ]]; then echo "board: nothing to go through (${total} stories and epics looked at)"; return 0; fi
-  echo "board: ${n} of ${total} stories and epics to go through with the user:"
-  printf '%s' "${line}"
-  echo "(tidy --board changes nothing. For each line the user drops, take it off the board in a board PR, or with swarm.sh drop <slug> <reason> for an escalated story; a keep needs nothing.)"
+  if [[ ${n} -eq 0 ]]; then
+    echo "board: nothing to go through (${total} stories and epics looked at)"
+  else
+    echo "board: ${n} of ${total} stories and epics to go through with the user:"
+    printf '%s' "${line}"
+    echo "(tidy --board changes nothing. For each line the user drops, take it off the board in a board PR, or with swarm.sh drop <slug> <reason> for an escalated story; a keep needs nothing.)"
+  fi
+  tidy_board_decided
+}
+
+# TIDY_DECIDED_HEAD: the line that opens an epic's list of calls the lead made alone, as the lead writes
+# it: this text, then the day, "(YYYY-MM-DD)", and the rest of the line.
+TIDY_DECIDED_HEAD='**Decided by the lead ('
+
+# tidy_board_decided — tidy --board's last section: every call the lead made alone and wrote into an
+# epic on the board, so the user can read and overrule them in one place. An epic's list is the
+# "- " items right under a line that starts with TIDY_DECIDED_HEAD and a day; an indented line goes on
+# with the item above it, and any other line ends the list. One line per item, "<day>  <epic>  <text>",
+# newest day first; items of one day keep the epics' order and their own. No such list says so.
+# Not yet ported: close-board-go (epic port-close) ports tidy --board, this section with it.
+tidy_board_decided() {
+  local f epic_files=() rows
+  while IFS= read -r f; do epic_files+=("${f}"); done < <(board epics)
+  rows=""
+  if [[ ${#epic_files[@]} -gt 0 ]]; then
+    # shellcheck disable=SC2016 # $0 is awk's
+    rows="$(awk -v head="${TIDY_DECIDED_HEAD}" '
+      function flush() { if (item != "") print day "\t" slug "\t" item; item = "" }
+      FNR == 1 { flush(); on = 0; slug = FILENAME; sub(/.*\//, "", slug); sub(/\.md$/, "", slug) }
+      index($0, head) == 1 && substr($0, length(head) + 1, 11) ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\)$/ {
+        flush(); on = 1; day = substr($0, length(head) + 1, 10); next }
+      on && /^- / { flush(); item = substr($0, 3); next }
+      on && item != "" && /^[ \t]+[^ \t]/ { sub(/^[ \t]+/, ""); item = item " " $0; next }
+      on { flush(); on = 0 }
+      END { flush() }' "${epic_files[@]}" | LC_ALL=C sort -s -t$'\t' -k1,1r)" \
+      || die "tidy --board: could not read the epics in ${BOARD}/epics"
+  fi
+  if [[ -z "${rows}" ]]; then
+    echo "decided by the lead: none, as no epic on the board has a \"Decided by the lead (<day>)\" list"
+    return 0
+  fi
+  echo "decided by the lead: $(grep -c '' <<< "${rows}") calls in $(cut -f2 <<< "${rows}" | sort -u | grep -c '') epics, newest first, for the user to read; each stands until the user overrules it in its epic:"
+  # shellcheck disable=SC2016 # $0 is awk's
+  awk -F'\t' '{ d = $1; e = $2; sub(/^[^\t]*\t[^\t]*\t/, ""); print "  " d "  " e "  " $0 }' <<< "${rows}"
 }
 
 # tidy_board_when <path under the board> — "<commit time> <day>" for the file's last change, read from
@@ -3889,7 +3954,8 @@ restack_lines() {
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
 # with stuck_lines' just before them, restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
-# last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after.
+# last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after, and unpushed_lines' `unpushed:`
+# lines last.
 # It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read. It never calls gh. It drops
 # from LEAD_HEADS the verdict of an item no longer in review, so a review item that entered review, or
 # came back to it, since the last pass waits for the next. next's idle: lines (idle_warned) come before
@@ -3938,6 +4004,7 @@ lead_queue() {
   main_red_lines
   reported_lines
   sign_blocked_lines
+  unpushed_lines
 }
 
 # STUCK_MINUTES: how long a builder's pending findings or conflict may sit on an unchanged PR head before
@@ -4324,6 +4391,94 @@ sign_seen() {
       l = substr($0, 15); sub(/ \(.*/, "", l); n = split(l, a, ", ")
       for (i = 1; i <= n; i++) if (a[i] == s) f = 1
     } END { exit !f }' "${LEAD_SEEN}" 2>/dev/null
+}
+
+# REFSPEC_MAPS_AWK: an awk program over a remote's fetch refspecs, one per line, that exits 0 when they map the
+# branch ref b to the ref r as git's fetch and push do: a spec src:dst (a leading + dropped) whose src is b, dst
+# then r, or whose src and dst each hold one *, the part of b the * covers put in dst's place; a ^src spec that
+# matches b excludes it, whatever maps it.
+# shellcheck disable=SC2016 # an awk program: its $ is awk's
+REFSPEC_MAPS_AWK='
+  function hit(src, dst,   p, q, pre, suf, mid) {
+    if (!(p = index(src, "*"))) return src == b ? dst : ""
+    pre = substr(src, 1, p - 1); suf = substr(src, p + 1)
+    if (length(b) < length(pre) + length(suf) || substr(b, 1, length(pre)) != pre || substr(b, length(b) - length(suf) + 1) != suf) return ""
+    mid = substr(b, length(pre) + 1, length(b) - length(pre) - length(suf))
+    return (q = index(dst, "*")) ? substr(dst, 1, q - 1) mid substr(dst, q + 1) : ""
+  }
+  { sub(/^[+]/, "") }
+  /^\^/ { if (hit(substr($0, 2), substr($0, 2)) == b) no = 1; next }
+  (i = index($0, ":")) && hit(substr($0, 1, i - 1), substr($0, i + 1)) == r { f = 1 }
+  END { exit !(f && !no) }'
+
+# unpushed_lines — `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> &&
+# swarm.sh tell <slug> nudge <file>, in the background` (the lead's nudge form: it waits for the builder's turn to end) for a builder that sits on work it has not pushed after a clean codex round, as one sat on a slow local
+# test run. N is queue_minutes, never the minutes that passed, so the line reads the same on every poll and wakes
+# the lead once (LEAD_SEEN dedupes whole lines, as stuck_lines' does). The story's last codex-review line in
+# events.tsv (slug=, the story a builder's brief runs codex-review for) says codex or the fallback reviewed
+# (codex=reviewed or fallback) with findings=0 (codex_end's count), queue_minutes or more ago; a line logged
+# before findings= was, or with findings=-, is no clean round. Its story is on the board, ready or in review and
+# one an agent builds (agent_kind), and its builder still runs in a pane of the poll's herdr list (LEAD_AGENTS),
+# so the tell can reach it (under agent_name's form of the slug). Its worktree has work origin lacks: a change
+# git status lists (new files too, whatever status.showUntrackedFiles says), or commits no remote-tracking
+# branch reaches. And origin/story/<slug> has not moved since that codex line: no such ref, or its reflog's
+# newest entry (a push from the worktree writes one) older than the line. A ref with no reflog says nothing
+# of when it moved, so it is read as a failed read, and so is an origin whose fetch refspec maps no
+# refs/heads/story/<slug> to that ref (a single-branch clone's), where a push moves no ref. Every read is local: no fetch, no ls-remote, no gh. Each
+# git read runs as sign_blocked_lines' do (GIT_OPTIONAL_LOCKS=0, cut off after SIGN_STATUS_WAIT seconds), and
+# one that fails keeps the line LEAD_SEEN has for the story. A poll with no herdr list keeps every unpushed:
+# line LEAD_SEEN has. Bash for now: the port-lead-queue-agents epic moves it to Go with the queue's other agent lines.
+unpushed_lines() {
+  local slug at n f src wt line ref moved st ahead now
+  [[ -f "${EVENTS_LOG}" ]] || return 0
+  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
+  if [[ -z "${LEAD_AGENTS_OK}" ]]; then grep '^unpushed: ' "${LEAD_SEEN}" 2>/dev/null || true; return 0; fi
+  now="$(date +%s)"
+  while read -r slug at n; do
+    [[ "${n}" == 0 ]] || continue
+    (( now - at >= CFG_queue_minutes * 60 )) || continue
+    f="${BOARD}/stories/${slug}.md"
+    [[ -f "${f}" && "$(fm "${f}" status 2>/dev/null)" =~ ^(ready|review)$ ]] || continue
+    agent_kind "$(fm "${f}" kind 2>/dev/null)" || continue
+    # The builder runs under agent_name's form of its slug, which shortens a long one.
+    [[ -n "$(list_field "$(agent_name "${slug}")" pane_id <<< "${LEAD_AGENTS}")" ]] || continue
+    src="$(repo_dir "$(fm "${f}" repo 2>/dev/null)")" || continue
+    wt="$(worktree_for "${src}" "${slug}")"
+    [[ -d "${wt}" ]] || continue
+    line="unpushed: ${slug} (codex clean ${CFG_queue_minutes} min ago, nothing pushed), exit: swarm.sh wait --idle ${slug} && swarm.sh tell ${slug} nudge <file>, in the background"
+    ref="refs/remotes/origin/story/${slug}"
+    # A push moves ${ref} only where origin's fetch refspec maps story/<slug> to it (a single-branch clone's does
+    # not): with no such mapping, no ref says whether the work was pushed, so no new line.
+    if ! within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" config --get-all remote.origin.fetch </dev/null 2>/dev/null \
+         | awk -v b="refs/heads/story/${slug}" -v r="${ref}" "${REFSPEC_MAPS_AWK}"; then
+      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
+    fi
+    # for-each-ref prints nothing and succeeds for a ref that is not there, and fails only when git cannot read.
+    if ! moved="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" for-each-ref --format='%(refname)' "${ref}" \
+         </dev/null 2>/dev/null)"; then
+      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
+    fi
+    if [[ -n "${moved}" ]]; then
+      # %gd with --date=unix reads `<ref>@{<epoch>}`: when the ref last moved.
+      moved="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" reflog show --date=unix -1 --format=%gd "${ref}" -- \
+        </dev/null 2>/dev/null)" || moved=""
+      moved="${moved##*@\{}"; moved="${moved%\}}"
+      [[ "${moved}" =~ ^[0-9]+$ ]] || { grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue; }
+      (( moved < at )) || continue
+    fi
+    if ! st="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" status --porcelain --untracked-files=normal </dev/null 2>/dev/null)" \
+       || ! ahead="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" rev-list --count HEAD --not --remotes </dev/null 2>/dev/null)"; then
+      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
+    fi
+    [[ -n "${st}" || "${ahead}" != 0 ]] || continue
+    echo "${line}"
+  done < <(EVENT_SEP="${EVENT_SEP}" perl -MTime::Local=timegm -F'\t' -lane 'next unless $F[1] eq "codex-review" && $F[0] =~ /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)Z$/;
+    # $o is column 5 whole: only its key=value tail, after the first EVENT_SEP, is read here.
+    $e = timegm($6, $5, $4, $3, $2 - 1, $1); $o = $F[4]; $i = index($o, $ENV{EVENT_SEP}); next if $i < 0;
+    %k = map { /^([^=]+)=(.*)$/ ? ($1, $2) : () } split / /, substr($o, $i + length $ENV{EVENT_SEP});
+    next unless ($k{slug} // "") =~ /^[a-z0-9-]+$/;
+    $t{$k{slug}} = "$e " . (($k{codex} // "") =~ /^(reviewed|fallback)$/ && ($k{findings} // "") =~ /^\d+$/ ? $k{findings} : "-");
+    END { print "$_ $t{$_}" for sort keys %t }' "${EVENTS_LOG}" 2>/dev/null)
 }
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
@@ -5898,11 +6053,13 @@ UPGRADE_GUARD=""
 # upgrade_agents [<epic>|backlog] [--foreground] — after `claude plugin update`, move <epic>'s Claude
 # agents (its conductor, builders and review agents; backlog's, the stories with no epic; with
 # neither, every one this project started) to this swarm.sh's version, each restarted in its own pane
-# with --resume, so it keeps its context. Unless --foreground (or as the detached worker,
-# SWARM_UPGRADE_WORKER=1), it runs itself again detached (upgrade_detach) and prints that run's pid
-# and log; while an upgrade runs here, it starts nothing
+# with --resume, so it keeps its context; a builder with no session to resume starts fresh from a
+# handover brief (upgrade_fresh). Unless --foreground (or as the detached worker,
+# SWARM_UPGRADE_WORKER=1), it runs itself again detached (upgrade_detach) and prints that run's pid,
+# log and `will move:` line; while an upgrade runs here, it starts nothing
 # and names that one, failing when that one's scope does not cover this one's. Its rounds run in a
-# process group of their own (upgrade_work) while this shell waits: until no agent waits, or until
+# process group of their own (upgrade_work) while this shell waits, the first one's `will move:` line
+# naming the agents it moves, closed ones left out (upgrade_will_move): until no agent waits, or until
 # UPGRADE_WAIT_MS has passed (upgrade_end). It then prints
 # one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or already on this
 # version, then one `skipped (closed):` line naming the agents it skipped as closed (upgrade_closed),
@@ -6177,7 +6334,7 @@ upgrade_hint() { [[ ! -s "${UPGRADE_DIR}/hint-$1" ]] || printf '; %s' "$(cat "${
 # logs as the run's one event), detached: nohup, in a session and so a process group of its own
 # (setsid), its output appended to <log>, and INT back to its default: a background job ignores INT,
 # and so would the worker, though an INT to its pid stops it. Once the worker holds this project's upgrade (upgrade_lock),
-# print its pid and log; a worker that exits first, as one that finds another upgrade running does,
+# print its pid and log, then the agents it will move (upgrade_detach_list); a worker that exits first, as one that finds another upgrade running does,
 # has its lines printed here and its exit code returned, so what is printed is the working run's.
 upgrade_detach() {
   local pid from=0 rc i
@@ -6187,7 +6344,10 @@ upgrade_detach() {
     bash "${SWARM_HOME}/bin/swarm.sh" upgrade ${2:+"$2"} >> "$1" 2>&1 </dev/null &
   pid=$!
   for ((i = 0; i < 300; i++)); do
-    [[ "$(upgrade_holder)" != *" pid ${pid}, "* ]] || { echo "swarm.sh upgrade runs detached until every agent is moved: pid ${pid}, log $1"; return 0; }
+    if [[ "$(upgrade_holder)" == *" pid ${pid}, "* ]]; then
+      echo "swarm.sh upgrade runs detached until every agent is moved: pid ${pid}, log $1"
+      upgrade_detach_list "$1" "${from}" "${pid}"; return 0
+    fi
     if ! kill -0 "${pid}" 2>/dev/null; then
       rc=0; wait "${pid}" || rc=$?
       tail -c "+$((from + 1))" "$1"
@@ -6196,6 +6356,23 @@ upgrade_detach() {
     sleep 0.1
   done
   die "upgrade: its worker (pid ${pid}) has not started in 30s; see $1"
+}
+
+# UPGRADE_LIST_TENTHS: how long upgrade_detach waits for its worker's `will move:` line, in tenths of a
+# second: the worker's first reads of herdr's and Claude Code's lists come before it.
+UPGRADE_LIST_TENTHS=300
+
+# upgrade_detach_list <log> <from> <pid> — print the `will move:` line the detached worker <pid> writes
+# to <log> past byte <from>, once it is there; when the worker ends or UPGRADE_LIST_TENTHS passes
+# first, say that its log names them.
+upgrade_detach_list() {
+  local i line
+  for ((i = 0; i < UPGRADE_LIST_TENTHS; i++)); do
+    line="$(tail -c "+$(($2 + 1))" "$1" 2>/dev/null | grep -m1 '^will move:')" && { printf '%s\n' "${line}"; return 0; }
+    kill -0 "$3" 2>/dev/null || break
+    sleep 0.1
+  done
+  echo "will move: not read yet; its log names the agents once it has read herdr's list"
 }
 
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
@@ -6315,21 +6492,25 @@ upgrade_round() {
 # upgrade_reread <want> <version> — read herdr's list (upgrade_read_herdr, for the round) and save the
 # run's agents (list); fails when herdr's list cannot be read. Not in $(...): the round keeps the read.
 # The first time, before the first round acts on any agent, it runs the closed check over that read
-# (upgrade_skip_closed); when that first read fails, it says so, and the check never runs. Each later
-# time, an agent skipped as closed that a new agent under its name has replaced is moved after all
-# (upgrade_reopen).
+# (upgrade_skip_closed) and prints the run's `will move:` line (upgrade_will_move); when that first
+# read fails, it says so, the check never runs, and the line says the agents are not known. Each
+# later time, an agent skipped as closed that a new agent under its name has replaced is moved after
+# all (upgrade_reopen).
 # An agent the last read held that still waited (on its old version, or paused for its handover) and
 # this one does not is left, never forgotten; a paused conductor's pause marker goes, and its
 # builders no longer wait on it (gone-).
 upgrade_reread() {
   local prev name pane role cur d="${UPGRADE_DIR}"
   if ! upgrade_read_herdr; then
-    [[ -e "${d}/checked" ]] || { : > "${d}/checked"; echo "herdr's agent list could not be read before the first round, so the closed check did not run" >> "${d}/summary"; }
+    if [[ ! -e "${d}/checked" ]]; then
+      : > "${d}/checked"; echo "herdr's agent list could not be read before the first round, so the closed check did not run" >> "${d}/summary"
+      echo "will move: not known, as herdr's agent list could not be read before the first round"
+    fi
     return 1
   fi
   prev=""; [[ ! -f "${d}/list" ]] || prev="$(upgrade_open < "${d}/list")"
   upgrade_list "$1" "$2" > "${d}/list"
-  if [[ -e "${d}/checked" ]]; then upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; fi
+  if [[ -e "${d}/checked" ]]; then upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && ( "${cur}" == old || -e "${d}/hand-${name}" ) ]] || continue
     ! grep -q "^${name}"$'\t' "${d}/list" || continue   # loose-match: ok agent names are [a-z0-9_-], anchored by ^ and a tab
@@ -6338,6 +6519,15 @@ upgrade_reread() {
       upgrade_left "${name}" "it left herdr's agent list while paused for its handover"
     else upgrade_left "${name}" "it left herdr's agent list before it was moved"; fi
   done <<< "${prev}"
+}
+
+# upgrade_will_move <version> — print the run's `will move:` line, once, before any agent is touched:
+# the agents in the run's list (list) not on <version>, less those skipped as closed (upgrade_open),
+# or none, saying why. upgrade_detach prints it for a detached run, as merge --release --upgrade does.
+upgrade_will_move() {
+  local names
+  names="$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')"
+  echo "will move:${names:- none (no agent in its scope is on a version older than $1, closed ones left out)}"
 }
 
 # upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round
@@ -6549,9 +6739,14 @@ upgrade_reopen() {
 # upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
 # left on its old version for <why>; its line goes in the summary upgrade prints at the end. One
 # already on this version (a conductor paused for its builders) is never left: it is kept, named
-# with <why>, and fails nothing.
+# with <why>, and fails nothing. One whose fresh start had not finished (its freshrun- file,
+# upgrade_fresh's) is left, whatever version restart recorded, on its own line.
 upgrade_moved() { : > "${UPGRADE_DIR}/done-$1"; echo "$2" >> "${UPGRADE_DIR}/summary"; }
 upgrade_left() {
+  if [[ -e "${UPGRADE_DIR}/freshrun-$1" ]]; then
+    rm -f "${UPGRADE_DIR}/freshrun-$1"; : > "${UPGRADE_DIR}/left-$1"
+    echo "$1: not moved, its fresh start did not finish: $2" >> "${UPGRADE_DIR}/summary"; return 0
+  fi
   if [[ "$(agent_version "$1")" == "${UPGRADE_NEW}" ]]; then
     : > "${UPGRADE_DIR}/kept-$1"; echo "$1: already on ${UPGRADE_NEW}: $2" >> "${UPGRADE_DIR}/summary"; return 0
   fi
@@ -6671,19 +6866,20 @@ upgrade_request() {
 }
 
 # upgrade_restart <name> <pane> <role> <version> <end-ms> [then] — restart <name> (upgrade_one) and
-# tell it (upgrade_told) in a subshell, so a die stops that agent alone; its env: names first, before
+# tell it (upgrade_told) in a subshell, so a die stops that agent alone; a builder upgrade_one started
+# fresh (its fresh- file) is told nothing, as its new brief names this version; its env: names first, before
 # anything is sent. A die's message is why it is left, with upgrade_one's resume hint once its claude
 # has exited (upgrade_hint). Exits 2, leaving nothing, when the agent was busy by <end-ms>. One whose
 # session is gone by upgrade_one's own idle check (its closing- file) is skipped as closed
 # (upgrade_closed), not left, and it exits 0.
 upgrade_restart() {
   local why="${UPGRADE_DIR}/why" w
-  rm -f "${why}" "${UPGRADE_DIR}/hint-$1" "${UPGRADE_DIR}/busy-$1" "${UPGRADE_DIR}/closing-$1"
+  rm -f "${why}" "${UPGRADE_DIR}/hint-$1" "${UPGRADE_DIR}/busy-$1" "${UPGRADE_DIR}/closing-$1" "${UPGRADE_DIR}/fresh-$1" "${UPGRADE_DIR}/freshrun-$1"
   # shellcheck disable=SC2034 # DIE_FILE and DIE_LEVEL are die's, this subshell's own
   if ( DIE_FILE="${why}"; DIE_LEVEL="${BASH_SUBSHELL}"
        names="$(upgrade_env "$1" "$3" "$(upgrade_epic "$1" "$3")")" || die "$1: ${names}, left on $(agent_version "$1")"
        upgrade_one "$1" "$2" "${names}" "$4" "$5"
-       upgrade_told "$1" "$2" "$4" "${6:-}" ) </dev/null; then return 0; fi
+       [[ -e "${UPGRADE_DIR}/fresh-$1" ]] || upgrade_told "$1" "$2" "$4" "${6:-}" ) </dev/null; then return 0; fi
   if [[ -e "${UPGRADE_DIR}/busy-$1" ]]; then rm -f "${UPGRADE_DIR}/busy-$1"; return 2; fi
   if [[ -e "${UPGRADE_DIR}/closing-$1" ]]; then rm -f "${UPGRADE_DIR}/closing-$1"; upgrade_closed "$1" "$2"; return 0; fi
   w="$(cat "${why}" 2>/dev/null)" || w=""
@@ -6830,14 +7026,16 @@ UPGRADE_HINT=""
 # (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
 # the one agents.tsv recorded, followed through its resume command to where a /clear moved it
 # (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
-# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# claude ran with (herdr pane process-info). With no session from either, a builder of a story on the
+# board (upgrade_story) is started fresh once its claude exits (upgrade_fresh); any other agent is
+# left. The resume files stay named for agents.tsv's id, which
 # a later /clear and swarm.sh restart read. With less than a round left before the run's end
 # (UPGRADE_HALT) it sends no key and leaves the agent, and the start's --timeout is never past that
 # end (upgrade_start_ms). Any failure once claude
 # has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
 # stops only this agent.
 upgrade_one() {
-  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names fresh=""
   old="$(agent_version "${name}")"
   names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
   upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
@@ -6855,13 +7053,24 @@ upgrade_one() {
     out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
     [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
     key="$(recorded_session "${name}")"
-    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
-    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
-    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
-    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
-    session="$(recorded_current "${name}")"
-    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
-    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+    if [[ -z "${key}" ]]; then
+      # With no session to resume, a builder of a story on the board starts fresh from a handover brief
+      # (swarm.sh restart); any other agent has no brief to start from, and stays where it is.
+      fresh="$(upgrade_story "${name}")" \
+        || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed, and it builds no one story on the board, so it cannot be started fresh; left on ${old}"
+      # restart's refusals first, before a key is sent: one it refuses keeps its pane and its claude.
+      if ! why="$( (restart_build "${fresh}" check) 2>&1 >/dev/null </dev/null)"; then
+        why="${why##*$'\n'}"
+        die "${name}: no session to resume, and swarm.sh restart ${fresh} refuses a fresh start (${why#swarm: }), so it is not stopped; left on ${old}"
+      fi
+    else
+      # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+      # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+      # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+      session="$(recorded_current "${name}")"
+      if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+      else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+    fi
   fi
   out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
   [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
@@ -6869,16 +7078,19 @@ upgrade_one() {
   [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
   cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
   if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
-  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
-  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  if [[ -z "${fresh}" ]]; then
+    resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+    why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  fi
   # The ctrl+c below cannot be taken back, so a restart with less than a round left before the run's
   # end (UPGRADE_HALT) is not begun: its start, cut off there, would leave the pane without its claude.
   [[ -z "${UPGRADE_HALT}" ]] || (( UPGRADE_HALT - $(now_ms) >= $(upgrade_round_ms) )) \
     || die "${name}: too near the end of the run to restart it, left on ${old}"
-  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  [[ -n "${fresh}" ]] || resume_file "${name}" "${key}" "${names}" "${resume[@]}"
   a="$(upgrade_path)"
   # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
-  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+  if [[ -n "${fresh}" ]]; then UPGRADE_HINT="${name}: not started again; swarm.sh restart ${fresh} starts a fresh builder for it once pane ${pane} is closed"
+  else UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"; fi
   # In a file too, there until the restart succeeds: a TERM to upgrade runs no EXIT trap here.
   [[ -z "${UPGRADE_DIR}" ]] || echo "${UPGRADE_HINT#*: }" > "${UPGRADE_DIR}/hint-${name}"
   trap 'echo "swarm: ${UPGRADE_HINT}" >&2' EXIT
@@ -6890,6 +7102,7 @@ upgrade_one() {
     [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read after the ctrl+c, so whether claude exited is not known"
     [[ ${try} -lt 3 ]] || die "${name}: claude did not exit on ctrl+c, left on ${old}"
   done
+  [[ -z "${fresh}" ]] || { upgrade_fresh "${name}" "${pane}" "${fresh}" "${a}" "$4"; return; }
   local -x SWARM_RESUME="${RESUME_DIR}/${key}.argv"
   PATH="${a}" clean_env "${pane}" "${name}" "${names}" keep   # the agent's PATH; herdr below still runs from the lead's
   out="$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "$(upgrade_start_ms)" -- --resume "${session}" ${flags[@]+"${flags[@]}"} 2>&1)" \
@@ -6902,6 +7115,46 @@ upgrade_one() {
   [[ -n "${rc}" ]] && herdr pane report-agent "${pane}" --source swarm --agent claude --state idle --seq "${rc}" \
       --agent-session-id "${session}" -- "${resume[@]}" >/dev/null 2>&1 \
     || echo "swarm: ${name}: herdr did not take its resume command; its next prompt's hook reports it" >&2
+}
+
+# upgrade_fresh <name> <pane> <slug> <path> <version> — upgrade_one's end for a builder with no
+# session to resume, once its claude has exited: close <pane>, then start a fresh builder for <slug>
+# with this version's swarm.sh restart, with <path> as its PATH (upgrade_path), which builds its
+# handover brief; upgrade_one ran restart's checks (restart_build's check) before the first ctrl+c.
+# Its fresh- file tells upgrade_restart it needs no new path, its line says it started fresh, and a
+# failed restart leaves it, naming restart's last line. Still bash, as restart is: the port-upgrade epic moves it to Go.
+upgrade_fresh() {
+  local out rc=0 old
+  old="$(agent_version "$1")"
+  herdr pane close "$2" >/dev/null 2>&1 </dev/null \
+    || die "$1: its claude exited, but pane $2 could not be closed for a fresh start: close it, then run swarm.sh restart $3"
+  # restart records the new version as soon as its builder starts (start_agent's record_agent), before
+  # its brief is in: freshrun- keeps upgrade_left from reading that record until restart has succeeded,
+  # whether restart fails or the run is stopped meanwhile (upgrade_stopped).
+  [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/freshrun-$1"
+  out="$(PATH="$4" SWARM_PROJECT="${PROJECT_DIR}" "${BASH}" "${SWARM_HOME}/bin/swarm.sh" restart "$3" </dev/null 2>&1)" || rc=$?
+  [[ -z "${out}" ]] || printf '%s\n' "${out}" >&2
+  [[ ${rc} -eq 0 ]] || die "$1: swarm.sh restart $3 did not start it fresh (${out##*$'\n'}), left on ${old}"
+  trap - EXIT
+  [[ -z "${UPGRADE_DIR}" ]] || { rm -f "${UPGRADE_DIR}/hint-$1" "${UPGRADE_DIR}/freshrun-$1"; : > "${UPGRADE_DIR}/fresh-$1"; }
+  upgrade_moved "$1" "$1: ${old} -> $5, started fresh from a handover brief: no session to resume"
+  { mkdir -p "${VERSIONS_DIR}" && echo "$5" > "${VERSIONS_DIR}/$1"; } || true
+}
+
+# upgrade_story <name> — the slug of the one story on the board whose builder <name> is, by its newest
+# agents.tsv line's role (one of BUILDER_ROLES); fails for any other agent, and when two stories'
+# slugs cut to the same agent name (agent_name keeps 32 characters), as which one it builds is not known.
+upgrade_story() {
+  local f role slug=""
+  role="$(awk -F'\t' -v n="$1" 'NF == 7 && $3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" || role=""
+  [[ -n "${role}" && " ${BUILDER_ROLES} " == *" ${role} "* ]] || return 1
+  while IFS= read -r f; do
+    f="$(basename "${f}" .md)"
+    [[ "$(agent_name "${f}")" == "$1" ]] || continue
+    [[ -z "${slug}" ]] || return 1
+    slug="${f}"
+  done < <(board stories)
+  [[ -n "${slug}" ]] && printf '%s\n' "${slug}"
 }
 
 # upgrade_flags <pane> — claude_flags over herdr pane process-info for <pane>; exits 4 when herdr's

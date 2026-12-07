@@ -45,9 +45,12 @@ EV="${P}/.swarm/events.tsv"; ev0="$(awk -F'\t' '$2 == "upgrade"' "${EV}" 2>/dev/
 (cd "${P}" && exec python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
   bash -c '"$@" > "$0" 2>&1; sleep 60' "${H}/starter.out" env "${ENVV[@]}" SWARM_UPGRADE_WAIT_MS=120000 bash "${SWARM}" upgrade e) &
 spid=$!
-for _ in $(seq 150); do [[ -s "${P}/.swarm/upgrade.pid" ]] && grep -q 'runs detached' "${H}/starter.out" 2>/dev/null && break; sleep 0.2; done
+for _ in $(seq 150); do [[ -s "${P}/.swarm/upgrade.pid" ]] && grep -q '^will move:' "${H}/starter.out" 2>/dev/null && break; sleep 0.2; done
 UPID="$(sed -n 's/.*: pid \([0-9]*\), log .*/\1/p' "${H}/starter.out")"
 check "it prints the detached run's pid and log" "yes" "$(has "swarm.sh upgrade runs detached until every agent is moved: pid ${UPID}, log ${ULOG}" "$(cat "${H}/starter.out")")"
+# The starter prints the worker's will move: line too, as merge --release --upgrade shows it. If it
+# printed only the pid and log, the agents a release moves would be named nowhere but the log.
+check "and the agents its worker will move, from the worker's log" "will move: conduct-e b1 b2" "$(grep '^will move:' "${H}/starter.out")"
 kill -HUP -- "-${spid}" 2>/dev/null || true; kill -TERM -- "-${spid}" 2>/dev/null || true; wait "${spid}" 2>/dev/null || true
 sleep 1   # time for a run that shared the starter's process group to die of it
 check "the starting shell is gone, the upgrade runs on" "gone|runs" \

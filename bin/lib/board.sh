@@ -2275,6 +2275,37 @@ stage_gate() (
   done <<< "$2"
 )
 
+# story_taken <reader> <paths> <epic> <body file> — board-pr open's refusal of a plan PR that writes
+# over a story another plan owns: for the first <board>/stories/<slug>.md among <paths> (one a line;
+# README.md excepted) that the base has, read through <reader> as epic_unticketed reads it, with an
+# epic: other than <epic> or none, the line that says so, naming the slug and that epic. <epic> is the
+# plan's own (scope-<epic>, an epic: made clean as board_pr_names does matching it too), empty for a
+# plan-<hld>, which writes no story. A story the <body file>
+# names on a line of its own, "Folds in: <slug>" (then a space and why, or nothing), passes: the
+# plan's contradiction that folds it in on purpose. A read error prints why and fails.
+# The Go port of board-pr open's checks (board-pr-checks-go) picks this up.
+story_taken() {
+  local pre p s rc was e
+  pre="$(board_rel)"
+  while IFS= read -r p; do
+    s="${p#"${pre}stories/"}"
+    [[ "${p}" == "${pre}stories/"* && "${s}" =~ ^[^/]+\.md$ && "${s}" != README.md ]] || continue
+    s="${s%.md}"
+    rc=0; was="$("$1" base "${p}")" || rc=$?
+    [[ ${rc} -ne 1 ]] || continue
+    [[ ${rc} -eq 0 ]] || { echo "cannot read ${p} at the base"; return 1; }
+    e="$(slug_list "$(get_fm - epic <<< "${was}")")"
+    # The plan's name is the epic's file name made clean, as board_pr_names reads it (H.dot: h-dot).
+    [[ -z "$3" || -z "${e}" || ( "${e}" != "$3" \
+      && "$(tr '[:upper:]' '[:lower:]' <<< "${e}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')" != "$3" ) ]] || continue
+    S="Folds in: ${s}" awk '$0 == ENVIRON["S"] || index($0, ENVIRON["S"] " ") == 1 { f = 1 } END { exit !f }' "$4" \
+      && continue
+    if [[ -n "${e}" ]]; then e="epic ${e}'s story"; else e="a story with no epic:"; fi
+    echo "this plan changes ${s}, ${e} on $("$1" ref); give the plan's story another slug, or, to fold ${s} in on purpose, name it under the plan's contradictions and put the line \"Folds in: ${s}\" in the body file"
+    return 0
+  done <<< "$2"
+}
+
 # epic_was_active <reader> <path> <head bytes> — true when the epic at <path> is active at the base, as
 # epic_unticketed reads it: at <path>, or, absent there, at the old path "<reader> from" names when that
 # is an epic too and the epic keeps its heading (epic_heading); then it prints that base copy's stage
@@ -2578,10 +2609,9 @@ plan_hld() {
 # and internal/layersx/ are none of them.
 OWN_PROTECTED='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/|\.claude-plugin/'
 
-# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_hold):
+# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_unlifted):
 # every one but .claude-plugin/, which the release reads. A directory added to OWN_PROTECTED and not
 # here stays held under code, so the two lists can only drift towards a hold.
-# shellcheck disable=SC2034 # protected_hold, in merge.sh, reads it
 OWN_CODE='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/'
 
 # own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), both in lower
@@ -2597,10 +2627,10 @@ own_repo() {
 # in <owner/repo>, the PR's repo, in the order given: those under .claude/, .github/ or hooks/, and a
 # root Makefile, GNUmakefile or makefile (in any repo: what checks a merge or what the agents may do);
 # and those under OWN_PROTECTED in this plugin's own repo (own_repo), or in every repo when own_repo
-# cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written;
-# protected_hold holds a story PR touching one under merge = agent, with any-case in any case of
-# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh, unless
-# merge_protected lifts the hold (code lifts it only for paths under OWN_CODE).
+# cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written,
+# unless merge_protected lifts it (protected_unlifted); protected_hold holds a story PR touching one,
+# with any-case in any case of letters, since a case-insensitive checkout (macOS's default) reads
+# Hooks/x.sh as hooks/x.sh, unless merge_protected lifts the hold.
 protected_paths() {
   local i="" rc=0 re='\.claude/|\.github/|hooks/|(GNUmakefile|makefile|Makefile)$'
   [[ "${2:-}" != any-case ]] || i=i
@@ -2609,11 +2639,26 @@ protected_paths() {
   grep "-${i}E" "^(${re})" || true   # loose-match: ok the variables are the -i flag and a regex built from constant literals
 }
 
+# protected_unlifted — the protected paths on stdin (protected_paths' output), one a line, that
+# merge_protected does not lift, in the order given: none under on, those outside OWN_CODE (in any case
+# of letters) under code, and every one under off. pr_hld and protected_hold both filter through it, so
+# under merge = human an HLD merge grant covers a protected path exactly when merge = agent's hold
+# lifts it. Ported with protected_hold's code filter by protected-switch.
+protected_unlifted() {
+  # shellcheck disable=SC2154 # load_config assigns it with printf -v
+  case "${CFG_merge_protected}" in
+    on) cat > /dev/null ;;
+    code) grep -ivE "^(${OWN_CODE})" || true ;;   # loose-match: ok a constant regex of literal paths
+    *) cat ;;
+  esac
+}
+
 # pr_hld <pr-url> [<sha> <base>] — the one agreed HLD over a PR (one_hld), or nothing: over the stories whose prs:
 # lists it (pr_stories) and, for a PR in the project's repo, over the epics/*.md and stories/*.md it
 # touches, each as the board has it (a file the PR deletes too) and as the PR's head has it, read in a
 # copy of the board's epics with the head's over them; the HLDs always the board's. A PR that touches
-# a protected path (protected_paths), or the board's hld/, is under none: only the user changes those. The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
+# a protected path (protected_paths) that merge_protected does not lift (protected_unlifted), or the
+# board's hld/, is under none: only the user changes those. The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
 # lists that touches any file but the board's epics and stories is under none too. With <sha> and
 # <base>, the head and base branch merge pinned: the files are <base>...<sha>'s (300 at most, else it
 # cannot list them all), and a PR whose head or base is not those prints "<head> <base>" and exits
@@ -2648,7 +2693,7 @@ pr_hld() (
   fi
   st="$(ci_gate files-status "${repo}" "${n}" "${count}" ${at[@]+"${at[@]}"})" || die "grants: cannot list every file ${url} changes: ${st}"
   info="$(cut -d' ' -f2- <<< "${st}")"
-  [[ -z "$(protected_paths "${repo}" <<< "${info}")" ]] || return 0
+  [[ -z "$(protected_paths "${repo}" <<< "${info}" | protected_unlifted)" ]] || return 0
   if [[ "${repo}" != "${own}" ]]; then head=""   # the board is not in its repo, so none of its files is a board file
   # A PR that touches the board's hld/ is under none, but for the board PR that plans an HLD, whose
   # head can be read.
@@ -2931,6 +2976,18 @@ story_deps() {
   [[ -z "${on}" ]] || printf ' %s' "$(fm_list "$1" stacked_on)"
 }
 
+# epic_deps <story> — the depends_on slugs of the story's epic (fm_list), less the epic's parent:,
+# which is open for as long as the child is (as epic_holding_deps reads it); none for a story with no
+# epic or whose epic file is gone. A story waits on these as well as on its own story_deps.
+epic_deps() {
+  local e f b parent out=""
+  e="$(fm "$1" epic)"; f="${BOARD}/epics/${e}.md"
+  [[ -n "${e}" && -f "${f}" ]] || return 0
+  parent="$(fm_list "${f}" parent)"
+  for b in $(fm_list "${f}" depends_on); do [[ " ${parent} " == *" ${b} "* ]] || out+=" ${b}"; done
+  printf '%s' "${out# }"
+}
+
 # fm_list <file> <key> — <key>'s slugs in its front matter (slug_list).
 fm_list() { slug_list "$(get_fm "$1" "$2")"; }
 
@@ -2956,12 +3013,15 @@ open_deps() {
   printf '%s' "${open# }"
 }
 
-# blocked_why <story> — why a blocked story waits: its open depends_on slugs, or that none are left.
+# blocked_why <story> — why a blocked story waits: its open depends_on slugs, its epic's open ones
+# (epic_deps), or that none are left.
 blocked_why() {
-  local deps open
+  local deps open eopen
   deps="$(story_deps "$1")"; open="$(open_deps "${deps}")"
+  [[ -z "${deps// /}" ]] || eopen="$(open_deps "$(epic_deps "$1")")"
   if [[ -n "${open}" ]]; then
     if lead_blocked "$1"; then echo "by ${open}, which no agent builds"; else echo "by ${open}"; fi
+  elif [[ -n "${eopen:-}" ]]; then echo "its depends_on is finished, but its epic $(fm "$1" epic) waits on ${eopen}"
   elif [[ -n "${deps// /}" ]]; then echo "its depends_on is finished: swarm.sh unblock readies it"
   else echo "by hand: no depends_on"
   fi
@@ -3026,7 +3086,8 @@ clash_parent() {
 
 # unblock — a finished story is deleted or marked done, so a blocked story whose every depends_on
 # slug is finished, and names no hand step, is ready. So is one stacked_on its open ones; one that
-# only an old build keeps from it is printed as not stacked. A child review held keeps its worktree
+# only an old build keeps from it is printed as not stacked. Either waits, blocked and not stacked,
+# while its epic's depends_on (epic_deps) has an open slug. A child review held keeps its worktree
 # and held_by:, and its line says to merge the base in and review it again; with its worktree gone
 # it is readied plainly, without held_by: or the prs: line the hold kept, to be built fresh. An old
 # blocked_by line stays; nothing reads it. Prints each story it flips.
@@ -3038,6 +3099,7 @@ unblock() {
     slug="$(basename "${story}" .md)"
     deps=$(story_deps "${story}")
     [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
+    [[ -z "$(open_deps "$(epic_deps "${story}")")" ]] || continue   # its epic still waits
     open="$(open_deps "${deps}")"; why=""
     if [[ -n "${open}" ]]; then
       rc=0; on="$(stacked_on "${story}" "${open}")" || rc=$?

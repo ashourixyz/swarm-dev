@@ -71,6 +71,14 @@ story_pr; rm "${P}/docs/stories/s2.md"; merge "${URL}"
 is "a story merge that readies nothing: exits 0" 0 "${rc}"
 check "a story merge that readies nothing: the note says so" noted "The PR ${URL} of story s just merged; it made no story of epic e ready to start."
 
+# --- Epic e waits on g, an open epic: unblock leaves s2 blocked, so the note names no story to start.
+story_pr; printf -- '---\nstatus: active\n---\n' > "${P}/docs/epics/g.md"
+printf -- '---\nstatus: active\ndepends_on: [g]\n---\n' > "${P}/docs/epics/e.md"; merge "${URL}"
+printf -- '---\nstatus: active\n---\n' > "${P}/docs/epics/e.md"; rm "${P}/docs/epics/g.md"
+is "a story merge while its epic waits on an open epic: exits 0" 0 "${rc}"
+check "a story merge while its epic waits on an open epic: the note names no story to start" \
+  noted "The PR ${URL} of story s just merged; it made no story of epic e ready to start."
+
 # --- h, a child review held on s with its build kept, is named apart: unblock readies it as held. w,
 # blocked on s with a build already there, is not to start: unblock --startable leaves it out.
 story_pr; item h "status: blocked" "depends_on: [s]" "epic: e" "held_by: s" "prs: https://github.com/o/r/pull/8"

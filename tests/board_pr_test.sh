@@ -608,6 +608,46 @@ tag_main v0.30.0
 staged stage-v0-31-0 x s31a.md v0.31.0; ep stage-v0-31-0 epics/s31b.md '---\nstatus: active\nstage: v0.31.0\nhld: h-ok\n---\n\n# s31b\n'
 guard_opens stage-v0-31-0 "next's stage PR: tag v0.30.0, a v0.30.0 epic still active, v0.31.0 epics set active"
 
+# --- A plan PR (scope-<epic>, plan-<hld>) that changes a story another epic owns on origin/main, or
+# one with no epic:, is refused, naming the slug and that epic, unless its body file folds the story in
+# with a line "Folds in: <slug>". Its own epic's stories, new stories and other kinds of board PR pass.
+for e in pe-a pe-b pe-c pe-other; do on_main "board/epics/${e}.md" "---\nstatus: draft\n---\n\n# ${e}\n"; done
+on_main board/stories/st-own.md '---\nstatus: ready\nepic: pe-a\n---\n\n# st-own\n'
+on_main board/stories/st-theirs.md '---\nstatus: ready\nepic: pe-other\n---\n\n# st-theirs\n'
+on_main board/stories/st-theirs2.md '---\nstatus: ready\nepic: [pe-other]\n---\n\n# st-theirs2\n'
+on_main board/stories/st-loose.md '---\nstatus: ready\n---\n\n# st-loose\n'
+git -C "${P}" fetch -q origin
+# taken <slug> <whose> — the refusal for story <slug>, which is <whose> on origin/main.
+taken() { echo "board-pr: this plan changes $1, $2 on origin/main; give the plan's story another slug, or, to fold $1 in on purpose, name it under the plan's contradictions and put the line \"Folds in: $1\" in the body file"; }
+# fold_body <line>... — body.md with the plan's report and each <line>.
+fold_body() { { echo "The plan."; printf '%s\n' "$@"; } > "${ROOT}/body.md"; }
+fold_body
+bpr start scope-pe-a
+ep scope-pe-a stories/st-new.md '---\nstatus: ready\nepic: pe-a\n---\n\n# st-new\n'
+ep scope-pe-a stories/st-own.md '---\nstatus: ready\nepic: pe-a\n---\n\n# st-own, rewritten\n'
+ep scope-pe-a stories/st-theirs.md '---\nstatus: ready\nepic: pe-a\n---\n\n# st-theirs, the plan'"'"'s own\n'
+guard_refused scope-pe-a "a plan that writes over another epic's story" "$(taken st-theirs "epic pe-other's story")"
+fold_body "Folds in: st-theirs-2" "folds in: st-theirs" " Folds in: st-theirs" "Folds in: st-theirs, st-x"
+guard_refused scope-pe-a "a body naming only a longer slug, another case or an indented line" "$(taken st-theirs "epic pe-other's story")"
+fold_body "Contradictions:" "Folds in: st-theirs (pe-other's): the same topic"
+guard_opens scope-pe-a "the same plan, its body folding st-theirs in"
+fold_body
+bpr start scope-pe-b; ep scope-pe-b stories/st-loose.md '---\nstatus: ready\nepic: pe-b\n---\n\n# st-loose\n'
+guard_refused scope-pe-b "a plan that writes over a story with no epic:" "$(taken st-loose "a story with no epic:")"
+bpr start scope-pe-c; rm "${ROOT}/proj-wt/_board-scope-pe-c/board/stories/st-theirs2.md"
+guard_refused scope-pe-c "a plan that deletes another epic's story, its epic: a list" "$(taken st-theirs2 "epic pe-other's story")"
+bpr start plan-h-ok; ep plan-h-ok stories/st-own.md '---\nstatus: ready\nepic: pe-a\n---\n\n# st-own, by the HLD plan\n'
+guard_refused plan-h-ok "an HLD's plan that changes any epic's story" "$(taken st-own "epic pe-a's story")"
+# An epic whose file name board_pr_kind makes clean (Pe.Dot.md, planned as scope-pe-dot) owns its stories.
+on_main board/epics/Pe.Dot.md '---\nstatus: draft\n---\n\n# Pe.Dot\n'
+on_main board/stories/st-dot.md '---\nstatus: ready\nepic: Pe.Dot\n---\n\n# st-dot\n'
+git -C "${P}" fetch -q origin
+bpr start scope-pe-dot; ep scope-pe-dot stories/st-dot.md '---\nstatus: ready\nepic: Pe.Dot\n---\n\n# st-dot, rewritten\n'
+guard_opens scope-pe-dot "a plan for Pe.Dot.md that changes its own story"
+bpr start edit-theirs; ep edit-theirs stories/st-theirs2.md '---\nstatus: ready\nepic: pe-other\n---\n\n# st-theirs2, fixed\n'
+guard_opens edit-theirs "a story-scope edit to another epic's story"
+fold_body "The board edit."
+
 # --- board_dir = .: the board is its own paths at the root (board_paths), as merge --board has it, so
 # open takes a story and refuses any other file.
 printf 'board_dir = .\n' > "${P}/.claude/swarm/config"

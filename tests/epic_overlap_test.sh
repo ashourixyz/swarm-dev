@@ -177,7 +177,8 @@ check "a shorthand inherits the previous entry's repo with its file" \
   "warning: xb (epic e2) is open and touches src/a.go:y; start xn after it merges" "$(warns xn)"
 other "status: review" "epic: e2" "touches: [other: docs/y.md]"; subject xf "[docs/y.md]"
 check "the same file in another repo does not overlap" "none" "$(warns xf)"
-# Parts: a bare file clashes only with the bare file; two parts clash when their first words match.
+# Parts: a bare file clashes only with the bare file; two parts clash when one's words past a leading
+# section marker or article are the start of the other's.
 check "a bare file does not clash with a part of it, nor one part with another" "none|none" \
   "$(other "status: review" "epic: e2" "touches: [bin/swarm.sh:load_config]"; subject xg "[bin/swarm.sh]"; warns xg)|$(
   other "status: review" "epic: e2" "touches: [bin/swarm.sh:load_config]"; subject xg2 "[bin/swarm.sh:main]"; warns xg2)"
@@ -189,9 +190,12 @@ check "a part's first word skips a leading section marker or article, in either 
   "$(other "status: review" "epic: e2" "touches: [docs/x.md:§ The audit log]"; subject xu1 "[docs/x.md:§ The lead]"; warns xu1)|$(
   other "status: review" "epic: e2" "touches: [docs/x.md:the clash rule]"; subject xu2 "[docs/x.md:the merge table]"; warns xu2)|$(
   other "status: review" "epic: e2" "touches: [docs/x.md:§ A]"; subject xu3 "[docs/x.md:§ B]"; warns xu3)"
-check "and two parts whose first word past them is the same still clash" \
-  "warning: xb (epic e2) is open and touches docs/x.md:§ The lead wakeups paragraph; start xu4 after it merges" \
-  "$(other "status: review" "epic: e2" "touches: [docs/x.md:§ The lead wakeups paragraph]"; subject xu4 "[docs/x.md:§ The lead kinds paragraph]"; warns xu4)"
+check "two parts that share a first word and differ past it do not clash" "none|none" \
+  "$(other "status: review" "epic: e2" "touches: [docs/x.md:§ The lead wakeups paragraph]"; subject xu4 "[docs/x.md:§ The lead kinds paragraph]"; warns xu4)|$(
+  other "status: review" "epic: e2" "touches: [docs/x.md:merge queue]"; subject xu5 "[docs/x.md:merge base]"; warns xu5)"
+check "and a part clashes with a longer one that starts with it" \
+  "warning: xb (epic e2) is open and touches docs/x.md:§ The lead; start xu6 after it merges" \
+  "$(other "status: review" "epic: e2" "touches: [docs/x.md:§ The lead]"; subject xu6 "[docs/x.md:the lead wakeups paragraph]"; warns xu6)"
 other "status: review" "epic: e2" "touches: [bin/swarm.sh:load_config]"; subject xs1 "[bin/swarm.sh]"; subject xs2 "[bin/swarm.sh:load_config (CFG)]"
 rc1=0; run story --strict xs1 >/dev/null || rc1=$?; rc2=0; out="$(run story --strict xs2)" || rc2=$?
 check "story --strict across epics starts a story whose bare file another epic's open story names a part of, and refuses one naming the same part" \
