@@ -2247,7 +2247,7 @@ starts from origin's base, so it reads the old story text until that PR merges: 
 start again, a story whose edit is still in a board PR.
 
 Start every story, a retry too, with \`swarm.sh story --strict <slug>\`. It refuses when an open story
-of another epic (in review, or with its builder open) touches the same part (by its first word) of a
+of another epic (in review, or with its builder open) touches the same part (or one that starts with it) of a
 file, or both name the bare file. On a refusal
 that says the named story \`is open\`, start yours in a later wave, after the named story merges.$(costs_wait_rule) On
 one that says it \`cannot tell\` (herdr could not list its agents, or the board's touches could not
@@ -2448,14 +2448,14 @@ EOF
 # conductor sends every nudge: wait --idle first, and tell only when that wait returns 0, which it does
 # only on idle or done, so a builder still working, stalled, stepped up, stuck or on an expired login is
 # never told (tests/nudge_idle_test.sh runs that form). Git merges
-# edits to different parts of one file, so only the same part (by its first word) or two bare files hold a
+# edits to different parts of one file, so only the same part (or one that starts with it) or two bare files hold a
 # story back; a bare file does not clash with a part of it, and a list file merge keeps both sides of
 # (internal/listfile) holds none back.
 clash_rule() {
   cat <<EOF
-Two stories clash only when their \`touches\` name the same file in the same repo and the same first
-word of a part (\`file:part\`), or when both name the bare file (no \`:part\`). A bare file does not clash with a part of it.
-A part's first word skips a leading \`§\`, \`#\`, "the", "a" or "an".
+Two stories clash only when their \`touches\` name the same file in the same repo and the same part
+(\`file:part\`) or a part and a longer one that starts with its words, or when both name the bare file (no \`:part\`). A bare file does not clash with a part of it.
+A part's words are compared past a leading \`§\`, \`#\`, "the", "a" or "an", so \`x.md:merge queue\` and \`x.md:merge base\` do not clash.
 Otherwise both build at once, even in the same file.
 Two entries that both name a list file never clash, whatever their parts, since \`swarm.sh merge\` keeps both sides of a conflict in one: a \`.tsv\` file right under \`docs/port/\`, \`tests/nopy_list.txt\`, \`tests/speed_list.txt\` or \`scripts/test-map.tsv\`.
 A builder whose PR conflicts with its base

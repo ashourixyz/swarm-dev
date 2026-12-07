@@ -31,7 +31,7 @@ fx_touches_rows_body() {
   P="${ROOT}/proj"
   local st="${P}/.swarm/board-state/stories" bin
   mkdir -p "${P}/board/stories" "${st}" "${P}/repos/r"
-  rows_story me "status: ready" "epic: e1" "depends_on: [parent]" "touches: [bin/a.sh:f run, docs/port/names.tsv:row x, x.sh]"
+  rows_story me "status: ready" "epic: e1" "depends_on: [parent]" "touches: [bin/a.sh:f, docs/port/names.tsv:row x, x.sh]"
   rows_story parent "status: review" "epic: e2" "touches: [bin/a.sh:f]"
   rows_story child "status: ready" "epic: e2" "depends_on: [me]" "touches: [bin/a.sh:f]"
   rows_story same "status: ready" "epic: e1" "touches: [bin/a.sh:f]"

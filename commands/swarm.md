@@ -85,7 +85,7 @@ Repeat until a step below says stop:
    - `idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it`: the
      dependency looks over-broad. Both are stories an agent builds, and the dependency is not in review
      (a story a review holds is left out too). No entry of the story's `touches` clashes with one of
-     the dependency's (the same file and the same first word of the part, or both the bare file), and
+     the dependency's (the same file and the same part or one that starts with it, or both the bare file), and
      the story's `needs:` line does not name the dependency. An entry on a list file, one whose conflicts `swarm.sh merge` resolves itself, clashes with nothing. Drop it from the story's `depends_on`, so
      the story builds beside its dependency; or keep it and name it in the story's `needs:` line with
      what the story uses from it (`needs: <dep> (the function, the flag, the file)`), which silences

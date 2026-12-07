@@ -35,7 +35,8 @@ idle() {
 }
 LINE="idle: b waits on a but shares no touches part with it and needs nothing from it"
 
-check "a dependency sharing a part (same file, same first word) gives no line" "" "$(idle "x.sh:f check")"
+check "a dependency sharing a part (same file, one part the start of the other) gives no line" "" "$(idle "x.sh:f run now")"
+check "a dependency whose part shares only its first word gives the line" "${LINE}" "$(idle "x.sh:f check")"
 check "a dependency sharing the file with other parts gives the line" "${LINE}" "$(idle "x.sh:g")"
 check "a dependency that shares nothing but is named in needs gives no line" "" "$(idle "c.sh" "needs: a (its run flag)")"
 check "a needs: line that names another story leaves the line" "${LINE}" "$(idle "c.sh" "needs: z (its run flag)")"
@@ -60,7 +61,7 @@ LISTS="docs/port/names.tsv:row x, tests/nopy_list.txt:fx_x line, tests/speed_lis
 check "two ready stories whose only shared touches are list files both start" "" "$(rows "${LISTS}, bin/a.sh:f" "${LISTS}, bin/b.sh:f")"
 check "two ready stories that share only bare list files both start" "" "$(rows "docs/port/tests.tsv, tests/speed_list.txt" "docs/port/tests.tsv, tests/speed_list.txt")"
 check "two that share list files and a code part still clash, on the code part alone" \
-  "$(printf 'b\te2\tready\tbin/x.sh:f check')" "$(rows "${LISTS}, bin/x.sh:f run" "${LISTS}, bin/x.sh:f check")"
+  "$(printf 'b\te2\tready\tbin/x.sh:f check')" "$(rows "${LISTS}, bin/x.sh:f" "${LISTS}, bin/x.sh:f check")"
 check "a .tsv below docs/port/ is no list file, so it still clashes" \
   "$(printf 'b\te2\tready\tdocs/port/x/a.tsv')" "$(rows "docs/port/x/a.tsv" "docs/port/x/a.tsv")"
 

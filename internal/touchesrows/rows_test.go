@@ -29,7 +29,7 @@ func rowsBoard(t *testing.T) Board {
 	story := func(slug string, lines ...string) {
 		write(b.Stories+"/"+slug+".md", "---\n"+strings.Join(lines, "\n")+"\n---\n\n# "+slug+"\n")
 	}
-	story("me", "status: ready", "epic: e1", "depends_on: [parent]", "touches: [bin/a.sh:f run, docs/port/names.tsv:row x, x.sh]")
+	story("me", "status: ready", "epic: e1", "depends_on: [parent]", "touches: [bin/a.sh:f, docs/port/names.tsv:row x, x.sh]")
 	story("parent", "status: review", "epic: e2", "touches: [bin/a.sh:f]")
 	story("child", "status: ready", "epic: e2", "depends_on: [me]", "touches: [bin/a.sh:f]")
 	story("same", "status: ready", "epic: e1", "touches: [bin/a.sh:f]")
@@ -48,7 +48,8 @@ func rowsBoard(t *testing.T) Board {
 }
 
 // The rows bash's touches_rows printed for me on this board, through touches_rows.py's main mode,
-// recorded on 2026-12-06. If Rows stops leaving out a parent, a child or a story of me's own epic, a
+// recorded on 2026-12-06. me then touched bin/a.sh:f run, and touches bin/a.sh:f since the part rule
+// compares whole parts (2026-12-07), so rev and noepic still clash with it; no row changed. If Rows stops leaving out a parent, a child or a story of me's own epic, a
 // row for it appears. If it ignores held_by:, held reads review. If it stops reading status: from the
 // state file first, statefirst reads ready. If it clashes on a list file, list appears. If it sorts by
 // path, rev-b comes before rev. If it reads README.md as a story, or names an entry twice, or loses
