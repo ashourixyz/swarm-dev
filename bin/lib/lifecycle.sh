@@ -173,6 +173,12 @@ board_pr() {
       # So is one that goes active above the stage the base allows, whatever lead_epics says.
       f="$(stage_gate board_read "${files}")" || die "board-pr: ${f}"
       [[ -z "${f}" ]] || die "board-pr: ${f}"
+      # A plan writes over no story another plan owns, unless its body names the fold (story_taken).
+      if [[ "$(board_pr_kind "${name}" "${wt}${rel:+/${rel%/}}")" == plan ]]; then
+        f=""; [[ "${name}" != scope-* ]] || f="${name#scope-}"
+        f="$(story_taken board_read "${files}" "${f}" "$4")" || die "board-pr: ${f}"
+        [[ -z "${f}" ]] || die "board-pr: ${f}"
+      fi
       # A large epic's split (scope-<epic> leaves <epic> at status: split) waits for its split critic's
       # answer (commands/plan-epic.md step 0), written since this worktree started: an older one is an
       # abandoned draft's. Not since the children: the lead edits them after, to fix its findings. A
