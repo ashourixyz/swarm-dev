@@ -26,6 +26,18 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Port rules P13 and P14.
 - release_upgrade's port story is listed under the carve-out, as release-client's change to it was (critic).
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- version and update must need this copy's binary. Today neither does (docs/running.md:196-198,252-254), and the epic's Done when (markers, no python3 or curl) cannot hold otherwise. version-update-need-binary (fix: true, its own story, risk high) makes version skip its newer-version lookup when there is no binary, and makes update fetch this copy's binary first, and with none print a line naming the two claude plugin commands and exit 0. Say if you want another fallback, or a different line.
+- version's newer-version check keeps Python's tuple compare (plugin.Newer over merge.PyInt), not release.VersionGT as the first plan had it. VersionGT reads 1.2.0 as not above 1.2 and ignores a fourth field, where Python counts both, so reusing it would change behaviour in a port: true story. Say if you prefer VersionGT; it would then be its own fix: true story with an allow-list entry.
+- bounds added where bash had none: release_check's gh pr view, release_done's gh pr list, release_queue_empty's GraphQL read, release_tag's ls-remote and release_grant's git calls. The layers' deadline check needs one for gh, and patch-rules-go's gitBound (30 s) already does this for git. A hung gh or git then ends in that read's refusal line, where bash waited. Inside port: true stories only your agreement covers this (P1). update's two claude calls stay unbounded, as today; claude is not on the deadline check's list.
+- agent_projects' Go decodes every escape ast.literal_eval reads except \N{name}, as the standard library has no Unicode name table. A wrapper value with \N{...} ends the read in Go, where Python decoded it. The wrapper writes SWARM_PROJECT with repr (bin/lib/agents.sh:644), which never writes \N, so no real wrapper differs. Say if you want the table added.
+
 **Your part:**
 - Carve-out (HLD:480-485): every story that ports the release check, the docs gate or the release's confirmation is listed. The version and update story is not: neither is a gate. You clear the listed ones on the board PR.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
