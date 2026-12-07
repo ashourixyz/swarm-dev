@@ -210,9 +210,12 @@ const (
 // (no passphrase), signs; a key on disk (D) that is protected (P) and not cached needs a prompt.
 // Anything else, and no such line, is unknown.
 func keyinfo(text, grip string) Verdict {
+	// Both keygrips upper-cased and compared, as Python's .upper() == did. strings.EqualFold folds
+	// case by other rules, which differ from upper() on a few non-ASCII letters.
+	want := strings.ToUpper(grip)
 	for _, line := range pySplitlines(text) {
 		f := pyFields(line)
-		if len(f) <= infoProtection || f[0] != "S" || f[1] != "KEYINFO" || strings.ToUpper(f[infoGrip]) != strings.ToUpper(grip) {
+		if len(f) <= infoProtection || f[0] != "S" || f[1] != "KEYINFO" || strings.ToUpper(f[infoGrip]) != want {
 			continue
 		}
 		if f[infoCached] == infoIsCached || f[infoProtection] == infoClearKey {
@@ -301,7 +304,7 @@ func keyBlocks(listing string) [][]*key {
 		switch {
 		case (f[0] == recPrimary || f[0] == recSubkey) && last >= 0 && len(f) > colToken:
 			blocks[last] = append(blocks[last], &key{
-				ids:     []string{strings.ToUpper(f[colKeyID])},
+				ids:     []string{strings.ToUpper(f[colKeyID])}, // outcome-scan: ok gpg's --with-colons listing on stdout, not a row of events.tsv
 				created: digitsOrZero(f[colCreated]),
 				sign:    strings.Contains(f[colCaps], capSign) && !slices.Contains(unusable, f[colValidity]) && f[colToken] != tokenStub,
 			})
