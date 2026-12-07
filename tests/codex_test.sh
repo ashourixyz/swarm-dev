@@ -434,5 +434,53 @@ check "a codex-review whose temp file cannot be made fails" "fails" \
   "$([[ ${rc} -ne 0 ]] && echo fails || echo "exit 0")"
 left "a failed mktemp case"
 
+# --- builder_codex: off drops codex from the builder's brief alone. The builder runs no codex-review and
+# its PR body says codex: off (review bot), its review agent triages the review bot, and a plan's
+# codex-review (a bare call, as /hld and /plan-epic make) still runs codex. With on, or no setting, the
+# builder keeps its codex loop and the plan its codex. If codex_rule ignored builder_codex, a repo with a
+# bot would pay for both reviews; if codex-review skipped on it, the plans would lose codex. Each goes red.
+BP="${ROOT}/bproj"; BPR=https://github.com/o/r/pull/7; BHEAD=0123456789abcdef0123456789abcdef01234567
+mkdir -p "${BP}/.claude/swarm" "${BP}/docs/stories"
+git -c init.defaultBranch=main init -q "${BP}"
+printf '%s\n' --- "status: ready" "kind: code" "touches: [x.sh]" --- "" "# b1" "" "**Done when:**" "- it holds" > "${BP}/docs/stories/b1.md"
+# bsw <config line> <arg>... — swarm.sh in that project, its config the one line, with none of the caller's story, PR or agent.
+bsw() {
+  printf '%s\n' "$1" > "${BP}/.claude/swarm/config"; shift
+  (cd "${BP}" && env -u SWARM_PROJECT -u HERDR_ENV -u SWARM_STORY -u SWARM_PR -u SWARM_AGENT SWARM_CODEX_SECONDS="${LIMIT}" bash "${SWARM}" "$@" 2>&1)
+}
+# plan <config line> — a plan's codex-review main, as rc|ran|its codex= field: ran is yes when the stub ran.
+plan() {
+  local o r=0
+  rm -f "${BIN}/args"; o="$(bsw "$1" codex-review main < /dev/null)" || r=$?
+  printf '%s|%s|%s' "${r}" "$([[ -f "${BIN}/args" ]] && echo yes || echo "no, said: ${o}")" \
+    "$(grep -F codex-review "${BP}/.swarm/events.tsv" | tail -n 1 | grep -oE 'codex=[a-z]+' || true)"
+}
+stub 'echo "P2: nothing much"; exit 0'
+LOOP_START="SWARM_STORY=b1 SWARM_PROJECT=${BP} ${SWARM} codex-review main"
+for c in "builder_codex = off" "builder_codex = on" ""; do
+  b="$(bsw "${c}" _brief b1)"; r="$(bsw "${c}" _review-brief b1 "${BPR}" main "${BP}/.swarm/reviews/b1.md" "${BHEAD}" 1)"
+  r2="$(bsw "${c}" _review-brief b1 "${BPR}" main "${BP}/.swarm/reviews/b1.md" "${BHEAD}" 2)"
+  if [[ "${c}" == "builder_codex = off" ]]; then
+    check "with ${c}, the builder brief has no codex-review line and says codex: off (review bot), naming the setting" "0|yes|yes" \
+      "$(grep -c 'codex-review' <<< "${b}" || true)|$(has "codex is off for this project's builders (\`builder_codex = off\`): run no codex review of your own." "${b}")|$(has "Write \`codex: off (review bot)\` in the PR body" "${b}")"
+    check "with ${c}, the review agent triages the review bot, naming the setting, and its round line says why" "yes|no|yes" \
+      "$(has "Then triage the review bot, the round's last gate. codex is off for this project's builders (\`builder_codex = off\`):" "${r}")|$(grep -qF "Then check the PR body, the round's last gate." <<< "${r}" && echo yes || echo no)|$(has "the review bot's comments, and you run no codex: codex is off for builders." "${r2}")"
+  else
+    check "with builder_codex '${c:-unset}', the builder brief runs codex-review on its story" "yes|no" \
+      "$(has "${LOOP_START}" "${b}")|$(grep -qF 'codex: off (review bot)' <<< "${b}" && echo yes || echo no)"
+    check "with builder_codex '${c:-unset}', the review agent checks the PR body's codex loop" "yes|no" \
+      "$(has "Then check the PR body, the round's last gate." "${r}")|$(grep -qF 'Then triage the review bot' <<< "${r}" && echo yes || echo no)"
+  fi
+  check "with builder_codex '${c:-unset}', a plan's codex-review still runs codex" "0|yes|codex=reviewed" "$(plan "${c}")"
+done
+# codex = off still turns both off, whatever builder_codex says.
+check "with codex = off and builder_codex = on, a plan's codex-review runs no codex" "0|no, said: codex skipped: off|codex=off" \
+  "$(plan "$(printf '%s\n' 'codex = off' 'builder_codex = on')")"
+check "with codex = off and builder_codex = on, the builder brief names codex = off" "yes" \
+  "$(has "codex is off for this project (\`codex = off\`)" "$(bsw "$(printf '%s\n' 'codex = off' 'builder_codex = on')" _brief b1)")"
+check "builder_codex = maybe is refused, naming file and line" "yes" \
+  "$(has "${BP}/.claude/swarm/config:1: builder_codex" "$(bsw "builder_codex = maybe" config || true)")"
+left "the builder_codex cases"
+
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

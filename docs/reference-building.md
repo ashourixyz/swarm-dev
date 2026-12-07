@@ -1260,6 +1260,11 @@ A bot comment that raises no point about the code, such as a summary or a status
 A failed read of GitHub is never taken for no review: the agent stops with no pass when the wait fails every read on two runs, or a comment store fails twice.
 When no bot review comes in time, the round goes on without one, and the review file's second line and the agent's reply say `no review bot review on <sha>`.
 
+**With `builder_codex = off`.** A project whose PRs have a review bot, but whose plans should still get codex, can turn codex off for builders alone.
+The builder's brief and the review agent's brief are then as under `codex = off`, and each names `builder_codex = off` as the reason.
+`swarm.sh codex-review` still runs codex, so the planning passes keep their codex review.
+`codex = off` turns codex off for both, whatever `builder_codex` says.
+
 Every codex review a builder, a conductor or the lead runs goes through `swarm.sh codex-review
 <base>`, in the worktree, with `SWARM_PROJECT` set to the project so a worktree of another repo still
 reads its config. It runs `codex exec review --base origin/<base>` with no prompt (codex refuses one

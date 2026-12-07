@@ -1,0 +1,3 @@
+default: on
+check: one of off on
+row: | `builder_codex` | `on` | `off`: for a project whose PRs already have a review bot, but whose plans should still get codex. Builders run no codex review, and each story PR's review agent triages the bot's comments, as under `codex = off`. The planning passes still run `swarm.sh codex-review`, which still runs codex. `codex = off` turns both off (reference-building.md § Building) |

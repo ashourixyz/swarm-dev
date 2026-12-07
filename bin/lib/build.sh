@@ -164,10 +164,25 @@ base_merge_rule() {
 # codex_review_cmd <base> [slug] — how a brief runs codex: through codex-review, which stops it after
 # codex_minutes. SWARM_PROJECT, as in finding_rule, so a sibling repo's worktree reads this config;
 # SWARM_STORY, given a slug, so codex reviews against that story. A builder's brief runs it, once per
-# story, unless codex = off (codex_rule); a review agent's brief runs no codex (review_brief).
+# story, unless codex = off or builder_codex = off (codex_rule); a review agent's brief runs no codex (review_brief).
 codex_review_cmd() {
   [[ -z "${2:-}" ]] || printf 'SWARM_STORY=%q ' "$2"
   printf 'SWARM_PROJECT=%q %q codex-review %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "$1"
+}
+# builder_codex_off — sets CODEX_OFF to the setting that keeps builders from running codex, as the briefs
+# name it, and CODEX_OFF_FOR to whom it keeps codex from: `codex = off` (this project: no caller of
+# codex-review runs codex), or `builder_codex = off` (this project's builders, while the planning
+# passes' codex-review still runs codex). Both are empty when builders run codex. It sets variables in
+# place of printing, so a brief starts no subshell for it.
+# The port-story epic ports codex_rule, and port-review-agent the review brief; each picks this up.
+builder_codex_off() {
+  CODEX_OFF=""; CODEX_OFF_FOR=""
+  # shellcheck disable=SC2154 # assigned in another file
+  if [[ "${CFG_codex}" == off ]]; then
+    CODEX_OFF="codex = off"; CODEX_OFF_FOR="this project"
+  elif [[ "${CFG_builder_codex:-on}" == off ]]; then
+    CODEX_OFF="builder_codex = off"; CODEX_OFF_FOR="this project's builders"
+  fi
 }
 # CLEAN_ROUND: when a codex round counts as clean, in the builder's codex loop (codex_rule) and the review
 # agent's PR body check (codex_loop_gate), the same words in each. Without it a loop can run on and on: a
@@ -181,12 +196,13 @@ CLEAN_ROUND="A codex round counts as clean when every finding it raises is a nit
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
 # For a story security_story picks, codex's prompt carries SECURITY_CHECKLIST, and its findings are logged
 # under the kinds their titles start with (SECURITY_KINDS).
-# With codex = off, none of that: the builder runs no codex, and its PR body says `codex: off (review bot)` where
-# the loop's record would go, since its review agent triages the repo's review bot in codex's place (review_brief).
+# With codex = off or builder_codex = off (builder_codex_off), none of that: the builder runs no codex, and its PR
+# body says `codex: off (review bot)` where the loop's record would go, since its review agent triages the repo's
+# review bot in codex's place (review_brief).
 codex_rule() {
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_codex}" == off ]]; then
-    printf '%s' "codex is off for this project (\`codex = off\`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write \`codex: off (review bot)\` in the PR body, where the record of a codex loop would go."
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
+    printf '%s' "codex is off for ${CODEX_OFF_FOR} (\`${CODEX_OFF}\`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write \`codex: off (review bot)\` in the PR body, where the record of a codex loop would go."
     return 0
   fi
   printf '%s\n%s\n%s ' "Run \`$(codex_review_cmd "$1" "$2")\` before" "committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the" "loop in the PR body."
@@ -1340,9 +1356,9 @@ recheck_hunks() {
 CAP_ROUND=2   # the review round from which the round cap holds findings back (review_round_line)
 
 # review_round_line <round> — what review round <round> runs, for review_brief and review_next:
-# its gates (the green step, the dropped-lines check and the PR body's codex loop, or with codex = off the
-# review bot's comments), and no codex of the review agent's own on any round, since the builder ran it or
-# codex is off (review_brief). Then whether the
+# its gates (the green step, the dropped-lines check and the PR body's codex loop, or with codex = off or
+# builder_codex = off the review bot's comments), and no codex of the review agent's own on any round, since
+# the builder ran it or codex is off for builders (review_brief). Then whether the
 # round may run tests (review_verify): with full, round 1 may run the project's tests for the changed files
 # and check the builder's mutation proofs, leaving the worktree clean; any other round, and every round
 # with ci, trusts CI, its line naming which of the two it is. From round CAP_ROUND on,
@@ -1351,8 +1367,11 @@ CAP_ROUND=2   # the review round from which the round cap holds findings back (r
 # Before CAP_ROUND, demote_kinds (when set) does the same for the kinds it lists; from CAP_ROUND on the
 # cap line covers them, so it prints no line of its own there.
 review_round_line() {
-  if [[ "${CFG_codex}" == off ]]; then
-    echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the review bot's comments, and you run no codex: codex is off."
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
+    local why="codex is off"
+    [[ "${CODEX_OFF}" == "codex = off" ]] || why+=" for builders"
+    echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the review bot's comments, and you run no codex: ${why}."
   else
     echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."
   fi
@@ -1722,7 +1741,8 @@ merges sees it.
 EOF
 }
 
-# bot_review_gate <PR URL> <head> — review_brief's last gate with codex = off: no codex reviewed the
+# bot_review_gate <PR URL> <head> — review_brief's last gate with codex = off or builder_codex = off
+# (builder_codex_off, which review_brief has run): no codex reviewed the
 # story, so the review agent triages the repo's review bot in its place. It waits in the background,
 # never in a loop of its own, for a review of <head> by a bot (GitHub's user type Bot), reading the PR's
 # reviews every BOT_POLL_SECONDS until codex_minutes have passed by the clock, so slow reads count
@@ -1743,7 +1763,7 @@ bot_review_gate() {
   cmd="$(printf 'r=""; ok=""; end=$(($(date +%%s) + %s)); while [ "$(date +%%s)" -lt "$end" ]; do if r="$(gh api --paginate repos/%s/pulls/%s/reviews --jq '"'%s'"')"; then ok=1; [ -n "$r" ] && break; else r=""; fi; left=$((end - $(date +%%s))); [ "$left" -gt 0 ] || break; sleep $((left < %s ? left : %s)); done; if [ -n "$r" ]; then echo "bot review on %s: $r"; elif [ -z "$ok" ]; then echo "could not read the reviews of %s"; else echo "no review bot review on %s"; fi' \
     "${secs}" "${repo}" "${n}" "${q}" "${BOT_POLL_SECONDS}" "${BOT_POLL_SECONDS}" "$2" "$2" "$2")"
   cat <<EOF
-Then triage the review bot, the round's last gate. codex is off for this project (\`codex = off\`):
+Then triage the review bot, the round's last gate. codex is off for ${CODEX_OFF_FOR} (\`${CODEX_OFF}\`):
 the builder ran no codex, and you run none. The repo's review bot reviews the PR in codex's place, and
 you triage what it says. First wait for a bot's review of $2, for at most ${CFG_codex_minutes} minutes
 (\`codex_minutes\`), with this one command in the background (Bash run_in_background), waiting for it
@@ -1780,7 +1800,7 @@ EOF
 # by fallback`), or a nudge, no round, asks the builder to add it, and the agent stops when it is still missing.
 # It runs no codex and reads no diff, not even for a body that says `codex skipped:`: the builder ran codex
 # before it committed (story_brief), and a skip is passed on, in the review file and the reply, to whoever
-# merges. With codex = off, the review bot's triage (bot_review_gate) takes that check's place: the bot's
+# merges. With codex = off or builder_codex = off, the review bot's triage (bot_review_gate) takes that check's place: the bot's
 # findings are fixed or declined as any finding, and no bot review of the head in codex_minutes is passed on
 # as `no review bot review on <head>`, as a skip is. The lead's checklist (review_checklist) is the fallback reviewer's alone. Then whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
 # (from round CAP_ROUND, the round cap, and before it for demote_kinds' kinds: only a regression or a line
@@ -1820,10 +1840,11 @@ review_brief() {
   local fix="One that is real and inside the story is to fix: the builder fixes it, never you."
   cr="$(review_round_line "$6")"
   # The round's last gate, and the words for it where the brief names it: the PR body's codex loop, or
-  # with codex = off the review bot (bot_review_gate). The second line of the review file follows it.
+  # with codex = off or builder_codex = off the review bot (bot_review_gate). The second line of the review file follows it.
   local gate again="PR body check" reread="read the PR body" botfixed="" second="when the PR body says codex was skipped, its second is that
 \`codex skipped: <why>\` line."
-  if [[ "${CFG_codex}" == off ]]; then
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
     gate="$(bot_review_gate "$2" "$5")"; again="review bot step"; reread="read the bots' comments"
     second="when no bot review of $5 came in time, its second is
 \`no review bot review on $5\`."
