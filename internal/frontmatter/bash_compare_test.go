@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -93,6 +94,11 @@ type pass struct {
 // still be there (snapshotNewline): where bash's snapshot and plain reads differ, the Go follows the
 // plain read.
 func TestBashCompare(t *testing.T) {
+	// Skipped on macOS until frontmatter-compare-hang lands: its bash harness hung past go test's
+	// 10-minute limit on 4 macOS runs on 2026-12-07 and froze merges. Linux still runs it.
+	if runtime.GOOS == "darwin" {
+		t.Skip("skipped on macOS until frontmatter-compare-hang fixes the harness hang")
+	}
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Fatalf("no bash on PATH: %v", err)
