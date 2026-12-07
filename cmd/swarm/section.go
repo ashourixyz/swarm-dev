@@ -4,7 +4,7 @@ import (
 	"os"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
-	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
@@ -16,7 +16,7 @@ func init() {
 
 // runSection is the _section entry: `_section <runner> <name> [args...]` runs runner's section name
 // (internal/sections) with the rest of the arguments, the environment the runner gave it, this
-// call's streams, gh from PATH and the files, and exits with the section's code. With no runner or
+// call's streams, gh from PATH, this call's store and git from PATH, and exits with the section's code. With no runner or
 // name, or a name the runner has no section for, it exits exitUsage with one line.
 func runSection(c *call) int {
 	if len(c.args) < 2 {
@@ -28,5 +28,5 @@ func runSection(c *call) int {
 		return c.die(exitUsage, "_section: the runner '"+runner+"' has no section '"+name+"'")
 	}
 	return s.Run(sections.Input{Args: c.args[2:], Getenv: os.Getenv, Stdout: c.stdout, Stderr: c.stderr,
-		Host: gh.Host{}, Store: store.Files{}})
+		Host: gh.Host{}, Store: c.store, Repo: git.Repo{}})
 }

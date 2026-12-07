@@ -410,8 +410,9 @@ dp() {
     mkdir -p "${D}/.swarm" "${D}/projects/p"; : > "${D}/projects/p/sess-a.jsonl"
     printf '2026-10-25\treview\ta\tclaude\topus\thigh\tsess-a\n' > "${D}/.swarm/agents.tsv"
   fi
-  PROJECT_DIR="${D}" SWARM_HOME="${HERE}/.." CLAUDE_PROJECTS_DIR="${D}/projects" SWARM_SLEEP_SCALE=0.01 SWARM_PROMPT_TIMEOUT_MS="${PTO:-15000}" bash -c 'source "$1/../bin/lib/agents.sh"
-    die() { echo "$*" > "${PROJECT_DIR}/died"; exit 1; }
+  PROJECT_DIR="${D}" BOARD="${D}/docs" SWARM_HOME="${HERE}/.." CLAUDE_PROJECTS_DIR="${D}/projects" SWARM_SLEEP_SCALE=0.01 SWARM_PROMPT_TIMEOUT_MS="${PTO:-15000}" bash -c 'source "$1/../bin/lib/agents.sh"
+    source "$1/../bin/lib/binary.sh"   # binary_run, which a session read that runs the binary needs
+    die() { echo "$*" > "${PROJECT_DIR}/died"; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
     json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
     nth() { echo $2 | awk -v n="$1" "{ print (n <= NF ? \$n : \$NF) }"; }
     claude() {
@@ -580,7 +581,9 @@ sset() {
 }
 sb() { # sign_blocked on the worktree: <exit>|<what it printed>
   local out rc=0
-  out="$(SWARM_HOME="${HERE}/.." PROJECT_DIR="${S}" bash -c 'source "$1/bin/lib/agents.sh"; sign_blocked "$2"' _ "${HERE}/.." "${W}")" || rc=$?
+  # binary.sh, die and the settings: the frame binary_run needs, should sign_blocked run the binary.
+  out="$(SWARM_HOME="${HERE}/.." PROJECT_DIR="${S}" BOARD="${S}/docs" bash -c 'source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"
+    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; sign_blocked "$2"' _ "${HERE}/.." "${W}")" || rc=$?
   printf '%s|%s' "${rc}" "${out}"
 }
 calls() { cat "${S}/log/$1" 2>/dev/null || true; }   # stub <name>'s calls, a line each

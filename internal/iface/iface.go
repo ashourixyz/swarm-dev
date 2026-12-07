@@ -83,13 +83,24 @@ type GhResult struct {
 	CutShort bool
 }
 
-// Repo reads and changes the git repository and its worktrees. git is its one implementation
-// (internal/adapter/git).
+// Repo reads and changes the git repository and its worktrees, and runs the signer programs git
+// names. git is its one implementation (internal/adapter/git).
 type Repo interface {
 	// Run runs git -C call.Dir with call.Args, with no stdin and call.Env added to the process's own
 	// environment, and kills it once call.Bound passes. The error is only for a git that could not
 	// start, or a Bound that is not positive.
 	Run(call GitCall) (GitResult, error)
+	// RunSigner is only for git and the signer programs git names (gpg, gpg-connect-agent, ssh-add,
+	// ssh-keygen). It runs call.Argv with no stdin and stderr dropped, in a session of its own, and
+	// kills that whole process group once call.Bound passes. The error is only for a program that
+	// could not start, an empty Argv, or a Bound that is not positive.
+	RunSigner(call SignerCall) (SignerResult, error)
+	// LookPath gives the path a bare name finds on PATH, as shutil.which does. A name found through a
+	// relative entry of PATH (an empty one, ".", or any other folder that is not absolute) is an
+	// error, so the caller treats it as not found, where shutil.which gives the relative path. With
+	// PATH unset or empty, every name is an error, where shutil.which falls back to the system's
+	// default path.
+	LookPath(name string) (string, error)
 }
 
 // GitCall is one run of git through Repo.Run.
@@ -106,6 +117,20 @@ type GitResult struct {
 	Stdout   string // the bytes git wrote to its stdout, unchanged
 	Stderr   string // the bytes git wrote to its stderr, unchanged
 	TimedOut bool   // the bound passed before git and its output were done; Code and the output are then what it left
+}
+
+// SignerCall is one run of git, or of a signer program git names, through Repo.RunSigner.
+type SignerCall struct {
+	Dir   string        // the folder the program runs in; "" runs it in the caller's own, as sign_call does
+	Bound time.Duration // how long the program's process group may run before it is killed; must be positive
+	Argv  []string      // the program, a path or a bare name found on PATH as LookPath finds it, then its arguments
+}
+
+// SignerResult is what one run through Repo.RunSigner gave.
+type SignerResult struct {
+	Code     int    // the exit status, or minus the signal that killed the program, as Python's returncode
+	Stdout   string // the bytes the program wrote to its stdout, raw; the caller reads them as text
+	TimedOut bool   // the bound passed before the program and its output were done, and its group was killed
 }
 
 // Store reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It

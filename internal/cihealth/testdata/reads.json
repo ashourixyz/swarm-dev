@@ -1,0 +1,2397 @@
+{
+ "cases": [
+  {
+   "name": "closed merged PR, all runs completed, a rerun's earlier attempt cached",
+   "cache": true,
+   "seed": {
+    "o--r/runs/12-2026-10-01T00:00:00Z.json": "[{\"databaseId\": 5, \"headSha\": \"a0\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+    "o--r/commits/12-2026-10-01T00:00:00Z.json": "[[{\"sha\": \"a0\", \"commit\": {\"message\": \"m a0\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+    "o--r/runs/120-2026-10-01T00:00:00Z.json": "[{\"databaseId\": 6, \"headSha\": \"b0\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+   },
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}, {\"sha\": \"a2\", \"commit\": {\"message\": \"m a2\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 9, \"headSha\": \"zz\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"id\": 7, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/12"}
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "[{\"databaseId\": 7, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\", \"success\"]}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\"]}]",
+      "[\"a2\", [{\"databaseId\": 7, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\", \"success\"]}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\"]}]]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10}
+     ],
+     "tree": {
+      "o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}, {\"sha\": \"a2\", \"commit\": {\"message\": \"m a2\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 7, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+      "o--r/runs/120-2026-10-01T00:00:00Z.json": "[{\"databaseId\": 6, \"headSha\": \"b0\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/1: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": [
+      "[{\"databaseId\": 7, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\", \"success\"]}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\"]}]",
+      "[\"a2\", [{\"databaseId\": 7, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\", \"success\"]}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\"]}]]"
+     ],
+     "calls": [],
+     "tree": {
+      "o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}, {\"sha\": \"a2\", \"commit\": {\"message\": \"m a2\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 7, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+      "o--r/runs/120-2026-10-01T00:00:00Z.json": "[{\"databaseId\": 6, \"headSha\": \"b0\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {},
+     "error": "",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "open PR read twice: calls once a pass, nothing cached",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"open\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"conclusion\": null, \"status\": \"in_progress\"}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"}
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "[\"a1\", [{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]",
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [null, \"success\"]}]",
+      "[\"a1\", [{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [null, \"success\"]}]]",
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [null, \"success\"]}]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/1: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": [
+      "[\"a1\", [{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]",
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [null, \"success\"]}]",
+      "[\"a1\", [{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [null, \"success\"]}]]",
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [null, \"success\"]}]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/1: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "closed unmerged PR: the PR read again, commits and runs cached",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [{"do": "pr_runs", "url": "https://github.com/o/r/pull/12"}],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"success\"]}]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh run list -R o/r --branch feat --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": [
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"success\"]}]"
+     ],
+     "calls": [{"args": ["api", "repos/o/r/pulls/12"], "seconds": 10}],
+     "tree": {
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh api repos/o/r/pulls/12: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a run still in progress: left out, and the runs not cached",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"in_progress\", \"conclusion\": null, \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [{"do": "head_runs", "url": "https://github.com/o/r/pull/12"}],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "[\"a1\", [{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}"
+     },
+     "why": {},
+     "error": "gh run list -R o/r --branch feat --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": [
+      "[\"a1\", [{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]"
+     ],
+     "calls": [
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}"
+     },
+     "why": {},
+     "error": "gh run list -R o/r --branch feat --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "no runs listed: none, and not cached",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"}
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": ["[\"a1\", []]", "[]"],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}"
+     },
+     "why": {},
+     "error": "gh run list -R o/r --branch feat --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": ["[\"a1\", []]", "[]"],
+     "calls": [
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}"
+     },
+     "why": {},
+     "error": "gh run list -R o/r --branch feat --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a PR with no branch and one gh cannot read, each read twice",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/13"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"open\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/pulls/14"],
+     "out": "",
+     "err": "gh: Not Found\u001b[0m (HTTP 404)\n",
+     "exit": 1,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/13"},
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/13"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/14"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/14"},
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/14"}
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": ["null", "null", "null", "null", "null"],
+     "calls": [{"args": ["api", "repos/o/r/pulls/13"], "seconds": 10}, {"args": ["api", "repos/o/r/pulls/14"], "seconds": 10}],
+     "tree": {},
+     "why": {
+      "https://github.com/o/r/pull/13": "gh api repos/o/r/pulls/13: no branch",
+      "https://github.com/o/r/pull/14": "gh api repos/o/r/pulls/14: gh: Not Found[0m (HTTP 404)"
+     },
+     "error": "gh api repos/o/r/pulls/14: gh: Not Found\u001b[0m (HTTP 404)",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": ["null", "null", "null", "null", "null"],
+     "calls": [{"args": ["api", "repos/o/r/pulls/13"], "seconds": 10}, {"args": ["api", "repos/o/r/pulls/14"], "seconds": 10}],
+     "tree": {},
+     "why": {
+      "https://github.com/o/r/pull/13": "gh api repos/o/r/pulls/13: no branch",
+      "https://github.com/o/r/pull/14": "gh api repos/o/r/pulls/14: gh: Not Found[0m (HTTP 404)"
+     },
+     "error": "gh api repos/o/r/pulls/14: gh: Not Found\u001b[0m (HTTP 404)",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a PR with no commits, and one whose commits gh cannot read",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/13"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/13/commits?per_page=100"],
+     "out": "[[]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/pulls/14"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"open\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/14/commits?per_page=100"],
+     "out": "",
+     "err": "gh: Server said no\n",
+     "exit": 1,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/13"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/14"}
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": ["null", "null"],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/13"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/13/commits?per_page=100"], "seconds": 10},
+      {"args": ["api", "repos/o/r/pulls/14"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/14/commits?per_page=100"], "seconds": 10}
+     ],
+     "tree": {"o--r/commits/13-2026-11-01T00:00:00Z.json": "[[]]"},
+     "why": {
+      "https://github.com/o/r/pull/13": "gh api repos/o/r/pulls/13/commits: no commits",
+      "https://github.com/o/r/pull/14": "gh api --paginate --slurp repos/o/r/pulls/14/commits?per_page=100: gh: Server said no"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/pulls/14/commits?per_page=100: gh: Server said no",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "an attempt gh cannot read: the PR dropped, and read once a pass",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 3, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 9, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"id\": 7, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/2"],
+     "out": "",
+     "err": "gh: Bad credentials (HTTP 401)\n",
+     "exit": 1,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"}
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "null",
+      "[\"a1\", [{\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"success\"]}, {\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 3, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": null}, {\"databaseId\": 9, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]",
+      "null"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10},
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/2"], "seconds": 10}
+     ],
+     "tree": {
+      "o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 3, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 9, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {"https://github.com/o/r/pull/12": "gh api repos/o/r/actions/runs/7/attempts/2: gh: Bad credentials (HTTP 401)"},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/2: gh: Bad credentials (HTTP 401)",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": [
+      "null",
+      "[\"a1\", [{\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"success\"]}, {\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 3, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": null}, {\"databaseId\": 9, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]",
+      "null"
+     ],
+     "calls": [{"args": ["api", "repos/o/r/actions/runs/7/attempts/2"], "seconds": 10}],
+     "tree": {
+      "o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 3, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 9, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {"https://github.com/o/r/pull/12": "gh api repos/o/r/actions/runs/7/attempts/2: gh: Bad credentials (HTTP 401)"},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/2: gh: Bad credentials (HTTP 401)",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a cached attempt with no conclusion, or that does not parse, is read again",
+   "cache": true,
+   "seed": {"o--r/attempts/7-1.json": "{\"conclusion\": null}", "o--r/attempts/7-2.json": "{"},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"id\": 7, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/2"],
+     "out": "{\"conclusion\": null, \"status\": \"in_progress\"}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": 7,
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 3,
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "gh"
+    }
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": ["[\"failure\", null, \"success\"]"],
+     "calls": [
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10},
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/2"], "seconds": 10}
+     ],
+     "tree": {"o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}", "o--r/attempts/7-2.json": "{"},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/2: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": ["[\"failure\", null, \"success\"]"],
+     "calls": [{"args": ["api", "repos/o/r/actions/runs/7/attempts/2"], "seconds": 10}],
+     "tree": {"o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}", "o--r/attempts/7-2.json": "{"},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/2: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a sha matched as Python's == matches it",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": 1}, {\"sha\": \"b\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": 1.0, \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1}, {\"databaseId\": 8, \"headSha\": true, \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1}, {\"databaseId\": 9, \"headSha\": \"1\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [{"do": "head_runs", "url": "https://github.com/o/r/pull/12"}],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[\"b\", [{\"databaseId\": 7, \"headSha\": 1.0, \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1}, {\"databaseId\": 8, \"headSha\": true, \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1}]]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": 1, \"commit\": {\"message\": null}}, {\"sha\": \"b\", \"commit\": {\"message\": null}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 7, \"headSha\": 1.0, \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1}, {\"databaseId\": 8, \"headSha\": true, \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1}]"
+     },
+     "why": {},
+     "error": "gh run list -R o/r --branch feat --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a non-ASCII digit in a PR URL",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/\u0661\u0662"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/\u0661\u0662/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [{"do": "head_runs", "url": "https://github.com/o/r/pull/\u0661\u0662"}],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[\"a1\", [{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/\u0661\u0662"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/\u0661\u0662/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/\u0661\u0662-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/\u0661\u0662.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/\u0661\u0662-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh run list -R o/r --branch feat --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "the cache unset: nothing kept, every call made again",
+   "cache": false,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"id\": 7, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [{"do": "pr_runs", "url": "https://github.com/o/r/pull/12"}],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\", \"success\"]}]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/1: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    },
+    {
+     "results": [
+      "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"failure\", \"success\"]}]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/1: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "HeadRuns where Python raises",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/21"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"open\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": \"feat\", \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/pulls/22"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": [1]}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/pulls/23"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/23/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m\"}}, {\"sha\": \"a2\", \"commit\": 5}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "head_runs", "url": "https://example.com/o/r/pull/1"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/21"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/21"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/22"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/23"}
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "{\"raise\": \"'NoneType' object has no attribute 'groups'\"}",
+      "{\"raise\": \"'str' object has no attribute 'get'\"}",
+      "{\"raise\": \"'str' object has no attribute 'get'\"}",
+      "{\"raise\": \"'list' object has no attribute 'get'\"}",
+      "{\"raise\": \"'int' object has no attribute 'get'\"}"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/21"], "seconds": 10},
+      {"args": ["api", "repos/o/r/pulls/21"], "seconds": 10},
+      {"args": ["api", "repos/o/r/pulls/22"], "seconds": 10},
+      {"args": ["api", "repos/o/r/pulls/23"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/23/commits?per_page=100"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api --paginate --slurp repos/o/r/pulls/23/commits?per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a run with no attempt, and other runs Conclusions cannot read",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\", \"author\": {\"name\": \"n\"}}, \"url\": \"u\"}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"id\": 7, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/70/attempts/1"],
+     "out": "{\"id\": 70, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"cancelled\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "pr_runs", "url": "https://github.com/o/r/pull/12"},
+    {"do": "conclusions", "repo": "o/r", "run": {"databaseId": 7, "conclusion": "success"}, "read": "gh"},
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": 7,
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": "2",
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "gh"
+    },
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": 7,
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": null,
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "gh"
+    },
+    {"do": "conclusions", "repo": "o/r", "run": {"attempt": 2, "conclusion": "success"}, "read": "gh"},
+    {"do": "conclusions", "repo": "o/r", "run": {"databaseId": 7, "attempt": 1}, "read": "gh"},
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": 7,
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": true,
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "gh"
+    },
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": 7,
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 0,
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "gh"
+    },
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": "70",
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 2,
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "gh"
+    }
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "{\"raise\": \"'attempt'\"}",
+      "{\"raise\": \"'attempt'\"}",
+      "{\"raise\": \"'attempt'\"}",
+      "{\"raise\": \"'str' object cannot be interpreted as an integer\"}",
+      "{\"raise\": \"'NoneType' object cannot be interpreted as an integer\"}",
+      "{\"raise\": \"'databaseId'\"}",
+      "{\"raise\": \"'conclusion'\"}",
+      "[\"failure\"]",
+      "[\"failure\"]",
+      "[\"cancelled\", \"failure\"]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/12"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/12/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10},
+      {"args": ["api", "repos/o/r/actions/runs/70/attempts/1"], "seconds": 10}
+     ],
+     "tree": {
+      "o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/attempts/70-1.json": "{\"conclusion\": \"cancelled\"}",
+      "o--r/commits/12-2026-11-01T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}]]",
+      "o--r/pulls/12.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-01T00:00:00Z\", \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/12-2026-11-01T00:00:00Z.json": "[{\"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/70/attempts/1: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "Attempts sets each run's conclusions in place",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"id\": 7, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {"args": ["api", "repos/o/r/actions/runs/9/attempts/1"], "out": "", "err": "gh: boom\n", "exit": 1, "times": 1}
+   ],
+   "steps": [
+    {
+     "do": "attempts",
+     "repo": "o/r",
+     "runs": [
+      {
+       "conclusions": "old",
+       "databaseId": 7,
+       "headSha": "a1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "status": "completed",
+       "conclusion": "success",
+       "attempt": 2,
+       "createdAt": "2026-11-01T10:00:00Z",
+       "startedAt": "2026-11-01T10:00:00Z",
+       "updatedAt": "2026-11-01T10:05:00Z"
+      },
+      {
+       "databaseId": 8,
+       "headSha": "a1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "status": "completed",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-01T10:00:00Z",
+       "startedAt": "2026-11-01T10:00:00Z",
+       "updatedAt": "2026-11-01T10:05:00Z"
+      }
+     ]
+    },
+    {
+     "do": "attempts",
+     "repo": "o/r",
+     "runs": [
+      {
+       "databaseId": 9,
+       "headSha": "a1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "status": "completed",
+       "conclusion": "success",
+       "attempt": 2,
+       "createdAt": "2026-11-01T10:00:00Z",
+       "startedAt": "2026-11-01T10:00:00Z",
+       "updatedAt": "2026-11-01T10:05:00Z"
+      },
+      {
+       "databaseId": 10,
+       "headSha": "a1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "status": "completed",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-01T10:00:00Z",
+       "startedAt": "2026-11-01T10:00:00Z",
+       "updatedAt": "2026-11-01T10:05:00Z"
+      }
+     ]
+    }
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[[{\"conclusions\": [\"failure\", \"success\"], \"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"success\"]}], [{\"conclusions\": [\"failure\", \"success\"], \"databaseId\": 7, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}, {\"databaseId\": 8, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": [\"success\"]}]]",
+      "[null, [{\"databaseId\": 9, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\", \"conclusions\": null}, {\"databaseId\": 10, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10},
+      {"args": ["api", "repos/o/r/actions/runs/9/attempts/1"], "seconds": 10}
+     ],
+     "tree": {"o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}"},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/9/attempts/1: gh: boom",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "red then green on one sha, workflow and event",
+   "cache": true,
+   "seed": {},
+   "answers": [],
+   "steps": [
+    {
+     "do": "tally",
+     "runs": [
+      {"databaseId": 1, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": ["failure"]},
+      {"databaseId": 2, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": ["timed_out", "success"]},
+      {"databaseId": 3, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": ["success"]}
+     ]
+    },
+    {
+     "do": "tally",
+     "runs": [
+      {
+       "databaseId": 1,
+       "headSha": "a",
+       "workflowName": "CI",
+       "event": "push",
+       "conclusions": ["failure", "startup_failure", "cancelled", "success", "failure"]
+      },
+      {"databaseId": 2, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": ["success"]}
+     ]
+    },
+    {
+     "do": "tally",
+     "runs": [
+      {"databaseId": 1, "headSha": 1, "workflowName": "CI", "event": "push", "conclusions": ["failure"]},
+      {"databaseId": 2, "headSha": 1.0, "workflowName": "CI", "event": "push", "conclusions": ["success"]},
+      {"databaseId": 3, "headSha": true, "workflowName": "CI", "event": "push", "conclusions": ["failure"]},
+      {"databaseId": 4, "headSha": "1", "workflowName": "CI", "event": "push", "conclusions": ["success"]}
+     ]
+    },
+    {
+     "do": "tally",
+     "runs": [
+      {"databaseId": 1, "headSha": 1e+30, "workflowName": "CI", "event": "push", "conclusions": ["failure"]},
+      {
+       "databaseId": 2,
+       "headSha": 1000000000000000000000000000000,
+       "workflowName": "CI",
+       "event": "push",
+       "conclusions": ["success"]
+      },
+      {
+       "databaseId": 3,
+       "headSha": 1000000000000000019884624838656,
+       "workflowName": "CI",
+       "event": "push",
+       "conclusions": ["success"]
+      },
+      {"databaseId": 4, "headSha": -0.0, "workflowName": "CI", "event": "push", "conclusions": ["failure"]},
+      {"databaseId": 5, "headSha": 0, "workflowName": "CI", "event": "push", "conclusions": ["success"]},
+      {"databaseId": 6, "headSha": 2.5, "workflowName": "CI", "event": "push", "conclusions": ["failure"]},
+      {"databaseId": 7, "headSha": 2, "workflowName": "CI", "event": "push", "conclusions": ["success"]}
+     ]
+    }
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[[1, []], [1, [[[{\"databaseId\": 1, \"headSha\": \"a\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"failure\"]}, 1], [{\"databaseId\": 2, \"headSha\": \"a\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"timed_out\", \"success\"]}, 1]]]], [0, []]]",
+      "[[3, [[[{\"databaseId\": 1, \"headSha\": \"a\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"failure\", \"startup_failure\", \"cancelled\", \"success\", \"failure\"]}, 1], [{\"databaseId\": 1, \"headSha\": \"a\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"failure\", \"startup_failure\", \"cancelled\", \"success\", \"failure\"]}, 2]]]], [0, [[[{\"databaseId\": 1, \"headSha\": \"a\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"failure\", \"startup_failure\", \"cancelled\", \"success\", \"failure\"]}, 5]]]]]",
+      "[[1, []], [0, [[[{\"databaseId\": 1, \"headSha\": 1, \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"failure\"]}, 1]]]], [1, []], [0, []]]",
+      "[[1, []], [0, []], [0, [[[{\"databaseId\": 1, \"headSha\": 1e+30, \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"failure\"]}, 1]]]], [1, []], [0, [[[{\"databaseId\": 4, \"headSha\": -0.0, \"workflowName\": \"CI\", \"event\": \"push\", \"conclusions\": [\"failure\"]}, 1]]]], [1, []], [0, []]]"
+     ],
+     "calls": [],
+     "tree": {},
+     "why": {},
+     "error": "",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "red on push and green on pull_request, or on another workflow or sha",
+   "cache": true,
+   "seed": {},
+   "answers": [],
+   "steps": [
+    {
+     "do": "tally",
+     "runs": [
+      {"databaseId": 1, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": ["failure"]},
+      {"databaseId": 2, "headSha": "a", "workflowName": "CI", "event": "pull_request", "conclusions": ["success"]},
+      {"databaseId": 3, "headSha": "a", "workflowName": "Lint", "event": "push", "conclusions": ["success"]},
+      {"databaseId": 4, "headSha": "b", "workflowName": "CI", "event": "push", "conclusions": ["success"]}
+     ]
+    }
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": ["[[1, []], [0, []], [0, []], [0, []]]"],
+     "calls": [],
+     "tree": {},
+     "why": {},
+     "error": "",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "Tally and Red where Python raises",
+   "cache": true,
+   "seed": {},
+   "answers": [],
+   "steps": [
+    {"do": "tally", "runs": [{"headSha": "a", "event": "push", "conclusions": ["failure"]}]},
+    {"do": "tally", "runs": [{"headSha": "a", "workflowName": "CI", "event": "push"}]},
+    {
+     "do": "tally",
+     "runs": [{"databaseId": 1, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": null}]
+    },
+    {
+     "do": "tally",
+     "runs": [{"databaseId": 1, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": 5}]
+    },
+    {
+     "do": "tally",
+     "runs": [
+      {"databaseId": 1, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": "failure"},
+      {"databaseId": 2, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": {"success": 1}}
+     ]
+    },
+    {
+     "do": "tally",
+     "runs": [{"databaseId": 1, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": ["failure", ["x"]]}]
+    },
+    {
+     "do": "tally",
+     "runs": [{"databaseId": 1, "headSha": "a", "workflowName": "CI", "event": "push", "conclusions": [{"x": 1}]}]
+    },
+    {
+     "do": "tally",
+     "runs": [
+      {
+       "databaseId": 1,
+       "headSha": ["a"],
+       "workflowName": "CI",
+       "event": "push",
+       "conclusions": ["cancelled", "success"]
+      }
+     ]
+    },
+    {
+     "do": "tally",
+     "runs": [{"databaseId": 1, "headSha": "a", "workflowName": {"x": 1}, "event": ["y"], "conclusions": ["failure"]}]
+    },
+    {
+     "do": "tally",
+     "runs": [{"databaseId": 1, "headSha": ["a"], "workflowName": "CI", "event": "push", "conclusions": ["cancelled", null, 3]}]
+    },
+    {"do": "red", "value": "failure"},
+    {"do": "red", "value": "timed_out"},
+    {"do": "red", "value": "startup_failure"},
+    {"do": "red", "value": "cancelled"},
+    {"do": "red", "value": null},
+    {"do": "red", "value": 1},
+    {"do": "red", "value": [1]},
+    {"do": "red", "value": {"a": 1}}
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[{\"raise\": \"'workflowName'\"}]",
+      "[{\"raise\": \"'conclusions'\"}]",
+      "[{\"raise\": \"'NoneType' object is not iterable\"}]",
+      "[{\"raise\": \"'int' object is not iterable\"}]",
+      "[[0, []], [0, []]]",
+      "[{\"raise\": \"cannot use 'list' as a set element (unhashable type: 'list')\"}]",
+      "[{\"raise\": \"cannot use 'dict' as a set element (unhashable type: 'dict')\"}]",
+      "[{\"raise\": \"cannot use 'tuple' as a dict key (unhashable type: 'list')\"}]",
+      "[{\"raise\": \"cannot use 'tuple' as a dict key (unhashable type: 'dict')\"}]",
+      "[[0, []]]",
+      "true",
+      "true",
+      "true",
+      "false",
+      "false",
+      "false",
+      "{\"raise\": \"cannot use 'list' as a set element (unhashable type: 'list')\"}",
+      "{\"raise\": \"cannot use 'dict' as a set element (unhashable type: 'dict')\"}"
+     ],
+     "calls": [],
+     "tree": {},
+     "why": {},
+     "error": "",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "the cap at exactly FLAKY_CALLS",
+   "cache": true,
+   "seed": {},
+   "answers": [{"args": ["api", "x"], "out": "{\"n\": 1}", "err": "", "exit": 0, "times": 100}],
+   "steps": [{"do": "capped", "args": ["api", "x"], "times": 101}, {"do": "capped", "args": ["api", "y"]}],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[{\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"n\": 1}, {\"stop\": \"its cap of 100 gh invocations\"}]",
+      "[{\"stop\": \"its cap of 100 gh invocations\"}]"
+     ],
+     "calls": [
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10},
+      {"args": ["api", "x"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api x: an answer it could not read",
+     "limit": "",
+     "spent": 100
+    }
+   ]
+  },
+  {
+   "name": "the limit spent by Capped's own call",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "y"],
+     "out": "",
+     "err": "some progress\ngh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\u0007\n",
+     "exit": 1,
+     "times": 1
+    }
+   ],
+   "steps": [{"do": "capped", "args": ["api", "y"]}, {"do": "capped", "args": ["api", "z"]}, {"do": "gh", "args": ["api", "z"]}],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[{\"stop\": \"gh's rate limit (gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.)\"}]",
+      "[{\"stop\": \"gh's rate limit (gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.)\"}]",
+      "[null]"
+     ],
+     "calls": [{"args": ["api", "y"], "seconds": 10}],
+     "tree": {},
+     "why": {},
+     "error": "gh api z: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\u0007",
+     "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\u0007",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "the limit spent mid-run, by health's reads",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/1"],
+     "out": "{\"number\": 12, \"title\": \"a title flow does not keep\", \"state\": \"open\", \"merged_at\": null, \"updated_at\": \"2026-11-01T00:00:00Z\", \"head\": {\"ref\": \"feat\", \"sha\": \"x\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/1/commits?per_page=100"],
+     "out": "",
+     "err": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.\n",
+     "exit": 1,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/1"},
+    {"do": "head_runs", "url": "https://github.com/o/r/pull/2"},
+    {"do": "capped", "args": ["api", "x"]},
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": 7,
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 2,
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "capped"
+    }
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "null",
+      "null",
+      "[{\"stop\": \"gh's rate limit (gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.)\"}]",
+      "{\"stop\": \"gh's rate limit (gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.)\"}"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/1"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/1/commits?per_page=100"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {
+      "https://github.com/o/r/pull/1": "gh api --paginate --slurp repos/o/r/pulls/1/commits?per_page=100: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+      "https://github.com/o/r/pull/2": "gh api repos/o/r/pulls/2: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID."
+     },
+     "error": "gh api repos/o/r/pulls/2: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+     "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+     "spent": 0
+    },
+    {
+     "results": [
+      "null",
+      "null",
+      "[{\"stop\": \"gh's rate limit (gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.)\"}]",
+      "{\"stop\": \"gh's rate limit (gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.)\"}"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/1"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/1/commits?per_page=100"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {
+      "https://github.com/o/r/pull/1": "gh api --paginate --slurp repos/o/r/pulls/1/commits?per_page=100: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+      "https://github.com/o/r/pull/2": "gh api repos/o/r/pulls/2: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID."
+     },
+     "error": "gh api repos/o/r/pulls/2: not tried: gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+     "limit": "gh: API rate limit exceeded for user ID 1. If you reach out, include the ID.",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "Conclusions through Capped stopping at the cap",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {"args": ["api", "w"], "out": "[1]", "err": "", "exit": 0, "times": 198},
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/1"],
+     "out": "{\"id\": 7, \"run_attempt\": 1, \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/7/attempts/2"],
+     "out": "{\"id\": 7, \"run_attempt\": 2, \"status\": \"completed\", \"conclusion\": \"timed_out\", \"name\": \"CI\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "capped", "args": ["api", "w"], "times": 99},
+    {
+     "do": "conclusions",
+     "repo": "o/r",
+     "run": {
+      "databaseId": 7,
+      "headSha": "a1",
+      "workflowName": "CI",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 3,
+      "createdAt": "2026-11-01T10:00:00Z",
+      "startedAt": "2026-11-01T10:00:00Z",
+      "updatedAt": "2026-11-01T10:05:00Z"
+     },
+     "read": "capped"
+    },
+    {"do": "capped", "args": ["api", "w"]}
+   ],
+   "passes": 2,
+   "want": [
+    {
+     "results": [
+      "[[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]]",
+      "{\"stop\": \"its cap of 100 gh invocations\"}",
+      "[{\"stop\": \"its cap of 100 gh invocations\"}]"
+     ],
+     "calls": [
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/1"], "seconds": 10}
+     ],
+     "tree": {"o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}"},
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/1: an answer it could not read",
+     "limit": "",
+     "spent": 100
+    },
+    {
+     "results": [
+      "[[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]]",
+      "[\"failure\", \"timed_out\", \"success\"]",
+      "[{\"stop\": \"its cap of 100 gh invocations\"}]"
+     ],
+     "calls": [
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "w"], "seconds": 10},
+      {"args": ["api", "repos/o/r/actions/runs/7/attempts/2"], "seconds": 10}
+     ],
+     "tree": {
+      "o--r/attempts/7-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/attempts/7-2.json": "{\"conclusion\": \"timed_out\"}"
+     },
+     "why": {},
+     "error": "gh api repos/o/r/actions/runs/7/attempts/2: an answer it could not read",
+     "limit": "",
+     "spent": 100
+    }
+   ]
+  },
+  {
+   "name": "Capped passes its seconds and its parse on",
+   "cache": true,
+   "seed": {},
+   "answers": [
+    {
+     "args": ["run", "view", "7", "-R", "o/r", "--attempt", "1", "--log-failed"],
+     "out": "job\tstep\tline one\r\nline two\rthree",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {"args": ["api", "v"], "out": "not json", "err": "", "exit": 0, "times": 1},
+    {"args": ["api", "u", "--json", "a,b"], "out": "", "err": "", "exit": 2, "times": 1}
+   ],
+   "steps": [
+    {
+     "do": "capped",
+     "args": ["run", "view", "7", "-R", "o/r", "--attempt", "1", "--log-failed"],
+     "seconds": 60,
+     "parse": "str"
+    },
+    {"do": "capped", "args": ["api", "v"], "seconds": 60},
+    {"do": "gh", "args": ["api", "u", "--json", "a,b"]}
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": ["[\"job\\tstep\\tline one\\nline two\\nthree\"]", "[null]", "[null]"],
+     "calls": [
+      {"args": ["run", "view", "7", "-R", "o/r", "--attempt", "1", "--log-failed"], "seconds": 60},
+      {"args": ["api", "v"], "seconds": 60},
+      {"args": ["api", "u", "--json", "a,b"], "seconds": 10}
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api u: exit 2",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "Drop",
+   "cache": true,
+   "seed": {},
+   "answers": [{"args": ["api", "gone"], "out": "", "err": "gh: HTTP 410\u0001\n", "exit": 1, "times": 1}],
+   "steps": [
+    {"do": "gh", "args": ["api", "gone"]},
+    {"do": "drop", "url": "https://github.com/o/r/pull/1", "why": null},
+    {"do": "drop", "url": "https://github.com/o/r/pull/2", "why": ""},
+    {"do": "drop", "url": "https://github.com/o/r/pull/3", "why": "gh api x:\u001b[1m no\u0085 branch\u007f"}
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": ["[null]", "null", "null", "null"],
+     "calls": [{"args": ["api", "gone"], "seconds": 10}],
+     "tree": {},
+     "why": {
+      "https://github.com/o/r/pull/1": "gh api gone: gh: HTTP 410",
+      "https://github.com/o/r/pull/2": "gh api gone: gh: HTTP 410",
+      "https://github.com/o/r/pull/3": "gh api x:[1m no branch"
+     },
+     "error": "gh api gone: gh: HTTP 410\u0001",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "CachedRun",
+   "cache": true,
+   "seed": {},
+   "answers": [],
+   "steps": [
+    {
+     "do": "cached_run",
+     "value": {
+      "databaseId": 7,
+      "headSha": "a",
+      "workflowName": "CI",
+      "event": "push",
+      "conclusion": null,
+      "attempt": 1,
+      "createdAt": "2026-11-01T00:00:00Z"
+     }
+    },
+    {
+     "do": "cached_run",
+     "value": {
+      "databaseId": 7,
+      "headSha": "a",
+      "workflowName": "CI",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-11-01T00:00:00Z"
+     }
+    },
+    {
+     "do": "cached_run",
+     "value": {
+      "databaseId": 7,
+      "headSha": "a",
+      "workflowName": "CI",
+      "event": "push",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": 5
+     }
+    },
+    {
+     "do": "cached_run",
+     "value": {
+      "databaseId": "7",
+      "headSha": "a",
+      "workflowName": "CI",
+      "event": "push",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "x"
+     }
+    },
+    {
+     "do": "cached_run",
+     "value": {
+      "databaseId": true,
+      "headSha": null,
+      "workflowName": null,
+      "event": null,
+      "conclusion": null,
+      "attempt": 100000000000000000000,
+      "createdAt": ""
+     }
+    },
+    {
+     "do": "cached_run",
+     "value": {
+      "databaseId": 7,
+      "headSha": "a",
+      "workflowName": "CI",
+      "event": "push",
+      "conclusion": "success",
+      "attempt": 1.0,
+      "createdAt": "x"
+     }
+    },
+    {"do": "cached_run", "value": [1]},
+    {"do": "cached_run", "value": "run"},
+    {"do": "cached_run", "value": null}
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": ["true", "false", "false", "false", "true", "false", "false", "false", "false"],
+     "calls": [],
+     "tree": {},
+     "why": {},
+     "error": "",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "GITHUB",
+   "cache": true,
+   "seed": {},
+   "answers": [],
+   "steps": [
+    {"do": "github", "url": "https://github.com/o/r/pull/12"},
+    {"do": "github", "url": "https://github.com/o/r/pull/12/files"},
+    {"do": "github", "url": "https://github.com/o/r/pull/\u0661\u0662x"},
+    {"do": "github", "url": "https://github.com/o\n/r\t/pull/1"},
+    {"do": "github", "url": "https://github.com/o/r/pull/1\u0662"},
+    {"do": "github", "url": "https://GitHub.com/o/r/pull/1"},
+    {"do": "github", "url": " https://github.com/o/r/pull/1"},
+    {"do": "github", "url": "https://github.com/o/r/pull/x"},
+    {"do": "github", "url": "https://github.com/o/r/s/pull/1"},
+    {"do": "github", "url": "https://github.com/o/pull/1"}
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[\"o/r\", \"12\"]",
+      "[\"o/r\", \"12\"]",
+      "[\"o/r\", \"\\u0661\\u0662\"]",
+      "[\"o\\n/r\\t\", \"1\"]",
+      "[\"o/r\", \"1\\u0662\"]",
+      "null",
+      "null",
+      "null",
+      "null",
+      "null"
+     ],
+     "calls": [],
+     "tree": {},
+     "why": {},
+     "error": "",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "FAILED",
+   "cache": true,
+   "seed": {},
+   "answers": [],
+   "steps": [
+    {
+     "do": "failed",
+     "text": "test\tRun tests\t2026-11-01T10:00:00.1234567Z FAIL tests/a_test.sh 12s\ntest\tRun tests\t2026-11-01T10:00:00Z FAIL tests/b_test.sh: its job ended without a result\ntest\tRun tests\t2026-11-01T10:00:00Z TIMEOUT tests/c_test.sh after 600s\ntest\tRun tests\t\ufeff2026-11-01T10:00:00Z FAIL tests/d_test.sh 3s\ntest\tRun tests\t2026-11-01T10:00:00Z   FAIL tests/e_test.sh 3s\ntest\tRun tests\t2026-11-01T10:00:00Z echo 'FAIL tests/f_test.sh 3s'\ntest\tRun tests\t2026-11-01T10:00:00Z FAIL tests/g_test.sh 3s\u000b\ntest\tRun tests\t2026-11-01T10:00:00Z FAIL tests/h\u00a0x_test.sh 3s\ntest\tRun tests\t\u0662\u0660\u0662\u0666-11-01T10:00:00Z FAIL tests/i_test.sh \u0663s\ntest\tRun tests\t2026-11-01T10:00:00Z FAIL tests/j_test.sh 3s \u3000\u001c\ntest\tRun tests\t2026-11-01T10:00:00Z FAIL tests/k_test.sh 3s\n\n\ntest\tRun\ttests\t2026-11-01T10:00:00Z FAIL tests/l_test.sh 3s\ntest\tRun tests\t2026-11-01T10:00:00Z TIMEOUT tests/m\u2003x_test.sh after 5s\ntest\tRun tests\t2026-11-01T10:00:00Z FAIL tests/n_test.sh 3s trailing"
+    }
+   ],
+   "passes": 1,
+   "want": [
+    {
+     "results": [
+      "[[\"test\\tRun tests\\t2026-11-01T10:00:00.1234567Z FAIL tests/a_test.sh 12s\", \"tests/a_test.sh\", null], [\"test\\tRun tests\\t2026-11-01T10:00:00Z FAIL tests/b_test.sh: its job ended without a result\", \"tests/b_test.sh\", null], [\"test\\tRun tests\\t2026-11-01T10:00:00Z TIMEOUT tests/c_test.sh after 600s\", null, \"tests/c_test.sh\"], [\"test\\tRun tests\\t\\ufeff2026-11-01T10:00:00Z FAIL tests/d_test.sh 3s\", \"tests/d_test.sh\", null], [\"test\\tRun tests\\t2026-11-01T10:00:00Z FAIL tests/g_test.sh 3s\\u000b\", \"tests/g_test.sh\", null], [\"test\\tRun tests\\t\\u0662\\u0660\\u0662\\u0666-11-01T10:00:00Z FAIL tests/i_test.sh \\u0663s\", \"tests/i_test.sh\", null], [\"test\\tRun tests\\t2026-11-01T10:00:00Z FAIL tests/j_test.sh 3s \\u3000\\u001c\", \"tests/j_test.sh\", null], [\"test\\tRun tests\\t2026-11-01T10:00:00Z FAIL tests/k_test.sh 3s\\n\\n\", \"tests/k_test.sh\", null]]"
+     ],
+     "calls": [],
+     "tree": {},
+     "why": {},
+     "error": "",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  }
+ ],
+ "python": "3.14.7"
+}

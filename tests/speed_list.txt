@@ -8,6 +8,7 @@ dropped_entry_scan
 flow_sections
 gate_next_cached
 next
+outcomes
 resend_delivery
 retro_sections
 status
