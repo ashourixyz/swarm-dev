@@ -50,10 +50,11 @@ The stall rule skips those lines, because none is a sign of life.
   Any other kind or cause, an empty line, or an events.tsv it cannot write fails and writes nothing, and an unknown cause's error lists the causes.
   So does the old form with no cause, `swarm.sh intervene <kind> "<one line>"`.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.
-- `merge`: `merge` writes all its own lines, under the story's or epic's slug (the PR URL with `--board`, or before it knows the item):
+- `merge`: `merge` writes all its own lines, under the story's or epic's slug (the PR URL with `--board` or `--lead`, or before it knows the item):
   a refusal is one `merge` line saying why, and nothing else (a hold for the user, `held: ...`, ends in a `hold=` field: `hold=protected` for a protected path, `hold=money` for a `costs:` line, and `hold=dropped-lines` when the PR's own merges of the base dropped base lines or could not be checked for them; no other refusal has a field);
   each merge of the base into the PR's branch is one `merge base-merged <new head> from <old head>` line, before the `merge ok` or the refusal that follows it, or `merge merged elsewhere` when the PR merged during the wait, by another `swarm.sh merge` or by hand (§ Merging);
   a merge of the base that `merge` made itself, keeping both sides of a list-file conflict, has a `merge base-resolved <new head>` line just before its `base-merged` line;
+  a `--lead` PR gets one `merge lead PR: no story or epic lists <PR URL>, so it merges as the lead's own` line, with no field, before its holds' lines and `merge ok`;
   a story PR that changes a protected path, under `merge_protected = on`, gets one `merge protected path: <path>, merged under merge_protected = on` line, with no field, before the `merge ok` or the refusal that follows it;
   a PR whose story, or a story it stacks on, has a `costs:` line, under `merge_costs = on`, gets one `merge costs: <slug> has costs: <value>, merged under merge_costs = on` line under the item merged, never under a stacked parent the line names, with no field, before the `merge ok` or the refusal that follows it;
   a `--board` PR that changes a `costs:` line, under `merge_costs = on`, gets one `merge costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on` line, with no field, in the same place;

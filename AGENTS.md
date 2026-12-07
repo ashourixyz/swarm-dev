@@ -167,7 +167,7 @@ Watching:
 Moving work:
 
 - `swarm.sh tell <slug> <kind> <file>`: send an agent findings, a nudge or a resume; `tell conduct-<epic> note <file>` appends to a conductor's inbox.
-- `swarm.sh merge [--board|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
+- `swarm.sh merge [--board|--lead|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
 - `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default).
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
 - `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.
