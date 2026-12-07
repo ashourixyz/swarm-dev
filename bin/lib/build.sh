@@ -692,9 +692,80 @@ goal_preflight() {
   require_claude "${GOAL_MIN_CLAUDE}"
 }
 
+# old_build_hold <slug> <src> <base> — what keeps <slug>'s old build (its worktree, its story/<slug>
+# branch, or both) from being cleared for a new start, as one phrase; nothing when nothing does. Held
+# when, checked in this order: herdr cannot list its agents, or lists <slug>'s builder or review agent;
+# herdr cannot list its panes, or one is open in the worktree or a folder under it (by the path as
+# named or resolved); the folder is no worktree git knows, or git has locked it; `git status
+# --porcelain` in it prints anything; its HEAD, or the branch's tip, is on neither origin/story/<slug>
+# as this clone last saw it (a push sets that ref, and a branch GitHub deleted once its PR merged
+# leaves it behind) nor origin/<base>, which base_for has fetched; the branch has an open PR, or gh
+# cannot tell. These are tidy_worktrees' checks, all but the folder name, as the story is on the board
+# here. The port-story epic's build-exists-go story moves this to Go with build_exists.
+old_build_hold() {
+  local slug="$1" src="$2" base="$3" wt real branch="story/$1" agents panes n locked st tip url pr
+  wt="$(worktree_for "${src}" "${slug}")"
+  agents="$(herdr agent list 2>/dev/null </dev/null)" || { echo "herdr gave no agent list, so whether its builder still runs is unknown"; return 0; }
+  for n in "${slug}" "review-${slug}"; do
+    n="$(agent_name "${n}")"
+    [[ -z "$(list_field "${n}" pane_id any <<< "${agents}")" ]] || { echo "agent ${n} is still in herdr (swarm.sh close ${n} once it is done)"; return 0; }
+  done
+  if [[ -e "${wt}" ]]; then
+    real="$(cd "${wt}" && pwd -P)" || real="${wt}"
+    panes="$(herdr pane list 2>/dev/null </dev/null | json "'\n'.join('%s\t%s' % (p.get('pane_id') or '-', (p.get('cwd') or '').rstrip('/')) for p in d['result']['panes'])" 2>/dev/null)" \
+      || { echo "herdr gave no pane list, so whether a pane is open in ${wt} is unknown"; return 0; }
+    # As the path is named here or through any symlink in the way, as herdr may give either.
+    st="$(A="${wt}" B="${real}" awk -F'\t' '$2 != "" && ($2 == ENVIRON["A"] || index($2, ENVIRON["A"] "/") == 1 || $2 == ENVIRON["B"] || index($2, ENVIRON["B"] "/") == 1) { print "pane " $1 " is open in " ENVIRON["A"]; exit }' <<< "${panes}")"
+    [[ -z "${st}" ]] || { echo "${st}"; return 0; }
+    # 1 when git lists the folder as a locked worktree, 0 unlocked, nothing when git does not list it,
+    # matched as git names it or through any symlink in the way.
+    # shellcheck disable=SC2016 # $0 is awk's
+    locked="$(git -C "${src}" worktree list --porcelain 2>/dev/null </dev/null | awk -v a="${wt}" -v b="${real}" '
+      /^worktree / { p = substr($0, 10); on = (p == a || p == b); if (on) f = 1 }
+      on && /^locked/ { l = 1 }
+      END { if (f) print l + 0 }')" || locked=""
+    [[ -n "${locked}" ]] || { echo "${wt} is no worktree git knows (remove it by hand)"; return 0; }
+    [[ "${locked}" == 0 ]] || { echo "${wt} is locked (git worktree unlock it first)"; return 0; }
+    st="$(git -C "${wt}" status --porcelain 2>/dev/null)" || { echo "git status fails in ${wt}"; return 0; }
+    [[ -z "${st}" ]] || { echo "${wt} has uncommitted work"; return 0; }
+  fi
+  for n in worktree branch; do
+    if [[ "${n}" == worktree ]]; then [[ -e "${wt}" ]] || continue; tip="$(git -C "${wt}" rev-parse -q --verify HEAD 2>/dev/null)" || tip=""
+    else tip="$(git -C "${src}" rev-parse -q --verify "refs/heads/${branch}" 2>/dev/null)" || continue; fi
+    { [[ -n "${tip}" ]] && { git -C "${src}" merge-base --is-ancestor "${tip}" "refs/remotes/origin/${branch}" 2>/dev/null \
+        || git -C "${src}" merge-base --is-ancestor "${tip}" "refs/remotes/origin/${base}" 2>/dev/null; }; } \
+      || { echo "its ${n} has commits not on origin (${tip:0:7} is on neither origin/${branch} nor origin/${base})"; return 0; }
+  done
+  url="$(git -C "${src}" remote get-url origin 2>/dev/null)" || { echo "${src} has no origin"; return 0; }
+  pr="$(gh pr list -R "${url}" --head "${branch}" --state open --json url --jq '.[0].url // empty' </dev/null 2>/dev/null)" \
+    || { echo "gh could not list the open PRs, so whether ${branch} has one is unknown"; return 0; }
+  [[ -z "${pr}" ]] || echo "${branch} has an open PR, ${pr}"
+}
+
+# clear_old_build <slug> <src> — remove <slug>'s old build once old_build_hold finds nothing holding it:
+# `git worktree remove` (never --force, so git refuses a worktree that gained changes since), a
+# `git worktree prune`, and the local story/<slug>. Says what it removed; dies with nothing started when git refuses. origin's
+# story/<slug>, if GitHub kept it, stays: build_story's brief tells the new build its first push
+# replaces it.
+clear_old_build() {
+  local wt branch="story/$1" err gone=""
+  wt="$(worktree_for "$2" "$1")"
+  if [[ -e "${wt}" ]]; then
+    err="$(git -C "$2" worktree remove "${wt}" 2>&1 </dev/null)" || die "$1: could not remove its old worktree ${wt}: ${err%%$'\n'*}; nothing was started"
+    gone="its worktree ${wt}"
+  fi
+  # A worktree folder removed by hand leaves git's record of it, which keeps the branch from deletion.
+  git -C "$2" worktree prune </dev/null 2>/dev/null || true
+  if git -C "$2" show-ref -q --verify "refs/heads/${branch}"; then
+    err="$(git -C "$2" branch -q -D "${branch}" 2>&1 </dev/null)" || die "$1: could not delete its old branch ${branch}: ${err%%$'\n'*}; nothing was started"
+    gone="${gone:+${gone} and }its branch ${branch}"
+  fi
+  echo "${1}: cleared its old build (${gone}): nothing uncommitted, every commit on origin, no open PR; starting it afresh"
+}
+
 build_story() {
   local slug="$1" strict="${2:-}" story="${BOARD}/stories/$1.md" kind repo src role wt branch prompt base epic goal="" parents names since
-  local try rc err why class pane clash=""
+  local try rc err why class pane clash="" reused=""
   [[ -f "${story}" ]] || die "no story ${story}"
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
   kind="$(fm "${story}" kind)"; kind="${kind:-code}"
@@ -721,7 +792,10 @@ build_story() {
   if build_exists "${src}" "${slug}"; then
     [[ -z "$(get_fm "${story}" held_by)" ]] \
       || die "${slug} was held until its parents merged, and its build is kept in ${wt}: never start it again. Act on the Stacked line swarm.sh status prints for ${slug}, then review it again and run swarm.sh review ${slug} <PR URL>"
-    die "${slug} has a build already (${branch} or ${wt} exists in ${src}): it has started, so wait on its builder, and to build it again from scratch remove that worktree and branch first"
+    why="$(old_build_hold "${slug}" "${src}" "${base}")"
+    [[ -z "${why}" ]] \
+      || die "${slug} has a build already (${branch} or ${wt} exists in ${src}), and ${why}: it has started, so wait on its builder, and to build it again from scratch remove that worktree and branch first"
+    clear_old_build "${slug}" "${src}"; reused=1
   fi
   # Recorded as the story's stacked_on:, which story_deps reads, so review holds it, unblock readies it
   # and reconcile restacks it as a depends_on child.
@@ -733,6 +807,9 @@ build_story() {
   rm -f "${prompt%.md}.goal.md"   # an earlier build's, which a goal-off retry must not keep
   story_brief "${slug}" "${src}" "${base}" > "${prompt}"
   [[ -z "${parents}" ]] || stack_brief "${base}" >> "${prompt}"
+  # A cleared old build may leave origin's story/<slug>, which a plain push of the new branch cannot move.
+  [[ -z "${reused}" ]] \
+    || printf '%s\n' "This slug was built before, and origin may still have that build's ${branch}, with no open PR: if a plain push of your branch is refused as not a fast-forward, push with \`git push --force-with-lease origin ${branch}\`, which replaces it." >> "${prompt}"
   [[ -z "${clash}" ]] || printf '%s\n' "${clash} is no depends_on of this story: its touches clash with yours, and stack_on_clash = on started you on its branch in place of waiting for its merge." >> "${prompt}"
   [[ -z "${goal}" ]] || printf '%s\n' "${goal}" > "${prompt%.md}.goal.md"
   # An epic's story gets a pane in the epic's tab; a one-off gets a tab of its own.
