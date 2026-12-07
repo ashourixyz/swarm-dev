@@ -8,8 +8,9 @@
 # bin/sections/flow/fixture, runs through the binary (SWARMDEV_BIN, which make test sets) in name
 # order and prints the context a .py section gets; its exit 3 is its error. With SWARMDEV_BIN naming a
 # missing file it prints the binary's line as its error and the .py sections still run; with no marker
-# (the copy's shipped ones removed) a missing binary changes nothing. A name that is both a .py file and
-# a marker fails the run.
+# (the copy's shipped ones removed) a missing binary changes nothing, and section_bin looks up no binary,
+# so a section sees SWARM_SECTION_BIN empty. A name that is both a .py file and a marker fails the run.
+# The checks before the Go ones keep the shipped markers.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -29,7 +30,7 @@ fails=0
 check() { # <name> <output> <exact expected output>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2") || true; fails=$((fails + 1)); fi
 }
-check "with no marker and every section passing, flow exits 0" "${code}" 0
+check "with the shipped markers and every section passing, flow exits 0" "${code}" 0
 check "the dropped-in section prints its line, with the window, under its name, last" "$(tail -2 <<< "${out}")" \
   "$(printf '%s\n' "## zz_test" "zz_test saw since 2026-10-01, until 9999-12-30, epic 'e1', 0 rows")"
 check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## conductor_wakes ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
@@ -78,10 +79,15 @@ flow_all() { (cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "$
 block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
 missing="${dir}/no-such-binary"
 epic=e1
-nomarker="$(flow_all)" || true   # its exit is checked on the first run above
+# ae_bin prints the SWARM_SECTION_BIN it sees, the binary section_bin found for flow's Go sections.
+printf 'import os\nprint(repr(os.environ.get("SWARM_SECTION_BIN")))\n' > "${dir}/plugin/bin/lib/flow_ae_bin.py"
+nomarker="$(flow_all)" && code=0 || code=$?
+check "with no marker, flow exits 0" "${code}" 0
 nobin="$(flow_all SWARMDEV_BIN="${missing}")" && code=0 || code=$?
 check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
 check "with no marker, a missing binary still exits 0" "${code}" 0
+check "with no marker, section_bin looks up no binary: SWARM_SECTION_BIN is empty" "$(block ae_bin "${nobin}")" "''"
+rm -f "${dir}/plugin/bin/lib/flow_ae_bin.py"
 
 mkdir -p "${dir}/plugin/bin/sections/flow"
 : > "${dir}/plugin/bin/sections/flow/fixture"
