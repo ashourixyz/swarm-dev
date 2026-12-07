@@ -9,7 +9,7 @@
 # The rest pin what an exact match leaves open: own_pane never maps a long name to a pane by herdr's
 # cut, and the one name under a cut counts only as a story's in a tab close or a conductor's in
 # close_epic. close by the cut of one recorded name alone, not a conductor's, closes that name and
-# logs its close under it (close_name). The backlog conductor's 32-character name (conductor_name backlog, no record under it)
+# logs its close under it, and by a cut two recorded names share is refused, naming both (close_cut). The backlog conductor's 32-character name (conductor_name backlog, no record under it)
 # still closes the backlog's tab, and a codex brief copy in .swarm/state (brief-<name>.md) is no tab
 # record, so a pane-shaped line in it puts no name under a cut, while a tab record named brief-<x>,
 # with no dot, still is one (cut_names). herdr is a stub on PATH: it lists the tabs in ${ROOT}/tabs ("<id> <label>"), the agents
@@ -175,7 +175,7 @@ is "close conduct-e1, ${A} a story and a tab record brief-e9 with a pane line na
 # A plan's skeptic runs under a full name past 32 characters, recorded in its scope tab, and herdr,
 # wait and status print its cut. Close by that cut, the one recorded name under it, closes the
 # skeptic's pane alone, says which name it took, and main's close line and the pane-closed line name
-# the full name. If close stops mapping the cut (close_name), this goes red: the close is refused.
+# the full name. If close stops mapping the cut (close_cut), this goes red: the close is refused.
 SK=skeptic-name-cut-a-long-story-slug-epx; SKN="$(name "${SK}")"
 is "${SK} is cut to the 32 characters ${SKN}" "32" "${#SKN}"
 fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "lead-epx w:p40;${SKN} w:p41" scope-epx "w:p40 lead-epx\nw:p41 ${SK}"
@@ -183,11 +183,21 @@ rc=0; close "${SKN}" || rc=$?
 is "close ${SKN}, the cut of ${SK} alone, closes its pane, keeps the lead's, says so and logs the full name" \
   "0||w:p41|w:p40 lead-epx|1|1|1" \
   "${rc}|$(closed)|$(cat "${P}/.swarm/state/scope-epx" 2>/dev/null)|$(grep -cF "swarm: close: ${SKN} is herdr's cut of ${SK}, the one recorded name under it, so ${SK} is closed" "${ROOT}/close.out")|$(grep -cF $'\tclose\t'"${SK}"$'\tw:me\tok' "${P}/.swarm/events.tsv")|$(grep -cF $'\tpane-closed\t'"${SK}"$'\t' "${P}/.swarm/events.tsv")"
-# A second recorded name under the cut makes it neither's: the close is refused, as before.
+# A second recorded name under the cut makes it neither's: the close is refused before anything
+# closes, naming both, and main logs the refusal. Without close_cut's count of the names under the
+# cut, close takes the first or neither, and this goes red.
 fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "lead-epx w:p40;${SKN} w:p41" scope-epx "w:p40 ${SK}-two\nw:p41 ${SK}"
 rc=0; close "${SKN}" || rc=$?
-is "close ${SKN}, the cut of ${SK} and ${SK}-two, is refused and closes nothing" "1|||0" \
-  "${rc}|$(closed)|$(grep -c "is herdr's cut of" "${ROOT}/close.out")"
+is "close ${SKN}, the cut of ${SK} and ${SK}-two, is refused naming both, closes nothing and logs the refusal" "1||||w:p40 ${SK}-two w:p41 ${SK}|1|1" \
+  "${rc}|$(closed)|$(paste -sd' ' - < "${P}/.swarm/state/scope-epx")|$(grep -cF "close: ${SKN} is herdr's cut of more than one recorded name (${SK}, ${SK}-two), so nothing was closed: close by the full name" "${ROOT}/close.out")|$(grep -cF $'\tclose\t'"${SKN}"$'\tw:me\tclose: '"${SKN}"" is herdr's cut of more than one" "${P}/.swarm/events.tsv")"
+# A recorded name of exactly 32 characters is a full name in its own right, though it is also the cut
+# of a longer recorded name: close by it closes its own pane, as it always did, and not the longer
+# name's, nor is it refused as shared. If close_cut stops checking for the name as given first, this
+# goes red.
+fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "${SKN} w:p40;${SKN} w:p41" scope-epx "w:p40 ${SKN}\nw:p41 ${SK}"
+rc=0; close "${SKN}" || rc=$?
+is "close ${SKN}, itself recorded and the cut of ${SK} too, closes its own pane alone" "0||w:p40|w:p41 ${SK}|0" \
+  "${rc}|$(closed)|$(cat "${P}/.swarm/state/scope-epx" 2>/dev/null)|$(grep -c "is herdr's cut of" "${ROOT}/close.out")"
 
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
