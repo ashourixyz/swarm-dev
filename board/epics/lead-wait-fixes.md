@@ -22,6 +22,18 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Every line names its exit (docs/method.md § Who does what), and docs/reference-lead.md § The lead lists it.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- lead-idle-builder's shape is HLD open question 3 (HLD:559-561): `idle-builder: <slug> (idle <N> min with uncommitted edits and no background task running), exit: swarm.sh tell <slug> nudge <file>`, N being queue_minutes. Its clock is the lead's own sight of the builder (.swarm/lead/idle-builders), so a task that just ended never reads as long idle; the alternative, time since the session's own work, can fire the moment a long task ends, before its end wakes the builder. It covers any idle builder with uncommitted changes and no background task running, not only one whose background run ended, so the line no longer says the run ended. The lead lists it on the board PR beside the carve-out's and waits for the user's go (the epic's Your part).
+- lead-stop-wakes needs the real screen Claude Code shows when a turn ends on a network error. No file in the repo holds it: 'Can't reach the API server' is only in the old story's Done when, and tests/fixtures/panes has no network screen (its api-error.txt is a 529). Before the story unblocks, the user gives the screen from a pane and the lead pastes it under **Screen** in the story file. If its last line is an `API Error:` reply, StuckKind already gives api-error and the gap is a running wait that hides it; the lead then rewrites the story with the user before it builds.
+- lead-conflict-settle delays a real conflict: line by one heads pass, up to LEAD_HEADS_EVERY (300 s by default) more. So it comes up to about 10 minutes after the PR changes, not 5 (docs/reference-lead.md:235). The cheaper alternative, no conflict: line for a PR opened under one heads pass ago, misses the same flip after a push.
+- lead-queue-failed-read reverses a rule bash chose on purpose: an unread review item wakes no one, 'so a gh error wakes no one' (bin/lib/lifecycle.sh:3226-3228). The plan prints the unread: line on the first pass that cannot read the head, and LEAD_SEEN keeps it to one wake. The alternative is to wait for LEAD_PRS_WARN_AFTER (3) passes in a row, as the open-PR read's warning does (bin/lib/lifecycle.sh:3312-3318).
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
