@@ -291,7 +291,7 @@ func (Files) ReadTail(path string, n int64) (tail []byte, size int64, err error)
 	if err != nil {
 		return nil, 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // the file is only read, so a failed close loses no byte
 	if size, err = f.Seek(0, io.SeekEnd); err != nil {
 		return nil, 0, err
 	}
@@ -312,7 +312,7 @@ func (Files) ReadFrom(path string, offset int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // the file is only read, so a failed close loses no byte
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
 		return nil, err
 	}
