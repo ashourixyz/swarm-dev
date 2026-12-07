@@ -24,6 +24,19 @@ Stage 4 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - The check on the second Mac is goal 1 on a real machine: CI's test runs under stubs (rules.md:9).
 - Rollback is the ref moved back and the sessions restarted (HLD:198-199).
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- 'the last v0.32.x' (Done when, X4) is stale. .claude-plugin/plugin.json is 0.38.0, and stable, prerelease and v0.38.0 all point at e71b6e28 (2026-12-07). The story names the tag the lead cuts at the exit. Agree this reading.
+- which files the three counts cover. Read literally, 'outside the wrappers and scripts/' takes in tests/ (the bash tests stay: HLD:103), templates/, .github/, and Go's *_test.go and testdata/. On main 3f2bebbc, at least 15 Go test files start python3 as a comparison oracle (such as internal/adapter/store/store_test.go:293 and internal/pyjson/compare_test.go:56), and internal/frontmatter/testdata/harness.sh is bash. So the literal count can never reach 0. Choose: (a, recommended) count bin/, hooks/, cmd/ and internal/, leaving out the wrappers, *_test.go and testdata/, with step 4's commands; or (b) the literal reading, which no planned epic meets. Under (a), bash-retired's planner should quote its count over the same files with the same commands. The exit takes its own count either way, and puts bash-retired's beside it.
+- `swarm.sh doctor` still needs python3. It looks python3 up on PATH and starts `python3 --version` (cmd/swarm/doctor.go:64; internal/adapter/store/store.go:399), and README.md:27 lists python3. store.go:399 is a start inside step 4's count, so step 5 holds the exit on it, and the shadow check's doctor run logs it. No story on the board drops the check: only init-switch names doctor, for another reason. Dropping it changes behaviour, so it is a fix: true story. Recommended: bash-retired's planner plans it, since that epic's goal is that a user's machine needs no python3. Otherwise the exit files it on the backlog.
+- what rolls stable back after it moves (step 10). The plan moves stable back to the commit step 9 recorded before the move, not to 'the previous tag': port patches move prerelease, so the previous tag may be a stage-4 patch the user never agreed. It moves back when the update fails, or when `swarm.sh status` fails with python3 on PATH. When only the shadow check fails, stable stays, because the old stable needs python3 too. The exit stays open either way, with a fix: true story. Agree this split.
+- what 'updates with no other step' (X4 step 7) means. HLD:197-199 says an existing install follows the stable ref with no step of its user's, while the update the HLD recorded ran `claude plugin marketplace update` then `claude plugin update` (HLD:524-526). Step 10 tries a restart alone first, then those two commands, and records which way the tag arrived. Choose: (a, recommended) 'no other step' means no reinstall, marketplace add or switch, so the two update commands pass; or (b) only a restart alone passes, and an update that needs the commands holds the exit on a fix: true story.
+
 **Your part:**
 - Lead: record the last differential run, the speed figures and the three counts in the exit story.
 - You switch the second Mac to swarm-dev@swarm-dev-pre for the trial, uninstalling swarm-dev@swarm-dev (HLD:70-73).
