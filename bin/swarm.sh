@@ -533,6 +533,9 @@ load_config() {
       usage_warn_percent)
         [[ -z "${value}" || ( "${value}" =~ ^[1-9][0-9]*$ && ${#value} -le 3 && "${value}" -le 100 ) ]] \
           || die "${where}: usage_warn_percent must be a whole number from 1 to 100, or empty for off, not '${value}'" ;;
+      wake_action_floor)
+        [[ "${value}" == off || ( "${value}" =~ ^[1-9][0-9]*$ && ${#value} -le 3 && "${value}" -le 100 ) ]] \
+          || die "${where}: wake_action_floor must be off or a whole number from 1 to 100, not '${value}'" ;;
       agent_env)
         # Reserved names are refused once agents.sh, which defines them, is loaded (reserved_env).
         read -r -a words <<< "${value}"   # read, not a bare word list, so a * is never globbed
@@ -881,7 +884,7 @@ dispatch() {
     lessons) [[ $# -eq 0 || ( $# -eq 1 && "$1" == --all ) ]] || die "usage: swarm.sh lessons [--all]"
             moved lessons "outcomes' recurring block" "outcomes [--since YYYY-MM-DD]" ;;
     features) moved features "flow's features section" "flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]" ;;
-    watch)  watch_prs "$@" ;;
+    watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     reset)  reset_story "${1:-}" "${*:2}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
@@ -950,6 +953,7 @@ dispatch() {
 # stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
 # a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
+# A conductor's watch also writes `wake-held <conductor>` when wake_action_floor held the line it found.
 # outcomes (and flow and dataset, which run it) also appends to .swarm/outcomes-prs.tsv, its cache of finished stories' PRs.
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here), and so

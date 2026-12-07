@@ -159,6 +159,7 @@ The stall rule skips those lines, because none is a sign of life.
   The wait calls a builder stalled only when all three read `0`, so its line always has `bg=0 test=0 sign=0`.
 - `wait-pr`: `wait-pr` logs `first-green <slug>` the first time a PR on `story/<slug>` is green, once per PR, even when two waits on it go green at once (a PR on any other branch logs none).
 - `watch`: A conductor's `watch` (`--epic` or `--backlog`) logs `pr-opened <slug>` when it says a story PR opened (the lead's bare `watch` logs none).
+  With `wake_action_floor` on, it logs `wake-held <conductor>` when it held the line it found ([reference-models.md § Settings](reference-models.md#settings)).
 
 The log is local to the machine and append-only, holds names and paths but never a brief's or a message's contents, and a write that fails never fails the command.
 The outcome field is the one place free text gets in: the reason given to a `reset` or `drop`, the answer given to `dialog`, the PR URLs a `review` names (`ok (<PR URLs>)`), and the first line of a failed command's error.
@@ -180,6 +181,7 @@ Callers can pass fields of their own, which come before `version=`:
 - `pr-opened` passes `url=`.
 - The reap lines above pass `slug=` and `role=`.
 - `review-finished` passes `round=` and `verdict=`.
+- `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch held it).
 
 For a command `main` logs, the fields come from two places, in
 this order: the `EV_FIELDS` that the command's arm in `main` sets before it runs, then the ones the
@@ -451,6 +453,8 @@ It acted when the turn ran a `swarm.sh` `story`, `tell`, `review-agent`, `review
 A tell behind a wait (`wait --stall --idle <slug> && tell <slug> nudge <file>`) counts when the turn starts it, since the turn decided and sent it; the wait only holds its delivery.
 Text a command only writes or never runs, in a heredoc, a comment or quotes (a nudge file's, even beside a `$(...)` in it), is no action; the commands inside a `$(...)` still count.
 Its event-to-action time runs from the wake to that first action.
+Each `wake-held` line goes to its conductor's first `watch` wake in the 2 minutes after it, and that wake adds the held seconds when its reason is the line's `reason=`.
+A `watch` wake for another reason, such as a conflict that ended the hold, takes the line and adds nothing, so no later wake inherits it; a note or a wait's end takes nothing.
 The first table totals the wakes.
 The next gives each reason's wakes, how many acted, the share that did not, the median tokens read and the median and p90 event-to-action seconds.
 The next gives the median tokens read by the wake's place in its session (1-10, 11-50, 51-200, 201 and on), which shows whether re-reads grow with session age.

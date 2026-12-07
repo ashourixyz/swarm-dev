@@ -101,6 +101,9 @@ internal/listfile/** internal/touchesrows/** cmd/swarm/union_file*.go	tests/merg
 # conductor_wakes_test.sh drives flow's conductor_wakes. A section's marker under bin/sections/ is read
 # by a glob, so no test names it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/sections/** cmd/swarm/section*.go bin/sections/**	tests/conductor_wakes_test.sh tests/flow_sections_test.sh tests/retro_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wake_action_floor's _wake-delay entry: conductor_wakes_test.sh drives the conductor's watch through it.
+# The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.

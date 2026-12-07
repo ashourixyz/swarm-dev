@@ -111,6 +111,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 `swarm.sh config --table` prints the table of every setting: its key, its default and what it does.
 Each setting is one file in the plugin's [`bin/settings/`](../bin/settings/), and [`settings.go`](../bin/settings/settings.go) there gives its form.
 So two PRs that each add a setting change no shared line.
+`wake_action_floor`, off by default, lets a conductor's watch hold a `no-checks` line that rarely leads to action until the repo's median CI time has passed since the PR last changed; `swarm.sh flow`'s `conductor_wakes` section shows each reason's share, to read before you set one ([reference-models.md § Settings](reference-models.md#settings)).
 
 In swarm-dev's own repo, `merge = agent` also holds for you a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/`, `internal/layers/` (whose Go checks keep those four packages' rules inside them) or `.claude-plugin/` (reference-merging.md § Merging).
 The project is `$SWARM_PROJECT` if set, else the nearest directory up with `.claude/swarm/config`, else the git repo you are in; a worktree resolves to its main checkout. It need not be a git repo: a board in a notes vault works if every story names its `repo:`. When the board is not in the story's repo, the builder leaves the story file alone and the lead runs `swarm.sh finish <slug>` on merge.

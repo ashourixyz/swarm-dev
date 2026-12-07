@@ -7175,6 +7175,82 @@ past_target() {
   PAST_BRANCH="story/$1" PAST_SHA="$2"
 }
 
+# conductor_watch [--epic <slug>|--backlog] [repo...] — the watch command: watch_prs. With
+# wake_action_floor on, a conductor's watch (--epic or --backlog) asks the binary's _wake-delay how long to
+# hold the line it found (internal/sections/wake_delay.go decides, and holds no line that needs action).
+# It then polls on until that many seconds have passed (watch_prs's WATCH_UNTIL, which cuts its last pause
+# to what is left), prints the held line and any line that poll found, so a later line is never held, and
+# logs wake-held <conductor> with reason= and seconds= (held_logged). A binary that cannot answer holds
+# nothing. With the floor off, or for the lead's bare watch, it is watch_prs. Each watch_prs runs in the background
+# (watch_into), and one TERM, INT and HUP trap covers the whole watch (watch_stop): it stops the watch_prs
+# running and prints every line found so far, which watch-seen already marks, so a stop loses none. The
+# watch-switch port story moves the hold to Go with watch.
+conductor_watch() {
+  local dir rc=0 name delay reason start watch_pid="" held=""
+  # shellcheck disable=SC2154 # assigned in another file
+  if [[ "${CFG_wake_action_floor}" == off || ( "${1:-}" != --epic && "${1:-}" != --backlog ) ]]; then watch_prs "$@"; return; fi
+  if [[ "$1" == --backlog ]]; then name="$(conductor_name backlog)"; else name="$(conductor_name "${2:-}")"; fi
+  # A folder of its own, so no other user can plant either file in a shared TMPDIR.
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/swarm-watch.XXXXXX")" || { watch_prs "$@"; return; }
+  trap 'watch_stop "${dir}"; exit 143' TERM
+  trap 'watch_stop "${dir}"; exit 130' INT
+  trap 'watch_stop "${dir}"; exit 129' HUP
+  watch_into "${dir}/first" "" "$@" || rc=$?
+  if (( rc == 0 )) && [[ -s "${dir}/first" ]]; then
+    # The hold runs from the line, so the lookup's own seconds count in it.
+    start="$(date +%s)"
+    read -r delay reason <<< "$(binary_run _wake-delay "${AGENTS_LOG}" "${EVENTS_LOG}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "$(<"${dir}/first")" 2>/dev/null)" || true
+    if [[ "${delay:-}" =~ ^[1-9][0-9]*$ ]]; then
+      held=1
+      watch_into "${dir}/more" "$((start + delay))" "$@" || true
+      held_logged
+    fi
+  fi
+  watch_pid=""
+  # Printed before the trap goes: a stop meanwhile prints the lines again rather than none.
+  watch_lines "${dir}"
+  trap - TERM INT HUP
+  rm -rf "${dir}"
+  return "${rc}"
+}
+
+# watch_into <file> <until> <watch args...> — watch_prs, with WATCH_UNTIL <until> ("" for none), its stdout
+# into <file>, in the background, and its exit. It leaves its pid in conductor_watch's watch_pid while it
+# runs, for watch_stop.
+watch_into() {
+  local f="$1" until="$2" rc=0
+  shift 2
+  WATCH_UNTIL="${until}" watch_prs "$@" > "${f}" &
+  watch_pid=$!
+  wait "${watch_pid}" || rc=$?
+  watch_pid=""
+  return "${rc}"
+}
+
+# held_logged — log conductor_watch's hold, once: wake-held <name> with reason= and seconds= since start.
+# A stop during the hold logs it too (watch_stop), so event-to-action time still counts what it held.
+held_logged() {
+  [[ -n "${held}" ]] || return 0
+  held=""
+  record_event wake-held "${name}" ok "reason=${reason}" "seconds=$(( $(date +%s) - start ))"
+}
+
+# watch_stop <dir> — conductor_watch's trap: stop the watch_prs at watch_pid, if one runs, and wait for it;
+# then log a hold it cut short (held_logged), print the lines found so far (watch_lines) and remove <dir>.
+watch_stop() {
+  # The killed watch's wait returns 143, which set -e would take as a failure and exit on, before the lines.
+  if [[ -n "${watch_pid}" ]]; then kill "${watch_pid}" 2>/dev/null || true; wait "${watch_pid}" 2>/dev/null || true; fi
+  held_logged
+  watch_lines "$1"
+  rm -rf "$1"
+}
+
+# watch_lines <dir> — conductor_watch's lines: the first watch's, then the hold's, each when there.
+watch_lines() {
+  [[ ! -f "$1/first" ]] || cat "$1/first"
+  [[ ! -f "$1/more" ]] || cat "$1/more"
+}
+
 # wait_command [--stall] [--idle] [--past <sha>] | --until-report <name> [timeout-ms] | --lead [timeout-ms]
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
 # lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the

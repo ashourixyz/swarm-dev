@@ -253,7 +253,8 @@ type WakeSource struct {
 }
 
 // Wakes is every wake whose local day is from since to until (YYYY-MM-DD, inclusive) of the conductors
-// agents.tsv lists with a day up to until, and only agent's when agent is not "". A session's log last changed before since holds no wake in
+// agents.tsv lists with a day up to until, and only agent's when agent is not "", each with the seconds
+// a wake-held event says its watch held it (addHeld). A session's log last changed before since holds no wake in
 // the window, so it is not read: a long-lived conductor (the backlog's) counts, and an old one costs a
 // stat.
 func (s WakeSource) Wakes(since, until, agent string) []Wake {
@@ -281,6 +282,7 @@ func (s WakeSource) Wakes(since, until, agent string) []Wake {
 			}
 		}
 	}
+	addHeld(wakes, s.EventRows(since, until))
 	return wakes
 }
 
