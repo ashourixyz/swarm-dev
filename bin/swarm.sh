@@ -1115,7 +1115,8 @@ codex_story_prompt() {
 # reviews after the reap line with a whole codex_minutes of its own, since codex used all of the first.
 # codex-review's own events.tsv line carries slug=, role= and codex=<how the run ended> (codex_end).
 # With codex = off it starts no codex, for any caller: it prints "codex skipped: off" and exits 0, its
-# line saying codex=off, so a call a brief no longer asks for does nothing.
+# line saying codex=off, so a call a brief no longer asks for does nothing. builder_codex = off changes
+# nothing here: it only drops the call from the builder's brief (codex_rule), so a plan's call still runs codex.
 codex_review() {
   local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck asked
   [[ -n "$1" ]] || die "usage: swarm.sh codex-review <base>"

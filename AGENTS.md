@@ -83,6 +83,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - A review agent never edits the PR's code: it sends fixes to the builder and reviews the builder's next head in the same session.
 - It runs no codex of its own, and never reads the diff itself, not even when the PR body says `codex skipped:`: codex reviews each story in its builder alone, before the builder commits.
 - With `codex = off`, for a repo that already has a review bot, the builder runs no codex and the review agent triages the bot's comments in codex's place.
+- With `builder_codex = off`, the same holds for builders alone: the planning passes still run codex.
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).
@@ -124,6 +125,7 @@ Each line says what it changes, what it costs and where its full entry is.
 ### Cost
 
 - `codex`: `off` skips the codex review where a review bot already reviews. It saves tokens and leaves the bot as the only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
+- `builder_codex`: `off` skips only the builder's codex review, and keeps codex on the plans. It saves tokens on each story and leaves the bot as its only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - `min_model`: the lowest model any role runs on, Sonnet by default. `haiku` puts chores back on Haiku, which costs less and makes more mistakes. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
 - `sonnet_share`: builds one in N easy code stories on Sonnet. It is cheaper and may need more review rounds. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
 - The model policy: each role has a model and effort. `swarm.sh policy <role>` prints it. Changing it is a code change. [Model and effort](docs/reference-models.md#model-and-effort).
