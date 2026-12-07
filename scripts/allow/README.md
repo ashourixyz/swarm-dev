@@ -145,3 +145,6 @@ A PR on branch `story/<slug>` names its own story, so only its own entry applies
 Every other entry, on the base or added by the PR, is left to `--stage`, and is never applied, so it is never red either.
 A branch that is not `story/<slug>` names no story, and then every difference is red.
 A merge queue's group holds several PRs, so the job passes one `--branch` per PR in the group, as `scripts/diff-run-branches.sh` reads them.
+That script leaves out a story whose entry the base already has, with the same bytes at the same path, and says so on stderr.
+Its PR has merged into the base, so the base's output already has the entry's changes, and applying them again would fail.
+The queue can still list a PR for a short while after it merges.
