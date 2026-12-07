@@ -316,6 +316,40 @@ On a board outside the project's repo, `/plan-hld` writes epics in place. If a r
 `next` offers `/plan-hld <hld>` again, and the rerun overwrites the epics that run wrote. Once work
 starts on one of those epics, `next` stops offering it.
 
+## Rolling back a prerelease
+
+Use this when a port released to prerelease stalls the swarm.
+Stable is not touched: it moves only when the lead ends a stage.
+
+1. Revert or fix the port on `main` first. The next release moves prerelease forward past the rollback.
+2. Find the commit of the last good release's tag:
+
+```bash
+git rev-parse v<good>^{commit}
+```
+
+3. Move prerelease back to that commit. This is a force-push, so it needs the admin role: `github.token` may not do it.
+
+```bash
+gh api -X PATCH repos/ashourixyz/swarm-dev/git/refs/heads/prerelease -f sha=<commit> -F force=true
+```
+
+4. In each session that follows prerelease, update the marketplace:
+
+```bash
+claude plugin marketplace update swarm-dev-pre
+```
+
+5. Then update the plugin:
+
+```bash
+claude plugin update swarm-dev@swarm-dev-pre
+```
+
+6. Restart the session. The update rewrites the install path and the restart loads it. No uninstall or cache clear is needed. The older plugin.json, hooks and binary come back this way.
+7. Check that stable and prerelease point at their tags. Everyone shares one gh login, so the ruleset cannot tell a stray push from yours.
+8. Do not re-run the release run of the version you rolled back from, in either form ("Re-run all jobs" or "Re-run failed jobs"). A rerun finishes that release and moves prerelease forward again.
+
 ## Test tooling
 
 - `make test` stops a test file that runs past `TEST_FILE_TIMEOUT` seconds (600 unless set, three times that for the files in `SLOW`) and fails it as
