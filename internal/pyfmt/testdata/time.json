@@ -1,0 +1,426 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "tz": "America/New_York"
+ },
+ "fromisoformat": [
+  {
+   "name": "Z",
+   "in": "2026-10-01T09:00:00Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+00:00",
+   "timestamp": 1790845200.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "+05:30",
+   "in": "2026-10-01T09:00:00+05:30",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+05:30",
+   "timestamp": 1790825400.0,
+   "local_date": "2026-09-30"
+  },
+  {
+   "name": "-00:00",
+   "in": "2026-10-01T09:00:00-00:00",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+00:00",
+   "timestamp": 1790845200.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "+05:30:15",
+   "in": "2026-10-01T09:00:00+05:30:15",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+05:30:15",
+   "timestamp": 1790825385.0,
+   "local_date": "2026-09-30"
+  },
+  {
+   "name": "naive",
+   "in": "2026-10-01T09:00:00",
+   "ok": true,
+   "aware": false,
+   "iso": "2026-10-01T09:00:00",
+   "timestamp": 1790859600.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "date alone",
+   "in": "2026-10-01",
+   "ok": true,
+   "aware": false,
+   "iso": "2026-10-01T00:00:00",
+   "timestamp": 1790827200.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "fraction of 1 digit",
+   "in": "2026-10-01T09:00:00.1Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.100000+00:00",
+   "timestamp": 1790845200.1,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "fraction of 2 digits",
+   "in": "2026-10-01T09:00:00.12Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.120000+00:00",
+   "timestamp": 1790845200.12,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "fraction of 3 digits",
+   "in": "2026-10-01T09:00:00.123Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.123000+00:00",
+   "timestamp": 1790845200.123,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "fraction of 4 digits",
+   "in": "2026-10-01T09:00:00.1234Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.123400+00:00",
+   "timestamp": 1790845200.1234,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "fraction of 6 digits",
+   "in": "2026-10-01T09:00:00.123456Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.123456+00:00",
+   "timestamp": 1790845200.123456,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "fraction of 9 digits",
+   "in": "2026-10-01T09:00:00.123456789Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.123456+00:00",
+   "timestamp": 1790845200.123456,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "comma fraction",
+   "in": "2026-10-01T09:00:00,5Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.500000+00:00",
+   "timestamp": 1790845200.5,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "basic",
+   "in": "20261001T090000",
+   "ok": true,
+   "aware": false,
+   "iso": "2026-10-01T09:00:00",
+   "timestamp": 1790859600.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "hour alone",
+   "in": "2026-10-01T09",
+   "ok": true,
+   "aware": false,
+   "iso": "2026-10-01T09:00:00",
+   "timestamp": 1790859600.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "space for T",
+   "in": "2026-10-01 09:00:00Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+00:00",
+   "timestamp": 1790845200.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "naive in the spring-forward gap",
+   "in": "2026-03-08T02:30:00",
+   "ok": true,
+   "aware": false,
+   "iso": "2026-03-08T02:30:00",
+   "timestamp": 1772955000.0,
+   "local_date": "2026-03-08"
+  },
+  {
+   "name": "naive in the fall-back repeat",
+   "in": "2026-11-01T01:30:00",
+   "ok": true,
+   "aware": false,
+   "iso": "2026-11-01T01:30:00",
+   "timestamp": 1793511000.0,
+   "local_date": "2026-11-01"
+  },
+  {
+   "name": "fraction .9999996 cut",
+   "in": "2026-10-01T09:00:00.9999996Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00.999999+00:00",
+   "timestamp": 1790845200.999999,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "naive where the two roundings differ",
+   "in": "1969-12-31T19:00:01.003691",
+   "ok": true,
+   "aware": false,
+   "iso": "1969-12-31T19:00:01.003691",
+   "timestamp": 1.0036909999999999,
+   "local_date": "1969-12-31"
+  },
+  {
+   "name": "aware where the two roundings differ",
+   "in": "1969-12-31T19:00:01.003691-05:00",
+   "ok": true,
+   "aware": true,
+   "iso": "1969-12-31T19:00:01.003691-05:00",
+   "timestamp": 1.003691,
+   "local_date": "1969-12-31"
+  },
+  {
+   "name": "T24:00 is the next midnight",
+   "in": "2026-10-01T24:00",
+   "ok": true,
+   "aware": false,
+   "iso": "2026-10-02T00:00:00",
+   "timestamp": 1790913600.0,
+   "local_date": "2026-10-02"
+  },
+  {
+   "name": "week date",
+   "in": "2026-W40-4T09:00Z",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+00:00",
+   "timestamp": 1790845200.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "stray character before the offset",
+   "in": "2026-10-01T09:00x+05:00",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+05:00",
+   "timestamp": 1790827200.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "decimal mark with no digits",
+   "in": "2026-10-01T09:00:00.+05:00",
+   "ok": false,
+   "error": "Invalid isoformat string: '2026-10-01T09:00:00.+05:00'"
+  },
+  {
+   "name": "fraction of minutes",
+   "in": "2026-10-01T10:00.5",
+   "ok": false,
+   "error": "Invalid isoformat string: '2026-10-01T10:00.5'"
+  },
+  {
+   "name": "offset minutes past 59",
+   "in": "2026-10-01T09:00+00:99",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+01:39",
+   "timestamp": 1790839260.0,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "offset with a fraction of a second",
+   "in": "2026-10-01T09:00:00+05:30:15.5",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00+05:30:15.500000",
+   "timestamp": 1790825384.5,
+   "local_date": "2026-09-30"
+  },
+  {
+   "name": "negative offset with a fraction of a second",
+   "in": "2026-10-01T09:00:00-00:00:00.000001",
+   "ok": true,
+   "aware": true,
+   "iso": "2026-10-01T09:00:00-00:00:00.000001",
+   "timestamp": 1790845200.000001,
+   "local_date": "2026-10-01"
+  },
+  {
+   "name": "offset of a day",
+   "in": "2026-10-01T09:00+24:00",
+   "ok": false,
+   "error": "offset must be a timedelta strictly between -timedelta(hours=24) and timedelta(hours=24), not datetime.timedelta(days=1)"
+  },
+  {
+   "name": "month 13",
+   "in": "2026-13-01",
+   "ok": false,
+   "error": "month must be in 1..12, not 13"
+  },
+  {
+   "name": "naive on the first day",
+   "in": "0001-01-01T12:00",
+   "ok": true,
+   "aware": false,
+   "iso": "0001-01-01T12:00:00",
+   "timestamp_error": "year must be in 1..9999, not 0",
+   "local_date_error": "year must be in 1..9999, not 0"
+  },
+  {
+   "name": "naive on the last day",
+   "in": "9999-12-31T23:00",
+   "ok": true,
+   "aware": false,
+   "iso": "9999-12-31T23:00:00",
+   "timestamp": 253402315200.0,
+   "local_date_error": "year must be in 1..9999, not 10000"
+  },
+  {
+   "name": "aware whose local day is before year 1",
+   "in": "0001-01-01T00:00:00+00:00",
+   "ok": true,
+   "aware": true,
+   "iso": "0001-01-01T00:00:00+00:00",
+   "timestamp": -62135596800.0,
+   "local_date_error": "date value out of range"
+  },
+  {
+   "name": "empty",
+   "in": "",
+   "ok": false,
+   "error": "Invalid isoformat string: ''"
+  },
+  {
+   "name": "too short",
+   "in": "2026-1",
+   "ok": false,
+   "error": "Invalid isoformat string: '2026-1'"
+  },
+  {
+   "name": "not a time",
+   "in": "yesterday",
+   "ok": false,
+   "error": "Invalid isoformat string: 'yesterday'"
+  }
+ ],
+ "pairs": [
+  {
+   "name": "naive and aware",
+   "a": "2026-10-01T09:00:00",
+   "b": "2026-10-01T09:00:00Z",
+   "compare_error": "can't compare offset-naive and offset-aware datetimes",
+   "sub_error": "can't subtract offset-naive and offset-aware datetimes"
+  },
+  {
+   "name": "two offsets",
+   "a": "2026-10-01T09:00:00Z",
+   "b": "2026-10-01T09:00:00+05:30",
+   "compare": 1,
+   "sub_seconds": 19800.0
+  },
+  {
+   "name": "naive across the spring-forward gap",
+   "a": "2026-03-08T03:30:00",
+   "b": "2026-03-08T01:30:00",
+   "compare": 1,
+   "sub_seconds": 7200.0
+  },
+  {
+   "name": "naive inside the gap",
+   "a": "2026-03-08T02:30:00",
+   "b": "2026-03-08T03:15:00",
+   "compare": -1,
+   "sub_seconds": -2700.0
+  },
+  {
+   "name": "a fraction of a second apart",
+   "a": "2026-01-01T00:00:01.003691Z",
+   "b": "2026-01-01T00:00:00Z",
+   "compare": 1,
+   "sub_seconds": 1.003691
+  },
+  {
+   "name": "wider than a Go duration",
+   "a": "9999-12-31T00:00:00Z",
+   "b": "0001-01-01T00:00:00Z",
+   "compare": 1,
+   "sub_seconds": 315537811200.0
+  }
+ ],
+ "fromtimestamp": [
+  {
+   "name": "plain",
+   "ts": "1790000000.5",
+   "date": "2026-09-21",
+   "datetime": "2026-09-21T10:13:20.500000"
+  },
+  {
+   "name": ".9999996 before local midnight",
+   "ts": "1790913599.9999995",
+   "date": "2026-10-01",
+   "datetime": "2026-10-02T00:00:00"
+  },
+  {
+   "name": "half a microsecond rounds down to even",
+   "ts": "1790000000.0078125",
+   "date": "2026-09-21",
+   "datetime": "2026-09-21T10:13:20.007812"
+  },
+  {
+   "name": "half a microsecond rounds up to even",
+   "ts": "1790000000.0234375",
+   "date": "2026-09-21",
+   "datetime": "2026-09-21T10:13:20.023438"
+  },
+  {
+   "name": "a local year past 9999",
+   "ts": "1000000000000.0",
+   "date_error": "year must be in 1..9999, not 33658",
+   "datetime_error": "year must be in 1..9999, not 33658"
+  },
+  {
+   "name": "a local year before 1",
+   "ts": "-62135600000.0",
+   "date_error": "year must be in 1..9999, not 0",
+   "datetime_error": "year must be in 1..9999, not 0"
+  },
+  {
+   "name": "NaN",
+   "ts": "nan",
+   "date_error": "Invalid value NaN (not a number)",
+   "datetime_error": "Invalid value NaN (not a number)"
+  },
+  {
+   "name": "infinity",
+   "ts": "inf",
+   "date_error": "timestamp out of range for platform time_t",
+   "datetime_error": "timestamp out of range for platform time_t"
+  },
+  {
+   "name": "past a time_t",
+   "ts": "9.3e+18",
+   "date_error": "timestamp out of range for platform time_t",
+   "datetime_error": "timestamp out of range for platform time_t"
+  },
+  {
+   "name": "a day after the first instant",
+   "ts": "-62135510400.0",
+   "date": "0001-01-01",
+   "datetime_error": "year must be in 1..9999, not 0"
+  }
+ ]
+}

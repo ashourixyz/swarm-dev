@@ -15,14 +15,16 @@ import (
 )
 
 // Input is what one run of a section gets: the arguments its runner passes after the section's name,
-// the runner's environment, read through Getenv, the streams it writes to, and the code host and store
-// it calls gh and reads files through.
+// the runner's environment, read through Getenv, the streams it writes to, the code host it calls gh
+// through, the store it reads files through and the repo it runs git through. A section reaches gh,
+// files and git only through these, and the time only through internal/clock.
 type Input struct {
 	Args           []string
 	Getenv         func(string) string
 	Stdout, Stderr io.Writer
 	Host           iface.CodeHost
 	Store          iface.Store
+	Repo           iface.Repo
 }
 
 // Section is one section of a runner.
