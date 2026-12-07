@@ -26,6 +26,10 @@ var caseFiles = map[string]func(cc, proj string) string{
 	"local.json":  func(_, proj string) string { return filepath.Join(proj, ".claude", "settings.local.json") },
 }
 
+// doubleRanSigner is the panic of a Repo double's RunSigner and LookPath: no double runs a signer
+// program or reads PATH, so a call fails its test.
+const doubleRanSigner = "a test double ran a signer program or read PATH"
+
 // originRepo stands in for git: it prints url as git remote get-url origin does, or, with has false,
 // exits 2 as git does for a project with no origin. It records each call.
 type originRepo struct {
@@ -41,6 +45,9 @@ func (r *originRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 	}
 	return iface.GitResult{Stdout: r.url + "\n"}, nil
 }
+
+func (*originRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
+func (*originRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
 
 // project makes a config dir and a project under a new temp folder, and returns a Reader over them
 // with repo as its git.
@@ -194,7 +201,9 @@ func TestOrigin(t *testing.T) {
 // fixedRepo is a git that gives one result to every call.
 type fixedRepo iface.GitResult
 
-func (f fixedRepo) Run(iface.GitCall) (iface.GitResult, error) { return iface.GitResult(f), nil }
+func (f fixedRepo) Run(iface.GitCall) (iface.GitResult, error)           { return iface.GitResult(f), nil }
+func (fixedRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
+func (fixedRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
 
 // If the matcher stops matching the whole command (a prefix or a piece out of order passes), lets the
 // first and last pieces overlap, or stops a * at a newline, a row goes red.

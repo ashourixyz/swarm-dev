@@ -354,18 +354,24 @@ func first7(v any) (string, error) {
 var ghTime = regexp.MustCompile(`(?i)^(\p{Nd}{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12]\p{Nd}|0[1-9]|[1-9]| [1-9])` +
 	`T(2[0-3]|[01]\p{Nd}|\p{Nd}| \p{Nd}):([0-5]\p{Nd}|\p{Nd}):(6[01]|[0-5]\p{Nd}|\p{Nd})Z$`)
 
-// when is ci_gate.py's when: a GitHub timestamp as epoch seconds, through time.strptime and
-// calendar.timegm, or 0 for a value that is not a string or that strptime refuses. strptime refuses
-// year 0 and a day past its month's end, and takes seconds 60 and 61, which timegm counts on into
-// the next minute.
+// when is ci_gate.py's when: a GitHub timestamp as epoch seconds (ghEpoch), or 0 for a value that
+// is not a string or that strptime refuses.
 func when(v any) int64 {
+	at, _ := ghEpoch(v)
+	return at
+}
+
+// ghEpoch is a GitHub timestamp as epoch seconds, through time.strptime and calendar.timegm, and
+// false for a value that is not a string or that strptime refuses. strptime refuses year 0 and a day
+// past its month's end, and takes seconds 60 and 61, which timegm counts on into the next minute.
+func ghEpoch(v any) (int64, bool) {
 	s, ok := v.(string)
 	if !ok {
-		return 0
+		return 0, false
 	}
 	m := ghTime.FindStringSubmatch(s)
 	if m == nil {
-		return 0
+		return 0, false
 	}
 	var year, month, day, hour, minute, second int
 	for i, field := range []*int{&year, &month, &day, &hour, &minute, &second} {
@@ -375,9 +381,9 @@ func when(v any) int64 {
 		}
 	}
 	if year == 0 || day > time.Date(year, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Day() {
-		return 0
+		return 0, false
 	}
-	return time.Date(year, time.Month(month), day, hour, minute, 0, 0, time.UTC).Unix() + int64(second)
+	return time.Date(year, time.Month(month), day, hour, minute, 0, 0, time.UTC).Unix() + int64(second), true
 }
 
 // ndValue is r's value as a decimal digit, and whether it is one: Unicode's category Nd, which

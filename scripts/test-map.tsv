@@ -97,6 +97,10 @@ internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go	tests/concurrency_check
 # _union-file entry, which merge_base_moved_test.sh drives, and the clash rule, whose Python copy
 # concurrency_check_test.sh drives. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/listfile/** internal/touchesrows/** cmd/swarm/union_file*.go	tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# retro's Go sections: retro_report.py runs each one by its marker under bin/sections/retro/, found by a
+# glob, as it runs each bin/lib/retro_<name>.py, so they take the bin/lib/retro_*.py row's retro tests. The Go
+# row's tests are its floor. It sits above the internal/sections/** row, since a path takes the first row it matches.
+internal/sections/retro_*.go bin/sections/retro/*	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # flow's Go sections: flow_sections_test.sh runs the runner over the Go sections, and
 # conductor_wakes_test.sh drives flow's conductor_wakes. A section's marker under bin/sections/ is read
 # by a glob, so no test names it. The Go row's tests are its floor, since a path takes this row and not that one.
@@ -104,6 +108,10 @@ internal/sections/** cmd/swarm/section*.go bin/sections/**	tests/conductor_wakes
 # wake_action_floor's _wake-delay entry: conductor_wakes_test.sh drives the conductor's watch through it.
 # The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it beside the fallback, and
+# backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh tests/backlog_test.sh tests/stacked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.

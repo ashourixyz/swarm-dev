@@ -653,3 +653,145 @@ func TestAliveIsTrueForARunningPidAndFalseOtherwise(t *testing.T) {
 		}
 	}
 }
+
+// tailLog is the session log the ReadTail and ReadFrom tests read.
+const tailLog = "{\"a\": 1}\n{\"b\": 2}\nno newline at the end"
+
+// writeTailLog writes tailLog to a new file and returns its path.
+func writeTailLog(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	if err := os.WriteFile(path, []byte(tailLog), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// If ReadTail seeks before the start of a file shorter than n in place of reading all of it, or gives
+// more or less than the last n bytes of a longer one, or a wrong size, last_work and ended read a
+// session log's end wrongly: this goes red.
+func TestReadTailGivesTheLastNBytesAndTheSize(t *testing.T) {
+	path := writeTailLog(t)
+	size := int64(len(tailLog))
+	for _, c := range []struct {
+		name string
+		n    int64
+		want string
+	}{
+		{"n past the size", size + 100, tailLog},
+		{"n equal to the size", size, tailLog},
+		{"n under the size", 7, tailLog[len(tailLog)-7:]},
+		{"n of 0", 0, ""},
+		{"n below 0", -1, ""},
+	} {
+		tail, gotSize, err := (Files{}).ReadTail(path, c.n)
+		if err != nil || string(tail) != c.want || gotSize != size {
+			t.Errorf("%s: ReadTail(%s, %d) = %q, %d, %v; want %q, %d, nil", c.name, path, c.n, tail, gotSize, err, c.want, size)
+		}
+	}
+}
+
+// If ReadTail or ReadFrom of a missing path returns an error that does not wrap fs.ErrNotExist, or
+// none, a caller cannot tell "no log yet" from a read that failed; if either reads a folder as an empty
+// file, a log path that names a folder reads as no work: this goes red.
+func TestReadTailAndReadFromFailAMissingPathAndAFolder(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "none.jsonl")
+	if tail, size, err := (Files{}).ReadTail(missing, 10); !errors.Is(err, fs.ErrNotExist) || tail != nil || size != 0 {
+		t.Errorf("ReadTail(%s) = %q, %d, %v; want nil, 0 and an error wrapping fs.ErrNotExist", missing, tail, size, err)
+	}
+	if got, err := (Files{}).ReadFrom(missing, 0); !errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("ReadFrom(%s) = %q, %v; want nil and an error wrapping fs.ErrNotExist", missing, got, err)
+	}
+	if tail, _, err := (Files{}).ReadTail(dir, 10); err == nil {
+		t.Errorf("ReadTail(%s), a folder = %q, nil; want an error", dir, tail)
+	}
+	if got, err := (Files{}).ReadFrom(dir, 0); err == nil {
+		t.Errorf("ReadFrom(%s), a folder = %q, nil; want an error", dir, got)
+	}
+}
+
+// If ReadFrom ignores offset, or reads from a byte before it, session_took finds a prompt the agent
+// took before its mark; if an offset at or past the end gives bytes or an error, a log that has not
+// grown since the mark reads wrongly; if an offset below 0 reads from the start, a bad mark reads the
+// whole log: this goes red.
+func TestReadFromGivesTheBytesPastOffset(t *testing.T) {
+	path := writeTailLog(t)
+	size := int64(len(tailLog))
+	for _, c := range []struct {
+		name   string
+		offset int64
+		want   string
+	}{
+		{"the start", 0, tailLog},
+		{"a line's start", 9, tailLog[9:]},
+		{"the end", size, ""},
+		{"past the end", size + 100, ""},
+	} {
+		got, err := (Files{}).ReadFrom(path, c.offset)
+		if err != nil || string(got) != c.want {
+			t.Errorf("%s: ReadFrom(%s, %d) = %q, %v; want %q, nil", c.name, path, c.offset, got, err, c.want)
+		}
+	}
+	if got, err := (Files{}).ReadFrom(path, -1); err == nil {
+		t.Errorf("ReadFrom(%s, -1) = %q, nil; want an error", path, got)
+	}
+}
+
+// If WalkFiles takes dir as a pattern, a projects folder named with [ or * lists nothing or another
+// folder; if it stops short of a log two folders down, keeps a name that only holds the suffix
+// (a.jsonl.tmp), keeps a dot name Python's glob skips, keeps a folder named like a log, or gives a
+// mtime other than the file's, usage counts other logs than usage_estimate.py did: this goes red.
+func TestWalkFilesFindsEachFileBySuffixUnderALiteralDir(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "p[r]*j")
+	deep := filepath.Join(root, "a", "b")
+	for _, d := range []string{deep, filepath.Join(root, ".hidden"), filepath.Join(root, "dir.jsonl")} {
+		if err := os.MkdirAll(d, dirMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A sibling of root that the [r]* in its name would match as a pattern.
+	decoy := filepath.Join(filepath.Dir(root), "prxj")
+	if err := os.MkdirAll(decoy, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	stamp := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	want := map[string]time.Time{
+		filepath.Join(deep, "a.jsonl"):   stamp,
+		filepath.Join(root, "top.jsonl"): stamp.Add(time.Hour),
+	}
+	for path, mtime := range map[string]time.Time{
+		filepath.Join(deep, "a.jsonl"):            stamp,
+		filepath.Join(root, "top.jsonl"):          stamp.Add(time.Hour),
+		filepath.Join(deep, "a.jsonl.tmp"):        stamp,
+		filepath.Join(deep, "notes.txt"):          stamp,
+		filepath.Join(deep, ".a.jsonl"):           stamp,
+		filepath.Join(root, ".hidden", "h.jsonl"): stamp,
+		filepath.Join(decoy, "d.jsonl"):           stamp,
+	} {
+		if err := os.WriteFile(path, []byte("{}\n"), fileMode); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, mtime, mtime); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := (Files{}).WalkFiles(root, ".jsonl")
+	if err != nil || len(got) != len(want) {
+		t.Fatalf("WalkFiles(%s, .jsonl) = %v, %v; want %v, nil", root, got, err, want)
+	}
+	for path, mtime := range want {
+		if m, ok := got[path]; !ok || !m.Equal(mtime) {
+			t.Errorf("WalkFiles(%s, .jsonl)[%s] = %v, %v; want %v, true", root, path, m, ok, mtime)
+		}
+	}
+}
+
+// If WalkFiles of a missing dir gives no error, a caller cannot tell "no projects folder" from an
+// empty one: this goes red.
+func TestWalkFilesFailsAMissingDir(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "none")
+	if got, err := (Files{}).WalkFiles(missing, ".jsonl"); !errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("WalkFiles(%s) = %v, %v; want nil and an error wrapping fs.ErrNotExist", missing, got, err)
+	}
+}

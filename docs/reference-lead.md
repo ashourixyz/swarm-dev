@@ -962,6 +962,7 @@ Run everything after the design, stopping when a decision is yours.
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
+`open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 The lead runs it for each board edit.
 
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**

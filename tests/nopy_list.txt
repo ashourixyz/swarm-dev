@@ -8,6 +8,8 @@
 # programs the port removes, and adds awk, sed, perl or curl to a line once the port drops it. A
 # fixture appears on one line only.
 # Blank lines and lines that start with # are skipped.
+# A fixture may set FX_EXPECT, a line its command's stdout must hold, and then it is red unless its
+# command exits 0 and prints that line: tests/nopy_test.sh's header says how.
 #
 # next and status are not listed yet: each starts python3, for now_ms (bin/lib/agents.sh) and for
 # bin/lib/touches_rows.py's idle check (bin/lib/board.sh).
