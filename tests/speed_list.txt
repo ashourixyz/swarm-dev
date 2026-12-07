@@ -15,3 +15,4 @@ status
 trusted_git
 unblock_scan
 usage
+where
