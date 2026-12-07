@@ -521,8 +521,9 @@ costs_note() {
   COSTS_LIFTED=""
 }
 
-# protected_hold <rc> <out> — on the story route under merge = agent, once the story lookup has set MERGE_TARGET to
-# the slug and the head's CI check has passed: stop merge when the PR changes a protected path
+# protected_hold <rc> <out> — on the story route, once the story lookup has set MERGE_TARGET to the slug and
+# the head's CI check has passed (under merge = agent), or once merge_grant has passed too (under merge =
+# human, when merge_protected is not off: grant_protected): stop merge when the PR changes a protected path
 # (protected_paths, for the PR's repo: merge_pr's repo), a renamed or removed file's old path too,
 # judged on <rc> and <out>, pinned_files' exit and output; a list it could not read holds the PR too,
 # saying why, so the user can tell a passing error, which the next swarm.sh merge reads past, from a
@@ -531,13 +532,14 @@ costs_note() {
 # item in review (protected_note), and a pass drops the record; either merge line carries
 # hold=protected. --board changes only board paths, never a protected path. --release changes
 # .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
-# its route never calls this. With merge = human it does not run: merge_grant, later in merge_pr,
-# refuses such a PR (pr_hld puts it under no HLD). With merge_protected = on, a PR that changes a
-# protected path is not held: it prints the first one and the setting, logs that line as a merge line
-# with no hold= field and drops the record, and merge_pr goes on to its other holds. With
-# merge_protected = code, the same goes only for a PR whose protected paths are all under OWN_CODE, in
-# any case of letters; a PR with any other protected path is held as with off, its held: line naming
-# the first path outside OWN_CODE. A list it could not read still holds the PR.
+# its route never calls this. With merge = human and merge_protected = off it does not run: merge_grant
+# refuses such a PR (pr_hld puts it under no HLD). Which paths merge_protected lifts is
+# protected_unlifted's. With merge_protected = on, a PR that changes a protected path is not held: it
+# prints the first one and the setting, logs that line as a merge line with no hold= field and drops
+# the record, and merge_pr goes on to its other holds. With merge_protected = code, the same goes only
+# for a PR whose protected paths are all under OWN_CODE, in any case of letters; a PR with any other
+# protected path is held as with off, its held: line naming the first path outside OWN_CODE. A list it
+# could not read still holds the PR.
 protected_hold() {
   local why held
   if [[ $1 -ne 0 ]]; then
@@ -545,13 +547,9 @@ protected_hold() {
     merge_fail "held: ${MERGE_TARGET} (its files at ${head:0:7} could not be read: $2, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
   fi
   why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)"
-  # shellcheck disable=SC2154 # assigned in another file
-  case "${CFG_merge_protected}" in
-    on) held="" ;;
-    code) held="$(grep -ivE "^(${OWN_CODE})" <<< "${why}" || true)" ;;   # loose-match: ok a constant regex of literal paths
-    *) held="${why}" ;;
-  esac
+  held="$(protected_unlifted <<< "${why}")"
   why="${why%%$'\n'*}"; held="${held%%$'\n'*}"
+  # shellcheck disable=SC2154 # assigned in another file
   if [[ -n "${why}" && -z "${held}" ]]; then
     protected_note
     echo "protected path: ${why}, merged under merge_protected = ${CFG_merge_protected}"
@@ -586,20 +584,23 @@ protected_note() {
 # epic_guard reads (none when it would read none), and its refusals, in merge_pr's shell so they stop
 # merge (merge_pr's locals f, url, head, changed and repo). The files are read once, at the pinned head
 # (pinned_files), as the grant's are, so a push after the pin cannot hide an epic, and only where a
-# check reads them: protected_hold under merge = agent, and the guard when the board is in the
-# project's repo, lead_epics is off and the PR changes a file. With merge = agent a story PR that
+# check reads them: protected_hold under merge = agent, or under merge = human when merge_protected is
+# not off (kept for grant_protected, which runs it once merge_grant passes), and the guard when the
+# board is in the project's repo, lead_epics is off and the PR changes a file. With merge = agent a story PR that
 # changes a protected path (unless merge_protected lifts the hold), or whose files cannot be read, is the user's (protected_hold): after the
 # story lookup, so a PR no story in review lists is refused as such, and after the head's CI check, so
 # a red head costs no compare read; before the guard, so its hold is the line said. A story PR in
 # another repo changes that repo's epics/, not the board's (story_elsewhere, asked only of a PR with a
 # path under the board's epics/).
 story_files() {
-  local guard="" rc=0 why
+  local guard="" rc=0 why lift=""
   # shellcheck disable=SC2154 # assigned in another file
   [[ ${BOARD_IN_REPO} != 1 || "${CFG_lead_epics}" == on || ${changed} -eq 0 ]] || guard=1
+  [[ "${CFG_merge}" != human || "${CFG_merge_protected}" == off ]] || lift=1
   files=""
-  [[ "${CFG_merge}" != agent && -z "${guard}" ]] || { files="$(pinned_files)" || rc=$?; }
+  [[ "${CFG_merge}" != agent && -z "${guard}" && -z "${lift}" ]] || { files="$(pinned_files)" || rc=$?; }
   [[ "${CFG_merge}" != agent ]] || protected_hold "${rc}" "${files}"
+  [[ -z "${lift}" ]] || { GRANT_FILES_RC="${rc}"; GRANT_FILES="${files}"; }
   [[ -n "${guard}" ]] || { files=""; return 0; }
   [[ ${rc} -eq 0 ]] || merge_fail "cannot tell whether ${url} sets an epic active with no ticket (its files at ${head:0:7} could not be read: ${files}), so it waits on the user's merge"
   files="$(cut -d' ' -f2- <<< "${files}")"
@@ -607,6 +608,18 @@ story_files() {
   rc=0; why="$(story_elsewhere)" || rc=$?
   [[ ${rc} -ne 2 ]] || merge_fail "cannot tell whether ${url}, whose story names repo $(fm "${f}" repo), is in the board's repo: ${why}"
   [[ ${rc} -ne 0 ]] || files=""
+}
+
+# grant_protected — under merge = human, once merge_grant has passed on the story route, protected_hold
+# on the files story_files read at the pinned head, when merge_protected is not off (story_files set
+# GRANT_FILES_RC); else nothing. pr_hld reads the paths as written, so a PR under an HLD may still
+# change a protected path: this says merge_protected lifted it, or holds the PR for a path the setting
+# does not lift, read in any case of letters (Hooks/x.sh under code). After the grant, so a PR no grant
+# covers is refused as such and never logs a lifted hold.
+GRANT_FILES_RC=""
+GRANT_FILES=""
+grant_protected() {
+  [[ -z "${GRANT_FILES_RC}" ]] || protected_hold "${GRANT_FILES_RC}" "${GRANT_FILES}"
 }
 
 # minor_note — merge_pr's note, before it merges a story PR in this plugin's own repo, that the story
@@ -1514,7 +1527,8 @@ short_shas() {
 # internal/release/, internal/agentenv/, internal/layers/ or .claude-plugin/, a renamed file's old path
 # too), which only
 # the user merges, by hand; with merge = human and no --release, merge_grant
-# finds an HLD granting merge, and then pr_held finds nothing; and, under either merge mode, it sets
+# finds an HLD granting merge, then on the story route with merge_protected not off protected_hold passes
+# (grant_protected), and then pr_held finds nothing; and, under either merge mode, it sets
 # no epic active with no ticket, or above the stage the base allows (epic_guard, read at the pinned
 # head, unless the board is not in the project's repo or the PR is in another repo than the board's,
 # story_elsewhere), and, at the pinned head, no merge of the PR's own dropped a line of the base that
@@ -1688,13 +1702,14 @@ merge_pr() {
   # only plugin.json.
   [[ "${only}" == --release ]] || dropped_hold
   # With merge = human the lead merges a story or board PR only under an HLD that grants merge, and
-  # then under the costs: hold (merge_hold; the protected-path hold is merge = agent's alone: merge_grant
-  # has refused such a PR, the names as written). --release is release_check's. Like epic_guard, it runs after the
+  # then under the protected-path hold when merge_protected is not off (grant_protected; with it off,
+  # merge_grant has refused such a PR, the names as written) and the costs: hold (merge_hold). --release is release_check's. Like epic_guard, it runs after the
   # head's CI check, which costs fewer gh calls: the grant reads the PR, its files and each board file
   # it touches.
   if [[ "${CFG_merge}" == human && "${only}" != --release ]]; then
     why="$(merge_grant "${url}" "${head}" "${base}")"
     [[ -z "${why}" ]] || merge_fail "${why}"
+    grant_protected
     merge_hold "${url}"
   fi
   if [[ "${only}" == --board ]]; then
