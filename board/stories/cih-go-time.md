@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: helpers-flow-queues
 port: true
 depends_on: [cih-go-reads, flowq-py-numbers, flowq-py-time-text, helpers-shared-base, helpers-shared-sections]
