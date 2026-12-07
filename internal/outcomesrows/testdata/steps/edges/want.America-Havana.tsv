@@ -1,0 +1,17 @@
+one-day	4	1	2	2	1									tell:findings=2026-10-04T05:00:00Z tell:findings=2026-10-04T08:00:00Z tell:findings=2026-10-04T09:00:00Z tell:findings=2026-10-04T09:10:00Z
+one-month	1	0	0	0	1									tell:findings=2026-01-05T06:00:00Z
+space-day	1	0	0	0	1									tell:findings=2026-10-06T06:00:00Z
+wide-year	1	1	1	0	1									tell:findings=2026-10-07T06:00:00Z
+arabic-day	1	0	0	0	1									tell:findings=2026-10-13T06:00:00Z
+no-such-day	0	0	0	0	1									
+left-over	0	0	0	0	1									
+trailing	0	0	0	0	1									
+bad-day	0	0	0	0	1									
+gap-day	0	1	0	0	1									
+fold-day	1	0	0	0	1									tell:findings=2026-11-01T04:30:00Z
+tie	0	0	0	0	1									tell:findings=2026-10-08T10:00:00Z
+tie	1	0	0	0	2									tell:findings=2026-10-08T10:00:00Z
+lower	0	0	0	1	1		step-up:stalled							
+lower	0	0	0	1	1		step-up:stalled							
+lower	0	0	0	0	1			2026-10-08T11:00:00Z			2026-10-08T11:30:00Z			
+answered	0	0	0	0	1			2026-10-09T10:00:00Z	2026-10-09T10:30:00Z			2026-10-09T11:00:00Z		
