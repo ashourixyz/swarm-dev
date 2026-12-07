@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-step-up, port-conduct, port-review-agent]
+depends_on: [readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr]
 ---
 
 # upgrade is Go: it moves running agents onto a new version
@@ -22,6 +22,15 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - It restarts builders, review agents and conductors, so it follows their ports.
 - About 975 lines: four port stories after one tests-only story.
 - Port rules P13 and P14.
+
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- upgrade-gaps (https://github.com/ashourixyz/swarm-dev/pull/1425, open, fix: true) rewrites the code this epic ports. It also changes which agents an upgrade moves (a no-session builder restarts fresh through swarm.sh restart, and a `will move:` line is added), which the epic puts out of scope. The plan makes the port stories depend on it, so they port its merged form. If you close it instead, drop board/stories/upgrade-gaps.md and the edge goes. If it merges, upg-one-go starts `swarm.sh restart` as a child, and upg-wire must keep that child stoppable both by a stop and by a KILL of the worker's group.
 
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.

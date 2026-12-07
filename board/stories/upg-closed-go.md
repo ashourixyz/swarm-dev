@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-upgrade
+port: true
+depends_on: [agent-field-go, close-fields-go, conduct-names-go, upgrade-gaps, readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr]
+needs: agent-field-go: the pane record reader. close-fields-go: agentnames.Cut. conduct-names-go: conductor.Name. upgrade-gaps: the upgrade bash as https://github.com/ashourixyz/swarm-dev/pull/1425 leaves it (the `will move:` lines, the freshrun- and fresh- marks, a no-session builder's fresh start), which this ports in place of main's today.; the epics this one waits on (readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/upgradeclosed/closed.go, internal/upgradeclosed/closed_test.go, internal/upgradeclosed/testdata/closed.json, scripts/test-map.tsv:internal/upgradeclosed row]
+estimate_lines: 220
+easy: false
+---
+
+# Go that nothing runs yet: upgrade's closed check, in internal/upgradeclosed
+
+Needs agent-field-go (the pane record reader it exports from internal/handover/slugs.go), close-fields-go (agentnames.Cut, for a record's full name), conduct-names-go (conductor.Name) and upgrade-gaps: the upgrade bash as https://github.com/ashourixyz/swarm-dev/pull/1425 leaves it (the `will move:` lines, the freshrun- and fresh- marks, a no-session builder's fresh start), which this ports in place of main's today. agents.tsv's records (upg-agents-log-go's Newest and Has) and the session's state are funcs in its Deps, so it builds beside upg-agents-log-go, upg-state-go and upg-list-go. New rules package internal/upgradeclosed, rule for rule from bin/lib/lifecycle.sh. Gone (upgrade_skip_closed's first part): the agents in the run's list whose session reads gone, or, when Claude Code's list cannot be read or is not a list, none and the summary line `Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session`. Missing (upgrade_missing): the Claude agents in want (empty: any) that a tab record in .swarm/state puts in a pane while the run's list holds none of them; never the lead's pane; each name once, in record order, with its role and the record's pane. RecordName and LabelConductor (upgrade_record_name, upgrade_label_conductor): a `conductor` record's name from its tab label, the -<n> overflow read against agents.tsv; any other record's name cut. Ident (upgrade_ident): `<pane> <session>`, herdr's session else agents.tsv's. Reopen (upgrade_reopen): the closed agents whose ident now differs, each with its summary line `<name>: a new agent in pane <pane> took its name after it was skipped as closed, so it is moved`, and which of them are conductors. Cases recorded from the bash into internal/upgradeclosed/testdata/closed.json, so they outlive it. Its test-map row maps the package to tests/upgrade_test.sh, upgrade_detached_test.sh and upgrade_backlog_test.sh.
+
+**Done when:**
+- (1) Go tests over fakes, each answer equal to the recorded bash's: a gone session is named and a busy one is not; a tab record of a pane herdr does not list is missing, the lead's pane is not, and a codex agent is not; a `conductor` record in tab e-2 maps to e's conductor when agents.tsv has no conduct-e-2, and to conduct-e-2 when it has; the backlog tab maps to the backlog conductor; Ident falls back to agents.tsv's session; Reopen names an agent whose pane changed and not one whose ident is the same. (2) On a worktree copy without .git, the overflow case goes red with the agents.tsv test removed, and the lead-pane case with that test removed; the PR quotes the FAIL lines. (3) go test ./internal/layers/ passes.
