@@ -1363,6 +1363,7 @@ skipped: timed out after <N> min (<why>)`. The planning `codex` panes of
 codex-review runs every codex with `-c approval_policy="never"`, `-c sandbox_mode="read-only"` and `-c web_search="disabled"`, so codex never stops to ask for approval and cannot reach the internet.
 `codex exec review` takes no `-s` or `-a` flag, only `-c`, and codex 0.164.0 accepts each of these keys.
 The read-only sandbox gives codex's commands no network, and with web search off codex has no other way to fetch a page.
+A setting cannot turn web search on for a review: codex 0.164.0's review always runs with web search off (`start_review_conversation` in its `codex-rs/core/src/tasks/review.rs`).
 When codex's output holds its exec mode's refusal of a request for approval or input (`<request> is not supported in exec mode`), codex reviewed nothing.
 codex-review then keeps codex's last lines in the `.tail` file, logs `codex=prompted`, prints `codex did not review: <why>` with codex's line, and exits 1, even when codex exited 0.
 When codex fails for no limit, timeout or unreachable output, codex-review prints `codex did not review: codex exited <n>` and exits as codex did.
