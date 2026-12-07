@@ -855,7 +855,11 @@ dispatch() {
             if [[ "${*: -1}" == --all ]]; then CLOSE_ALL=1; set -- "${@:1:$#-1}"; fi
             if [[ "${*: -1}" == --drop ]]; then CLOSE_DROP=1; set -- "${@:1:$#-1}"; fi
             [[ "${1:-}" != -* && "${2:-}" != -* ]] || die "close: --drop and --all go last, in that order: swarm.sh close <name> [cause] [--drop] [--all]"
-            close_agent "${1:?name}" "${2:-}"
+            # A cut two or more recorded names share stands for none of them (close_cut).
+            close_cut "${1:?name}"
+            [[ -z "${CLOSE_SHARED}" ]] \
+              || die "close: $1 is herdr's cut of more than one recorded name (${CLOSE_SHARED// /, }), so nothing was closed: close by the full name"
+            close_agent "${CLOSE_NAME}" "${2:-}"
             # A pane close refused (said above) fails the close: nothing was counted, cleared or kept.
             [[ -z "${CLOSE_REFUSED}" ]] || die "close: no pane was closed for $1 (see above), and nothing was counted, cleared or kept" ;;
     # _step-up: ladder_step's, not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
@@ -930,6 +934,8 @@ dispatch() {
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
     _brief) src="$(repo_dir "$(fm "${BOARD}/stories/${1:?slug}.md" repo)")" || die "${src}"; story_brief "$1" "${src}" main ;;   # test hook: a story's builder brief
     _review-brief) review_brief "${1:?slug}" "${2:?PR URL}" "${3:?base}" "${4:?findings file}" "${5:?head}" "${6:-1}" ;;   # test hook: a story's review agent brief
+    # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
+    _epic-planned) if epic_planned "${1:?epic}"; then echo yes; else echo no; fi ;;
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
     _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
     _archive) archive_session "${1:?name}" ;;                     # test hook: close's copy of an agent's session log
@@ -964,7 +970,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes stalls _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _close-when-idle"
 
 # timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
 # run_time_start <command> — note the run's start, its time and the 1-minute load average then.
@@ -1560,7 +1566,10 @@ main() {
     # old form, tell <slug> <file>, would put a path there).
     tell) EV_TARGET="${2:-}"; if is_tell_kind "${3:-}"; then EV_CMD="tell:$3"; fi ;;
     # Likewise a close's cause, and only a real one.
-    close) EV_TARGET="${2:-}"; if is_close_cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
+    # A cut herdr printed stands for the one full name under it (close_cut), here, so the close,
+    # its line and stepped_up_since all take the full name.
+    close) if [[ $# -ge 2 ]]; then close_cut "$2"; set -- "$1" "${CLOSE_NAME}" "${@:3}"; fi
+           EV_TARGET="${2:-}"; if is_close_cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
     upgrade) EV_TARGET=""; for a in "${@:2}"; do [[ "${a}" == --* ]] || EV_TARGET="${a}"; done ;;   # its epic, not --foreground
     reset|drop) EV_TARGET="${2:-}"; EV_OK="ok (${*:3})"
                 # Lifting a hold is not the story's one reset, so reset_at must not read it.

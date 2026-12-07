@@ -1,0 +1,7 @@
+early	/tmp/dataset/repo	https://github.com/o/r/pull/11	2026-09-13T00:00:00Z	dff1788c6424dd17708e0549125ba0b6a83eee91	init
+easy-easy	/tmp/dataset/repo	https://github.com/o/r/pull/2	2026-09-02T12:00:00Z	59a41521b9a576b6cad5d72ea3b2791d11255e73	squashed asquashed b
+easy-hard	/tmp/dataset/repo	https://github.com/o/r/pull/3	2026-09-03T12:00:00Z		
+escalated	/tmp/dataset/repo	https://github.com/o/r/pull/4	2026-09-05T12:00:00Z	deadbeefdeadbeefdeadbeefdeadbeefdeadbeef	
+rebased	/tmp/dataset/repo	https://github.com/o/r/pull/7	2026-09-11T10:00:00Z	eb3a1111d44a1e59c13a09732787d5d9b8591c57	rebased: part onerebased: part \\ two, a subject long enough that gh cuts its h…
+retried	/tmp/dataset/repo	https://github.com/o/r/pull/10	2026-09-12T12:00:00Z	88a3da8aabcca2e6cfc9b3d181d00640c2faa35c	retried
+retried	/tmp/dataset/repo	https://github.com/o/r/pull/9	2026-09-11T12:00:00Z	0123456789012345678901234567890123456789	first

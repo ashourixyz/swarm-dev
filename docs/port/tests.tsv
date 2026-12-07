@@ -71,7 +71,7 @@ tests/events_tail_test.sh	text	rewrite-from-outside	retired-with: port-frame	por
 tests/events_test.sh	lib,py,text	rewrite-from-outside	a Go test reads the read-only command set from the Go dispatch table and fails a name that is not a command; moved to port-frame, since READ_ONLY_COMMANDS stays in bash until then (agreed by the user on 2026-11-22)	port-frame
 tests/fail_lines_test.sh	text	rewrite-from-outside	a Go test reads the mutation rule from the Go brief and fails when it stops telling builders to paste each FAIL line	port-story
 tests/fallback_reviewer_test.sh	py	rewrite-from-outside		helpers-shared
-tests/features_test.sh	py	rewrite-from-outside		helpers-flow-reviews
+tests/features_test.sh	py	rewrite-from-outside		helpers-flow-queues
 tests/finished_test.sh	py	rewrite-from-outside		helpers-panes
 tests/flow_review_loops_test.sh	py	rewrite-from-outside		helpers-flow-reviews
 tests/flow_run_times_test.sh	python3-stub	rewrite-from-outside		port-reports
@@ -165,7 +165,7 @@ tests/tell_queue_test.sh	lib	rewrite-from-outside		port-next
 tests/test_file_timeout_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/test_refusal_test.sh	lib	rewrite-from-outside		port-agent-starts
 tests/test_runner_test.sh	py	rewrite-from-outside		delete-dash
-tests/time_in_state_test.sh	py	rewrite-from-outside		helpers-flow-reviews
+tests/time_in_state_test.sh	py	rewrite-from-outside		helpers-flow-queues
 tests/timeouts_test.sh	lib,text	rewrite-from-outside	a Go check fails a gh, herdr or curl call that runs with no deadline	first-port
 tests/unsent_brief_test.sh	py,python3-stub	rewrite-from-outside		helpers-panes
 tests/update_test.sh	lib	rewrite-from-outside		bash-retired

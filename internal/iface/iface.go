@@ -22,6 +22,36 @@ type AgentRunner interface {
 	// holds, killing herdr once bound passes. The error is for a herdr that could not start, that
 	// failed, or that bound cut short.
 	Agents(bound time.Duration) ([]byte, error)
+	// Processes runs ps -A -o columns from PATH and gives its stdout, killing ps once bound passes.
+	// The error is for a ps that could not start, that failed, or that bound cut short.
+	Processes(columns string, bound time.Duration) (string, error)
+	// FileHeld reports whether a process holds path, made absolute and its symlinks resolved, open. It
+	// reads /proc/*/fd where /proc/self/fd is a folder, and otherwise runs lsof -t -w -- <path> from
+	// PATH, either stopped once bound passes. Only lsof's exit 1 with nothing on stdout or stderr is not
+	// held, and its exit 0 is held. The error says it is not known: path is no regular file, the scan
+	// or lsof was cut short by bound, or lsof could not start or gave any other exit or output.
+	FileHeld(path string, bound time.Duration) (bool, error)
+	// ReadPane runs herdr agent read <pane> --source recent-unwrapped from PATH and gives its stdout,
+	// killing herdr once bound passes. cut reports that bound passed first, or was not positive so
+	// herdr never started; the text is then empty. The error is for a herdr that could not start, that
+	// failed, or that bound cut short; on a failed exit the text is still what herdr printed.
+	ReadPane(pane string, bound time.Duration) (text string, cut bool, err error)
+	// Events dials herdr's unix socket at socket, giving up at deadline. The error is for a socket that
+	// could not be reached by then.
+	Events(socket string, deadline time.Time) (EventStream, error)
+}
+
+// EventStream is one connection to herdr's socket, which reads and writes one line at a time.
+type EventStream interface {
+	// Send writes line and a newline, giving up at deadline. A line holding a newline is refused.
+	Send(line []byte, deadline time.Time) error
+	// ReadLine gives the next line herdr sent, without its newline, giving up at deadline however
+	// slowly herdr sends it. Part of a line read before the deadline is kept for the next call. Past
+	// the deadline the error wraps os.ErrDeadlineExceeded; once herdr closes the connection it wraps
+	// io.EOF.
+	ReadLine(deadline time.Time) ([]byte, error)
+	// Close closes the connection.
+	Close() error
 }
 
 // CodeHost reads and changes pull requests, checks and merges. gh is its one implementation
@@ -153,6 +183,16 @@ type Store interface {
 	WriteLine(path, line string) error
 	// AppendLines adds each line, with a newline, to the end of path, making the file if it is missing.
 	AppendLines(path string, lines []string) error
+	// ReadTail returns path's bytes from n before its end to the end, all of them for a file shorter
+	// than n, and the size the file had. Its error wraps fs.ErrNotExist for a missing path.
+	ReadTail(path string, n int64) (tail []byte, size int64, err error)
+	// ReadFrom returns path's bytes past offset, none for an offset at or past its end. Its error
+	// wraps as ReadTail's does.
+	ReadFrom(path string, offset int64) ([]byte, error)
+	// WalkFiles returns each regular file under dir, at any depth, whose name ends in suffix, mapped
+	// to its mtime. dir is taken literally, and a dot name below it is skipped, as Python's recursive
+	// glob of **/*<suffix> skips it. Its error is the os error for a dir that cannot be listed.
+	WalkFiles(dir, suffix string) (map[string]time.Time, error)
 	// PythonVersion runs python3 --version from PATH and gives what it printed, killing python3 once
 	// bound passes: the one program the store runs, for doctor's check of the Python bin/lib needs. The
 	// error is for a python3 that could not start, that failed, or that bound cut short.
