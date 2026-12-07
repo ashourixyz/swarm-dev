@@ -170,6 +170,9 @@ check "a gone session is skipped as closed, named once, and the other two restar
 check "b1 is sent no key and no wait, has no line of its own, and counts neither moved nor left" "|0|upgrade done: 2 moved, 0 left (exit 0)" \
   "$(calls 'pane send-keys w:b1'; calls 'agent wait w:b1')|$(grep -c '^b1: ' "${H}/out")|$(tail -1 "${H}/out")"
 check "its conductor is told b1 was skipped as closed" "1" "$(calls 'agent prompt w:c' | grep -c 'Skipped as closed: b1\. Carry on')"
+# The run names the agents it will move, once, and the closed b1 is not among them. If the line were
+# printed before the closed check, or kept closed agents, it would name b1.
+check "its will move: line names conduct-e and b2 but not the closed b1" "will move: conduct-e b2" "$(grep '^will move:' "${H}/out")"
 # One whose session goes after the check, before its round reaches it, is skipped too, not left.
 for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 claude_list idle idle idle; echo '1 s/{"sessionId":"s1","status":"idle"},//' > "${H}/flip"
@@ -308,6 +311,9 @@ upgrade e
 rm -f "${H}/listfail1"; cp "${H}/agents.keep" "${H}/agents"
 check "an unread list skips nobody and says it was not read" "0|0|1|yes" \
   "${rc}|$(grep -c 'skipped (closed)' "${H}/out")|$(grep -cx "herdr's agent list could not be read before the first round, so the closed check did not run" "${H}/out")|$(has "b1: 0.21.0 -> ${NEW}" "$(cat "${H}/out")")"
+# Its will move: line says the agents are not known: a later read comes after no closed check, so a
+# list printed then could name a closed agent.
+check "its will move: line says the agents are not known, once" "will move: not known, as herdr's agent list could not be read before the first round" "$(grep '^will move:' "${H}/out")"
 
 # --- A builder the conductor starts before it writes its handover is restarted too.
 printf -- '---\nkind: code\nstatus: ready\nepic: e\n---\n\n# b4\n' > "${P}/docs/stories/b4.md"
@@ -491,6 +497,92 @@ check "the conductor is asked in its inbox, then by prompt, and moved after its 
   "0|yes|1|prompt w:c|keys w:b1|start b1|prompt w:b1|keys w:b2|start b2|prompt w:b2|keys w:c|start conduct-e|prompt w:c" \
   "${rc}|$(grep -q 'Write a handover' "${P}/.swarm/inbox/conduct-e.md" 2>/dev/null && echo yes || echo no)|$(calls 'agent prompt w:c' | grep -c 'Write a handover')|$(order)"
 check "it prints one line per agent" "b1: 0.21.0 -> ${NEW}|b2: 0.21.0 -> ${NEW}|conduct-e: 0.21.0 -> ${NEW}" "$(grep -- ' -> ' "${H}/out" | paste -sd'|' -)"
+
+# --- Neither herdr nor agents.tsv gives b1's builder a session (its newest record has none). Once its
+# claude exits, its pane is closed and swarm.sh restart b1 starts a fresh builder from a handover
+# brief, in a new pane of epic e's tab; it is not resumed, and is named as started fresh. If upgrade
+# left a builder with no session, as it did before, b1 would stay on 0.21.0.
+# restart reads the PRs on story/b1 (gh), origin's default branch, Claude Code's version and opens a
+# pane: stubs for those, in front of the fixture's, which take every other call.
+FB="${H}/fresh-bin"; mkdir -p "${FB}"
+printf '#!/bin/sh\nH="%s"\n' "${H}" | tee "${FB}/herdr" "${FB}/claude" > "${FB}/gh"
+cat >> "${FB}/herdr" <<'STUB'
+case "$1 $2" in
+  "pane close") echo "pane close $3" >> "$H/herdr.log"; grep -v " $3 " "$H/agents" > "$H/agents.new"; mv "$H/agents.new" "$H/agents" ;;
+  "tab create"|"pane split") echo "$*" >> "$H/herdr.log"; echo '{"result":{"root_pane":{"pane_id":"w:f1"},"pane":{"pane_id":"w:f1"}}}' ;;
+  "agent start") "$H/bin/herdr" "$@"; [ "$3" != b1 ] || echo "b1 w:f1 -" >> "$H/agents" ;;   # herdr lists the fresh builder
+  "agent prompt") [ ! -e "$H/freshpromptfail" ] || [ "$3" != w:f1 ] || exit 1; exec "$H/bin/herdr" "$@" ;;   # the fresh builder's brief
+  *) exec "$H/bin/herdr" "$@" ;;
+esac
+STUB
+cat >> "${FB}/claude" <<'STUB'
+[ "$1" != --version ] || { echo "2.1.300 (Claude Code)"; exit 0; }
+exec "$H/bin/claude" "$@"
+STUB
+cat >> "${FB}/gh" <<'STUB'
+case "$1 $2" in "pr list") echo '[]' ;; *) exit 1 ;; esac
+STUB
+chmod +x "${FB}/herdr" "${FB}/claude" "${FB}/gh"
+"${GIT[@]}" init -q --bare "${H}/origin.git"; git -C "${P}" remote add origin "${H}/origin.git"; git -C "${P}" push -q origin HEAD
+cp "${P}/.swarm/agents.tsv" "${H}/agents.tsv.fresh"; cp "${H}/agents" "${H}/agents.fresh"
+printf '2026-10-22\tcode\tb1\tclaude\tsonnet\thigh\t-\n' >> "${P}/.swarm/agents.tsv"
+sed -i.bak 's/^b1 w:b1 s1$/b1 w:b1 -/' "${H}/agents"
+for n in conduct-e b2; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
+echo 0.21.0 > "${P}/.swarm/versions/b1"; claude_list idle idle idle
+ENVK=("${ENVV[@]}"); ENVV+=(HERDR_WORKSPACE_ID=w PATH="${FB}:${H}/bin:${H}/old/0.21.0/bin:${H}/shared:${PATH}")
+# restart's refusals are read before the first key: a story held for the lead keeps its builder in
+# its pane, never sent a key, and it is named as left with restart's reason. If upgrade stopped it
+# first, the builder would be gone with nothing started in its place.
+# In the same run, LN, a no-session builder whose name two stories' slugs cut to (agent_name keeps 32
+# characters), is neither resumed nor started fresh: which story it builds is not known. If upgrade
+# took the first story that matched, it could start the other story's builder in its place.
+LN=fresh-start-builder-name-shared-; printf -- '---\nkind: code\nstatus: ready\nepic: e\n---\n\n# l\n' | tee "${P}/docs/stories/${LN}a.md" > "${P}/docs/stories/${LN}b.md"
+printf '2026-10-22\tcode\t%s\tclaude\tsonnet\thigh\t-\n' "${LN}" >> "${P}/.swarm/agents.tsv"; echo "${LN} w:ln -" >> "${H}/agents"; echo "w:ln ${LN}" >> "${P}/.swarm/state/e"; echo 0.21.0 > "${P}/.swarm/versions/${LN}"
+cp "${P}/docs/stories/b1.md" "${H}/b1.md.keep"; perl -pi -e 's/^status: ready$/status: ready\nheld_for: a lead check/' "${P}/docs/stories/b1.md"
+upgrade e
+cp "${H}/b1.md.keep" "${P}/docs/stories/b1.md"
+check "a builder restart would refuse is never sent a key, keeps its pane, and is left with restart's reason" "1|||yes" \
+  "${rc}|$(calls 'pane send-keys w:b1')|$(calls 'pane close')|$(has "b1: left on 0.21.0: no session to resume, and swarm.sh restart b1 refuses a fresh start (restart: b1 is held for the lead (held_for: a lead check)" "$(cat "${H}/out")")"
+check "a builder two stories' slugs share a name with is never sent a key, and is left as building no one story" "|yes" \
+  "$(calls 'pane send-keys w:ln')|$(has "${LN}: left on 0.21.0: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed, and it builds no one story on the board, so it cannot be started fresh" "$(cat "${H}/out")")"
+rm -f "${P}/docs/stories/${LN}a.md" "${P}/docs/stories/${LN}b.md"; grep -v "${LN}" "${H}/agents" > "${H}/agents.new"; mv "${H}/agents.new" "${H}/agents"
+grep -v "${LN}" "${P}/.swarm/state/e" > "${H}/state.new"; mv "${H}/state.new" "${P}/.swarm/state/e"
+# restart_fresh's own refusals are read first too: a builder last run as verify, a role nothing
+# starts now, keeps its pane. If the check stopped at restart's story refusals, it would be stopped.
+printf '2026-10-22\tverify\tb1\tclaude\tsonnet\thigh\t-\n' >> "${P}/.swarm/agents.tsv"
+echo 0.21.0 > "${P}/.swarm/versions/b1"; claude_list idle idle idle
+upgrade e
+check "a builder whose role nothing starts now is never sent a key, keeps its pane, and is left with restart's reason" "1|||yes" \
+  "${rc}|$(calls 'pane send-keys w:b1')|$(calls 'pane close')|$(has "refuses a fresh start (restart: b1's last build ran as verify, a role nothing starts now" "$(cat "${H}/out")")"
+# A fresh builder that starts but never takes its brief fails restart after it recorded the new
+# version: b1 is still counted as left, on its own line, and the run fails. If upgrade_left read that
+# record, b1 would count as already on the new version and the run would pass. A stop in that window
+# goes through upgrade_left too, so the same marker holds for it.
+# start_agent's fixed refusals are read first too: with a Claude Code config that trusts no folder,
+# b1 keeps its pane. If the check left out the trust check, b1 would be stopped and never started.
+printf '2026-10-22\tcode\tb1\tclaude\tsonnet\thigh\t-\n' >> "${P}/.swarm/agents.tsv"
+echo 0.21.0 > "${P}/.swarm/versions/b1"; claude_list idle idle idle; echo '{"projects":{}}' > "${CLAUDE_CONFIG_DIR}/.claude.json"
+upgrade e
+rm -f "${CLAUDE_CONFIG_DIR}/.claude.json"
+check "a builder whose worktree Claude Code does not trust is never sent a key, keeps its pane, and is left with the reason" "1|||yes" \
+  "${rc}|$(calls 'pane send-keys w:b1')|$(calls 'pane close')|$(has "refuses a fresh start (Claude Code does not trust" "$(cat "${H}/out")")"
+echo 0.21.0 > "${P}/.swarm/versions/b1"; claude_list idle idle idle; touch "${H}/freshpromptfail"
+upgrade e
+rm -f "${H}/freshpromptfail"
+check "a fresh start that fails after it starts counts b1 as left, on its own line, and the run fails" "1|1|upgrade done: 0 moved, 1 left (exit 1)" \
+  "${rc}|$(grep -c '^b1: not moved, its fresh start did not finish: swarm.sh restart b1 did not start it fresh' "${H}/out")|$(tail -1 "${H}/out")"
+grep -v '^b1 ' "${H}/agents" > "${H}/agents.new"; echo 'b1 w:b1 -' >> "${H}/agents.new"; mv "${H}/agents.new" "${H}/agents"; rm -f "${H}/exited-w:b1"
+printf '2026-10-22\tcode\tb1\tclaude\tsonnet\thigh\t-\n' >> "${P}/.swarm/agents.tsv"
+echo 0.21.0 > "${P}/.swarm/versions/b1"; claude_list idle idle idle
+upgrade e
+ENVV=("${ENVK[@]}")
+check "with no session anywhere, b1's pane is closed after its ctrl+c, and a fresh b1 starts in a new pane with a new session" "0|keys w:b1|start b1|yes|0" \
+  "${rc}|$(order | tr '|' '\n' | grep 'w:b1\|b1$' | paste -sd'|' -)|$(has 'pane close w:b1' "$(calls 'pane close')")|$(calls 'agent start b1' | grep -c -- '--resume')"
+check "the fresh builder starts with --session-id in pane w:f1, from a handover brief, and is named as started fresh" "yes|yes|yes|${NEW}" \
+  "$(has 'agent start b1 --kind claude --pane w:f1' "$(calls 'agent start b1')")|$([[ -s "${P}/.swarm/briefs/b1.md" ]] && echo yes || echo no)|$(has "b1: 0.21.0 -> ${NEW}, started fresh from a handover brief: no session to resume" "$(cat "${H}/out")")|$(cat "${P}/.swarm/versions/b1")"
+check "it is told no new swarm.sh path (its brief names it), and the run ends with b1 moved" "0|upgrade done: 1 moved, 0 left (exit 0)" \
+  "$(calls 'agent prompt w:b1' | grep -c 'restarted you on')|$(tail -1 "${H}/out")"
+cp "${H}/agents.tsv.fresh" "${P}/.swarm/agents.tsv"; cp "${H}/agents.fresh" "${H}/agents"; git -C "${P}" remote remove origin
 
 [[ ${fails} -eq 0 ]] || { cat "${H}/out"; exit 1; }
 echo "all upgrade tests passed"

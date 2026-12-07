@@ -1121,7 +1121,13 @@ claude exits. It then starts claude again in the same pane: a fresh allowlisted 
 it is the one `agents.tsv` recorded, followed through its resume command (the `.argv` file in
 `swarm-dev/resume` under Claude's config folder, which a `/clear` updates) to the session the agent
 is in now; the log says which. The idle check reads that same session, and the restore files keep
-agents.tsv's id as their name, so a later `/clear` and `swarm.sh restart` find them. With neither, the agent is left on its old version and its line names both sources. A list
+agents.tsv's id as their name, so a later `/clear` and `swarm.sh restart` find them.
+With neither, a builder of a story on the board starts fresh: once its claude exits, upgrade closes its pane and runs `swarm.sh restart <slug>`, which starts a new builder from a handover brief in a new pane of its tab.
+Before its first ctrl+c, upgrade runs restart's checks: a builder that restart would refuse (a held story, a worktree off its branch or one Claude Code does not trust, a merged PR, a role nothing starts now) keeps its pane and its claude, and is left with restart's reason.
+Its line reads `<name>: <old> -> <new>, started fresh from a handover brief: no session to resume`, and it is told no new `swarm.sh` path, since its new brief names it.
+A fresh start that fails, or that a stop cuts off, once its builder has started counts as left, on a `<name>: not moved, its fresh start did not finish: <why>` line.
+A builder whose name two stories' slugs share (an agent name keeps 32 characters) is neither resumed nor started fresh, and is left.
+Any other agent with neither is left on its old version, and its line names both sources. A list
 herdr cannot answer resumes nothing: the agent is left as it is. Once claude is back, upgrade gives herdr the resume command, as a first start does, so a herdr
 restart keeps its guards. If process-info cannot be read, the agent is left as it is. A resumed session keeps its
 context, so only the plugin root changes. Each restarted agent is told the new `swarm.sh` path,
@@ -1129,6 +1135,10 @@ since its brief names the old one, and that the restart stopped its background c
 `wait-pr`, a `codex-review`), to start again. The conductor goes last, told which builders were
 restarted, which were left and which were skipped as closed: restarted and told to carry on, or, if it was already on the new
 version or its restart failed before its claude exited, only told to carry on.
+Right after the closed check, before it acts on any agent, it prints `will move: <names>`: the agents in its scope on an older version, less those skipped as closed.
+With none, the line says `none` and why.
+When herdr's first read fails, the closed check does not run, and the line says `not known` instead of naming agents.
+A detached run's starter prints that line too, once the worker has written it to its log, waiting 30 seconds at most.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
 `<name>: already on <new>` (with a reason, when a conductor already on it wrote no handover: it is
@@ -1331,7 +1341,7 @@ it, on a terminal it asks `Move the running agents onto v<new> now? [y/N]` and m
 and prints `upgrade not run: <why>`, naming `--upgrade` for next time and the `swarm.sh upgrade`
 to run in each project. The release arm of `/swarm-dev:swarm` asks you before the merge and passes
 `--upgrade` when you say yes. To move them, it runs that version's `swarm.sh upgrade`
-(detached) in every swarm project where herdr runs an agent, and prints each upgrade's log path;
+(detached) in every swarm project where herdr runs an agent, and prints each upgrade's log path and its `will move:` line;
 each one gets 2 minutes to start its worker. The old version's `bin/` is taken off that upgrade's
 PATH, so each agent it restarts finds the new `swarm.sh`. An agent's project is the `SWARM_PROJECT`
 its restore wrapper sets, so a builder of an external board counts; with no wrapper, it is the
@@ -1518,6 +1528,8 @@ Each line carries `round=` and `verdict=` (`pass`, `decline-only`, or `held` on 
 After a plugin update, move a running epic's (or the backlog's) agents to the new version: its conductor writes a handover, then each agent, once idle, restarts in its pane with `--resume`, keeping its context.
 It runs detached, in rounds, until every agent is moved or 2 hours pass, logging to `.swarm/upgrade-<version>.log`; one runs per project.
 It prints each one's old and new version and never touches a worktree.
+Before it moves any agent, it prints a `will move:` line naming them, with closed agents left out.
+A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**
 Wait for the checks on a PR's head and print the head SHA and each check.

@@ -53,6 +53,7 @@ When the user has updated the plugin while a conductor runs, run `swarm.sh upgra
 epic, it moves every agent the project started). It moves them to the new version with `--resume`,
 so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
+It also prints a `will move:` line naming the agents it moves, with closed agents left out.
 It ends a few minutes after those 2 hours at most, however long a herdr call takes.
 To stop it sooner, send its pid a TERM: it ends within seconds and its log's last line names the agents it had not moved.
 Only one runs per project: a second prints the running one and starts nothing. While it runs,
