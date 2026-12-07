@@ -691,6 +691,51 @@ missing_heads() {
     <(awk 'NF { print $1 }' <<< "$2" | git -C "$1" cat-file --batch-check) - <<< "$2"
 }
 
+# close_cut <name> — the name a close acts on (CLOSE_NAME), as given or the full name its cut stands
+# for, and the names a cut shares (CLOSE_SHARED, space-separated, empty unless two or more). herdr,
+# wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A name that long,
+# and not itself a name this project's records hold (cut_names, as cut_record reads them), is a cut:
+# with one recorded name under it, it stands for that name, and stderr says so; with two or more, it
+# stands for none, and the close arm refuses it. A cut that starts with conduct- may be a conductor's,
+# whose cut close_epic maps to its epic, and whose tab record names its pane `conductor`, never its
+# name: such a cut is mapped or refused as above only when a tab record has a pane line under one of
+# its names (a builder whose slug starts with conduct-), and is otherwise left to close_epic as
+# given, refused for none. Any other name is itself: a full name and a cut no recorded
+# name has. Never in a subshell, or its two answers are lost.
+CLOSE_NAME=""; CLOSE_SHARED=""
+close_cut() {
+  local n c s line hits=()
+  CLOSE_NAME="$1"; CLOSE_SHARED=""
+  [[ ${#1} -eq ${AGENT_NAME_MAX} ]] || return 0
+  while IFS= read -r n; do
+    [[ -n "${n}" ]] || continue
+    [[ "${n}" != "$1" ]] || return 0   # a recorded name in its own right: a full name, as given
+    # As cut_record: a slug, the usual name, is its own agent name up to the cut.
+    if [[ "${n}" =~ ^[a-z][a-z0-9_-]*$ ]]; then c="${n:0:${AGENT_NAME_MAX}}"; else c="$(agent_name "${n}")"; fi
+    [[ "${c}" != "$1" ]] || hits+=("${n}")
+  done < <(cut_names | sort -u)
+  if [[ "$1" == conduct-* ]]; then
+    # Any name under the cut on a pane line of its own, in the tab records cut_names reads (no dot in
+    # the file's name), makes the cut a builder's: mapped for one name, refused for two or more.
+    line=""
+    for n in "${hits[@]+"${hits[@]}"}"; do
+      for s in "${STATE_DIR}"/*; do
+        [[ -f "${s}" && "${s##*/}" != *.* ]] || continue
+        if awk -v n="${n}" 'NF == 2 && $2 == n { f = 1 } END { exit !f }' "${s}"; then line=1; break 2; fi
+      done
+    done
+    [[ -n "${line}" ]] || return 0
+  fi
+  if [[ ${#hits[@]} -eq 1 ]]; then
+    CLOSE_NAME="${hits[0]}"
+    echo "swarm: close: $1 is herdr's cut of ${CLOSE_NAME}, the one recorded name under it, so ${CLOSE_NAME} is closed" >&2
+  elif [[ ${#hits[@]} -gt 1 ]]; then
+    # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
+    CLOSE_SHARED="${hits[*]}"
+  fi
+  return 0
+}
+
 # close_agent <name> [cause] — close what was opened for <name> (shut_agent).
 # A conductor (conduct-<name>, no story of that name) that conductor_busy finds busy is refused before
 # anything closes, the refusal naming why (BUSY_WHY).

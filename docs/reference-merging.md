@@ -1221,12 +1221,18 @@ closing nothing, while the conductor is in any state but idle or done, and, with
 while its epic's Finish PR (`board/finish-<epic>`) is open or gh cannot list that PR, since the PR's
 `swarm.sh merge --board` may run in the conductor's pane ([reference-building.md](reference-building.md)).
 `swarm.sh close <name> [cause] [--drop] --all` closes the kept tabs as well.
-close takes the full recorded name. It closes only what `.swarm/state` records under exactly the
+close takes the full recorded name, or its cut as below. It closes only what `.swarm/state` records under exactly the
 name you give it: its pane, its tabs, and for a conductor the tabs of its epic, which its brief or
 its full name gives. herdr and `swarm.sh` print agent names cut at 32 characters, so two long names
 can look the same. A cut stands for a full name only when it is the one name the project's records
 hold under it, counting the pane names in `.swarm/state`, the briefs in `.swarm/briefs` and the
-stories together. When two names share the cut, it stands for neither: a conductor closed by such a
+stories together.
+Closing by such a cut, such as a plan skeptic's name as `swarm.sh wait` prints it, closes that full name.
+close logs the close under the full name and says on stderr which name it took.
+Closing by a cut that two or more recorded names share is refused before anything closes, and the refusal names each of them.
+A cut that starts with `conduct-` may be a conductor's, so it is mapped or refused this way only when `.swarm/state` has a pane line under one of its names, as for a builder whose slug starts with `conduct-`.
+Otherwise it is never refused as shared, and it closes the epic's tabs, as below.
+When two names share the cut, it stands for neither: a conductor closed by such a
 cut closes no epic's tabs, and close says so. An old brief whose name
 shares a live slug's first 32 characters keeps that cut ambiguous while it stays, and close errs
 that way on purpose: the pane is kept, or the close refused. A conductor named by its cut closes

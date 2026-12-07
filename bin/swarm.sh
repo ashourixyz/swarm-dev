@@ -855,7 +855,11 @@ dispatch() {
             if [[ "${*: -1}" == --all ]]; then CLOSE_ALL=1; set -- "${@:1:$#-1}"; fi
             if [[ "${*: -1}" == --drop ]]; then CLOSE_DROP=1; set -- "${@:1:$#-1}"; fi
             [[ "${1:-}" != -* && "${2:-}" != -* ]] || die "close: --drop and --all go last, in that order: swarm.sh close <name> [cause] [--drop] [--all]"
-            close_agent "${1:?name}" "${2:-}"
+            # A cut two or more recorded names share stands for none of them (close_cut).
+            close_cut "${1:?name}"
+            [[ -z "${CLOSE_SHARED}" ]] \
+              || die "close: $1 is herdr's cut of more than one recorded name (${CLOSE_SHARED// /, }), so nothing was closed: close by the full name"
+            close_agent "${CLOSE_NAME}" "${2:-}"
             # A pane close refused (said above) fails the close: nothing was counted, cleared or kept.
             [[ -z "${CLOSE_REFUSED}" ]] || die "close: no pane was closed for $1 (see above), and nothing was counted, cleared or kept" ;;
     # _step-up: ladder_step's, not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
@@ -1562,7 +1566,10 @@ main() {
     # old form, tell <slug> <file>, would put a path there).
     tell) EV_TARGET="${2:-}"; if is_tell_kind "${3:-}"; then EV_CMD="tell:$3"; fi ;;
     # Likewise a close's cause, and only a real one.
-    close) EV_TARGET="${2:-}"; if is_close_cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
+    # A cut herdr printed stands for the one full name under it (close_cut), here, so the close,
+    # its line and stepped_up_since all take the full name.
+    close) if [[ $# -ge 2 ]]; then close_cut "$2"; set -- "$1" "${CLOSE_NAME}" "${@:3}"; fi
+           EV_TARGET="${2:-}"; if is_close_cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
     upgrade) EV_TARGET=""; for a in "${@:2}"; do [[ "${a}" == --* ]] || EV_TARGET="${a}"; done ;;   # its epic, not --foreground
     reset|drop) EV_TARGET="${2:-}"; EV_OK="ok (${*:3})"
                 # Lifting a hold is not the story's one reset, so reset_at must not read it.
