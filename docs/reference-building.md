@@ -1478,7 +1478,11 @@ When a start runs nothing, it waits 3 seconds and starts the builder again in th
 That covers herdr's `pane ... not found`, `the pane's shell did not take the agent's environment` and `agent_not_found` with nothing sent.
 Each failure it retries logs a `story <slug>` line in events.tsv ending `(try N of 3)`, and a third failure is the command's own line, ending `(try 3 of 3)`.
 A start whose brief may have gone (herdr may have sent it) is never tried again, and neither is one whose pane may still be open: it could not be closed, or herdr could not list its agents or panes.
-Running `swarm.sh story` again on a story that has started is refused: it has a build already.
+Running `swarm.sh story` again on a story that has started is refused while its build is in use or holds work: it has a build already, and the refusal names what holds it.
+Something holds it when herdr lists a builder or review agent of the slug, a pane is open in the worktree, or herdr cannot say.
+It also does when the worktree has uncommitted work, a commit is on neither `origin/story/<slug>` nor `origin/<base>`, or `story/<slug>` has an open PR.
+Once nothing holds it, as for a slug reused after its old build finished, `story` removes the old worktree and the local `story/<slug>`, says so, and starts afresh.
+The new builder's brief says that origin may still have the old `story/<slug>`, which its first push replaces with `--force-with-lease`.
 
 **`swarm.sh wait --until-report conduct-<epic>`**
 Wait, with no timeout, until an epic's conductor writes its report, waits on a prompt, exits or needs a login.
