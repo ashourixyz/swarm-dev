@@ -10,7 +10,7 @@ RETRO_GIT_DATE="2026-11-19T12:00:00Z"
 
 # retro's section runner over every .py section, with an open out-of-scope finding, an incident line
 # and one memory note, so each section prints a line: the same output on a tree whose runner also runs
-# Go sections, as no marker ships under bin/sections/. Its second line names the tree's commit, which
+# Go sections, as no marker ships under bin/sections/retro/. Its second line names the tree's commit, which
 # differs between two trees, so a sed masks it as <writer>; pipefail keeps retro's exit. The commit
 # reads no user config, so no signer is asked.
 fx_retro_sections() {
