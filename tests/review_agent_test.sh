@@ -231,7 +231,7 @@ check "the builder's brief still runs codex-review against its story before it c
 # this goes red.
 CLEAN="A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen)."
 check "a PR body whose last codex round raised only declined repeats and a P3 passes the gate: both briefs count that round as clean, the builder stops there and names each cleared finding" "yes|yes|yes|yes" \
-  "$(has "${CLEAN}" "${flat}")|$(has "So a body whose last round raised only findings it clears that way, each named with why, records a clean run." "${flat}")|$(has "${CLEAN}" "${bbrief}")|$(has "Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section, which the review agent reads." "${bbrief}")"
+  "$(has "${CLEAN}" "${flat}")|$(has "So a body whose last round raised only findings it clears that way, each named with why, records a clean run." "${flat}")|$(has "${CLEAN}" "${bbrief}")|$(has "Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section." "${bbrief}")"
 # Failing body: its last round raised a new P2. If the rule stops holding a new P1 or P2 back, or the
 # gate's nudge stops asking for a fix and another run, a PR passes with a real finding open: this goes red.
 check "a PR body whose last codex round raised a new P2 does not pass the gate: it records no clean run, and the nudge asks for a fix or a decline and another codex run" "yes|yes|yes|yes" \

@@ -190,7 +190,7 @@ codex_rule() {
     return 0
   fi
   printf '%s\n%s\n%s ' "Run \`$(codex_review_cmd "$1" "$2")\` before" "committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the" "loop in the PR body."
-  printf '%s ' "${CLEAN_ROUND} Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section, which the review agent reads. Fix a new P1 or P2, or decline it with a reason, and run codex-review again."
+  printf '%s ' "${CLEAN_ROUND} Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section. Fix a new P1 or P2, or decline it with a reason, and run codex-review again."
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
   printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
