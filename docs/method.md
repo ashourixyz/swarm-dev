@@ -112,6 +112,7 @@ once for the brief (`.claude/swarm/brief.md`) and writes only what you say; an e
 `swarm.sh config --table` prints the table of every setting: its key, its default and what it does.
 Each setting is one file in the plugin's [`bin/settings/`](../bin/settings/), and [`settings.go`](../bin/settings/settings.go) there gives its form.
 So two PRs that each add a setting change no shared line.
+`wake_action_floor`, off by default, lets a conductor's watch hold a `no-checks` line that rarely leads to action until the repo's median CI time has passed since the PR last changed; `swarm.sh flow`'s `conductor_wakes` section shows each reason's share, to read before you set one ([reference-models.md § Settings](reference-models.md#settings)).
 
 `max_load` keeps new builds off a busy machine.
 While the 1-minute load average per core is over it, `swarm.sh story --strict` refuses to start a build and names the load.

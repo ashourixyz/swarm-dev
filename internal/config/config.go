@@ -47,7 +47,7 @@ var (
 // findingKindMax is the most characters a finding kind may have, as FINDING_KIND_MAX sets it.
 const findingKindMax = 32
 
-// percentMaxDigits and percentMax bound usage_warn_percent.
+// percentMaxDigits and percentMax bound usage_warn_percent and wake_action_floor.
 const (
 	percentMaxDigits = 3
 	percentMax       = 100
@@ -230,6 +230,10 @@ func check(name, value, home string) (string, string) {
 	case "usage_warn_percent":
 		if value != "" && !isPercent(value) {
 			return value, bad("a whole number from 1 to 100, or empty for off")
+		}
+	case "wake_action_floor":
+		if value != "off" && !isPercent(value) {
+			return value, bad("off or a whole number from 1 to 100")
 		}
 	case "max_load":
 		// A load average per core: digits with an optional fraction, not zero.

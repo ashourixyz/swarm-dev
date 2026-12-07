@@ -23,18 +23,19 @@ type Wake struct {
 	Tokens  float64   // the turn's cache-read input tokens, each message id once
 	Acted   bool      // the turn ran an action (actionRE) or wrote the report
 	ActAt   time.Time // the entry with the turn's first action
+	Held    float64   // the seconds a watch held the line that woke it (a wake-held line), 0 for none
 }
 
 // Seconds is how long the turn took.
 func (w Wake) Seconds() float64 { return w.End.Sub(w.At).Seconds() }
 
 // ToAction is the seconds from the event that woke it to the turn's first action, and false for a
-// wake that took no action.
+// wake that took no action. The event came Held seconds before the wake when a watch held its line.
 func (w Wake) ToAction() (float64, bool) {
 	if !w.Acted {
 		return 0, false
 	}
-	return w.ActAt.Sub(w.At).Seconds(), true
+	return w.ActAt.Sub(w.At).Seconds() + w.Held, true
 }
 
 // The reasons that name no background command.

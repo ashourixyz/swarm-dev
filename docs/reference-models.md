@@ -257,6 +257,20 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A clash with two or more running builds, or with one that has no open PR yet, still waits.
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
+- `wake_action_floor` (default `off`): a whole number from 1 to 100, the percent of wakes that must lead to action for a conductor's `watch` line to wake it at once.
+  Each conductor wake re-reads its whole session, so a wake that only starts its watch again costs tokens and does nothing.
+  With the floor on, when a conductor's `watch` (`--epic` or `--backlog`) finds a line, the binary looks up the line's reason over every conductor's wakes of the last 7 days.
+  Only a `no-checks` line can be held: a PR head that has had no check run for 10 minutes.
+  It is held when that reason woke conductors at least 10 times and acted in under the floor's share of them.
+  The hold lasts until the repo's median CI time (each PR's first `pr-opened` to its `first-green`, each `url=` once) has passed since the PR last changed, which the line's age gives.
+  The watch polls on through the hold, and a line it finds meanwhile ends the hold at once: both lines print.
+  Its last pause is cut to what is left of the hold, so the line comes within a poll's reads of the hold's end.
+  A watch stopped by TERM, INT or HUP stops the watch it was running and prints every line found so far, so no line it marked seen goes unread.
+  A line that needs action is never held: an opened PR, a queued head, a finished check (`watch` prints a red one the same as a green one), a step-up, a conflict, `epic-done`, an agent waiting, and a line of no known kind.
+  Nor is any `wait` or `wait-pr` line (a builder done, a review finished, a held or escalated story, an expired login, an API error), a note from the lead or any other prompt: no watch hold sits in front of them.
+  A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to that wake's event-to-action time.
+  A binary that cannot answer holds nothing, and `off` leaves every watch as it was.
+  Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
   A file in the Makefile's `SLOW` gets three times the limit.
