@@ -23,6 +23,17 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - About 1,060 lines: four port stories after one tests-only story.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- this epic is planned ahead of its dependencies (foundation-exit done; port-lead-queue-prs and the epics before it still building) on the user's say-so (2026-12-04, again 2026-12-06). Every story is written blocked on them, so nothing builds before they land.
+- the Done when says every function from stuck_lines to usage_line goes, leaving main_red_fix, review_restart and resend_pass. The plan leaves more in bash, each for the epic that owns its caller: lead_agents, poll_ps, prompt_wanted, lead_quiet, lead_line_slug, line_holds and no_agent_name (lead_wake's own loop, port-lead-wait); usage_line (already one line over _usage-estimate, usage-estimate-binary) and usage_warned; unsent_marker (resend_pass's writer); manual_marked (restart_build's reader); wait_lead_resume with same_sleep, sleep_sum, wait_lead_resumed, wait_lead_resume_outcome and the new lead_sleep_exit (detached starts, reached through lqa-starts' `_lead-starts`; sleep_sum needs pane_stop, stage 3's wait-agent-pane-stop); manual_slug (is_builder is stage 3's); NO_AGENT_ASKS (bin/lib/lifecycle.sh:4778, bash's one copy, passed to the Go as an argument). lead_queue, no_agent_lines, no_agent_from, no_agent_granted, review_restart_try, resend_busy, unsent_lines and prompt_lines stay as one binary_run line each for their bash callers. The user agrees this narrowing, or names what else must go.
+- the Done when says the stuck, prompt and usage lines read panes through the agent runner. Only the prompt lines do (ReadPane, lqa-prompt-switch). The stuck lines take the builder's herdr state from the poll's list, and read `claude agents --json` and `herdr pane process-info` through lqa-arms' bridge kinds: the AgentRunner methods for those are stage 3's (wait-adapters' ClaudeAgents, wait-agent-runner's ProcessInfo), and adding them here would make a second copy. usage_line reads session logs through _usage-estimate, not panes. The user agrees, or moves those two methods into this epic, and the lead edits wait-adapters and wait-agent-runner to reuse them.
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
