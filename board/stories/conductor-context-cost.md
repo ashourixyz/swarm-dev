@@ -1,6 +1,6 @@
 ---
 kind: code
-status: ready
+status: later
 touches: [internal/sections/conductor_wakes.go, internal/sections/conductor_wakes_test.go, cmd/swarm/section.go:conductor_wakes, bin/lib/lifecycle.sh:conductor wakes, bin/swarm.sh:CONFIG_KEYS, docs/reference-logs.md:conductor wakes, docs/method.md:wake_action_floor, tests/conductor_wakes_test.sh]
 estimate_lines: 280
 easy: false
@@ -25,6 +25,8 @@ Fresh-session handovers are out of scope, unless the measurement shows re-read t
 The user set it ready on 2026-12-06, for the next release.
 
 **Lands in Go** (the user's rule, 2026-12-06: new commands and new logic go in Go). The `conductor_wakes` flow section is a Go section in internal/sections, run through the `_section` entry as the Go flow sections are (https://github.com/ashourixyz/swarm-dev/pull/1252), with no .py file. The wake spacing decision is a Go function in the same package. Only the call that delays a wake stays where the conductor's waits are (bin/lib/lifecycle.sh), and it asks the binary for the decision.
+
+**Split (2026-12-06):** codex ran 17 rounds on this story without a clean pass, so the lead split it into conductor-wakes-measure and conductor-wakes-tune for v0.39.0. This story is kept `later` only so https://github.com/ashourixyz/swarm-dev/pull/1404 stays open as their code source; the lead drops it once both have merged.
 
 **Done when:**
 - The logic is in Go and passes `go test ./...` and the layer checks (`go test ./internal/layers/`); bash adds no logic, only the dispatch, through its bin/ported marker.
