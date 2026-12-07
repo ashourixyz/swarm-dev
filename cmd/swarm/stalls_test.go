@@ -31,8 +31,12 @@ func (stallsRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 	return iface.GitResult{}, nil
 }
 
-// stallsRunner is a herdr that must not be read.
-type stallsRunner struct{ t *testing.T }
+// stallsRunner is a herdr that must not be read. The methods it does not write out panic through the
+// nil AgentRunner it embeds, which fails the test as a read would.
+type stallsRunner struct {
+	iface.AgentRunner
+	t *testing.T
+}
 
 func (r stallsRunner) Version(time.Duration) (string, error) { return "", nil }
 func (r stallsRunner) Agents(time.Duration) ([]byte, error) {
@@ -84,7 +88,7 @@ func TestStallsReadsPRsWithinTheBudget(t *testing.T) {
 		host := &stallsHost{}
 		var out, errs bytes.Buffer
 		c := &call{stdout: &out, stderr: &errs, frame: stallsProject(t, tc.rate), store: store.Files{}}
-		if code := stallsCmd(c, host, stallsRepo{}, stallsRunner{t}); code != 0 {
+		if code := stallsCmd(c, host, stallsRepo{}, stallsRunner{t: t}); code != 0 {
 			t.Fatalf("%s: exit %d, stderr %q", name, code, errs.String())
 		}
 		if len(host.calls) != tc.calls || out.String() != tc.out || !strings.Contains(errs.String(), tc.warn) {
@@ -125,7 +129,7 @@ func TestStallsSlowCheckoutHidesOnlyItsOwn(t *testing.T) {
 	}
 	var out, errs bytes.Buffer
 	c := &call{stdout: &out, stderr: &errs, frame: f, store: store.Files{}}
-	if code := stallsCmd(c, &stallsHost{}, slowRepo{}, stallsRunner{t}); code != 0 {
+	if code := stallsCmd(c, &stallsHost{}, slowRepo{}, stallsRunner{t: t}); code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, errs.String())
 	}
 	if !strings.Contains(out.String(), "idle: fast is ready with no build") || strings.Contains(out.String(), "idle: slow ") ||
