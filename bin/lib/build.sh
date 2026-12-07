@@ -809,6 +809,10 @@ build_story() {
   local slug="$1" strict="${2:-}" story="${BOARD}/stories/$1.md" kind repo src role wt branch prompt base epic goal="" parents names since
   local try rc err why class pane clash="" reused=""
   [[ -f "${story}" ]] || die "no story ${story}"
+  # A fix-main- slug fix_main did not write is a planner's, and git skips its file (fix_main_slug_why).
+  if [[ -n "${strict}" ]] && ! fix_main_wrote "${slug}"; then
+    why="$(fix_main_slug_why "${slug}")"; [[ -z "${why}" ]] || die "${why}"
+  fi
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
   kind="$(fm "${story}" kind)"; kind="${kind:-code}"
   case "${kind}" in
