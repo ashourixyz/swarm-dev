@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"unicode"
 )
 
 // numbersFile is what python3 printed for every case, recorded once, so the test starts no python3
@@ -25,7 +24,9 @@ type numResult struct {
 // numCases is numbersFile's shape.
 type numCases struct {
 	Python string `json:"python"`
-	Median []struct {
+	// DigitZeros is the zero of every run of ten decimal digits Python's Unicode tables know.
+	DigitZeros []rune `json:"digit_zeros"`
+	Median     []struct {
 		Values []string `json:"values"`
 		numResult
 	} `json:"median"`
@@ -62,8 +63,8 @@ func loadNumbers(t *testing.T) numCases {
 	if err := json.Unmarshal(raw, &c); err != nil {
 		t.Fatalf("%s: %v", numbersFile, err)
 	}
-	if c.Python == "" || len(c.Median) == 0 || len(c.P90) == 0 || len(c.Round) == 0 || len(c.G) == 0 ||
-		len(c.Fixed) == 0 || len(c.Int) == 0 {
+	if c.Python == "" || len(c.DigitZeros) == 0 || len(c.Median) == 0 || len(c.P90) == 0 ||
+		len(c.Round) == 0 || len(c.G) == 0 || len(c.Fixed) == 0 || len(c.Int) == 0 {
 		t.Fatalf("%s is missing its python version or a table: %+v", numbersFile, c)
 	}
 	return c
@@ -219,18 +220,16 @@ func TestPastGoIntFails(t *testing.T) {
 	}
 }
 
-// numDigit reads a digit's value as its distance from its unicode.Nd range's start, mod 10. If a
-// Go release merged a range that is not whole runs of ten, the digits past its first odd run would
-// read wrong: this goes red on that release.
-func TestDigitRangesAreRunsOfTen(t *testing.T) {
-	for _, g := range unicode.Nd.R16 {
-		if g.Stride != 1 || (g.Hi-g.Lo+1)%numDigitRun != 0 {
-			t.Errorf("unicode.Nd range %#x-%#x stride %d is not whole runs of ten", g.Lo, g.Hi, g.Stride)
-		}
-	}
-	for _, g := range unicode.Nd.R32 {
-		if g.Stride != 1 || (g.Hi-g.Lo+1)%numDigitRun != 0 {
-			t.Errorf("unicode.Nd range %#x-%#x stride %d is not whole runs of ten", g.Lo, g.Hi, g.Stride)
+// numDigit reads a digit's value as its distance from the start of its unicode.Nd range, mod 10.
+// If that misread a run, say one whose range starts a code point off, or a script's digits went
+// unread, int() of them would read wrong or fail where Python reads them: this goes red, for every
+// run of ten python3 knows.
+func TestDigitsMatchPython(t *testing.T) {
+	for _, zero := range loadNumbers(t).DigitZeros {
+		for want := range numDigitRun {
+			if got, ok := numDigit(zero + rune(want)); !ok || got != want {
+				t.Errorf("numDigit(%U) = %d, %v, want %d, true", zero+rune(want), got, ok, want)
+			}
 		}
 	}
 }
