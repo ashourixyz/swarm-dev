@@ -773,6 +773,25 @@ builder looks stalled (§ Building), so the line can come up to `stall_minutes` 
 reads the same herdr list as `no-agent:`; a poll whose list failed keeps the `sign-blocked:` line it saw
 last.
 
+**A builder that has not pushed after a clean codex round wakes the lead too.** `wait --lead` prints:
+`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`.
+The builder's brief says to push once its change's tests pass, and a builder can still sit on a slow local test run.
+A builder is on it when five things hold.
+The story's last `codex-review` line in `events.tsv` says codex or the fallback reviewed with `findings=0`, `queue_minutes` or more ago.
+The story is ready or in review, and an agent builds it.
+The builder still runs in a pane of the poll's herdr list, so the tell can reach it.
+Its worktree has work origin lacks: a change `git status --porcelain --untracked-files=normal` lists, or commits that no remote-tracking branch reaches.
+`origin/story/<slug>` has not moved since that codex line: there is no such ref, or its reflog's newest entry (a push writes one) is older.
+A codex line from before `findings=` was logged, or with `findings=-`, is not a clean round.
+A ref with no reflog does not say when it moved, so it counts as a read that failed.
+So does an origin whose fetch refspec does not map `story/<slug>` to `origin/story/<slug>`, as in a single-branch clone, since a push there moves no ref.
+`<N>` is `queue_minutes`, never the minutes that passed, so the line reads the same on every poll and wakes the lead once.
+Every read is local, with no fetch, `ls-remote` or gh call.
+Each git read runs as the `sign-blocked:` line's do: `GIT_OPTIONAL_LOCKS=0`, cut off after 10 seconds.
+A read that fails keeps the line the last poll saw for that story.
+A poll whose herdr list failed keeps every `unpushed:` line it saw last.
+The line goes once the builder pushes.
+
 **A failed step-up wakes the lead too, through a marker file.** A marker is
 `.swarm/briefs/<stem>.<kind>`, where `<stem>` names the agent's brief (the slug for a builder) and
 `<kind>` says what it marks. Its first line holds the marker's own fields. A `pid <n>` line names the
@@ -1124,6 +1143,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
+- a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)

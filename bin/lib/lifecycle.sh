@@ -3914,7 +3914,8 @@ restack_lines() {
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
 # with stuck_lines' just before them, restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
-# last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after.
+# last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after, and unpushed_lines' `unpushed:`
+# lines last.
 # It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read. It never calls gh. It drops
 # from LEAD_HEADS the verdict of an item no longer in review, so a review item that entered review, or
 # came back to it, since the last pass waits for the next. next's idle: lines (idle_warned) come before
@@ -3963,6 +3964,7 @@ lead_queue() {
   main_red_lines
   reported_lines
   sign_blocked_lines
+  unpushed_lines
 }
 
 # STUCK_MINUTES: how long a builder's pending findings or conflict may sit on an unchanged PR head before
@@ -4349,6 +4351,94 @@ sign_seen() {
       l = substr($0, 15); sub(/ \(.*/, "", l); n = split(l, a, ", ")
       for (i = 1; i <= n; i++) if (a[i] == s) f = 1
     } END { exit !f }' "${LEAD_SEEN}" 2>/dev/null
+}
+
+# REFSPEC_MAPS_AWK: an awk program over a remote's fetch refspecs, one per line, that exits 0 when they map the
+# branch ref b to the ref r as git's fetch and push do: a spec src:dst (a leading + dropped) whose src is b, dst
+# then r, or whose src and dst each hold one *, the part of b the * covers put in dst's place; a ^src spec that
+# matches b excludes it, whatever maps it.
+# shellcheck disable=SC2016 # an awk program: its $ is awk's
+REFSPEC_MAPS_AWK='
+  function hit(src, dst,   p, q, pre, suf, mid) {
+    if (!(p = index(src, "*"))) return src == b ? dst : ""
+    pre = substr(src, 1, p - 1); suf = substr(src, p + 1)
+    if (length(b) < length(pre) + length(suf) || substr(b, 1, length(pre)) != pre || substr(b, length(b) - length(suf) + 1) != suf) return ""
+    mid = substr(b, length(pre) + 1, length(b) - length(pre) - length(suf))
+    return (q = index(dst, "*")) ? substr(dst, 1, q - 1) mid substr(dst, q + 1) : ""
+  }
+  { sub(/^[+]/, "") }
+  /^\^/ { if (hit(substr($0, 2), substr($0, 2)) == b) no = 1; next }
+  (i = index($0, ":")) && hit(substr($0, 1, i - 1), substr($0, i + 1)) == r { f = 1 }
+  END { exit !(f && !no) }'
+
+# unpushed_lines — `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> &&
+# swarm.sh tell <slug> nudge <file>, in the background` (the lead's nudge form: it waits for the builder's turn to end) for a builder that sits on work it has not pushed after a clean codex round, as one sat on a slow local
+# test run. N is queue_minutes, never the minutes that passed, so the line reads the same on every poll and wakes
+# the lead once (LEAD_SEEN dedupes whole lines, as stuck_lines' does). The story's last codex-review line in
+# events.tsv (slug=, the story a builder's brief runs codex-review for) says codex or the fallback reviewed
+# (codex=reviewed or fallback) with findings=0 (codex_end's count), queue_minutes or more ago; a line logged
+# before findings= was, or with findings=-, is no clean round. Its story is on the board, ready or in review and
+# one an agent builds (agent_kind), and its builder still runs in a pane of the poll's herdr list (LEAD_AGENTS),
+# so the tell can reach it (under agent_name's form of the slug). Its worktree has work origin lacks: a change
+# git status lists (new files too, whatever status.showUntrackedFiles says), or commits no remote-tracking
+# branch reaches. And origin/story/<slug> has not moved since that codex line: no such ref, or its reflog's
+# newest entry (a push from the worktree writes one) older than the line. A ref with no reflog says nothing
+# of when it moved, so it is read as a failed read, and so is an origin whose fetch refspec maps no
+# refs/heads/story/<slug> to that ref (a single-branch clone's), where a push moves no ref. Every read is local: no fetch, no ls-remote, no gh. Each
+# git read runs as sign_blocked_lines' do (GIT_OPTIONAL_LOCKS=0, cut off after SIGN_STATUS_WAIT seconds), and
+# one that fails keeps the line LEAD_SEEN has for the story. A poll with no herdr list keeps every unpushed:
+# line LEAD_SEEN has. Bash for now: the port-lead-queue-agents epic moves it to Go with the queue's other agent lines.
+unpushed_lines() {
+  local slug at n f src wt line ref moved st ahead now
+  [[ -f "${EVENTS_LOG}" ]] || return 0
+  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
+  if [[ -z "${LEAD_AGENTS_OK}" ]]; then grep '^unpushed: ' "${LEAD_SEEN}" 2>/dev/null || true; return 0; fi
+  now="$(date +%s)"
+  while read -r slug at n; do
+    [[ "${n}" == 0 ]] || continue
+    (( now - at >= CFG_queue_minutes * 60 )) || continue
+    f="${BOARD}/stories/${slug}.md"
+    [[ -f "${f}" && "$(fm "${f}" status 2>/dev/null)" =~ ^(ready|review)$ ]] || continue
+    agent_kind "$(fm "${f}" kind 2>/dev/null)" || continue
+    # The builder runs under agent_name's form of its slug, which shortens a long one.
+    [[ -n "$(list_field "$(agent_name "${slug}")" pane_id <<< "${LEAD_AGENTS}")" ]] || continue
+    src="$(repo_dir "$(fm "${f}" repo 2>/dev/null)")" || continue
+    wt="$(worktree_for "${src}" "${slug}")"
+    [[ -d "${wt}" ]] || continue
+    line="unpushed: ${slug} (codex clean ${CFG_queue_minutes} min ago, nothing pushed), exit: swarm.sh wait --idle ${slug} && swarm.sh tell ${slug} nudge <file>, in the background"
+    ref="refs/remotes/origin/story/${slug}"
+    # A push moves ${ref} only where origin's fetch refspec maps story/<slug> to it (a single-branch clone's does
+    # not): with no such mapping, no ref says whether the work was pushed, so no new line.
+    if ! within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" config --get-all remote.origin.fetch </dev/null 2>/dev/null \
+         | awk -v b="refs/heads/story/${slug}" -v r="${ref}" "${REFSPEC_MAPS_AWK}"; then
+      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
+    fi
+    # for-each-ref prints nothing and succeeds for a ref that is not there, and fails only when git cannot read.
+    if ! moved="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" for-each-ref --format='%(refname)' "${ref}" \
+         </dev/null 2>/dev/null)"; then
+      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
+    fi
+    if [[ -n "${moved}" ]]; then
+      # %gd with --date=unix reads `<ref>@{<epoch>}`: when the ref last moved.
+      moved="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" reflog show --date=unix -1 --format=%gd "${ref}" -- \
+        </dev/null 2>/dev/null)" || moved=""
+      moved="${moved##*@\{}"; moved="${moved%\}}"
+      [[ "${moved}" =~ ^[0-9]+$ ]] || { grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue; }
+      (( moved < at )) || continue
+    fi
+    if ! st="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" status --porcelain --untracked-files=normal </dev/null 2>/dev/null)" \
+       || ! ahead="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" rev-list --count HEAD --not --remotes </dev/null 2>/dev/null)"; then
+      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
+    fi
+    [[ -n "${st}" || "${ahead}" != 0 ]] || continue
+    echo "${line}"
+  done < <(EVENT_SEP="${EVENT_SEP}" perl -MTime::Local=timegm -F'\t' -lane 'next unless $F[1] eq "codex-review" && $F[0] =~ /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)Z$/;
+    # $o is column 5 whole: only its key=value tail, after the first EVENT_SEP, is read here.
+    $e = timegm($6, $5, $4, $3, $2 - 1, $1); $o = $F[4]; $i = index($o, $ENV{EVENT_SEP}); next if $i < 0;
+    %k = map { /^([^=]+)=(.*)$/ ? ($1, $2) : () } split / /, substr($o, $i + length $ENV{EVENT_SEP});
+    next unless ($k{slug} // "") =~ /^[a-z0-9-]+$/;
+    $t{$k{slug}} = "$e " . (($k{codex} // "") =~ /^(reviewed|fallback)$/ && ($k{findings} // "") =~ /^\d+$/ ? $k{findings} : "-");
+    END { print "$_ $t{$_}" for sort keys %t }' "${EVENTS_LOG}" 2>/dev/null)
 }
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened

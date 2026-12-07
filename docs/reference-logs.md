@@ -101,6 +101,7 @@ The stall rule skips those lines, because none is a sign of life.
   Its own `codex-review` line carries the same `slug=` and `role=`, and `codex=`, how the run ended: `reviewed` (codex reviewed), `fallback`, `skipped` or `failed` (codex exited non-zero with no limit, timeout or unreachable output); flow's `reviewers` section reads it.
   With `codex = off`, every run says `codex=off`: it started no codex.
   A run says `codex=prompted` when codex asked for approval or input and so reviewed nothing.
+  A run that reviewed (`codex=reviewed` or `fallback`) also says `findings=<n>`: how many finding lines (`- [P<0-3>] ...`) the review printed, or `-` when its output could not be read; `wait --lead`'s `unpushed:` line reads `findings=0` as a clean round.
   `make test` writes `slug=<slug> role=builder` when the run's branch is `story/<slug>`, and neither on any other branch.
   Its `version=` is the one in the checkout's `.claude-plugin/plugin.json`, left out when that cannot be read.
   A command that finishes in time writes no `reap` line.
