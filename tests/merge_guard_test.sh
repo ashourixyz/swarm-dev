@@ -57,13 +57,15 @@ call() {
   echo "${rc}"
 }
 lines() { if [[ -f "${LOG}" ]]; then wc -l < "${LOG}" | tr -d ' '; else echo 0; fi; }
-# last <log> <outcome|fields> — outcome() of <log>'s last line, or its fields() as sorted key=value
-# pairs, read by bin/lib/events_outcome.py.
+# last <log> <outcome|fields> — <log>'s last line, read as text: its outcome, the fifth column up to
+# the first " ~~ " (agents.sh's EVENT_SEP), or the key=value fields after it, sorted and space-separated.
 last() {
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import events_outcome as e
-row = open(sys.argv[2]).read().splitlines()[-1].split("\t")
-print(e.outcome(row) if sys.argv[3] == "outcome" else " ".join("%s=%s" % kv for kv in sorted(e.fields(row).items())))' \
-    "${REPO}/bin/lib" "$1" "$2"
+  local col rest=""
+  col="$(tail -n 1 "$1" | cut -f5)"
+  if [[ "$2" == outcome ]]; then echo "${col%% ~~ *}"; return; fi
+  if [[ "${col}" == *" ~~ "* ]]; then rest="${col#* ~~ }"; fi
+  if [[ -z "${rest}" ]]; then echo; return; fi
+  tr ' ' '\n' <<< "${rest}" | LC_ALL=C sort | paste -sd ' ' -
 }
 VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${REPO}/.claude-plugin/plugin.json")"
 exits() { [[ "$(call "$1" "$3")" == "$2" ]]; } # <cwd> <code> <command>
