@@ -6,7 +6,7 @@
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # flow's section runner with two .py sections that read only the logs, so neither calls gh: the same
-# output on a tree whose runner also runs Go sections, as no marker ships under bin/sections/.
+# output on a tree whose runner also runs Go sections, as SWARM_FLOW_SECTIONS names no Go section.
 fx_flow_sections() {
   diff_empty_project
   FX_ENV=(SWARM_FLOW_SECTIONS="incidents run_times")
