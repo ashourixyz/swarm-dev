@@ -188,7 +188,7 @@ is "close ${SKN}, the cut of ${SK} alone, closes its pane, keeps the lead's, say
 # cut, close takes the first or neither, and this goes red.
 fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "lead-epx w:p40;${SKN} w:p41" scope-epx "w:p40 ${SK}-two\nw:p41 ${SK}"
 rc=0; close "${SKN}" || rc=$?
-is "close ${SKN}, the cut of ${SK} and ${SK}-two, is refused naming both, closes nothing and logs the refusal" "1||||w:p40 ${SK}-two w:p41 ${SK}|1|1" \
+is "close ${SKN}, the cut of ${SK} and ${SK}-two, is refused naming both, closes nothing and logs the refusal" "1|||w:p40 ${SK}-two w:p41 ${SK}|1|1" \
   "${rc}|$(closed)|$(paste -sd' ' - < "${P}/.swarm/state/scope-epx")|$(grep -cF "close: ${SKN} is herdr's cut of more than one recorded name (${SK}, ${SK}-two), so nothing was closed: close by the full name" "${ROOT}/close.out")|$(grep -cF $'\tclose\t'"${SKN}"$'\tw:me\tclose: '"${SKN}"" is herdr's cut of more than one" "${P}/.swarm/events.tsv")"
 # A recorded name of exactly 32 characters is a full name in its own right, though it is also the cut
 # of a longer recorded name: close by it closes its own pane, as it always did, and not the longer
@@ -198,6 +198,16 @@ fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "${SKN} w:p40;${SKN} w:p41" sco
 rc=0; close "${SKN}" || rc=$?
 is "close ${SKN}, itself recorded and the cut of ${SK} too, closes its own pane alone" "0||w:p40|w:p41 ${SK}|0" \
   "${rc}|$(closed)|$(cat "${P}/.swarm/state/scope-epx" 2>/dev/null)|$(grep -c "is herdr's cut of" "${ROOT}/close.out")"
+
+# A builder whose slug starts with conduct- is recorded on its own pane line under that slug, which a
+# conductor never is (its line says conductor): its cut stands for it as any builder's does, while a
+# conductor's cut is still left to close_epic (the conduct-name-cut-story-not-a-conductor case above).
+# If close_cut skips every conduct- cut, this goes red: the close is refused.
+K2=conduct-name-cut-builder-with-its-pane; K2N="$(name "${K2}")"
+fixture "w:t7 e7" "w:p70 w:t7;w:p71 w:t7" "conduct-e7 w:p70;${K2N} w:p71" e7 "w:p70 conductor\nw:p71 ${K2}"; story "${K2}"
+rc=0; close "${K2N}" || rc=$?
+is "close ${K2N}, the cut of builder ${K2} on its own pane line, closes that pane alone" "0||w:p71|w:p70 conductor|1" \
+  "${rc}|$(closed)|$(cat "${P}/.swarm/state/e7" 2>/dev/null)|$(grep -cF "swarm: close: ${K2N} is herdr's cut of ${K2}, the one recorded name under it" "${ROOT}/close.out")"
 
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
