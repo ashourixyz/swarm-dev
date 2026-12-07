@@ -91,6 +91,7 @@ A story in a draft or `later` epic gets none, and neither does one with `after:`
 `status` reads a blocked story's line, of any kind, as `blocked: <slug> (by <parents>, which no agent builds)` when every open parent is work no agent builds.
 That is a story of a kind no agent builds (in any status), a story blocked with no `depends_on`, or a hand step such as `operator:<x>`.
 With an open parent an agent builds, or an open epic, it reads `blocked: <slug> (by <parents>)`.
+With its own `depends_on` finished but its epic's still open, it reads `blocked: <slug> (its depends_on is finished, but its epic <epic> waits on <slugs>)`.
 A draft, `later` or `split` epic's stories start nothing, and
 neither does a `fix-main-*` story, which every running conductor builds first. No conductor starts
 for an epic or the backlog, and it says why, while that conductor's report is newer than every story
@@ -203,7 +204,7 @@ stderr goes to `/dev/null`, as the Stop hook's do, since a refusal said there wo
 shares no touches part with it and needs nothing from it` for each blocked story an agent builds,
 with no `held_by:`, whose `depends_on` story an agent builds too and is neither done nor in review.
 Both must have `touches`. It compares them by part, as `story --strict` does: two entries share a
-part when they name the same file and the same first word of the part (past a leading `§`, `#`,
+part when they name the same file and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`,
 "the", "a" or "an"), or both name the bare file. Another part of the same file shares nothing.
 An entry on a list file shares nothing (§ Pick the wave).
 The
@@ -318,6 +319,13 @@ pane saved it, and `flow`'s `start_failures` section counts these lines. A pane 
 may still be open, so in that case the start stops at once and opens no second pane. `story` and
 `review-agent` starts skip this retry, since they already start again on their own, up to 3 starts.
 
+Under load, herdr can refuse a step of a start because it finds no agent or pane yet, and every start, `story` and `review-agent` included, tries that step again.
+When herdr refuses `herdr agent start` as `pane_not_found`, `pane <id> not found` or `agent_not_found`, swarm.sh tries it up to twice more in the same pane, 3 seconds and then 6 seconds later.
+When herdr refuses the brief as `agent_not_found` or `pane_not_found` and has sent nothing yet, swarm.sh sends it up to twice more, with the same waits.
+Each of these retries prints a line on stderr with its wait.
+A third refusal stops the start with the same message as before.
+Any other refusal of `herdr agent start` still gets one retry, and a tell still fails at the first refusal.
+
 `agent_env = NAME ...` in `.claude/swarm/config` adds names for every agent of every role: the HLD
 and epic co-authors, planners, conductors, builders and review agents. A restart keeps the names.
 `swarm.sh upgrade` gives them the values of the session that runs it. When herdr restores a pane, the
@@ -392,8 +400,8 @@ which an older swarm.sh wrote into the file. A story in a sibling repo or an unt
 checked, since its builder reads the board's own copy.
 
 **Pick the wave.** Only `ready` stories that do not clash. Two stories clash only when their
-`touches` name the same file in the same repo and the same first word of a part (`file:part`), or when both name
-the bare file. A bare file does not clash with a part of it. A part's first word skips a leading `§`, `#`, "the", "a" or "an". Otherwise both build at once, even in the same file: git merges edits to
+`touches` name the same file in the same repo and the same part (`file:part`) or a part and a longer one that starts with its words, or when both name
+the bare file. A bare file does not clash with a part of it. A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash. Otherwise both build at once, even in the same file: git merges edits to
 different parts of one file, and a story names the functions it changes.
 Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 The set is the one merge uses ([reference-merging.md § Merging](reference-merging.md#merging), base merge conflicts in list files).
@@ -420,7 +428,7 @@ lead, alone.
 A wave only sees its own epic, so `story` also looks across epics. Before it makes anything, it
 compares the story's `touches` with those of every story in another epic (a story with no epic
 counts as another). If one of them is open (in review, or `ready` with its builder open) and touches the
-same part (by its first word) of a file, or both name the bare file, `story` prints `warning: <other> (epic <e>) is open and touches <entry>;
+same part (or one that starts with it) of a file, or both name the bare file, `story` prints `warning: <other> (epic <e>) is open and touches <entry>;
 start <slug> after it merges` and starts the story anyway. `story --strict` refuses instead, naming
 the other story, and leaves no branch, worktree, pane or brief behind. It also refuses when herdr
 cannot list its agents or the board's `touches` cannot be read, where plain `story` warns that it
@@ -428,8 +436,10 @@ cannot tell. Then nothing is known to be open, so the message says to retry the 
 for a merge. `--strict` may come before or after the slug. Conductors always pass
 `--strict`.
 
-A `<file>:<part>` entry matches an entry in the same file whose part has the same first word, past a
-leading `§`, `#`, "the", "a" or "an" (so `docs/method.md:§ Building` matches `docs/method.md:Building`), and a
+A `<file>:<part>` entry matches an entry in the same file whose part has the same words, or where one part's words start the other's, past a
+leading `§`, `#`, "the", "a" or "an".
+So `docs/method.md:§ Building` matches `docs/method.md:Building` and `docs/method.md:Building waves`, and `docs/method.md:merge queue` does not match `docs/method.md:merge base`.
+A
 file-only entry matches only another file-only entry for that file.
 An entry on a list file matches none (§ Pick the wave).
 An entry with no `/` or `.` before its `:` names a fn in the previous entry's file and
@@ -926,7 +936,14 @@ builder with the line and stops with no pass: its review file holds `head:`,
 It runs no codex and no `/code-review`, on any round: codex reviews each story in its builder alone,
 before the builder commits, and the builder records that loop in the PR body. So the round's last gate
 is the PR body (`gh pr view <PR URL> --json body`): it must name a codex run that came back clean, a
-`codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line. With none of them, the
+`codex skipped: <why>` line or a `reviewed by fallback <model>: <why>` line.
+A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on the story with the reason the PR body names, or low value: a P3, or a case the builder shows cannot happen.
+The builder's brief and the review agent's brief give that rule in the same words.
+The builder stops its loop at such a round and names each finding it cleared, and why, in the PR body's codex section.
+The agent passes the gate on that record.
+A new P1 or P2 finding is never cleared this way, even when the body declines it.
+When the last round raised one, the agent nudges the builder to fix or decline it, run codex-review again and record the round that comes back clean.
+With no such record or line, the
 agent nudges the builder to add it, which is no round, and stops with
 `stopped: the PR body records no codex loop` when the nudge adds nothing. A read of the body that
 fails twice stops it with `stopped: could not read the PR body: <gh's last line>`. The agent never
@@ -1243,6 +1260,11 @@ A bot comment that raises no point about the code, such as a summary or a status
 A failed read of GitHub is never taken for no review: the agent stops with no pass when the wait fails every read on two runs, or a comment store fails twice.
 When no bot review comes in time, the round goes on without one, and the review file's second line and the agent's reply say `no review bot review on <sha>`.
 
+**With `builder_codex = off`.** A project whose PRs have a review bot, but whose plans should still get codex, can turn codex off for builders alone.
+The builder's brief and the review agent's brief are then as under `codex = off`, and each names `builder_codex = off` as the reason.
+`swarm.sh codex-review` still runs codex, so the planning passes keep their codex review.
+`codex = off` turns codex off for both, whatever `builder_codex` says.
+
 Every codex review a builder, a conductor or the lead runs goes through `swarm.sh codex-review
 <base>`, in the worktree, with `SWARM_PROJECT` set to the project so a worktree of another repo still
 reads its config. It runs `codex exec review --base origin/<base>` with no prompt (codex refuses one
@@ -1472,13 +1494,17 @@ A section that started in time runs to its end, so a run takes at most the deadl
 
 **`swarm.sh story [--strict] <slug>`**
 Build one story.
-It warns when an open story of another epic touches the same part (by its first word) or both name the bare file; `--strict` refuses instead, and conductors always pass it ([details](method.md)).
+It warns when an open story of another epic touches the same part (or one that starts with it) or both name the bare file; `--strict` refuses instead, and conductors always pass it ([details](method.md)).
 It refuses a story whose file in the main checkout has an edit `origin/<base>` lacks, uncommitted or in a local commit ([§ Building](reference-building.md#building), Board state).
 When a start runs nothing, it waits 3 seconds and starts the builder again in the same worktree with the same brief, up to 3 starts in all.
 That covers herdr's `pane ... not found`, `the pane's shell did not take the agent's environment` and `agent_not_found` with nothing sent.
 Each failure it retries logs a `story <slug>` line in events.tsv ending `(try N of 3)`, and a third failure is the command's own line, ending `(try 3 of 3)`.
 A start whose brief may have gone (herdr may have sent it) is never tried again, and neither is one whose pane may still be open: it could not be closed, or herdr could not list its agents or panes.
-Running `swarm.sh story` again on a story that has started is refused: it has a build already.
+Running `swarm.sh story` again on a story that has started is refused while its build is in use or holds work: it has a build already, and the refusal names what holds it.
+Something holds it when herdr lists a builder or review agent of the slug, a pane is open in the worktree, or herdr cannot say.
+It also does when the worktree has uncommitted work, a commit is on neither `origin/story/<slug>` nor `origin/<base>`, or `story/<slug>` has an open PR.
+Once nothing holds it, as for a slug reused after its old build finished, `story` removes the old worktree and the local `story/<slug>`, says so, and starts afresh.
+The new builder's brief says that origin may still have the old `story/<slug>`, which its first push replaces with `--force-with-lease`.
 
 **`swarm.sh wait --until-report conduct-<epic>`**
 Wait, with no timeout, until an epic's conductor writes its report, waits on a prompt, exits or needs a login.

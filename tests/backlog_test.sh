@@ -54,6 +54,11 @@ case "$1 $2" in
   "agent list")       awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
                            { printf "%s{\"name\":\"%s\",\"agent_status\":\"idle\",\"pane_id\":\"%s\"}", (NR > 1 ? "," : ""), $1, $2 }
                            END { print "]}}" }' "$H/agents" 2>/dev/null || echo '{"result":{"agents":[]}}' ;;
+  # Only once a test writes pane-cwds ("<pane> <cwd>" lines): its panes, and each agent's with no cwd.
+  "pane list")        [ -e "$H/pane-cwds" ] || exit 0
+                      awk 'BEGIN { printf "{\"result\":{\"panes\":[" }
+                           { printf "%s{\"pane_id\":\"%s\",\"cwd\":\"%s\"}", (n++ ? "," : ""), (FILENAME ~ /cwds$/ ? $1 : $2), (FILENAME ~ /cwds$/ ? $2 : "") }
+                           END { print "]}}" }' "$H/agents" "$H/pane-cwds" 2>/dev/null ;;
   "pane close"|"tab close") p=$3; [ "$1" = tab ] && p="w:${3#t}"
                       [ -e "$H/agents" ] && awk -v p="$p" '$2 != p' "$H/agents" > "$H/agents.tmp" && mv "$H/agents.tmp" "$H/agents" ;;
 esac
@@ -96,6 +101,23 @@ check "unblock --startable marks a story stacked on an open parent, and one whos
   "startable: o2|startable: rp (its PR https://github.com/o/r/pull/9 was closed unmerged)|startable: st (stacked on o1)" \
   "$(run unblock --startable --backlog | paste -sd'|' -)"
 rm -r "${ROOT}/proj-wt/o1" "${b}/stories/o2.md" "${b}/stories/bx.md" "${b}/stories/st.md" "${b}/stories/rp.md"
+
+# --- epic deps: ws's own depends_on (fin, gone) is finished, but its epic ew waits on the open epic
+# ed, so unblock leaves it blocked and status says why; once ed is done, unblock readies it. wc's epic
+# ec names its split parent px in depends_on, which is open while ec is: that never holds wc.
+item "${b}" epics/ed.md "status: active"
+item "${b}" epics/ew.md "status: active" "depends_on: [ed]"
+item "${b}" epics/px.md "status: split"
+item "${b}" epics/ec.md "status: active" "parent: px" "depends_on: [px]"
+item "${b}" stories/ws.md "status: blocked" "kind: code" "epic: ew" "depends_on: [fin]"
+item "${b}" stories/wc.md "status: blocked" "kind: code" "epic: ec" "depends_on: [fin]"
+out="$(run unblock)"
+check "epic deps: unblock leaves ws blocked while its epic waits on an open epic, and readies wc, whose epic names only its parent" \
+  "ready: wc|yes" \
+  "${out}|$(has "blocked: ws (its depends_on is finished, but its epic ew waits on ed)" "$(run status --all)")"
+item "${b}" epics/ed.md "status: done"
+check "epic deps: once the epic it waits on is done, unblock readies ws" "ready: ws" "$(run unblock)"
+rm -r "${b}/epics/ed.md" "${b}/epics/ew.md" "${b}/epics/px.md" "${b}/epics/ec.md" "${b}/stories/ws.md" "${b}/stories/wc.md"
 # A board PR merged on GitHub: --startable reads the board as reconcile last left it and never fetches,
 # so the upstream's new n1 is not listed and the checkout's upstream ref has not moved.
 g() { git -c user.name=t -c user.email=t@t "$@"; }
@@ -287,6 +309,42 @@ item "${b}" stories/ce.md "status: ready" "kind: code" "repo: svc" "touches: [li
 st="$(run unblock --startable --backlog)"
 check "stack on clash on: a clash with one open PR and with a build started in another repo is listed plain" "yes|no" \
   "$(has "startable: ce" "${st}")|$(hasnt "startable: ce (stacked" "${st}")"
+
+# --- A reused slug: each story's old build (worktree and story/<slug>, one commit pushed to origin) is
+# still there from an earlier build, with no builder in herdr. ru's is clean with no open PR, so story
+# clears it and starts afresh from origin/main, and so does rg's, whose folder was removed by hand; rd's
+# has uncommitted work, rp's branch has an open PR, rw's has a pane open in it and ra's worktree has a
+# commit origin lacks, so each is refused naming what holds it, and keeps its build.
+# herdr's pane list (pane-cwds) has a pane, but in none of their worktrees.
+old_build() { # <slug> — the old worktree on story/<slug>, its one commit pushed
+  g -C "${ROOT}/svc" worktree add -q -b "story/$1" "${ROOT}/svc-wt/$1" origin/main
+  g -C "${ROOT}/svc-wt/$1" commit -q --allow-empty -m "old $1"; g -C "${ROOT}/svc-wt/$1" push -q origin "story/$1"
+  item "${b}" "stories/$1.md" "status: ready" "kind: code" "repo: svc"
+}
+started_n() { grep -c "^agent start $1 " "${ROOT}/herdr.log" || true; }
+echo "w:98 ${ROOT}/elsewhere" > "${ROOT}/pane-cwds"
+old_build ru; rc=0; out="$(run story ru)" || rc=$?
+check "a reused slug whose old build is clean, pushed and has no open PR: story clears it, says so, and starts afresh from origin/main with the force-push line in its brief" \
+  "0|yes|same|yes|1" \
+  "${rc}|$(has "ru: cleared its old build (its worktree ${ROOT}/svc-wt/ru and its branch story/ru)" "${out}")|$([[ "$(git -C "${ROOT}/svc-wt/ru" rev-parse HEAD 2>/dev/null)" == "$(git -C "${ROOT}/svc" rev-parse origin/main)" ]] && echo same || echo differs)|$(has "git push --force-with-lease origin story/ru" "$(cat "${p}/.swarm/briefs/ru.md" 2>/dev/null)")|$(started_n ru)"
+# rg's folder was removed by hand, so git still records a worktree for story/rg, which keeps the branch.
+old_build rg; rm -rf "${ROOT}/svc-wt/rg"; rc=0; out="$(run story rg)" || rc=$?
+check "a reused slug whose old worktree folder was removed by hand: story drops git's record of it and its branch, and starts" "0|yes|1" \
+  "${rc}|$(has "rg: cleared its old build (its branch story/rg)" "${out}")|$(started_n rg)"
+old_build rd; echo wip > "${ROOT}/svc-wt/rd/wip.txt"; rc=0; out="$(run story rd)" || rc=$?
+check "a reused slug whose old worktree has uncommitted work is refused naming it, and keeps its worktree, its work and its branch" \
+  "fail|yes|yes|yes|0" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "rd has a build already (story/rd or ${ROOT}/svc-wt/rd exists in ${ROOT}/svc), and ${ROOT}/svc-wt/rd has uncommitted work" "${out}")|$([[ -f "${ROOT}/svc-wt/rd/wip.txt" ]] && echo yes || echo no)|$(git -C "${ROOT}/svc" show-ref -q --verify refs/heads/story/rd && echo yes || echo no)|$(started_n rd)"
+old_build rp; echo "https://github.com/o/svc/pull/7" > "${ROOT}/open-prs/rp"; rc=0; out="$(run story rp)" || rc=$?
+check "a reused slug whose old branch has an open PR is refused naming the PR, and keeps its worktree" "fail|yes|yes|0" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "story/rp has an open PR, https://github.com/o/svc/pull/7" "${out}")|$([[ -d "${ROOT}/svc-wt/rp" ]] && echo yes || echo no)|$(started_n rp)"
+# rw's worktree is clean and pushed with no open PR, but a plain shell pane is open in a folder under it.
+old_build rw; mkdir -p "${ROOT}/svc-wt/rw/sub"; echo "w:99 ${ROOT}/svc-wt/rw/sub" > "${ROOT}/pane-cwds"; rc=0; out="$(run story rw)" || rc=$?
+check "a reused slug whose old worktree has a pane open under it is refused naming the pane, and keeps its worktree" "fail|yes|yes|0" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "pane w:99 is open in ${ROOT}/svc-wt/rw" "${out}")|$([[ -d "${ROOT}/svc-wt/rw" ]] && echo yes || echo no)|$(started_n rw)"
+old_build ra; g -C "${ROOT}/svc-wt/ra" commit -q --allow-empty -m "not pushed"; rc=0; out="$(run story ra)" || rc=$?
+check "a reused slug whose old worktree has a commit origin lacks is refused naming it, and keeps that commit" "fail|yes|not pushed|0" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "its worktree has commits not on origin" "${out}")|$(git -C "${ROOT}/svc-wt/ra" log -1 --format=%s 2>/dev/null)|$(started_n ra)"
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

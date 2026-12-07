@@ -64,15 +64,54 @@ func Conductors(list []byte, own []string) ([]Agent, error) {
 // StoryBranch is the branch a story's PR comes from.
 const StoryBranch = "story/"
 
+// conflicting is gh's mergeable for a PR that conflicts with its base.
+const conflicting = "CONFLICTING"
+
+// greenStates are the check results wait --lead's heads pass counts as green.
+var greenStates = []string{"SUCCESS", "SKIPPED", "NEUTRAL"}
+
+// check is one entry of gh's statusCheckRollup: a CheckRun's status and conclusion, or a
+// StatusContext's state.
+type check struct {
+	Type       string `json:"__typename"`
+	Status     string `json:"status"`
+	Conclusion string `json:"conclusion"`
+	State      string `json:"state"`
+}
+
+// green reports whether a head's checks are green as wait --lead's heads pass reads them: at least one
+// CheckRun, and every check's result (a StatusContext's state, a completed CheckRun's conclusion, an
+// unfinished one's none) one of greenStates.
+func green(roll []check) bool {
+	runs := false
+	for _, c := range roll {
+		res := ""
+		if c.Type == "StatusContext" {
+			res = c.State
+		} else if strings.ToUpper(c.Status) == "COMPLETED" {
+			res = c.Conclusion
+		}
+		if !slices.Contains(greenStates, strings.ToUpper(res)) {
+			return false
+		}
+		runs = runs || c.Type == "CheckRun"
+	}
+	return runs
+}
+
 // OpenPRs is each open PR of gh pr list --json url,headRefName,headRefOid,isCrossRepository on a story
-// branch of the repo itself, by its story's slug. A fork's PR is left out, as open_story_prs leaves it:
-// a fork's story/<slug> branch is no build of the board's.
+// branch of the repo itself, by its story's slug, with statusCheckRollup, mergeable and isDraft too
+// for its Green, Conflicting and Draft. A fork's
+// PR is left out, as open_story_prs leaves it: a fork's story/<slug> branch is no build of the board's.
 func OpenPRs(list []byte) (map[string]PR, error) {
 	var prs []struct {
-		URL  string `json:"url"`
-		Ref  string `json:"headRefName"`
-		Head string `json:"headRefOid"`
-		Fork bool   `json:"isCrossRepository"`
+		URL  string  `json:"url"`
+		Ref  string  `json:"headRefName"`
+		Head string  `json:"headRefOid"`
+		Fork bool    `json:"isCrossRepository"`
+		Roll []check `json:"statusCheckRollup"`
+		Mrg  string  `json:"mergeable"`
+		Drft bool    `json:"isDraft"`
 	}
 	if err := json.Unmarshal(list, &prs); err != nil {
 		return nil, fmt.Errorf("gh pr list gave no PR list: %w", err)
@@ -80,7 +119,7 @@ func OpenPRs(list []byte) (map[string]PR, error) {
 	out := map[string]PR{}
 	for _, p := range prs {
 		if slug, ok := strings.CutPrefix(p.Ref, StoryBranch); ok && slug != "" && !p.Fork {
-			out[slug] = PR{URL: p.URL, Head: p.Head}
+			out[slug] = PR{URL: p.URL, Head: p.Head, Green: green(p.Roll), Conflicting: p.Mrg == conflicting, Draft: p.Drft}
 		}
 	}
 	return out, nil

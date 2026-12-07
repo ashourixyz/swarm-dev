@@ -11,8 +11,9 @@ SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-# A watch a check left running is stopped, its whole group, before the root goes (test_helpers.sh).
-trap 'stop_groups "${ROOT}/groups"; rm -rf "${ROOT}"' EXIT
+# A watch a check left running is stopped, its whole group, and every process that names the root (a gh
+# call of its own group, which the group's stop misses), before the root goes (test_helpers.sh).
+trap 'stop_groups "${ROOT}/groups"; stop_named "${ROOT}"; stop_test_group; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 fails=0
 
@@ -36,6 +37,9 @@ case "$2 $3" in
   "--paginate repos/o/svc2/pulls?"*) out="$(jq -r "$q" "$F/prlist2.json")" || exit 1; printf '%s\n' "${out}"; exit 0 ;;
 esac
 case "$2" in
+  # The graphql read, which swarm.sh runs through within, in a process group of its own, fails here as
+  # any unstubbed call does (the watch then reads by REST); with slow, it first takes its time.
+  graphql) [ ! -f "$F/slow" ] || sleep 5; echo "stub gh: unexpected $*" >&2; exit 1 ;;
   repos/o/svc/pulls/*) echo MERGEABLE ;;
   repos/o/svc/commits/*/check-runs*) echo '1 1' ;;
   *) echo "stub gh: unexpected $*" >&2; exit 1 ;;
@@ -86,15 +90,16 @@ opened_events() { ev_rows pr-opened url; }
 unsee() { { grep -vx "opened o/svc#$1" "${seen}" || true; } > "${ROOT}/seen"; cp "${ROOT}/seen" "${seen}"; }
 
 # watch_for <watch args...> — what watch printed (stdout and stderr), a |, then how it ended: its exit
-# code, "polling" once it has listed the PRs three times (so two whole polls said nothing; WATCH_LISTS
+# code, "reading" once WATCH_UNTIL, when set, is in calls, "polling" once it has listed the PRs three times (so two whole polls said nothing; WATCH_LISTS
 # times when set, for a poll that lists more than one repo), or "timeout"
 # when neither comes within WATCH_SECS, swarm.sh's start included. It polls every 0.12 s; calls then holds
 # only this run's gh calls. The watch runs as a process group of its own, and watch_for returns only once
 # that group is gone (stop_group): a watch still running is stopped with every process it started, and
 # one that exited leaves none behind, so no gh call of it writes to calls or the root after. What it
 # printed is read before the stop, as a pipe the stop cuts can print an error (head: Broken pipe) after
-# it. A watch that never led a group of its own, or a group that outlives the stop, is said after the
-# end, so the check fails.
+# it. A gh call of the watch leads a group of its own (merge.sh's within), so stop_named also stops each
+# process that names the root. A watch that never led a group of its own, or a group or process that
+# outlives the stop, is said after the end, so the check fails.
 WATCH_SECS=60
 watch_for() {
   local pid i end=timeout out note=""
@@ -104,11 +109,13 @@ watch_for() {
   pid=$!; group_record "${pid}" "${ROOT}/groups" || note=" (no group ${pid})"
   for ((i = 0; i < WATCH_SECS * 5; i++)); do
     if ! kill -0 "${pid}" 2>/dev/null; then { wait "${pid}"; } 2>/dev/null && end=0 || end=$?; break; fi
+    if [[ -n "${WATCH_UNTIL:-}" ]] && grep -q "${WATCH_UNTIL}" "${ROOT}/calls"; then end=reading; break; fi
     if [[ $(grep -c 'pulls?state=open' "${ROOT}/calls" || true) -ge "${WATCH_LISTS:-3}" ]]; then end=polling; break; fi
     sleep 0.2
   done
   out="$(no_rest_note < "${ROOT}/watch.out")"
   stop_group "${pid}" "${ROOT}/groups" || note+=" (group ${pid} not stopped)"
+  stop_named "${ROOT}" || note+=" (a process of ${ROOT} not stopped)"
   printf '%s|%s' "${out}" "${end}${note}"
 }
 
@@ -117,6 +124,12 @@ watch_for() {
 # where a real watch's ends 141 and prints nothing. So that writer ends the same with it and without.
 # shellcheck disable=SC2016 # the inner bash's variable
 pipe_end() { "$@" bash -c 'yes | head -1 > /dev/null; echo "${PIPESTATUS[0]}"' 2>&1; }
+# A watch stopped while its graphql read runs, a gh call in a group of its own (within): once watch_for
+# returns, no process that names the root is left, as one would write into it as the root is removed.
+touch "${ROOT}/slow"
+check "a watch stopped mid-read leaves no process of the root running" "reading|" \
+  "$(WATCH_UNTIL='api graphql' watch_for --epic e | sed 's/^|//')|$(pgrep -f -- "${ROOT}" || true)"
+rm -f "${ROOT}/slow"
 check "a command started through in_new_group has SIGPIPE as it was: a writer into a closed pipe ends the same" "$(pipe_end exec)" "$(pipe_end in_new_group)"
 
 check "watch --epic says its own story's PR opened, skipping another epic's, and exits 0" "o/svc #2 story/a opened|0" "$(watch_for --epic e)"

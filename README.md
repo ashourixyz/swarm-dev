@@ -86,9 +86,11 @@ You can ask your agent "how do I use swarm-dev?" or "why did /swarm-dev:swarm st
    It waits for green CI and checks the PR body records the codex review.
    The builder fixes what they find.
    A repo that already has a review bot can set `codex = off`: the review agent then triages the bot's comments in codex's place.
+   `builder_codex = off` does that for the story PRs alone, and keeps codex on the plans.
 5. **It merges.** By default you merge each green, reviewed PR.
    You can let the agents merge instead.
    Even then, a PR that touches CI, hooks or the build waits for you, unless `merge_protected` is `on`.
+   That holds for a PR an HLD's `merge` grant covers too.
    So does a PR whose story is marked `costs: money`, unless `merge_costs` is `on`.
 
 Your own Claude session is the **lead**.
@@ -130,6 +132,7 @@ Agents run on the same provider as your session: a Claude subscription, Azure Fo
 - A hook guards every session: it refuses raw PR merges and git commands that would throw away work.
 - Nothing merges until you say so, unless you choose to let the agents merge.
   Even then, PRs that change CI, hooks or the build wait for you, unless `merge_protected` is `on`.
+  That holds for PRs an HLD's `merge` grant covers too.
   So do PRs whose story is marked `costs: money`, unless `merge_costs` is `on`.
 - `swarm.sh merge` reads a PR's CI again, up to 3 tries, when GitHub cannot be reached, and refuses without calling the PR red if every try fails.
 - `swarm.sh merge --release` refuses a minor release until its retro is done, and a patch that ships anything but fixes.
@@ -160,7 +163,7 @@ Each line says what it changes, what it costs and where its full entry is.
 
 - `merge`: `agent` lets each story's review agent merge its PR. It saves your clicks and gives up your look at each PR. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - HLD `grants:`: what the swarm may do under one agreed HLD without asking. Only you set them. [The method](docs/method.md#the-planning-chain).
-- `merge_protected`: under `merge = agent`, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- `merge_protected`: under `merge = agent` or an HLD merge grant, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).

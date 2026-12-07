@@ -207,7 +207,8 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `code` does the same only for a PR whose protected paths are all under swarm-dev's own Go packages (`internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` and `internal/layers/`), and the line it prints ends `merge_protected = code`.
   It holds a PR that also changes any other protected path, `.claude-plugin/` included, as `off` does, and the `held:` line names that path.
   It lifts only that hold: the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a file list it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
-  Under `merge = human` it changes nothing. A value other than `off`, `on` or `code` is refused, naming the key and its line
+  Under `merge = human`, an HLD's `merge` grant covers a protected path that the setting lifts, and `swarm.sh merge` then prints and logs the same line; with `off`, the grant does not cover one.
+  A value other than `off`, `on` or `code` is refused, naming the key and its line
 - `merge_costs` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a PR whose story, or a story it stacks on, has `costs: money` or any other value but `none`, nor a `--board` PR that changes a `costs:` line.
   It prints `costs: <slug> has costs: <value>, merged under merge_costs = on` (for the board PR, `costs: <PR URL> changes a costs: line in <path>, merged under merge_costs = on`), logs that line, and merges the PR as it does any other.
   It lifts only that hold: the protected-path hold (unless `merge_protected` is on too), the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals stay, and a board story it cannot read still holds the PR ([reference-merging.md § Merging](reference-merging.md#merging)).
@@ -259,6 +260,8 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Each file runs from its own `TMPDIR`, outside any git repo, with `SWARM_PROJECT` naming a stand-in project of the job's own; `tests/test_helpers.sh`, which every test sources first, drops it, and a file whose `swarm.sh` still reaches the stand-in fails, naming what it left there.
   A `swarm.sh` call a test leaves unpinned (no `cd` into its project, no `SWARM_PROJECT`) stops at "not in a swarm project" instead of reaching the checkout's `.swarm` logs.
   `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL` are unset for the file, so a `make` a test runs starts clean.
+  `PYTHONDONTWRITEBYTECODE` is `1` for the file, so a `python3` a test runs writes no `__pycache__` into the checkout, where another test's copy of the checkout could meet a half-written file.
+  A `python3 -I` ignores that variable, so `test.sh` also puts a `python3` first on the file's `PATH` that runs the real one with `-B`.
   `SWARM_FORBID_PROJECT` (set by `test.sh` and by `tests/test_helpers.sh` to the checkout the tests run from, its main checkout from a worktree) names a project `swarm.sh` refuses to act on, named directly or through a worktree of it, with `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`, so such a `swarm.sh` call stops before it writes.
   The hooks that write event lines (`hooks/merge-guard.sh` `record`, `hooks/lead-stop.sh` `log`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
 

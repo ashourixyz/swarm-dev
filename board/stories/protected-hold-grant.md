@@ -1,19 +1,22 @@
 ---
 kind: code
-status: later
-depends_on: []
-touches: [bin/lib/merge.sh:protected-path hold]
+status: blocked
+epic: port-merge
+risk: high
+fix: true
+depends_on: [merge-switch, merge-guard-go, merge-protected-go, protected-switch, protected-under-grant, readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr]
+needs: merge-switch: merge in Go. merge-guard-go: story_files' read. merge-protected-go: the grant's protected hold. protected-switch: the Go protected list and Unlifted. protected-under-grant: the lift under on and code.; the epics this one waits on (readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [tests/merge_protected_hold_test.sh:grant per-path cases, internal/merge/guard.go:story files read, internal/merge/protectedhold.go:grant step, tests/diff_fixtures_merge_routes.sh:fx_merge_grant_case, scripts/allow/stage-3/protected-hold-grant.md, docs/reference-merging.md:protected paths]
+estimate_lines: 240
+easy: false
 ---
 
-# Hold a protected-path PR for the user whatever the merge mode or grant
+# A protected-path PR waits on the user under merge = human whatever its grant, in any case of letters, one case per path
 
-From the v0.31.0 retro (2026-11-17). Under merge = human with an HLD merge grant, a PR changing .claude/, .github/, hooks/ or the Makefile is not held (#661, #595). The user chose to hold it too at the v0.31.0 retro.
-
-Hold a protected-path PR for the user whatever the merge mode or grant.
+Needs merge-switch (merge in Go), merge-guard-go (story_files' read, which this changes), merge-protected-go (the grant's protected hold, which this changes), protected-switch (the Go protected list and Unlifted, which its story asks to land first) and protected-under-grant (the lift under merge_protected = on and code, the boundary these cases pin). From the v0.31.0 retro (2026-11-17). Folded into the v0.32 port; its own story after merge's port (P7). The failing case on main: under merge = human with an HLD granting merge, a PR whose protected path differs from the list in letter case merges. Hooks/x.sh does (tests/merge_protected_hold_test.sh:127-129), since the grant lookup matches the names as written (bin/lib/board.sh:2599-2602) and the grant's protected hold, which reads any case, runs only when merge_protected is not off. A case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh. The fix: under merge = human, story_files reads the pinned files and the grant's protected hold runs whatever merge_protected says. With off it lifts nothing, so the path in any case of letters is held with hold=protected and its `held: <slug> changes <path>, which only the user merges; the user merges it` line. The grant lookup is unchanged, so `swarm.sh grants` says what it said. The change is in internal/merge/guard.go (story_files' read condition) and internal/merge/protectedhold.go (the grant's hold under off). One case per path in protected-paths-go's full list, each a story PR under a granting HLD at merge = human and merge_protected = off. Every repo: .claude/swarm/config, .claude/settings.json, .github/workflows/ci.yml, Makefile, GNUmakefile, makefile and hooks/x.sh. The plugin's own repo: internal/guard/, internal/merge/, internal/release/, internal/agentenv/, internal/layers/ and .claude-plugin/plugin.json. Each path as written is refused by the grant, as today. The same path in other letter case is held by the fixed step, which fails on main. Each has a twin with the path dropped, which merges. :127-129 flips to held. With merge_protected = on, Hooks/x.sh merges with the lifted line; with code, Internal/Merge/x.go merges and Hooks/x.sh is held. New fixture fx_merge_grant_case in tests/diff_fixtures_merge_routes.sh (Hooks/x.sh under a grant), with its allow entry scripts/allow/stage-3/protected-hold-grant.md naming its exact lines (P14). The story file is rewritten: Go touches, epic:, fix: true, and no Python rewrite text (P7).
 
 **Done when:**
-- a fixture granted PR changing hooks/ is held; with the change removed it merges (shown on a worktree copy, quoted in the PR)
-- Docs that state the behaviour say so
-- scripts/select-tests.sh --run passes
-
-**Folded into the v0.32 Python rewrite (the user, 2026-11-18):** not built in bash. The v0.32 HLD names this as a requirement of the command it ports, with this story's Done when as the test the Python version must pass; this file goes when that plan absorbs it.
+- tests/merge_protected_hold_test.sh has the thirteen per-path cases as written, their thirteen other-case cases and their path-dropped twins, plus the on and code cases, and passes.
+- On a worktree copy without .git with the fix reverted (the merge_protected not-off condition put back), every other-case case goes red and the as-written cases stay green; the PR quotes the FAIL lines.
+- tests/diff_run.sh --base <the tree before> HEAD differs only on fx_merge_grant_case, by exactly its allow entry's lines; every other merge fixture is clean.
+- docs/reference-merging.md says a protected-path PR, in any case of letters, waits on the user under merge = human whatever its grant, unless merge_protected lifts it; gofmt -l . prints nothing; go vet ./... and go test ./... (internal/layers included) pass. scripts/select-tests.sh --run passes.

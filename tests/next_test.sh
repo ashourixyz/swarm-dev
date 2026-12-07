@@ -520,7 +520,7 @@ has_line "the gate's line for a later epic says to set it active with agreed: <t
 expect "a later epic with an empty depends_on is a gate" "gate" \
   "item epics/e1.md 'status: later' 'depends_on: []'"
 # A blocked story whose dependency shares no touches part waits for nothing it uses: next names it.
-# A shared part (the same file and first word), a needs: line naming the dependency, or a hold by
+# A shared part (the same file, one part the start of the other), a needs: line naming the dependency, or a hold by
 # review keeps it quiet; another part of a shared file does not.
 # idle_case <name> <b's touches> <named: yes|no> [b's extra front-matter line]
 idle_case() {

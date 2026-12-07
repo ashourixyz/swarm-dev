@@ -401,8 +401,18 @@ ENV_READY="swarm: agent environment ready"
 # when measured (#688); what saves a start whose shell never prints it is start_agent's one retry in a
 # fresh pane, not a longer wait.
 ENV_READY_MS=60000
-# HERDR_START_MS: how long each of start_agent's two herdr agent start tries waits for the agent.
+# HERDR_START_MS: how long each of start_agent's herdr agent start tries waits for the agent.
 HERDR_START_MS=60000
+# NOT_FOUND_RETRIES: how many more times start_agent tries a step herdr refused because it found no
+# agent or pane yet (start_retryable's pane not found or agent_not_found), as it can under load (#688):
+# herdr agent start, and the brief while herdr has sent nothing (deliver_prompt). START_BACKOFF: the
+# seconds before the first such retry; each later one waits that much longer (3 s, then 6 s).
+# A bash fix until start-agent-go and deliver-prompt-go port these steps to Go.
+NOT_FOUND_RETRIES=2
+START_BACKOFF=3
+# BRIEF_RETRIES: deliver_prompt's not-found retries. 0 for every prompt but a start's brief, which
+# start_agent sets to NOT_FOUND_RETRIES for its own call; a tell still fails at once.
+BRIEF_RETRIES=0
 # OUTER_START_RETRY: set by a caller that starts the agent again itself when a start runs nothing
 # (build_story and review_agent, up to STARTS_PER_REVIEW starts, each in a fresh pane), so
 # start_agent's own fresh-pane retry stays off and the two never nest. Never from the environment.
@@ -750,10 +760,13 @@ start_agent() {
       record_event start-retry "${name}" "ok (${first})"
     fi
   fi
-  # A freshly split pane is not always an available shell yet (agent_pane_busy): retry once.
-  local try out
-  for try in 1 2; do
-    if [[ ${try} -eq 2 && "${out}" == *agent_not_ready* ]]; then
+  # A freshly split pane is not always an available shell yet (agent_pane_busy): retry once. A refusal
+  # that found no agent or pane (start_retryable) gets NOT_FOUND_RETRIES in all, each after a longer
+  # nap and said on stderr, in words that hold none of herdr's codes: build_story and review_agent read
+  # those codes from this stderr to decide whether the whole start may go again.
+  local try out=""
+  for (( try = 1; ; try++ )); do
+    if [[ ${try} -gt 1 && "${out}" == *agent_not_ready* ]]; then
       # A first start herdr refused as not ready still holds the name in its pane (the agent started,
       # then blocked on a dialog), so a retry there fails as agent_name_taken. Close that pane and
       # start again in a fresh one. Any other refusal (agent_pane_busy) retries in the same pane.
@@ -787,12 +800,15 @@ start_agent() {
       out=$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
         --session-id "${session}" "${flags[@]}" 2>&1) && break
     fi
-    if [[ ${try} -eq 2 ]]; then
+    if [[ ${try} -gt ${NOT_FOUND_RETRIES} ]] || { [[ ${try} -gt 1 ]] && ! start_retryable "${out}" >/dev/null; }; then
       # Close the pane rather than leave an empty shell; next_pane prunes it from the tab record.
       herdr pane close "${pane}" >/dev/null 2>&1 || out="${out} (and pane ${pane} could not be closed: close it by hand)"
       die "${name}: herdr could not start the agent: ${out}"
     fi
-    nap 3
+    if start_retryable "${out}" >/dev/null; then
+      echo "swarm: ${name}: herdr found no agent or pane to start it in; trying again in $((START_BACKOFF * try)) s (try $((try + 1)) of $((NOT_FOUND_RETRIES + 1)))" >&2
+    fi
+    nap $((START_BACKOFF * try))
   done
   # herdr resumes a Claude pane with `claude --resume <id>` alone, which drops every flag above, the
   # guards included, in the pane's whole environment. Reporting the whole command makes a restart
@@ -823,6 +839,8 @@ start_agent() {
   local SETTLE_READS="${SETTLE_READS}"
   [[ "${model}" != fable || -n "${SWARM_PROMPT_TIMEOUT_MS:-}" ]] \
     || SETTLE_READS=$(((SLOW_PROMPT_TIMEOUT_MS / 2 - PROMPT_TIMEOUT_MS) / 5000))
+  # Local, so a later prompt (a tell) still fails at once on a refusal that found no agent.
+  local BRIEF_RETRIES="${NOT_FOUND_RETRIES}"
   deliver_prompt "${name}" "${prompt_file}" "${pane}"
   echo "${name} ${pane} ${kind}:${model}:${effort}"
 }
@@ -1079,6 +1097,25 @@ PROMPT_TIMEOUT_MS="${SWARM_PROMPT_TIMEOUT_MS:-60000}"
 HERDR_BLOCKED_UNSENT="herdr did not send it the brief: it is blocked on a question (agent_blocked)"
 SLOW_PROMPT_TIMEOUT_MS=300000
 
+# deliver_baseline <name> <target> <prompt-file> — deliver_prompt's baseline, taken before a send:
+# herdr's status and completion seq (status, before), and Claude Code's own view, for an agent started
+# with a Claude session on record (AGENTS_LOG): the session to read (sess, mark, line). Read idle before
+# the send, its busy or waiting is the prompt's work, and the prompt may go again when nothing shows
+# (resend). Not listed yet (a new agent), busy, waiting or unreadable before, only its log can say
+# (logonly): a new session can be busy on its own start-up, not the prompt. Sets deliver_prompt's locals.
+deliver_baseline() {
+  local was
+  read -r status before <<< "$(agent_info "$2")"
+  sess="" mark="" line="" resend="" logonly=""
+  if awk -F'\t' -v n="$1" 'NF == 7 && $3 == n && $4 == "claude" { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    was="$(session_state "$1")"
+    if mark="$(session_mark "$1")"; then
+      sess="$1" line="${DELIVER_LINE:-$(awk 'NF { print; exit }' "$3")}"
+      if [[ "${was}" == idle ]]; then resend=yes; else logonly=yes; fi
+    fi
+  fi
+}
+
 # deliver_prompt <name> <prompt-file> [<pane>] [once] — submit the brief and confirm the agent acted on it.
 # `agent start` returns once the agent is ready, but a slow starter (Fable at xhigh) could
 # still drop a prompt sent at once, leaving it idle at an empty prompt while every later
@@ -1096,32 +1133,34 @@ SLOW_PROMPT_TIMEOUT_MS=300000
 # yet, or reads busy, waiting or not at all) is never sent again: when prompt_settle finds it idle or
 # done with no turn finished since, it succeeds with a warning that herdr sent it the brief and did
 # not show the turn start. A
-# prompt herdr refused before sending fails at once, naming herdr's code. Anything else (no read
+# prompt herdr refused before sending fails at once, naming herdr's code; a start's brief refused as
+# agent_not_found or pane_not_found is sent again first, up to BRIEF_RETRIES times. Anything else (no read
 # before the prompt, no status) fails saying it may or may not have it.
 # With once, it is sent a single time and the caller confirms it: a /goal sent again would reset
 # a goal that set, and whether it set is in the session log, not in herdr's status.
 deliver_prompt() {
-  local name="$1" prompt_file="$2" target="${3:-}" reply verdict status before try sent=0 unread=0 sess="" mark="" line="" resend="" logonly="" was
+  local name="$1" prompt_file="$2" target="${3:-}" reply verdict status before try sent=0 unread=0 sess="" mark="" line="" resend="" logonly=""
   [[ -n "${target}" ]] || target="${TELL_PANE:-$(own_target "${name}")}"
   if [[ "${4:-}" == once ]]; then
     herdr agent prompt "${target}" "$(cat "${prompt_file}")" >/dev/null 2>&1 \
       || die "${name}: herdr could not send it the prompt; see herdr agent read ${name}"
     return
   fi
-  read -r status before <<< "$(agent_info "${target}")"   # the baseline, before anything goes out
-  # Claude Code's own view, for an agent started with a Claude session on record (AGENTS_LOG): the
-  # session to read. Read idle before the send, its busy or waiting is the prompt's work, and the
-  # prompt may go again when nothing shows. Not listed yet (a new agent), busy, waiting or unreadable
-  # before, only its log can say: a new session can be busy on its own start-up, not the prompt.
-  if awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n && $4 == "claude" { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
-    was="$(session_state "${name}")"
-    if mark="$(session_mark "${name}")"; then
-      sess="${name}" line="${DELIVER_LINE:-$(awk 'NF { print; exit }' "${prompt_file}")}"
-      if [[ "${was}" == idle ]]; then resend=yes; else logonly=yes; fi
-    fi
-  fi
+  deliver_baseline "${name}" "${target}" "${prompt_file}"
+  local nf=0
   for try in 1 2; do
     reply="$(prompt_once "${target}" "${prompt_file}")"
+    # A start's brief that herdr refused because it found no agent or pane yet, with nothing sent so
+    # far: up to BRIEF_RETRIES more sends, each after a longer nap, from a fresh baseline taken after
+    # the nap, herdr's and the session's: what the agent did during it is not the brief's work. Said
+    # in words that hold none of herdr's codes (start_agent's loop).
+    while [[ ${nf} -lt ${BRIEF_RETRIES} && $((sent + unread)) -eq 0 && ( "${reply}" == agent_not_found || "${reply}" == pane_not_found ) ]]; do
+      nf=$((nf + 1))
+      echo "swarm: ${name}: herdr found no agent to send the brief to, and sent nothing; sending it again in $((START_BACKOFF * nf)) s (retry ${nf} of ${BRIEF_RETRIES})" >&2
+      nap $((START_BACKOFF * nf))
+      deliver_baseline "${name}" "${target}" "${prompt_file}"
+      reply="$(prompt_once "${target}" "${prompt_file}")"
+    done
     case "${reply}" in
       working|blocked) return 0 ;;
       sent) sent=$((sent + 1)) ;;

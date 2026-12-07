@@ -28,8 +28,9 @@ in the [reference](reference.md).
    nothing left to fix, the review agent merges the PR or hands it to you (step 4). A story that fails twice is rebuilt once on Fable, the most capable model,
    then handed to the lead. One story waits for another only when they clash: their `touches`
    name the same file in the same repo, and either the same part or both the bare file. Parts match
-   on their first word (a function or section name), skipping a leading `§`, `#`, "the", "a" or
-   "an". A bare file does not clash with a part of that file.
+   word by word, skipping a leading `§`, `#`, "the", "a" or "an", and a part also matches a longer
+   one that starts with it: `merge` matches `merge queue`, and `merge queue` does not match
+   `merge base`. A bare file does not clash with a part of that file.
 4. **Merge.** By default you merge each green, reviewed PR yourself. The lead, or the PR's review
    agent, merges one only when the agreed HLD over its work lists `merge` in its `grants:`.
    With `merge = agent`, the review agent merges it, except a story marked `costs: money` and a story PR
@@ -144,7 +145,7 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   `.claude/`, `.github/`, `hooks/` or a root `Makefile` waits for you to merge it by hand. So does a
   PR whose own merge of the base dropped a line of the base that its head has not put back, or whose
   merges `swarm.sh merge` cannot check.
-- Under either merge mode, `swarm.sh merge --board` refuses the same board PRs as
+- Under either merge mode, `swarm.sh merge --board` refuses the same epic changes as
   `swarm.sh board-pr open`, and a plain `swarm.sh merge` refuses a story PR that sets an epic
   `active` with no ticket in the same way ([reference-merging.md § Merging](reference-merging.md#merging)).
 - Unless a story PR joins a merge queue (it never does under `merge_admin = on`), `swarm.sh merge`
@@ -294,6 +295,8 @@ Agents already running stay on the old version until
 `swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session. A builder
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
+It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+A builder with no session to resume starts fresh from a handover brief.
 
 swarm-dev's rules, [rules.md](../rules.md), ship with the plugin, so a project gets new rules with
 `claude plugin update`. They reach the agents started after the update. `swarm.sh upgrade` resumes
@@ -315,6 +318,40 @@ board. `next` offers no `/plan-hld` for any other HLD, and the gate says what to
 On a board outside the project's repo, `/plan-hld` writes epics in place. If a run stops part way,
 `next` offers `/plan-hld <hld>` again, and the rerun overwrites the epics that run wrote. Once work
 starts on one of those epics, `next` stops offering it.
+
+## Rolling back a prerelease
+
+Use this when a port released to prerelease stalls the swarm.
+Stable is not touched: it moves only when the lead ends a stage.
+
+1. Revert or fix the port on `main` first. The next release moves prerelease forward past the rollback.
+2. Find the commit of the last good release's tag:
+
+```bash
+git rev-parse v<good>^{commit}
+```
+
+3. Move prerelease back to that commit. This is a force-push, so it needs the admin role: `github.token` may not do it.
+
+```bash
+gh api -X PATCH repos/ashourixyz/swarm-dev/git/refs/heads/prerelease -f sha=<commit> -F force=true
+```
+
+4. In each session that follows prerelease, update the marketplace:
+
+```bash
+claude plugin marketplace update swarm-dev-pre
+```
+
+5. Then update the plugin:
+
+```bash
+claude plugin update swarm-dev@swarm-dev-pre
+```
+
+6. Restart the session. The update rewrites the install path and the restart loads it. No uninstall or cache clear is needed. The older plugin.json, hooks and binary come back this way.
+7. Check that stable and prerelease point at their tags. Everyone shares one gh login, so the ruleset cannot tell a stray push from yours.
+8. Do not re-run the release run of the version you rolled back from, in either form ("Re-run all jobs" or "Re-run failed jobs"). A rerun finishes that release and moves prerelease forward again.
 
 ## Test tooling
 

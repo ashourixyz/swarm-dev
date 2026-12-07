@@ -102,6 +102,7 @@ The stall rule skips those lines, because none is a sign of life.
   Its own `codex-review` line carries the same `slug=` and `role=`, and `codex=`, how the run ended: `reviewed` (codex reviewed), `fallback`, `skipped` or `failed` (codex exited non-zero with no limit, timeout or unreachable output); flow's `reviewers` section reads it.
   With `codex = off`, every run says `codex=off`: it started no codex.
   A run says `codex=prompted` when codex asked for approval or input and so reviewed nothing.
+  A run that reviewed (`codex=reviewed` or `fallback`) also says `findings=<n>`: how many finding lines (`- [P<0-3>] ...`) the review printed, or `-` when its output could not be read; `wait --lead`'s `unpushed:` line reads `findings=0` as a clean round.
   `make test` writes `slug=<slug> role=builder` when the run's branch is `story/<slug>`, and neither on any other branch.
   Its `version=` is the one in the checkout's `.claude-plugin/plugin.json`, left out when that cannot be read.
   A command that finishes in time writes no `reap` line.
@@ -338,13 +339,13 @@ numbers in sections, one per section in name order, each under a `## <name>` lin
 `--until`, which must be real dates, and `--epic`), the log paths and the `outcomes` rows, and calls
 `gh` itself if it needs to. A new section is a new file, so adding one changes neither `flow` nor
 the others.
-A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, a folder that holds no marker yet.
+A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, which holds `conductor_wakes`'s.
 `flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
 When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
 Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 A name that is both a `.py` file and a marker fails the run before any section runs.
-With no marker, `flow` needs no binary and starts nothing new.
+So `flow` needs the swarm binary for `conductor_wakes`; without one, that section prints its error and the others still run.
 `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 
@@ -436,6 +437,31 @@ lists at most 1000), name each run or log `gh` could not read, count flaky runs 
 such line among those whose logs were read (`go test` or `pytest` output, say), and print `none in
 the <n> runs read` (each run once) when every listing was read in full, nothing stopped, and
 nothing was flaky.
+
+The `conductor_wakes` section measures what a conductor costs each time it wakes.
+It only reads: it writes no file, makes no gh call and changes nothing about when a conductor wakes.
+A wake is a turn of a conductor's session (an agents.tsv `conduct` line dated up to the window's end) that something outside it started while the session sat idle, counted when its own local day is in the window; a log last changed before the window is not read.
+Its reason is `start` (the brief), `note` (the prompt a note from the lead sends), `prompt` (any other prompt), `task` (the end of a background task that is no `swarm.sh` wait), or `<command>:<kind>` for the end of a `watch`, `wait` or `wait-pr`.
+The kind comes from the line the conductor then read from that task's output: for `watch`, `opened`, `checks-finished`, `conflict`, `queued`, `no-checks`, `agents-waiting`, `epic-done`, `stepped-up` or `step-up-failed`, any of them before `no-checks` or `other` when the output has both; for a `wait` or `wait-pr`, the first word of its last line that is one of the command's verdicts, such as `idle`, `stalled`, `pushed`, `stepped` or `red`.
+A line with any other first word is skipped, such as wait-pr's `head` and `pending:` lines or the output of a command chained after the wait.
+It is `unread` when the turn never read the output, and `other` for output with none of these.
+When the turn reads the output in parts, the first part with a kind names it.
+A turn ends at its `end_turn` (at that message's last record, as Claude Code logs a message's blocks apart), or at the record Claude Code writes for a turn an API error stopped, so a resume after it is a wake of its own.
+Its tokens are the turn's cache-read input tokens, each message once: the session it re-read.
+A subagent's records (its own, or inline in the session's log) and a compaction's summary start no wake, and nor does a prompt nothing answered; a scheduled prompt is a wake once answered, and an interrupt ends the turn it cut short.
+It acted when the turn ran a `swarm.sh` `story`, `tell`, `review-agent`, `review`, `close`, `agent`, `step-up`, `board-pr`, `dialog`, `merge`, `reset`, `drop`, `finish` or `hold`, a `herdr pane send-keys`, a `kill <PID>`, or wrote its report (with the Write or Edit tool, or a Bash `>`, `>>` or `tee` into it).
+A tell behind a wait (`wait --stall --idle <slug> && tell <slug> nudge <file>`) counts when the turn starts it, since the turn decided and sent it; the wait only holds its delivery.
+Text a command only writes or never runs, in a heredoc, a comment or quotes (a nudge file's, even beside a `$(...)` in it), is no action; the commands inside a `$(...)` still count.
+Its event-to-action time runs from the wake to that first action.
+The first table totals the wakes.
+The next gives each reason's wakes, how many acted, the share that did not, the median tokens read and the median and p90 event-to-action seconds.
+The next gives the median tokens read by the wake's place in its session (1-10, 11-50, 51-200, 201 and on), which shows whether re-reads grow with session age.
+The pace table reads events.tsv's lines dated in the window: CI minutes per PR from its first `pr-opened` line (each `url=` once, as two watches can say one PR opened) to the slug's next `first-green`, review minutes per round from its start (an ok `review-agent` line or a `review-agent:next` line) to the slug's next round end as `review_loops` reads one, and PRs opened per day with any line.
+A round ends on an ok `tell:findings`, a step-up its findings set off (or a `tell:findings` whose step-up failed partway), a `review-finished`, or an ok `review` or `merge`.
+It also gives outcomes' `merge_wait_min` once per PR, the minutes from the review's hand-off to the merge, which hold any merge-queue time; no event marks an enqueue, so the queue alone is not measured.
+Medians and p90s are by nearest rank.
+With `--epic` it counts that epic's conductor alone and lists each wake.
+A cell with no sample is `-`, which the section's last line says, and a window with no wake prints `no conductor wakes:` in place of the wake tables.
 
 The `cost` section shows where the tokens went: tokens and estimated cost per role for the agents
 started in the window, with a `lead` row for your own sessions (by their first timestamp's local
@@ -1115,6 +1141,7 @@ When `gh` itself is down (`gh auth status` fails) or the logs cannot be read, it
 The project's numbers, a section each:
 
 - `ci_health` (median CI minutes per PR head, red runs per PR and flakes, and the test files that failed in a rerun that went green)
+- `conductor_wakes` (each conductor wake's reason, cache-read tokens, turn length, whether it acted and its event-to-action time, per reason and by session age; and the repo's pace: CI, review round, PRs opened and merge wait)
 - `cost` (where the tokens went, with a row for the lead's own sessions, then the tokens on each ladder rung per step-up with how its build ended, and the share of builds that reached each rung)
 - `epic_totals` (each epic's cost, start-to-PR and PR-to-merge minutes, and the share of its PRs that needed main merged in, beside the 55% baseline)
 - `features` (each feature in `docs/features.tsv` against its metric and baseline, with the ones nobody uses or measures flagged for deletion)

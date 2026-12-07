@@ -164,27 +164,49 @@ base_merge_rule() {
 # codex_review_cmd <base> [slug] — how a brief runs codex: through codex-review, which stops it after
 # codex_minutes. SWARM_PROJECT, as in finding_rule, so a sibling repo's worktree reads this config;
 # SWARM_STORY, given a slug, so codex reviews against that story. A builder's brief runs it, once per
-# story, unless codex = off (codex_rule); a review agent's brief runs no codex (review_brief).
+# story, unless codex = off or builder_codex = off (codex_rule); a review agent's brief runs no codex (review_brief).
 codex_review_cmd() {
   [[ -z "${2:-}" ]] || printf 'SWARM_STORY=%q ' "$2"
   printf 'SWARM_PROJECT=%q %q codex-review %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "$1"
 }
+# builder_codex_off — sets CODEX_OFF to the setting that keeps builders from running codex, as the briefs
+# name it, and CODEX_OFF_FOR to whom it keeps codex from: `codex = off` (this project: no caller of
+# codex-review runs codex), or `builder_codex = off` (this project's builders, while the planning
+# passes' codex-review still runs codex). Both are empty when builders run codex. It sets variables in
+# place of printing, so a brief starts no subshell for it.
+# The port-story epic ports codex_rule, and port-review-agent the review brief; each picks this up.
+builder_codex_off() {
+  CODEX_OFF=""; CODEX_OFF_FOR=""
+  # shellcheck disable=SC2154 # assigned in another file
+  if [[ "${CFG_codex}" == off ]]; then
+    CODEX_OFF="codex = off"; CODEX_OFF_FOR="this project"
+  elif [[ "${CFG_builder_codex:-on}" == off ]]; then
+    CODEX_OFF="builder_codex = off"; CODEX_OFF_FOR="this project's builders"
+  fi
+}
+# CLEAN_ROUND: when a codex round counts as clean, in the builder's codex loop (codex_rule) and the review
+# agent's PR body check (codex_loop_gate), the same words in each. Without it a loop can run on and on: a
+# PR's codex repeated findings already declined, then raised P3 edge cases, and never came back empty.
+# The Go port takes these words with codex_rule (builder-rules-go) and codex_loop_gate (review-gates-go).
+CLEAN_ROUND="A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it."
 # codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
-# commits, converge on one clean pass and record the loop in the PR body. Then how to run codex-review, and what a
+# commits, converge on one clean pass (CLEAN_ROUND) and record the loop in the PR body. Then how to run codex-review, and what a
 # usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
 # which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
 # For a story security_story picks, codex's prompt carries SECURITY_CHECKLIST, and its findings are logged
 # under the kinds their titles start with (SECURITY_KINDS).
-# With codex = off, none of that: the builder runs no codex, and its PR body says `codex: off (review bot)` where
-# the loop's record would go, since its review agent triages the repo's review bot in codex's place (review_brief).
+# With codex = off or builder_codex = off (builder_codex_off), none of that: the builder runs no codex, and its PR
+# body says `codex: off (review bot)` where the loop's record would go, since its review agent triages the repo's
+# review bot in codex's place (review_brief).
 codex_rule() {
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_codex}" == off ]]; then
-    printf '%s' "codex is off for this project (\`codex = off\`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write \`codex: off (review bot)\` in the PR body, where the record of a codex loop would go."
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
+    printf '%s' "codex is off for ${CODEX_OFF_FOR} (\`${CODEX_OFF}\`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write \`codex: off (review bot)\` in the PR body, where the record of a codex loop would go."
     return 0
   fi
   printf '%s\n%s\n%s ' "Run \`$(codex_review_cmd "$1" "$2")\` before" "committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the" "loop in the PR body."
+  printf '%s ' "${CLEAN_ROUND} Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section. Fix a new P1 or P2, or decline it with a reason, and run codex-review again."
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
   printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
@@ -686,9 +708,80 @@ goal_preflight() {
   require_claude "${GOAL_MIN_CLAUDE}"
 }
 
+# old_build_hold <slug> <src> <base> — what keeps <slug>'s old build (its worktree, its story/<slug>
+# branch, or both) from being cleared for a new start, as one phrase; nothing when nothing does. Held
+# when, checked in this order: herdr cannot list its agents, or lists <slug>'s builder or review agent;
+# herdr cannot list its panes, or one is open in the worktree or a folder under it (by the path as
+# named or resolved); the folder is no worktree git knows, or git has locked it; `git status
+# --porcelain` in it prints anything; its HEAD, or the branch's tip, is on neither origin/story/<slug>
+# as this clone last saw it (a push sets that ref, and a branch GitHub deleted once its PR merged
+# leaves it behind) nor origin/<base>, which base_for has fetched; the branch has an open PR, or gh
+# cannot tell. These are tidy_worktrees' checks, all but the folder name, as the story is on the board
+# here. The port-story epic's build-exists-go story moves this to Go with build_exists.
+old_build_hold() {
+  local slug="$1" src="$2" base="$3" wt real branch="story/$1" agents panes n locked st tip url pr
+  wt="$(worktree_for "${src}" "${slug}")"
+  agents="$(herdr agent list 2>/dev/null </dev/null)" || { echo "herdr gave no agent list, so whether its builder still runs is unknown"; return 0; }
+  for n in "${slug}" "review-${slug}"; do
+    n="$(agent_name "${n}")"
+    [[ -z "$(list_field "${n}" pane_id any <<< "${agents}")" ]] || { echo "agent ${n} is still in herdr (swarm.sh close ${n} once it is done)"; return 0; }
+  done
+  if [[ -e "${wt}" ]]; then
+    real="$(cd "${wt}" && pwd -P)" || real="${wt}"
+    panes="$(herdr pane list 2>/dev/null </dev/null | json "'\n'.join('%s\t%s' % (p.get('pane_id') or '-', (p.get('cwd') or '').rstrip('/')) for p in d['result']['panes'])" 2>/dev/null)" \
+      || { echo "herdr gave no pane list, so whether a pane is open in ${wt} is unknown"; return 0; }
+    # As the path is named here or through any symlink in the way, as herdr may give either.
+    st="$(A="${wt}" B="${real}" awk -F'\t' '$2 != "" && ($2 == ENVIRON["A"] || index($2, ENVIRON["A"] "/") == 1 || $2 == ENVIRON["B"] || index($2, ENVIRON["B"] "/") == 1) { print "pane " $1 " is open in " ENVIRON["A"]; exit }' <<< "${panes}")"
+    [[ -z "${st}" ]] || { echo "${st}"; return 0; }
+    # 1 when git lists the folder as a locked worktree, 0 unlocked, nothing when git does not list it,
+    # matched as git names it or through any symlink in the way.
+    # shellcheck disable=SC2016 # $0 is awk's
+    locked="$(git -C "${src}" worktree list --porcelain 2>/dev/null </dev/null | awk -v a="${wt}" -v b="${real}" '
+      /^worktree / { p = substr($0, 10); on = (p == a || p == b); if (on) f = 1 }
+      on && /^locked/ { l = 1 }
+      END { if (f) print l + 0 }')" || locked=""
+    [[ -n "${locked}" ]] || { echo "${wt} is no worktree git knows (remove it by hand)"; return 0; }
+    [[ "${locked}" == 0 ]] || { echo "${wt} is locked (git worktree unlock it first)"; return 0; }
+    st="$(git -C "${wt}" status --porcelain 2>/dev/null)" || { echo "git status fails in ${wt}"; return 0; }
+    [[ -z "${st}" ]] || { echo "${wt} has uncommitted work"; return 0; }
+  fi
+  for n in worktree branch; do
+    if [[ "${n}" == worktree ]]; then [[ -e "${wt}" ]] || continue; tip="$(git -C "${wt}" rev-parse -q --verify HEAD 2>/dev/null)" || tip=""
+    else tip="$(git -C "${src}" rev-parse -q --verify "refs/heads/${branch}" 2>/dev/null)" || continue; fi
+    { [[ -n "${tip}" ]] && { git -C "${src}" merge-base --is-ancestor "${tip}" "refs/remotes/origin/${branch}" 2>/dev/null \
+        || git -C "${src}" merge-base --is-ancestor "${tip}" "refs/remotes/origin/${base}" 2>/dev/null; }; } \
+      || { echo "its ${n} has commits not on origin (${tip:0:7} is on neither origin/${branch} nor origin/${base})"; return 0; }
+  done
+  url="$(git -C "${src}" remote get-url origin 2>/dev/null)" || { echo "${src} has no origin"; return 0; }
+  pr="$(gh pr list -R "${url}" --head "${branch}" --state open --json url --jq '.[0].url // empty' </dev/null 2>/dev/null)" \
+    || { echo "gh could not list the open PRs, so whether ${branch} has one is unknown"; return 0; }
+  [[ -z "${pr}" ]] || echo "${branch} has an open PR, ${pr}"
+}
+
+# clear_old_build <slug> <src> — remove <slug>'s old build once old_build_hold finds nothing holding it:
+# `git worktree remove` (never --force, so git refuses a worktree that gained changes since), a
+# `git worktree prune`, and the local story/<slug>. Says what it removed; dies with nothing started when git refuses. origin's
+# story/<slug>, if GitHub kept it, stays: build_story's brief tells the new build its first push
+# replaces it.
+clear_old_build() {
+  local wt branch="story/$1" err gone=""
+  wt="$(worktree_for "$2" "$1")"
+  if [[ -e "${wt}" ]]; then
+    err="$(git -C "$2" worktree remove "${wt}" 2>&1 </dev/null)" || die "$1: could not remove its old worktree ${wt}: ${err%%$'\n'*}; nothing was started"
+    gone="its worktree ${wt}"
+  fi
+  # A worktree folder removed by hand leaves git's record of it, which keeps the branch from deletion.
+  git -C "$2" worktree prune </dev/null 2>/dev/null || true
+  if git -C "$2" show-ref -q --verify "refs/heads/${branch}"; then
+    err="$(git -C "$2" branch -q -D "${branch}" 2>&1 </dev/null)" || die "$1: could not delete its old branch ${branch}: ${err%%$'\n'*}; nothing was started"
+    gone="${gone:+${gone} and }its branch ${branch}"
+  fi
+  echo "${1}: cleared its old build (${gone}): nothing uncommitted, every commit on origin, no open PR; starting it afresh"
+}
+
 build_story() {
   local slug="$1" strict="${2:-}" story="${BOARD}/stories/$1.md" kind repo src role wt branch prompt base epic goal="" parents names since
-  local try rc err why class pane clash=""
+  local try rc err why class pane clash="" reused=""
   [[ -f "${story}" ]] || die "no story ${story}"
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
   kind="$(fm "${story}" kind)"; kind="${kind:-code}"
@@ -715,7 +808,10 @@ build_story() {
   if build_exists "${src}" "${slug}"; then
     [[ -z "$(get_fm "${story}" held_by)" ]] \
       || die "${slug} was held until its parents merged, and its build is kept in ${wt}: never start it again. Act on the Stacked line swarm.sh status prints for ${slug}, then review it again and run swarm.sh review ${slug} <PR URL>"
-    die "${slug} has a build already (${branch} or ${wt} exists in ${src}): it has started, so wait on its builder, and to build it again from scratch remove that worktree and branch first"
+    why="$(old_build_hold "${slug}" "${src}" "${base}")"
+    [[ -z "${why}" ]] \
+      || die "${slug} has a build already (${branch} or ${wt} exists in ${src}), and ${why}: it has started, so wait on its builder, and to build it again from scratch remove that worktree and branch first"
+    clear_old_build "${slug}" "${src}"; reused=1
   fi
   # Recorded as the story's stacked_on:, which story_deps reads, so review holds it, unblock readies it
   # and reconcile restacks it as a depends_on child.
@@ -727,6 +823,9 @@ build_story() {
   rm -f "${prompt%.md}.goal.md"   # an earlier build's, which a goal-off retry must not keep
   story_brief "${slug}" "${src}" "${base}" > "${prompt}"
   [[ -z "${parents}" ]] || stack_brief "${base}" >> "${prompt}"
+  # A cleared old build may leave origin's story/<slug>, which a plain push of the new branch cannot move.
+  [[ -z "${reused}" ]] \
+    || printf '%s\n' "This slug was built before, and origin may still have that build's ${branch}, with no open PR: if a plain push of your branch is refused as not a fast-forward, push with \`git push --force-with-lease origin ${branch}\`, which replaces it." >> "${prompt}"
   [[ -z "${clash}" ]] || printf '%s\n' "${clash} is no depends_on of this story: its touches clash with yours, and stack_on_clash = on started you on its branch in place of waiting for its merge." >> "${prompt}"
   [[ -z "${goal}" ]] || printf '%s\n' "${goal}" > "${prompt%.md}.goal.md"
   # An epic's story gets a pane in the epic's tab; a one-off gets a tab of its own.
@@ -1257,9 +1356,9 @@ recheck_hunks() {
 CAP_ROUND=2   # the review round from which the round cap holds findings back (review_round_line)
 
 # review_round_line <round> — what review round <round> runs, for review_brief and review_next:
-# its gates (the green step, the dropped-lines check and the PR body's codex loop, or with codex = off the
-# review bot's comments), and no codex of the review agent's own on any round, since the builder ran it or
-# codex is off (review_brief). Then whether the
+# its gates (the green step, the dropped-lines check and the PR body's codex loop, or with codex = off or
+# builder_codex = off the review bot's comments), and no codex of the review agent's own on any round, since
+# the builder ran it or codex is off for builders (review_brief). Then whether the
 # round may run tests (review_verify): with full, round 1 may run the project's tests for the changed files
 # and check the builder's mutation proofs, leaving the worktree clean; any other round, and every round
 # with ci, trusts CI, its line naming which of the two it is. From round CAP_ROUND on,
@@ -1268,8 +1367,11 @@ CAP_ROUND=2   # the review round from which the round cap holds findings back (r
 # Before CAP_ROUND, demote_kinds (when set) does the same for the kinds it lists; from CAP_ROUND on the
 # cap line covers them, so it prints no line of its own there.
 review_round_line() {
-  if [[ "${CFG_codex}" == off ]]; then
-    echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the review bot's comments, and you run no codex: codex is off."
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
+    local why="codex is off"
+    [[ "${CODEX_OFF}" == "codex = off" ]] || why+=" for builders"
+    echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the review bot's comments, and you run no codex: ${why}."
   else
     echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."
   fi
@@ -1607,7 +1709,9 @@ BOT_POLL_SECONDS=30   # how often bot_review_gate's wait reads the PR's reviews 
 
 # codex_loop_gate <slug> <PR URL> <nudge file> — review_brief's last gate with codex on: the PR body
 # records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed by fallback`), or a nudge,
-# no round, asks the builder to add it, and the agent stops when it is still missing. It runs no codex
+# no round, asks the builder to add it, and the agent stops when it is still missing. A last round whose
+# findings are all ones CLEAN_ROUND clears is a clean pass; one that raised a new P1 or P2 is not, and its
+# nudge asks the builder to fix or decline that finding and run codex again. It runs no codex
 # and reads no diff, not even for a body that says `codex skipped:`, which it passes on to whoever merges.
 codex_loop_gate() {
   local nudge="$3" sw
@@ -1620,10 +1724,14 @@ you run no codex of your own and never read the diff. Read the body with
 is no missing loop, so stop with \`stopped: could not read the PR body: <gh's last line>\`, as above.
 It records the loop when it names a codex run that came back clean, a \`codex skipped: <why>\` line or
 a \`reviewed by fallback <model>: <why>\` line.
+${CLEAN_ROUND} So a body whose last round raised only findings it clears that way, each named with
+why, records a clean run. One whose last round raised a new P1 or P2 records none.
 When it has none of them, nudge the builder, which is no round: write ${nudge} as the green step says,
 asking it to add its codex loop to the PR body with \`gh pr edit $2 --body-file <file>\` and to
 change no code, run \`${sw} tell $1 nudge ${nudge}\`, and wait for it with
-\`${sw} wait --stall --past <HEAD before the tell> $1\`, as above. On \`pushed <sha>\`, the head
+\`${sw} wait --stall --past <HEAD before the tell> $1\`, as above.
+When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline
+it with a reason, run codex again, and record the round that comes back clean. On \`pushed <sha>\`, the head
 moved: $(follow_moved "$1" "$2" "${sw}"). Otherwise read the body again: with the loop there now, go
 on. Send this nudge once in this session: when the body still records no loop after it, on that head
 or one pushed since, stop with \`stopped: the PR body records no codex loop\`, as above.
@@ -1633,7 +1741,8 @@ merges sees it.
 EOF
 }
 
-# bot_review_gate <PR URL> <head> — review_brief's last gate with codex = off: no codex reviewed the
+# bot_review_gate <PR URL> <head> — review_brief's last gate with codex = off or builder_codex = off
+# (builder_codex_off, which review_brief has run): no codex reviewed the
 # story, so the review agent triages the repo's review bot in its place. It waits in the background,
 # never in a loop of its own, for a review of <head> by a bot (GitHub's user type Bot), reading the PR's
 # reviews every BOT_POLL_SECONDS until codex_minutes have passed by the clock, so slow reads count
@@ -1654,7 +1763,7 @@ bot_review_gate() {
   cmd="$(printf 'r=""; ok=""; end=$(($(date +%%s) + %s)); while [ "$(date +%%s)" -lt "$end" ]; do if r="$(gh api --paginate repos/%s/pulls/%s/reviews --jq '"'%s'"')"; then ok=1; [ -n "$r" ] && break; else r=""; fi; left=$((end - $(date +%%s))); [ "$left" -gt 0 ] || break; sleep $((left < %s ? left : %s)); done; if [ -n "$r" ]; then echo "bot review on %s: $r"; elif [ -z "$ok" ]; then echo "could not read the reviews of %s"; else echo "no review bot review on %s"; fi' \
     "${secs}" "${repo}" "${n}" "${q}" "${BOT_POLL_SECONDS}" "${BOT_POLL_SECONDS}" "$2" "$2" "$2")"
   cat <<EOF
-Then triage the review bot, the round's last gate. codex is off for this project (\`codex = off\`):
+Then triage the review bot, the round's last gate. codex is off for ${CODEX_OFF_FOR} (\`${CODEX_OFF}\`):
 the builder ran no codex, and you run none. The repo's review bot reviews the PR in codex's place, and
 you triage what it says. First wait for a bot's review of $2, for at most ${CFG_codex_minutes} minutes
 (\`codex_minutes\`), with this one command in the background (Bash run_in_background), waiting for it
@@ -1687,11 +1796,11 @@ EOF
 # nudge, GitHub's runner-migration notice none of them, and wait-pr again on the head it pushes; bounded at two nudges and two red heads, past which,
 # or when the builder stops pushing, it writes a findings file with the red check as its one finding,
 # sent to the builder as any finding), the dropped-lines check on the round's head (dropped_lines_rule), and
-# the PR body check (codex_loop_gate): the body records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed
+# the PR body check (codex_loop_gate): the body records the builder's codex loop (a clean pass, as CLEAN_ROUND counts one, `codex skipped:` or `reviewed
 # by fallback`), or a nudge, no round, asks the builder to add it, and the agent stops when it is still missing.
 # It runs no codex and reads no diff, not even for a body that says `codex skipped:`: the builder ran codex
 # before it committed (story_brief), and a skip is passed on, in the review file and the reply, to whoever
-# merges. With codex = off, the review bot's triage (bot_review_gate) takes that check's place: the bot's
+# merges. With codex = off or builder_codex = off, the review bot's triage (bot_review_gate) takes that check's place: the bot's
 # findings are fixed or declined as any finding, and no bot review of the head in codex_minutes is passed on
 # as `no review bot review on <head>`, as a skip is. The lead's checklist (review_checklist) is the fallback reviewer's alone. Then whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
 # (from round CAP_ROUND, the round cap, and before it for demote_kinds' kinds: only a regression or a line
@@ -1731,10 +1840,11 @@ review_brief() {
   local fix="One that is real and inside the story is to fix: the builder fixes it, never you."
   cr="$(review_round_line "$6")"
   # The round's last gate, and the words for it where the brief names it: the PR body's codex loop, or
-  # with codex = off the review bot (bot_review_gate). The second line of the review file follows it.
+  # with codex = off or builder_codex = off the review bot (bot_review_gate). The second line of the review file follows it.
   local gate again="PR body check" reread="read the PR body" botfixed="" second="when the PR body says codex was skipped, its second is that
 \`codex skipped: <why>\` line."
-  if [[ "${CFG_codex}" == off ]]; then
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
     gate="$(bot_review_gate "$2" "$5")"; again="review bot step"; reread="read the bots' comments"
     second="when no bot review of $5 came in time, its second is
 \`no review bot review on $5\`."
@@ -2158,7 +2268,7 @@ starts from origin's base, so it reads the old story text until that PR merges: 
 start again, a story whose edit is still in a board PR.
 
 Start every story, a retry too, with \`swarm.sh story --strict <slug>\`. It refuses when an open story
-of another epic (in review, or with its builder open) touches the same part (by its first word) of a
+of another epic (in review, or with its builder open) touches the same part (or one that starts with it) of a
 file, or both name the bare file. On a refusal
 that says the named story \`is open\`, start yours in a later wave, after the named story merges.$(costs_wait_rule) On
 one that says it \`cannot tell\` (herdr could not list its agents, or the board's touches could not
@@ -2359,14 +2469,14 @@ EOF
 # conductor sends every nudge: wait --idle first, and tell only when that wait returns 0, which it does
 # only on idle or done, so a builder still working, stalled, stepped up, stuck or on an expired login is
 # never told (tests/nudge_idle_test.sh runs that form). Git merges
-# edits to different parts of one file, so only the same part (by its first word) or two bare files hold a
+# edits to different parts of one file, so only the same part (or one that starts with it) or two bare files hold a
 # story back; a bare file does not clash with a part of it, and a list file merge keeps both sides of
 # (internal/listfile) holds none back.
 clash_rule() {
   cat <<EOF
-Two stories clash only when their \`touches\` name the same file in the same repo and the same first
-word of a part (\`file:part\`), or when both name the bare file (no \`:part\`). A bare file does not clash with a part of it.
-A part's first word skips a leading \`§\`, \`#\`, "the", "a" or "an".
+Two stories clash only when their \`touches\` name the same file in the same repo and the same part
+(\`file:part\`) or a part and a longer one that starts with its words, or when both name the bare file (no \`:part\`). A bare file does not clash with a part of it.
+A part's words are compared past a leading \`§\`, \`#\`, "the", "a" or "an", so \`x.md:merge queue\` and \`x.md:merge base\` do not clash.
 Otherwise both build at once, even in the same file.
 Two entries that both name a list file never clash, whatever their parts, since \`swarm.sh merge\` keeps both sides of a conflict in one: a \`.tsv\` file right under \`docs/port/\`, \`tests/nopy_list.txt\`, \`tests/speed_list.txt\` or \`scripts/test-map.tsv\`.
 A builder whose PR conflicts with its base
