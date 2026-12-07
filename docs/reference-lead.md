@@ -912,6 +912,7 @@ read fails, is cut at the deadline or gets no list of PRs back, `next` prints `u
 (<why>): an open PR of yours that no story or epic lists would not show here` in its place. Only that
 line names a cut of this read; the `skipped` line keeps naming the reads the step was worked out
 without. A project with no origin has no PR to list, and `next` prints no unlisted line for it.
+With no lead story to list it under, `swarm.sh merge --lead <PR URL>` merges it under `merge = agent`, as yours ([reference-merging.md § Merging](reference-merging.md#merging)).
 `status` and `hooks/lead-stop.sh` work out the step without this read, so they make no such
 call.
 

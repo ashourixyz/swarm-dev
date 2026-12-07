@@ -229,11 +229,12 @@ head_green() {
   ci_green "$@"
 }
 
-# merge_caller <pr-url> [--board|--release] — why the pane running this may not merge <pr-url>, or
+# merge_caller <pr-url> [--board|--lead|--release] — why the pane running this may not merge <pr-url>, or
 # nothing when it may. Outside herdr it is the lead's own session, which merges under merge = human
 # too, where merge_grant allows. Inside herdr the pane must be one this project did not start (the
-# lead's); with merge = agent, a conductor's; or, under either mode, review-<slug>'s (review_pane) for
-# a PR on story <slug>'s prs: line (pr_stories), with no --board or --release. merge = human's
+# lead's); with merge = agent and no --lead, a conductor's; or, under either mode, review-<slug>'s
+# (review_pane) for a PR on story <slug>'s prs: line (pr_stories), with no flag. --lead goes from the
+# lead's pane alone. merge = human's
 # merge_grant then runs for it as for the lead. When the pane cannot be identified (no HERDR_PANE_ID,
 # an unreadable tab record, herdr cannot list its agents) it may not. start_agent's guard blocks
 # only a bare `gh pr merge`, so this is what stops a builder merging through swarm.sh.
@@ -251,7 +252,7 @@ merge_caller() {
   panes="$(own_panes)"
   grep -qxF -- "${HERDR_PANE_ID}" <<< "${panes}" || return 0
   # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_merge}" == agent ]] && [[ "$(SWARM_PANE="${HERDR_PANE_ID}" json "any(a.get('pane_id') == e['SWARM_PANE'] and a.get('name', '').startswith('conduct-') and not a['name'].rstrip('0123456789').endswith('-done') for a in d['result']['agents'])" <<< "${agents}" 2>/dev/null)" == True ]]; then
+  if [[ "${CFG_merge}" == agent && "${2:-}" != --lead ]] && [[ "$(SWARM_PANE="${HERDR_PANE_ID}" json "any(a.get('pane_id') == e['SWARM_PANE'] and a.get('name', '').startswith('conduct-') and not a['name'].rstrip('0123456789').endswith('-done') for a in d['result']['agents'])" <<< "${agents}" 2>/dev/null)" == True ]]; then
     return 0
   fi
   slug="$(review_pane "${agents}")"
@@ -261,6 +262,7 @@ merge_caller() {
     grep -qxF -- "${slug}" <<< "${s}" || echo "review-${slug} merges only a PR on story ${slug}'s prs: line, and $1 is not on it"
     return 0
   fi
+  [[ "${2:-}" != --lead ]] || { echo "pane ${HERDR_PANE_ID} is one this project started, and --lead merges only from the lead's own pane"; return 0; }
   echo "pane ${HERDR_PANE_ID} is one this project started, and only a conductor with merge = agent, or review-<slug> for story <slug>'s PR, merges from one"
 }
 
@@ -467,6 +469,7 @@ board_epics() {
 # failure, which a later run may read past, or a project with no origin remote, which needs one.
 story_elsewhere() {
   local r own
+  [[ -n "${f}" ]] || return 1
   r="$(fm "${f}" repo)"
   [[ -n "${r}" && "${r}" != "$(basename "${PROJECT_DIR}")" ]] || return 1
   if ! own="$(origin_repo)"; then
@@ -573,14 +576,15 @@ own_unknown() {
 # protected_note [what] — protected_hold's record of its verdict for status and wait --lead
 # (protected_record), and dropped_hold's (dropped_note): on the item in review (merge_pr's f), keyed to
 # the PR (url) at the pinned head, [what] the path it changes, `unreadable: <why>` or dropped_hold's
-# `dropped base lines...`; none drops the record. A write that fails warns: it must not hide the hold
-# or stop a merge.
+# `dropped base lines...`; none drops the record. With no item in review (a --lead PR) it records
+# nothing. A write that fails warns: it must not hide the hold or stop a merge.
 protected_note() {
+  [[ -n "${f}" ]] || return 0
   ( protected_record "${f}" "${url}" "${head}" "${1:-}" ) \
     || echo "warning: merge: cannot record on ${f} whether ${url} is held${1:+ (${1})}; status and wait --lead may not show it" >&2
 }
 
-# story_files — the story route's read of the PR's files, setting merge_pr's local files to the paths
+# story_files — the story route's read of the PR's files, and --lead's, setting merge_pr's local files to the paths
 # epic_guard reads (none when it would read none), and its refusals, in merge_pr's shell so they stop
 # merge (merge_pr's locals f, url, head, changed and repo). The files are read once, at the pinned head
 # (pinned_files), as the grant's are, so a push after the pin cannot hide an epic, and only where a
@@ -608,6 +612,30 @@ story_files() {
   rc=0; why="$(story_elsewhere)" || rc=$?
   [[ ${rc} -ne 2 ]] || merge_fail "cannot tell whether ${url}, whose story names repo $(fm "${f}" repo), is in the board's repo: ${why}"
   [[ ${rc} -ne 0 ]] || files=""
+}
+
+# lead_pr — merge --lead's step in place of the story lookup, in merge_pr's shell so its refusal stops
+# merge (merge_pr's locals url and headref): the binary's _lead-pr (cmd/swarm/lead_pr.go,
+# internal/merge/lead_pr.go) reads the board's prs: lines and the merge setting, and refuses a PR a
+# story or epic lists, one on a builder's story/<slug> branch, and any PR under merge = human. When it
+# takes the PR it prints the line that records the PR as the lead's own, which this prints and logs
+# under the URL. Any other failure of the binary refuses too, saying so. A board folder that is there
+# but cannot be listed refuses first: the binary's glob would read it as empty, and so as no item listing
+# the PR.
+lead_pr() {
+  local out rc=0 d
+  for d in "${BOARD}/stories" "${BOARD}/epics"; do
+    [[ ! -e "${d}" || ( -r "${d}" && -x "${d}" ) ]] || merge_fail "--lead: cannot list ${d}, so whether a story or epic lists ${url} is unknown"
+  done
+  out="$( binary_run _lead-pr "${url}" "${headref}" 2>&1 )" || rc=$?
+  if [[ ${rc} -ne 0 ]]; then
+    out="${out##*$'\n'}"; out="${out#swarm: }"
+    [[ -n "${out}" ]] || out="the binary _lead-pr failed (exit ${rc}) and said nothing"
+    [[ "${out}" == --lead:* ]] || out="--lead: ${out}"
+    merge_fail "${out}"
+  fi
+  echo "${out}"
+  record_event merge "${MERGE_TARGET}" "${out}"
 }
 
 # grant_protected — under merge = human, once merge_grant has passed on the story route, protected_hold
@@ -1515,7 +1543,7 @@ short_shas() {
   echo "${out:-none}"
 }
 
-# merge [--board|--release [--upgrade]] [--head <sha>] <pr-url> — merge a green, open PR with its head pinned:
+# merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url> — merge a green, open PR with its head pinned:
 # refuse unless merge_caller allows it, the head is <sha> (with --head; or a head that adds to <sha> only
 # git's own clean merges of the base, as base_merges_only reads it: merge then prints an accepted: line
 # and merges that head, the head for every check below; one whose merges of the base leave the PR's own
@@ -1566,6 +1594,12 @@ short_shas() {
 # On the direct path, the base check through the merge read back runs under merge_lock, one merge
 # into a repo's base at a time; base_rounds frees it while it merges the base in and waits on the new
 # head, and takes it again before the next base check.
+# With --lead, for a PR the lead opened outside every story, lead_pr stands in for the story lookup: it
+# refuses a PR an item lists, one on a story/<slug> branch and any PR under merge = human, and logs the
+# PR as the lead's own. Then the PR goes through the story route's protected-path hold, epic guard and
+# dropped-lines hold (story_files, epic_guard, dropped_hold, recording nothing, as no item is in review)
+# and --board's costs: line check. On the direct path a base with code the head lacks refuses it
+# (base_moved), as the lead merges the base in itself. It waits for its own CI on the base, with no reconcile.
 # Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
 # port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
 # Merge with the repo's method (squash, else merge, else rebase), --match-head-commit and, only with
@@ -1589,16 +1623,16 @@ merge_pr() {
   local only="" clash="" whose want="" upgrade="" url repo n info state head base changed headref f="" any="" p rel own method oid why note="" rc=0 rrc ran=1 admin queue ready="" files="" moid="" prev k grp="" branch="" from="" rwhy="" caveat="" flist="" lock="" before="" waits=""
   while [[ $# -gt 1 ]]; do
     case "$1" in
-      --board|--release) [[ -z "${only}" || "${only}" == "$1" ]] || clash=1; only="$1"; shift ;;
+      --board|--lead|--release) [[ -z "${only}" || "${only}" == "$1" ]] || clash="${only} and $1"; only="$1"; shift ;;
       --head) want="$2"; shift 2 ;;
       --upgrade) upgrade=yes; shift ;;
       *) break ;;
     esac
   done
   url="${1:-}"; MERGE_TARGET="${url:--}"
-  [[ -z "${clash}" ]] || merge_fail "--board and --release do not go together"
+  [[ -z "${clash}" ]] || merge_fail "${clash} do not go together"
   [[ $# -eq 1 && ( -z "${upgrade}" || "${only}" == --release ) ]] \
-    || merge_fail "usage: swarm.sh merge [--board|--release [--upgrade]] [--head <sha>] <pr-url>"
+    || merge_fail "usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
   [[ "${url}" =~ ^https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] || merge_fail "not a PR URL: ${url}"
   repo="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"
   [[ -z "${want}" || "${want}" =~ ^[0-9a-f]{40}$ ]] || merge_fail "--head takes a full 40-character SHA, not '${want}'"
@@ -1645,6 +1679,8 @@ merge_pr() {
     MERGE_TARGET="$(basename "${f}" .md)"
     # A story's epic (- for none), for story_note: its file may be gone once the PR merges.
     [[ "${f}" != "${BOARD}/stories/"* ]] || { grp="$(fm "${f}" epic)"; grp="${grp:--}"; }
+  elif [[ "${only}" == --lead ]]; then
+    lead_pr
   else
     whose="the project's"
     if [[ "${only}" == --board ]]; then
@@ -1691,7 +1727,7 @@ merge_pr() {
   [[ "${why}" != *$'\n'* ]] || echo "${why#*$'\n'}"
   # An epic set active with no ticket is the user's under either merge mode: after the head's CI check,
   # so a red PR costs no reads; before the grant, so the grant's refusal cannot hide this one.
-  [[ -n "${only}" ]] || story_files
+  [[ -n "${only}" && "${only}" != --lead ]] || story_files
   if [[ "${only}" != --release ]]; then
     flist="$(mktemp "${TMPDIR:-/tmp}/swarm-files.XXXXXX")" || merge_fail "cannot make a temp file for the files ${url} changes"
     epic_guard
@@ -1712,9 +1748,9 @@ merge_pr() {
     grant_protected
     merge_hold "${url}"
   fi
-  if [[ "${only}" == --board ]]; then
-    # A board PR could lift a hold (costs: money to none, or a story deleted) before it merges.
-    info="$(gh pr diff "${n}" --repo "${repo}" --color never)" || merge_fail "--board: gh cannot read the diff of ${url}, so whether it changes a costs: line is unknown"
+  if [[ "${only}" == --board || "${only}" == --lead ]]; then
+    # A board or lead PR could lift a hold (costs: money to none, or a story deleted) before it merges.
+    info="$(gh pr diff "${n}" --repo "${repo}" --color never)" || merge_fail "${only}: gh cannot read the diff of ${url}, so whether it changes a costs: line is unknown"
     p="$(costs_diff <<< "${info}")"
     # Under costs_lifted it is no hold: said and logged as merge_hold's lifted line is, with no hold= field.
     if [[ -n "${p}" ]] && costs_lifted; then
@@ -1775,6 +1811,10 @@ merge_pr() {
     # shellcheck disable=SC2064 # the path is fixed now
     trap "rm -rf '${lock}'" EXIT
     [[ "${only}" != --release ]] || release_moved "${repo}" "${base}" "${head}" "${n}"
+    # A lead PR has no builder to merge the base in for: one behind on code is refused for the lead to do it.
+    if [[ "${only}" == --lead ]] && ! base_moved "${repo}" "${head}" "${base}" "${n}"; then
+      merge_fail "--lead: ${base} has ${BASE_BEHIND} commits ${head:0:7} lacks, so its CI never ran with them: merge origin/${base} in, push, and run swarm.sh merge --lead again once the new head is green"
+    fi
     # A story PR whose head's CI ran before code landed on the base: no queue tests the two together.
     # base_rounds merges the base in and waits for the new head's CI, and head becomes that head.
     if [[ -z "${only}" ]]; then

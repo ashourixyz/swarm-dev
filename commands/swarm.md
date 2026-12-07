@@ -77,7 +77,9 @@ Repeat until a step below says stop:
    `unlisted: <PR URL> (<head>): no story or epic lists it; ...` names an open PR you opened that no
    story or epic lists, so `swarm.sh merge` would refuse it. Find the `kind: lead` story that covers
    it, run `swarm.sh review <slug> <PR URL>`, then `swarm.sh merge <PR URL>` once its checks are green
-   and the merge is yours to make. With no such story, tell the user the PR waits on them. An
+   and the merge is yours to make. With no such story, under `merge = agent`, run
+   `swarm.sh merge --lead <PR URL>` once its checks are green: it merges the PR as yours, under the
+   same holds as a story PR. Under `merge = human`, tell the user the PR waits on them. An
    `unlisted: not checked (<why>)` line means the check could not run, so such a PR may be missed;
    run `swarm.sh next` again later. Lines that
    start `idle:` come after the step and name capacity no step uses; do the step, and handle each

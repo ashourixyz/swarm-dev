@@ -178,8 +178,8 @@ printed="$(grep '^upgrade not run: ' "${ROOT}/out" || true)"; printed="${printed
 chmod +x "${NEW}"   # the installed swarm.sh is executable, and the printed command runs it directly
 (eval "${printed}") > /dev/null 2>&1 || true
 is "--release without --upgrade, a project path with a space: its printed upgrade command runs there" "${ROOT}/proj 4 upgrade" "$(upgraded)"
-own_release; merge --upgrade "${OWN}"; refused "--upgrade without --release" "usage: swarm.sh merge [--board|--release [--upgrade]] [--head <sha>] <pr-url>"
-own_release; merge --board --upgrade "${OWN}"; refused "--upgrade with --board" "usage: swarm.sh merge [--board|--release [--upgrade]] [--head <sha>] <pr-url>"
+own_release; merge --upgrade "${OWN}"; refused "--upgrade without --release" "usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+own_release; merge --board --upgrade "${OWN}"; refused "--upgrade with --board" "usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
 cp "${ROOT}/agents.keep" "${ROOT}/agents"
 own_release; merge --release --upgrade "${OWN}"
 is "--release of the plugin's repo, no agent's cwd known: upgrades this project" "${P} upgrade" "$(upgraded)"

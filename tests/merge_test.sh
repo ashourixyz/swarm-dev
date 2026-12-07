@@ -429,6 +429,35 @@ check "commands/swarm.md's release arm lists the behaviour changes every project
   grep -qF 'lists the behaviour changes every project gets on upgrade' <<< "${arm}"
 check "commands/swarm.md's release arm names the infrafactory build or says none" \
   grep -qF 'names the infrafactory build they were tried on, or says none' <<< "${arm}"
+# --- lead pr: merge --lead takes a green PR the lead opened that no story or epic lists, as the lead's
+# own, under the story route's holds. lead_pr is fresh with no item listing the PR, on branch lead/fix.
+lead_pr() { fresh "$@"; rm "${S}"; echo lead/fix > "${FX}/headref"; }
+# lead_held <name> <text> — the last merge --lead was refused after lead_pr took the PR: its lead PR: line,
+# then the refusal naming <text>, and no pr merge.
+lead_held() {
+  is "$1: exits non-zero" 1 "${rc}"
+  check "$1: says ${2}" said "$2"
+  check "$1: no pr merge" not_merged
+  is "$1: the lead PR: line, then the refusal" "merge ${URL} lead PR: no story or epic lists ${URL}, so it merges as the lead's own|merge ${URL} ${2}" \
+    "$(events | grep '^merge ' | paste -sd'|' - | sed 's/, which only the user merges.*//; s/ lacks, so .*/ lacks/')"
+}
+lead_pr; merge --lead "${URL}"
+is "lead pr: a green lead PR exits 0" 0 "${rc}"
+check "lead pr: pr merge pins the head" grep -qxF "pr merge 7 --repo o/r --squash --match-head-commit ${H1}" "${ROOT}/gh.log"
+is "lead pr: logs it as the lead's own, merges, waits for its CI, with no reconcile" \
+  "merge ${URL} lead PR: no story or epic lists ${URL}, so it merges as the lead's own|merge ${URL} ok|main-ci ${URL} ok" "$(events | paste -sd'|' -)"
+lead_pr "merge_protected = off"; echo '[{"filename":".github/workflows/ci.yml","status":"modified"}]' > "${FX}/files"
+merge --lead "${URL}"; lead_held "lead pr: a protected path under merge_protected = off" "held: ${URL} changes .github/workflows/ci.yml"
+check "lead pr: the protected hold carries hold=protected" grep -qE $'\tmerge\t.*held: .* ~~ hold=protected' "${P}/.swarm/events.tsv"
+lead_pr "merge_protected = off"; echo '{"ahead_by":1,"files":[{"filename":"bin/x.sh","status":"modified"}]}' > "${FX}/behind.${H1}"
+merge --lead "${URL}"; lead_held "lead pr: a base with code the head lacks" "--lead: main has 1 commits 1111111 lacks"
+fresh; echo lead/fix > "${FX}/headref"; merge --lead "${URL}"; refused "lead pr: a PR story s lists" "--lead: story s lists ${URL} on its prs: line"
+lead_pr; echo story/s > "${FX}/headref"; merge --lead "${URL}"; refused "lead pr: a builder's story branch" "is on story/s, a builder's branch"
+lead_pr "merge = human"; merge --lead "${URL}"; refused "lead pr: merge = human" "--lead: ${URL} waits on the user's merge (merge = human"
+lead_pr; merge --lead --board "${URL}"; refused "lead pr: with --board" "--lead and --board do not go together"
+lead_pr; chmod 000 "${P}/docs/stories"; merge --lead "${URL}"; chmod 755 "${P}/docs/stories"
+refused "lead pr: a stories folder it cannot list" "--lead: cannot list ${P}/docs/stories"
+
 # § Merging runs from its heading to the next ## or the end of whichever docs/reference*.md holds it.
 merging="$(awk 'FNR == 1 { on = 0 } /^## / { on = ($0 == "## Merging") } on' "${REPO}"/docs/reference*.md)"
 check "docs/reference*.md § Merging merges with swarm.sh merge" grep -qF 'swarm.sh merge' <<< "${merging}"
