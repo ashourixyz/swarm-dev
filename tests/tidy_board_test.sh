@@ -2,8 +2,9 @@
 # tidy_board_test.sh — swarm.sh tidy --board lists the stories and epics to go through with the user,
 # one line each with its reason: a later story whose file no commit changed in 30 days (not one changed
 # 5 days ago), a story whose epic is off the board, an active epic whose stories have all left the
-# board, and a story whose depends_on names a slug git never had (not one that left the board, nor a
-# hand step). It changes no file and makes no gh call: gh is a stub on PATH that logs each call.
+# board, a story whose depends_on names a slug git never had (not one that left the board, nor a
+# hand step), and every "Decided by the lead (<day>)" call in an epic, newest first, or a line
+# saying there is none. It changes no file and makes no gh call: gh is a stub on PATH that logs each call.
 # Commit times are set with GIT_COMMITTER_DATE, which is the date git log gives tidy.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -103,6 +104,35 @@ is "a blocked story recently changed, whose dependencies are in git, is not list
 item "${S}/done-story.md" later
 tidy_board
 is "an untracked story under a deleted story's slug counts as changed today, so it is not stale" "" "$(why done-story)"
+
+# decided — the "decided by the lead" section of tidy --board's last run, from its first line on.
+decided() { awk '/^decided by the lead:/ { on = 1 } on' "${ROOT}/out"; }
+is "with no epic holding a Decided by the lead list, tidy --board says there is none" \
+  'decided by the lead: none, as no epic on the board has a "Decided by the lead (<day>)" list' "$(decided)"
+
+# Two epics hold calls the lead made alone: tidy --board lists each with its epic, newest day first: the
+# older day is in the epic the shell lists first, so only the sort puts the newer one on top. An
+# indented line goes on with its item; the list ends at the blank line, so a later "- " line is not one.
+cat >> "${E}/done-epic.md" <<'EPIC'
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- split the epic in two,
+  as the plan proposed.
+- keep the cap at 300 lines.
+
+- not a call: the list ended at the blank line above.
+EPIC
+cat >> "${E}/live-epic.md" <<'EPIC'
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- add port-close to the epic's depends_on.
+EPIC
+tidy_board
+is "tidy --board lists every call in both epics with its epic and day, newest first, and joins an indented line to its item" \
+  "decided by the lead: 3 calls in 2 epics, newest first, for the user to read; each stands until the user overrules it in its epic:
+  2026-12-07  live-epic  add port-close to the epic's depends_on.
+  2026-12-06  done-epic  split the epic in two, as the plan proposed.
+  2026-12-06  done-epic  keep the cap at 300 lines." "$(decided)"
 
 # The retro step in commands/swarm.md (its `retro v<x.y.z>` item, up to the next item) has the lead run it.
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

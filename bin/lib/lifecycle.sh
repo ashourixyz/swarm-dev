@@ -2371,10 +2371,50 @@ tidy_board() {
     line+="  epic   ${slug}  every story of it has left the board, but it is still here: finish it with swarm.sh finish ${slug}  (last changed ${when#* })"$'\n'
     n=$((n + 1))
   done 3< <(board epics)
-  if [[ ${n} -eq 0 ]]; then echo "board: nothing to go through (${total} stories and epics looked at)"; return 0; fi
-  echo "board: ${n} of ${total} stories and epics to go through with the user:"
-  printf '%s' "${line}"
-  echo "(tidy --board changes nothing. For each line the user drops, take it off the board in a board PR, or with swarm.sh drop <slug> <reason> for an escalated story; a keep needs nothing.)"
+  if [[ ${n} -eq 0 ]]; then
+    echo "board: nothing to go through (${total} stories and epics looked at)"
+  else
+    echo "board: ${n} of ${total} stories and epics to go through with the user:"
+    printf '%s' "${line}"
+    echo "(tidy --board changes nothing. For each line the user drops, take it off the board in a board PR, or with swarm.sh drop <slug> <reason> for an escalated story; a keep needs nothing.)"
+  fi
+  tidy_board_decided
+}
+
+# TIDY_DECIDED_HEAD: the line that opens an epic's list of calls the lead made alone, as the lead writes
+# it: this text, then the day, "(YYYY-MM-DD)", and the rest of the line.
+TIDY_DECIDED_HEAD='**Decided by the lead ('
+
+# tidy_board_decided — tidy --board's last section: every call the lead made alone and wrote into an
+# epic on the board, so the user can read and overrule them in one place. An epic's list is the
+# "- " items right under a line that starts with TIDY_DECIDED_HEAD and a day; an indented line goes on
+# with the item above it, and any other line ends the list. One line per item, "<day>  <epic>  <text>",
+# newest day first; items of one day keep the epics' order and their own. No such list says so.
+# Not yet ported: close-board-go (epic port-close) ports tidy --board, this section with it.
+tidy_board_decided() {
+  local f epic_files=() rows
+  while IFS= read -r f; do epic_files+=("${f}"); done < <(board epics)
+  rows=""
+  if [[ ${#epic_files[@]} -gt 0 ]]; then
+    # shellcheck disable=SC2016 # $0 is awk's
+    rows="$(awk -v head="${TIDY_DECIDED_HEAD}" '
+      function flush() { if (item != "") print day "\t" slug "\t" item; item = "" }
+      FNR == 1 { flush(); on = 0; slug = FILENAME; sub(/.*\//, "", slug); sub(/\.md$/, "", slug) }
+      index($0, head) == 1 && substr($0, length(head) + 1, 11) ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\)$/ {
+        flush(); on = 1; day = substr($0, length(head) + 1, 10); next }
+      on && /^- / { flush(); item = substr($0, 3); next }
+      on && item != "" && /^[ \t]+[^ \t]/ { sub(/^[ \t]+/, ""); item = item " " $0; next }
+      on { flush(); on = 0 }
+      END { flush() }' "${epic_files[@]}" | LC_ALL=C sort -s -t$'\t' -k1,1r)" \
+      || die "tidy --board: could not read the epics in ${BOARD}/epics"
+  fi
+  if [[ -z "${rows}" ]]; then
+    echo "decided by the lead: none, as no epic on the board has a \"Decided by the lead (<day>)\" list"
+    return 0
+  fi
+  echo "decided by the lead: $(grep -c '' <<< "${rows}") calls in $(cut -f2 <<< "${rows}" | sort -u | grep -c '') epics, newest first, for the user to read; each stands until the user overrules it in its epic:"
+  # shellcheck disable=SC2016 # $0 is awk's
+  awk -F'\t' '{ d = $1; e = $2; sub(/^[^\t]*\t[^\t]*\t/, ""); print "  " d "  " e "  " $0 }' <<< "${rows}"
 }
 
 # tidy_board_when <path under the board> — "<commit time> <day>" for the file's last change, read from

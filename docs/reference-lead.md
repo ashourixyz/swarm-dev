@@ -1127,6 +1127,13 @@ A story the user drops leaves the board in a board PR, or through `swarm.sh drop
 A keep needs nothing.
 On a board outside git it reads no dates or history: it says so, judges no story's age and reads every `depends_on` not on the board as gone.
 
+Its last section, `decided by the lead:`, lists every call the lead made alone and wrote into an epic, so the user can read and overrule them in one place.
+A call is a `- ` item right under a line that starts `**Decided by the lead (<YYYY-MM-DD>)`.
+An indented line goes on with the item above it, and any other line, a blank one too, ends the list.
+Each call is one line, `<day>  <epic>  <text>`, newest day first.
+With no such list on the board, the section is one line that says so.
+To overrule a call, the user changes it in its epic in a board PR.
+
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
 
