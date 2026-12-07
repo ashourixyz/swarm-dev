@@ -1,0 +1,1042 @@
+{
+ "reviewers": "codex fallback code-review ci conductor lead skeptic critic split-critic escaped",
+ "today": "2026-12-07",
+ "bad_byte": "\\xff",
+ "findings": {
+  "kinds": [
+   "2026-11-08\tvacuous-test\to/r#1\t29 days old: inside the window",
+   "2026-11-19\tvacuous-test\thttps://github.com/o/r/pull/1\tthe same PR again\tfixed\tcodex",
+   "2026-11-22\tvacuous-test\to/r#2\tb\tfixed\tcodex",
+   "2026-12-02\tvacuous-test\to/r#3\tc\tescaped\tunknown",
+   "2026-12-03\tvacuous-test\to/r#4\tdeclined, no lesson\tdeclined\tcodex",
+   "2026-11-07\tvacuous-test\to/r#10\t30 days old: outside the window",
+   "2026-12-08\tvacuous-test\to/r#11\tfuture",
+   "2026-12-04\tmissing-check\to/r#20\ta",
+   "2026-12-05\tmissing-check\to/r#21\tb",
+   "2026-12-06\tmissing-check\to/r#22\tc",
+   "2026-10-15\tmissing-check\to/r#23\tbefore its check",
+   "2026-10-32\tmissing-check\to/r#24\timpossible",
+   "2026-12-04\ttwo-prs\to/r#5\td",
+   "2026-12-05\ttwo-prs\to/r#6\te",
+   "2026-10-28\tstale\to/r#7\tf",
+   "2026-11-27\tstale\to/r#8\tg",
+   "2026-11-28\tstale\to/r#9\th",
+   "2026-12-06\twide\to/r#101\tx",
+   "2026-12-06\twide-bogus\to/r#101\tx",
+   "2026-12-06\twide\to/r#102\tx\tfixed\tcodex",
+   "2026-12-06\twide-bogus\to/r#102\tx\tfixed\tbogus",
+   "2026-12-06\twide\to/r#103\tx\tfixed\tunknown\ta later column",
+   "2026-12-06\twide-bogus\to/r#103\tx\tfixed\tunknown\ta later column",
+   "2026-12-06\tbytes\to/r#111\tbad \\xff byte",
+   "2026-12-06\tbytes\to/r#112\tbad \\xff byte",
+   "2026-12-06\tbytes\to/r#113\tbad \\xff byte"
+  ],
+  "retro": [
+   "2026-11-28\tdocs-misstate-code\to/r#1\ta\tfixed\tcodex",
+   "2026-11-29\tdocs-misstate-code\thttps://github.com/o/r/pull/2\tb\tfixed\tcodex",
+   "2026-11-30\tstale-docs\to/r#3\tc\tescaped\tescaped",
+   "2026-11-26\tstale-docs\to/r#4\tbefore the tag day\tfixed\tcodex",
+   "2026-12-01\ttwo-prs\to/r#5\td\tfixed\tcodex",
+   "2026-12-02\ttwo-prs\to/r#6\te\tfixed\tcodex",
+   "2026-12-03\tvacuous-test\to/r#7\tf\tfixed\tcodex",
+   "2026-12-04\tvacuous-test\to/r#8\tg\tfixed\tcodex",
+   "2026-12-05\tvacuous-test\to/r#9\th\tfixed\tcodex"
+  ],
+  "folded": [
+   "2026-12-01\tdocs-misstate-code\to/r#1\ta",
+   "2026-12-02\tstale-docs\to/r#2\tb",
+   "2026-12-03\tdocs-stale\to/r#3\tc",
+   "2026-12-04\tdocs-misstate-code\thttps://github.com/o/r/pull/3\tthe same PR as docs-stale's",
+   "2026-12-05\ttest-coverage\to/r#4\td",
+   "2026-12-06\tmissing-case\to/r#5\te"
+  ],
+  "tie": [
+   "2026-12-04\tc-tie\to/t#1\tt",
+   "2026-12-04\tc-tie\to/t#2\tt",
+   "2026-12-04\tc-tie\to/t#3\tt",
+   "2026-12-04\te-tie\to/t#11\tt",
+   "2026-12-04\te-tie\to/t#12\tt",
+   "2026-12-04\te-tie\to/t#13\tt",
+   "2026-12-04\ta-tie\to/t#21\tt",
+   "2026-12-04\ta-tie\to/t#22\tt",
+   "2026-12-04\ta-tie\to/t#23\tt",
+   "2026-12-04\td-tie\to/t#31\tt",
+   "2026-12-04\td-tie\to/t#32\tt",
+   "2026-12-04\td-tie\to/t#33\tt",
+   "2026-12-04\tb-tie\to/t#41\tt",
+   "2026-12-04\tb-tie\to/t#42\tt",
+   "2026-12-04\tb-tie\to/t#43\tt",
+   "2026-12-05\tmost\to/t#101\tm",
+   "2026-12-05\tmost\to/t#102\tm",
+   "2026-12-05\tmost\to/t#103\tm",
+   "2026-12-05\tmost\to/t#104\tm"
+  ],
+  "empty": []
+ },
+ "fold": [
+  {
+   "kind": "docs-misstate-code",
+   "fold": "docs",
+   "group": [
+    "docs-misstate-code"
+   ]
+  },
+  {
+   "kind": "stale-docs",
+   "fold": "docs",
+   "group": [
+    "stale-docs"
+   ]
+  },
+  {
+   "kind": "docs-stale",
+   "fold": "docs",
+   "group": [
+    "docs-stale"
+   ]
+  },
+  {
+   "kind": "test-coverage",
+   "fold": "test-gap",
+   "group": [
+    "test-coverage"
+   ]
+  },
+  {
+   "kind": "missing-case",
+   "fold": "test-gap",
+   "group": [
+    "missing-case"
+   ]
+  },
+  {
+   "kind": "docs",
+   "fold": "docs",
+   "group": [
+    "docs",
+    "docs-misstate-code",
+    "docs-stale",
+    "stale-docs"
+   ]
+  },
+  {
+   "kind": "test-gap",
+   "fold": "test-gap",
+   "group": [
+    "missing-case",
+    "test-coverage",
+    "test-gap"
+   ]
+  },
+  {
+   "kind": "vacuous-test",
+   "fold": "vacuous-test",
+   "group": [
+    "vacuous-test"
+   ]
+  },
+  {
+   "kind": "",
+   "fold": "",
+   "group": [
+    ""
+   ]
+  }
+ ],
+ "finding_day": [
+  {
+   "day": "2026-12-07",
+   "want": "2026-12-07"
+  },
+  {
+   "day": "2026-12-06",
+   "want": "2026-12-06"
+  },
+  {
+   "day": "2026-12-08",
+   "want": null
+  },
+  {
+   "day": "2028-01-11",
+   "want": null
+  },
+  {
+   "day": "2026-02-30",
+   "want": null
+  },
+  {
+   "day": "2026-02-29",
+   "want": null
+  },
+  {
+   "day": "2024-02-29",
+   "want": "2024-02-29"
+  },
+  {
+   "day": "2026-04-31",
+   "want": null
+  },
+  {
+   "day": "2026-13-01",
+   "want": null
+  },
+  {
+   "day": "2026-00-10",
+   "want": null
+  },
+  {
+   "day": "2026-01-00",
+   "want": null
+  },
+  {
+   "day": "0000-01-01",
+   "want": null
+  },
+  {
+   "day": "0001-01-01",
+   "want": "0001-01-01"
+  },
+  {
+   "day": "٢٠٢٦-٠١-٠١",
+   "want": null
+  },
+  {
+   "day": "２０２６-０１-０１",
+   "want": null
+  },
+  {
+   "day": "2026-1-01",
+   "want": null
+  },
+  {
+   "day": "2026-12-1",
+   "want": null
+  },
+  {
+   "day": " 2026-12-01",
+   "want": null
+  },
+  {
+   "day": "2026-12-01 ",
+   "want": null
+  },
+  {
+   "day": "2026-12-01x",
+   "want": null
+  },
+  {
+   "day": "2026/12/01",
+   "want": null
+  },
+  {
+   "day": "+026-12-01",
+   "want": null
+  },
+  {
+   "day": "-026-12-01",
+   "want": null
+  },
+  {
+   "day": "20261201",
+   "want": null
+  },
+  {
+   "day": "2026-W49-1",
+   "want": null
+  },
+  {
+   "day": "",
+   "want": null
+  },
+  {
+   "day": "2026-10-32",
+   "want": null
+  }
+ ],
+ "dated_fixes": [
+  {
+   "findings": "kinds",
+   "want": [
+    [
+     "2026-11-08",
+     "vacuous-test",
+     "o/r#1"
+    ],
+    [
+     "2026-11-19",
+     "vacuous-test",
+     "o/r#1"
+    ],
+    [
+     "2026-11-22",
+     "vacuous-test",
+     "o/r#2"
+    ],
+    [
+     "2026-12-02",
+     "vacuous-test",
+     "o/r#3"
+    ],
+    [
+     "2026-11-07",
+     "vacuous-test",
+     "o/r#10"
+    ],
+    [
+     "2026-12-04",
+     "missing-check",
+     "o/r#20"
+    ],
+    [
+     "2026-12-05",
+     "missing-check",
+     "o/r#21"
+    ],
+    [
+     "2026-12-06",
+     "missing-check",
+     "o/r#22"
+    ],
+    [
+     "2026-10-15",
+     "missing-check",
+     "o/r#23"
+    ],
+    [
+     "2026-12-04",
+     "two-prs",
+     "o/r#5"
+    ],
+    [
+     "2026-12-05",
+     "two-prs",
+     "o/r#6"
+    ],
+    [
+     "2026-10-28",
+     "stale",
+     "o/r#7"
+    ],
+    [
+     "2026-11-27",
+     "stale",
+     "o/r#8"
+    ],
+    [
+     "2026-11-28",
+     "stale",
+     "o/r#9"
+    ],
+    [
+     "2026-12-06",
+     "wide",
+     "o/r#101"
+    ],
+    [
+     "2026-12-06",
+     "wide-bogus",
+     "o/r#101"
+    ],
+    [
+     "2026-12-06",
+     "wide",
+     "o/r#102"
+    ],
+    [
+     "2026-12-06",
+     "wide",
+     "o/r#103"
+    ],
+    [
+     "2026-12-06",
+     "wide-bogus",
+     "o/r#103"
+    ],
+    [
+     "2026-12-06",
+     "bytes",
+     "o/r#111"
+    ],
+    [
+     "2026-12-06",
+     "bytes",
+     "o/r#112"
+    ],
+    [
+     "2026-12-06",
+     "bytes",
+     "o/r#113"
+    ]
+   ]
+  },
+  {
+   "findings": "retro",
+   "want": [
+    [
+     "2026-11-28",
+     "docs-misstate-code",
+     "o/r#1"
+    ],
+    [
+     "2026-11-29",
+     "docs-misstate-code",
+     "o/r#2"
+    ],
+    [
+     "2026-11-30",
+     "stale-docs",
+     "o/r#3"
+    ],
+    [
+     "2026-11-26",
+     "stale-docs",
+     "o/r#4"
+    ],
+    [
+     "2026-12-01",
+     "two-prs",
+     "o/r#5"
+    ],
+    [
+     "2026-12-02",
+     "two-prs",
+     "o/r#6"
+    ],
+    [
+     "2026-12-03",
+     "vacuous-test",
+     "o/r#7"
+    ],
+    [
+     "2026-12-04",
+     "vacuous-test",
+     "o/r#8"
+    ],
+    [
+     "2026-12-05",
+     "vacuous-test",
+     "o/r#9"
+    ]
+   ]
+  },
+  {
+   "findings": "folded",
+   "want": [
+    [
+     "2026-12-01",
+     "docs-misstate-code",
+     "o/r#1"
+    ],
+    [
+     "2026-12-02",
+     "stale-docs",
+     "o/r#2"
+    ],
+    [
+     "2026-12-03",
+     "docs-stale",
+     "o/r#3"
+    ],
+    [
+     "2026-12-04",
+     "docs-misstate-code",
+     "o/r#3"
+    ],
+    [
+     "2026-12-05",
+     "test-coverage",
+     "o/r#4"
+    ],
+    [
+     "2026-12-06",
+     "missing-case",
+     "o/r#5"
+    ]
+   ]
+  },
+  {
+   "findings": "tie",
+   "want": [
+    [
+     "2026-12-04",
+     "c-tie",
+     "o/t#1"
+    ],
+    [
+     "2026-12-04",
+     "c-tie",
+     "o/t#2"
+    ],
+    [
+     "2026-12-04",
+     "c-tie",
+     "o/t#3"
+    ],
+    [
+     "2026-12-04",
+     "e-tie",
+     "o/t#11"
+    ],
+    [
+     "2026-12-04",
+     "e-tie",
+     "o/t#12"
+    ],
+    [
+     "2026-12-04",
+     "e-tie",
+     "o/t#13"
+    ],
+    [
+     "2026-12-04",
+     "a-tie",
+     "o/t#21"
+    ],
+    [
+     "2026-12-04",
+     "a-tie",
+     "o/t#22"
+    ],
+    [
+     "2026-12-04",
+     "a-tie",
+     "o/t#23"
+    ],
+    [
+     "2026-12-04",
+     "d-tie",
+     "o/t#31"
+    ],
+    [
+     "2026-12-04",
+     "d-tie",
+     "o/t#32"
+    ],
+    [
+     "2026-12-04",
+     "d-tie",
+     "o/t#33"
+    ],
+    [
+     "2026-12-04",
+     "b-tie",
+     "o/t#41"
+    ],
+    [
+     "2026-12-04",
+     "b-tie",
+     "o/t#42"
+    ],
+    [
+     "2026-12-04",
+     "b-tie",
+     "o/t#43"
+    ],
+    [
+     "2026-12-05",
+     "most",
+     "o/t#101"
+    ],
+    [
+     "2026-12-05",
+     "most",
+     "o/t#102"
+    ],
+    [
+     "2026-12-05",
+     "most",
+     "o/t#103"
+    ],
+    [
+     "2026-12-05",
+     "most",
+     "o/t#104"
+    ]
+   ]
+  },
+  {
+   "findings": "empty",
+   "want": []
+  }
+ ],
+ "prs_between": [
+  {
+   "findings": "kinds",
+   "kind": "vacuous-test",
+   "since": "2026-11-08",
+   "until": "2026-12-08",
+   "want": 3
+  },
+  {
+   "findings": "kinds",
+   "kind": "vacuous-test",
+   "since": "2026-11-07",
+   "until": "2026-12-08",
+   "want": 4
+  },
+  {
+   "findings": "kinds",
+   "kind": "vacuous-test",
+   "since": "2026-11-08",
+   "until": "2026-12-02",
+   "want": 2
+  },
+  {
+   "findings": "kinds",
+   "kind": "missing-check",
+   "since": "2026-10-20",
+   "until": "2026-12-08",
+   "want": 3
+  },
+  {
+   "findings": "kinds",
+   "kind": "missing-check",
+   "since": "2026-09-20",
+   "until": "2026-10-20",
+   "want": 1
+  },
+  {
+   "findings": "kinds",
+   "kind": "absent",
+   "since": "2026-08-29",
+   "until": "2026-12-08",
+   "want": 0
+  },
+  {
+   "findings": "folded",
+   "kind": "docs",
+   "since": "2026-11-07",
+   "until": "2026-12-08",
+   "want": 0
+  },
+  {
+   "findings": "folded",
+   "kind": "docs-misstate-code",
+   "since": "2026-11-07",
+   "until": "2026-12-08",
+   "want": 2
+  }
+ ],
+ "recurring": [
+  {
+   "findings": "kinds",
+   "since": "2026-11-08",
+   "until": "2026-12-08",
+   "min_prs": 3,
+   "want": [
+    [
+     "bytes",
+     3
+    ],
+    [
+     "missing-check",
+     3
+    ],
+    [
+     "vacuous-test",
+     3
+    ],
+    [
+     "wide",
+     3
+    ]
+   ]
+  },
+  {
+   "findings": "kinds",
+   "since": "2026-11-08",
+   "until": "2026-12-08",
+   "min_prs": 2,
+   "want": [
+    [
+     "bytes",
+     3
+    ],
+    [
+     "missing-check",
+     3
+    ],
+    [
+     "vacuous-test",
+     3
+    ],
+    [
+     "wide",
+     3
+    ],
+    [
+     "stale",
+     2
+    ],
+    [
+     "two-prs",
+     2
+    ],
+    [
+     "wide-bogus",
+     2
+    ]
+   ]
+  },
+  {
+   "findings": "kinds",
+   "since": "2026-08-29",
+   "until": "2026-12-08",
+   "min_prs": 3,
+   "want": [
+    [
+     "missing-check",
+     4
+    ],
+    [
+     "vacuous-test",
+     4
+    ],
+    [
+     "bytes",
+     3
+    ],
+    [
+     "stale",
+     3
+    ],
+    [
+     "wide",
+     3
+    ]
+   ]
+  },
+  {
+   "findings": "tie",
+   "since": "2026-11-08",
+   "until": "2026-12-08",
+   "min_prs": 3,
+   "want": [
+    [
+     "most",
+     4
+    ],
+    [
+     "a-tie",
+     3
+    ],
+    [
+     "b-tie",
+     3
+    ],
+    [
+     "c-tie",
+     3
+    ],
+    [
+     "d-tie",
+     3
+    ],
+    [
+     "e-tie",
+     3
+    ]
+   ]
+  },
+  {
+   "findings": "folded",
+   "since": "2026-11-08",
+   "until": "2026-12-08",
+   "min_prs": 1,
+   "want": [
+    [
+     "docs-misstate-code",
+     2
+    ],
+    [
+     "docs-stale",
+     1
+    ],
+    [
+     "missing-case",
+     1
+    ],
+    [
+     "stale-docs",
+     1
+    ],
+    [
+     "test-coverage",
+     1
+    ]
+   ]
+  },
+  {
+   "findings": "empty",
+   "since": "2026-11-08",
+   "until": "2026-12-08",
+   "min_prs": 1,
+   "want": []
+  }
+ ],
+ "block": [
+  {
+   "findings": "kinds",
+   "check": null,
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\t\t\t\t",
+    "vacuous-test\t3\t\t\t\t",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "check": {
+    "kind": "missing-check",
+    "slug": "missing check",
+    "day": "2026-10-20"
+   },
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\tmissing check\t2026-10-20\t1\t0",
+    "vacuous-test\t3\t\t\t\t",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "check": {
+    "kind": "vacuous-test",
+    "slug": "vacuous-check",
+    "day": "2026-11-27"
+   },
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\t\t\t\t",
+    "vacuous-test\t3\tvacuous-check\t2026-11-27\t3\t1/11d",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "check": {
+    "kind": "vacuous-test",
+    "slug": "vacuous-check",
+    "day": "2026-10-28"
+   },
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\t\t\t\t",
+    "vacuous-test\t3\tvacuous-check\t2026-10-28\t0\t3",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "check": {
+    "kind": "vacuous-test",
+    "slug": "vacuous-check",
+    "day": "2026-11-08"
+   },
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\t\t\t\t",
+    "vacuous-test\t3\tvacuous-check\t2026-11-08\t1\t3",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "check": {
+    "kind": "vacuous-test",
+    "slug": "later",
+    "day": "2026-12-10"
+   },
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\t\t\t\t",
+    "vacuous-test\t3\tlater\t2026-12-10\t3\t0/0d",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "check": {
+    "kind": "stale",
+    "slug": "not-recurring",
+    "day": "2026-12-06"
+   },
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\t\t\t\t",
+    "vacuous-test\t3\t\t\t\t",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "check": null,
+   "days": 10,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_10d\tcheck\tcheck_merged\tbefore_10d\tsince_10d",
+    "bytes\t3\t\t\t\t",
+    "missing-check\t3\t\t\t\t",
+    "wide\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "folded",
+   "check": null,
+   "days": 30,
+   "min_prs": 3,
+   "want": []
+  },
+  {
+   "findings": "tie",
+   "check": null,
+   "days": 30,
+   "min_prs": 3,
+   "want": [
+    "recurring\tprs_30d\tcheck\tcheck_merged\tbefore_30d\tsince_30d",
+    "most\t4\t\t\t\t",
+    "a-tie\t3\t\t\t\t",
+    "b-tie\t3\t\t\t\t",
+    "c-tie\t3\t\t\t\t",
+    "d-tie\t3\t\t\t\t",
+    "e-tie\t3\t\t\t\t"
+   ]
+  },
+  {
+   "findings": "empty",
+   "check": null,
+   "days": 30,
+   "min_prs": 3,
+   "want": []
+  }
+ ],
+ "retro": [
+  {
+   "findings": "retro",
+   "since": "2026-11-27",
+   "check": null,
+   "want": [
+    "docs: 3 PRs, as docs-misstate-code, stale-docs",
+    "vacuous-test: 3 PRs, as vacuous-test"
+   ]
+  },
+  {
+   "findings": "retro",
+   "since": "2026-11-27",
+   "check": {
+    "kind": "vacuous-test",
+    "slug": "vacuous-check",
+    "day": "2026-12-06"
+   },
+   "want": [
+    "docs: 3 PRs, as docs-misstate-code, stale-docs"
+   ]
+  },
+  {
+   "findings": "retro",
+   "since": "2026-11-27",
+   "check": {
+    "kind": "stale-docs",
+    "slug": "stale-check",
+    "day": "2026-12-06"
+   },
+   "want": [
+    "vacuous-test: 3 PRs, as vacuous-test"
+   ]
+  },
+  {
+   "findings": "retro",
+   "since": "2026-11-27",
+   "check": {
+    "kind": "docs",
+    "slug": "docs-check",
+    "day": "2026-12-06"
+   },
+   "want": [
+    "vacuous-test: 3 PRs, as vacuous-test"
+   ]
+  },
+  {
+   "findings": "retro",
+   "since": "2026-11-29",
+   "check": null,
+   "want": [
+    "vacuous-test: 3 PRs, as vacuous-test"
+   ]
+  },
+  {
+   "findings": "folded",
+   "since": "2026-11-07",
+   "check": null,
+   "want": [
+    "docs: 3 PRs, as docs-misstate-code, docs-stale, stale-docs"
+   ]
+  },
+  {
+   "findings": "folded",
+   "since": "2026-11-07",
+   "check": {
+    "kind": "docs-stale",
+    "slug": "docs-stale-check",
+    "day": "2026-12-06"
+   },
+   "want": [
+    "no recurring kind without a check: none was fixed on 3 or more PRs since 2026-11-07 and lacks a merged checks: story"
+   ]
+  },
+  {
+   "findings": "kinds",
+   "since": "2026-11-08",
+   "check": null,
+   "want": [
+    "bytes: 3 PRs, as bytes",
+    "missing-check: 3 PRs, as missing-check",
+    "vacuous-test: 3 PRs, as vacuous-test",
+    "wide: 3 PRs, as wide"
+   ]
+  },
+  {
+   "findings": "tie",
+   "since": "2026-11-08",
+   "check": null,
+   "want": [
+    "most: 4 PRs, as most",
+    "a-tie: 3 PRs, as a-tie",
+    "b-tie: 3 PRs, as b-tie",
+    "c-tie: 3 PRs, as c-tie",
+    "d-tie: 3 PRs, as d-tie",
+    "e-tie: 3 PRs, as e-tie"
+   ]
+  },
+  {
+   "findings": "empty",
+   "since": "2026-11-08",
+   "check": null,
+   "want": [
+    "no recurring kind without a check: none was fixed on 3 or more PRs since 2026-11-08 and lacks a merged checks: story"
+   ]
+  }
+ ]
+}
