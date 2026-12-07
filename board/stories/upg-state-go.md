@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-upgrade
+port: true
+depends_on: [sessions-go, turn-over-binary, wait-agent-pane-check, free-name-go, recorded-current-go, readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr]
+needs: sessions-go: the recorded session and SessionState. turn-over-binary: sessiontail.Ended. wait-agent-pane-check: the stop kind api_stopped wraps. free-name-go: read_state. recorded-current-go: RecordedCurrent.; the epics this one waits on (readers-exit, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/upgradestate/state.go, internal/upgradestate/state_test.go, internal/upgradestate/testdata/state.json, scripts/test-map.tsv:internal/upgradestate row]
+estimate_lines: 240
+easy: false
+---
+
+# Go that nothing runs yet: an agent's state as upgrade reads it, in internal/upgradestate
+
+Needs sessions-go (internal/sessions: the session agents.tsv recorded, and SessionState over Claude's list), turn-over-binary (internal/sessiontail's Ended), wait-agent-pane-check (internal/panecheck's stop kind, which api_stopped wraps), free-name-go (read_state's herdr status) and recorded-current-go (internal/restart's RecordedCurrent). Each read comes in as a func in its Deps, which upg-wire and upg-switch's tell and note-wake fills take, so it builds beside the other rules stories. New rules package internal/upgradestate, rule for rule from bin/lib/lifecycle.sh. State (upgrade_state): idle, busy, gone or unknown. idle, herdr:idle and herdr:done are idle; gone, unknown and herdr:unknown are themselves; busy or herdr:working is idle when the pane stopped on an API error or the session's log ended its turn (over Sid, else agents.tsv's session), else busy; anything else is busy. herdr's status (read_state) stands only when no session is recorded anywhere. Sid (upgrade_sid): herdr's session for the pane from the round's list, else the one a /clear moved agents.tsv's to (RecordedCurrent), only when it differs from agents.tsv's. Session (upgrade_session): Claude's status for the session from its list; unknown when the list cannot be read or is not a list; gone when it holds no such session; with no session, SessionState for agents.tsv's, herdr when none is recorded. The two lists are inputs: herdr's agent list (read once a round, UPGRADE_HERDR) and Claude's (read once for the closed check, UPGRADE_CLAUDE). A nil list means read it now, through a func. Each list is parsed as the bash's json helper and python3 parse it. Cases recorded from the bash into internal/upgradestate/testdata/state.json, so they outlive it. Its test-map row maps the package to tests/upgrade_test.sh, upgrade_detached_test.sh, upgrade_backlog_test.sh and tell_note_test.sh.
+
+**Done when:**
+- (1) Go tests over fakes and the recorded cases: each status word above maps as listed; busy with an API stop is idle, and busy with an ended turn is idle; Sid takes herdr's session first, and the /clear-moved one only when it differs from agents.tsv's; Session gives unknown for an unreadable list and for `{}`, gone for a missing id, the entry's status, and SessionState's word with no id; a nil herdr list calls its read func once, and a set one never. Each answer equals the bash's. (2) On a worktree copy without .git, the ended-turn case goes red with the turn_over branch removed, the /clear case with the differs test removed, and the `{}` case with the list check removed; the PR quotes the FAIL lines. (3) go test ./internal/layers/ passes.
