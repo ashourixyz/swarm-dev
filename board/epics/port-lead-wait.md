@@ -24,6 +24,19 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Every line names its exit, and docs/reference-lead.md § The lead lists every line.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- the Done when keeps every case of tests/unsent_brief_test.sh, but lw-switch retires its python3 crash check. resend-site-binary moves that lever onto `_resend-box`; once the Go calls the box check in-process, the lever has nothing to crash. lw-resend-go's Go tests hold the rule (a failed read writes <pane>.fail and sends no Enter). The user agrees, or names a check to keep.
+- fix-main-go, fix-main-fixtures and fix-main-switch are in .swarm/port-reconcile/lead.json but still not on the board (checked 2026-12-07), and seven board stories name fix-main-switch. This plan needs none of them directly: lw-fix-run-go starts `bash <home>/bin/swarm.sh _fix-main` whichever side runs it, and reads only its log's last-line formats. File the three stories (the epic's port-reconcile edge assumes they exist).
+- the epic's depends_on lists readers-exit, port-wait-agent and port-reconcile. Stories here also rely on port-wait-pr (wait-pr-frame-exit, bridge-deadline, gh-rate-go, exec-swarm-name), port-conduct (conduct-names-go, codex-stop-go, codex-review-go), port-review-agent (review-rounds-go, for lw-switch), port-close (close-fields-go's agentnames.Cut, for lw-lines-go) and port-lead-queue-agents (the lqa-* stories). Recommended: add those not already upstream of readers-exit to the epic's depends_on. port-step-up drops out: lw-tests-outside no longer depends on its stories. Each story keeps its own edges.
+- poll_ps's, main_red_fix's and lead_holder's ps reads have no time bound, and ProcessesWide needs one (10 s). lw-ps-bounds (fix: true) adds it in bash first, as wait-agent-call-bounds does for wait. A cut lead_holder read then names no holder, as a failed ps does today, and lead_gone's 51 reads each start one more perl until lw-pidlock-switch, which the PR times and quotes. Accept, or drop lw-ps-bounds and say which bound the Go passes.
+- after lw-switch, the `_` entries that only the bash loop called have no caller: `_resend-rows` (on main), `_resend-box`, `_rate-backoff`, `_tell-strays`, `_resend-busy`, `_review-restart-try`, `_unsent-lines`, `_lead-queue`, and the prqueue entries lead_wake ran. Removing them is outside the Done when, and a fourth story in the chain would make it 4 deep. Recommended: a later story after lw-switch, or bash-retired.
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
