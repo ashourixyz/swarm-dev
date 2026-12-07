@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: bash-retired
 port: true
-depends_on: [oj-switch, loop-exit, port-frame]
-needs: oj-switch: section_retro_test.go's retro_report.py case as it leaves it.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
+depends_on: [retired-report-goldens, oj-switch, loop-exit, port-frame]
+needs: retired-report-goldens: the five compare tests already off report.py, so the package-wide deleted-module check can pass here (the plan's codex review). oj-switch: section_retro_test.go's retro_report.py case as it leaves it.; the epics this one waits on (loop-exit, port-frame): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/report/gh_compare_test.go:runGhDriver, internal/report/gh_state_test.go:pySide, internal/report/rework_compare_test.go:Python runner, internal/report/text_compare_test.go:Python runner, internal/report/testdata/py/gh.json, internal/report/testdata/py/gh_state.json, internal/report/testdata/py/rework.json, internal/report/testdata/py/text.json, cmd/swarm/section_test.go:flow_report.py cases, cmd/swarm/section_retro_test.go:retro_report.py case, cmd/swarm/testdata/py/]
 estimate_lines: 260
 easy: false
