@@ -11,45 +11,47 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// t0 is the scene's zero time; at(m) is m minutes after it, as events.tsv writes a time.
-var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+// waitT0 is the scene's zero time; waitAt(m) is m minutes after it, as events.tsv writes a time.
+var waitT0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
-func at(m int) string { return t0.Add(time.Duration(m) * time.Minute).Format("2006-01-02T15:04:05Z") }
+func waitAt(m int) string {
+	return waitT0.Add(time.Duration(m) * time.Minute).Format("2006-01-02T15:04:05Z")
+}
 
-// secsAt is at(m) in epoch seconds, as the waits hold a time.
-func secsAt(m int) float64 { return float64(t0.Unix() + int64(m)*60) }
+// waitSecsAt is waitAt(m) in epoch seconds, as the waits hold a time.
+func waitSecsAt(m int) float64 { return float64(waitT0.Unix() + int64(m)*60) }
 
 // The scene's paths and names.
 const (
 	eventsPath  = "/p/.swarm/events.tsv"
 	backlogName = "conduct-backlog-proj-ab12"
-	pr1         = "https://github.com/o/r/pull/1"
-	pr2         = "https://github.com/o/r/pull/2"
-	pr3         = "https://github.com/o/r/pull/3"
-	pr4         = "https://github.com/o/r/pull/4"
-	pr5         = "https://github.com/O/R/pull/5"
-	pr6         = "https://github.com/o/r/pull/6"
+	reviewPR1   = "https://github.com/o/r/pull/1"
+	reviewPR2   = "https://github.com/o/r/pull/2"
+	reviewPR3   = "https://github.com/o/r/pull/3"
+	reviewPR4   = "https://github.com/o/r/pull/4"
+	reviewPR5   = "https://github.com/O/R/pull/5"
+	reviewPR6   = "https://github.com/o/r/pull/6"
 )
 
 // reportMtimes is the report files beside the events log: the e3 run ends by its report file alone,
 // and the backlog's file is one of its run ends. A half second shows the mtime keeps its fraction.
 var reportMtimes = map[string]time.Time{
-	"/p/.swarm/conduct-e3.report.md":      t0.Add(10*time.Minute + 500*time.Millisecond),
-	"/p/.swarm/conduct-backlog.report.md": t0.Add(90 * time.Minute),
+	"/p/.swarm/conduct-e3.report.md":      waitT0.Add(10*time.Minute + 500*time.Millisecond),
+	"/p/.swarm/conduct-backlog.report.md": waitT0.Add(90 * time.Minute),
 }
 
 // scenePRs is each slug's PRs as the meta gives them: one-open had one PR open at its bare-ok
 // review, two-open had two.
-var scenePRs = map[string][]PRTimes{
-	"one-open": {{URL: pr1, Created: at(0), Closed: at(100)}, {URL: pr2, Created: at(200)}},
-	"two-open": {{URL: pr3, Created: at(0)}, {URL: pr4, Created: at(10)}, {URL: pr6, Created: ""}},
+var scenePRs = map[string][]PR{
+	"one-open": {{URL: reviewPR1, CreatedAt: waitAt(0), ClosedAt: waitAt(100)}, {URL: reviewPR2, CreatedAt: waitAt(200)}},
+	"two-open": {{URL: reviewPR3, CreatedAt: waitAt(0)}, {URL: reviewPR4, CreatedAt: waitAt(10)}, {URL: reviewPR6, CreatedAt: ""}},
 }
 
 // sceneEvents is events.tsv. Some lines end \r\n or \r, and one slug carries a byte that is not
 // UTF-8, which the read drops.
 func sceneEvents() []byte {
 	ev := func(m int, cmd, target, outcome string) string {
-		return strings.Join([]string{at(m), cmd, target, "%1", outcome}, "\t")
+		return strings.Join([]string{waitAt(m), cmd, target, "%1", outcome}, "\t")
 	}
 	lines := []string{
 		ev(-5, "conduct", "e1", "ok"),
@@ -61,7 +63,7 @@ func sceneEvents() []byte {
 		ev(1, "unblock", "after-report-file", "ok"),
 		ev(0, "conduct", "e4", "ok"),
 		ev(1, "unblock", "after-report-event", "ok"),
-		ev(12, "report", "e4", "ok ("+at(10)+")"),
+		ev(12, "report", "e4", "ok ("+waitAt(10)+")"),
 		ev(0, "conduct", "--backlog", "ok"),
 		ev(1, "unblock", "bl-old", "ok"),
 		ev(10, "close:retire", "conduct-backlog", "ok"),
@@ -70,19 +72,19 @@ func sceneEvents() []byte {
 		ev(40, "close", backlogName, "ok"),
 		ev(60, "conduct", "--backlog", "ok"),
 		ev(65, "unblock", "bl-open", "ok"),
-		ev(80, "report", "backlog", "ok ("+at(80)+")"),
+		ev(80, "report", "backlog", "ok ("+waitAt(80)+")"),
 		ev(30, "unblock", "late-ready", "ok"),
 		ev(2, "unblock", "not-ok", "failed: no story"),
 		ev(3, "unblock", "not-ok", "okay"),
 		ev(50, "review", "one-open", "ok"),
 		ev(50, "review", "two-open", "ok"),
-		ev(55, "review", "named", "ok ("+pr5+" "+pr6+")"),
-		ev(56, "review", "named", "failed ("+pr1+")"),
+		ev(55, "review", "named", "ok ("+reviewPR5+" "+reviewPR6+")"),
+		ev(56, "review", "named", "failed ("+reviewPR1+")"),
 		ev(5, "review-agent", "rounds", "ok"),
 		ev(30, "review-agent:next", "rounds", "ok (round 2)"),
 		ev(45, "review-agent", "rounds", "ok (round x)"),
 		ev(60, "review-agent", "rounds", "ok"),
-		at(70) + "\treview-agent\trounds\t%1",
+		waitAt(70) + "\treview-agent\trounds\t%1",
 		"not a time\tunblock\tbad-time\t%1\tok",
 	}
 	text := strings.Join(lines, "\n") + "\r\n" +
@@ -94,7 +96,7 @@ func sceneEvents() []byte {
 // commit is one commit of the board log as git log -p --format=%x01%ct prints it.
 func commit(m int, path, status string) string {
 	return fmt.Sprintf("\x01%d\n\ndiff --git a/%s b/%s\nindex 1111111..2222222 100644\n--- a/%s\n+++ b/%s\n@@ -3 +3 @@\n-status: draft\n+status:  %s \n",
-		int64(secsAt(m)), path, path, path, path, status)
+		int64(waitSecsAt(m)), path, path, path, path, status)
 }
 
 // sceneBoard is the board log: blocked-before-start is readied, then blocked, before its build; a
@@ -105,7 +107,7 @@ func sceneBoard() string {
 		commit(10, "stories/blocked-before-start.md", "blocked") +
 		commit(-60, "stories/held-run-later.md", "ready") +
 		commit(0, "epics/outside.md", "ready") +
-		fmt.Sprintf("\x01%d\n\ndiff --git a/stories/gone.md b/stories/gone.md\n--- a/stories/gone.md\n+++ /dev/null\n+status: ready\n", int64(secsAt(0)))
+		fmt.Sprintf("\x01%d\n\ndiff --git a/stories/gone.md b/stories/gone.md\n--- a/stories/gone.md\n+++ /dev/null\n+status: ready\n", int64(waitSecsAt(0)))
 }
 
 // statStore is a Store whose Stat knows the report files and the events log, and whose ReadFile
@@ -167,24 +169,24 @@ func TestHeldAndReadyWait(t *testing.T) {
 		slug, epic, start string
 		held, readyWait   string
 	}{
-		{"blocked-before-start", "e1", at(20), "", ""},
-		{"held-plain", "e1", at(45), "15", "15"},
-		{"held-run-later", "e1", at(5), "10", "65"},
-		{"after-close", "e2", at(20), "0", "15"},
-		{"after-report-file", "e3", at(20), "0", "19"},
-		{"after-report-event", "e4", at(20), "0", "19"},
-		{"bl-old", "", at(20), "0", "19"},
-		{"bl-new", "", at(50), "0", "19"},
-		{"bl-open", "", at(70), "5", "5"},
-		{"late-ready", "e1", at(10), "", "0"},
-		{"not-ok", "e1", at(10), "", ""},
-		{"bad-time", "e1", at(10), "", ""},
-		{"outside", "e1", at(10), "10", "10"},
-		{"gone", "e1", at(10), "", ""},
-		{"crslug", "e1", at(10), "6", "6"},
-		{"cr-only", "e1", at(10), "4", "4"},
+		{"blocked-before-start", "e1", waitAt(20), "", ""},
+		{"held-plain", "e1", waitAt(45), "15", "15"},
+		{"held-run-later", "e1", waitAt(5), "10", "65"},
+		{"after-close", "e2", waitAt(20), "0", "15"},
+		{"after-report-file", "e3", waitAt(20), "0", "19"},
+		{"after-report-event", "e4", waitAt(20), "0", "19"},
+		{"bl-old", "", waitAt(20), "0", "19"},
+		{"bl-new", "", waitAt(50), "0", "19"},
+		{"bl-open", "", waitAt(70), "5", "5"},
+		{"late-ready", "e1", waitAt(10), "", "0"},
+		{"not-ok", "e1", waitAt(10), "", ""},
+		{"bad-time", "e1", waitAt(10), "", ""},
+		{"outside", "e1", waitAt(10), "10", "10"},
+		{"gone", "e1", waitAt(10), "", ""},
+		{"crslug", "e1", waitAt(10), "6", "6"},
+		{"cr-only", "e1", waitAt(10), "4", "4"},
 		{"held-plain", "e1", "not a time", "", ""},
-		{"held-plain", "no-run", at(45), "0", "15"},
+		{"held-plain", "no-run", waitAt(45), "0", "15"},
 	}
 	for _, c := range cases {
 		if got := w.Held(c.slug, c.epic, c.start); got != c.held {
@@ -203,10 +205,10 @@ func TestRunEnds(t *testing.T) {
 		epic string
 		want []float64
 	}{
-		{"e2", []float64{secsAt(10)}},
-		{"e3", []float64{secsAt(10) + 0.5}},
-		{"e4", []float64{secsAt(10)}},
-		{"", []float64{secsAt(10), secsAt(40), secsAt(80), secsAt(90)}},
+		{"e2", []float64{waitSecsAt(10)}},
+		{"e3", []float64{waitSecsAt(10) + 0.5}},
+		{"e4", []float64{waitSecsAt(10)}},
+		{"", []float64{waitSecsAt(10), waitSecsAt(40), waitSecsAt(80), waitSecsAt(90)}},
 		{"e1", nil},
 	}
 	for _, c := range cases {
@@ -221,9 +223,9 @@ func TestRunEnds(t *testing.T) {
 func TestNamedReviews(t *testing.T) {
 	_, rows := scene(t)
 	want := map[string][]string{
-		"o/r#1": {"review=" + at(50)},
-		"o/r#5": {"review=" + at(55)},
-		"o/r#6": {"review=" + at(55)},
+		"o/r#1": {"review=" + waitAt(50)},
+		"o/r#5": {"review=" + waitAt(55)},
+		"o/r#6": {"review=" + waitAt(55)},
 	}
 	if got := NamedReviews(rows, scenePRs); !reflect.DeepEqual(got, want) {
 		t.Errorf("NamedReviews = %v, want %v", got, want)
@@ -234,22 +236,22 @@ func TestNamedReviews(t *testing.T) {
 // or one after the PR closed, this goes red.
 func TestGreenToReview(t *testing.T) {
 	w, _ := scene(t)
-	green := func(m int) *float64 { g := secsAt(m); return &g }
+	// green is a head whose one check went green m minutes in, as the Python run was given it.
+	green := func(m int) string { return waitAt(m) + "/" + waitAt(m) + "/SUCCESS" }
 	cases := []struct {
-		pr    PRTimes
-		green *float64
-		want  string
+		pr   PR
+		want string
 	}{
-		{PRTimes{Created: at(0), Closed: at(50)}, green(20), "10"},
-		{PRTimes{Created: at(0)}, green(31), "29"},
-		{PRTimes{Created: at(0), Closed: at(50)}, green(31), ""},
-		{PRTimes{Created: at(25)}, green(20), "5"},
-		{PRTimes{Created: "", Closed: ""}, green(4), "1"},
-		{PRTimes{Created: at(0)}, nil, ""},
+		{PR{CreatedAt: waitAt(0), ClosedAt: waitAt(50), Checks: green(20)}, "10"},
+		{PR{CreatedAt: waitAt(0), Checks: green(31)}, "29"},
+		{PR{CreatedAt: waitAt(0), ClosedAt: waitAt(50), Checks: green(31)}, ""},
+		{PR{CreatedAt: waitAt(25), Checks: green(20)}, "5"},
+		{PR{Checks: green(4)}, "1"},
+		{PR{CreatedAt: waitAt(0)}, ""},
 	}
 	for _, c := range cases {
-		if got := w.GreenToReview("rounds", c.pr, c.green); got != c.want {
-			t.Errorf("GreenToReview(rounds, %+v, %v) = %q, want %q", c.pr, c.green, got, c.want)
+		if got := w.GreenToReview("rounds", c.pr); got != c.want {
+			t.Errorf("GreenToReview(rounds, %+v) = %q, want %q", c.pr, got, c.want)
 		}
 	}
 }
@@ -258,7 +260,7 @@ func TestGreenToReview(t *testing.T) {
 // or ReadEvents reads a missing log as an error, this goes red.
 func TestReadBoardAndEvents(t *testing.T) {
 	w, _ := scene(t)
-	if got, want := w.ReadyAt["outside"], []float64{secsAt(0)}; !reflect.DeepEqual(got, want) {
+	if got, want := w.ReadyAt["outside"], []float64{waitSecsAt(0)}; !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadyAt[outside] = %v, want %v", got, want)
 	}
 	if got := w.ReadyAt["gone"]; got != nil {

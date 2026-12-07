@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
@@ -55,19 +54,9 @@ const (
 	newFilePrefix  = "+++ "
 	newPathPrefix  = "+++ b/"
 	secondsPerMin  = 60
-	microsPerSec   = 1e6
 	nanosPerSec    = 1e-9
 	readyStatus    = "ready"
-	naiveOffset    = "+00:00"
-	dateOnlyLength = len("YYYY-MM-DD")
-	midnight       = "T00:00:00"
 )
-
-// PRTimes is one PR of a slug as the waits read it from the meta: its URL, createdAt and closedAt
-// as gh gives them (fields 0, 3 and 7 of a parsed PR). gh sets closedAt on a merged PR too.
-type PRTimes struct {
-	URL, Created, Closed string
-}
 
 // Waits is what outcomes_join.py reads for the held, ready_wait and green_to_review columns, keyed
 // as the Python keys it. NewWaits makes one; ReadBoard and ReadOKLines fill it.
@@ -94,28 +83,9 @@ func NewWaits(st iface.Store, eventsPath, backlog string) *Waits {
 	}
 }
 
-// waitSecs is outcomes_join.py's secs: a time in epoch seconds, false when it does not parse. It
-// reads the forms report.MergeTime reads, with every Z as +00:00. A time with no offset, or a date
-// alone, is local, as Python's naive datetime is.
-func waitSecs(t string) (float64, bool) {
-	if at, ok := report.MergeTime(t); ok {
-		return float64(at.UnixMicro()) / microsPerSec, true
-	}
-	naive := t
-	if len(t) == dateOnlyLength {
-		naive += midnight
-	}
-	at, ok := report.MergeTime(naive + naiveOffset)
-	if !ok {
-		return 0, false
-	}
-	local := time.Date(at.Year(), at.Month(), at.Day(), at.Hour(), at.Minute(), at.Second(), 0, time.Local)
-	return float64(local.Unix()) + float64(at.Nanosecond()/int(time.Microsecond))/microsPerSec, true
-}
-
 // wholeMinutes is str(round(d / 60)): Python rounds half to even.
 func wholeMinutes(d float64) string {
-	return strconv.FormatInt(int64(math.RoundToEven(d/secondsPerMin)), 10)
+	return strconv.FormatInt(pyRound(d/secondsPerMin), 10)
 }
 
 // EventRows is events.tsv's rows as outcomes_join.py reads them: the bytes decoded with
@@ -154,17 +124,18 @@ func okTime(e []string) (float64, string, bool) {
 	if len(e) != rowWidth || (o != okOutcome && !strings.HasPrefix(o, okOpen)) {
 		return 0, o, false
 	}
-	t, ok := waitSecs(e[timeCol])
+	t, ok := Secs(e[timeCol])
 	return t, o, ok
 }
 
-// OpenAt is open_at: the URLs of the PRs in prs (one slug's) open at t, created by then and not
-// closed (or merged) by then. A PR whose creation time does not parse is never open.
-func OpenAt(prs []PRTimes, t float64) []string {
+// OpenAt is open_at: the URLs of the PRs in prs (one slug's, Parsed from its meta) open at t,
+// created by then and not closed (or merged) by then; gh sets closedAt on a merged PR too. A PR whose
+// creation time does not parse is never open.
+func OpenAt(prs []PR, t float64) []string {
 	var open []string
 	for _, p := range prs {
-		created, ok := waitSecs(p.Created)
-		closed, wasClosed := waitSecs(p.Closed)
+		created, ok := Secs(p.CreatedAt)
+		closed, wasClosed := Secs(p.ClosedAt)
 		if ok && created <= t && !(wasClosed && closed <= t) {
 			open = append(open, p.URL)
 		}
@@ -175,7 +146,7 @@ func OpenAt(prs []PRTimes, t float64) []string {
 // NamedReviews is named_reviews: each PR's key (report.PRKey) to the review=<time> of every ok
 // review that names it. A review's `ok (<PRs>)` names the PRs in it; a bare ok, logged before reviews
 // named their PRs, goes to its slug's one PR open then (prs, by slug), and to none when it had more.
-func NamedReviews(rows [][]string, prs map[string][]PRTimes) map[string][]string {
+func NamedReviews(rows [][]string, prs map[string][]PR) map[string][]string {
 	named := map[string][]string{}
 	for _, e := range rows {
 		t, o, ok := okTime(e)
@@ -250,7 +221,7 @@ func reportTime(o string) (float64, bool) {
 	}
 	inner := o[len(okOpen):]
 	_, last := utf8.DecodeLastRuneInString(inner)
-	return waitSecs(inner[:len(inner)-last])
+	return Secs(inner[:len(inner)-last])
 }
 
 // ReadOKLines adds events.tsv's ok lines: an unblock readies its story, a conduct starts a run of its
@@ -309,8 +280,8 @@ func (w *Waits) RunEnds(epic string) []float64 {
 	return ends
 }
 
-// latest is the greatest of ts at or before s, false with none.
-func latest(ts []float64, s float64) (float64, bool) {
+// lastBy is the greatest of ts at or before s, false with none.
+func lastBy(ts []float64, s float64) (float64, bool) {
 	best, found := 0.0, false
 	for _, t := range ts {
 		if t <= s && (!found || t > best) {
@@ -333,7 +304,7 @@ func anyIn(ts []float64, from, to float64) bool {
 // ReadyTime is ready_time: the story's last ready time at or before s, false when it has none or a
 // block came after that ready, by s.
 func (w *Waits) ReadyTime(slug string, s float64) (float64, bool) {
-	ready, ok := latest(w.ReadyAt[slug], s)
+	ready, ok := lastBy(w.ReadyAt[slug], s)
 	if !ok || anyIn(w.BlockedAt[slug], ready, s) {
 		return 0, false
 	}
@@ -345,7 +316,7 @@ func (w *Waits) ReadyTime(slug string, s float64) (float64, bool) {
 // empty when start or the ready time is unknown, and 0 with no run of the story's epic ("" for the
 // backlog) by then, or when that run ended (RunEnds) before the start.
 func (w *Waits) Held(slug, epic, start string) string {
-	s, ok := waitSecs(start)
+	s, ok := Secs(start)
 	if !ok {
 		return ""
 	}
@@ -357,7 +328,7 @@ func (w *Waits) Held(slug, epic, start string) string {
 	if epic == "" {
 		key = backlogKey
 	}
-	run, ok := latest(w.Conducting[key], s)
+	run, ok := lastBy(w.Conducting[key], s)
 	if !ok || anyIn(w.RunEnds(epic), run, s) {
 		return "0"
 	}
@@ -368,11 +339,11 @@ func (w *Waits) Held(slug, epic, start string) string {
 // run) to its first build's start. It is 0 when every ready signal came after the start, and empty
 // when start is unknown, the story has no ready signal, or a block came after its ready.
 func (w *Waits) ReadyWait(slug, start string) string {
-	s, ok := waitSecs(start)
+	s, ok := Secs(start)
 	if !ok {
 		return ""
 	}
-	if _, before := latest(w.ReadyAt[slug], s); !before {
+	if _, before := lastBy(w.ReadyAt[slug], s); !before {
 		if len(w.ReadyAt[slug]) > 0 {
 			return "0"
 		}
@@ -385,19 +356,20 @@ func (w *Waits) ReadyWait(slug, start string) string {
 	return wholeMinutes(s - ready)
 }
 
-// GreenToReview is green_to_review: the whole minutes from the later of the PR's green (green, from
-// GreenAt; nil when it has none) and its creation to the first review round of slug started at or
-// after that and, when the PR closed, by its close. It is empty with no green or no such round. A
-// round before the head went green, or before the PR opened, is not this PR's.
-func (w *Waits) GreenToReview(slug string, pr PRTimes, green *float64) string {
-	if green == nil {
+// GreenToReview is green_to_review: the whole minutes from the later of the PR's green (GreenAt over
+// its checks) and its creation to the first review round of slug started at or after that and, when
+// the PR closed, by its close. It is empty with no green or no such round. A round before the head
+// went green, or before the PR opened, is not this PR's.
+func (w *Waits) GreenToReview(slug string, pr PR) string {
+	green, ok := GreenAt(pr.Checks)
+	if !ok {
 		return ""
 	}
-	since := *green
-	if created, ok := waitSecs(pr.Created); ok {
+	since := green
+	if created, ok := Secs(pr.CreatedAt); ok {
 		since = math.Max(since, created)
 	}
-	closed, wasClosed := waitSecs(pr.Closed)
+	closed, wasClosed := Secs(pr.ClosedAt)
 	start, found := 0.0, false
 	for _, t := range w.RoundStarts[slug] {
 		if t >= since && (!wasClosed || t <= closed) && (!found || t < start) {
