@@ -463,7 +463,13 @@ Repeat until a step below says stop:
      builder its key is unlocked and to commit and carry on, and send it to each builder the line names
      with `swarm.sh tell <slug> resume <file>`. The line comes from the conductors' `wait --stall`, so
      it can come up to `stall_minutes` late. A builder leaves it once its next probe reads `clear`, it
-     commits, its worktree is clean or gone, or it stops running. A
+     commits, its worktree is clean or gone, or it stops running. An
+     `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh tell <slug> nudge <file>`
+     line names a builder whose last codex round was clean `queue_minutes` or more ago and that has pushed nothing since.
+     Read its pane (`herdr agent read <slug>`).
+     Then send it a file with the exit's `swarm.sh tell <slug> nudge <file>`, telling it to push once its change's own test files have passed.
+     It should open its PR and leave the rest of the run going, as its brief says.
+     The line goes once it pushes. A
      `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...` line (with `usage_warn_percent`
      set, once a usage week) says the estimate has reached the key. Tell the user, and ask them to check
      `/usage`, the only truth: the estimate counts Fable low until they give it a reading. Change nothing

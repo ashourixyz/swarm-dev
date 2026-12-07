@@ -236,10 +236,18 @@ left "the bad override case"
 stub 'echo "P1: x.sh:3 drops the error"; exit 0'
 review
 check "a codex that finishes passes its exit and findings through" "0|yes" "${rc}|$(has "P1: x.sh:3 drops the error" "${out}")"
-check "a codex that finishes: its codex-review line says codex=reviewed" "main|ok|codex=reviewed" "$(last_event)|$(ended)"
+check "a codex that finishes: its codex-review line says codex=reviewed, and findings=0 for output with no finding line" \
+  "main|ok|codex=reviewed findings=0" "$(last_event)|$(ended)"
 check "codex runs as exec review, approvals and network off, --base origin/main, with no prompt" "[exec][review]${SAFE}[--base][origin/main]" "$(cat "${BIN}/args")"
 check "codex reads /dev/null, never the caller's stdin" "" "$(cat "${BIN}/stdin")"
 left "a finished codex case"
+
+# --- A codex whose review prints two findings as codex 0.164.0 does: its line counts them, findings=2, and a
+# line that only mentions a priority is no finding.
+stub 'printf "%s\n" "Full review comments:" "" "- [P1] Drops the error — x.sh:3-4" "  why" "- [P3] Nit — y.sh:1" "P2 is a priority"'
+review
+check "a codex that prints two finding lines: its codex-review line says findings=2" "0|codex=reviewed findings=2" "${rc}|$(ended)"
+left "a codex with findings case"
 
 # --- With SWARM_STORY, codex gets a prompt holding the story's touches, Done when and From review,
 # and no --base. A markdown heading ends the Done when items, as a bold line does.

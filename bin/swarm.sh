@@ -1113,7 +1113,7 @@ codex_story_prompt() {
 # exits with its output ending so, logs a `codex-unreachable` incident, and goes on as a limit does, with no retry; with fallback_reviewer
 # empty it dies "codex skipped: unreachable". On the timeout, with fallback_reviewer set, codex_fallback
 # reviews after the reap line with a whole codex_minutes of its own, since codex used all of the first.
-# codex-review's own events.tsv line carries slug=, role= and codex=<how the run ended> (codex_end).
+# codex-review's own events.tsv line carries slug=, role= and codex=<how the run ended> (codex_end), and findings=<n> for a run that reviewed.
 # With codex = off it starts no codex, for any caller: it prints "codex skipped: off" and exits 0, its
 # line saying codex=off, so a call a brief no longer asks for does nothing.
 codex_review() {
@@ -1200,7 +1200,7 @@ codex_review() {
         codex_end prompted
         die "codex did not review: it asked for approval or input, which codex-review never gives (${asked})"
       fi
-      if [[ ${rc} -eq 0 ]]; then codex_end reviewed; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
+      if [[ ${rc} -eq 0 ]]; then codex_end reviewed "$(codex_findings "${log}")"; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
       return "${rc}"
     fi
     # Not the slug alone, which is also its builder's agent name: login_incident would take this
@@ -1242,7 +1242,13 @@ codex_review() {
 # unreachable codex or the timeout), failed (codex exited non-zero for none of those), off (codex = off,
 # so no codex started) or prompted (codex asked for approval or input, CODEX_ASK_RE). Called once,
 # where the run ends. flow's reviewers section reads it to list the PRs that merged with no codex review.
-codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1"; }
+# With <findings>, for a run that reviewed (reviewed or fallback), it adds findings=<findings>, how many
+# findings that review printed (codex_findings); wait --lead's unpushed: line reads it as a clean round at 0.
+codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1" ${2+"findings=$2"}; }
+
+# codex_findings <file> — how many finding lines <file> holds (CODEX_FINDING_RE), 0 with none, nothing when
+# <file> cannot be read (event_fields then writes findings=-: not counted, never clean).
+codex_findings() { grep -cE "${CODEX_FINDING_RE}" "$1" 2>/dev/null || true; }   # loose-match: ok CODEX_FINDING_RE is a regex
 
 # codex_retry_wait <target> [key=value...] — codex hit its rate limit: say so, log a codex-retry line
 # (target codex-<story or base>, the incidents' slug/role tail; an event, not an incident), and sleep
@@ -1279,6 +1285,11 @@ CODEX_SAFE_ARGS=(-c 'approval_policy="never"' -c 'sandbox_mode="read-only"' -c '
 # <request> being command execution, file change, permissions, apply_patch or exec command approval, or
 # request_user_input. Matched anywhere in the output, as its prefix is not known; a false match fails safe.
 CODEX_ASK_RE="(approval|request_user_input) is not supported in exec mode"
+# CODEX_FINDING_RE: a finding line as codex 0.164.0 prints one under "Review comment:" or "Full review
+# comments:", `- [P<0-3>] <title> — <file>:<line>`, and as fallback_brief has the fallback write one. The
+# output also holds codex's transcript, so a file codex read that holds such a line counts too; a false
+# count reads as a round with findings, which fails safe (no unpushed: line).
+CODEX_FINDING_RE='^[[:space:]]*- \[P[0-3]\] '
 # CODEX_LIMIT_RE: codex's own usage-limit line, as `codex exec` prints it (ERROR: or ■ before it,
 # and a curly apostrophe: "ERROR: You’ve hit your usage limit. Upgrade to Pro ...").
 CODEX_LIMIT_RE="^(ERROR: |■ )?You(’ve|'ve| have) hit your usage limit"
@@ -1414,7 +1425,7 @@ codex_fallback() {
   trap "fallback_close ${full}; exit 143" TERM HUP
   fallback_close "${full}"
   [[ -f "${out}" ]] || fallback_skip "$5" "${name} wrote no findings in time: $(tail -1 "${err}")"
-  codex_end fallback
+  codex_end fallback "$(codex_findings "${out}")"
   echo "reviewed by fallback ${CFG_fallback_reviewer}: codex $(codex_why)"
   cat "${out}"
 }
