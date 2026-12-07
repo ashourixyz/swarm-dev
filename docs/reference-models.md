@@ -259,6 +259,8 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Each file runs from its own `TMPDIR`, outside any git repo, with `SWARM_PROJECT` naming a stand-in project of the job's own; `tests/test_helpers.sh`, which every test sources first, drops it, and a file whose `swarm.sh` still reaches the stand-in fails, naming what it left there.
   A `swarm.sh` call a test leaves unpinned (no `cd` into its project, no `SWARM_PROJECT`) stops at "not in a swarm project" instead of reaching the checkout's `.swarm` logs.
   `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL` are unset for the file, so a `make` a test runs starts clean.
+  `PYTHONDONTWRITEBYTECODE` is `1` for the file, so a `python3` a test runs writes no `__pycache__` into the checkout, where another test's copy of the checkout could meet a half-written file.
+  A `python3 -I` ignores that variable, so `test.sh` also puts a `python3` first on the file's `PATH` that runs the real one with `-B`.
   `SWARM_FORBID_PROJECT` (set by `test.sh` and by `tests/test_helpers.sh` to the checkout the tests run from, its main checkout from a worktree) names a project `swarm.sh` refuses to act on, named directly or through a worktree of it, with `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`, so such a `swarm.sh` call stops before it writes.
   The hooks that write event lines (`hooks/merge-guard.sh` `record`, `hooks/lead-stop.sh` `log`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
 
