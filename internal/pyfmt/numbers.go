@@ -9,7 +9,6 @@ package pyfmt
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -19,19 +18,25 @@ import (
 	"unicode/utf8"
 )
 
+// numError is an error the rules here give: a constant, so no caller can reassign one, and each
+// is compared with ==.
+type numError string
+
+func (e numError) Error() string { return string(e) }
+
 // Python's messages where the rules here raise.
-var (
-	numErrNoMedian = errors.New("no median for empty data")
-	numErrIndex    = errors.New("list index out of range")
-	numErrInf      = errors.New("cannot convert float infinity to integer")
-	numErrNaN      = errors.New("cannot convert float NaN to integer")
+const (
+	numErrNoMedian numError = "no median for empty data"
+	numErrIndex    numError = "list index out of range"
+	numErrInf      numError = "cannot convert float infinity to integer"
+	numErrNaN      numError = "cannot convert float NaN to integer"
 )
 
 // numErrSortNaN is where Median and P90 part from Python: Python sorts with < alone, which is false
 // both ways for a NaN, so a NaN stays wherever the sort's steps leave it and the median or p90 of
 // a list holding one depends on the order the list came in. Go does not copy those steps, and says
 // so in place of a figure.
-var numErrSortNaN = errors.New("a value is NaN, and where Python's sort leaves a NaN depends on the list's order")
+const numErrSortNaN numError = "a value is NaN, and where Python's sort leaves a NaN depends on the list's order"
 
 // numGDigits is the significant digits format(x, "g") keeps when the spec names no precision.
 const numGDigits = 6
@@ -186,6 +191,7 @@ func Int(s string) (int, error) {
 		return 0, fmt.Errorf("invalid literal for int() with base %d: %s", numIntBase, numTruncate(numRepr(s), numReprMax))
 	}
 	if digits := len(strings.TrimPrefix(ascii, "-")); digits > numIntMaxDigits {
+		//lint:ignore ST1005 Python's ValueError text, word for word, starts with a capital
 		return 0, fmt.Errorf("Exceeds the limit (%d digits) for integer string conversion: value has %d digits; use sys.set_int_max_str_digits() to increase the limit", numIntMaxDigits, digits)
 	}
 	n, err := strconv.ParseInt(ascii, numIntBase, 0)
