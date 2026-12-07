@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
@@ -199,6 +202,51 @@ func TestSectionEntryRefusesAnUnknownSection(t *testing.T) {
 		if code != 2 || stdout != "" || stderr != tc.want {
 			t.Errorf("%q: code %d, stdout %q, stderr %q; want 2, nothing, %q", tc.args, code, stdout, stderr, tc.want)
 		}
+	}
+}
+
+// inputRunner and inputName are the runner and name of inputSection, a test-only section.
+const (
+	inputRunner = "input-test"
+	inputName   = "files"
+)
+
+// inputGitBound bounds inputSection's git call.
+const inputGitBound = 30 * time.Second
+
+func init() {
+	sections.Register(inputRunner, inputName, sections.Section{Fixture: true, Run: inputSection})
+}
+
+// inputSection takes a file and a repository folder. It prints the file's text through in.Store and
+// the repository's HEAD through in.Repo, after "file = " and "head = ". A nil Store or Repo panics.
+func inputSection(in sections.Input) int {
+	text, err := in.Store.ReadFile(in.Args[0])
+	if err != nil {
+		_, _ = fmt.Fprintln(in.Stderr, "read:", err)
+		return 1
+	}
+	got, err := in.Repo.Run(iface.GitCall{Dir: in.Args[1], Bound: inputGitBound, Args: []string{"rev-parse", "HEAD"}})
+	if err != nil || got.Code != 0 || got.TimedOut {
+		_, _ = fmt.Fprintln(in.Stderr, "git:", err, got.Code, got.Stderr)
+		return 1
+	}
+	_, _ = fmt.Fprintf(in.Stdout, "file = %shead = %s", text, got.Stdout)
+	return 0
+}
+
+// If runSection stops handing a section the call's store or git through Input, the section cannot
+// read its file or run git, and this goes red.
+func TestSectionEntryHandsStoreAndRepo(t *testing.T) {
+	dir, head := droppedTestRepo(t)
+	file := filepath.Join(t.TempDir(), "note")
+	if err := os.WriteFile(file, []byte("read through the store\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := runMain(t, nil, "", "_section", inputRunner, inputName, file, dir)
+	want := "file = read through the store\nhead = " + head + "\n"
+	if code != 0 || stdout != want || stderr != "" {
+		t.Errorf("_section %s %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputRunner, inputName, code, stdout, stderr, want)
 	}
 }
 
