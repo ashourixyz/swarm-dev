@@ -128,7 +128,11 @@ tell you which of the two broke something, and cannot be rolled back one half at
   Output `{findings:[...], stories:[{slug, why}]}`.
   A story moved to `risk: high` in review (by the critic or this session) gets its `skeptic-<slug>` before the report, within the cap of five.
 
-**Then report**, in this order: which stories had a skeptic (or "no skeptic: no `risk: high` story"); refuted stories and why, with the critic's per-story problem lines beside them; contradictions; codex and critic findings
+**The size line comes first in the report.**
+It gives the plan's summed `estimate_lines` beside the epic's own stated size ("no size stated" when the epic gives none).
+When the sum is more than twice the stated size, the line says so in plain words, so the lead can split the epic or tell the user.
+
+**Then report**, after the size line, in this order: which stories had a skeptic (or "no skeptic: no `risk: high` story"); refuted stories and why, with the critic's per-story problem lines beside them; contradictions; codex and critic findings
 the plan does not answer; the surviving stories with `kind`, `estimate_lines`, `touches` and waves; which stories carry `risk: high` and why; stories ÷ longest chain (this session checks chain depth over the whole graph, since skeptics run only on `risk: high` stories); then **What you will do**: every `lead`
 story, what each needs from the user (its **You:** steps), and, with `merge = human`, that the user
 merges the resulting PRs. Ask before
