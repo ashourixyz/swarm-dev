@@ -3101,7 +3101,7 @@ unblock() {
   while IFS= read -r story; do
     slug="${story##*/}"; slug="${slug%.md}"
     if [[ -n "${scanned}" ]]; then
-      [[ "${rows}" == *$'\n'"${slug}"$'\t'* ]] || continue
+      [[ "${rows}" == *$'\n'"${slug}"$'\t'* ]] || continue   # loose-match: ok the quoted slug sits between a row's newline and its tab, so it matches one row's whole slug
       # Read again: another agent may have moved it since the scan (review, reconcile).
       [[ "$(fm "${story}" status)" == blocked ]] || continue
       open="${rows#*$'\n'"${slug}"$'\t'}"; open="${open%%$'\n'*}"
