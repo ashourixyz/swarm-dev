@@ -1,6 +1,6 @@
 ---
 story: codex-pane-no-prompt
-pr: 0
+pr: 1509
 kind: fix
 ---
 

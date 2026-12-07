@@ -538,7 +538,7 @@ pane t cxl "codex_web = live" 'model_provider = "openai"'
 check "with codex_web = live and a provider that is not Bedrock, the pane codex searches the web" "yes" "$(has '-c web_search="live"' "${started}")"
 pane t cxn "codex_web = live"
 check "with no codex config at all, the pane codex searches the web" "yes" "$(has '-c web_search="live"' "${started}")"
-for prov in '"bedrock"' "'amazon-bedrock'" 'bedrock  # the lead'"'"'s Mac'; do
+for prov in '"bedrock"' "'amazon-bedrock'" '"bedrock"  # the lead'"'"'s Mac'; do
   pane scope-ep cxb "" "$(printf '%s\n' '# a comment' "model_provider = ${prov}" '[model_providers.bedrock]' 'name = "x"')"
   check "with codex_web unset and model_provider = ${prov}, the pane codex starts with search off, said once by name" "yes|1|yes" \
     "$(has '-c web_search="disabled"' "${started}")|$(grep -c "${OFFLINE}" <<< "${said}" || true)|$(has "swarm: cxb: codex starts with ${OFFLINE} (" "${said}")"

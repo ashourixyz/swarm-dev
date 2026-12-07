@@ -771,7 +771,7 @@ start_agent() {
   if [[ "${kind}" == codex ]]; then
     codex_args=(-c features.hooks=false -c "model_reasoning_effort=\"${effort}\"" -c check_for_update_on_startup=false
       -c 'approval_policy="never"')
-    web="$(codex_web_search "${name}" "${codex_args[@]}")"
+    web="$(codex_web_search "${name}")"
     codex_args+=(-c "web_search=\"${web}\"")
   fi
   # A freshly split pane is not always an available shell yet (agent_pane_busy): retry once. A refusal
@@ -869,8 +869,6 @@ plan_mark() {
     || echo "swarm: could not write ${dir}/started/$2, so wait --lead will not say if $2 ends without its output" >&2
 }
 
-# codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
-# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab.
 # codex_distrusts <root> — true when codex's own config marks <root> untrusted
 # ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone.
 codex_distrusts() {
@@ -882,15 +880,15 @@ codex_distrusts() {
     END { exit !found }' "${cfg}"
 }
 
-# codex_web_search <name> [codex args...] — the web_search value a pane codex starts with. codex_web = off:
-# disabled. live: live, unless codex's provider (codex_provider, given the start's codex args) is Bedrock,
-# where a turn with search on fails ("web search is not supported for this request"): then disabled,
-# with one line on stderr saying why. Bedrock is codex's built-in id (amazon-bedrock) or the plain
-# bedrock a user's own [model_providers] table may name; no other id is guessed at.
+# codex_web_search <name> — the web_search value a pane codex starts with. codex_web = off: disabled.
+# live: live, unless codex's provider (codex_provider) is Bedrock, where a turn with search on fails
+# ("web search is not supported for this request"): then disabled, with one line on stderr saying why.
+# Bedrock is codex's built-in id (amazon-bedrock) or the plain bedrock a user's own [model_providers]
+# table may name; no other id is guessed at, so a Bedrock provider under another name needs codex_web = off.
 codex_web_search() {
-  local name="$1" provider; shift
+  local name="$1" provider
   [[ "${CFG_codex_web:-live}" == live ]] || { echo disabled; return 0; }
-  provider="$(codex_provider "$@")"
+  provider="$(codex_provider)"
   case "${provider}" in
     bedrock|amazon-bedrock)
       echo "swarm: ${name}: codex starts with web search off, as its provider (${provider}) cannot run it" >&2
@@ -899,30 +897,25 @@ codex_web_search() {
   esac
 }
 
-# codex_provider [codex args...] — codex's model_provider: the last -c (or --config) model_provider=<v>
-# among the args, else the top-level model_provider key of codex's config.toml (CODEX_HOME, else
-# ~/.codex). Only that key is read: awk stops at the first table header and prints only the value of the
-# one line that sets it, so no other line of the file (which may hold a provider's token) reaches the
-# shell. A provider set in a profile is not read. Empty when neither sets it.
+# codex_provider — codex's model_provider: the top-level model_provider key of codex's config.toml
+# (CODEX_HOME, else ~/.codex), the one place a pane codex takes it from, since the start passes no -c
+# model_provider of its own. Only that key is read: awk stops at the first table header and prints only
+# the value of the one line that sets it, so no other line of the file (which may hold a provider's
+# token) reaches the shell. A provider set in a profile is not read. Empty when the file does not set it.
 codex_provider() {
-  local v="" found="" a prev="" cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
-  for a in "$@"; do
-    [[ ( "${prev}" == -c || "${prev}" == --config ) && "${a}" == model_provider=* ]] && { v="${a#model_provider=}"; found=1; }
-    prev="${a}"
-  done
-  if [[ -z "${found}" && -f "${cfg}" ]]; then
-    v="$(awk '/^[[:space:]]*\[/ { exit }
-      /^[[:space:]]*model_provider[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); print; exit }' "${cfg}")" || v=""
-  fi
-  # A TOML string, quoted either way, or a bare word up to a space or a comment.
+  local v="" cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
+  [[ ! -f "${cfg}" ]] || v="$(awk '/^[[:space:]]*\[/ { exit }
+    /^[[:space:]]*model_provider[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); print; exit }' "${cfg}")" || v=""
+  # A TOML string, quoted either way: what its quotes hold, without a comment after it.
   case "${v}" in
     \"*) v="${v#\"}"; v="${v%%\"*}" ;;
     \'*) v="${v#\'}"; v="${v%%\'*}" ;;
-    *) v="${v%%[[:space:]#]*}" ;;
   esac
   printf '%s\n' "${v}"
 }
 
+# codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
+# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab.
 codex_out_dir() {
   case "$1" in
     scope-?*) echo "${PROJECT_DIR}/.swarm/${1#scope-}" ;;
