@@ -31,6 +31,18 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - The guard still refuses every merge but `swarm.sh merge`, in the form it accepts today.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- base_rounds and base_wait are ported here (merge-rounds-go) and deleted by merge-switch, as port-merge-base's plan asked (board/epics/port-merge-base.md:34): they free and retake merge_lock, which is this epic's, and hold the round cap and the no-workflow-run rule. The epic's Done when (1) range leaves them out; agree they are this epic's.
+- protected-under-grant (ready, fix: true, v0.39.0) lets merge_protected = on lift the protected hold under an HLD grant. That narrows protected-hold-grant's `whatever the merge mode or grant`. The plan reads them together: held under merge_protected = off (the default), lifted under on. Confirm.
+- lead-pr-merge-route (ready, v0.39.0) adds a fourth route, `merge --lead`; the epic names three. The plan ports all four, and merge-route-go, merge-run-go, merge-caller-go and merge-fixtures depend on it. If that story is dropped, remove it from those depends_on.
+- merge-refuse-red-base reads the base's head live (ci_gate base's Go), as its story says (board/stories/merge-refuse-red-base.md:12), not the swarm's red-main record. So it catches a red the swarm never logged and does not hold a base gone green. The cost: one or two more gh reads on every story-route merge, and an allow entry that names the changed calls of every story-route fixture. The other way is the recorded red (no gh call), which narrows the story; say if you want that.
+
 **Your part:**
 - Carve-out (HLD:480-485): every story is listed, the two fixes among them. You clear them on the board PR.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
