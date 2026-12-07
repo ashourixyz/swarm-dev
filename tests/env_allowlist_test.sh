@@ -269,10 +269,15 @@ check "story: the pane's shell did not take the agent's environment: started on 
   "0|2
 rs-env: ${NOENV}: {\"error\":{\"code\":\"pane_not_ready\"}}; it ran nothing: ${NOENV} (try 1 of 3)
 ok" "$(start_retry rs-env runfail 2)"
+# The brief's own resends (start_agent's, up to 2 more) come first: one refusal is saved inside the start.
+check "story: agent_not_found once: the brief is sent again inside the start, one start, no failed try" \
+  "0|1
+ok" "$(start_retry rs-anf1 promptfail 1)"
+# Three refusals spend those resends, so the start ran nothing and story starts it again.
 check "story: agent_not_found with nothing sent: started on try 2, once the failed try's pane is closed" \
   "0|2
 rs-anf: ${ANF} rs-anf; it ran nothing: agent_not_found with nothing sent (try 1 of 3)
-ok|yes" "$(start_retry rs-anf promptfail 1)|$(has "pane close $(awk '$1 == "rs-anf" { print $2; exit }' "${ROOT}/agents")" "$(cat "${ROOT}/herdr.log")")"
+ok|yes" "$(start_retry rs-anf promptfail 3)|$(has "pane close $(awk '$1 == "rs-anf" { print $2; exit }' "${ROOT}/agents")" "$(cat "${ROOT}/herdr.log")")"
 check "story: three failures: exit 1, three starts, events ending (try 1 of 3), (try 2 of 3) and (try 3 of 3)" \
   "1|3
 ${PNF} rs-three; it ran nothing: pane not found (try 1 of 3)
