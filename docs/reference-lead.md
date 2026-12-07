@@ -771,7 +771,7 @@ reads the same herdr list as `no-agent:`; a poll whose list failed keeps the `si
 last.
 
 **A builder that has not pushed after a clean codex round wakes the lead too.** `wait --lead` prints:
-`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh tell <slug> nudge <file>`.
+`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`.
 The builder's brief says to push once its change's tests pass, and a builder can still sit on a slow local test run.
 A builder is on it when five things hold.
 The story's last `codex-review` line in `events.tsv` says codex or the fallback reviewed with `findings=0`, `queue_minutes` or more ago.
@@ -1114,7 +1114,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
-- a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh tell <slug> nudge <file>`)
+- a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)

@@ -4346,11 +4346,11 @@ REFSPEC_MAPS_AWK='
   (i = index($0, ":")) && hit(substr($0, 1, i - 1), substr($0, i + 1)) == r { f = 1 }
   END { exit !(f && !no) }'
 
-# unpushed_lines — `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh tell <slug> nudge
-# <file>` for a builder that sits on work it has not pushed after a clean codex round, as one sat on a slow local
+# unpushed_lines — `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> &&
+# swarm.sh tell <slug> nudge <file>, in the background` (the lead's nudge form: it waits for the builder's turn to end) for a builder that sits on work it has not pushed after a clean codex round, as one sat on a slow local
 # test run. N is queue_minutes, never the minutes that passed, so the line reads the same on every poll and wakes
 # the lead once (LEAD_SEEN dedupes whole lines, as stuck_lines' does). The story's last codex-review line in
-# events.tsv (slug=, which a builder's brief sets through SWARM_STORY) says codex or the fallback reviewed
+# events.tsv (slug=, the story a builder's brief runs codex-review for) says codex or the fallback reviewed
 # (codex=reviewed or fallback) with findings=0 (codex_end's count), queue_minutes or more ago; a line logged
 # before findings= was, or with findings=-, is no clean round. Its story is on the board, ready or in review and
 # one an agent builds (agent_kind), and its builder still runs in a pane of the poll's herdr list (LEAD_AGENTS),
@@ -4380,7 +4380,7 @@ unpushed_lines() {
     src="$(repo_dir "$(fm "${f}" repo 2>/dev/null)")" || continue
     wt="$(worktree_for "${src}" "${slug}")"
     [[ -d "${wt}" ]] || continue
-    line="unpushed: ${slug} (codex clean ${CFG_queue_minutes} min ago, nothing pushed), exit: swarm.sh tell ${slug} nudge <file>"
+    line="unpushed: ${slug} (codex clean ${CFG_queue_minutes} min ago, nothing pushed), exit: swarm.sh wait --idle ${slug} && swarm.sh tell ${slug} nudge <file>, in the background"
     ref="refs/remotes/origin/story/${slug}"
     # A push moves ${ref} only where origin's fetch refspec maps story/<slug> to it (a single-branch clone's does
     # not): with no such mapping, no ref says whether the work was pushed, so no new line.

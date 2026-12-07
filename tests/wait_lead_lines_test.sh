@@ -259,7 +259,7 @@ rm -rf "${P}/.swarm/pl" "${P}/docs/epics" "${P}/.swarm/state/scope-pl" "${FX}/ag
 # project that has main alone. ucodex <when> <findings> logs one codex-review line for wlu.
 UG=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false)
 UWT="${ROOT}/proj-wt/wlu"
-ULINE="unpushed: wlu (codex clean 30 min ago, nothing pushed), exit: swarm.sh tell wlu nudge <file>"
+ULINE="unpushed: wlu (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle wlu && swarm.sh tell wlu nudge <file>, in the background"
 ucodex() { printf '%s\tcodex-review\tmain\tw:1\tok ~~ slug=wlu role=code codex=reviewed findings=%s\n' "$1" "$2" >> "${P}/.swarm/events.tsv"; }
 # ucase <when> <findings> — a fresh board with that one codex line, and a seen file that holds h, so the poll prints.
 ucase() {
@@ -324,7 +324,7 @@ fresh; item 0wlu "kind: code" "status: ready" "touches: [u.sh]"; live s0wlu
 printf '2026-10-01T00:00:00Z\tcodex-review\tmain\tw:1\tok ~~ slug=0wlu role=code codex=reviewed findings=0\n' >> "${P}/.swarm/events.tsv"
 mkdir -p "${P}/.swarm/lead"; echo "held: h (paused)" > "${P}/.swarm/lead/seen"; lead 0
 check "unpushed: a builder listed under agent_name's form of its slug gets the line" test "$(out)|$(rc)" == \
-  "unpushed: 0wlu (codex clean 30 min ago, nothing pushed), exit: swarm.sh tell 0wlu nudge <file>|0"
+  "unpushed: 0wlu (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle 0wlu && swarm.sh tell 0wlu nudge <file>, in the background|0"
 "${UG[@]}" -C "${P}" worktree remove --force "${ROOT}/proj-wt/0wlu"
 "${UG[@]}" -C "${P}" worktree remove --force "${UWT}"; git -C "${P}" remote remove origin; rm -rf "${ROOT}/uorigin.git"
 
