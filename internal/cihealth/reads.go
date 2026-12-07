@@ -29,8 +29,8 @@
 //     a dict key (unhashable type: '<type>').
 //
 // Two errors have no Python raise behind them, since Python writes the value with str() where the
-// Go stops: ghcache.ErrUnkeyable for a PR whose updated_at is a list or an object, and readsBadID
-// for a run whose databaseId is one. GitHub sends neither.
+// Go stops: ghcache.ErrUnkeyable for a PR whose updated_at is a list or an object, and "cihealth: a
+// run's databaseId is a list or an object" for a run whose id is one. GitHub sends neither.
 package cihealth
 
 import (
@@ -106,10 +106,6 @@ const (
 	readsCreatedAt   = "createdAt"
 	readsSuccess     = "success"
 )
-
-// readsBadID is a run id that is a list or an object, which Python writes into the attempt's call
-// and cache name as its repr; GitHub's ids are ints.
-var readsBadID = errors.New("cihealth: a run's databaseId is a list or an object")
 
 // Red reports whether conclusion c counts as red (c in RED), failing as Python's set lookup does for
 // a list or an object.
@@ -817,7 +813,8 @@ func readsIsInt(v any) bool {
 	return false
 }
 
-// readsStr is Python's str() of a run id in an f-string: readsBadID for a list or an object.
+// readsStr is Python's str() of a run id in an f-string, and an error for a list or an object, which
+// Python writes into the attempt's call and cache name as its repr; GitHub's ids are ints.
 func readsStr(v any) (string, error) {
 	switch x := v.(type) {
 	case string:
@@ -836,7 +833,7 @@ func readsStr(v any) (string, error) {
 	case float64:
 		return readsFloat(x), nil
 	}
-	return "", readsBadID
+	return "", errors.New("cihealth: a run's databaseId is a list or an object")
 }
 
 // The decimal exponents between which Python's repr of a float writes no exponent.
