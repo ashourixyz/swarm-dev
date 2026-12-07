@@ -1,7 +1,6 @@
 package pyfmt
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -316,8 +315,13 @@ func timeWall(year, month, day int, c [4]int) (time.Time, bool) {
 // timeYearError is Python's ValueError for a local year outside 1..9999.
 func timeYearError(year int) error { return fmt.Errorf("year must be in 1..9999, not %d", year) }
 
+// timePyError is an error whose text is Python's own, kept word for word, capitals included.
+type timePyError string
+
+func (e timePyError) Error() string { return string(e) }
+
 // timeOutOfRange is Python's OverflowError for an astimezone() that leaves years 1..9999.
-const timeOutOfRange = "date value out of range"
+const timeOutOfRange timePyError = "date value out of range"
 
 // timeLocal is CPython's local(u): the clock time.Local shows at the instant u, as seconds since
 // the epoch read as UTC, or Python's error when that clock's year is outside 1..9999.
@@ -450,7 +454,7 @@ func timeLocalDate(t timeDatetime) (string, error) {
 	}
 	for _, y := range []int{at.UTC().Year(), at.In(time.Local).Year()} {
 		if y < timeMinYear || y > timeMaxYear {
-			return "", errors.New(timeOutOfRange)
+			return "", timeOutOfRange
 		}
 	}
 	return at.In(time.Local).Format(time.DateOnly), nil
@@ -458,9 +462,9 @@ func timeLocalDate(t timeDatetime) (string, error) {
 
 // Python's texts for a timestamp it cannot read.
 const (
-	timeStampNaN   = "Invalid value NaN (not a number)"
-	timeStampRange = "timestamp out of range for platform time_t" // outside a 64-bit time_t
-	timeStampLimit = 1 << 63
+	timeStampNaN   timePyError = "Invalid value NaN (not a number)"
+	timeStampRange timePyError = "timestamp out of range for platform time_t" // outside a 64-bit time_t
+	timeStampLimit             = 1 << 63
 )
 
 // timeFromTimestamp is datetime.datetime.fromtimestamp(ts), a naive local time: the fraction of a
@@ -527,9 +531,9 @@ func timeDateFromTimestamp(ts float64) (string, error) {
 func timeStampLocal(ts, sec float64, nsec int64) (time.Time, error) {
 	switch {
 	case math.IsNaN(ts):
-		return time.Time{}, errors.New(timeStampNaN)
+		return time.Time{}, timeStampNaN
 	case sec < -timeStampLimit || sec >= timeStampLimit:
-		return time.Time{}, errors.New(timeStampRange)
+		return time.Time{}, timeStampRange
 	}
 	at := time.Unix(int64(sec), nsec).In(time.Local)
 	if y := at.Year(); y < timeMinYear || y > timeMaxYear {
