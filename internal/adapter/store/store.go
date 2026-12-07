@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -277,6 +278,91 @@ func joinRaw(base, name string) string {
 		return base + name
 	}
 	return base + string(filepath.Separator) + name
+}
+
+// ReadTail returns path's bytes from n before its end to the end, and the size the file had, as
+// session_mtime.py's last_work and log_turn_over.py's ended read a session log from its end: the size
+// is where a seek to the end lands, and the bytes run from max(size-n, 0) to the end the read finds,
+// so a file that grows between the two gives more than n. A file shorter than n gives all of it, and
+// an n of 0 or less gives none. Its error is the os error, which wraps fs.ErrNotExist for a missing
+// path and fails a folder.
+func (Files) ReadTail(path string, n int64) (tail []byte, size int64, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = f.Close() }() // the file is only read, so a failed close loses no byte
+	if size, err = f.Seek(0, io.SeekEnd); err != nil {
+		return nil, 0, err
+	}
+	if _, err = f.Seek(max(size-max(n, 0), 0), io.SeekStart); err != nil {
+		return nil, 0, err
+	}
+	if tail, err = io.ReadAll(f); err != nil {
+		return nil, 0, err
+	}
+	return tail, size, nil
+}
+
+// ReadFrom returns path's bytes past offset, as session_took reads a session log past the mark
+// session_mark took: none for an offset at or past the end. Its error is the os error, which wraps
+// fs.ErrNotExist for a missing path and fails a folder or an offset below 0, as Python's seek does.
+func (Files) ReadFrom(path string, offset int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }() // the file is only read, so a failed close loses no byte
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return nil, err
+	}
+	return io.ReadAll(f)
+}
+
+// WalkFiles returns each regular file under dir, at any depth, dir itself included, whose name ends in
+// suffix, mapped to its mtime: what usage_estimate.py's
+// glob.glob(os.path.join(glob.escape(dir), "**", "*"+suffix), recursive=True) lists, with
+// os.path.getmtime of each. dir is taken literally, and each path is joined as Glob joins them. As in
+// Python, a dot name below dir is skipped, a folder or file, and a folder below dir that cannot be
+// read gives nothing. A symlink is stat'ed through for its mtime, and kept only when it names a
+// regular file. Unlike Python, a symlink to a folder is not walked into, so a link loop cannot hold
+// the walk. The one error is the os error for a dir that cannot be listed, a missing one included.
+func (Files) WalkFiles(dir, suffix string) (map[string]time.Time, error) {
+	list := dir
+	if list == "" {
+		list = "."
+	}
+	entries, err := os.ReadDir(list)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]time.Time{}
+	walkEntries(dir, entries, suffix, files)
+	return files, nil
+}
+
+// walkEntries adds to files each regular file in entries, folder base's listing, whose name ends in
+// suffix, and walks each folder in it the same way, skipping dot names and folders it cannot list.
+func walkEntries(base string, entries []os.DirEntry, suffix string, files map[string]time.Time) {
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		path := joinRaw(base, name)
+		if e.IsDir() {
+			if sub, err := os.ReadDir(path); err == nil {
+				walkEntries(path, sub, suffix, files)
+			}
+			continue
+		}
+		if !strings.HasSuffix(name, suffix) {
+			continue
+		}
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			files[path] = info.ModTime()
+		}
+	}
 }
 
 // IsFile reports whether path, its symlinks followed, is a regular file, as Python's os.path.isfile
