@@ -318,6 +318,13 @@ pane saved it, and `flow`'s `start_failures` section counts these lines. A pane 
 may still be open, so in that case the start stops at once and opens no second pane. `story` and
 `review-agent` starts skip this retry, since they already start again on their own, up to 3 starts.
 
+Under load, herdr can refuse a step of a start because it finds no agent or pane yet, and every start, `story` and `review-agent` included, tries that step again.
+When herdr refuses `herdr agent start` as `pane_not_found`, `pane <id> not found` or `agent_not_found`, swarm.sh tries it up to twice more in the same pane, 3 seconds and then 6 seconds later.
+When herdr refuses the brief as `agent_not_found` or `pane_not_found` and has sent nothing yet, swarm.sh sends it up to twice more, with the same waits.
+Each of these retries prints a line on stderr with its wait.
+A third refusal stops the start with the same message as before.
+Any other refusal of `herdr agent start` still gets one retry, and a tell still fails at the first refusal.
+
 `agent_env = NAME ...` in `.claude/swarm/config` adds names for every agent of every role: the HLD
 and epic co-authors, planners, conductors, builders and review agents. A restart keeps the names.
 `swarm.sh upgrade` gives them the values of the session that runs it. When herdr restores a pane, the
