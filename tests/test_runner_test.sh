@@ -2,7 +2,8 @@
 # test_runner_test.sh — a stopped run leaves nothing: a TERM to the make that runs scripts/test.sh
 # (the PID a builder kills, as select-tests.sh --run execs make) ends make, the runner, xargs, each
 # job, its watchdog and its test within 10 s, in the xargs phase and in the SERIAL one, and xargs
-# starts no further file. The slow fixture holds a perl naming the marker for 60 s.
+# starts no further file. The slow fixture holds a perl naming the marker for 60 s. And each file runs
+# with PYTHONDONTWRITEBYTECODE=1 and a python3 that adds -B, so a test's python3 leaves no __pycache__.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -78,6 +79,31 @@ stop_case() {
 }
 stop_case xargs-phase JOBS=1 SERIAL=
 stop_case serial-phase SERIAL="${M}/stop/serial-phase/slow_a_test.sh ${M}/stop/serial-phase/slow_b_test.sh"
+
+# make test runs each file with PYTHONDONTWRITEBYTECODE=1 and a python3 first on PATH that adds -B,
+# so a python3 that imports a module from bin/lib writes no __pycache__ there: a test copying the
+# checkout once met another test's half-written .pyc. The fixture imports env_mod through the real
+# python3 by its path, which only the variable reaches, and iso_mod through python3 -I, which ignores
+# the variable, so only the -B reaches it. The make starts without the variable and with the real
+# python3 first on PATH, so only the runner can set either.
+p="${ROOT}/pycache"
+mkdir -p "${p}/tmp" "${p}/bin/lib"
+real_py="$(python3 -c 'import sys; print(sys.executable)')"
+echo 'X = 1' > "${p}/bin/lib/env_mod.py"
+echo 'X = 1' > "${p}/bin/lib/iso_mod.py"
+imp='import sys; sys.path.insert(0, sys.argv[1]); import'
+# shellcheck disable=SC2016 # the fixture expands it, not this shell
+printf '#!/usr/bin/env bash\nset -e\nprintf %%s "${PYTHONDONTWRITEBYTECODE-unset}" > %q\n%q -c %q %q\npython3 -I -c %q %q\n' \
+  "${p}/seen" "${real_py}" "${imp} env_mod" "${p}/bin/lib" "${imp} iso_mod" "${p}/bin/lib" > "${p}/py_test.sh"
+rc=0
+(cd "${p}/tmp" && exec env -u PYTHONDONTWRITEBYTECODE PATH="$(dirname "${real_py}"):${PATH}" TMPDIR="${p}/tmp" TEST_RUNS_LOG='' \
+  make -C "${REPO}" test TESTS="${p}/py_test.sh" JOBS=1 SERIAL=) > "${p}/out" 2>&1 || rc=$?
+check "pycache: the run passed" "${rc}" "0"
+[[ ${rc} -eq 0 ]] || cat "${p}/out"
+check "pycache: the test file saw PYTHONDONTWRITEBYTECODE=1" "$(cat "${p}/seen" 2>&1)" "1"
+check "pycache: python3 by its path left no env_mod cache under bin/lib" "$(find "${p}/bin/lib" -name 'env_mod*.pyc')" ""
+check "pycache: python3 -I left no iso_mod cache under bin/lib" "$(find "${p}/bin/lib" -name 'iso_mod*.pyc')" ""
+check "pycache: no __pycache__ under bin/lib after the run" "$(find "${p}/bin/lib" -name '__pycache__')" ""
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

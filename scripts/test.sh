@@ -58,8 +58,12 @@ stop_group() {
 # names it and swarm.sh refuses it (tests/live_logs_test.sh); the hooks that write event lines skip it
 # themselves. MAKEFLAGS, MFLAGS and MAKELEVEL are unset too, so a
 # make a test runs starts clean, whatever make test was given (SHARD, TESTS).
+# PYTHONDONTWRITEBYTECODE=1 for every file, and a python3 first on PATH that adds -B (The python3,
+# below): a python3 a test runs writes no __pycache__ into the checkout, where another test's cp of
+# the checkout could meet its half-written .pyc.<pid> file.
 for v in $(compgen -e); do case ${v} in SWARM_SLEEP_SCALE) ;; SWARM_*) unset "${v}" ;; esac; done
 export SWARM_SLEEP_SCALE="${SWARM_SLEEP_SCALE:-0.01}"
+export PYTHONDONTWRITEBYTECODE=1
 limit="${TEST_FILE_TIMEOUT:-600}"
 if [[ "${1:-}" == --one ]]; then
   run="$2" f="$3" t0=${SECONDS} rc=0 pid="" wd="" fields=() x="" reap_log="" reap_tail=""
@@ -512,6 +516,16 @@ elif ! reusable; then
     exit 1
   }
   export SWARMDEV_BIN TEST_SH_BIN_TREE="${bin_tree}" TEST_SH_BIN_RUN="${TEST_SH_RUN}"
+fi
+# The python3 the files run. PYTHONDONTWRITEBYTECODE, exported at the top, does not reach a python3 -I,
+# which ignores every PYTHON* variable, and swarm.sh and many tests start their helpers that way. So
+# a run puts ${run}/py first on PATH, holding a python3 that runs the real one (sys.executable, so a
+# nested run wraps the real one too) with -B, which -I keeps. A machine with no python3 gets none.
+if real_py="$(python3 -c 'import sys; print(sys.executable)' 2> /dev/null)" && [[ -x "${real_py}" ]]; then
+  mkdir -p "${run}/py" || exit 1
+  q=${real_py//\'/\'\\\'\'}   # single-quoted with each ' as '\'', which any sh reads (printf %q's $'...' is bash's)
+  printf "#!/bin/sh\nexec '%s' -B \"\$@\"\n" "${q}" > "${run}/py/python3" && chmod +x "${run}/py/python3" || exit 1
+  export PATH="${run}/py:${PATH}"
 fi
 if [[ ${#par[@]} -gt 0 ]]; then
   printf '%s\0' "${par[@]}" > "${run}/files"
