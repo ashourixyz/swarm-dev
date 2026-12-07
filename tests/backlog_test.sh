@@ -101,6 +101,23 @@ check "unblock --startable marks a story stacked on an open parent, and one whos
   "startable: o2|startable: rp (its PR https://github.com/o/r/pull/9 was closed unmerged)|startable: st (stacked on o1)" \
   "$(run unblock --startable --backlog | paste -sd'|' -)"
 rm -r "${ROOT}/proj-wt/o1" "${b}/stories/o2.md" "${b}/stories/bx.md" "${b}/stories/st.md" "${b}/stories/rp.md"
+
+# --- epic deps: ws's own depends_on (fin, gone) is finished, but its epic ew waits on the open epic
+# ed, so unblock leaves it blocked and status says why; once ed is done, unblock readies it. wc's epic
+# ec names its split parent px in depends_on, which is open while ec is: that never holds wc.
+item "${b}" epics/ed.md "status: active"
+item "${b}" epics/ew.md "status: active" "depends_on: [ed]"
+item "${b}" epics/px.md "status: split"
+item "${b}" epics/ec.md "status: active" "parent: px" "depends_on: [px]"
+item "${b}" stories/ws.md "status: blocked" "kind: code" "epic: ew" "depends_on: [fin]"
+item "${b}" stories/wc.md "status: blocked" "kind: code" "epic: ec" "depends_on: [fin]"
+out="$(run unblock)"
+check "epic deps: unblock leaves ws blocked while its epic waits on an open epic, and readies wc, whose epic names only its parent" \
+  "ready: wc|yes" \
+  "${out}|$(has "blocked: ws (its depends_on is finished, but its epic ew waits on ed)" "$(run status --all)")"
+item "${b}" epics/ed.md "status: done"
+check "epic deps: once the epic it waits on is done, unblock readies ws" "ready: ws" "$(run unblock)"
+rm -r "${b}/epics/ed.md" "${b}/epics/ew.md" "${b}/epics/px.md" "${b}/epics/ec.md" "${b}/stories/ws.md" "${b}/stories/wc.md"
 # A board PR merged on GitHub: --startable reads the board as reconcile last left it and never fetches,
 # so the upstream's new n1 is not listed and the checkout's upstream ref has not moved.
 g() { git -c user.name=t -c user.email=t@t "$@"; }
