@@ -92,7 +92,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - You supervise; the agents do the work. Do not write an epic or story plan yourself when a command exists for it. The exception is a small epic (three stories or fewer, none `risk: high`), which `/plan-epic` has the lead plan alone.
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
-- One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same first word of a part (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
+- One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same part, or a part and a longer one that starts with its words (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
 - Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.

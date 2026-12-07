@@ -51,17 +51,17 @@ check "a ready story with held_by: gives no line" "" "$(idle)"
 board; story a "status: ready" "kind: lead" "touches: [x.sh:f run]"
 check "a ready kind: lead story gives no line" "" "$(idle)"
 
-board; story b "status: review" "touches: [x.sh:f check]"
+board; story b "status: review" "touches: [x.sh:f]"
 check "a ready story clashing by part with a story in review gives no line" "" "$(idle)"
-board; story b "status: review" "touches: [x.sh:f check]"; story a "status: ready" "depends_on: [b]" "touches: [x.sh:f run]"
+board; story b "status: review" "touches: [x.sh:f]"; story a "status: ready" "depends_on: [b]" "touches: [x.sh:f run]"
 check "a story stacked on the clashing story in review leaves the line" "${LINE}" "$(idle)"
 board; story b "status: review" "touches: [x.sh:g]"
 check "a story in review on another part of the file leaves the line" "${LINE}" "$(idle)"
-board; story b "status: ready" "touches: [x.sh:f check]"; mkdir -p "${CASE}-wt/b"
+board; story b "status: ready" "touches: [x.sh:f]"; mkdir -p "${CASE}-wt/b"
 check "a ready story clashing with a ready one whose build started gives no line" "" "$(idle)"
-board; story b "status: blocked" "held_by: a review" "touches: [x.sh:f check]"; mkdir -p "${CASE}-wt/b"
+board; story b "status: blocked" "held_by: a review" "touches: [x.sh:f]"; mkdir -p "${CASE}-wt/b"
 check "a ready story clashing with a held stacked story whose worktree exists gives no line" "" "$(idle)"
-board; story b "status: ready" "touches: [x.sh:f check]"; touch "${CASE}/docs/stories/b.md"   # b: under queue_minutes
+board; story b "status: ready" "touches: [x.sh:f]"; touch "${CASE}/docs/stories/b.md"   # b: under queue_minutes
 check "a clashing ready story whose build has not started leaves the line" "${LINE}" "$(idle)"
 
 board; touch "${CASE}/docs/stories/a.md"

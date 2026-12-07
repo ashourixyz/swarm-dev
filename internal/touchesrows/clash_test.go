@@ -28,3 +28,31 @@ func TestOverlapSkipsListFiles(t *testing.T) {
 		}
 	}
 }
+
+// If Overlap goes back to comparing only a part's first word, two stories that change different
+// sections of one doc (merge queue and merge base) wait on each other again, and the first row goes
+// red. If it stops comparing parts at all, or lets a bare file clash with a part, the rows that want
+// false go red; if two entries naming the same part stop clashing, the rows that want true do.
+// A bare file clashes only with the bare file, as it has since a bare file stopped holding every
+// part of it back: the story asked for a bare file to clash with both sections, and the user kept
+// the bare rule as it is (2026-12-07), so the bare rows want false.
+func TestOverlapComparesWholeParts(t *testing.T) {
+	f := func(part string) Entry { return Entry{File: "f.md", Part: part} }
+	for _, c := range []struct {
+		name string
+		a, b Entry
+		want bool
+	}{
+		{"two sections that share a first word", f("merge queue"), f("merge base"), false},
+		{"the same part", f("merge"), f("merge"), true},
+		{"the same part past a section marker and an article", f("§ The merge queue"), f("merge queue"), true},
+		{"a section and a part of it", f("merge"), f("merge queue"), true},
+		{"a bare file and one section", f(""), f("merge queue"), false},
+		{"a bare file and the other section", f(""), f("merge base"), false},
+		{"the bare file twice", f(""), f(""), true},
+	} {
+		if got := Overlap(c.a, c.b); got != c.want {
+			t.Errorf("%s: Overlap(%v, %v) = %v, want %v", c.name, c.a, c.b, got, c.want)
+		}
+	}
+}

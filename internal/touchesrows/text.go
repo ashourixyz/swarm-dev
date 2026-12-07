@@ -1,5 +1,5 @@
 // Package touchesrows holds the text rules of bin/lib/touches_rows.py: a story's front matter, a
-// touches part's first word, when two touches entries clash, and a story's depends_on. The Python
+// touches part's words, when two touches entries clash, and a story's depends_on. The Python
 // copy stays until its last importer is ported, and text_compare_test.go runs both over the same
 // inputs. Reading a story's files is files.go's, and the clash check's rows (Rows) are rows.go's.
 package touchesrows
@@ -85,29 +85,47 @@ func isSkip(w string) bool {
 	return SkipWords[strings.ToLower(w)]
 }
 
-// FirstWord gives a part's first word past SkipWords (a function or section name), as it is
-// written: only the check against SkipWords lower-cases it, so Foo and foo are two words. A part
-// with nothing past them gives its last word (a section named A), and a part with no words, a bare
-// file's, gives "".
-func FirstWord(part string) string {
+// PartWords gives a part's words past its leading SkipWords (a function or section name, and the
+// words after it), as they are written: only the check against SkipWords lower-cases them, so Foo
+// and foo are two words. A part with nothing past them gives its last word (a section named A),
+// and a part with no words, a bare file's, gives none.
+func PartWords(part string) []string {
 	ws := words(part)
-	for _, w := range ws {
+	for i, w := range ws {
 		if !isSkip(w) {
-			return w
+			return ws[i:]
 		}
 	}
 	if len(ws) == 0 {
-		return ""
+		return nil
 	}
-	return ws[len(ws)-1]
+	return ws[len(ws)-1:]
 }
 
-// Overlap reports whether two touches entries clash: the same repo and file, and either both parts
-// empty or the parts' first words the same. A bare file never clashes with a part of it. Two entries
-// that name a list file (listfile.Is) never clash, whatever their parts: swarm.sh merge keeps both
-// sides of a conflict there.
+// partsClash reports whether two parts' words (PartWords) clash: both a bare file's, or both
+// named and the shorter the start of the longer. So merge queue and merge base build at once,
+// merge and merge queue clash (the section and a part of it), and a bare file never clashes with
+// a part of it.
+func partsClash(x, y []string) bool {
+	if len(x) == 0 || len(y) == 0 {
+		return len(x) == len(y)
+	}
+	if len(x) > len(y) {
+		x, y = y, x
+	}
+	for i, w := range x {
+		if y[i] != w {
+			return false
+		}
+	}
+	return true
+}
+
+// Overlap reports whether two touches entries clash: the same repo and file, and parts that clash
+// as partsClash says. Two entries that name a list file (listfile.Is) never clash, whatever their
+// parts: swarm.sh merge keeps both sides of a conflict there.
 func Overlap(a, b Entry) bool {
-	return a.Repo == b.Repo && a.File == b.File && !listfile.Is(a.File) && FirstWord(a.Part) == FirstWord(b.Part)
+	return a.Repo == b.Repo && a.File == b.File && !listfile.Is(a.File) && partsClash(PartWords(a.Part), PartWords(b.Part))
 }
 
 // isDepSep reports whether depends_on splits on r: a space as isSpace says, a comma, a bracket or a

@@ -67,14 +67,21 @@ def entries(fm, project_dir, repos_dir):
 # compared in lower case (doc headings start with "The ...").
 SKIP_WORDS = {"§", "#", "the", "a", "an"}
 
-# first_word(part) — a part's first word past SKIP_WORDS (a function or section name); an empty
-# list for a bare file, and the last word when the part has nothing past them (a section named A).
-def first_word(part):
+# part_words(part) — a part's words past its leading SKIP_WORDS (a function or section name, and the
+# words after it); an empty list for a bare file, and the last word when the part has nothing past
+# them (a section named A).
+def part_words(part):
     words = part.split()
-    for w in words:
+    for i, w in enumerate(words):
         if w.lower() not in SKIP_WORDS:
-            return [w]
+            return words[i:]
     return words[-1:]
+
+# parts_clash(x, y) — two parts' words clash: both a bare file's, or both named and the shorter the
+# start of the longer (merge and merge queue clash, merge queue and merge base do not).
+def parts_clash(x, y):
+    n = min(len(x), len(y))
+    return x == y if n == 0 else x[:n] == y[:n]
 
 # The append-only list files, the Python copy of internal/listfile's Set (swarm.sh merge's union
 # rule): each path in LIST_NAMES, and each file right under a LIST_DIRS folder ending in its suffix.
@@ -86,11 +93,11 @@ LIST_DIRS = (("docs/port/", ".tsv"),)
 def list_file(path):
     return path in LIST_NAMES or any(path.startswith(d) and path.endswith(e) and "/" not in path[len(d):] for d, e in LIST_DIRS)
 
-# overlap(a, b) — two (repo, file, part) entries clash: the same repo and file, and either both parts
-# empty or the parts' first words the same. A bare file never clashes with a part of it. Two entries
-# that name a list file never clash, whatever their parts: swarm.sh merge keeps both sides there.
+# overlap(a, b) — two (repo, file, part) entries clash: the same repo and file, and parts that clash
+# as parts_clash says. A bare file never clashes with a part of it. Two entries that name a list file
+# never clash, whatever their parts: swarm.sh merge keeps both sides there.
 def overlap(a, b):
-    return a[:2] == b[:2] and not list_file(a[1]) and first_word(a[2]) == first_word(b[2])
+    return a[:2] == b[:2] and not list_file(a[1]) and parts_clash(part_words(a[2]), part_words(b[2]))
 
 def deps(fm):
     return set(re.split(r"[\s,\[\]\"']+", fm.get("depends_on", "").split("#")[0]))
