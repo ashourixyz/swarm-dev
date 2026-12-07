@@ -26,6 +26,20 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - The wrappers run on bash 3.2, and agent-state's under sh.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-07), as the plan proposed; the user may overrule any of these:**
+- with no binary, the shim runs the real gh with no log line and no conditional read, so flow's gh_calls undercounts until a swarm.sh call fetches the binary. agent-state then reports nothing, as it does today with no python3 (hooks/agent-state.sh:26-36, `|| exit 0`). lead-stop allows and the reminder prints nothing, as the HLD's wrapper contract says.
+- agent-state's wrapper repeats binary_find's two-line rule in sh (SWARMDEV_BIN when set, else <root>/swarm), since bin/lib/binary.sh is bash and the epic keeps this wrapper under sh. That is a second copy of a small rule. The only way to avoid it is a bash wrapper, which the epic rules out.
+- the shim's wrapper treats a binary older than bin/ported/_gh-shim as none (`-nt`, a builtin), so a git checkout's binary built before the switch runs the real gh plainly and does not fail every gh call with exit 2. This is a time check, not an exact one. An exact check (run the binary, read its no-command line, as pg-switch does) would mean the wrapper cannot exec, so it would keep bash's signal forwarding, or it costs one more process start on every gh call. Say if you want the exact check instead.
+- the hooks run the herdr HERDR_BIN_PATH names (hooks/lead-stop.sh:128, hooks/agent-state.sh:25), but every Go herdr start runs herdr from PATH. hook-herdr-calls passes the program to the agent list call, whose start line carries a `// no-timeout:` reason, since the layer check cannot name a variable program. The other choice, herdr from PATH in the hooks as everywhere else, is a behaviour change: tests/lead_stop_test.sh:51 and tests/resume_report_test.sh:290 set HERDR_BIN_PATH to a stub that is not on PATH.
+- each gh call starts one more program than today. Go cannot start gh with INT and QUIT ignored while it catches INT itself, so gh starts through one sh that ignores them, forks the watcher and execs gh (ghshim-run-go). Today's bash shim starts bash and gh; the Go one starts bash, the binary, sh and gh. ghshim-switch's speed rows show the cost.
+- the epic's Your part asks for a live check after each hook's patch before the next hook merges. The epic's Done when does not, so the plan has one lead story at the end, hook-live-checks, that walks the four switches in merge order. The board cannot hold a merge on a lead step, so you hold the next hooks PR until the lead quotes the last check. The brief's last line says to write no kind: lead story; the lead's override for this epic adds this one.
+
 **Your part:**
 - Carve-out (HLD:480-485): none by its wording: the other four hooks and the gh shim are not the guard. You merge every PR that changes hooks/ anyway.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.
