@@ -801,7 +801,8 @@ Without `--since`, the window is the 30 days up to `--until` (or up to today). T
 `--epic`.
 
 `tests/features_test.sh` checks swarm-dev's own `docs/features.tsv`. A metric that names
-`flow <section>` must name a `bin/lib/flow_<section>.py` that exists. A metric written `flow:` with
+`flow <section>` must name a section that `swarm.sh flow` runs, a `.py` file or a Go one: flow prints
+its `## <section>` line and no `error: <section>:` line under it. A metric written `flow:` with
 no section, or with no `flow` at all, passes. A row whose `landed` is an epic of the 0.30 and 0.31 HLD
 (dated 2026-10-28) must also name a column after the colon,
 `flow <section>: <column>`, and that section must print the column as a header. The test keeps its own
