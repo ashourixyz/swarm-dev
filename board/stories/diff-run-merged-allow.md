@@ -1,6 +1,7 @@
 ---
 kind: code
-status: later
+status: ready
+fix: true
 depends_on: []
 touches: [scripts/diff-run-branches.sh]
 ---
