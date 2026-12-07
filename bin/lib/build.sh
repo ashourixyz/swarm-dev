@@ -810,7 +810,7 @@ build_story() {
   local try rc err why class pane clash="" reused=""
   [[ -f "${story}" ]] || die "no story ${story}"
   # A fix-main- slug fix_main did not write is a planner's, and git skips its file (fix_main_slug_why).
-  if [[ -n "${strict}" && ! "${slug}" =~ ${FIX_MAIN_SLUG} ]]; then   # loose-match: ok an anchored constant, matched against the whole slug
+  if [[ -n "${strict}" ]] && ! fix_main_wrote "${slug}"; then
     why="$(fix_main_slug_why "${slug}")"; [[ -z "${why}" ]] || die "${why}"
   fi
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"

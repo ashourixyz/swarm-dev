@@ -1282,8 +1282,18 @@ fix_main_owner() {
 }
 
 # FIX_MAIN_SLUG: the one slug shape fix_main writes, fix-main-<short sha>.
-# shellcheck disable=SC2034 # build_story reads it, in bin/lib/build.sh
 FIX_MAIN_SLUG='^fix-main-[0-9a-f]{7}$'
+
+# fix_main_wrote <slug> — true when swarm.sh wrote story <slug> as a fix-main story: <slug> is
+# fix-main-<short sha>, and events.tsv has a main-red line for a sha that starts with it. fix_main logs
+# that line only once the story is written, whether a merge or wait --lead's run called it. It is the
+# record the rest of the red-main flow reads too (red_mains, key_reds): with it missing, nothing knows
+# main is red, and the lead starts the story with plain story, which checks no slug.
+fix_main_wrote() {
+  [[ "$1" =~ ${FIX_MAIN_SLUG} ]] || return 1   # loose-match: ok an anchored constant, matched against the whole slug
+  awk -F'\t' -v s="${1#fix-main-}" '$2 == "main-red" && index($3, s) == 1 { found = 1; exit } END { exit !found }' \
+    "${EVENTS_LOG}" 2>/dev/null
+}
 
 # fix_main_slug_why <slug> — why a planner's story may not take <slug>, or nothing when it may: a slug
 # that starts with fix-main- is swarm.sh's own (fix_main), and ignore_fixes git-ignores
