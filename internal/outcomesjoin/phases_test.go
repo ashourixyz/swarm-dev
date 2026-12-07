@@ -114,7 +114,7 @@ var prOfCases = []prOfWant{
 	{prOfCase{pr1 + " OPEN," + pr2 + " MERGED", "o/r#1"}, PR{URL: pr1, State: "OPEN"}},
 	{prOfCase{pr1 + " OPEN," + pr2 + " MERGED", ""}, NoPR},
 	{prOfCase{pr1 + " OPEN,https://github.com/O/R/pull/1 MERGED", "o/r#1"}, PR{URL: "https://github.com/O/R/pull/1", State: "MERGED"}},
-	{prOfCase{pr1 + " OPEN," + pr2 + " MERGED", pr1 + " " + pr2}, PR{URL: pr2, State: "MERGED"}},
+	{prOfCase{pr1 + " OPEN," + pr2 + " MERGED", pr1 + "\u2003" + pr2}, PR{URL: pr2, State: "MERGED"}},
 	{prOfCase{pr1 + " OPEN," + pr2 + " MERGED", pr2 + "\x1c" + pr1}, PR{URL: pr1, State: "OPEN"}},
 }
 
@@ -190,7 +190,7 @@ var phaseCases = []phaseCase{
 		pr:    prWith("2026-03-01T10:05:00.750000Z", "2026-03-01T05:20:00+05:00/2026-03-01T10:25:00Z", "2026-03-01T03:12:00"),
 		times: []string{"tell:findings=2026-03-01T10:10:00+00:00"},
 		want:  []string{"0", "23", "5", "2", "0"}, minutes: "30"},
-	{name: "no creation time: a stub PR", start: at("10:00"), merged: at("11:00"), pr: Parsed(pr1 + " OPEN")[0],
+	{name: "no creation time: a stub PR, as Parsed gives it", start: at("10:00"), merged: at("11:00"), pr: PR{URL: pr1, State: "OPEN"},
 		want: []string{"", "", "", "", ""}, minutes: "60"},
 	{name: "merged before the start", start: at("10:00"), merged: at("09:50"), pr: prWith(at("10:10"), "", ""),
 		want: []string{"", "", "", "", ""}, minutes: ""},
