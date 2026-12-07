@@ -4095,7 +4095,9 @@ queued_sent() {
 # needs the lead, print one line saying which and why, and exit 0. With --epic or --backlog, a story PR
 # first seen open is said once (`<repo> #<n> <branch> opened`, watch-seen's opened <repo>#<n>, and an
 # events.tsv line `pr-opened <slug>`, outcome ok and the field url=<the PR's URL>), before anything else about it, unless opened_due leaves it out (a lead story's, a fix-main story's, or one
-# whose head already has a review). Watches that run at once share watch-seen, and the lead's rewrite
+# whose head already has a review). With --epic or --backlog, a story PR of its own that merged since a
+# watch of that scope saw it open is said once too, `merged: <slug> <PR URL>` (watch_merged), so a
+# conductor whose next story waits on that merge wakes. Watches that run at once share watch-seen, and the lead's rewrite
 # of its waiting lines can drop an opened line written meanwhile, so a PR can be said opened twice, as
 # a done or conflict line can be said twice (review-agent refuses a second start while the first still
 # reviews). A PR needs the lead when its checks on a new head have all finished, unless merge made
@@ -4142,6 +4144,9 @@ watch_prs() {
   local WATCH_ETAG="${PROJECT_DIR}/.swarm/gh-etag"
   local -x SWARM_GH_RATE="${GH_RATE}"
   [[ "${1:-}" != --epic || $# -ne 2 ]] || epic="$2"
+  # scope: the epic a scoped watch is for, or - for the backlog, which its merged lines are keyed by.
+  local scope=""
+  case "${1:-}" in --epic) scope="${2:-}" ;; --backlog) scope=- ;; esac
   watch_scope "$@"; watch_repos die
   WATCH_SHARE="$(watch_share)"
   local heads="${WATCH_HEADS}" repos=("${WATCH_REPOS[@]}") seen="${STATE_DIR}/watch-seen" stall="${WATCH_STALL_SECS:-600}" n sha br mergeable age total pending q
@@ -4179,6 +4184,8 @@ watch_prs() {
         continue
       fi
       unlisted="${unlisted// ${repo} / }"
+      # A conductor's watch says once that a story PR of its own merged, ahead of the rest of the repo.
+      if [[ -n "${heads}" ]] && watch_merged "${repo}" "${scope}"; then return 0; fi
       while read -r n sha br age row_merge row_total row_pending; do
         [[ -n "${n}" ]] || continue
         [[ -z "${epic}" ]] || ! epic_pr "${epic}" "${heads}" "${br}" || epic_open=1
@@ -4294,6 +4301,37 @@ for a in json.load(sys.stdin)["result"]["agents"]:
     fi
     if (( RATE_WAIT > 0 )); then sleep "${RATE_WAIT}"; else nap "$((WATCH_POLL * RATE_TIMES))"; fi
   done
+}
+
+# watch_merged <owner/repo> <scope> — a scoped watch's (watch_prs, its heads set) `merged: <slug> <PR URL>`
+# line: true, with the line printed, when a story PR of its own in <repo> that a watch of <scope> (the
+# epic's slug, or - for the backlog) saw open has merged since. It records each of watch_prs's rows in its
+# heads as `open <repo>#<n> <slug> <scope>` in watch-seen, so a merge between two watch runs is said too:
+# the story file a merge deletes leaves the heads of a watch started after it, and the scope does not.
+# Each recorded PR the list no longer shows is read once (gh api, a plain read): merged, it is
+# `merged <repo>#<n>` and said; closed unmerged, `closed <repo>#<n>`, and never read again; a failed
+# read is tried on the next poll, and a closed PR reopened and then merged is not said. Once per PR, whatever watch says it. A fix-main story's PR is in every
+# conductor's heads, so, as with the opened line, it is no one watch's to say.
+watch_merged() {
+  local repo="$1" scope="$2" n sha br num slug state now=" "
+  while read -r n sha br _; do
+    [[ -n "${n}" && " ${heads} " == *" ${br} "* && "${br}" != story/fix-main-* ]] || continue
+    now+="${n} "
+    grep -qxF "open ${repo}#${n} ${br#story/} ${scope}" "${seen}" || echo "open ${repo}#${n} ${br#story/} ${scope}" >> "${seen}"
+  done <<< "${rows}"
+  # The recorded PRs of <repo> and <scope> with no merged or closed line, as `<n> <slug>`.
+  while read -r num slug; do
+    [[ -n "${num}" && "${now}" != *" ${num} "* ]] || continue
+    state="$(gh api "repos/${repo}/pulls/${num}" -q 'if .merged_at then "merged" else .state end' 2>/dev/null)" || continue
+    case "${state}" in
+      merged) echo "merged ${repo}#${num}" >> "${seen}"; echo "merged: ${slug} https://github.com/${repo}/pull/${num}"; return 0 ;;
+      closed) echo "closed ${repo}#${num}" >> "${seen}" ;;
+    esac
+  done < <(awk -v p="${repo}#" -v s="${scope}" '
+    ($1 == "merged" || $1 == "closed") && index($2, p) == 1 { ended[$2] = 1; next }
+    $1 == "open" && NF == 4 && $4 == s && index($2, p) == 1 && substr($2, length(p) + 1) ~ /^[0-9]+$/ { rec[$2] = $3; order[++k] = $2 }
+    END { for (i = 1; i <= k; i++) if (!(order[i] in ended) && !(order[i] in said)) { said[order[i]] = 1; print substr(order[i], length(p) + 1), rec[order[i]] } }' "${seen}")
+  return 1
 }
 
 # epic_pr <epic> <heads> <branch> — true when <branch> is a PR of <epic>'s stories: story/<slug> for a
