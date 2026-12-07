@@ -192,7 +192,7 @@ first commands at the same moment both send
 the rename; a record line is lost only when their writes land at the same instant, and that
 workspace's next command labels it again. swarm.sh tells the lead the way the plugin's Stop hook
 does: a session with no agent's environment (no `SWARM_AGENT` or `SWARM_GH_CALLER`), in a swarm
-project, from a folder that is not a worktree. A lead whose folder is in no project, such as a board
+project, from a folder that is not a worktree. swarm.sh takes its own folder, where the hook takes the session's. A lead whose folder is in no project, such as a board
 kept outside the repo, belongs to the project `SWARM_PROJECT` names. Nothing is renamed from an
 agent's pane, outside herdr, without herdr's socket (`HERDR_SOCKET_PATH`), by a `swarm.sh` another
 one runs (a release's `swarm.sh merge --release` runs `swarm.sh upgrade` for each project with agents), by a command run from one project's
@@ -204,7 +204,9 @@ shares no touches part with it and needs nothing from it` for each blocked story
 with no `held_by:`, whose `depends_on` story an agent builds too and is neither done nor in review.
 Both must have `touches`. It compares them by part, as `story --strict` does: two entries share a
 part when they name the same file and the same first word of the part (past a leading `§`, `#`,
-"the", "a" or "an"), or both name the bare file. Another part of the same file shares nothing. The
+"the", "a" or "an"), or both name the bare file. Another part of the same file shares nothing.
+An entry on a list file shares nothing (§ Pick the wave).
+The
 line stays quiet when a word of the story's `needs:` line is the dependency's slug, so
 `needs: <dep> (its --flag)` keeps a dependency the check calls over-broad. The lead
 either drops the dependency or names it in `needs:` (step 1 of `/swarm-dev:swarm`).
@@ -357,7 +359,9 @@ put back as it was given after them.
 `escalated_from`, `held_for`, `held_by`, `kept` and `protected`) out of tracked story and epic files. `review`, `unblock`,
 `close`, `reset`, `reconcile` and `conduct` write them as `key: value` lines to
 `.swarm/board-state/stories/<slug>` or `.swarm/board-state/epics/<slug>`, so a story and an epic with
-the same slug keep separate state, and `git status` in the main checkout stays clean. Every command
+the same slug keep separate state, and `git status` in the main checkout stays clean.
+`story` also writes `stacked_on` there, for a story that `stack_on_clash` stacks on a story it clashes with (**Stacking on a clash.**).
+Every command
 reads a key from that file first and from the item's front matter second, so a key with no line
 there, as on an existing board, reads from the file. A line
 with no value clears the key, and swarm.sh writes no line that would only repeat the file's value.
@@ -390,7 +394,11 @@ checked, since its builder reads the board's own copy.
 **Pick the wave.** Only `ready` stories that do not clash. Two stories clash only when their
 `touches` name the same file in the same repo and the same first word of a part (`file:part`), or when both name
 the bare file. A bare file does not clash with a part of it. A part's first word skips a leading `§`, `#`, "the", "a" or "an". Otherwise both build at once, even in the same file: git merges edits to
-different parts of one file, and a story names the functions it changes. A builder whose PR
+different parts of one file, and a story names the functions it changes.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+The set is the one merge uses ([reference-merging.md § Merging](reference-merging.md#merging), base merge conflicts in list files).
+Every other file clashes as above, including `bin/swarm.sh:CONFIG_KEYS` and the settings tables.
+A builder whose PR
 conflicts with its base merges its base in, resolves it, reruns the tests and pushes; a conflict
 never sends a story back to `ready`. A builder merges the base in only on a conflict or when a
 swarm.sh line says to (a Stacked line, a merge refusal, a nudge), never just because the base moved:
@@ -422,7 +430,9 @@ for a merge. `--strict` may come before or after the slug. Conductors always pas
 
 A `<file>:<part>` entry matches an entry in the same file whose part has the same first word, past a
 leading `§`, `#`, "the", "a" or "an" (so `docs/method.md:§ Building` matches `docs/method.md:Building`), and a
-file-only entry matches only another file-only entry for that file. An entry with no `/` or `.` before its `:` names a fn in the previous entry's file and
+file-only entry matches only another file-only entry for that file.
+An entry on a list file matches none (§ Pick the wave).
+An entry with no `/` or `.` before its `:` names a fn in the previous entry's file and
 repo, so `bin/swarm.sh:config defaults, CONFIG_KEYS` covers `bin/swarm.sh:CONFIG_KEYS`. When the
 entry's own repo (its prefix, or the story's `repo:`) has a file of that name, it is that file
 instead, so `Makefile` or `Makefile:lint` after another entry still matches. A `<repo>: ` prefix sets the entry's repo, and otherwise the
@@ -474,6 +484,16 @@ With no builder open, a base it cannot read, or a tell that failed or that a new
 `.swarm/restack/<slug>` records each merge handled, so a reconcile that sees the same merge again does nothing.
 A PR that gh cannot read is skipped with a line saying so, and the child's Stacked line still says what to do.
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
+
+**Stacking on a clash.** With `stack_on_clash = on`, a story need not wait for a story it only clashes with.
+A ready story with no open `depends_on`, no `held_by:` and no build yet looks at the stories whose `touches` clash with its own, in any epic, leaving out its parents and children.
+When exactly one of them is running (in review, held, or ready with its build started), and that one is in the same repo, ready or in review, with an open PR, the story stacks on it.
+`swarm.sh unblock --startable` then prints `startable: <slug> (stacked on <p>)`, and the conductor's brief says that clash no longer holds it back.
+`story` writes `stacked_on: <p>` to the story's board state, skips `<p>` in the `--strict` overlap check, and starts it as a stacked `depends_on` build, with `Merge after <p's PR>` in its brief.
+Every rule above then reads `<p>` as a parent: `review` holds the child until `<p>` merges, `unblock` readies it, and reconcile restacks it.
+A clash with two or more running stories, or with one whose build has no open PR yet, waits as with `off`.
+The trade is a later merge of the base for less waiting.
+Try it on one epic first, and compare its clash holds and merge-ins per PR (`swarm.sh flow`, `merge_ins`) with the epic before it.
 
 ```bash
 swarm.sh story [--strict] <slug>   # worktree on story/<slug>, a pane, the agent, its brief
@@ -947,7 +967,7 @@ puts the story in review. Then, under `merge = agent` or when `swarm.sh grants <
 handoff, and the PR waits on your merge; `swarm.sh review` then retires the agent, and its pane closes
 once its turn ends (§ Merging). A `grants` that fails is run once more, and a second failure
 hands the PR over too. `review --head` and `merge --head` refuse a head pushed since the review,
-unless the push added only git's own clean merges of the base. `review --head` also needs that head's
+unless the push added only git's own clean merges of the base, or merges of the base that leave the PR's own diff as it was. `review --head` also needs that head's
 own CI green, since the agent waited for green on the head it reviewed. It then puts the story in
 review on that head, logs `base-accepted <slug> <new head> from <reviewed head>` and prints an
 `accepted:` line. `merge --head` merges it. Neither needs a new review
@@ -1155,7 +1175,9 @@ rebutted in the PR with a reason and logged with `log-finding --declined <reason
 `deferred` for one the round cap holds back from round 2 or `demote_kinds` holds back before it, and a point already declined with the
 reason it was first declined with. Before a story goes to review or
 merges, `review --head` and `merge --head` check that the PR's head is still the one the agent
-reviewed. Both also take a head that adds only git's own clean merges of the base to it. A PR whose head has been green and mergeable for `queue_minutes` with no
+reviewed. Both also take a head that adds only git's own clean merges of the base to it.
+They take a head whose only new commits merge the base in and leave the PR's own diff as it was too, and print `review carried: <old> -> <new> (base merged only)`.
+A PR whose head has been green and mergeable for `queue_minutes` with no
 review agent on that head is `queued`: `watch` returns `queued: <repo> #<n> <branch> green <m>m with no review on <sha>`,
 and `next` prints the same line, naming the conductor, for the lead to send it (§ Settings, `queue_minutes`). `tell`'s kind (`findings`, `nudge`
 or `resume`) is required and goes in the audit log. `tell` sends only to an idle session. A tell
@@ -1311,12 +1333,51 @@ timeout`. A fallback that cannot start then prints `codex skipped: unreachable (
 skipped: timed out after <N> min (<why>)`. The planning `codex` panes of
 `/plan-epic` are not run this way: `wait`'s timeout bounds them, and the lead closes them.
 
+codex-review runs every codex with `-c approval_policy="never"`, `-c sandbox_mode="read-only"` and `-c web_search="disabled"`, so codex never stops to ask for approval and cannot reach the internet.
+`codex exec review` takes no `-s` or `-a` flag, only `-c`, and codex 0.164.0 accepts each of these keys.
+The read-only sandbox gives codex's commands no network, and with web search off codex has no other way to fetch a page.
+When codex's output holds its exec mode's refusal of a request for approval or input (`<request> is not supported in exec mode`), codex reviewed nothing.
+codex-review then keeps codex's last lines in the `.tail` file, logs `codex=prompted`, prints `codex did not review: <why>` with codex's line, and exits 1, even when codex exited 0.
+When codex fails for no limit, timeout or unreachable output, codex-review prints `codex did not review: codex exited <n>` and exits as codex did.
+Whoever runs codex-review treats either line as a skip: no one runs it again, a builder carries on, and the PR says `codex skipped: <why>`.
+
 A codex review reads the diff. In this repository, swarm-dev's own, its `scripts/test.sh` refuses to
 run under codex, and so does its `make test`: when `CODEX_SANDBOX` or `CODEX_THREAD_ID` is set,
 `scripts/test.sh` prints one line and exits 1 before it runs a file or writes `.swarm/test-runs.tsv`,
 and `make test` then exits 2 with make's own error line after it. `init` copies no test runner, so a
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
+
+**The security pass.** Some stories get a security checklist in codex's review prompt, after the scope rule.
+A story gets it when it is `risk: high`, or when its touches, its title or its scope (the text above its first bold line) name credentials, tokens, secrets, auth, identity or permissions.
+The match ignores case, and "author" does not count as auth.
+The fallback reviewer gets the checklist too, since its brief carries the same prompt.
+The checklist asks about five things, each with its own finding kind:
+- `security-secrets`: a secret printed, logged, written to a file, a commit or a PR, passed on a command line, or inspected with a denylist.
+- `security-auth`: an auth or permission check that is missing, skipped on one path, or checks the wrong subject.
+- `security-injection`: outside input that reaches a shell, a query, a path or a pattern unvalidated.
+- `security-privilege`: a token, role, scope, permission or file mode wider than the change needs.
+- `security-fails-open`: an error, a timeout, a missing value or an empty result that lets the action go ahead.
+
+codex starts each such finding's title with its kind, and the builder's brief says to log the finding under that kind.
+So `swarm.sh flow reviewers` counts each kind apart.
+At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the same five questions of the plan.
+
+In this repository, `make test-docker` runs `make test` inside a Linux container.
+A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
+`scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.
+It takes the same `TESTS`, `JOBS` and `SHARD`, with `JOBS` 4 when none is given, and the container gets 4 CPUs.
+The image has the Ubuntu and Go that the test-shard job in `.github/workflows/ci.yml` names, so a change there reaches the container.
+The checkout is mounted read-only, and the container copies its tracked files and the untracked ones git does not ignore, so an ignored file such as a `.env` never reaches it.
+The run writes nothing into the checkout, and its output comes to the terminal as `make test`'s does.
+Its `.swarm/test-runs.tsv` and `events.tsv` lines land in the main checkout's `.swarm`, as `make test`'s do.
+It takes no slot under the machine-wide cap in `~/.swarm/test-cap`, since the container's processes are not the host's; `--cpus 4` holds its load instead.
+A TERM to the `make` or `select-tests.sh` you started stops the container and removes it.
+Each run copies the checkout and builds the binary before the first file starts, so it pays off on a run of more than a few quick files.
+The first run also builds the image, which takes a few minutes.
+With no docker on PATH, or a docker whose daemon does not answer, it prints one line saying so and fails.
+It never falls back to running the tests on the host.
+The container runs on the machine's own CPU type (arm64 on an Apple Silicon Mac), and CI's runner is amd64, so CI's full run is still the gate.
 
 ## Commands
 

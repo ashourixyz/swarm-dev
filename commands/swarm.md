@@ -12,7 +12,9 @@ Drive the chain end to end, picking up wherever the board says it stands. Requir
 for the sections method.md names, `${CLAUDE_PLUGIN_ROOT}/docs/reference.md` (the commands, and which
 `docs/reference-<group>.md` file holds each other section) and those group files first if you have not this session.
 
-If `<board>/stories/README.md` does not exist, the project has no board yet. Offer to run
+If `<board>/stories/README.md` does not exist, the project has no board yet. First run
+`swarm.sh doctor` from the project's git root. If it prints a `missing:` line, show the user each
+`missing:` line with its fix, and stop: the fixes are theirs. Once it prints none, offer to run
 `swarm.sh init` from the project's git root, and wait for the user's yes before you run it. It adds
 the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook, then tells the user to run `claude` there once
 and accept the folder trust prompt. Only the user can do that, so stop after it.
@@ -83,7 +85,7 @@ Repeat until a step below says stop:
      dependency looks over-broad. Both are stories an agent builds, and the dependency is not in review
      (a story a review holds is left out too). No entry of the story's `touches` clashes with one of
      the dependency's (the same file and the same first word of the part, or both the bare file), and
-     the story's `needs:` line does not name the dependency. Drop it from the story's `depends_on`, so
+     the story's `needs:` line does not name the dependency. An entry on a list file, one whose conflicts `swarm.sh merge` resolves itself, clashes with nothing. Drop it from the story's `depends_on`, so
      the story builds beside its dependency; or keep it and name it in the story's `needs:` line with
      what the story uses from it (`needs: <dep> (the function, the flag, the file)`), which silences
      the line. When you drop it and no other
@@ -718,6 +720,7 @@ Repeat until a step below says stop:
      story or a lead PR, then close this PR and cut the release branch again from the base's latest
      green commit. For a patch, the fix must come from a `fix: true` story or a fix-main build, or the retro gate refuses the patch.
      In swarm-dev's own repo it may also come from a `port: true` story or a PR that changes only files under `tests/`.
+     A Dependabot or Renovate PR that changes only dependency pins does not stop a patch either.
      Stop there, and go back to 1 once the fix is on the base. If it exits 2, gh failed, no checks appeared, they never finished, or the PR's head is not the
      one you named: tell the user
      what it printed and stop. For swarm-dev's own repo, first ask the user whether to move the running agents onto
@@ -857,7 +860,9 @@ The cause says why, one of: `review-rounds`, `false-stall`, `start-failed`, `gpg
 `panes-open`, `story-gone`, `pr-no-story`, `dropped-lines`, `pr-churn`, `load-or-logs`,
 `no-conductor`, `flaky-test`, `classifier`, `upgrade`, `stuck-builder`, `red-main`,
 `reported-early`, `missing-review`, `tell-lost`, `review-stopped` (a review you started again by hand
-because it stopped on a moved head or waited on a builder that had finished), or `other` when none fits. An unknown cause fails
+because it stopped on a moved head or waited on a builder that had finished),
+`hold` (a story you held back by hand), `budget` (work you paused or slowed for the GitHub API or
+usage budget), or `other` when none fits. An unknown cause fails
 and lists them.
 
 Never skip an approval to keep the loop going, never merge red, never merge at all when `merge`

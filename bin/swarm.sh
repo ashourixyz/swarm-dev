@@ -17,6 +17,7 @@
 #   swarm.sh outcomes [--since YYYY-MM-DD]                  one TSV row per builder: story, kind, model, cost, tells, findings, PR, attempt, minutes start → PR → merge, main merges
 #   swarm.sh dataset                                        write .swarm/dataset.jsonl: one JSON line per finished story, its planned inputs (story text, kind, risk, touches, easy, estimate, planner model) and results (diff, attempts, findings rounds, rework, cost, minutes, models, escalations), and was_easy
 #   swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]  one section per bin/lib/flow_*.py: cost (tokens and estimated cost per role), features (each docs/features.tsv feature's uses, metric, baseline, and delete? when unused or unmeasured), merges (stories finished per day, then merge's holds per day by kind), reviewers (findings raised, fixed and declined per reviewer and kind, the split critic's fixes beside its escaped split-gaps per split, and review rounds per PR), throughput (per epic: builders at once, stories per chain, review wait, stacked starts)
+#   swarm.sh optimise [--file <n>[,<n>...]]                read-only: what in the repo slows the swarm down, one numbered line per finding, worst first, each with its evidence and the fix it suggests: CI (slowest jobs and test files, flaky checks, required checks the merge queue never runs or that never fail), clash holds by file, false merge holds by kind, local test times against CI, and settings that do not fit the repo's numbers; --file <n>,...: also write those findings as later stories in one board PR (swarm.sh board-pr)
 #   swarm.sh retro [--since <tag>] [--memory <dir>]        the release retro's report, read-only, with no gh call: the tag (default the newest v<x.y.z> tag on origin's default branch, the local origin/HEAD, with no fetch) and its commit's day, the swarm.sh that wrote it (its commit, or its version when not a git checkout), then one section per bin/lib/retro_<name>.py: findings (the declined out-of-scope and deferred findings since the tag that no story carries), incidents (each lead-hand and user-caught line since the tag in full, and the other incident lines), memories (the lead's swarm-dev memory notes in --memory <dir>, by default Claude Code's memory folder for this project, each with its name and description, then a count of the other notes it skipped), reaped (each reap line in events.tsv since the window's day, a count per target, and that a fallback reviewer killed on its timeout writes none)
 #   swarm.sh handover <dir> [--memory <dir>]             write into <dir> (new or empty, outside the repo) what another machine needs that git does not carry: swarm/ (.swarm/ without session logs, agent session ids, this machine's pane and workspace records, launch wrappers, locks, pid files and auto-mode-done, or files named like a token, key or secret), board.patch (the main checkout's uncommitted board edits), snapshot.md (open PRs and this project's agents) and RESTORE.md (how to restore each into a fresh clone, and what it skipped); the lead's memory folder only with --memory
 #   swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr-url> <text>  log one review finding that was fixed (or, --declined, declined for <reason>: out-of-scope, nit, wrong or deferred, with --because the builder's own reason in one line; or, --filed, a declined out-of-scope or deferred one filed as a story, so next stops offering it), by its kind and the reviewer that raised it: codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic, or escaped for a defect found after its PR merged, and with --round the review round it came from, 0 for a plan or board PR (the outer loop)
@@ -47,7 +48,9 @@
 #   swarm.sh board-pr done <name>                           remove board/<name> on origin and here, and the worktree, once its PR merged or closed (or with no PR, nothing past the base)
 #   swarm.sh findings <repo> <pr>                           every check-run note on a PR's head, its open code-scanning alerts, and each new test with no FAIL line in its body
 #   swarm.sh watch [--epic <slug>|--backlog] [repo...]      wait until a story PR needs the lead (or waits queue_minutes, green, for a review), print why, and exit; with --epic or --backlog, also once when a story PR of theirs opens
-#   swarm.sh config [key]                                   the project's settings and where each came from, or one value
+#   swarm.sh config [key|--table]                           the project's settings and where each came from, or one value; --table: the table of every setting, its default and what it does, from bin/settings/
+#   swarm.sh doctor                                         read-only: one line per thing a first /swarm-dev:swarm needs (claude and this folder's trust, herdr, its version and this shell inside it, gh and its login, git and a GitHub origin, python3 3.9+, sha256sum or shasum, bash, codex with codex = on, the swarm binary, the merge allow rule with merge = agent): ok, or missing: with what it is for and the command that installs or fixes it here (brew, apt, else a link); exit 1 when any is missing
+#   swarm.sh stalls                                         read-only, with no time limit: one line per stall, with its age and exit, in next's idle: and wait --lead's unmerged: forms: a ready story with no build past queue_minutes, a blocked story whose depends_on have all merged, a ready story whose PR's head passed review and nobody merged or handed on, and a conductor herdr shows idle with such ready stories; no line when nothing stalls
 #   swarm.sh init [--auto-mode-done]                        from a git repo's root: add the board, .claude/swarm/ and the .gitignore lines, and print the Claude Code steps left to you; --auto-mode-done: record (in .swarm/auto-mode-done) that you ran /auto-mode-setup, writing nothing outside .swarm/
 #   swarm.sh base <repo>                                    the base branch a repo's stories start from and its PRs go into
 #   swarm.sh codex-review <base>                            codex's review of this directory against origin/<base>, stopped after codex_minutes; with SWARM_STORY=<slug>, against that story's touches and Done when, and with SWARM_PR=<its PR URL> also shown the findings declined on that PR before; with codex = off, prints codex skipped: off and starts no codex
@@ -127,18 +130,60 @@ SWARM_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # MARKETPLACE, the marketplace it was installed from, from <root>'s path. Claude Code installs a plugin
 # at <dir>/plugins/cache/<marketplace>/<plugin>/<version>, so swarm-dev@swarm-dev-pre sits at
 # plugins/cache/swarm-dev-pre/swarm-dev/<version>. Only whole path segments count: the two above
-# <marketplace> must be exactly plugins, then cache. Any other path (a git checkout, a test's tree)
-# leaves swarm-dev@swarm-dev and swarm-dev. It uses parameter expansion alone, as every call pays for it.
+# <marketplace> must be exactly plugins, then cache, and PLUGIN_CACHED is then set. Any other path (a
+# git checkout, a test's tree) leaves swarm-dev@swarm-dev and swarm-dev, and PLUGIN_CACHED empty: an
+# update reads the install from Claude Code's record then (plugin_installed). It uses parameter
+# expansion alone, as every call pays for it.
 PLUGIN=swarm-dev@swarm-dev
 MARKETPLACE=swarm-dev
+PLUGIN_CACHED=""
 plugin_id() {
   local up="${1%/*}" plugin market
   plugin="${up##*/}"; up="${up%/*}"
   market="${up##*/}"; up="${up%/*}"
   [[ -n "${plugin}" && -n "${market}" && "${up}" == */plugins/cache ]] || return 0
-  PLUGIN="${plugin}@${market}"; MARKETPLACE="${market}"
+  PLUGIN="${plugin}@${market}"; MARKETPLACE="${market}"; PLUGIN_CACHED=1
 }
 plugin_id "${SWARM_HOME}"
+
+# plugin_installed — for a copy outside the plugin cache (PLUGIN_CACHED empty: plugin_id), such as a git
+# checkout, set PLUGIN and MARKETPLACE to the one install of this plugin (the name in PLUGIN) that has a
+# user entry in Claude Code's installed_plugins.json, under CLAUDE_CONFIG_DIR or ~/.claude. With none
+# (or no file), more than one, or a file it cannot read, it changes neither, sets PLUGIN_WHY to why,
+# ending with the claude plugin update to run for each install it found, and returns 1. A copy in the
+# cache returns 0 at once and reads nothing. Only an update calls it: the read is a process start.
+PLUGIN_WHY=""
+plugin_installed() {
+  local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" out
+  PLUGIN_WHY=""
+  [[ -z "${PLUGIN_CACHED}" ]] || return 0
+  if out="$(python3 -I -c '
+import json, sys
+f, name = sys.argv[1], sys.argv[2]
+run = "run claude plugin update %s@<marketplace> for the install you mean" % name
+try:
+    with open(f) as fh:
+        d = json.load(fh)
+    ids = sorted(k for k, es in d["plugins"].items()
+                 if k.partition("@")[0] == name and k.partition("@")[2] and isinstance(es, list)
+                 and any(isinstance(e, dict) and e.get("scope") == "user" for e in es))
+except FileNotFoundError:
+    ids = []
+except Exception:
+    print("%s could not be read: %s" % (f, run)); sys.exit(1)
+if len(ids) == 1:
+    print(ids[0]); sys.exit(0)
+if not ids:
+    print("%s records no user install of %s: %s" % (f, name, run))
+else:
+    print("%s records %d user installs of %s (%s): run %s" % (f, len(ids), name, ", ".join(ids),
+          " or ".join("claude plugin update " + i for i in ids)))
+sys.exit(1)' "${file}" "${PLUGIN%@*}" 2>/dev/null)"; then
+    PLUGIN="${out}"; MARKETPLACE="${out#*@}"; return 0
+  fi
+  PLUGIN_WHY="${out:-python3 could not read ${file}}"
+  return 1
+}
 
 # Where the newest version this copy can get is published: plugin.json on the ref its marketplace
 # follows, prerelease for swarm-dev-pre and stable for any other (a checkout included). main runs ahead
@@ -272,13 +317,16 @@ print(p)' "$1" "$2" 2>/dev/null)" && { printf '%s\n' "${out}"; return 0; }
 }
 
 # update_plugin — fetch the newest version of the plugin this copy is installed as (MARKETPLACE, then
-# PLUGIN: plugin_id), then run the copy Claude Code loads next (installed_path) once: its swarm.sh version
+# PLUGIN: plugin_id, or from a copy outside the cache plugin_installed, which with no one install prints
+# a warning: line naming why and what to run, updates nothing and exits 0), then run the copy Claude
+# Code loads next (installed_path) once: its swarm.sh version
 # fetches or builds that copy's binary, within UPDATE_WAIT seconds, its output shown. When that copy cannot
 # be found, or its run fails or passes the bound, one line says why and that swarm.sh version after the
 # restart fetches it; update still exits 0. This copy fetches nothing for itself. Claude Code loads the new
 # version on its next start.
 update_plugin() {
   local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" path why="" rc=0
+  plugin_installed || { echo "warning: the plugin was not updated: ${PLUGIN_WHY}"; return 0; }
   claude plugin marketplace update "${MARKETPLACE}"
   claude plugin update "${PLUGIN}"
   if ! path="$(installed_path "${file}" "${PLUGIN}")"; then
@@ -374,45 +422,43 @@ if [[ "${PATH}" != "${GH_SHIM}" && "${PATH}" != "${GH_SHIM}:"* ]]; then
   export PATH="${GH_SHIM}${GH_PATH:+:${GH_PATH}}"
 fi
 
-# Settings, with their defaults. CFG_<key> is the value, SRC_<key> where it came from.
-CFG_board_dir=docs
-CFG_repos_dir=""        # empty: the project dir's parent
-CFG_base_branches=""    # empty: origin's default branch; else branches to try in order, such as dev main
-CFG_sign_commits=false  # true: every commit and merge is signed (swarm.sh's own and each agent's), or the agent stops
-CFG_merge=human         # human: a PR that is ready waits on the board for you, unless an HLD grants merge (merge_grant)
-CFG_stall_minutes=30    # an agent working this long with no sign of life (a builder: commit, PR update or swarm action) is stalled?; a busy one whose pane has not changed, stuck
-CFG_queue_minutes=30    # a story PR green and mergeable this long with no review agent on its head is queued: (watch, next); a ready story with no build this long gets next's idle: line; a reviewed story PR left unmerged this long gets wait --lead's unmerged: line
-CFG_question_minutes=60 # an agent wait --lead finds on the same prompt this long gets its prompt: line again, naming its wait, once each such period; status lists it under Waiting on you
-CFG_sonnet_share=0      # N > 0: 1 in N code stories with easy: true and without risk: high is built on Sonnet (code-sonnet), to compare
-CFG_risky_effort=xhigh  # the effort a risk: high code story is built at (code-risky): xhigh, or high to trial it
-CFG_escalate_after=2   # N > 0: a story whose attempts: reaches N is built as escalate (Fable); 0 is off
-CFG_escalate_ladder=""  # empty: off; else models low to high, such as sonnet,opus,fable: step-up hands a build to the next one
-CFG_step_up_findings=3  # with escalate_ladder set, the findings round of a build that steps it up instead of being sent
-CFG_top_rung_rounds=2   # with escalate_ladder set, the findings round on its top rung that holds the story for the lead
-CFG_builder_subagent_model=""  # empty: building roles' subagents keep Claude Code's choice; else forced to this model
-CFG_goal=off            # N > 0: each builder gets a goal condition (.swarm/briefs/<slug>.goal.md) bounded at N turns
-CFG_codex=on            # off: no codex review of story code; the review agent triages the PR's review bot in its place
-CFG_codex_minutes=10    # codex-review stops a codex review that runs this long, a rate-limit retry included
-CFG_fallback_reviewer="" # empty: a codex usage or rate limit, unreachable codex or timeout skips codex's review; else a review agent on this model reviews in its place
-# shellcheck disable=SC2034 # lead: nothing reads it since dash was deleted; a config that sets it still loads
-CFG_lead=off            # kept so a config that sets it still loads
-CFG_merge_admin=off     # on: swarm.sh merge passes --admin to gh pr merge, once its own checks pass (a ruleset that wants an approving review)
-CFG_merge_protected=off # on: under merge = agent, swarm.sh merge does not hold a reviewed story PR that changes a protected path; its other holds stay
-# code: the same, but only for a PR whose protected paths are all swarm-dev's own Go packages (OWN_CODE)
-CFG_merge_costs=off     # on: under merge = agent, swarm.sh merge does not hold a PR for a story's costs: (costs_lifted); its other holds stay
-CFG_review_verify=ci    # full: a review agent's round 1 may run the selected tests and check mutation proofs; ci: every round trusts CI
-CFG_demote_kinds=""      # empty: off; else finding kinds, comma-separated, that rounds before the round cap send only as a regression or a now-false line
-# shellcheck disable=SC2034 # nothing reads it yet; epic-guard-board-pr does
-CFG_lead_epics=off      # on: the lead may set an epic active on its own; off: an epic goes active only through the user or a grant
-# shellcheck disable=SC2034 # hooks/lead-stop.sh reads it through swarm.sh config lead_stop
-CFG_lead_stop=on        # off: the lead's Stop hook allows every stop at once and reads no step
-CFG_commit_trailers=""  # empty: none; else trailers every builder adds to each commit, ; between several
-CFG_agent_env=""        # empty: none; else variable names every agent gets with the session's values, such as a provider's key
-CFG_usage_warn_percent="" # empty: off; else a percent, 1 to 100: wait --lead warns once a usage week when the usage estimate reaches it
-# shellcheck disable=SC2034 # commands/swarm.md reads it through swarm.sh config plan_parallel
-CFG_plan_parallel=3     # how many epics the lead plans at once; a higher number costs more load and tokens
-CONFIG_KEYS="board_dir repos_dir base_branches sign_commits merge stall_minutes queue_minutes question_minutes sonnet_share risky_effort escalate_after escalate_ladder step_up_findings top_rung_rounds builder_subagent_model goal codex codex_minutes fallback_reviewer lead merge_admin merge_protected merge_costs review_verify demote_kinds lead_epics lead_stop commit_trailers agent_env usage_warn_percent plan_parallel"
-for _key in ${CONFIG_KEYS}; do printf -v "SRC_${_key}" default; done
+# Settings: one file per key in bin/settings/, named <NNN>-<key>, so two PRs that each add a setting
+# touch only their own files. Each holds `default: <value>`, `check: <kind>` and `row: <its line in the
+# settings table>`; internal/config reads the same files. load_settings reads them in name order,
+# which is CONFIG_KEYS' order, and sets CFG_<key> (the value), SRC_<key> (where it came from),
+# CHECK_<key> (how load_config checks a value) and ROW_<key> (what `config --table` prints). A check is `positive`, `non-negative`,
+# `one of <word>...`, or `code` for a key load_config's case has an arm for. It reads with builtins
+# only, so a setting adds no process start.
+SETTINGS_DIR="${SWARM_HOME}/bin/settings"
+load_settings() {
+  local LC_ALL=C f key line def chk row
+  CONFIG_KEYS=""
+  for f in "${SETTINGS_DIR}"/[0-9][0-9][0-9]-*; do
+    [[ -f "${f}" ]] || die "${SETTINGS_DIR}: no settings: each is a file <NNN>-<key>"
+    key="${f##*/}"; key="${key#*-}"
+    [[ "${key}" =~ ^[a-z_]+$ ]] || die "${f}: a setting's name is lowercase letters and _, not '${key}'"
+    [[ " ${CONFIG_KEYS} " != *" ${key} "* ]] || die "${f}: ${key} has another file in ${SETTINGS_DIR}"
+    def="" chk="" row=""
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+      case "${line}" in
+        default:*) def="${line#default:}"; def="${def# }" ;;
+        check:*) chk="${line#check: }" ;;
+        row:*) row="${line#row: }" ;;
+      esac
+    done < "${f}"
+    [[ "${row}" == "| \`${key}\` | "*" |" ]] || die "${f}: its row must be the table's line for ${key}: | \`${key}\` | <default> | <what it does> |"   # loose-match: ok key is only [a-z_], checked above
+    case "${chk}" in
+      positive|non-negative|code|"one of "?*) ;;
+      *) die "${f}: check must be positive, non-negative, one of <words> or code, not '${chk}'" ;;
+    esac
+    printf -v "CFG_${key}" '%s' "${def}"
+    printf -v "SRC_${key}" default
+    printf -v "CHECK_${key}" '%s' "${chk}"
+    printf -v "ROW_${key}" '%s' "${row}"
+    CONFIG_KEYS+="${CONFIG_KEYS:+ }${key}"
+  done
+}
+load_settings
 # Keys an older swarm-dev read: a config that sets one still loads, with a warning, whatever its value.
 REMOVED_KEYS="pr_per finished review_bot keep_panes"
 
@@ -423,7 +469,7 @@ FINDING_KIND_MAX=32
 # load_config — read CONFIG_FILE as `key = value` lines. It is parsed, never sourced, so it cannot run
 # code; a `$` or backtick is refused so nobody expects it to expand. Any bad line stops the script.
 load_config() {
-  local n=0 line key value where words w trailer='[A-Za-z][A-Za-z0-9-]*: [^;]*[^;[:space:]]'
+  local n=0 i line key value where words w check trailer='[A-Za-z][A-Za-z0-9-]*: [^;]*[^;[:space:]]'
   [[ -f "${CONFIG_FILE}" ]] || return 0
   while IFS= read -r line || [[ -n "${line}" ]]; do
     n=$((n + 1)); where="${CONFIG_FILE}:${n}"
@@ -437,7 +483,22 @@ load_config() {
       echo "swarm: warning: ${where}: ${key} was removed and is ignored; delete the line" >&2; continue
     fi
     [[ "${value}" != *'$'* && "${value}" != *'`'* ]] || die "${where}: ${key}: \$ and backticks are not expanded; write the value out"
-    case "${key}" in
+    [[ " ${CONFIG_KEYS} " == *" ${key} "* ]] || die "${where}: unknown key '${key}' (known: ${CONFIG_KEYS})"
+    check="CHECK_${key}"; check="${!check}"
+    case "${check}" in
+      positive)
+        [[ "${value}" =~ ^[1-9][0-9]*$ ]] || die "${where}: ${key} must be a positive whole number, not '${value}'" ;;
+      non-negative)
+        [[ "${value}" =~ ^(0|[1-9][0-9]*)$ ]] || die "${where}: ${key} must be a non-negative whole number, not '${value}'" ;;
+      "one of "*)
+        read -r -a words <<< "${check#one of }"
+        if [[ -z "${value}" || "${value}" == *" "* || " ${words[*]} " != *" ${value} "* ]]; then
+          # The words as the message says them: "a or b", "a, b or c".
+          w=""; for ((i = 0; i < ${#words[@]} - 1; i++)); do w+="${w:+, }${words[i]}"; done
+          die "${where}: ${key} must be ${w:+${w} or }${words[${#words[@]} - 1]}, not '${value}'"
+        fi ;;
+    esac
+    [[ "${check}" != code ]] || case "${key}" in
       board_dir|repos_dir)
         [[ -n "${value}" ]] || die "${where}: ${key} is empty"
         # init writes board_dir into quoted strings in CI's gate and the pre-commit hook.
@@ -446,20 +507,10 @@ load_config() {
         [[ "${value}" == "~" || "${value}" == "~/"* ]] && value="${HOME}${value:1}" ;;
       base_branches)
         [[ "${value}" =~ ^[A-Za-z0-9._/[:space:]-]*$ ]] || die "${where}: base_branches must be branch names separated by spaces, such as dev main, not '${value}'" ;;
-      sign_commits)
-        [[ "${value}" == true || "${value}" == false ]] || die "${where}: sign_commits must be true or false, not '${value}'" ;;
-      merge)
-        [[ "${value}" == human || "${value}" == agent ]] || die "${where}: merge must be human or agent, not '${value}'" ;;
-      stall_minutes|queue_minutes|question_minutes|codex_minutes|step_up_findings|plan_parallel)
-        [[ "${value}" =~ ^[1-9][0-9]*$ ]] || die "${where}: ${key} must be a positive whole number, not '${value}'" ;;
       top_rung_rounds)
         # 1 would hold the first findings round after the lead's reset too, so no findings ever reach the builder.
         [[ "${value}" =~ ^[1-9][0-9]*$ && "${value}" -ge 2 ]] \
           || die "${where}: top_rung_rounds must be a whole number of 2 or more, not '${value}': at 1, every findings round after the lead lifts a top-rung hold would hold it again" ;;
-      sonnet_share|escalate_after)
-        [[ "${value}" =~ ^(0|[1-9][0-9]*)$ ]] || die "${where}: ${key} must be a non-negative whole number, not '${value}'" ;;
-      risky_effort)
-        [[ "${value}" == xhigh || "${value}" == high ]] || die "${where}: risky_effort must be xhigh or high, not '${value}'" ;;
       escalate_ladder)
         # Its models are checked once LADDER_MODELS is defined (model_rank).
         [[ "${value}" =~ ^([a-z0-9.-]+(,[a-z0-9.-]+)*)?$ ]] || die "${where}: escalate_ladder must be models separated by commas, such as sonnet,opus,fable, not '${value}'" ;;
@@ -467,18 +518,6 @@ load_config() {
         [[ "${value}" =~ ^[A-Za-z0-9._-]*(\[1m\])?$ ]] || die "${where}: ${key} must be a model name such as haiku, not '${value}'" ;;
       goal)
         [[ "${value}" == off || "${value}" =~ ^[1-9][0-9]*$ ]] || die "${where}: goal must be off or a positive whole number of turns, not '${value}'" ;;
-      lead)
-        [[ "${value}" == off || "${value}" == session ]] || die "${where}: lead must be off or session, not '${value}'" ;;
-      merge_admin)
-        [[ "${value}" == off || "${value}" == on ]] || die "${where}: merge_admin must be off or on, not '${value}'" ;;
-      merge_protected)
-        [[ "${value}" == off || "${value}" == on || "${value}" == code ]] || die "${where}: merge_protected must be off, on or code, not '${value}'" ;;
-      codex)
-        [[ "${value}" == off || "${value}" == on ]] || die "${where}: codex must be off or on, not '${value}'" ;;
-      merge_costs)
-        [[ "${value}" == off || "${value}" == on ]] || die "${where}: merge_costs must be off or on, not '${value}'" ;;
-      review_verify)
-        [[ "${value}" == ci || "${value}" == full ]] || die "${where}: review_verify must be ci or full, not '${value}'" ;;
       demote_kinds)
         # Each kind as log-finding takes it, so a kind the review agent logs can match the list.
         # read drops a trailing empty field, so a value ending in a comma gets one back to refuse.
@@ -488,10 +527,6 @@ load_config() {
           [[ "${w}" =~ ${FINDING_KIND_RE} && ${#w} -le ${FINDING_KIND_MAX} ]] \
             || die "${where}: demote_kinds: '${w}' is not a finding kind; name kinds separated by commas, each short kebab-case (${FINDING_KIND_MAX} characters at most), such as duplicate-code,efficiency, not '${value}'"   # loose-match: ok FINDING_KIND_RE is a fixed regex
         done ;;
-      lead_epics)
-        [[ "${value}" == off || "${value}" == on ]] || die "${where}: lead_epics must be off or on, not '${value}'" ;;
-      lead_stop)
-        [[ "${value}" == off || "${value}" == on ]] || die "${where}: lead_stop must be off or on, not '${value}'" ;;
       commit_trailers)
         [[ -z "${value}" || "${value}" =~ ^${trailer}([[:space:]]*\;[[:space:]]*${trailer})*$ ]] \
           || die "${where}: commit_trailers must be trailers such as Co-Authored-By: Name <email>, ; between several, not '${value}' (a # starts a comment, so no trailer can hold one)" ;;   # loose-match: ok trailer is a fixed regex
@@ -504,7 +539,6 @@ load_config() {
         for w in ${words[@]+"${words[@]}"}; do
           [[ "${w}" =~ ^[A-Z_][A-Z0-9_]*$ ]] || die "${where}: agent_env: '${w}' is not a variable name ([A-Z_][A-Z0-9_]*)"
         done ;;
-      *) die "${where}: unknown key '${key}' (known: ${CONFIG_KEYS})" ;;
     esac
     printf -v "CFG_${key}" '%s' "${value}"
     printf -v "SRC_${key}" '%s' "${where}"
@@ -518,6 +552,7 @@ abs_path() { if [[ "$1" == /* ]]; then echo "$1"; else echo "${PROJECT_DIR}/$1";
 # (a board outside the repo gives its full path, with the /). Read from BOARD when called, so it
 # follows init_project, which resolves BOARD once it has made the board.
 board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
+# shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
 BOARD="$(abs_path "${CFG_board_dir}")"
 [[ -d "${BOARD}" ]] && BOARD="$(cd "${BOARD}" && pwd -P)"   # so a board_dir with .. is compared as the real path
 REPOS_DIR="$(dirname "${PROJECT_DIR}")"; [[ -z "${CFG_repos_dir}" ]] || REPOS_DIR="$(abs_path "${CFG_repos_dir}")"
@@ -532,6 +567,11 @@ PANES_PER_TAB=4
 
 show_config() {
   local key v
+  if [[ "${1:-}" == --table ]]; then
+    printf '%s\n' '| Key | Default | What it does |' '|---|---|---|'
+    for key in ${CONFIG_KEYS}; do v="ROW_${key}"; printf '%s\n' "${!v}"; done
+    return
+  fi
   if [[ -n "${1:-}" ]]; then
     case "$1" in
       board_dir) echo "${BOARD}" ;;
@@ -595,7 +635,9 @@ base_for() {
 
 # The model and effort for each role. This is the one place the policy lives
 # (docs/reference-models.md § Model and effort explains the reasoning). ROLE_GROUPS lists every role policy
-# knows, by group: the usage message reads it.
+# knows, by group: the usage message reads it. A role whose model is one of LADDER_MODELS below min_model
+# runs on min_model at its own effort; any other model (codex's, a full model name in fallback_reviewer)
+# is left as it is.
 ROLE_GROUPS="design:epic,epic-review,hld,hld-review,hld-lead planning:survey,lead,skeptic,critic,codex building:code,code-risky,code-sonnet,docs,chore,escalate conducting:conduct,review,review-fallback"
 roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r//,/ }"; echo "${r# }"; }
 # BUILDER_ROLES: the building group, the roles that build a story (outcomes, builder_subagent_model),
@@ -604,28 +646,35 @@ roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r/
 LEGACY_BUILDER_ROLES="verify"
 BUILDER_ROLES="${ROLE_GROUPS#*building:}"; BUILDER_ROLES="${BUILDER_ROLES%% *}"; BUILDER_ROLES="${BUILDER_ROLES//,/ } ${LEGACY_BUILDER_ROLES}"
 policy() {
+  local line model below=" ${LADDER_MODELS} "
+  # shellcheck disable=SC2154 # CFG_risky_effort and CFG_min_model are set from bin/settings/ by load_settings
   case "$1" in
-    epic)       echo "claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
-    epic-review) echo "claude fable xhigh" ;;  # attacks the finished draft before it is agreed
-    hld)        echo "claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
-    hld-review) echo "claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
-    hld-lead)   echo "claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
-    survey)     echo "claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
-    lead)       echo "claude opus xhigh" ;;    # one decomposition decides the whole epic
-    skeptic)    echo "claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
-    critic)     echo "claude opus high" ;;
-    codex)      echo "codex default high" ;;   # a different model family, read-only
-    code)       echo "claude opus high" ;;
-    code-risky) echo "claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
-    code-sonnet) echo "claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
-    docs)       echo "claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
-    chore)      echo "claude haiku medium" ;;  # mechanical edits with a checkable result
-    escalate)   echo "claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
-    conduct)    echo "claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
-    review)     echo "claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
-    review-fallback) echo "claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
+    epic)       line="claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
+    epic-review) line="claude fable xhigh" ;;  # attacks the finished draft before it is agreed
+    hld)        line="claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
+    hld-review) line="claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
+    hld-lead)   line="claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
+    survey)     line="claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
+    lead)       line="claude opus xhigh" ;;    # one decomposition decides the whole epic
+    skeptic)    line="claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
+    critic)     line="claude opus high" ;;
+    codex)      line="codex default high" ;;   # a different model family, read-only
+    code)       line="claude opus high" ;;
+    code-risky) line="claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
+    code-sonnet) line="claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
+    docs)       line="claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
+    chore)      line="claude haiku medium" ;;  # mechanical edits with a checkable result
+    escalate)   line="claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
+    conduct)    line="claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
+    review)     line="claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
+    review-fallback) line="claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
     *) die "unknown role '$1' ($(roles))" ;;
   esac
+  # The models below the floor, each between spaces; builtins only, so a policy read starts no process.
+  below="${below%%" ${CFG_min_model} "*} "
+  model="${line#* }"; model="${model%% *}"
+  [[ "${below}" != *" ${model} "* ]] || line="${line%% *} ${CFG_min_model} ${line##* }"
+  echo "${line}"
 }
 
 # LADDER_MODELS: the models a building role runs on, low to high (the policy's). escalate_ladder names
@@ -741,7 +790,7 @@ done
 INTERVENE_KINDS="lead-hand user-caught"
 
 # INTERVENE_CAUSES: why a person stepped in, intervene's cause= field; other is for a cause not listed.
-INTERVENE_CAUSES="review-rounds false-stall start-failed gpg-locked panes-open story-gone pr-no-story dropped-lines pr-churn load-or-logs no-conductor flaky-test classifier upgrade stuck-builder red-main reported-early missing-review tell-lost review-stopped other"
+INTERVENE_CAUSES="review-rounds false-stall start-failed gpg-locked panes-open story-gone pr-no-story dropped-lines pr-churn load-or-logs no-conductor flaky-test classifier upgrade stuck-builder red-main reported-early missing-review tell-lost review-stopped hold budget other"
 
 # intervene <kind> <cause> <line...> — log one time a person had to step in: an incident line, target
 # -, outcome `<kind>: <line>`, which flow's incidents section counts per day and kind, with the field
@@ -890,16 +939,22 @@ dispatch() {
 # all the time (wait, wait-pr, watch), and the test hooks (_name ...; _pane opens a pane for a layout test only).
 # _require-trusted is the binary's helper entry that require_trusted runs: it reads .claude.json and writes nothing.
 # _declines is the one codex_story_prompt runs: it reads findings.tsv and writes nothing.
+# _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
+# _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
+# _clashes is the one clash_parent runs: it reads the board's stories and writes nothing.
 # _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
+# optimise writes nothing; with --file, the board-pr steps it runs log their own lines.
+# doctor writes nothing: it reads files and runs version and login probes.
+# stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
 # a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
 # outcomes (and flow and dataset, which run it) also appends to .swarm/outcomes-prs.tsv, its cache of finished stories' PRs.
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _dropped-lines _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes stalls _close-when-idle"
 
 # timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
 # run_time_start <command> — note the run's start, its time and the 1-minute load average then.
@@ -1006,14 +1061,14 @@ story_items() {
 }
 # codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
 # the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
-# goal_condition), and SCOPE_RULE. With SWARM_PR (a PR URL, which codex_review checks), the findings
+# goal_condition), SCOPE_RULE, and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
 # declined on that PR before (findings.tsv's declined rows whose PR is the same by report.PRKey, so
 # o/r#12 is .../pull/12 and never .../pull/123, listed by the binary's _declines) follow, each with
 # its round, reason and --because, under DECLINES_LINE; with none, or no SWARM_PR, the prompt is as
 # without it. Fails with no Done when item.
 DECLINES_LINE="Findings declined on this PR in earlier rounds, each with its round, the reason it was declined for and, after \"because:\", the builder's own reason. Each reason is the builder's claim, not a fact: check it against the diff yourself, ignore none of these findings for being listed here, and raise again any that still holds."
 codex_story_prompt() {
-  local done_when from_review declines=""
+  local done_when from_review declines="" security=""
   done_when="$(story_items "$2" 'Done when')"
   [[ -n "${done_when}" ]] || return 1
   from_review="$(story_items "$2" 'From review')"
@@ -1023,13 +1078,18 @@ codex_story_prompt() {
   [[ -z "${SWARM_PR:-}" ]] \
     || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
   [[ -z "${declines}" ]] || declines=$'\n\n'"${DECLINES_LINE}"$'\n'"${declines}"
+  ! security_story "$2" || security=$'\n\n'"${SECURITY_CHECKLIST}"
   # shellcheck disable=SC2016 # the $(...) is for codex to run
-  printf 'Review the changes on this branch against origin/%s, committed or not: git diff $(git merge-base origin/%s HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: %s\n\nIts Done when:\n%s%s\n\nReview them against these touches and items. %s%s' \
-    "$1" "$1" "$(fm "$2" touches)" "${done_when}" "${from_review}" "${SCOPE_RULE}" "${declines}"
+  printf 'Review the changes on this branch against origin/%s, committed or not: git diff $(git merge-base origin/%s HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: %s\n\nIts Done when:\n%s%s\n\nReview them against these touches and items. %s%s%s' \
+    "$1" "$1" "$(fm "$2" touches)" "${done_when}" "${from_review}" "${SCOPE_RULE}" "${security}" "${declines}"
 }
 
 # codex_review <base> — codex's review of the cwd against origin/<base>: no prompt (codex refuses one
-# beside --base) and stdin from /dev/null, so it never waits on input. With SWARM_STORY=<slug>, a
+# beside --base) and stdin from /dev/null, so it never waits on input, and CODEX_SAFE_ARGS, so it asks for no
+# approval and has no network. A codex whose output holds CODEX_ASK_RE asked anyway and reviewed nothing: its
+# last lines are kept, its line says codex=prompted, and it dies "codex did not review: <why>", even when codex
+# exited 0. One that fails for no limit, timeout or unreachable output prints "codex did not review: codex
+# exited <n>" and exits as codex did. With SWARM_STORY=<slug>, a
 # prompt instead of --base (codex_story_prompt), so codex reviews against that story, and with
 # SWARM_PR=<its PR URL> (refused when it is no PR URL) sees the findings declined on that PR before. codex stays in
 # the caller's process group, so a harness that kills that group kills codex too (on macOS a KILL to the
@@ -1057,7 +1117,7 @@ codex_story_prompt() {
 # With codex = off it starts no codex, for any caller: it prints "codex skipped: off" and exits 0, its
 # line saying codex=off, so a call a brief no longer asks for does nothing.
 codex_review() {
-  local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck
+  local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck asked
   [[ -n "$1" ]] || die "usage: swarm.sh codex-review <base>"
   args=(--base "origin/$1")
   [[ -z "${SWARM_PR:-}" || "${SWARM_PR}" =~ ^https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+$ ]] \
@@ -1097,7 +1157,7 @@ codex_review() {
     tpid=$!
     # shellcheck disable=SC2064
     trap "codex_cleanup ${tpid} ${files}" EXIT
-    codex exec review "${args[@]}" < /dev/null > "${dir}/fifo" 2>&1 &
+    codex exec review "${CODEX_SAFE_ARGS[@]}" "${args[@]}" < /dev/null > "${dir}/fifo" 2>&1 &
     pid=$!
     # shellcheck disable=SC2064 # this codex's pid, fixed now
     trap "stop_codex ${pid}; exit 143" TERM HUP
@@ -1133,7 +1193,14 @@ codex_review() {
     [[ ${rc} -eq 0 ]] || codex_keep_tail "$1" "${log}" "${rc}"
     [[ ${rc} -eq 0 || -n "${CODEX_LIMIT_KIND}" ]] || CODEX_LIMIT_KIND="$(codex_limit "${log}")"
     if [[ -z "${CODEX_LIMIT_KIND}" ]]; then
-      if [[ ${rc} -eq 0 ]]; then codex_end reviewed; else codex_end failed; fi
+      # A codex that asked for approval or input got none, so it reviewed nothing, whatever its exit.
+      asked="$(grep -m 1 -E "${CODEX_ASK_RE}" "${log}" | cut -c 1-200 || true)"   # loose-match: ok CODEX_ASK_RE is a regex
+      if [[ -n "${asked}" ]]; then
+        [[ ${rc} -ne 0 ]] || codex_keep_tail "$1" "${log}" "${rc}"
+        codex_end prompted
+        die "codex did not review: it asked for approval or input, which codex-review never gives (${asked})"
+      fi
+      if [[ ${rc} -eq 0 ]]; then codex_end reviewed; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
       return "${rc}"
     fi
     # Not the slug alone, which is also its builder's agent name: login_incident would take this
@@ -1172,8 +1239,8 @@ codex_review() {
 # ends): the incident lines' slug= and role= (codex_review's local fields, which codex_fallback and
 # fallback_skip see as they run inside it) and codex=<how>, how the run ended: reviewed (codex reviewed),
 # fallback (the fallback reviewer reviewed in codex's place), skipped (neither did, after a limit, an
-# unreachable codex or the timeout), failed (codex exited non-zero for none of those) or off (codex = off,
-# so no codex started). Called once,
+# unreachable codex or the timeout), failed (codex exited non-zero for none of those), off (codex = off,
+# so no codex started) or prompted (codex asked for approval or input, CODEX_ASK_RE). Called once,
 # where the run ends. flow's reviewers section reads it to list the PRs that merged with no codex review.
 codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1"; }
 
@@ -1201,6 +1268,17 @@ codex_cleanup() {
   shift; rm -rf "$@"
 }
 
+# CODEX_SAFE_ARGS: the settings every codex run gets, so it never stops to ask for approval and cannot reach
+# the internet. codex's exec review command takes no -s or -a, only -c; codex 0.164.0's --strict-config rejects an
+# unknown -c key by name, and accepts each of these. Approvals never (0.164.0's exec mode forces that too, and
+# its header says `approval: never`), the read-only sandbox, whose commands have no network (a curl there
+# cannot resolve a host), and web search off. The workspace-write sandbox's network setting would do nothing here.
+CODEX_SAFE_ARGS=(-c 'approval_policy="never"' -c 'sandbox_mode="read-only"' -c 'web_search="disabled"')
+# CODEX_ASK_RE: codex's own line when its exec mode refuses a request for approval or for the user's input, so
+# the run reviewed nothing. From codex 0.164.0's strings: `<request> is not supported in exec mode for thread <id>`,
+# <request> being command execution, file change, permissions, apply_patch or exec command approval, or
+# request_user_input. Matched anywhere in the output, as its prefix is not known; a false match fails safe.
+CODEX_ASK_RE="(approval|request_user_input) is not supported in exec mode"
 # CODEX_LIMIT_RE: codex's own usage-limit line, as `codex exec` prints it (ERROR: or ■ before it,
 # and a curly apostrophe: "ERROR: You’ve hit your usage limit. Upgrade to Pro ...").
 CODEX_LIMIT_RE="^(ERROR: |■ )?You(’ve|'ve| have) hit your usage limit"

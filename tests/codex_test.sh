@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # codex_test.sh — swarm.sh codex-review <base>: codex's review against origin/<base>, with no prompt
-# and stdin from /dev/null, its output and exit passed through. One that runs past the limit
+# and stdin from /dev/null, its output and exit passed through. Every run gets the settings that turn
+# approvals and network off (SAFE), and one whose output says codex asked for approval or input fails,
+# saying codex did not review. One that runs past the limit
 # (SWARM_CODEX_SECONDS here) is stopped, TERM then KILL, leaving nothing of it running, and the
 # command dies with "codex skipped: timed out", which events.tsv records, with a reap line naming
 # codex-<base or story>, and for a story, its slug= and the role of the agent running it (SWARM_AGENT)
 # in the outcome's tail; one that finishes writes none. With SWARM_STORY, a prompt
-# holding the story's touches and Done when replaces --base, and with SWARM_PR it ends with the
+# holding the story's touches and Done when replaces --base, with the security checklist for a story
+# that is risk: high or names credentials and the like, and with SWARM_PR it ends with the
 # findings declined on that PR before. codex is a stub on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -33,6 +36,9 @@ printf '#!/bin/sh\nif [ "$1" -gt 0 ]; then "$0" $(($1 - 1)); else touch "${0%%/*
 chmod +x "${BIN}/stubchain"
 export PATH="${BIN}:${PATH}"
 fails=0
+# SAFE: the settings every codex run gets, as the stub records them: approvals never, the read-only
+# sandbox (no network) and web search off.
+SAFE='[-c][approval_policy="never"][-c][sandbox_mode="read-only"][-c][web_search="disabled"]'
 
 check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
@@ -231,7 +237,7 @@ stub 'echo "P1: x.sh:3 drops the error"; exit 0'
 review
 check "a codex that finishes passes its exit and findings through" "0|yes" "${rc}|$(has "P1: x.sh:3 drops the error" "${out}")"
 check "a codex that finishes: its codex-review line says codex=reviewed" "main|ok|codex=reviewed" "$(last_event)|$(ended)"
-check "codex runs as exec review --base origin/main, with no prompt" "[exec][review][--base][origin/main]" "$(cat "${BIN}/args")"
+check "codex runs as exec review, approvals and network off, --base origin/main, with no prompt" "[exec][review]${SAFE}[--base][origin/main]" "$(cat "${BIN}/args")"
 check "codex reads /dev/null, never the caller's stdin" "" "$(cat "${BIN}/stdin")"
 left "a finished codex case"
 
@@ -244,8 +250,8 @@ printf '%s\n' '---' 'kind: code' 'touches: [bin/a.sh:fn_one, tests/a_test.sh]' '
 stub 'exit 0'
 STORY=s1 review
 args="$(cat "${BIN}/args")"
-check "with SWARM_STORY, codex runs as exec review <prompt>, with no --base" "0|[exec][review][|no" \
-  "${rc}|${args:0:15}|$(grep -qF -- '--base' <<< "${args}" && echo yes || echo no)"
+check "with SWARM_STORY, codex runs as exec review, approvals and network off, then <prompt>, with no --base" "0|[exec][review]${SAFE}[|no" \
+  "${rc}|${args:0:$((14 + ${#SAFE} + 1))}|$(grep -qF -- '--base' <<< "${args}" && echo yes || echo no)"
 for want in "origin/main" "bin/a.sh:fn_one" "tests/a_test.sh" "- the first item holds" "- the second item holds" \
   "Its From review:" "- the review item holds" "not a finding" "committed or not" "each untracked file git status --porcelain lists"; do
   check "the story prompt holds ${want}" "yes" "$(has "${want}" "${args}")"
@@ -255,6 +261,23 @@ check "a markdown heading ends the Done when items" "no|no" \
 printf '%s\n' '---' 'touches: [x.sh]' '---' '**Done when:** the inline item holds.' > "${P}/docs/stories/s2.md"
 STORY=s2 review
 check "the story prompt keeps a Done when written on its heading line" "yes" "$(has "the inline item holds." "$(cat "${BIN}/args")")"
+
+# --- The security brief: a story that is risk: high, or whose touches, title or scope name credentials
+# and the like, gets the security checklist and its kinds in codex's prompt. A plain story (s1, and one
+# whose scope says author, which holds auth) gets neither. A word under Done when is not the scope.
+done_item='**Done when:**'
+printf '%s\n' '---' 'touches: [bin/lib/credentials.sh:load]' '---' '# Load' "${done_item}" '- it loads' > "${P}/docs/stories/sec-touches.md"
+printf '%s\n' '---' 'risk: high' 'touches: [x.sh]' '---' '# Tear down' "${done_item}" '- it is gone' > "${P}/docs/stories/sec-risk.md"
+printf '%s\n' '---' 'touches: [x.sh]' '---' '# Rotate' 'Rotate the deploy token weekly.' "${done_item}" '- it rotates' > "${P}/docs/stories/sec-scope.md"
+printf '%s\n' '---' 'risk: low' 'touches: [x.sh]' '---' '# Credit the author' 'Name the author.' "${done_item}" '- the secret word is here' > "${P}/docs/stories/plain-author.md"
+for c in sec-touches:yes sec-risk:yes sec-scope:yes s1:no plain-author:no; do
+  STORY="${c%%:*}" review; args="$(cat "${BIN}/args")"
+  got=no; grep -qF 'review it against this security checklist too' <<< "${args}" && got=yes
+  kinds=yes; for k in security-secrets security-auth security-injection security-privilege security-fails-open; do
+    grep -qF -- "- ${k}: " <<< "${args}" || kinds=no
+  done
+  check "the security checklist is in ${c%%:*}'s codex brief: ${c#*:}" "${c#*:}|${c#*:}" "${got}|${kinds}"
+done
 left "SWARM_STORY's prompt case"
 
 # --- With SWARM_PR too, the story prompt ends with the findings declined on that PR before (the PR
@@ -291,7 +314,7 @@ for bad in o/r#12 https://github.com/o/r/pull/12x "https://github.com/o/r/pull/1
     "$([[ ${rc} -ne 0 ]] && echo fails || echo "exit 0")|$(has "SWARM_PR: not a PR URL" "${out}")|$([[ -e "${BIN}/args" ]] && echo yes || echo no)"
 done
 SWARM_PR=bad review
-check "review drops a caller's SWARM_PR" "0|[exec][review][--base][origin/main]" "${rc}|$(cat "${BIN}/args")"
+check "review drops a caller's SWARM_PR" "0|[exec][review]${SAFE}[--base][origin/main]" "${rc}|$(cat "${BIN}/args")"
 # The binary lists the declines. With none to run, its die ends only the list's $(...): codex still
 # reviews, with the plain prompt, and the output names the missing binary.
 SWARMDEV_BIN="${ROOT}/no-such-swarm" STORY=s1 PR="${U}" review
@@ -334,7 +357,7 @@ left "a bad SWARM_STORY case"
 
 # --- A caller's own SWARM_STORY never reaches the unscoped runs above: review drops it.
 SWARM_STORY=s1 review
-check "review drops a caller's SWARM_STORY" "[exec][review][--base][origin/main]" "$(cat "${BIN}/args")"
+check "review drops a caller's SWARM_STORY" "[exec][review]${SAFE}[--base][origin/main]" "$(cat "${BIN}/args")"
 left "a caller's SWARM_STORY case"
 
 # --- A usage limit is codex's own exit, never taken for a timeout.
@@ -350,7 +373,23 @@ stub 'echo "codex crashed"; exit 3'
 STORY=s1 review
 check "a codex that fails for no known reason exits as codex did, its line saying codex=failed" "3|main|failed (exit 3)|codex=failed slug=s1" \
   "${rc}|$(last_event)|$(ended)"
+check "a codex that fails for no known reason says it did not review" "yes" "$(has "codex did not review: codex exited 3" "${out}")"
 left "the unknown failure case"
+
+# --- A codex that asks for approval (here, to fetch from the network) or for input gets none, so it
+# reviewed nothing: codex-review fails, saying so, even when codex exits 0. Its last lines are kept.
+# Each line is printed in two parts, so this file never holds the whole line codex-review looks for.
+for ask in "ERROR: command execution approval" "request_user_input"; do
+  rm -f "${P}/.swarm/codex/s1.tail"
+  stub "printf '%s %s\\n' '${ask}' 'is not supported in exec mode for thread t1'; echo 'curl needs network: approve?'; exit 0"
+  STORY=s1 review
+  check "a codex that asked (${ask}) and exited 0 fails, saying it did not review" "fails|yes|yes" \
+    "$([[ ${rc} -ne 0 ]] && echo fails || echo "exit 0")|$(has "codex did not review: it asked for approval or input" "${out}")|$(has "${ask} is not supported" "${out}")"
+  check "its codex-review line names it and says codex=prompted" "main|codex did not review:|codex=prompted slug=s1" \
+    "$(last_event | cut -c 1-26)|$(ended)"
+  check "its last lines are kept" "yes" "$(has "curl needs network" "$(cat "${P}/.swarm/codex/s1.tail" 2>/dev/null)")"
+done
+left "the approval prompt case"
 
 # --- A child of codex left holding its output does not hold codex-review: tee gets the grace after
 # codex exits, then is stopped, and what codex printed comes through.

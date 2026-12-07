@@ -21,6 +21,17 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - About 790 lines: three or four port stories after one tests-only story.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- The epic says 'Carve-out: none', but merge-onboard-export changes internal/merge (protected): it exports onBoard as OnBoard (internal/merge/globs.go:256-283), the one Go copy of the board-path rule that board-pr open and reconcile's pull need for a board at the root. A protected package imports only the other protected ones, internal/iface and internal/clock, so the rule cannot move to an ordinary package. A second copy would break P3. It is now its own 30-line story, the alternative v1 offered, so the user reviews a small PR and board-pr-checks-go no longer touches a protected package. The user merges it.
+- make -n check (init_hook) has no adapter. init-store-methods adds Store.HasMakeTarget, since the store adapter already runs one program (python3, for doctor). The other routes break a rule: a fifth adapter breaks the layer table (internal/layers/classes_test.go), and reading the Makefile ourselves changes behaviour (includes, GNUmakefile, pattern rules).
+- board-pr-switch waits on story-frame-fields; brief-trailers-go waits on brief-go and story-frame-fields; init-switch waits on review-rules-go. All four are port-story's, and port-story is not in this epic's depends_on. board/epics/port-story.md:38 suggests giving port-story the epic dependency port-board-writers. That edge makes a cycle: board-pr-switch -> brief-trailers-go -> brief-go -> port-board-writers -> finish-port -> port-board-pr. port-story must not take it. story-port already waits on port-board-writers at story level (board/stories/story-port.md:7). Moving config_trailers' port from brief-go into brief-trailers-go does not close the cycle alone, since story-frame-fields and review-rules-go are port-story's too. A cycle check over the board on main dfcc334c, with this plan's edges, finds none today. With that one edge added, it finds cycles through board-pr-switch, brief-trailers-go, init-switch and pull-switch.
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

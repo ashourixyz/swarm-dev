@@ -18,6 +18,7 @@ gh auth status                  # PRs, checks and merges go through gh
 git remote get-url origin       # a GitHub origin; swarm.sh resolves the owner from it
 ```
 
+`swarm.sh doctor` runs these checks and the rest a first run needs, one line each, with the command that fixes each missing piece.
 A read-only review (codex, /code-review, a skeptic) skips these four checks.
 It reads a diff and needs none of them, and `gh auth status` fails inside codex's sandbox.
 
@@ -92,6 +93,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - Never hand a `kind: lead` story (real cloud, credentials, or a step that is the user's) to an agent. List them for the user.
 - A question for the user is a `kind: lead` story with a **You:** step, not a line in chat.
 - One conductor per epic. Two stories clash only when their `touches` name the same file in the same repo and the same first word of a part (past a leading `§`, `#`, "the", "a" or "an"), or both name the bare file. Clashing stories in two epics get a `depends_on`.
+- Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
 - Only the lead edits the shared files the project's `AGENTS.md` names.
 - Remove nothing a board sets (a config key, a story or epic field, a brief form the guard accepts) until every board the user runs has been checked for it.
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
@@ -101,8 +103,40 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   Every other machine follows `stable`, which the lead moves when the stage ends.
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
   In swarm-dev's own repo, a PR that changes only files under `tests/`, and a `port: true` story's PR whose changed `tests/` files are all in its `touches`, ship as a patch too.
+  In any repo, a Dependabot or Renovate PR on its own `dependabot/` or `renovate/` branch that changes only dependency pins ships as a patch too.
   Otherwise `merge --release` refuses the patch, and the fix ships in the next minor, after its retro.
 - Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`: go through the retro with the user first ([the retro gate](docs/reference-merging.md#the-retro-gate)).
+
+## Levers
+
+These levers trade speed, cost and control.
+Each line says what it changes, what it costs and where its full entry is.
+
+### Speed
+
+- `plan_parallel`: how many epics the lead plans at once. A higher number costs more load and tokens. [Setting](docs/method.md#configuring-a-project), [scoping an epic](docs/reference-planning.md#scoping-an-epic).
+- `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
+- The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
+- `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](#working-on-this-repository).
+- `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
+
+### Cost
+
+- `codex`: `off` skips the codex review where a review bot already reviews. It saves tokens and leaves the bot as the only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
+- `min_model`: the lowest model any role runs on, Sonnet by default. `haiku` puts chores back on Haiku, which costs less and makes more mistakes. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
+- `sonnet_share`: builds one in N easy code stories on Sonnet. It is cheaper and may need more review rounds. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
+- The model policy: each role has a model and effort. `swarm.sh policy <role>` prints it. Changing it is a code change. [Model and effort](docs/reference-models.md#model-and-effort).
+- `escalate_ladder`: steps a struggling build up to the next model. It costs more only on builds that struggle, and is off by default. [Setting](docs/method.md#configuring-a-project), [the ladder](docs/reference-models.md#the-escalation-ladder).
+
+### Control
+
+- `merge`: `agent` lets each story's review agent merge its PR. It saves your clicks and gives up your look at each PR. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- HLD `grants:`: what the swarm may do under one agreed HLD without asking. Only you set them. [The method](docs/method.md#the-planning-chain).
+- `merge_protected`: under `merge = agent`, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
+- `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Commands
 
@@ -110,6 +144,7 @@ One line each. The full form of each is in [docs/reference.md](docs/reference.md
 
 The chain:
 
+- `swarm.sh doctor`: checks this machine for everything a first run needs, and prints the command that installs or fixes each missing piece.
 - `swarm.sh next`: the next step, without doing it (also `release`, `retro v<x.y.z>`, `stage v<T>` and `idle:` lines).
 - `/swarm-dev:swarm`: runs the chain from wherever it stands; run it again after each user decision.
 - `/hld <title>`, `/plan-hld <hld>`, `/epic <title>`, `/plan-epic <epic-slug>`: HLD, epics, one epic, stories.
@@ -120,6 +155,7 @@ The chain:
 Watching:
 
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
+- `swarm.sh stalls`: every stall `next`'s 30-second limit can cut, one line each with its age and exit; read-only.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes and retired agents' panes, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
@@ -134,12 +170,13 @@ Moving work:
 - `swarm.sh merge [--board|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
 - `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default).
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
-- `swarm.sh policy <role>`: model and effort for a role.
+- `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.
 
 Records:
 
 - `swarm.sh intervene lead-hand|user-caught <cause> "<one line>"`: log a time a person had to step in.
 - `swarm.sh log-finding [--declined <reason> | --filed] <kind> <pr> <text>`: log a finding; `outcomes`' recurring block and `swarm.sh retro`'s recurring list name the kinds fixed on 3+ PRs.
+- `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
 - `swarm.sh handover <dir>`: what another machine needs that git does not carry.
@@ -168,6 +205,8 @@ bin/swarm.sh          the entry point: usage, settings, the model policy, the co
 bin/lib/*.sh          the commands by group (agents, board, build, lifecycle, merge, reports)
 bin/lib/*.py          the Python helpers the commands run
 bin/lib/binary.sh     finds, fetches, checks and builds the swarm binary an installed copy runs
+bin/settings/         one file per setting, <NNN>-<key>: its default, its check and its table row;
+                      swarm.sh reads them, and internal/config embeds them through settings.go
 bin/ported/           one marker file per command the binary runs in place of bash, inside bash's frame
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
 go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
@@ -262,6 +301,13 @@ The job has no push trigger, so main's CI after a merge does not wait for it.
 Development rules for anyone, agent or person, working in this repository:
 
 - Run tests only through `make test` or `scripts/select-tests.sh --run`, never a test file by hand.
+- A new registry that many stories will add to is a folder of one file per entry, read in a fixed order, never one shared line or table.
+  Two PRs that each extend one line conflict, and two stories that name it in `touches` clash and wait for each other.
+  The settings are one: a new setting is a file `bin/settings/<NNN>-<key>`, and [settings.go](bin/settings/settings.go) there gives its form.
+- While the port to Go runs, new commands and new logic land in Go, not in more bash or Python.
+  A new command is a binary entry (its own file under `cmd/swarm/` and a marker in `bin/ported/`), with its rules in a rules package under `internal/`.
+  New logic in an area the port already has in Go goes in that Go package.
+  A fix to bash or Python not yet ported stays small and in place, and its PR says which port story or epic picks it up.
 - Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
@@ -289,6 +335,7 @@ Development rules for anyone, agent or person, working in this repository:
   `dataset` as they are (`dataset` takes no `--since`; `retro` takes a tag). After a test run, check that no
   `swarm.sh flow --since` from your worktree is left. Kill by PID only what names your worktree or
   a test temp dir.
+  `optimise` reads gh as these do: run it once against the real repo, after `gh api rate_limit`.
 - A stress or load run uses at most 4 CPUs in all, with `make test` at `JOBS=4` or fewer, and you
   tear every load process and container down when the check ends.
 - Prove a mutation without git. Before the PR opens, copy the file aside, break the original, then
@@ -309,8 +356,7 @@ The machine-wide cap on `make test` is the file `~/.swarm/test-cap`, read only b
 A whole number N lets at most N runs go at once on the machine, whatever their project. A run waits
 for a free slot under `~/.swarm/test-slots/`. The wait has no time limit: a holder that is stopped (Ctrl-Z) or hung keeps its slot until it ends or you `rm -r` the slot directory the waiting message names. A missing file, an empty file or 0 means no cap, and
 nothing is made under `~/.swarm`. A `make test` that a test starts inside another run is nested: it
-skips the cap and takes no slot. It is no `swarm.sh` setting, so it is not in `CONFIG_KEYS` or
-docs/method.md's settings table (§ Configuring a project).
+skips the cap and takes no slot. It is no `swarm.sh` setting, so it has no file in `bin/settings/`.
 
 Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.
@@ -374,3 +420,4 @@ the release PR body has a `Docs: none — <reason>` line.
 In swarm-dev's own repo, that check also counts `cmd/`, `internal/` and `go.mod` as code.
 It also refuses a minor bump with no done `<board>/retros/v<new>.md` on `main` covering it, and a patch bump while a change since origin's tag is not from a `fix: true` story or a fix-main build, under either merge setting ([§ The retro gate](docs/reference-merging.md#the-retro-gate)).
 In swarm-dev's own repo, that patch check also passes a change only under `tests/`, and a `port: true` story whose `touches` list every `tests/` file it changes.
+In any repo, that patch check also passes a Dependabot or Renovate PR that changes only dependency pins.

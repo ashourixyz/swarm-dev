@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-reconcile
+port: true
+depends_on: [readers-exit, port-tell]
+needs: none; the epics this one waits on (readers-exit, port-tell): this epic is planned ahead of them, so every story waits until they land
+touches: [tests/retire_fixes_ancestry_test.sh, tests/merge_queue_test.sh:red-main race case, docs/port/tests.tsv:tests/retire_fixes_ancestry_test.sh row, docs/port/tests.tsv:tests/merge_queue_test.sh row]
+estimate_lines: 220
+easy: false
+---
+
+# Tests-only: retire_fixes_ancestry_test.sh and merge_queue_test.sh's red-main race drive swarm.sh from outside
+
+Needs nothing from this epic. Tests only, on the bash (P2 step 1). tests/retire_fixes_ancestry_test.sh sources agents.sh and merge.sh and calls fix_main, red_mains and retire_fixes (:54-65,:83-135); tests/merge_queue_test.sh's case at :197-252 sources merge.sh and calls clear_red_main and red_mains while a stubbed fix_main logs a second red. Rewrite each to drive swarm.sh: a red through `swarm.sh _fix-main <repo> <base> <sha>` (main_red_run, bin/lib/lifecycle.sh:4223) with gh stubs for the base head and CI; which red covers the base through `swarm.sh next`'s fix-main step (main_red, bin/lib/board.sh:538); a green through `swarm.sh reconcile` (green_mains, bin/lib/merge.sh:2641) with a gh stub that logs the second red while CI is read. Keep every case's expected value. docs/port/tests.tsv: retire_fixes_ancestry_test.sh's row says it reaches nothing inside; merge_queue_test.sh's row (helpers') drops the red-main reach and keeps the rest.
+
+**Done when:**
+- (1) No line of tests/retire_fixes_ancestry_test.sh or merge_queue_test.sh:197-252 sources bin/lib or calls fix_main, red_mains, retire_fixes, clear_red_main or fix_lock; every case keeps its expected value and passes on the bash. (2) On a worktree copy without .git, a rewritten check goes red with each of these broken: fix_superseded's ancestry check skipped, clear_red_main's newest-red re-read under the lock dropped (bin/lib/merge.sh:2634), and retire_fixes' `-` path retiring nothing; the PR quotes the FAIL lines. (3) tests/port_tests_list_test.sh passes. shellcheck and make check pass; scripts/select-tests.sh --run passes.

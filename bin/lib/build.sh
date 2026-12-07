@@ -171,9 +171,11 @@ codex_review_cmd() {
 }
 # codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
 # commits, converge on one clean pass and record the loop in the PR body. Then how to run codex-review, and what a
-# usage or rate limit, an unreachable codex or a timeout means: a skip goes in the PR body, which its review agent
-# passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
+# usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
+# which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
 # Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
+# For a story security_story picks, codex's prompt carries SECURITY_CHECKLIST, and its findings are logged
+# under the kinds their titles start with (SECURITY_KINDS).
 # With codex = off, none of that: the builder runs no codex, and its PR body says `codex: off (review bot)` where
 # the loop's record would go, since its review agent triages the repo's review bot in codex's place (review_brief).
 codex_rule() {
@@ -186,7 +188,10 @@ codex_rule() {
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
   printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
+  printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>".'
   printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped.'
+  [[ ! -f "${BOARD}/stories/$2.md" ]] || ! security_story "${BOARD}/stories/$2.md" \
+    || printf ' %s' "This story gets the security pass: codex's review brief carries a security checklist, and each finding it raises starts its title with its kind. Log that finding under that kind (${SECURITY_KINDS})."
 }
 # finding_rule — every fixed finding feeds the outer loop (outcomes' recurring block); declined ones
 # are logged too, with their reason, and never count toward it. A deferred one (held back by the round
@@ -383,9 +388,14 @@ above says for an opened PR.
 EOF
 }
 
-# stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes.
+# stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes. With
+# stack_on_clash = on, also that the one story such a line names may be one it only clashes with
+# (clash_parent), which then holds it back no more.
 stacked_start_rule() {
   printf '%s' "A story printed \`(stacked on <parents>)\` starts on its parents' branches while their PRs are still open, and its PR says \`Merge after\` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A \`not stacked: <slug>\` line names a story whose old build is in the way: list it in your report for the lead."
+  # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
+  [[ "${CFG_stack_on_clash}" != on ]] \
+    || printf '%s' " With stack_on_clash on, the one story such a line names may be one it does not depend on and only clashes with: start it all the same, as that clash does not hold it back."
 }
 
 # A test that passes with its fix removed proves nothing; a builder shows each one can fail, and
@@ -678,7 +688,7 @@ goal_preflight() {
 
 build_story() {
   local slug="$1" strict="${2:-}" story="${BOARD}/stories/$1.md" kind repo src role wt branch prompt base epic goal="" parents names since
-  local try rc err why class pane
+  local try rc err why class pane clash=""
   [[ -f "${story}" ]] || die "no story ${story}"
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
   kind="$(fm "${story}" kind)"; kind="${kind:-code}"
@@ -688,7 +698,9 @@ build_story() {
     operator) die "${slug} is kind: operator, which is now kind: lead: change it, and mark the user's step **You:**" ;;
     *) die "${slug} has kind: ${kind}; an agent builds only code, docs or chore" ;;
   esac
-  touches_overlap "${slug}" "${strict}"   # before anything is made, so --strict leaves nothing behind
+  # With stack_on_clash = on, the one open PR it clashes with, which it stacks on in place of waiting.
+  clash="$(clash_parent "${story}")" || clash=""
+  touches_overlap "${slug}" "${strict}" "${clash}"   # before anything is made, so --strict leaves nothing behind
   repo=$(sed -n 's/^repo: *//p' "${story}" | head -1)   # a repo in repos_dir; empty is the project's own
   role="$(story_role "${slug}")" || die "${role}"
   names="$(story_env "${story}")" || die "${names}"
@@ -705,6 +717,9 @@ build_story() {
       || die "${slug} was held until its parents merged, and its build is kept in ${wt}: never start it again. Act on the Stacked line swarm.sh status prints for ${slug}, then review it again and run swarm.sh review ${slug} <PR URL>"
     die "${slug} has a build already (${branch} or ${wt} exists in ${src}): it has started, so wait on its builder, and to build it again from scratch remove that worktree and branch first"
   fi
+  # Recorded as the story's stacked_on:, which story_deps reads, so review holds it, unblock readies it
+  # and reconcile restacks it as a depends_on child.
+  [[ -z "${clash}" ]] || state_set "${story}" stacked_on "${clash}"
   parents="$(open_parents "${story}")"
   if [[ -n "${parents}" ]]; then stack_start "${story}" "${src}" "${wt}" "${parents}"
   else git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"; fi
@@ -712,6 +727,7 @@ build_story() {
   rm -f "${prompt%.md}.goal.md"   # an earlier build's, which a goal-off retry must not keep
   story_brief "${slug}" "${src}" "${base}" > "${prompt}"
   [[ -z "${parents}" ]] || stack_brief "${base}" >> "${prompt}"
+  [[ -z "${clash}" ]] || printf '%s\n' "${clash} is no depends_on of this story: its touches clash with yours, and stack_on_clash = on started you on its branch in place of waiting for its merge." >> "${prompt}"
   [[ -z "${goal}" ]] || printf '%s\n' "${goal}" > "${prompt%.md}.goal.md"
   # An epic's story gets a pane in the epic's tab; a one-off gets a tab of its own.
   epic="$(fm "${story}" epic)"
@@ -1410,6 +1426,31 @@ review_stack_note() {
 # (so the fallback reviewer's too), the same words in each.
 SCOPE_RULE="A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
 
+# SECURITY_KINDS: the security pass's finding kinds, one per item of SECURITY_CHECKLIST, so that
+# flow reviewers counts each apart. SECURITY_WORDS_RE: the words that put a story in the pass
+# (security_story), matched case-blind; auth not followed by o, so author and authored stay out.
+SECURITY_KINDS="security-secrets, security-auth, security-injection, security-privilege and security-fails-open"
+SECURITY_WORDS_RE='credential|secret|token|identit|permission|auth($|[^o])|authori[sz]'
+# SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
+# a story security_story picks.
+# shellcheck disable=SC2034 # read by codex_story_prompt, in bin/swarm.sh
+SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secrets, auth, identity or permissions, so review it against this security checklist too. Start the title of each finding it raises with its kind and a colon, as in \`security-secrets: the token is logged\`.
+- security-secrets: a secret that is printed, logged, written to a file, a commit or a PR, or passed on a command line, or one inspected with a denylist in place of an allowlist of its fields.
+- security-auth: an auth or permission check that is missing, skipped on one path, or checks the wrong subject.
+- security-injection: input from outside (a file, a flag, an API reply, a PR) that reaches a shell, a query, a path or a pattern unvalidated.
+- security-privilege: a token, role, scope, permission or file mode wider than the change needs.
+- security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop."
+# security_story <story file> — whether the story gets the security pass: it is risk: high, or its
+# touches, its title or its scope (the text above its first bold line) name credentials, tokens,
+# secrets, auth, identity or permissions (SECURITY_WORDS_RE). The skeptic of commands/plan-epic.md asks
+# the same questions of a risk: high story's plan.
+security_story() {
+  local scope
+  [[ "$(fm "$1" risk)" == high ]] && return 0
+  scope="$(fm "$1" touches; awk 'NR == 1 && $0 == "---" { f = 1; next } f { if ($0 == "---") f = 0; next } /^\*\*/ { exit } { print }' "$1")"
+  grep -Eiq -- "${SECURITY_WORDS_RE}" <<< "${scope}"   # loose-match: ok SECURITY_WORDS_RE is a fixed regex
+}
+
 # DECISION_MAX_BYTES: the most of one marked line a review brief carries; a longer one is cut on a
 # character boundary, with "…". DECISIONS_MAX_BYTES: the most all of them take together; a line past
 # it is left out, and the brief says how many were and in which files they are.
@@ -2028,20 +2069,21 @@ merge_clash() {
   echo "$2 and ${other:-${3%% *}} conflict in ${files//$'\n'/, }"
 }
 
-# touches_overlap <slug> [strict] — warn on stderr for each story of another epic (no epic counts as
+# touches_overlap <slug> [strict] [skip] — warn on stderr for each story of another epic (no epic counts as
 # another) that is open, in review, held (held_by:, its PR open) or with its builder open, and whose
-# touches overlap <slug>'s; with
+# touches overlap <slug>'s, but for the story [skip], which <slug> stacks on (clash_parent); with
 # strict, die naming it. builder_state runs only for overlapping ready stories (touches_rows finds
 # them; no other status can have a builder). When it is unknown, or touches_rows fails, strict
 # refuses and plain mode warns that it cannot tell.
 touches_overlap() {
-  local slug="$1" strict="${2:-}" rows other epic status entry state msg
+  local slug="$1" strict="${2:-}" skip="${3:-}" rows other epic status entry state msg
   if ! rows="$(touches_rows "${slug}")"; then
     msg="cannot read the board's touches, so cannot tell whether another epic's open story overlaps ${slug}; retry ${slug} once they can be read"
     [[ -z "${strict}" ]] || die "${slug}: ${msg}"
     echo "warning: ${msg}" >&2; return 0
   fi
   while IFS=$'\t' read -r other epic status entry; do
+    [[ -z "${skip}" || "${other}" != "${skip}" ]] || continue
     case "${status}" in
       review|held) state=open ;;
       ready) state="$(builder_state "${other}" </dev/null)" ;;
@@ -2059,19 +2101,14 @@ touches_overlap() {
   done <<< "${rows}"
 }
 
-# touches_rows <slug> — a line per story of another epic whose touches overlap <slug>'s: slug, epic
-# (none for no epic), status (held for a story with held_by:; both read from its state file first)
-# and its overlapping entries. <slug>'s
-# depends_on parents, and the stories that name <slug> in theirs, are left out: a stacked story starts
-# on its parents' branches. Touches are a bracketed list split on commas
-# outside parentheses, parentheticals dropped. An entry is [<repo>: ]<file>[:<fn>]. One with no / or .
-# before its : is a fn of the previous entry's file and repo, unless that head is a file in its own
-# repo's checkout (Makefile, Makefile:lint). (repo, file, fn) are compared: fn by its first word, and a
-# file-only entry overlaps only the same file-only entry. An empty status prints as -. Its own function, not inside a <(...):
-# bash 3.2 misreads the parentheses in a heredoc there.
-touches_rows() {
-  python3 "${SWARM_HOME}/bin/lib/touches_rows.py" "${BOARD}/stories" "$1" "${PROJECT_DIR}" "${REPOS_DIR}" "${BOARD_STATE_DIR}/stories"
-}
+# touches_rows <slug> — a line per story of another epic (no epic counts as another) whose touches
+# clash with <slug>'s: slug, epic (none for no epic), status (held for a story with held_by:; both read
+# from its state file first; - for none) and its clashing entries. <slug>'s depends_on parents, and the
+# stories that name <slug> in theirs, are left out: a stacked story starts on its parents' branches. The
+# binary's _touches-rows entry reads the board (cmd/swarm/touches_rows.go); internal/touchesrows' Rows,
+# Entries and Overlap give the rules: how touches are split, when two entries clash, and that a list
+# file never does. It fails, printing no row, when it cannot read the board or <slug> has no story.
+touches_rows() { binary_run _touches-rows "$1"; }
 
 # board_pr_merge_rule — who lands a conductor's board PR: the conductor with merge = agent, the user
 # with merge = human. A story-scope edit, a hold or a finish PR gets no codex-review under either.
@@ -2323,13 +2360,16 @@ EOF
 # only on idle or done, so a builder still working, stalled, stepped up, stuck or on an expired login is
 # never told (tests/nudge_idle_test.sh runs that form). Git merges
 # edits to different parts of one file, so only the same part (by its first word) or two bare files hold a
-# story back; a bare file does not clash with a part of it.
+# story back; a bare file does not clash with a part of it, and a list file merge keeps both sides of
+# (internal/listfile) holds none back.
 clash_rule() {
   cat <<EOF
 Two stories clash only when their \`touches\` name the same file in the same repo and the same first
 word of a part (\`file:part\`), or when both name the bare file (no \`:part\`). A bare file does not clash with a part of it.
 A part's first word skips a leading \`§\`, \`#\`, "the", "a" or "an".
-Otherwise both build at once, even in the same file. A builder whose PR conflicts with its base
+Otherwise both build at once, even in the same file.
+Two entries that both name a list file never clash, whatever their parts, since \`swarm.sh merge\` keeps both sides of a conflict in one: a \`.tsv\` file right under \`docs/port/\`, \`tests/nopy_list.txt\`, \`tests/speed_list.txt\` or \`scripts/test-map.tsv\`.
+A builder whose PR conflicts with its base
 merges the base in, resolves it, re-runs the tests and pushes. A conflict never sends a story back
 to \`ready\`: never close a builder over one. When \`swarm.sh watch\` says a PR CONFLICTS, write a
 file saying to merge origin/<base> into its branch, resolve it, re-run the tests and push, and to
@@ -2521,6 +2561,8 @@ conductor_inbox() { echo "${PROJECT_DIR}/.swarm/inbox/$1"; }
 # conduct_epic <agent> — the epic a conductor's agent name is for. The name may be cut at 32
 # characters, so it is matched against the conductors started here (their briefs), which outlive
 # the epic's own file. Two long epics can share a cut name; the newest brief is the one running.
+# With no brief, it is the one epic on the board whose conductor's name it is (name_to_slug), so a
+# cut name still finds its epic; else the name without conduct-.
 conduct_epic() {
   local f e want
   want="$(agent_name "$1")"
@@ -2530,7 +2572,7 @@ conduct_epic() {
     e="$(basename "${f}" .md)"; e="${e#conduct-}"
     [[ "$(conductor_name "${e}")" == "${want}" ]] && { echo "${e}"; return; }
   done < <(ls -t "${PROJECT_DIR}/.swarm/briefs"/conduct-*.md 2>/dev/null)
-  echo "${want#conduct-}"
+  board epics | name_to_slug "${want}" conduct- 2>/dev/null || echo "${want#conduct-}"
 }
 
 # epic_env <epic> — the env: names of the stories in <epic> (empty: the stories with no epic) that a

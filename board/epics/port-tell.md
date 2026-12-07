@@ -22,6 +22,19 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - note_lock is at bin/lib/agents.sh:2154.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- one chain runs 4 deep: a wave-1 Go story, then tell-wire (or check-wire, note-wake-wire, tell-ladder-fixtures), then tell-switch, then note-sender-header. The cap is 3. Every Go story moved sideways to wave 1, each taking the queue's base as funcs, so no Go story waits on another. What is left cannot fold without a story over 300 lines: the three wiring stories come to about 660 lines and the switch to about 200 added and 900 deleted. P7 puts note-sender-header after the port. The other way: move note-sender-header into port-reconcile, which depends on this epic.
+- port-wait-pr is not one of this epic's dependencies (board/epics/port-tell.md:4), and it depends only on readers-exit (board/epics/port-wait-pr.md:4), yet 5 of 19 stories wait on its stories: tell-arms (watch-arms, red-scan-switch, rate-backoff-entry), bridge-starts (bridge-deadline), tell-wire (red-scan-switch, red-scan-reads-go, bridge-deadline), tell-switch (red-scan-switch, rate-backoff-entry) and note-sender-header (red-scan-switch). Each story's depends_on holds them. Add port-wait-pr to the epic's depends_on?
+- docs/port/tests.tsv:149 gives tests/review_handoff_gaps_test.sh (510 lines) to port-tell to rewrite from outside. None of what its `lib` harness calls is tell's: review_brief, review_at_head, mark_review, story_conductor, review_agent, review_round_line and conduct_brief (tests/review_handoff_gaps_test.sh:75-506). Its stop-note checks already run `swarm.sh tell` and `wait --lead` from outside (:180-226). The plan leaves it as it is, and tell-switch must keep it passing. Move the row to port-review-agent or port-reconcile? Or add two tests-only stories here?
+- docs/port/tests.tsv:162-163 give tests/tell_queue_test.sh and tell_queue_reach_test.sh to port-next, which has no stories yet. Their inside reaches break only with this port: the tell_requeue block (tell_queue_reach_test.sh:87-114) and EVENT_AWK's source (tell_queue_fixture.sh:98-100). tell-tests-outside rewrites them. Move the two rows to port-tell?
+- note-sender-header changes only the note's header. The wake prompt still says `the lead left you a note` (agents.sh:2103), whoever sent it. Widen the story to that text too?
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

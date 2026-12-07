@@ -11,14 +11,19 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   attacked at `xhigh` before it is agreed.
 - **Judgment is Opus.** An epic's decomposition into stories runs at `xhigh`. Skeptics and the
   critic run at `high`; a `risk: high` story gets a skeptic, and the critic checks every story.
-- **Reading is Sonnet, chores are Haiku.** Surveys read and cite at `high`, since they feed the
-  lead, and docs run on Sonnet at `medium`. Chores run on Haiku at `medium`: their result is a
-  mechanical diff, checked by the conductor.
+- **Reading is Sonnet, and so are chores.** Surveys read and cite at `high`, since they feed the
+  lead, and docs run on Sonnet at `medium`. Chores run at `medium`: their result is a mechanical
+  diff, checked by the conductor. Their policy model is Haiku, which `min_model` raises to Sonnet.
 - **Building code is Opus at `high`**, and at `xhigh` for a story marked `risk: high`
   (`risky_effort` sets that effort). To find out whether Sonnet would do as well,
   `sonnet_share = N` builds one in N of the other code stories marked `easy: true` on Sonnet at
   `high` (`code-sonnet`); every other code story stays on Opus. The slug fixes the pick, a retry
   goes back to Opus, and each build's agents.tsv line says which model built it. It ships off (`0`).
+- **`min_model` is the floor** (`sonnet` by default).
+  `swarm.sh policy <role>` puts any Claude role whose model is below it on `min_model` instead, at the role's own effort.
+  On another swarm, Haiku chore builds invented GitHub Action SHAs and stopped on permission prompts, so a chore builds on Sonnet unless a board sets `min_model = haiku`.
+  `min_model = opus` puts every Claude role on Opus or Fable.
+  A full model name in `fallback_reviewer`, and codex, are left as set.
 - **Codex is the cross-model check**, read-only, because a different model family shares fewer
   blind spots with the one that wrote the plan.
 - **Below the design level, Fable is escalation only**: a story that failed twice, or an epic whose
@@ -172,6 +177,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `swarm.sh status` lists each such agent under Waiting on you, as `question: <agent> waiting <N> min, exit: <exit>`.
   A value that is not a positive whole number stops `swarm.sh` with the file and line
 - `sonnet_share` (default `0`): `N`: one in N `kind: code` stories marked `easy: true` and without `risk: high` is built on Sonnet (role `code-sonnet`), so `swarm.sh outcomes` can compare it with Opus. The pick is the `cksum` of the slug mod N, so a slug always gets the same model. Only a story's first build is picked: a retry is built on Opus, or on Fable once `escalate_after` applies. `0` is off (§ Model and effort)
+- `min_model` (default `sonnet`): `haiku`, `sonnet`, `opus` or `fable`: the lowest model `swarm.sh policy` gives a Claude role. A role below it runs on it at its own effort, and `escalate_ladder` skips the rungs below it. `haiku` keeps chores on Haiku. Any other value stops `swarm.sh` with the file and line (§ Model and effort)
 - `risky_effort` (default `xhigh`): the effort a `kind: code` story marked `risk: high` is built at, on Opus (role `code-risky`). `high` builds it at the effort other code stories get. It exists for a trial of `high` against `xhigh`, and `swarm.sh flow`'s `model_fit` section gives the figures. Any other value stops `swarm.sh` with the file and line. A `swarm.sh` older than the release that added the key refuses the line as an `unknown key`, so add it only once that release is installed
 - `escalate_after` (default `2`): `N`: a story an agent builds whose `attempts:` has reached N is built on Fable (role `escalate`), whatever its kind, risk or `sonnet_share` pick. An absent `attempts:` is 0, and a value that is not a whole number is refused. `0` is off (§ Model and effort)
 - `escalate_ladder` (default empty): models from low to high, separated by commas, such as `sonnet,opus,fable`.
@@ -194,6 +200,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A classic protection field outside the few known to be safe is refused whatever its name, and a 404 from branch protection counts as unprotected only when GitHub says `Branch not protected`, since a token that cannot read protection gets a 404 too.
   The refusal names the rule.
   A red head, a held PR or a moved head with more than clean merges of the base is still refused before `gh pr merge` runs, and an accepted head goes through these reads like any other.
+  A head whose merges of the base leave the PR's own diff as it was counts as accepted here too.
   Off, `swarm.sh merge` never passes `--admin` and reads none of these
 - `merge_protected` (default `off`): `on`: under `merge = agent`, `swarm.sh merge` does not hold a reviewed story PR that changes a protected path (`.claude/`, `.github/`, `hooks/`, a root makefile, and in swarm-dev's own repo its four Go rule packages, `internal/layers/` and `.claude-plugin/`).
   It prints `protected path: <path>, merged under merge_protected = on`, logs that line, and merges the PR as it does any other.
@@ -238,6 +245,10 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Any other value of the key stops `swarm.sh` with the file and line
 - `plan_parallel` (default `3`): a whole number from 1: how many epics the lead plans at once ([reference-planning.md](reference-planning.md)).
   Each plan runs up to about 9 agents, so a higher number costs more load and tokens.
+  Any other value stops `swarm.sh` with the file and line.
+- `stack_on_clash` (default `off`): `on`: a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, and its PR says `Merge after` that PR ([reference-building.md § Building](reference-building.md#building), **Stacking on a clash.**).
+  A clash with two or more running builds, or with one that has no open PR yet, still waits.
+  The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
@@ -286,7 +297,8 @@ the ladder's next model in the same worktree and on the same `story/<slug>` bran
 left as it is. The trigger says why: `findings-<step_up_findings>` (that round of review findings; the label follows the value, so it is `findings-3` at the default of 3 and `findings-2` with `step_up_findings = 2`), `ci-red-2` (CI
 red twice), `stalled`, or `no-pr` (the builder stopped with no PR). The build is the newest
 agents.tsv line for its builder, and the next model is the ladder's first one above that build's
-model, so a chore on Haiku steps to the first rung. The new builder keeps its build's role family. On
+model, so a chore on Haiku steps to the first rung. A rung below `min_model` is skipped, so with
+`min_model = opus` that chore steps to Opus. The new builder keeps its build's role family. On
 the escalate role's model (Fable) it runs as `escalate`. Otherwise a code build runs as `code-sonnet`
 on Sonnet and as `code` on Opus, and a docs or chore build keeps its role, and that role's effort, on
 the new model. `escalate_ladder` changes nothing about `escalate_after`: a step-up counts no

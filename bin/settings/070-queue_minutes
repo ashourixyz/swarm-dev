@@ -1,0 +1,3 @@
+default: 30
+check: positive
+row: | `queue_minutes` | `30` | a story PR green and mergeable this long with no review agent on its head is `queued:` in `watch` and `next` (reference-building.md § Building); one reviewed and left unmerged this long is `unmerged:` in `wait --lead` |

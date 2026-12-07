@@ -81,8 +81,8 @@ panes_in() {
 }
 
 # --- The hold: s merges while s2 of e is ready with its PR open, not yet in review. The note goes,
-# with no finish: line.
-epic_pr; item s2 "status: ready" "prs: ${U2}" "epic: e"; merge "${URL}"
+# with no finish: line. s2's PR reads OPEN (reconcile reads a ready story's prs: line).
+epic_pr; item s2 "status: ready" "prs: ${U2}" "epic: e"; echo OPEN > "${FX}/state.${U2##*/}"; merge "${URL}"
 is "a merge while s2 of e has an open PR not in review: exits 0" 0 "${rc}"
 check "a merge while s2 of e has an open PR not in review: the note goes" noted "The PR ${URL} of story s just merged"
 is "a merge while s2 of e has an open PR not in review: no finish: line" hold "$(finished)"

@@ -1,0 +1,408 @@
+// Package stalls decides what swarm.sh stalls lists: the work that waits on nobody. Its input is the
+// board, events.tsv, the findings files, the open story PRs and herdr's conductors, as cmd/swarm reads
+// them; it reads nothing itself. Each stall is one line, in the forms next's idle: lines and wait
+// --lead's unmerged: line take, with its age before the exit:
+//
+//	idle: <slug> is ready with no build, for <age>, exit: <exit>
+//	idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock
+//	unmerged: <slug> <PR URL>, for <age>, exit: <exit>
+//	idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>
+package stalls
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/redscaresu/swarm-dev/internal/report"
+	"github.com/redscaresu/swarm-dev/internal/review"
+	"github.com/redscaresu/swarm-dev/internal/touchesrows"
+)
+
+// AgentKinds are the story kinds an agent builds, as bin/lib/build.sh's AGENT_KINDS lists them. A
+// story with no kind: is one too, as touches_rows.py's --idle counts it.
+var AgentKinds = []string{"", "code", "docs", "chore"}
+
+// readies are the events that put a story back to ready, or may have, as touches_rows.py's READIES.
+var readies = []string{"unblock", "reset", "reset:held", "reconcile", "close"}
+
+// The board's words this package reads.
+const (
+	statusReady   = "ready"
+	statusBlocked = "blocked"
+	statusReview  = "review"
+	statusDone    = "done"
+	statusActive  = "active"
+	backlog       = "backlog"
+	conductPrefix = "conduct-"
+	legacyBacklog = "conduct-backlog" // the backlog conductor's name in older logs
+	mergeAgent    = "agent"
+)
+
+// plainSlug is a depends_on entry a merge can clear: a hand step such as "operator:x" is cleared by
+// hand, as open_deps has it.
+var plainSlug = regexp.MustCompile(`^[a-z0-9-]+$`)
+
+// idleStates are herdr's agent_status values for an agent whose turn has ended, as status reads them.
+var idleStates = []string{"idle", "done"}
+
+// Story is one story file as the adapters read it.
+type Story struct {
+	FM       map[string]string   // its front matter under its state file (touchesrows.Front)
+	Entries  []touchesrows.Entry // its touches (touchesrows.Entries)
+	Changed  float64             // the newest mtime, epoch seconds, of its file and its state file
+	Worktree bool                // its worktree, <checkout>-wt/<slug>, exists
+	Branch   bool                // story/<slug> is a branch of its checkout, or that read failed
+	PR       *PR                 // its open PR on story/<slug>, or nil when none or not read
+	Review   *Review             // its findings file, or nil when it has none
+}
+
+// PR is a story's open pull request.
+type PR struct {
+	URL, Head string
+}
+
+// Review is a story's findings file, .swarm/reviews/<slug>.md.
+type Review struct {
+	Text  string
+	MTime float64 // epoch seconds
+}
+
+// Agent is one conductor herdr lists in a pane this project opened, not retired.
+type Agent struct {
+	Name, Status string
+}
+
+// Board is everything Lines judges.
+type Board struct {
+	Now          float64                            // epoch seconds
+	QueueMinutes int                                // queue_minutes
+	Merge        string                             // the merge setting
+	Stories      map[string]Story                   // by slug
+	Epics        map[string]string                  // each epic's status, by slug
+	Events       map[touchesrows.EventKey][]float64 // events.tsv's ok lines (touchesrows.OkEvents)
+	Reports      map[string]bool                    // epic slug, or "backlog", whose conductor's report file is there
+	Backlog      string                             // the backlog conductor's name (conductor_name backlog)
+	Conductors   []Agent                            // nil when herdr was not read
+}
+
+// Lines is every stall on b, one line each: the blocked stories, the passed reviews nobody handed on,
+// then the ready stories with no build, each group by slug, and an idle conductor's line in place of
+// the ready lines of the stories it could start.
+func Lines(b Board) []string {
+	slugs := make([]string, 0, len(b.Stories))
+	for s := range b.Stories {
+		slugs = append(slugs, s)
+	}
+	sort.Strings(slugs)
+	var out []string
+	for _, s := range slugs {
+		if l, ok := blockedLine(b, s); ok {
+			out = append(out, l)
+		}
+	}
+	for _, s := range slugs {
+		if l, ok := unmergedLine(b, s); ok {
+			out = append(out, l)
+		}
+	}
+	return append(out, readyLines(b, slugs)...)
+}
+
+// blockedLine is the line for a blocked story whose depends_on lists something and every entry of it
+// is a plain slug with no open story or epic on the board (open_deps gives none): swarm.sh unblock
+// readies it. Its age runs from the newest ok merge line of its dependencies, else from its own
+// file's last change.
+func blockedLine(b Board, slug string) (string, bool) {
+	st := b.Stories[slug]
+	deps := sortedDeps(st.FM)
+	if st.FM["status"] != statusBlocked || len(deps) == 0 {
+		return "", false
+	}
+	since := 0.0
+	for _, d := range deps {
+		if !plainSlug.MatchString(d) || b.open(d) {
+			return "", false
+		}
+		since = max(since, newest(b.Events[touchesrows.EventKey{Command: "merge", Target: d}]))
+	}
+	if since == 0 {
+		since = st.Changed
+	}
+	return fmt.Sprintf("idle: %s is blocked but every story it depends on has merged, for %s, exit: swarm.sh unblock",
+		slug, Age(b.Now-since)), true
+}
+
+// open reports whether slug is a story or an epic on the board that is not done.
+func (b Board) open(slug string) bool {
+	if st, ok := b.Stories[slug]; ok && st.FM["status"] != statusDone {
+		return true
+	}
+	status, ok := b.Epics[slug]
+	return ok && status != statusDone
+}
+
+// unmergedLine is the line for a ready story an agent builds, not kept, whose open PR's head has a
+// passed review (its findings file names the head, has a ## Findings section and no head moved:
+// line) queue_minutes or more ago: nobody merged it or handed it on (swarm.sh review sets it in
+// review). The exit hands it on with swarm.sh review, then under merge = agent merges it, after a
+// triage when the findings list any.
+func unmergedLine(b Board, slug string) (string, bool) {
+	st := b.Stories[slug]
+	if st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["kept"] != "" || st.PR == nil || st.Review == nil ||
+		!passes(st.Review.Text, st.PR.Head) || b.Now-st.Review.MTime < b.queue() {
+		return "", false
+	}
+	exit := "swarm.sh review " + slug + " --head " + st.PR.Head + " " + st.PR.URL
+	if b.Merge == mergeAgent {
+		// swarm.sh merge takes only a story in review, so the hand-on comes first.
+		exit += ", then swarm.sh merge --head " + st.PR.Head + " " + st.PR.URL
+	}
+	if findingsOpen(st.Review.Text) {
+		exit = "triage .swarm/reviews/" + slug + ".md, then " + exit + " once every finding is declined"
+	}
+	return fmt.Sprintf("unmerged: %s %s, for %s, exit: %s", slug, st.PR.URL, Age(b.Now-st.Review.MTime), exit), true
+}
+
+// passes reports whether a findings file's text is a pass on head, as review_pass reads one: a line
+// head: <head>, a line that starts ## Findings, and no line that starts head moved:.
+func passes(text, head string) bool {
+	lines := strings.Split(text, "\n")
+	return slices.Contains(lines, "head: "+head) &&
+		slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "## Findings") }) &&
+		!slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "head moved:") })
+}
+
+// noFindings is a ## Findings line that lists nothing, as findings_open reads it.
+var noFindings = regexp.MustCompile(`^(none|no findings)([^a-z]|$)`)
+
+// findingsOpen reports whether the ## Findings section lists a finding, as findings_open does: a
+// line in it with text that, lower-cased and less a leading bullet, does not start none or no
+// findings.
+func findingsOpen(text string) bool {
+	in := false
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(l, "## ") {
+			in = strings.HasPrefix(l, "## Findings")
+			continue
+		}
+		t := strings.TrimLeft(strings.ToLower(l), "-* ")
+		if in && strings.TrimSpace(l) != "" && !noFindings.MatchString(t) {
+			return true
+		}
+	}
+	return false
+}
+
+// readyLines are the lines for the ready stories with no build past queue_minutes (touches_rows.py
+// --idle's second check), but where the story's conductor runs and herdr shows it idle: those stories
+// go on one line for the conductor.
+func readyLines(b Board, slugs []string) []string {
+	var lines []string
+	byConductor := map[string][]string{}
+	oldest := map[string]float64{}
+	var order []string
+	for _, s := range slugs {
+		if !b.startable(s) {
+			continue
+		}
+		epic := b.Stories[s].FM["epic"]
+		c := b.conductor(epic)
+		if c != "" && b.idle(c, epic) {
+			if _, seen := byConductor[c]; !seen {
+				order = append(order, c)
+			}
+			byConductor[c] = append(byConductor[c], s)
+			oldest[c] = max(oldest[c], b.Now-b.since(s))
+			continue
+		}
+		exit := "swarm.sh story --strict " + s
+		if c != "" {
+			exit = "swarm.sh tell " + c + " note <file>"
+		}
+		lines = append(lines, fmt.Sprintf("idle: %s is ready with no build, for %s, exit: %s", s, Age(b.Now-b.since(s)), exit))
+	}
+	for _, c := range order {
+		lines = append(lines, fmt.Sprintf("idle: conductor %s is idle with %s startable, for %s, exit: swarm.sh tell %s note <file>",
+			c, strings.Join(byConductor[c], ", "), Age(oldest[c]), c))
+	}
+	return lines
+}
+
+// startable reports whether a ready story next would build has had no build start for queue_minutes:
+// an agent's kind, no held_by:, no epic or an active one, no build started (no worktree, no ok story
+// line since it went ready), no story/<slug> branch and no open PR read for it, ready past queue_minutes, and clashing by part
+// with no running build (a story in review, or one whose build started), unless one depends on the
+// other.
+func (b Board) startable(slug string) bool {
+	st := b.Stories[slug]
+	epic := st.FM["epic"]
+	if st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" || b.started(slug) || st.Branch || st.PR != nil ||
+		epic != "" && b.Epics[epic] != statusActive || b.Now-b.since(slug) < b.queue() {
+		return false
+	}
+	mine := touchesrows.Deps(st.FM)
+	for other, o := range b.Stories {
+		if other == slug || mine[other] || touchesrows.Deps(o.FM)[slug] ||
+			o.FM["status"] != statusReview && !b.started(other) {
+			continue
+		}
+		if clashes(st.Entries, o.Entries) {
+			return false
+		}
+	}
+	return true
+}
+
+// clashes reports whether any entry of a overlaps any entry of b.
+func clashes(a, b []touchesrows.Entry) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if touchesrows.Overlap(x, y) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// since is when slug last went ready: the newest of its files' change and its readies events.
+func (b Board) since(slug string) float64 {
+	t := b.Stories[slug].Changed
+	for _, c := range readies {
+		t = max(t, newest(b.Events[touchesrows.EventKey{Command: c, Target: slug}]))
+	}
+	return t
+}
+
+// started reports whether slug's build began: its worktree exists, or an ok story line came since it
+// went ready.
+func (b Board) started(slug string) bool {
+	if b.Stories[slug].Worktree {
+		return true
+	}
+	since := b.since(slug)
+	return slices.ContainsFunc(b.Events[touchesrows.EventKey{Command: "story", Target: slug}],
+		func(t float64) bool { return t >= since })
+}
+
+// conductor is the name of the conductor running for epic ("" for the backlog), else "": an ok
+// conduct line with no close of its agent or report line since, and no report file, as
+// touches_rows.py's conductor reads them.
+func (b Board) conductor(epic string) string {
+	key, target, name := epic, epic, report.AgentName(conductPrefix+epic)
+	names := []string{name}
+	if epic == "" {
+		key, target, name = backlog, "--backlog", b.backlogName()
+		names = []string{name, legacyBacklog}
+	}
+	if b.Reports[key] {
+		return ""
+	}
+	starts := b.Events[touchesrows.EventKey{Command: "conduct", Target: target}]
+	if len(starts) == 0 {
+		return ""
+	}
+	start := newest(starts)
+	ends := slices.Clone(b.Events[touchesrows.EventKey{Command: "report", Target: key}])
+	for k, ts := range b.Events {
+		cmd, _, _ := strings.Cut(k.Command, ":")
+		if cmd == "close" && slices.Contains(names, report.AgentName(k.Target)) {
+			ends = append(ends, ts...)
+		}
+	}
+	if slices.ContainsFunc(ends, func(t float64) bool { return t >= start }) {
+		return ""
+	}
+	return name
+}
+
+// backlogName is the backlog conductor's name, or the older logs' when the frame gave none.
+func (b Board) backlogName() string {
+	if b.Backlog != "" {
+		return b.Backlog
+	}
+	return legacyBacklog
+}
+
+// idle reports whether herdr lists the conductor of epic ("" for the backlog), named name, in one
+// of idleStates. herdr holds a name cut at report.AgentNameMax characters, so an epic's conductor is
+// matched to its epic with review.NameSlug over every epic on the board, and the backlog's by its
+// name.
+func (b Board) idle(name, epic string) bool {
+	epics := make([]string, 0, len(b.Epics))
+	for e := range b.Epics {
+		epics = append(epics, e)
+	}
+	sort.Strings(epics)
+	for _, a := range b.Conductors {
+		if !slices.Contains(idleStates, a.Status) {
+			continue
+		}
+		if epic == "" {
+			if a.Name == name {
+				return true
+			}
+			continue
+		}
+		if got, ok := review.NameSlug(a.Name, conductPrefix, epics); ok && got == epic {
+			return true
+		}
+	}
+	return false
+}
+
+// queue is queue_minutes in seconds; 30 minutes when it is unset or not positive, as touches_rows.py
+// reads an empty one.
+func (b Board) queue() float64 {
+	if b.QueueMinutes <= 0 {
+		return defaultQueueMinutes * secondsPerMinute
+	}
+	return float64(b.QueueMinutes) * secondsPerMinute
+}
+
+// defaultQueueMinutes is queue_minutes' default (bin/settings/*-queue_minutes).
+const defaultQueueMinutes = 30
+
+// agentBuilt reports whether an agent builds a story of this front matter's kind.
+func agentBuilt(fm map[string]string) bool { return slices.Contains(AgentKinds, fm["kind"]) }
+
+// sortedDeps is a story's depends_on slugs, sorted, less the empty ones touchesrows.Deps keeps.
+func sortedDeps(fm map[string]string) []string {
+	deps := touchesrows.Deps(fm)
+	out := make([]string, 0, len(deps))
+	for d := range deps {
+		if d != "" {
+			out = append(out, d)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// newest is the latest of ts, or 0 for none.
+func newest(ts []float64) float64 {
+	t := 0.0
+	for _, x := range ts {
+		t = max(t, x)
+	}
+	return t
+}
+
+// Time units for Age.
+const (
+	secondsPerMinute = 60
+	minutesPerHour   = 60
+)
+
+// Age is a span of seconds as a stall line gives it: whole minutes under an hour (45m), else hours
+// and minutes (2h05m). A negative span, from a clock behind a file's mtime, is 0m.
+func Age(seconds float64) string {
+	m := int(max(seconds, 0) / secondsPerMinute)
+	if m < minutesPerHour {
+		return fmt.Sprintf("%dm", m)
+	}
+	return fmt.Sprintf("%dh%02dm", m/minutesPerHour, m%minutesPerHour)
+}

@@ -31,7 +31,8 @@ Every agent runs in its own terminal pane, so you can watch any of them.
 
 ## Getting started
 
-Install the plugin, then restart Claude Code.
+Install herdr, gh and codex first: [What you need](#what-you-need) links each one.
+Then install the plugin, and restart Claude Code.
 This installs the stable release, which moves when a stage ends.
 
 ```bash
@@ -46,13 +47,16 @@ Then, in your project:
 
 1. Run `claude` once in the project's folder and accept "do you trust this folder?".
    Agents cannot start in a folder you have not trusted.
-2. Inside herdr, run `claude`, then `/swarm-dev:swarm`. Type the whole name.
+2. Inside herdr, run `claude` in the project's folder and ask it to run `swarm.sh doctor`.
+   Claude Code puts the plugin's `bin/` on its own PATH, not your shell's.
+   doctor prints `ok` or `missing:` for each thing the swarm needs, with the command that installs or fixes each missing one.
+3. Inside herdr, run `claude`, then `/swarm-dev:swarm`. Type the whole name.
    With your yes, it sets up the board, a CI workflow and a pre-commit hook.
    It also tells you about any Claude Code setting to add first, such as the rule that lets agents run `swarm.sh merge`.
-3. Run `/swarm-dev:swarm` again.
+4. Run `/swarm-dev:swarm` again.
    The first time, it asks a few questions for the builders: your commit trailers, where credentials live, and commands that must never run.
    Commit the `.claude/swarm/brief.md` it writes.
-4. Run `/swarm-dev:hld <title>` and write your first design with the co-author.
+5. Run `/swarm-dev:hld <title>` and write your first design with the co-author.
    When you agree it, run `/swarm-dev:swarm`.
    From then on it plans, builds and reviews, and stops each time it needs you.
    Run `/swarm-dev:swarm` again after each stop.
@@ -129,6 +133,37 @@ Agents run on the same provider as your session: a Claude subscription, Azure Fo
   So do PRs whose story is marked `costs: money`, unless `merge_costs` is `on`.
 - `swarm.sh merge` reads a PR's CI again, up to 3 tries, when GitHub cannot be reached, and refuses without calling the PR red if every try fails.
 - `swarm.sh merge --release` refuses a minor release until its retro is done, and a patch that ships anything but fixes.
+
+## Levers
+
+These settings tune the swarm.
+Each line says what it changes, what it costs and where its full entry is.
+
+### Speed
+
+- `plan_parallel`: how many epics the lead plans at once. A higher number costs more load and tokens. [Setting](docs/method.md#configuring-a-project), [scoping an epic](docs/reference-planning.md#scoping-an-epic).
+- `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
+- The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
+- `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](AGENTS.md#working-on-this-repository).
+- `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
+
+### Cost
+
+- `codex`: `off` skips the codex review where a review bot already reviews. It saves tokens and leaves the bot as the only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
+- `min_model`: the lowest model any role runs on, Sonnet by default. `haiku` puts chores back on Haiku, which costs less and makes more mistakes. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
+- `sonnet_share`: builds one in N easy code stories on Sonnet. It is cheaper and may need more review rounds. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
+- The model policy: each role has a model and effort. `swarm.sh policy <role>` prints it. Changing it is a code change. [Model and effort](docs/reference-models.md#model-and-effort).
+- `escalate_ladder`: steps a struggling build up to the next model. It costs more only on builds that struggle, and is off by default. [Setting](docs/method.md#configuring-a-project), [the ladder](docs/reference-models.md#the-escalation-ladder).
+
+### Control
+
+- `merge`: `agent` lets each story's review agent merge its PR. It saves your clicks and gives up your look at each PR. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- HLD `grants:`: what the swarm may do under one agreed HLD without asking. Only you set them. [The method](docs/method.md#the-planning-chain).
+- `merge_protected`: under `merge = agent`, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
+- `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
+- `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Updating
 

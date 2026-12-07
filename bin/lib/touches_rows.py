@@ -76,13 +76,29 @@ def first_word(part):
             return [w]
     return words[-1:]
 
+# The append-only list files, the Python copy of internal/listfile's Set (swarm.sh merge's union
+# rule): each path in LIST_NAMES, and each file right under a LIST_DIRS folder ending in its suffix.
+# internal/touchesrows' comparison test fails when the two copies differ.
+LIST_NAMES = ("tests/nopy_list.txt", "tests/speed_list.txt", "scripts/test-map.tsv")
+LIST_DIRS = (("docs/port/", ".tsv"),)
+
+# list_file(path) — path, as written, is one of the list files.
+def list_file(path):
+    return path in LIST_NAMES or any(path.startswith(d) and path.endswith(e) and "/" not in path[len(d):] for d, e in LIST_DIRS)
+
 # overlap(a, b) — two (repo, file, part) entries clash: the same repo and file, and either both parts
-# empty or the parts' first words the same. A bare file never clashes with a part of it.
+# empty or the parts' first words the same. A bare file never clashes with a part of it. Two entries
+# that name a list file never clash, whatever their parts: swarm.sh merge keeps both sides there.
 def overlap(a, b):
-    return a[:2] == b[:2] and first_word(a[2]) == first_word(b[2])
+    return a[:2] == b[:2] and not list_file(a[1]) and first_word(a[2]) == first_word(b[2])
 
 def deps(fm):
     return set(re.split(r"[\s,\[\]\"']+", fm.get("depends_on", "").split("#")[0]))
+
+# links(fm) — the slugs a story waits on: its depends_on, and the stacked_on: slug story writes to its
+# state file when stack_on_clash stacks it on a story it clashes with (board.sh's story_deps).
+def links(fm):
+    return deps(fm) | deps({"depends_on": fm.get("stacked_on", "")})
 
 # ok_events(path) — {(command, target): [secs, ...]} of events.tsv's ok lines; empty with no file.
 # A line's place in the file adds under a second, so two lines in one second keep their order (a
@@ -201,17 +217,9 @@ if __name__ == "__main__":
                 continue
             mine = entries(fm, project_dir, repos_dir)
             if any(any(overlap(e, m) for e in theirs for m in mine) for s, theirs in running
-                   if s != slug and s not in deps(fm) and slug not in deps(fms[s])) or branched(slug, fm):
+                   if s != slug and s not in links(fm) and slug not in links(fms[s])) or branched(slug, fm):
                 continue
             c = conductor(epic)
             print(f"idle: {slug} is ready with no build, exit: " + (f"swarm.sh tell {c} note <file>" if c else f"swarm.sh story --strict {slug}"))
         sys.exit()
-    mine = entries(fms[me], project_dir, repos_dir)
-    for slug, fm in sorted(fms.items()):
-        # A stacked story starts on its parents' branches: neither holds the other back.
-        if slug == me or slug in deps(fms[me]) or me in deps(fm) or fm.get("epic") and fm.get("epic") == fms[me].get("epic"):
-            continue
-        hit = [e for e in entries(fm, project_dir, repos_dir) if any(overlap(e, m) for m in mine)]
-        if hit:
-            print("\t".join([slug, fm.get("epic") or "none", "held" if fm.get("held_by") else fm.get("status") or "-",
-                             ", ".join(dict.fromkeys(f + (":" + fn if fn else "") for _, f, fn in hit))]))
+    sys.exit(f"touches_rows.py: no mode {me!r}: it takes --idle, and the clash check's rows are the binary's _touches-rows")

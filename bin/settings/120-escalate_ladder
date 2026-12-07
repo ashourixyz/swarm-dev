@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `escalate_ladder` | empty | models from low to high, each once, such as `sonnet,opus,fable`: swarm.sh steps a struggling build up to the next one in the same worktree. Empty is off (reference-models.md § The escalation ladder) |

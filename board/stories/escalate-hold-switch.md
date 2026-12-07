@@ -1,0 +1,19 @@
+---
+kind: code
+status: blocked
+epic: port-step-up
+risk: high
+port: true
+depends_on: [lead-block-go, lead-block-fixtures, close-arms, close-agent-wire, close-switch, reset-port, state-writer-switch, close-fixtures, nopy-expect, readers-exit, port-story, port-close]
+needs: lead-block-go: Block; lead-block-fixtures: the escalated and no-kind fixtures and fx_escalate_story_body; close-arms: the arm this replaces; close-agent-wire and close-switch: cmd/swarm/close.go's escalate fill; reset-port: the Go NO_KIND_LINE, reset_story gone; state-writer-switch: Set; close-fixtures: the differential cover; nopy-expect: FX_EXPECT; port-next's Go reset_at, from a story not yet planned; the epics this one waits on (readers-exit, port-story, port-close): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/leadblock/escalate.go, internal/leadblock/escalate_test.go, cmd/swarm/escalate_story.go, bin/ported/_escalate-story, cmd/swarm/close.go:escalate fill, bin/lib/lifecycle.sh:escalate_story, bin/lib/lifecycle.sh:NO_KIND_LINE, bin/swarm.sh:_escalate-story arm, tests/nopy_list.txt:escalate_story_body line, tests/speed_list.txt:lead_block_escalated line, docs/port/exit-codes.tsv:_escalate-story rows, scripts/test-map.tsv:cmd/swarm/escalate_story row, docs/port/fields.tsv:kind rows]
+estimate_lines: 150
+easy: false
+---
+
+# The escalated block runs in Go, and close calls it directly
+
+Needs lead-block-go's Block, and lead-block-fixtures' fx_lead_block_escalated, fx_lead_block_no_kind and fx_escalate_story_body. From other epics: close-arms' `_escalate-story` arm, which this replaces, and close-agent-wire's fill of it in cmd/swarm/close.go (registered by close-switch); reset-port's Go NO_KIND_LINE, with reset_story, its other bash reader, gone; state-writer-switch's Set; close-fixtures; nopy-expect; and port-next's Go reset_at. No port-next story is planned yet, so none is named; readers-exit waits on port-next, so it is on main before this builds. If it is not, stop and tell the lead: write no copy. internal/leadblock gains escalate.go, every text word for word. Escalate (escalate_story, bin/lib/lifecycle.sh:1609-1631): only for an escalate build, by the newest agents.tsv role; the put-back text for a kind or for NO_KIND_LINE; the drop-only text after a reset; the escalated line `ok (attempts <n>, <k> PRs)`. Entry `_escalate-story` in cmd/swarm/escalate_story.go, with its marker, in place of the arm; it stays in READ_ONLY_COMMANDS, where close-arms put it. close.go's escalate fill calls leadblock.Escalate. Bash escalate_story and the arm go, and so does bash NO_KIND_LINE, whose last reader it is once lead-block-go has run. The PR maps each deleted function to its Go, file:func (P6). docs/port/fields.tsv's kind rows point read_by at internal/leadblock/escalate.go:Escalate in place of escalate_story (docs/port/fields.tsv:14).
+
+**Done when:**
+- (1) tests/diff_run.sh --base <base> <head> is clean on fx_lead_block_escalated, fx_lead_block_no_kind, fx_escalate_story_body and close-fixtures' fixtures. (2) tests/close_arms_test.sh, close_test.sh, escalated_block_test.sh and next_test.sh pass. (3) lead-block-fixtures' breaks for both fixtures repeated on the Go, on a worktree copy without .git: a second reset offered, NO_KIND_LINE written as empty. The PR quotes the hunks. (4) tests/nopy_test.sh passes with an escalate_story_body line naming python3, awk, sed, perl and curl and each other program the deleted bash started; the speed job's log has a lead_block_escalated row within its bounds. (5) The PR adds no Go copy of reset_at: it calls port-next's. git grep finds no definition of escalate_story or NO_KIND_LINE under bin/, and no `_escalate-story` arm. go test ./... (internal/layers included), gofmt -l ., shellcheck and tests/port_fields_test.sh and scripts/select-tests.sh --run pass.

@@ -1,2 +1,2 @@
-# written at tests/config_test.sh:175, checked at tests/config_test.sh:176; site: lead_epics
+# written at tests/config_test.sh:175, checked at tests/config_test.sh:176; site: one-of
 lead_epics = yes

@@ -1,0 +1,3 @@
+default: 10
+check: positive
+row: | `codex_minutes` | `10` | `swarm.sh codex-review` stops codex after this many minutes. A retry after a rate limit counts inside it (reference-building.md § Building) |

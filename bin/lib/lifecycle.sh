@@ -483,8 +483,10 @@ archive_session() {
   [[ -n "${session}" && "${session}" != - ]] || return 0
   dir="${SESSIONS_DIR}"
   for f in "${dir}"/*-"${session}".jsonl.gz; do [[ ! -e "${f}" ]] || return 0; done
-  src="$(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c 'import os, sys; sys.path.insert(0, os.environ["SWARM_LIB"]); from report import *; print(session_log(*sys.argv[1:3]))' \
-    "${CLAUDE_PROJECTS}" "${session}" 2>/dev/null || true)"
+  # The binary's _session-log entry (cmd/swarm/session_log.go). With no binary, binary_run's die ends
+  # only the $(...); the || true outside it keeps that from stopping a caller under set -e, and src
+  # stays empty, so nothing is archived.
+  src="$(binary_run _session-log "${CLAUDE_PROJECTS}" "${session}" 2>/dev/null)" || true
   [[ -n "${src}" ]] || return 0
   # Readable by this user only: the copy may hold secrets.
   ( umask 077 && mkdir -p "${dir}" && gzip -c "${src}" > "${dir}/.${session}.tmp" \
@@ -1420,13 +1422,16 @@ step_due() {
   [[ ! -e "${PROJECT_DIR}/.swarm/briefs/$1.step-up" ]]
 }
 
-# ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank); fails when
-# none is, or <model> is not one of LADDER_MODELS.
+# ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
+# min_model, which policy() starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
 ladder_next() {
-  local m rank
+  local m r rank floor
   rank="$(model_rank "$1")" || return 1
+  # shellcheck disable=SC2154 # CFG_min_model is set from bin/settings/ by load_settings
+  floor="$(model_rank "${CFG_min_model}")"
   for m in ${CFG_escalate_ladder//,/ }; do
-    if (( $(model_rank "${m}") > rank )); then echo "${m}"; return 0; fi
+    r="$(model_rank "${m}")"
+    if (( r > rank && r >= floor )); then echo "${m}"; return 0; fi
   done
   return 1
 }
@@ -2623,57 +2628,22 @@ init_config() {
   echo "added a commented commit_trailers line to ${f}"
 }
 
-# MERGE_RULE: the Claude Code permissions.allow rule that lets an agent run swarm.sh merge as the
-# conductor's and the lead's briefs write it. Without one, Claude Code refuses an agent every merge
-# (v0.28.0: the user merged 8 approved PRs by hand).
-MERGE_RULE='Bash(swarm.sh merge *)'
+# user_settings — the user's Claude Code settings file: the first of claude_settings.
+user_settings() { local f; f="$(claude_settings)" && printf '%s\n' "${f%%$'\n'*}"; }
 
-# user_settings — the user's Claude Code settings file.
-user_settings() { echo "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/settings.json"; }
-
-# claude_settings — the Claude Code settings files that can hold MERGE_RULE, one per line: the user's
-# first, then the project's shared and local ones.
-claude_settings() {
-  user_settings
-  echo "${PROJECT_DIR}/.claude/settings.json"
-  echo "${PROJECT_DIR}/.claude/settings.local.json"
-}
+# claude_settings — the Claude Code settings files that can hold the merge rule, one per line: the
+# user's first (under CLAUDE_CONFIG_DIR, or ~/.claude), then the project's shared and local ones. The
+# binary's _merge-rule files (cmd/swarm/merge_rule.go, internal/allowrule) names them.
+claude_settings() { binary_run _merge-rule files "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"; }
 
 # merge_allowed — true when the permissions.allow lists of the claude_settings files, pooled, let
-# through every form of swarm.sh merge an agent runs: --head and --board (a conductor), --release
-# --head and the plain form (the lead), each on two PRs and SHAs of the project's GitHub origin (o/r
-# with none), so a rule tied to one PR or SHA does not count.
-# A rule is Bash(<command>), with * for any text and the older :* suffix. Bash alone, or a pattern of
-# only *, does not count: agents run in auto mode, which sets such broad rules aside. It reads only
-# those allow lists, so a deny or ask rule, or managed settings, can still block a merge it passes.
-# It prints nothing (these files can hold tokens under env) and writes no file. A missing or broken
-# file counts as no rule.
-merge_allowed() {
-  local origin
-  origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || origin=""
-  claude_settings | python3 -I -c '
-import json, re, sys
-m = re.search(r"github\.com[:/]+([^/]+)/([^/]+?)(?:\.git)?/*$", sys.argv[1])
-prs = "https://github.com/%s/%s/pull/" % (m.groups() if m else ("o", "r"))
-FORMS = ("--head {0} ", "--board ", "--release --head {0} ", "")
-CMDS = ["swarm.sh merge %s%s%d" % (f.format(sha), prs, n) for sha, n in (("0123abc", 1), ("fedcba9", 98765)) for f in FORMS]
-def allows(rule, cmd):
-    m = re.fullmatch(r"Bash\((.*)\)", rule, re.S) if isinstance(rule, str) else None
-    if not m:
-        return False
-    pat = m.group(1)[:-2] + "*" if m.group(1).endswith(":*") else m.group(1)
-    if not pat.strip("*"):
-        return False
-    return re.fullmatch(".*".join(re.escape(p) for p in pat.split("*")), cmd, re.S) is not None
-rules = []
-for f in sys.stdin.read().splitlines():
-    try:
-        allow = json.load(open(f, encoding="utf-8"))["permissions"]["allow"]
-    except (OSError, ValueError, LookupError, TypeError):
-        continue
-    rules += allow if isinstance(allow, list) else []
-sys.exit(0 if all(any(allows(r, c) for r in rules) for c in CMDS) else 1)' "${origin}"
-}
+# through every form of swarm.sh merge an agent runs, on two PRs and SHAs of the project's GitHub
+# origin, so a rule tied to one PR or SHA does not count. Bash alone, or a pattern of only *, does not
+# count: agents run in auto mode, which sets such broad rules aside. The binary's _merge-rule allowed
+# (internal/allowrule) decides, and its header gives the rule. It reads only those allow lists, so a
+# deny or ask rule, or managed settings, can still block a merge it passes. It prints nothing (these
+# files can hold tokens under env) and writes no file. A missing or broken file counts as no rule.
+merge_allowed() { binary_run _merge-rule allowed "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"; }
 
 # AUTO_MODE_DONE — the user's word that auto mode's setup ran, the date swarm.sh init --auto-mode-done
 # wrote. v0.28.0: the 'Teach auto mode' dialog and permission prompts froze builder panes for hours.
@@ -2705,17 +2675,19 @@ auto_mode_done() {
 }
 
 # init_claude — the Claude Code steps only the user can take: when merge_allowed finds no rule, the
-# step that adds MERGE_RULE to the user's settings, naming the files it read; until auto_mode_set_up,
-# the step that runs /auto-mode-setup, and the command that records it ran.
+# step that adds the merge rule (the binary's _merge-rule rule) to the user's settings, naming the
+# files it read; until auto_mode_set_up, the step that runs /auto-mode-setup, and the command that
+# records it ran.
 init_claude() {
-  local f user="" files=""
+  local f user="" files="" rule
   if ! merge_allowed; then
     while IFS= read -r f; do
       [[ -n "${user}" ]] || user="${f}"
       files+="${files:+, }${f#"${PROJECT_DIR}/"}"
     done < <(claude_settings)
+    rule="$(binary_run _merge-rule rule)"
     echo "Claude Code's settings have no permissions.allow rule that lets swarm.sh merge run (read ${files})."
-    echo "Your step: add \"${MERGE_RULE}\" to permissions.allow in ${user}. Under merge = agent, or an HLD that grants merge, Claude Code refuses every swarm.sh merge an agent runs without it, and you merge each PR by hand."
+    echo "Your step: add \"${rule}\" to permissions.allow in ${user}. Under merge = agent, or an HLD that grants merge, Claude Code refuses every swarm.sh merge an agent runs without it, and you merge each PR by hand."
   fi
   auto_mode_set_up && return
   echo "Auto mode has not learned your environment: $(user_settings) has no autoMode.environment, and nobody ran swarm.sh init --auto-mode-done here."
@@ -5138,7 +5110,7 @@ no_agent_theirs() {
 # restart would refuse it as no_agent_lines lets it through: held_by:, no worktree (a branch left), or no
 # builder in agents.tsv (a first start that failed before it was recorded). A story in review with one PR whose findings file is a pass on its
 # 40-hex head: line (review_pass): `swarm.sh merge --head <sha> <pr>` (merge refuses a head that moved
-# since, unless the move added only git's own clean merges of the base, base_merges_only). With several PRs, which one head cannot pin, or no passing review, `swarm.sh review-agent
+# since, unless the move added only git's own clean merges of the base, or merges of it that leave the PR's own diff as it was, base_merges_only). With several PRs, which one head cannot pin, or no passing review, `swarm.sh review-agent
 # <slug> <pr>` for each. A story in review with no PR URL: find it by hand in the story's repo (gh pr
 # list -R <its origin> --head story/<slug>, as open_pr asks), then the review-agent exit; hold takes
 # only a ready story, so it is never that.

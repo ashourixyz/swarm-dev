@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `demote_kinds` | empty | finding kinds, comma-separated, such as `duplicate-code,efficiency`: on round 1, a review agent sends the builder a finding of one of them only when it is a regression the PR introduces or a line now false about the code, and declines the rest as `deferred`. Empty: off (reference-models.md § Settings) |

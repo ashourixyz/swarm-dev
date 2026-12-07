@@ -154,11 +154,34 @@ func isBlank(line string) bool {
 	return strings.Trim(line, " \t\n\v\f\r") == ""
 }
 
-// check applies load_config's case arm for name to value. It returns the value to store (board_dir
-// and repos_dir with a leading ~ made home), and the message after `<where>: ` when the arm
-// refuses it, or "" when it passes. A name no arm takes is an unknown key.
+// check applies load_config's check for name to value: the one its setting's file names, or for
+// `check: code` the key's own case arm. It returns the value to store (board_dir and repos_dir with a
+// leading ~ made home), and the message after `<where>: ` when the check refuses it, or "" when it
+// passes. A name with no setting file is an unknown key.
 func check(name, value, home string) (string, string) {
 	bad := func(rule string) string { return fmt.Sprintf("%s must be %s, not '%s'", name, rule, value) }
+	i := slices.IndexFunc(keys, func(k key) bool { return k.name == name })
+	if i < 0 {
+		return value, fmt.Sprintf("unknown key '%s' (known: %s)", name, strings.Join(Keys(), " "))
+	}
+	switch c := keys[i].check; {
+	case c == checkPositive:
+		if !positiveRE.MatchString(value) {
+			return value, bad("a positive whole number")
+		}
+		return value, ""
+	case c == checkNonNegative:
+		if !nonNegativeRE.MatchString(value) {
+			return value, bad("a non-negative whole number")
+		}
+		return value, ""
+	case strings.HasPrefix(c, checkOneOf):
+		words := strings.Fields(strings.TrimPrefix(c, checkOneOf))
+		if value == "" || strings.Contains(value, " ") || !slices.Contains(words, value) {
+			return value, bad(oneOf(words))
+		}
+		return value, ""
+	}
 	switch name {
 	case "board_dir", "repos_dir":
 		if value == "" {
@@ -175,32 +198,12 @@ func check(name, value, home string) (string, string) {
 		if !branchesRE.MatchString(value) {
 			return value, bad("branch names separated by spaces, such as dev main")
 		}
-	case "sign_commits":
-		if value != "true" && value != "false" {
-			return value, bad("true or false")
-		}
-	case "merge":
-		if value != "human" && value != "agent" {
-			return value, bad("human or agent")
-		}
-	case "stall_minutes", "queue_minutes", "question_minutes", "codex_minutes", "step_up_findings", "plan_parallel":
-		if !positiveRE.MatchString(value) {
-			return value, bad("a positive whole number")
-		}
 	case "top_rung_rounds":
 		// 1 would hold the first findings round after the lead's reset too, so no findings ever
 		// reach the builder.
 		if !positiveRE.MatchString(value) || bashInt(value) < topRungMin {
 			return value, bad("a whole number of 2 or more") +
 				": at 1, every findings round after the lead lifts a top-rung hold would hold it again"
-		}
-	case "sonnet_share", "escalate_after":
-		if !nonNegativeRE.MatchString(value) {
-			return value, bad("a non-negative whole number")
-		}
-	case "risky_effort":
-		if value != "xhigh" && value != "high" {
-			return value, bad("xhigh or high")
 		}
 	case "escalate_ladder":
 		// Its models are checked outside load_config, once the ladder's models are known.
@@ -215,40 +218,8 @@ func check(name, value, home string) (string, string) {
 		if value != "off" && !positiveRE.MatchString(value) {
 			return value, bad("off or a positive whole number of turns")
 		}
-	case "lead":
-		if value != "off" && value != "session" {
-			return value, bad("off or session")
-		}
-	case "merge_admin":
-		if value != "off" && value != "on" {
-			return value, bad("off or on")
-		}
-	case "merge_costs":
-		if value != "off" && value != "on" {
-			return value, bad("off or on")
-		}
-	case "merge_protected":
-		if value != "off" && value != "on" && value != "code" {
-			return value, bad("off, on or code")
-		}
-	case "codex":
-		if value != "off" && value != "on" {
-			return value, bad("off or on")
-		}
-	case "review_verify":
-		if value != "ci" && value != "full" {
-			return value, bad("ci or full")
-		}
 	case "demote_kinds":
 		return value, checkKinds(value)
-	case "lead_epics":
-		if value != "off" && value != "on" {
-			return value, bad("off or on")
-		}
-	case "lead_stop":
-		if value != "off" && value != "on" {
-			return value, bad("off or on")
-		}
 	case "commit_trailers":
 		if value != "" && !trailersRE.MatchString(value) {
 			return value, bad("trailers such as Co-Authored-By: Name <email>, ; between several") +
@@ -261,10 +232,17 @@ func check(name, value, home string) (string, string) {
 	case "agent_env":
 		// Reserved names are refused outside load_config, once they are known.
 		return value, checkNames(value)
-	default:
-		return value, fmt.Sprintf("unknown key '%s' (known: %s)", name, strings.Join(Keys(), " "))
 	}
 	return value, ""
+}
+
+// oneOf says the words as load_config's message does: "a or b", "a, b or c".
+func oneOf(words []string) string {
+	last := len(words) - 1
+	if last <= 0 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:last], ", ") + " or " + words[last]
 }
 
 // checkKinds refuses a demote_kinds value unless each of its comma-separated kinds is a finding

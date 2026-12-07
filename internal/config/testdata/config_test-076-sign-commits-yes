@@ -1,2 +1,2 @@
-# written at tests/config_test.sh:76, checked at tests/config_test.sh:77; site: sign_commits
+# written at tests/config_test.sh:76, checked at tests/config_test.sh:77; site: one-of
 sign_commits = yes

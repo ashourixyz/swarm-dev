@@ -394,7 +394,7 @@ func TestRealTreeDeadline(t *testing.T) {
 	for _, s := range starts {
 		t.Logf("judged %s", s)
 	}
-	bridge := deadlineStart{file: "cmd/swarm/bridge.go", line: 36, prog: "bash", need: false}
+	bridge := deadlineStart{file: "cmd/swarm/bridge.go", line: 46, prog: "bash", need: false}
 	if !slices.Contains(starts, bridge) {
 		t.Errorf("the starts judged do not include %s", bridge)
 	}

@@ -1,0 +1,126 @@
+package doctor
+
+import (
+	"strings"
+	"testing"
+)
+
+// If the version compare stops reading a version part by part as numbers (so 0.10.0 sorts before
+// 0.9.2), or starts passing a text that names no version, an old herdr or Python passes and this goes
+// red.
+func TestAtLeast(t *testing.T) {
+	for _, c := range []struct {
+		text, min string
+		want      bool
+	}{
+		{"0.9.2", MinHerdr, true},
+		{"0.9.5", MinHerdr, true},
+		{"0.10.0", MinHerdr, true},
+		{"1.0", MinHerdr, true},
+		{"0.9.1", MinHerdr, false},
+		{"0.9", MinHerdr, false},
+		{"3.9.6", MinPython, true},
+		{"3.14.7", MinPython, true},
+		{"3.8.10", MinPython, false},
+		{"2.7.18", MinPython, false},
+		{"warning: 0.9.5", MinHerdr, false},
+		{"", MinHerdr, false},
+	} {
+		if got := AtLeast(c.text, c.min); got != c.want {
+			t.Errorf("AtLeast(%q, %q) = %v, want %v", c.text, c.min, got, c.want)
+		}
+	}
+}
+
+// If the merge rule check starts counting a rule tied to one form, PR or SHA, or a bare Bash or *
+// rule that auto mode sets aside, doctor says ok while Claude Code refuses an agent's merge, and this
+// goes red. The cases are merge_allowed's (bin/lib/lifecycle.sh).
+func TestMergeAllowed(t *testing.T) {
+	const origin = "git@github.com:o/r.git"
+	for _, c := range []struct {
+		name     string
+		settings []string
+		want     bool
+	}{
+		{"the rule the docs give", []string{`{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}`}, true},
+		{"the older :* form", []string{`{"permissions":{"allow":["Bash(swarm.sh merge:*)"]}}`}, true},
+		{"pooled across files", []string{`{}`, `{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}`}, true},
+		{"only --head forms", []string{`{"permissions":{"allow":["Bash(swarm.sh merge --head *)"]}}`}, false},
+		{"tied to one PR", []string{`{"permissions":{"allow":["Bash(swarm.sh merge * https://github.com/o/r/pull/1)"]}}`}, false},
+		{"tied to this repo's PRs", []string{`{"permissions":{"allow":["Bash(swarm.sh merge *https://github.com/o/r/pull/*)"]}}`}, true},
+		{"tied to another repo's PRs", []string{`{"permissions":{"allow":["Bash(swarm.sh merge *https://github.com/x/y/pull/*)"]}}`}, false},
+		{"a bare star", []string{`{"permissions":{"allow":["Bash(*)"]}}`}, false},
+		{"Bash alone", []string{`{"permissions":{"allow":["Bash"]}}`}, false},
+		{"allow not a list", []string{`{"permissions":{"allow":"Bash(swarm.sh merge *)"}}`}, false},
+		{"not JSON", []string{`{`}, false},
+		{"no files", nil, false},
+	} {
+		var data [][]byte
+		for _, s := range c.settings {
+			data = append(data, []byte(s))
+		}
+		if got := MergeAllowed(data, origin); got != c.want {
+			t.Errorf("%s: MergeAllowed = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// If a check stops picking its install line by platform, a Debian user is told to brew install, and
+// this goes red.
+func TestInstallLineFollowsPlatform(t *testing.T) {
+	for p, want := range map[Platform]string{
+		Brew:  "Fix: brew install herdr",
+		Apt:   "Fix: curl -fsSL https://herdr.dev/install.sh | sh",
+		Other: "Fix: curl -fsSL https://herdr.dev/install.sh | sh (https://herdr.dev/tui/docs/install/)",
+	} {
+		if got := checkHerdr(Found{Platform: p}).Line(); !strings.HasSuffix(got, want) {
+			t.Errorf("platform %d: %q, want it to end %q", p, got, want)
+		}
+	}
+	if PlatformOf(true, true) != Brew || PlatformOf(false, true) != Apt || PlatformOf(false, false) != Other {
+		t.Error("PlatformOf does not take brew first, then apt, then neither")
+	}
+}
+
+// If an optional check (codex with codex = off, the merge rule with merge = human) starts failing the
+// run, or a missing one stops failing it, the exit code is wrong and this goes red.
+func TestExit(t *testing.T) {
+	optional := []Result{checkCodex(Found{CodexSetting: "off"}), checkMergeRule(Found{MergeSetting: "human"})}
+	if got := Exit(optional); got != 0 {
+		t.Errorf("only optional checks: exit %d, want 0", got)
+	}
+	if got := Exit(append(optional, checkGit(Found{}))); got != 1 {
+		t.Errorf("with git missing: exit %d, want 1", got)
+	}
+}
+
+// If the origin check goes back to matching github.com anywhere in the URL, a non-GitHub remote passes;
+// if its line prints the URL, a token in the URL's user part reaches the output. Either way this goes red.
+func TestOrigin(t *testing.T) {
+	for origin, want := range map[string]string{
+		"https://github.com/o/r.git":                   "ok: origin: github.com/o/r",
+		"git@github.com:o/r.git":                       "ok: origin: github.com/o/r",
+		"ssh://git@github.com/o/r":                     "ok: origin: github.com/o/r",
+		"https://x-access-token:s3cret@github.com/o/r": "ok: origin: github.com/o/r",
+		"https://notgithub.com/o/r.git":                "missing: origin: origin is not a GitHub repo",
+		"/srv/mirrors/github.com/o/r.git":              "missing: origin: origin is not a GitHub repo",
+		"https://s3cret@gitlab.com/o/r.git":            "missing: origin: origin is not a GitHub repo",
+	} {
+		got := checkOrigin(Found{Git: true, Origin: origin}).Line()
+		if !strings.HasPrefix(got, want) || strings.Contains(got, "s3cret") {
+			t.Errorf("origin %q: %q, want it to start %q and hold no secret", origin, got, want)
+		}
+	}
+}
+
+// If an old python3 on apt gets the missing-package line again, the user runs sudo apt install python3,
+// which keeps the release's old Python, and doctor fails the same way; this goes red.
+func TestOldPythonOnApt(t *testing.T) {
+	got := checkPython(Found{Platform: Apt, Python: true, PythonVersion: "Python 3.8.10"}).Line()
+	if strings.Contains(got, "sudo apt install python3") || !strings.HasSuffix(got, "https://www.python.org/downloads/ and put it first on PATH as python3") {
+		t.Errorf("old python3 on apt: %q", got)
+	}
+	if got := checkPython(Found{Platform: Apt}).Line(); !strings.HasSuffix(got, "Fix: sudo apt install python3") {
+		t.Errorf("no python3 on apt: %q", got)
+	}
+}

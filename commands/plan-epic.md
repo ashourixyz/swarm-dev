@@ -109,6 +109,8 @@ tell you which of the two broke something, and cannot be rolled back one half at
 - one `skeptic-<slug>` per `risk: high` story, role `skeptic`, capped at five (say which were not checked), given the `depends_on` graph. An epic with no `risk: high` story gets no skeptic.
   It tries to refute the story: a `depends_on` chain through it more than 3 stories deep, wrong about the code, too big for one PR (over the cap of one new command or one changed behaviour and about 300 lines in step 2, by its `estimate_lines`), a story that adds detection logic (a new alert, check or classifier) and runs over about 200 lines by its `estimate_lines`, an unstated dependency, a `done_when` that passes while the work is broken.
   Output `{sound, problems:[{why}], fix}`; unsure means `sound: false`.
+  It also asks the security pass's questions of the plan, as codex asks them of the story's code (**The security pass** in docs/reference-building.md): how it handles and logs secrets, its auth and permission checks, injection and input validation, least privilege, and what fails open.
+  Each such problem's `why` starts with its kind: `security-secrets`, `security-auth`, `security-injection`, `security-privilege` or `security-fails-open`.
 - one `codex`, role `codex` (read-only, a different model family): missing stories, stories too
   big for one PR, `done_when` criteria that could pass on broken work, and overlaps within a wave.
   Its brief says the review needs no GitHub login: a repo's `AGENTS.md` may ask for
@@ -119,6 +121,9 @@ tell you which of the two broke something, and cannot be rolled back one half at
   For every story, skeptic or not, it also checks: a story that should carry `risk: high` (real cloud, teardown, credentials, a safety path) and does not, a `touches` clash inside a wave, a bare-file `touches` entry in a story that changes only part of the file (the finding names the `file:part` entries to write instead), a `depends_on` story that shares no `touches` part with it and that its `needs` does not name, for each dependency (disjoint touches: drop the dependency, or name it in `needs`; a `kind: lead` dependency's **You:** step counts as the need when `needs` names it),
   and a `needs` entry that names nothing the dependency's own scope adds (a file or function it creates or changes, or a `kind: lead` dependency's **You:** step), a wrong `kind` (an agent story that needs real cloud, credentials or a person), and a missing or wrong `costs: money` (a story whose merge can spend money).
   A story's **Done when** names only what the builder's session can show, never something only the conductor or a merge can.
+  It also answers one question for the whole plan: what is the smallest set of stories that meets the epic's **Done when**?
+  It names each story, `lead` step or decision the plan adds beyond that as a finding of kind `over-built`, with what it would drop.
+  The lead adopts or declines each as with any finding.
   Under 250 words for the whole-plan part, plus one short line for each story that has a problem.
   Output `{findings:[...], stories:[{slug, why}]}`.
   A story moved to `risk: high` in review (by the critic or this session) gets its `skeptic-<slug>` before the report, within the cap of five.

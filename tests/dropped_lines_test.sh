@@ -366,20 +366,34 @@ check "a merge of a merged parent's branch, its first parent ahead on main, reso
 # pr squash-merges before child merges main, as when a build merges main after its parent merged and
 # then the parent's branch: main then appends main-added, which child merges, and child's merge of pr,
 # resolved by hand, drops it. The squash lacks main-added; the commit of main child holds has it.
-R="$(new_repo aheadsquash)"
-on "${R}" pr; lines three-pr | put "${R}" f
-git -C "${R}" checkout -q -b child pr; echo c1 | put "${R}" c
-on "${R}" pr; lines three-pr | sed 's/^ten$/ten-pr/' | put "${R}" f
-on "${R}" main; git -C "${R}" merge -q --squash pr >/dev/null; git -C "${R}" commit -qm 'the parent (#1)'
-SQ="$(git -C "${R}" rev-parse HEAD)"
-{ printf '%s\n' "${BASE0[@]}" | sed 's/^three$/three-pr/; s/^ten$/ten-pr/'; echo main-added; } | put "${R}" f
-on "${R}" child; merge "${R}" main >/dev/null
+# ahead_squash <name> — that history up to child's merge of main, which leaves child checked out; prints
+# the squash's SHA
+ahead_squash() {
+  local d; d="$(new_repo "$1")"
+  on "${d}" pr; lines three-pr | put "${d}" f
+  git -C "${d}" checkout -q -b child pr; echo c1 | put "${d}" c
+  on "${d}" pr; lines three-pr | sed 's/^ten$/ten-pr/' | put "${d}" f
+  on "${d}" main; git -C "${d}" merge -q --squash pr >/dev/null; git -C "${d}" commit -qm 'the parent (#1)'
+  git -C "${d}" rev-parse HEAD
+  { printf '%s\n' "${BASE0[@]}" | sed 's/^three$/three-pr/; s/^ten$/ten-pr/'; echo main-added; } | put "${d}" f
+  on "${d}" child; merge "${d}" main >/dev/null
+}
+SQ="$(ahead_squash aheadsquash)"; R="${tmp}/aheadsquash"
 M="$(lines three-pr | sed 's/^ten$/ten-pr/' | merge "${R}" pr -)"
 check "a merge of a merged parent's branch, the squash older than the main child holds, dropping main's newer line: it prints, exit 1" \
   "${M:0:7} f: main-added"$'\n'"exit 1" "$(scan "${R}" main child --merged "$(pair "${R}" "${SQ}")")"
+# The same with child's merge of pr deleting f, so the head has no f: only the copies the base holds
+# beyond the merge base of the merge's parents print. ten-pr is the parent's own change, which its squash
+# put on main. main-added is in no commit of pr's branch, only in the main commit child holds, and prints too.
+SQ="$(ahead_squash aheadgone)"; R="${tmp}/aheadgone"
+git -C "${R}" merge -q --no-ff --no-commit pr >/dev/null 2>&1 || true
+git -C "${R}" rm -q f; git -C "${R}" commit -q --no-edit; M="$(git -C "${R}" rev-parse HEAD)"
+check "a merge of a merged parent's branch that deletes f, the squash older than the main child holds: the base's changes print, main's newer line too, exit 1" \
+  "${M:0:7} f: ten-pr"$'\n'"${M:0:7} f: main-added"$'\n'"exit 1" "$(scan "${R}" main child --merged "$(pair "${R}" "${SQ}")")"
 # In child's part of a conflict, a copy of } that child's own commit added, which the resolution drops. The
 # base has its own }, and a count cannot tell child's copy from a base copy child merged, so the merge is
-# unchecked rather than clean or a drop.
+# unchecked rather than clean or a drop. child's last commit keeps its f from being main's, which would
+# leave nothing to drop.
 R="$(new_repo aheadmine)"
 on "${R}" pr; lines three-pr | put "${R}" f
 git -C "${R}" checkout -q -b child pr; echo c1 | put "${R}" c
@@ -390,6 +404,7 @@ on "${R}" pr; lines three-pr | sed 's/^ten$/ten-pr/' | put "${R}" f
 on "${R}" child; M="$(printf '%s\n' one two three-pr "${BASE0[@]:3:6}" ten-pr "${BASE0[@]:10}" main-added | merge "${R}" pr -)"
 on "${R}" main; git -C "${R}" merge -q --squash pr >/dev/null; git -C "${R}" commit -qm 'the parent (#1)'
 on "${R}" child; merge "${R}" main >/dev/null
+{ git -C "${R}" show HEAD:f; echo child-added; } | put "${R}" f
 check "a merge of a merged parent's branch dropping, from child's part of a conflict, a } child added: unchecked, exit 2" \
   "merge ${M:0:7} is unchecked: f: }, dropped from its first parent's part of a conflict, has copies the build's own commits added, so a count cannot tell whose copy it dropped"$'\n'"exit 2" \
   "$(scan "${R}" main child --merged "$(pair "${R}")")"
@@ -429,13 +444,13 @@ M="$(squashed_f seven-child seven-main | merge "${R}" main -)"
 check "a stacked child's own merge drops a line main still has: it prints; its parent's merge prints nothing" \
   "${M:0:7} f: seven-added"$'\n'"exit 1" "$(scan "${R}" main child)"
 
-# main deletes f after pr's merge dropped main-added from it: a commit with no such file under any name git
-# finds still counts the line, as a rename past git's detection would look the same.
+# main deletes f after pr's merge dropped main-added from it: main's tip has no such file under any name git
+# finds, so it no longer has the line, and nothing is lost.
 R="$(new_repo deleted)"; conflict "${R}"
-M="$(lines three-pr three-main | merge "${R}" main -)"
+lines three-pr three-main | merge "${R}" main - >/dev/null
 on "${R}" main; git -C "${R}" rm -q f; git -C "${R}" commit -qm 'delete f'; on "${R}" pr
-check "a dropped line of a file main has since deleted: it still prints" \
-  "${M:0:7} f: main-added"$'\n'"exit 1" "$(scan "${R}" main pr)"
+check "a dropped line of a file main has since deleted: nothing, exit 0" \
+  "exit 0" "$(scan "${R}" main pr)"
 
 # A line the PR's head holds again is no drop: pr's merge of main drops main-added, and a later pr commit
 # puts it back, so the head and main each hold one copy. Read merge by merge, it would still print.
@@ -555,13 +570,13 @@ check "a dropped three-word line that an added line of eleven words holds: it pr
 M="$(extend extendbase "${ROW}" "${ROW} and panes" -- "${ROW} and panes")"
 check "a dropped line that a base line the resolution kept extends: it prints" \
   "${M:0:7} f: ${ROW}"$'\n'"exit 1" "$(scan "${tmp}/extendbase" main pr)"
-# The same, after main deletes f and pr merges that in keeping f: main and its merge base with pr both
-# lack f, so the base's copies are unknown, and no head line stands for a dropped one.
-M="$(extend extendgone "${ROW}" "${ROW} and panes" -- "${ROW} and panes")"
+# The same, after main deletes f and pr merges that in keeping f: main's tip lacks f, so it no longer has
+# the dropped line, and nothing prints.
+extend extendgone "${ROW}" "${ROW} and panes" -- "${ROW} and panes" >/dev/null
 R="${tmp}/extendgone"; on "${R}" main; git -C "${R}" rm -q f; git -C "${R}" commit -qm 'delete f'; on "${R}" pr
 git -C "${R}" merge -q --no-commit main >/dev/null 2>&1 || true; git -C "${R}" add f; git -C "${R}" commit -q --no-edit
-check "a dropped line of a file main and its merge base with pr both lack, which a kept base line extends: it prints" \
-  "${M:0:7} f: ${ROW}"$'\n'"exit 1" "$(scan "${R}" main pr)"
+check "a dropped line of a file main has since deleted, which pr's later merge of main keeps: nothing, exit 0" \
+  "exit 0" "$(scan "${R}" main pr)"
 # OWN, three words, is in the merge base's f once: main adds a second copy after it and pr two after seven,
 # and the resolution drops main's. The head holds three, one more than main and one short of the four
 # owed, and its spare copy is the dropped line's own text, which never stands for it.
@@ -1118,8 +1133,8 @@ R="$(story_repo ownother)"; M="$(lines three-pr three-main | own_merge "${R}")"
 check "own story file deleted, and the merge drops a base line of another file: that line prints, exit 1" \
   "${M:0:7} f: main-added"$'\n'"exit 1" "$(scan "${R}" main pr --own board/stories/s.md)"
 R="$(story_repo ownt)"; M="$(lines three-pr three-main main-added | own_merge "${R}" board/stories/t.md)"
-check "own story file deleted, and the merge deletes another story's file: each of its base lines prints, exit 1" \
-  "${M:0:7} board/stories/t.md: status: ready"$'\n'"${M:0:7} board/stories/t.md: fix: true"$'\n'"${M:0:7} board/stories/t.md: y"$'\n'"exit 1" \
+check "own story file deleted, and the merge deletes another story's file: only the line main added to it prints, exit 1" \
+  "${M:0:7} board/stories/t.md: fix: true"$'\n'"exit 1" \
   "$(scan "${R}" main pr --own board/stories/s.md)"
 # The head keeps its own story file: pr changes s.md's status, main adds `fix: true` below it, and the
 # resolution keeps pr's status alone.

@@ -6,6 +6,7 @@ MERGE_POLL_MAX=120      # the most seconds between ci_gate main's reads, which d
 MERGE_CI_GRACE=60       # with no workflow expected there, how long checks get to appear; how long such a head may have none (SWARM_MERGE_CI_GRACE)
 MERGE_READS=5           # reads of the PR after gh pr merge before its state counts as unconfirmed
 MERGE_READ_WAIT=3       # seconds between those reads (SWARM_MERGE_READ_WAIT)
+MERGE_GRAPHQL_SECONDS=120  # how long merge's GraphQL read of its head's checks may take before it reads them by REST (head_green)
 MERGE_UPDATE_READS=20   # reads of a PR's head after merge asks GitHub to merge its base in, MERGE_READ_WAIT apart
 MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the new head's CI before merge refuses (base_rounds; at most 3)
 GONE_READS=3            # merge_files' reads of the PR's files (a story PR's pinned compare, a --board PR's files API), MERGE_READ_WAIT apart, after a transient gh error
@@ -205,6 +206,28 @@ merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
 # (CI_GATE_ERROR) on the network is read again, the whole read, through net_read with no time bound,
 # as the read had none before. A red or pending head is never read again: its line is no error.
 ci_green() { net_read - "${CI_GATE_ERROR}" ci_gate head "$@"; }
+
+# head_green <owner/repo> <sha> <base> <pr> <changed> — merge's read of whether its head is green, with
+# ci_green's lines and exit. It reads the head's check runs, statuses and workflow runs in one GraphQL
+# query first, as wait-pr's poll does (pr_poll_graphql, ci_gate poll), within MERGE_GRAPHQL_SECONDS, and
+# keeps the budget the reply gives in GH_RATE. The expected workflows are still read by REST, as ci_gate
+# head reads them, through a memo file of its own. A green, red or pending verdict prints and exits as
+# ci_green would print it, and so does a REST read of the workflows that fails (CI_GATE_ERROR), unless it
+# failed on the network (net_error), which ci_green reads again. A GraphQL budget under
+# RATE_STOP_PERCENT, a query that fails and one cut off at MERGE_GRAPHQL_SECONDS send the read to
+# ci_green too, the first two said on stderr, as wait-pr says them.
+head_green() {
+  local memo prc=0
+  memo="$(mktemp "${TMPDIR:-/tmp}/swarm-head-green.XXXXXX")" || { ci_green "$@"; return; }
+  pr_poll_graphql merge "${MERGE_GRAPHQL_SECONDS}" "$1" pr "$4" "$2" - "${memo}" "$3" "$5" || prc=$?
+  rm -f "${memo}"
+  if (( prc == 0 )) && [[ "${POLL_RC}" == [0-9] ]] && (( POLL_RC <= CI_GATE_ERROR )) \
+    && { (( POLL_RC != CI_GATE_ERROR )) || ! net_error "${POLL_WHY##*$'\n'}"; }; then
+    [[ -z "${POLL_WHY}" ]] || printf '%s\n' "${POLL_WHY}"
+    return "${POLL_RC}"
+  fi
+  ci_green "$@"
+}
 
 # merge_caller <pr-url> [--board|--release] — why the pane running this may not merge <pr-url>, or
 # nothing when it may. Outside herdr it is the lead's own session, which merges under merge = human
@@ -902,13 +925,11 @@ base_union() (
 
 # union_file <path> — true when <path> is one of the append-only list files base_union may resolve a
 # conflict in by keeping both sides: a .tsv file right under docs/port/, tests/nopy_list.txt,
-# tests/speed_list.txt or scripts/test-map.tsv. Most Go-port PRs add rows to them.
+# tests/speed_list.txt or scripts/test-map.tsv. Most Go-port PRs add rows to them. The set is
+# internal/listfile's, which the binary's _union-file entry reads, and the clash rule reads it too, so
+# two stories that only add rows to a list file build at once.
 union_file() {
-  case "$1" in
-    docs/port/*/*) return 1 ;;
-    docs/port/*.tsv | tests/nopy_list.txt | tests/speed_list.txt | scripts/test-map.tsv) return 0 ;;
-    *) return 1 ;;
-  esac
+  binary_run _union-file "$1"
 }
 
 # union_hunks — the file git merged with diff3 conflict markers, on stdin, printed with each conflict hunk
@@ -1068,7 +1089,8 @@ pull_forward() {
 # printed as they come): ci_gate head and the workflows a pull_request runs, every MERGE_POLL seconds (longer while all is queued) for
 # up to MERGE_CI_SECONDS, a spent rate limit waited out, a conflict with the base ending it. Its grace for
 # no check runs, or an expected workflow with no run, is MERGE_CI_GRACE here, not WAIT_PR_GRACE. It reads
-# GitHub every poll (WAIT_PR_FRESH): no other wait's read, from the poll cache, stands in for merge's. Succeed
+# GitHub every poll (WAIT_PR_FRESH): no other wait's read, from the poll cache, stands in for merge's. Each
+# poll reads by one GraphQL query first, as wait-pr's do. Succeed
 # on green. Else set BASE_CI_CAUSE to the cause read from how wait-pr ended (red, no check runs, no
 # workflow run, conflict, timed out, head moved, unread) and BASE_CI_WHY to the refusal, `base merged,
 # <cause>:` then what to run next, and fail.
@@ -1296,11 +1318,15 @@ remerge_git() {
 # git's own merge of its parents makes, so it holds no resolved conflict, no dropped base line and no
 # edit; --no-show-signature keeps a signed merge's gpg lines (log.showSignature) out of that diff, and
 # --ignore-submodules=none keeps a submodule pointer set by hand in it whatever diff.ignoreSubmodules
-# or a .gitmodules ignore = all says. It prints those merges, oldest first, and succeeds; otherwise it prints why on one line (or a
-# die's line on stderr) and fails. Its body is a subshell whose EXIT trap drops the refs pr_fetch made
+# or a .gitmodules ignore = all says. It prints those merges, oldest first, and succeeds. A merge whose
+# remerge-diff is not empty still carries the review when the PR's own diff is the same on both heads:
+# `binary_run _review-carry` (cmd/swarm/carry.go, internal/merge's CarryReview) compares each head's
+# git diff-tree -r from its merge base with the fetched <base>, paths, modes and blob SHAs, and the
+# subshell then prints `carried` and succeeds. Otherwise it prints why on one line (or a die's line on
+# stderr) and fails. Its body is a subshell whose EXIT trap drops the refs pr_fetch made
 # (dropped_refs_drop), as dropped_hold's is: merge_pr's own EXIT trap is base_wait's to replace.
 base_merges_only() (
-  local gh_repo="$1" pr="$2" want="$3" new="$4" into="$5" ver chain c p1 p2 more out merges=""
+  local gh_repo="$1" pr="$2" want="$3" new="$4" into="$5" ver chain c p1 p2 more out merges="" why rc
   trap dropped_refs_drop EXIT
   ver="$(remerge_git)" \
     || { echo "git ${ver:-of unknown version} is below ${DROPPED_GIT_MIN}, the first with git show --remerge-diff, which reads its merges"; exit 1; }
@@ -1322,8 +1348,12 @@ base_merges_only() (
   for c in ${merges}; do
     out="$(git -C "${DROPPED_DIR}" -c merge.conflictStyle=merge show --remerge-diff --format= --no-color --no-ext-diff \
       --no-textconv --no-show-signature --ignore-submodules=none "${c}" -- 2>&1)" || { echo "git cannot remerge ${c:0:7}: ${out##*$'\n'}"; exit 1; }
-    [[ -z "${out}" ]] \
-      || { echo "merge ${c:0:7} is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit)"; exit 1; }
+    [[ -n "${out}" ]] || continue
+    rc=0; why="$(binary_run _review-carry "${DROPPED_DIR}" "${DROPPED_TIP}" "${want}" "${new}" 2>&1)" || rc=$?
+    [[ ${rc} -ne 0 ]] || { echo carried; exit 0; }
+    why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
+    if [[ ${rc} -eq 1 ]]; then why="is not the same: ${why:-the compare said nothing}"; else why="cannot be compared: ${why:-the compare said nothing}"; fi
+    echo "merge ${c:0:7} is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit), and the PR's own diff ${why}"; exit 1
   done
   echo "${merges}"
 )
@@ -1475,7 +1505,8 @@ short_shas() {
 # merge [--board|--release [--upgrade]] [--head <sha>] <pr-url> — merge a green, open PR with its head pinned:
 # refuse unless merge_caller allows it, the head is <sha> (with --head; or a head that adds to <sha> only
 # git's own clean merges of the base, as base_merges_only reads it: merge then prints an accepted: line
-# and merges that head, the head for every check below), a story or epic in review
+# and merges that head, the head for every check below; one whose merges of the base leave the PR's own
+# diff as it was prints `review carried: <sha> -> <head> (base merged only)` instead), a story or epic in review
 # lists the URL (with merge = agent, by any route, pr_held finds nothing: whoever calls it, a PR whose
 # story or stacked parent costs money is the user's; and on this route, once the head's CI check has
 # passed, its files at the pinned head change no protected path, unless merge_protected lifts the hold (protected_hold: .claude/, .github/,
@@ -1497,9 +1528,9 @@ short_shas() {
 # with merge = human release_check also finds at least one story merged since the last tag, each
 # under an agreed HLD granting release), and ci_gate head passes on the head with the PR's base, number
 # and changed file count, as wait-pr reads it: a workflow a pull_request runs there with no run on the
-# head, or one not finished, is pending, so the merge refuses it as not green. That read goes through
-# ci_green, so one that fails on the network is read again, NET_TRIES tries in all, and after the last
-# the refusal says the head's CI could not be read, not that it is red. A story PR on the direct path
+# head, or one not finished, is pending, so the merge refuses it as not green. That read is one GraphQL
+# query first (head_green), else ci_green, so one that fails on the network is read again, NET_TRIES
+# tries in all, and after the last the refusal says the head's CI could not be read, not that it is red. A story PR on the direct path
 # (it joins no merge queue: the base has none, or merge_admin = on, which never reads one) is refused
 # too when its base has commits the head lacks that change a path off the board (base_moved): the
 # head's CI never ran with them. Then merge_base_update has GitHub merge the base into the PR's branch,
@@ -1567,15 +1598,21 @@ merge_pr() {
     || merge_fail "gh gave no head SHA, base branch or file count for ${url}"
   [[ "${state}" == OPEN ]] || merge_fail "${url} is ${state}, not open"
   # A head that adds to the reviewed one only git's own clean merges of the base brings no code the review
-  # did not read: merge it, saying so. Any other head is new code for a new review, a merge that drops a
-  # base line too, refused here before dropped_hold runs: its remerge-diff is not empty.
+  # did not read: merge it, saying so. So does one that adds only merges of the base that leave the PR's
+  # own diff as it was (base_merges_only's carried), whose merges dropped_hold still scans. Any other head
+  # is new code for a new review, a merge that drops a base line too, refused here before dropped_hold
+  # runs: its remerge-diff is not empty, and a base line it drops changes the PR's own diff.
   if [[ -n "${want}" && "${want}" != "${head}" ]]; then
     why="$(base_merges_only "${repo}" "${n}" "${want}" "${head}" "${base}" 2>&1)" || {
       why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
       [[ "${why}" != base-merges:* ]] || why="its merges cannot be read: ${why#base-merges: }"
       merge_fail "the head of ${url} is ${head:0:7}, not ${want:0:7}, and ${why:-the read of its merges said nothing}: review the new head"
     }
-    echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} ($(short_shas "${why##*$'\n'}")) to ${want:0:7}, the reviewed head; merging ${head:0:7}"
+    if [[ "${why##*$'\n'}" == carried ]]; then
+      echo "review carried: ${want:0:7} -> ${head:0:7} (base merged only)"
+    else
+      echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} ($(short_shas "${why##*$'\n'}")) to ${want:0:7}, the reviewed head; merging ${head:0:7}"
+    fi
   fi
   # With merge = agent a PR whose story costs money is the user's, by any route (--board and --release
   # too), unless merge_costs = on (merge_hold).
@@ -1630,8 +1667,9 @@ merge_pr() {
   # With the base, number and file count, as wait-pr passes them: a workflow the PR's pull_request should
   # start, with no run on the head yet, is pending, not green. ci_gate's "not waited on:" line joins the
   # first in a refusal, and is printed on its own on a green head, as wait-pr prints it. A read that
-  # failed on the network every try (ci_green) says the head's CI is unknown, never that it is red.
-  why="$(ci_green "${repo}" "${head}" "${base}" "${n}" "${changed}")" || {
+  # failed on the network every try (ci_green) says the head's CI is unknown, never that it is red. It
+  # reads by GraphQL first (head_green).
+  why="$(head_green "${repo}" "${head}" "${base}" "${n}" "${changed}")" || {
     rc=$?
     [[ ${rc} -ne ${NET_FAILED} ]] || merge_fail "cannot tell whether the head ${head:0:7} is green: ${why}; run swarm.sh merge again"
     merge_fail "the head ${head:0:7} is not green: ${why//$'\n'/; }"
@@ -1989,14 +2027,18 @@ report_collected() {
 # Code's settings have no allow rule for swarm.sh merge (merge_allowed): Claude Code would refuse the
 # conductor every merge. The line names the files read (claude_settings) and the rule to add, so a rule
 # merge_allowed misreads still says why rather than stopping conductors silently. Returns 1 with
-# merge = human or with the rule there.
+# merge = human or with the rule there. The binary's _merge-rule stop (cmd/swarm/merge_rule.go,
+# internal/allowrule) decides and prints the line. Only its exit MERGE_RULE_MAY_START lets a conductor
+# start: a binary that cannot run (binary_run's die ends the subshell) or fails stops it, with a line
+# that says so.
 merge_rule_stop() {
-  local f files=""
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ "${CFG_merge}" == agent ]] && ! merge_allowed || return 1
-  while IFS= read -r f; do files+="${files:+, }${f#"${PROJECT_DIR}/"}"; done < <(claude_settings)
-  echo "no conductor started: merge = agent and no allow rule for swarm.sh merge in ${files}; add \"${MERGE_RULE}\" to permissions.allow in one of them (swarm.sh init checks it)"
+  local rc=0
+  ( binary_run _merge-rule stop "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}" ) || rc=$?
+  [[ ${rc} != "${MERGE_RULE_MAY_START}" ]] || return 1
+  [[ ${rc} == 0 ]] || echo "no conductor started: the binary's _merge-rule stop failed (exit ${rc}), so swarm.sh cannot tell whether Claude Code's settings allow swarm.sh merge"
 }
+# MERGE_RULE_MAY_START: _merge-rule stop's exit when a conductor may start (mergeRuleMayStart).
+MERGE_RULE_MAY_START=3
 
 # conduct_stop <epic> <slug>... — prints why no conductor may start for these ready stories of <epic>
 # (board_ready's column: - for the backlog) and returns 0: under merge = agent, no allow rule for
@@ -2995,7 +3037,8 @@ poll_rate() {
 # One poll's reads of a repo as one GraphQL query, run within <seconds>, in place of the loop's REST reads,
 # while GitHub's GraphQL budget allows (poll_graphql_due). It records the budget its reply gives in GH_RATE
 # (rate_keep_graphql), for the pause after it (rate_backoff) and the next poll's check.
-# pr: wait-pr's poll of PR <n>, through ci_gate poll: sets POLL_HEAD to the head fields as wait-pr's REST head
+# pr: wait-pr's poll of PR <n>, and merge's read of its head (head_green), through ci_gate poll: sets POLL_HEAD
+# to the head fields as wait-pr's REST head
 # read gives them, and, when it judged the commit (<head>, else the PR's last), POLL_RC and POLL_WHY to
 # ci_gate head's exit and lines for it, the expected workflows as head mode reads them (<memo>, <base>,
 # <changed>); POLL_RC is empty when it judged nothing.
@@ -3097,7 +3140,7 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # check read, so it prints and exits as those reads do. Its first judged read also reads the expected
 # workflows once by REST, as ci_gate head does. A GraphQL read that fails, or a budget under
 # RATE_STOP_PERCENT, sends the pass to the reads below, said once on stderr; merge's own wait
-# (WAIT_PR_FRESH) always takes them. When that is for GraphQL's budget (POLL_SPENT), the head read is
+# (WAIT_PR_FRESH) polls by GraphQL too. When that is for GraphQL's budget (POLL_SPENT), the head read is
 # REST's PR endpoint (PR_REST_HEAD) in place of gh pr view, which is GraphQL.
 # Concurrent waits on one head share each poll's reads: the ci_gate call alone gets SWARM_POLL_CACHE
 # (.swarm/poll-cache), SWARM_POLL_CACHE_SECONDS, under one poll and one retry pause, and
@@ -3179,22 +3222,20 @@ wait_pr() {
     # the head read and its verdict on the head for the check read, each used only where the REST reads
     # below would run. A first read judges the PR's last commit, its expected workflows from the PR's own
     # base and file count. It failing falls back to those reads; cut at the deadline, it ends the wait as
-    # theirs does. Merge's own wait (WAIT_PR_FRESH) reads by REST, as merges do.
+    # theirs does. Merge's own wait (WAIT_PR_FRESH) polls this way too: a GraphQL read is never shared.
     polled=""; POLL_RC=""; POLL_SPENT=""; via=rest
-    if [[ -z "${WAIT_PR_FRESH:-}" ]]; then
-      pargs=("${n}" "${head:--}" "${want:--}")
-      if [[ -z "${head}" ]]; then pargs+=("${WAIT_PR_TMP}.expected")
-      elif (( ${#expect[@]} )); then pargs+=("${expect[3]}" "${expect[0]}" "${expect[2]}")
-      else pargs+=(-); fi
-      prc=0; pr_poll_graphql wait-pr "${left}" "${repo}" pr "${pargs[@]}" || prc=$?
-      if (( prc == 0 )); then polled=1; via=graphql; elif (( prc == 142 )); then rc=142; fi
-      # A reply that came back but could not stand in (past one page) spent GraphQL's points as well.
-      [[ -z "${POLL_REPLIED}" ]] || via=both
-      # A poll that fell back took some of the time left: the REST reads get what remains.
-      if [[ -z "${polled}" && ${rc} -eq 0 ]]; then
-        left=$((limit - (SECONDS - start)))
-        (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
-      fi
+    pargs=("${n}" "${head:--}" "${want:--}")
+    if [[ -z "${head}" ]]; then pargs+=("${WAIT_PR_TMP}.expected")
+    elif (( ${#expect[@]} )); then pargs+=("${expect[3]}" "${expect[0]}" "${expect[2]}")
+    else pargs+=(-); fi
+    prc=0; pr_poll_graphql wait-pr "${left}" "${repo}" pr "${pargs[@]}" || prc=$?
+    if (( prc == 0 )); then polled=1; via=graphql; elif (( prc == 142 )); then rc=142; fi
+    # A reply that came back but could not stand in (past one page) spent GraphQL's points as well.
+    [[ -z "${POLL_REPLIED}" ]] || via=both
+    # A poll that fell back took some of the time left: the REST reads get what remains.
+    if [[ -z "${polled}" && ${rc} -eq 0 ]]; then
+      left=$((limit - (SECONDS - start)))
+      (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
     fi
     if [[ ${rc} -eq 0 ]] && [[ -z "${head}" || -n "${unknown}" ]]; then
       # The head read is retried like a check read: a transient error is as likely here. Its stderr
@@ -3368,7 +3409,8 @@ wait_pr() {
 # release_upgrade <owner/repo> <merge commit> <version> <main-ci exit> <base> <checked> <upgrade> — after
 # merge --release of this plugin's own repo (plugin_repo), with CI on the base green and <checked> set
 # (the merge commit is on the base release_check read: release_parent): once release_confirmed, update
-# the marketplace and the plugin, else warn, naming what RELEASE_UNMET says is unmet. Then, once release_move says yes (<upgrade> set by --upgrade, or a y
+# the marketplace and the plugin (plugin_installed names them for a copy outside the plugin cache; when
+# it cannot, warn, naming the installs it found and what to run, and update nothing), else warn, naming what RELEASE_UNMET says is unmet. Then, once release_move says yes (<upgrade> set by --upgrade, or a y
 # on a terminal), start the new version's swarm.sh upgrade (detached; bounded by UPGRADE_START_WAIT;
 # with release_path's PATH, so the agents it restarts find the new swarm.sh) in each of
 # agent_projects; else start none and print `upgrade not run: <why>` with the command for each. Last,
@@ -3378,9 +3420,10 @@ wait_pr() {
 # then and still exits 0) warns and moves on to the next project. None of these changes merge's exit code.
 # Each claude, gh and herdr call is bounded (within).
 release_upgrade() {
-  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at
+  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at unnamed=""
   own="$(plugin_repo)" || { echo "the plugin's plugin.json names no GitHub repository, so it is not updated"; return 0; }
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]] || { echo "$1 is not this plugin's repo (${own}), so the plugin is not updated"; return 0; }
+  plugin_installed || unnamed="${PLUGIN_WHY}"
   new="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/${MARKETPLACE}/${PLUGIN%@*}/$3/bin/swarm.sh"
   hint="run swarm.sh update, then ${new} upgrade in each project with agents"
   [[ $4 -eq ${MAIN_CI_OK} ]] || { echo "warning: CI on the base is not green, so the plugin was not updated: once v$3 is published, ${hint}"; return 0; }
@@ -3397,6 +3440,7 @@ release_upgrade() {
     esac
     return 0
   fi
+  [[ -z "${unnamed}" ]] || { echo "warning: the plugin was not updated and no agent was moved: ${unnamed}, then ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/<marketplace>/${PLUGIN%@*}/$3/bin/swarm.sh upgrade in each project with agents"; return 0; }
   if ! { within "${PLUGIN_UPDATE_WAIT}" claude plugin marketplace update "${MARKETPLACE}" \
       && within "${PLUGIN_UPDATE_WAIT}" claude plugin update "${PLUGIN}"; } </dev/null; then
     echo "warning: updating the plugin to $3 failed, so no agent was moved: ${hint}"; return 0
@@ -3709,9 +3753,9 @@ elif json.dumps(o, sort_keys=True) != json.dumps(n, sort_keys=True):
 # (release_tag, by its SHA, never the local tag) is on the base and every change from it to RELEASE_BASE
 # is a fix (non_fix_change, through release_changes, read fresh, not from its cache). RELEASE_TAG is set
 # to that tag's commit for a patch, else empty. On a pass it prints one line, which merge's output keeps;
-# for a patch in this plugin's own repo (plugin_own) that line names the fixes non_fix_change takes
-# there alone, port: true stories and changes only under tests/, beside fix: true stories and fix-main
-# builds. Otherwise it refuses, naming the retro file, the change that is no fix or the read that failed. Every
+# for a patch that line names the fixes non_fix_change takes: fix: true stories, fix-main builds and
+# dependency bots' version bumps, and in this plugin's own repo (plugin_own) port: true stories and
+# changes only under tests/ too. Otherwise it refuses, naming the retro file, the change that is no fix or the read that failed. Every
 # refusal on a board outside the repo, where neither read can pass, says to merge the PR by hand.
 release_retro() {
   local a b c d out err rc=0 hand=""
@@ -3733,9 +3777,9 @@ release_retro() {
     || merge_fail "--release: v$4 is a patch, but the fixes since v$3 cannot be read (${err#failed: })${hand}"
   [[ -z "${out}" ]] || merge_fail "--release: v$4 is a patch, but ${out%%$'\n'*}: cut a minor after its retro${hand}"
   if plugin_own "$1"; then
-    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true or port: true story, a fix-main build or a change only under tests/"
+    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"
   else
-    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true story or a fix-main build"
+    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true story, a fix-main build or a dependency bot's version bump"
   fi
 }
 

@@ -100,6 +100,7 @@ The stall rule skips those lines, because none is a sign of life.
   `codex-review`'s `slug=` is `SWARM_STORY`, absent when that is unset, and its `role=` that of the agent running it.
   Its own `codex-review` line carries the same `slug=` and `role=`, and `codex=`, how the run ended: `reviewed` (codex reviewed), `fallback`, `skipped` or `failed` (codex exited non-zero with no limit, timeout or unreachable output); flow's `reviewers` section reads it.
   With `codex = off`, every run says `codex=off`: it started no codex.
+  A run says `codex=prompted` when codex asked for approval or input and so reviewed nothing.
   `make test` writes `slug=<slug> role=builder` when the run's branch is `story/<slug>`, and neither on any other branch.
   Its `version=` is the one in the checkout's `.claude-plugin/plugin.json`, left out when that cannot be read.
   A command that finishes in time writes no `reap` line.
@@ -118,6 +119,7 @@ The stall rule skips those lines, because none is a sign of life.
   It has `round=N verdict=decline-only`, and so does the `review` line after it.
   A `review --head` that succeeds also writes `review-finished <slug>`, outcome `ok`, just before its own line and with the same fields; a review refused `held:` writes none.
   A `review --head` that takes a green head adding only git's own clean merges of the base to the reviewed one, and is not held, writes `base-accepted <slug>`, outcome `<new head> from <reviewed head>`, once per such PR, before its own line.
+  It writes the same line for a head whose review carried: one whose merges of the base leave the PR's own diff as it was.
   Neither `decline-only`, `review-finished` nor `base-accepted` is a command of its own.
 - `review-agent`: A `review-agent` start and a `review-agent:next` line (outcome `ok (round N)`) have `round=`, the round each starts.
   A round ends with one of four verdicts in `verdict=`, beside its `round=`.
@@ -399,7 +401,8 @@ A 304 names no next page, so a kept full page cannot show that a second page app
 A `-q` filter that reads the clock or the environment (jq's `now`, `env` or `$ENV`) is never conditional, since a kept output would hold an old value.
 About one write in 1000 (`SWARM_GH_TRIM_EVERY`) deletes the files there older than a day, so a marked list is tried again.
 A conditional read's reply also names GitHub's REST budget, and the shim writes it to `.swarm/gh-rate` as its first line, `<remaining> <limit> <reset epoch>`, through a temp file it renames; the poll loops read it before each pause ([§ The lead](reference-lead.md#the-lead)).
-The shim keeps the file's `graphql` line, which wait-pr's and watch's GraphQL polls write, after it.
+The shim keeps the file's `graphql` line after it.
+That line is written by wait-pr's and watch's GraphQL polls and by merge's GraphQL read of its head.
 
 The `ci_health` section prints one TSV row, `prs heads ci_min_median red_runs_per_pr flakes`, over
 the github.com PRs of the `outcomes` rows dated in the window (with `--epic`, that epic's); a PR
@@ -756,6 +759,13 @@ the board while `<board_dir>/epics/<name>.md` exists there, and landed on the da
 file deleted. The installed plugin carries its board but is not a git checkout, so
 `docs/features.tsv` itself gives dates. An epic with neither is judged by its uses, and so is a
 `landed` that can't be read, with a warning on stderr. An unlogged feature is judged on its metric alone.
+A feature whose uses say `effect:<name>` shows what it did in place of a use count.
+`effect:stall`, on the `stall_minutes` row, counts the stalls `wait --stall` caught (its `stalled` incidents, one per stall even when it steps the build up) and the nudges sent (`nudge` and `tell:nudge` lines), each also per 100 builds.
+It also counts the nudged builds that moved within `stall_minutes` of a nudge: their PR opened or went green, or they ran `codex-review`.
+Each start of a story (`story`, a step-up's `escalate`, or a `restart` in a fresh session) is a build of its own, and a nudge that names an agent name cut to 32 characters counts for the one story whose slug cuts to it.
+`effect:goal`, on the `goal` row, counts the builds closed under a goal (`close:met`, `close:bound` or `close:impossible`) and how many of them met it.
+While the project's `goal` is `off`, that row shows `-` and the verdict `off`, never `delete?`.
+An effect is marked `delete?` only when its setting is on, it has settled in, and it did nothing in the last 30 days: no stall caught and no nudged build moved, or no build met its goal.
 Without `--since`, the window is the 30 days up to `--until` (or up to today). The section ignores
 `--epic`.
 
@@ -826,6 +836,7 @@ It is TSV `merged_without_codex pr merged rounds`, one row per story PR merged i
 The runs counted are those from the start of the PR's first build up to its merge, so when a retry opened a PR of its own, the first PR's runs do not count for it.
 The first column is the story's slug and `merged` the merge's day.
 `rounds` lists how each run ended, in order and separated by commas: `fallback` (the fallback reviewer reviewed in codex's place), `skipped` (nobody reviewed, after a limit, an unreachable codex or the timeout) or `failed` (codex exited non-zero for none of those).
+A run that ended `prompted` (codex asked for approval or input) is listed the same way.
 A PR with any run that codex reviewed is left out.
 It reads `codex-review`'s own `events.tsv` line, which says how the run ended (`codex=`, with `slug=`).
 A line written before that field existed counts only after a `codex-<story>` line on the same pane: a `reap` line `timed out after <N> min`, or a `codex-limit:` or `codex-unreachable` incident.

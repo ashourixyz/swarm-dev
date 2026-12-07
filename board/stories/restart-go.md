@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: port-step-up
+port: true
+depends_on: [ladder-go, session-sites-binary, frame-report-fields, frame-start-fields, close-frame-fields, story-frame-fields, writer-frame-fields, merge-frame-fields, frame-board-fields, usage-estimate-binary, conduct-brief-go, readers-exit, port-story, port-close]
+needs: ladder-go: the binary_run exports and frame.go fields this extends after it; session-sites-binary: the Go recorded_session; frame-report-fields, frame-start-fields, close-frame-fields, story-frame-fields, writer-frame-fields, merge-frame-fields, frame-board-fields, usage-estimate-binary: the same frame lines; conduct-brief-go: it edits frame.go's frame fields this extends; the epics this one waits on (readers-exit, port-story, port-close): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/restart/restart.go, internal/restart/restart_test.go, bin/lib/binary.sh:binary_run exports, cmd/swarm/frame.go:frame fields, cmd/swarm/frame_test.go:restart fields case, tests/binary_dispatch_test.sh:restart fields check, scripts/test-map.tsv:internal/restart row]
+estimate_lines: 260
+easy: false
+---
+
+# Go that nothing runs yet: restart's checks and its choice of resume or fresh, with restart's frame fields
+
+Needs ladder-go's binary_run exports and frame.go fields, which this extends after it, and session-sites-binary's Go recorded_session. From other epics, the same frame lines as frame-report-fields, frame-start-fields, close-frame-fields, story-frame-fields, writer-frame-fields, merge-frame-fields, frame-board-fields, usage-estimate-binary and conduct-brief-go leave them. The lock, herdr's list, the PR list, story_env, restart-took-binary's Took and the two starts come in as funcs. binary_run exports LEAD_MANUAL and HERDR_LIST_WAIT as SWARMDEV_<NAME>, and frame.go reads each, failing when one is unset. Bash keeps each, for manual_mark and the release's list read. internal/restart gains restart.go. Restart (restart_build, bin/lib/lifecycle.sh:1167-1228): the slug; the lock tried once; every refusal in its order, with nothing started (not ready, not an agent's kind, held_for:, held_by:, a .step-up marker, no worktree, git unreadable, an unfinished git step, off story/<slug>, still listed, the list failing or past the wait, no builder line, the PR list failing or past the wait, a merged or auto-merging PR); the wait, the value the wiring passes (SWARM_RESTART_READ_WAIT, else HERDR_LIST_WAIT); the tab; ManualMarked (manual_marked, :4455, which only restart reads); a resume only for a claude builder whose resume command names a session that took a prompt, else fresh; the resumed line `ok (resumed session <id>)` and its stdout line; the manual mark removed; the lock freed on every exit, a stop's included. internal/restart names no SWARM_ variable here: the wiring reads SWARM_RESTART_READ_WAIT. scripts/test-map.tsv gains internal/restart's row.
+
+**Done when:**
+- (1) go test ./internal/restart/ passes through fakes with the bash's recorded outputs: each refusal; the wait from the setting and from the default; a manual mark of this session (fresh) and of an earlier one (resumed); a session that took no prompt (fresh); a resumed restart's line; a stop mid-start (lock freed). (2) cmd/swarm/frame_test.go's restart fields case and tests/binary_dispatch_test.sh pass. (3) On a worktree copy without .git each goes red: a listed builder not refused, an earlier session's mark read as manual, the lock kept after a stop, the LEAD_MANUAL export dropped (binary_dispatch_test.sh). The PR quotes the FAIL lines. (4) gofmt -l . prints nothing; go vet ./... and go test ./... (internal/layers included) pass.

@@ -29,6 +29,16 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - Its release_stage part changes the protected release package: the user merges that PR.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- add port-close, port-wait-agent, port-tell and port-board-writers to this epic's depends_on. codex's fallback needs archive_session, the tab close and the per-byte name cut (close-archive-go, close-tabs-go, close-fields-go) and wait_conductor (port-wait-agent, bin/lib/agents.sh:2059, called at bin/swarm.sh:1404). conduct needs the inbox path and the `_conduct-epic` arm (note-path-go, tell-arms) and the board-state writer (state-writer-switch). Each of the four depends only on readers-exit and port-agent-starts, so no cycle forms. Without them the Go would run bash through the bridge, which the Go-first rule forbids. port-wait-agent has no stories, so codex-fallback-go names wait_conductor's Go in its scope and has no needs line or depends_on for it: the epic blocker is what holds it. port-review-agent stays a story-level dependency (review-shared-rules-go), never an epic one: port-review-agent's own stories will wait on story-readers-go, and two epic edges between these epics could deadlock.
+- release-calls-in-budget changes a bound. With no report deadline, release_stage's two gh calls share one 30 s deadline in place of 60 s each, so `_step` ends inside lead-stop's 45 s. Recommended: 30 s, the report's own default. The other way is a deadline taken from lead-stop's budget, which the Go cannot read. Its PR is the user's to merge (protected internal/release).
+
 **Your part:**
 - Carve-out (HLD:480-485): calls-with-deadlines is listed, since it touches release_stage's bounds in the release gates. The rest are not.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

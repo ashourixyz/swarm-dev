@@ -20,6 +20,10 @@ M=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; URL=https://github.com/o/r/pull/7
 mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/state" "${ROOT}/bin"
 # The user's settings allow swarm.sh merge, so a conductor may start under merge = agent (merge_rule_stop).
 mkdir -p "${CLAUDE_CONFIG_DIR}"; echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${CLAUDE_CONFIG_DIR}/settings.json"
+# Claude Code records one install, swarm-dev@swarm-dev: a release run from this checkout updates that one
+# (plugin_installed in bin/swarm.sh).
+mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"
+echo '{"version":2,"plugins":{"swarm-dev@swarm-dev":[{"scope":"user","installPath":"x","version":"1.2.0"}]}}' > "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"
 git -C "${P}" init -q
 # The board's repo has an origin, a local bare repo the gh stub names o/r (${FX}/origin).
 git init -q --bare "${ROOT}/origin.git"; git -C "${P}" remote add origin "${ROOT}/origin.git"
@@ -127,6 +131,32 @@ case "$1 $2" in
     for a in "$@"; do [ "${a}" = -i ] || path="${a}"; done   # the gh shim appends -i to a conditional read
     sha="${path#*/commits/}"; sha="${sha%%/*}"
     case "${path}" in
+      # A head's checks in one GraphQL query (ci_gate poll: merge's head read, wait-pr's poll). With
+      # ${FX}/gq it is built from the fixtures REST's reads serve (<sha>.checks, <sha>.status and, when
+      # there is one, <sha>.runs, each read as serve reads it), its budget ${FX}/gq.rate (`<remaining>
+      # <limit> <reset epoch>`, else 4000 of 5000 an hour ahead). Else it is serve poll, which no case
+      # writes: a 404, so the caller reads by REST.
+      *statusCheckRollup*)
+        [ -e "${FX}/gq" ] || { serve poll; exit; }
+        get ph "${FX}/head"; h="${ph}"; for a in "$@"; do case "${a}" in h=*) h="${a#h=}" ;; esac; done
+        c="$(serve "${h}.checks")" || exit 1; s="$(serve "${h}.status")" || exit 1
+        w='{"workflow_runs":[]}'; [ ! -e "${FX}/${h}.runs" ] || { w="$(serve "${h}.runs")" || exit 1; }
+        get rl "${FX}/gq.rate" "4000 5000 $(($(date +%s) + 3600))"; read -r left limit reset <<< "${rl}"
+        get st "${FX}/state"; get b "${FX}/base"; get nf "${FX}/nfiles"; get mg "${FX}/mergeable" MERGEABLE; get hr "${FX}/headref" story/s
+        jq -nc --argjson r "$(printf '%s\n' "${c}" | jq -s '[.[].check_runs[]]')" --argjson s "$(printf '%s\n' "${s}" | jq -s '[.[].statuses[]]')" \
+          --argjson w "$(printf '%s\n' "${w}" | jq -s '[.[].workflow_runs[]]')" --arg h "${h}" --arg ph "${ph}" --arg st "${st}" --arg b "${b}" \
+          --argjson nf "${nf}" --arg mg "${mg}" --arg hr "${hr}" --argjson rl "[${left},${limit},${reset}]" '
+          def up: if . == null then null else ascii_upcase end;
+          # REST lists check runs newest first; a fixture run with no id gets one in that order.
+          ([$r | to_entries[] | .value as $x | {__typename: "CheckRun", databaseId: ($x.id // (($r | length) - .key)), name: $x.name,
+             status: ($x.status | up), conclusion: ($x.conclusion | up), permalink: $x.html_url}]
+           + [$s[] | {__typename: "StatusContext", context, state: (.state | up), targetUrl: .target_url}]) as $nodes
+          | {oid: $h, statusCheckRollup: {contexts: {totalCount: ($nodes | length), nodes: $nodes}},
+             checkSuites: {totalCount: ($w | length), nodes: [$w[] | {status: (.status | up), conclusion: (.conclusion | up),
+               workflowRun: {databaseId: .id, event, url: .html_url, file: {path}}}]}} as $c
+          | {data: {rateLimit: {remaining: $rl[0], limit: $rl[1], resetAt: ($rl[2] | todate)}, repository: {
+              pullRequest: {headRefOid: $ph, mergeable: $mg, baseRefName: $b, state: $st, changedFiles: $nf, headRefName: $hr,
+                commits: {nodes: [{commit: $c}]}}, object: $c}}}' ;;
       # The merge queue's read of the PR (api graphql); a read that says merged marks the PR so.
       *"mergeQueue(branch"*) serve mq ;;   # whether the base has a merge queue
       # Turning auto-merge off and dequeuing: they succeed, unless ${FX}/mutation.fail.
@@ -346,6 +376,73 @@ release_pr() {
 }
 # parent <sha> — the merge commit's first parent, as gh reads it.
 parent() { printf '{"files":[{"filename":".claude-plugin/plugin.json"}],"parents":[{"sha":"%s"}]}' "$1" > "${FX}/commit.${M}"; }
+# The helpers the files split from merge_test.sh and from merge_rules_test.sh share.
+# FM — the fix-main story a red main at M writes.
+FM="${P}/docs/stories/fix-main-${M:0:7}.md"
+# required_test — fresh, with a ruleset on main that requires the check test.
+required_test() { fresh; echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]' > "${FX}/rules"; }
+# job <name> <status> <conclusion> <run>/job/<n> — one Actions job, as gh lists it.
+job() { printf '{"name":"%s","status":"%s","conclusion":"%s","html_url":"https://github.com/o/r/actions/runs/%s"}' "$@"; }
+# OWN_REPO and OWN — the plugin's own repo (plugin.json's repository), and a PR in it.
+OWN_REPO="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' < "${REPO}/.claude-plugin/plugin.json")"
+OWN="https://github.com/${OWN_REPO}/pull/7"
+# hld <name> <grants> <epic> — an agreed HLD granting <grants>, and an active epic whose hld: names it,
+# on the board and, at any ref, as gh reads it (merge --board's epic guard reads it at both ends).
+hld() {
+  mkdir -p "${P}/docs/hld" "${P}/docs/epics"
+  printf -- '---\nstatus: agreed\ngrants: [%s]\n---\n\n# %s\n' "$2" "$1" > "${P}/docs/hld/$1.md"
+  printf -- '---\nstatus: active\nhld: %s\n---\n\n# %s\n' "$1" "$3" > "${P}/docs/epics/$3.md"
+  cp "${P}/docs/epics/$3.md" "${FX}/wf.$3.md"
+}
+# granted <grants> [front-matter line]... — merge = human, and s in review under epic g, under HLD h.
+granted() { fresh "merge = human"; hld h "$1" g; item s "status: review" "prs: ${URL}" "epic: g" "${@:2}"; }
+# epr <epics> [config line]... — fresh with the config lines, no story s, and a board PR changing
+# docs/epics/<epic>.md for each of the space-separated <epics>, in that order.
+epr() {
+  local e list=""
+  fresh "${@:2}"; rm "${S}"
+  for e in $1; do list+="${list:+,}{\"filename\":\"docs/epics/${e}.md\",\"status\":\"modified\"}"; done
+  echo "[${list}]" > "${FX}/files"; wc -w <<< "$1" | tr -d ' ' > "${FX}/nfiles"
+}
+# fx_at <file> <ref> <front-matter line>... — <file> (a basename) as gh reads it at <ref>.
+fx_at() { { echo ---; printf '%s\n' "${@:3}"; echo ---; } > "${FX}/wf.$1.$2"; }
+# day <n> — the local date <n> days before today (-1: tomorrow). An epic's agreed: is a ticket only
+# from today back AGREED_MAX_AGE (board.sh's, 7) days.
+day() { python3 -c 'import datetime, sys; print(datetime.date.today() - datetime.timedelta(days=int(sys.argv[1])))' "$1"; }
+# board_merged <case> — merge exited 0 and merged the PR.
+board_merged() { is "$1: exits 0" 0 "${rc}"; check "$1: merged" merged; }
+# commit, gt, held, moved — commits on main, for merge_rules_test.sh and merge_rules_own_release_test.sh.
+commit() { # <file>... — a commit on main that changes each file, pushed to origin
+  local f; for f in "$@"; do mkdir -p "$(dirname "${P}/${f}")"; echo x >> "${P}/${f}"; git -C "${P}" add -f "${f}"; done
+  git -C "${P}" -c user.name=t -c user.email=t@t commit -q -m "$*"; git -C "${P}" push -q origin HEAD:refs/heads/main
+}
+gt() { git -C "${P}" -c user.name=t -c user.email=t@t "$@"; }
+# held <command>... — run it (commits on main), then put origin's main back; prints the commit, for moved.
+held() { local was; was="$(gt rev-parse HEAD)"; "$@"; gt rev-parse HEAD; gt push -q -f origin "${was}:refs/heads/main"; }
+# moved <sha> — origin's main moves to <sha> once the head's checks are read.
+moved() { echo "git -C '${ROOT}/origin.git' update-ref refs/heads/main $1" > "${FX}/on-checks"; }
+# The merge queue's helpers, for merge_queue_test.sh and merge_board_note_test.sh.
+G=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb   # the merge group's commit
+# now / ago — a fixture event's time: a minute after the enqueue the test is about to make (this
+# run's), or ten seconds before it (an earlier run's, such as its stop()'s dequeue).
+stamp() { python3 -c 'import sys, time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + int(sys.argv[1]))))' "$1"; }
+now() { stamp 60; }
+ago() { stamp -10; }
+# qread <file> <state> <in queue> <auto-merge> <group|-> <merge commit|-> [reason [when]] — one graphql
+# read of the PR, its head ${QHEAD:-H1}; a reason is a removal from the queue at <when> (default now).
+# Its queue entry is in state ${QSTATE:-AWAITING_CHECKS} (its group's CI runs) with a group, and
+# with QSTATE=QUEUED and no group it waits its turn.
+qread() {
+  local g=null m=null r=""
+  [[ "$5" == - ]] || g="{\"state\":\"${QSTATE:-AWAITING_CHECKS}\",\"headCommit\":{\"oid\":\"$5\"}}"
+  [[ "$5" != - || -z "${QSTATE:-}" ]] || g="{\"state\":\"${QSTATE}\",\"headCommit\":null}"
+  [[ "$6" == - ]] || m="{\"oid\":\"$6\"}"
+  [[ -z "${7:-}" ]] || r="{\"reason\":\"$7\",\"createdAt\":\"${8:-$(now)}\"}"
+  printf '{"data":{"repository":{"pullRequest":{"id":"PR_7","state":"%s","headRefOid":"%s","isInMergeQueue":%s,"autoMergeRequest":%s,"mergeCommit":%s,"mergeQueueEntry":%s,"timelineItems":{"nodes":[%s]}}}}}\n' \
+    "$2" "${QHEAD:-${H1}}" "$3" "$4" "${m}" "${g}" "${r}" > "$1"
+}
+WAITING='{"enabledAt":"x"}'
+# qfresh — fresh, with a merge queue on main, and lint red on the merge group's commit.
 # finish <what> — the file's last line: a summary, and exit 1 when any check failed.
 finish() {
   echo

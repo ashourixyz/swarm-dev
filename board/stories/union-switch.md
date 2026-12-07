@@ -1,0 +1,25 @@
+---
+kind: code
+status: blocked
+epic: port-merge-base
+risk: high
+port: true
+depends_on: [pr-fetch-switch, union-hunks-go, union-tree-go, union-commit-go, union-fixtures, adapter-group-kill, config-port, readers-exit, port-wait-pr]
+needs: pr-fetch-switch: PRFetch, RemergeGit and DropRefs, for the fetch, the git version and the refs' cleanup. union-hunks-go: UnionHunks. union-tree-go: UnionTree. union-commit-go: UnionCommit. union-fixtures: the union fixtures the differential run reads. adapter-group-kill: the group kill on every bounded git and gh call this switch makes live. config-port: the body-fixture pattern.; the epics this one waits on (readers-exit, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/merge/union.go, internal/merge/union_test.go, cmd/swarm/base_union.go, cmd/swarm/base_union_test.go, bin/ported/_base-union, bin/lib/merge.sh:base_union, bin/lib/merge.sh:union_hunks, bin/lib/merge.sh:union_file, bin/lib/merge.sh:UNION_GIT_MIN and UNION_SIGN_WAIT constants, cmd/swarm/union_file.go, cmd/swarm/union_file_test.go, bin/ported/_union-file, bin/swarm.sh:_base-union read-only line, tests/events_test.sh:_base-union RO_EXPECTED line, tests/diff_fixtures_base_union.sh, tests/nopy_list.txt:base_union_body line, docs/port/exit-codes.tsv:_base-union rows, docs/port/exit-codes.tsv:_union-file rows, scripts/test-map.tsv:internal/merge/union row]
+estimate_lines: 300
+easy: false
+---
+
+# Merge's own merge of the base, for a conflict only in list files, runs in Go, and bash's base_union runs the binary
+
+Needs PRFetch, RemergeGit and DropRefs (pr-fetch-switch), UnionHunks (union-hunks-go), UnionTree (union-tree-go), UnionCommit (union-commit-go), the union fixtures (union-fixtures), the group kill (adapter-group-kill) and config-port's body-fixture pattern. Planned ahead of its dependency epics (2026-12-06): every story waits on readers-exit, port-wait-pr and the epics before them. risk high: it pushes a signed commit to a PR's branch. P2's port PR for base_union, union_hunks and bash's union_file wrapper (bin/lib/merge.sh:849-963). internal/merge/union.go: Union, rule for rule from base_union's order: git at UNION_GIT_MIN (RemergeGit); gh must read isCrossRepository as false; PRFetch as `base-union`; origin's <branch> must be <head> (ls-remote, inside the fetch wait); UnionTree with the list-file test and UnionHunks; UnionCommit; the refs (DropRefs) go on every return. UNION_GIT_MIN and UNION_SIGN_WAIT, which only base_union reads, move into internal/merge as constants. Entry `_base-union <owner/repo> <pr> <head> <base> <branch> <fetch wait>` in cmd/swarm/base_union.go, with the trailers on stdin, fills the list-file test from listfile.Is and prints `union: <new> <file>...`, or why on its last line and exit 1, as base_union does, so base_union_try reads it unchanged. Each new entry joins READ_ONLY_COMMANDS and tests/events_test.sh's RO_EXPECTED on a line of its own (`READ_ONLY_COMMANDS+=" <names>"`), never lengthening the shared line, as _dropped-lines and _union-file are listed. bash base_union becomes `brief_trailers | binary_run _base-union ... "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}"`; union_hunks and the union_file wrapper go, as nothing in bash calls them then. If git grep finds no other runner of `_union-file`, its entry, test, marker and exit-codes row go too. Body fixture base_union_body in tests/diff_fixtures_base_union.sh. Its body fixture follows config-port's pattern: on a tree with no marker for the entry it runs nothing, and it drops the entry's output, so the differential run sees no difference and tests/nopy_test.sh sees its starts; the public-command fixtures are the parity proof. docs/port/exit-codes.tsv gains its rows. Repeat merge_base_moved_test.sh's union mutation proofs on the Go. The PR body maps each deleted function to its Go (P6). Its scripts/test-map.tsv row goes above the internal/merge/** row (scripts/test-map.tsv:75), as select_tests.py takes the first row that matches.
+
+**Done when:**
+- tests/diff_run.sh --base <base> HEAD is clean for tests/diff_fixtures_merge_union.sh and diff_fixtures_base_union.sh, and the merge fixtures are clean over ten runs head against head.
+- Go tests on local bare origins: old git, a fork's PR, a branch that moved, each refusal UnionTree and UnionCommit give, and after each, git for-each-ref refs/swarm lists nothing.
+- tests/nopy_list.txt has `base_union_body python3 awk sed perl curl`, and tests/nopy_test.sh passes.
+- git grep finds no definition under bin/ of union_hunks or union_file; tests/merge_base_moved_test.sh and merge_base_update_test.sh pass as main has them.
+- The repeated mutation proofs go red on a worktree copy without .git (the fork check dropped, the ls-remote check dropped, the refs kept); the PR quotes the FAIL lines.
+- scripts/select-tests.sh on this branch maps internal/merge/union.go to the new row's tests, not to the internal/merge/** row's.
+- shellcheck and make check pass; gofmt -l . prints nothing; go vet ./..., go test ./... (internal/layers included) and scripts/select-tests.sh --run pass.

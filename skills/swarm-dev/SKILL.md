@@ -59,5 +59,5 @@ false statements; the rest is logged as deferred. Each time a person steps in, l
 ## More detail
 
 - `${CLAUDE_PLUGIN_ROOT}/README.md`: § Getting started and § When `/swarm-dev:swarm` stops for you.
-- `${CLAUDE_PLUGIN_ROOT}/docs/method.md`: the method, who does what, and every setting (§ Configuring a project).
+- `${CLAUDE_PLUGIN_ROOT}/docs/method.md`: the method, who does what, and how a project is configured (§ Configuring a project); `swarm.sh config --table` prints every setting.
 - `${CLAUDE_PLUGIN_ROOT}/docs/reference*.md`: how each step works; `reference.md` lists which file holds each section.

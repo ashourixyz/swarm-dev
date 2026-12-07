@@ -25,6 +25,19 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - About 1,100 lines: four port stories after one tests-only story.
 - Port rules P13 and P14.
 
+**Checks before every stage:**
+- On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
+- A comparison test that runs bash or Python the plan deletes records its outputs as Go testdata, or skips once it is gone.
+
+**Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
+
+**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
+- one 4-deep chain, kept on purpose. review-rounds-outside -> review-rounds-go -> review-agent-go -> fail-line-check and review-start-ahead, and the brief pieces -> review-brief-switch -> review-agent-go -> the same two. A 3-deep plan needs review-agent and `_review-brief` cut over in one story, about 370 lines. Cutting them over as two stories at one depth leaves two live copies of the brief, or of its round line, between their merges (P3). And restart_test.sh's tests-only rewrite must land before review-rounds-go (codex), which review-agent-go needs. Agree?
+- docs/port/tests.tsv:149 gives tests/review_handoff_gaps_test.sh to port-tell, and port-tell's plan left it. Five of the seven functions its lib harness calls are this epic's. review-gaps-outside rewrites those cases from outside and moves the row here. The story_conductor checks stay on the lib harness: story_conductor stays a bash name, so they test the Go through the frame, and review-shared-rules-go then need not wait for the rewrite (codex's wave-order finding, met by revising the split). mark_review, conduct_brief and review_rule stay there for port-reconcile, port-conduct and port-story. Agree?
+- port-close owns close_pane and pane_closed (bin/lib/lifecycle.sh:1939,1975; its Done when deletes :1741-2224) and has no stories. review_start_failed closes a failed pane through them. StartFailed now takes the closer as a function, so only review-agent-go needs port-close's Go. Recommended: add port-close to this epic's depends_on; it waits only on readers-exit and port-agent-starts, which this epic already waits on. The lead then names its story in review-agent-go's needs and depends_on. The other way is a `_close-pane` bash arm through the bridge, which needs your waiver of the Go-first rule.
+- stories here wait on stories of port-tell and port-wait-pr, which are not this epic's blockers. review-rounds-outside: tell-arms, red-scan-switch. review-rounds-go: tell-arms, tell-switch, wait-pr-frame-exit. review-pass-go: watch-arms, bridge-deadline, red-scan-switch, rate-backoff-entry, tell-arms, tell-switch. review-next-go: red-scan-reads-go. review-brief-switch: wait-pr-tests-outside. Each story's own depends_on holds them. Add port-tell and port-wait-pr to the epic's depends_on (the review-pass-go skeptic asks for port-wait-pr)?
+- review-start-ahead covers only the plain start, which is what the deferred item says. --next and --recheck keep one read: when they refuse, the brief already has the agent wait for the builder and run them again. Widen the fix to all three?
+
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
 - Lead: shared step L2 (below): cut patches to the prerelease ref as ports merge, and roll back by the ref if the swarm stalls.

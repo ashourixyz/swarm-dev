@@ -35,7 +35,7 @@ same() { # <got> <want>
 
 # The loader: swarm.sh up to its dispatch, which a source would run.
 LOADER="${ROOT}/swarm/bin/swarm.sh"
-mkdir -p "${LOADER%/*}" && ln -s "${LIB}" "${LOADER%/*}/lib"
+mkdir -p "${LOADER%/*}" && ln -s "${LIB}" "${LOADER%/*}/lib" && ln -s "${LIB}/../settings" "${LOADER%/*}/settings"
 # shellcheck disable=SC2016 # the line itself
 [[ "$(tail -1 "${LIB}/../swarm.sh")" == 'main "$@"; exit' ]] \
   || { echo "FAIL swarm.sh no longer ends in main \"\$@\"; exit, so the loader cannot cut it"; exit 1; }

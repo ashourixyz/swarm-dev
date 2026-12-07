@@ -201,7 +201,7 @@ whether a builder is at work or not. For each one it prints:
   mergeable, its checks are green, `.swarm/reviews/<slug>.md` is a pass on its head (as `review_pass` reads
   it), and the PR was opened and that file last written `queue_minutes` or more ago. `<sha>` is that
   reviewed head, so a push after the line leaves merge refusing the PR, unless it added only git's own
-  clean merges of the base. When the file lists findings, the
+  clean merges of the base, or merges of it that leave the PR's own diff as it was. When the file lists findings, the
   exit is `triage .swarm/reviews/<slug>.md, then swarm.sh merge --head <sha> <PR URL> once every finding is
   declined`: a pass means only that a review finished on the head. Green here is narrower than
   `ci_gate`'s rule: every check run and status in the rollup GitHub returns passed (success, skipped or
@@ -346,6 +346,7 @@ With `--timeout`, a longer pause is cut to end two seconds before the deadline, 
 `wait --lead` never sleeps past its timeout.
 Merges and one-off reads are never slowed, and neither is merge's own wait for CI.
 `watch` and `wait-pr` poll by GraphQL ([§ Commands](reference-merging.md#commands)), and each GraphQL reply's `rateLimit` goes to `.swarm/gh-rate` as its second line: `graphql <remaining> <limit> <reset, in epoch seconds>`.
+`merge`'s read of its head's checks writes that line too ([§ Merging](reference-merging.md#merging)).
 Each writer keeps the other's line.
 After a poll that read by GraphQL, the pause goes by GraphQL's line, with the same thresholds, so a spent REST budget does not slow it.
 Under 2% of GraphQL's limit, the next polls read by REST, and REST's line sets their pauses.
@@ -529,13 +530,13 @@ back by the next poll, that poll writes a new `no-agent` line and the alert come
 review the exit is never an unpinned merge. With one PR and a findings file
 `.swarm/reviews/<slug>.md` that passes on its 40-hex `head:` line, it is
 `swarm.sh merge --head <sha> <PR URL>`, which refuses a head that moved since, unless the move added
-only git's own clean merges of the base ([reference-merging.md § Merging](reference-merging.md#merging),
+only git's own clean merges of the base, or merges of it that leave the PR's own diff as it was ([reference-merging.md § Merging](reference-merging.md#merging),
 Held for dropped base lines). With several PRs, or
 no passing review, it is `swarm.sh review-agent <slug> <PR URL>` for
 each. The lead runs `swarm.sh wait-pr <PR URL>` first and acts on its exit, once per head. On 0 it
 compares the head wait-pr printed with the exit's `<sha>`: the same, it merges; different, the PR was
 pushed after its review, so it runs `swarm.sh review-agent <slug> <PR URL>` instead: merge refuses
-the old pin unless the push added only clean merges of the base, and the line, already seen, would
+the old pin unless the push added only merges of the base that it takes, and the line, already seen, would
 not come back. On 1 (red) it starts a builder in the story's worktree with a brief naming the failing
 checks, or lists the story in its report with the reason, since `swarm.sh hold` takes only a ready
 story. On 2 it reads why: on a conflict with the base, a builder in the story's worktree merges the
@@ -912,6 +913,12 @@ The board and the panes the hook checks to tell whether the step has started are
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
 That suits a lead that `/loop` drives, which wakes on its own schedule.
 
+**The lead's Stop hook reads the project the session started in.**
+The hook looks for the lead from the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`), and from the shell's current folder only when there is none.
+So a lead whose shell is in the plugin's copy, reading docs, still gets its own project's `next`.
+A folder in a plugin copy (under `plugins/cache/` or `plugins/marketplaces/` in the Claude config folder) is no lead's project: the hook allows the stop and runs no `next`.
+`hooks/user-caught-reminder.sh` finds the lead the same way.
+
 **The lead is reminded to log what the user caught.** `/swarm-dev:swarm` tells the lead to run
 `swarm.sh intervene user-caught <cause> "<what they found>"` as soon as the user finds a problem the
 swarm missed. That rule lives only in the lead's prompt, and the lead forgot it: on 2026-10-25 the user
@@ -921,7 +928,7 @@ messages to the lead: `If this message points out a problem the swarm or the lea
 first: swarm.sh intervene user-caught <cause> "<what they found>". The cause is one word from the
 list in /swarm-dev:swarm; an unknown one fails and lists them.` It runs only in the lead's session,
 found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGENT` or
-`SWARM_GH_CALLER` in its environment (every agent has one), a cwd outside any worktree, and a swarm
+`SWARM_GH_CALLER` in its environment (every agent has one), a session folder outside any worktree, and a swarm
 project. Anywhere else it prints nothing. It never blocks a message.
 
 ## Commands
@@ -956,6 +963,39 @@ It dies, writing nothing, on:
 
 The conductor runs it for each `startable:` story it does not start, other than a closed-unmerged one: at most once per wave for a story, and in a later wave only when the reason changed.
 
+**`swarm.sh optimise [--file <n>[,<n>...]]`**
+Find what in the repo slows the swarm down, and the fix for each.
+It prints one numbered line per finding, worst first by the minutes it cost: `<n>. <kind>: <what and its numbers>. Fix: <fix>.`
+A blocking finding, such as a required check the merge queue never gets, comes first, and one with no minutes to count comes last.
+A kind with no evidence prints nothing, and a read that failed prints a `skipped:` line saying which and why.
+The kinds:
+
+- `ci`: from gh, over the newest 100 runs.
+  Of each workflow's newest green run, it reads the longest: its slowest jobs, and its slowest test files from its jobs' logs (scripts/test.sh's `ok` and `FAIL` lines; at most 20 logs, with `--allow-escape-sequences` where gh knows it).
+  A check that was red on one attempt and green itself on the rerun of the same head (at most 10 reruns read).
+  A required check of the default branch (from its rulesets and classic branch protection) that no workflow file running on `merge_group` may give, while the branch has a merge queue (GitHub's `mergeQueue` answer, from a ruleset or classic protection).
+  It prints none of these while a workflow file could not be read, as that file may be the one.
+  A required check whose workflow passed 20 of the runs or more and failed none; a cancelled or skipped run counts as neither, and a workflow whose `name:` another file shares gets no such line, as the runs name workflows by `name:`.
+- `clashes`: the file:part entries behind the most clash-hold minutes over 30 days, as `flow`'s holds section counts them, read from each `hold` reason's `on <file>:<part>`.
+  A list file `swarm.sh merge` unions (`union_file` in bin/lib/merge.sh) is counted whole, apart from the rest, and only for holds whose shared files are all list files: a hold that also shares code would still wait.
+  For another file that held 3 stories or more, it suggests one file per entry in a folder, as the Go port registers each command from its own file.
+- `holds`: per kind, the merge holds over 30 days that asked for the PR's answer and ended with the PR merged by hand, not by a later `swarm.sh merge`, with no commit on the PR after the hold.
+  The user reads the answer before a hand merge, so such a merge with nothing changed is the user ruling the hold false.
+  The PR is the one the story's last `review` line names, and gh reads its commits, for at most 40 PRs.
+  A PR gh cannot read, or one with 100 commits or more, is not counted false.
+  Nor is a story whose review line names several PRs, or one PR under two owners that GitHub does not resolve to one repo.
+- `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.
+- `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
+  `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
+  `queue_minutes` is checked against the median CI time of PR heads, and `stall_minutes` against the builders' test runs at p90.
+  `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+
+It reads each record once and writes nothing; the gh shim logs its gh calls in `.swarm/gh-calls.tsv`.
+It never changes a setting.
+With `--file <n>,...`, it writes the findings of those numbers as `later` stories in one board PR, `optimise-<YYYYMMDD>-<HHMMSS>` (UTC), through `swarm.sh board-pr start` and `open`.
+It prints each slug and the PR's URL.
+It never sets a story `ready`: the lead reads each one and does that.
+
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
 It runs on a ready story that has a worktree and whose builder herdr no longer lists, and it uses the same worktree, branch and tab.
@@ -982,6 +1022,23 @@ If that read does not show it either, restart fails without an ok line, keeps th
 It logs `restart <slug> ok (...)`.
 The story's `attempts:`, its review round and the build the step-up triggers count from stay as they were.
 In `outcomes`, a resumed session is the same build row, and a fresh builder is a new row with the next attempt number, as for any new builder.
+
+**`swarm.sh stalls`**
+List the work that waits on nobody, one line per stall, with how long it has waited and its exit.
+`next` cuts its reads at 30 seconds, so its `idle:` lines can go missing on a large board; `stalls` has no such limit.
+Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` line, with the age before the exit:
+
+- `idle: <slug> is ready with no build, for <age>, exit: <exit>`: a ready story an agent builds, with no build started and no `story/<slug>` branch, ready past `queue_minutes`, and clashing with no running build. The exit is a note to its running conductor, else `swarm.sh story --strict <slug>`.
+- `idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock`: no entry of its `depends_on` is still on the board unfinished. The age runs from the newest `merge` line of those stories in `events.tsv`.
+- `unmerged: <slug> <PR URL>, for <age>, exit: <exit>`: a ready story whose open PR's head passed review `queue_minutes` or more ago, which nobody merged or handed over with `swarm.sh review`. The exit is `swarm.sh review <slug> --head <sha> <PR URL>`, then with `merge = agent` `swarm.sh merge --head <sha> <PR URL>`, since merge takes only a story in review. It starts with a triage of the findings file when that lists findings.
+- `idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>`: a running conductor that herdr shows idle, in place of the ready lines of its stories. herdr cuts names at 32 characters, so the name is matched to its epic by that cut.
+
+It prints nothing when nothing stalls, and exits 0.
+It writes nothing and takes no lock.
+It reads gh only for a ready story with a findings file, one `gh pr list` per repo (1000 open PRs at most).
+It reads no more once `.swarm/gh-rate` says the GraphQL or the REST budget is under 2% before its reset, which it checks before each repo.
+It reads herdr's agent list only when a ready line names a running conductor.
+A read that fails prints a `warning: stalls:` line on stderr and leaves out the stalls it would have shown.
 
 **`swarm.sh tidy [--yes]`**
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.

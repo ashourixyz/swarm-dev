@@ -8,6 +8,7 @@
 #   reach  the tests that reach the bin/ functions the change touches: each function's callers up to
 #          bin/swarm.sh's dispatch arms, and the tests that name one of them or a reached arm's command;
 #          and, as named, the tests that name the changed file
+# A test's text, for named and reach, takes in each helper under tests/ it names (a fixture it sources), tests/test_helpers.sh aside.
 # A row with `named` or `self` and test files selects both: the files are its floor, the tests that
 # read every file the row covers through a glob or a directory, which name none of them. A path no
 # row matches selects every test, and so does a `named` that finds none. tests/select_tests_test.sh
@@ -27,10 +28,18 @@ bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_
 # only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
 bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_tail_stall_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
 bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_tail_stall_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_copies_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# The settings, one file each: bin/swarm.sh and internal/config read them all by a glob, so no function names one.
+# config_test.sh checks what swarm.sh prints from them, and doc_check_test.sh takes the docs' keys from them.
+bin/settings/*	tests/config_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/removed_test.sh tests/port_names_test.sh
 # The dropped-lines check and its entry (dropped_lines' Go): dropped_lines_test.sh drives swarm.sh
-# _dropped-lines, merge_rules_test.sh merge's hold, and nopy_test.sh runs fx_dropped_entry_scan with
-# python3 stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/merge/dropped*.go cmd/swarm/dropped.go	tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# _dropped-lines, merge_rules_gates_test.sh merge's hold, merge_rules_test.sh a release that skips it, and
+# nopy_test.sh runs fx_dropped_entry_scan with python3 stubbed. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+internal/merge/dropped*.go cmd/swarm/dropped.go	tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The review carry and its entry (base_merges_only's Go): review_head_test.sh drives merge --head across a
+# merge of the base, merge_base_accept_test.sh its refusals, and review_agent_test.sh review --head. The Go
+# row's tests are its floor, since a path takes this row and not that one.
+internal/merge/carry*.go cmd/swarm/carry*.go	tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
 # outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
 # bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
@@ -61,12 +70,33 @@ hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_
 # nopy_test.sh runs the fx_trusted_* fixtures with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The merge-rule check and its entry (merge_allowed's and merge_rule_stop's Go): nopy_test.sh runs
+# fx_merge_rule_body with python3, awk, sed, perl and curl stubbed. conduct_preflight_test.sh and
+# init_test.sh drive it through bash, and CI's full run covers them. The Go row's tests are its floor,
+# since a path takes this row and not that one.
+internal/allowrule/** cmd/swarm/merge_rule*.go	tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # ci_gate's Go and its entry: ci_gate_cases_test.sh runs each mode's case file on the Python and, for a
 # file marked go, on the binary, so a change to the Go, the entry or a case file runs it. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 # The poll cache's Go and its _poll-cache entry: poll_cache_lock_test.sh runs the entry beside
 # poll_cache.py's command form, and each side's lock against the other's.
 internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The patch gate's non-fix cache (non_fix_cache's Go) and the gh cache files it reads and writes through:
+# non_fix_cache_test.sh drives swarm.sh _non-fix-cache and next, and non_fix_test.sh, next_test.sh and
+# next_release_test.sh run the gate through it. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/doctor/** cmd/swarm/doctor*.go	tests/doctor_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/stalls/** cmd/swarm/stalls*.go	tests/stalls_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/next_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The clash check's rows and their entry (touches_rows' Go): story --strict reads them, which
+# concurrency_check_test.sh, epic_overlap_test.sh, stacked_test.sh and board_state_test.sh drive, and
+# nopy_test.sh runs fx_touches_rows_body with python3 stubbed. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go	tests/concurrency_check_test.sh tests/epic_overlap_test.sh tests/stacked_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The list-file set (internal/listfile) and the two rules that read it: merge's union through the
+# _union-file entry, which merge_base_moved_test.sh drives, and the clash rule, whose Python copy
+# concurrency_check_test.sh drives. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/listfile/** internal/touchesrows/** cmd/swarm/union_file*.go	tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
@@ -76,10 +106,10 @@ internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cas
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The docs: the tests that name the file, always the ones that check or read the real docs, and
 # command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
-# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_backlog_test.sh read docs/reference*.md through a glob.
 # swarm-dev's rules, which every builder, review and conductor brief carries.
 rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
-README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_backlog_test.sh
 # A test, and the six tests that read every tests/*_test.sh: the mktemp-root checks of
 # sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep, test_shard_test.sh's split,
 # port_tests_list_test.sh's check of each test against docs/port/tests.tsv and port_copies_test.sh's

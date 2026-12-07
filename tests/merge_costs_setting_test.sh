@@ -135,7 +135,7 @@ refused "merge = human, merge_costs on, under grants: [merge]: a board PR that c
 rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
 # --- merge = agent, on: status lists no costs: money PR as the user's, and the conductor's brief has
-# the review agent merge it. Off, both are as before (merge_rules_test.sh).
+# the review agent merge it. Off, both are as before (merge_rules_who_test.sh).
 money "merge_costs = on"; rc=0; sw status
 check "merge_costs on: status lists s's PR with no (costs money) tag" said "awaiting your merge: s ${URL}"
 check "merge_costs on: status says (costs money) nowhere" lacks '(costs money)' "${ROOT}/out"
