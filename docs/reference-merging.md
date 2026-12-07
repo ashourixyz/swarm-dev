@@ -107,6 +107,7 @@ it again before it checks the base once more (§ Merging, Waiting for the new he
 A merge through a merge queue takes the same lock for its enqueue alone, and `merge --release` holds it until the release has merged (§ Merge queue).
 `swarm.sh unblock` then readies a
 blocked story once every slug in its `depends_on` is finished.
+A story waits on its epic's `depends_on` too: while one of those slugs is open, unblock leaves it blocked and does not stack it.
 It leaves an old `blocked_by` line as it is, since nothing reads it.
 With `merge = agent` each story's review agent merges that story's PR instead, only through `swarm.sh merge`, except for a story with `costs: money`: `swarm.sh merge` holds a PR whose story, or a story it stacks on, has `costs: money` or any other value but `none` for you, on every route (`held: <slug> costs money`).
 A `costs:` of `none` or empty merges, and an unreadable board story holds every PR (it fails closed).
@@ -805,7 +806,9 @@ Without
 For a story's PR it then sends the story's running conductor (the backlog conductor, for a story with
 no epic) one note: the PR merged, and these stories of its epic are ready now. They are the blocked
 stories whose `depends_on` names the merged story and has nothing open left, which the conductor's
-`swarm.sh unblock` readies. It asks the conductor to start only those `unblock --startable` would
+`swarm.sh unblock` readies.
+A story whose epic's `depends_on` still has an open slug is left out, since unblock leaves it blocked.
+It asks the conductor to start only those `unblock --startable` would
 print, so a `kind: lead` story or one whose build is already there is left out. A held child review
 among them is named apart: unblock readies it as held, so the conductor has its builder merge the
 base in and starts its review agent again, and never starts a build for it.

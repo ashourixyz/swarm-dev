@@ -2931,6 +2931,18 @@ story_deps() {
   [[ -z "${on}" ]] || printf ' %s' "$(fm_list "$1" stacked_on)"
 }
 
+# epic_deps <story> — the depends_on slugs of the story's epic (fm_list), less the epic's parent:,
+# which is open for as long as the child is (as epic_holding_deps reads it); none for a story with no
+# epic or whose epic file is gone. A story waits on these as well as on its own story_deps.
+epic_deps() {
+  local e f b parent out=""
+  e="$(fm "$1" epic)"; f="${BOARD}/epics/${e}.md"
+  [[ -n "${e}" && -f "${f}" ]] || return 0
+  parent="$(fm_list "${f}" parent)"
+  for b in $(fm_list "${f}" depends_on); do [[ " ${parent} " == *" ${b} "* ]] || out+=" ${b}"; done
+  printf '%s' "${out# }"
+}
+
 # fm_list <file> <key> — <key>'s slugs in its front matter (slug_list).
 fm_list() { slug_list "$(get_fm "$1" "$2")"; }
 
@@ -2956,12 +2968,15 @@ open_deps() {
   printf '%s' "${open# }"
 }
 
-# blocked_why <story> — why a blocked story waits: its open depends_on slugs, or that none are left.
+# blocked_why <story> — why a blocked story waits: its open depends_on slugs, its epic's open ones
+# (epic_deps), or that none are left.
 blocked_why() {
-  local deps open
+  local deps open eopen
   deps="$(story_deps "$1")"; open="$(open_deps "${deps}")"
+  [[ -z "${deps// /}" ]] || eopen="$(open_deps "$(epic_deps "$1")")"
   if [[ -n "${open}" ]]; then
     if lead_blocked "$1"; then echo "by ${open}, which no agent builds"; else echo "by ${open}"; fi
+  elif [[ -n "${eopen:-}" ]]; then echo "its depends_on is finished, but its epic $(fm "$1" epic) waits on ${eopen}"
   elif [[ -n "${deps// /}" ]]; then echo "its depends_on is finished: swarm.sh unblock readies it"
   else echo "by hand: no depends_on"
   fi
@@ -3026,7 +3041,8 @@ clash_parent() {
 
 # unblock — a finished story is deleted or marked done, so a blocked story whose every depends_on
 # slug is finished, and names no hand step, is ready. So is one stacked_on its open ones; one that
-# only an old build keeps from it is printed as not stacked. A child review held keeps its worktree
+# only an old build keeps from it is printed as not stacked. Either waits, blocked and not stacked,
+# while its epic's depends_on (epic_deps) has an open slug. A child review held keeps its worktree
 # and held_by:, and its line says to merge the base in and review it again; with its worktree gone
 # it is readied plainly, without held_by: or the prs: line the hold kept, to be built fresh. An old
 # blocked_by line stays; nothing reads it. Prints each story it flips.
@@ -3038,6 +3054,7 @@ unblock() {
     slug="$(basename "${story}" .md)"
     deps=$(story_deps "${story}")
     [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
+    [[ -z "$(open_deps "$(epic_deps "${story}")")" ]] || continue   # its epic still waits
     open="$(open_deps "${deps}")"; why=""
     if [[ -n "${open}" ]]; then
       rc=0; on="$(stacked_on "${story}" "${open}")" || rc=$?

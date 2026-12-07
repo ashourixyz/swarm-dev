@@ -2160,7 +2160,7 @@ herdr_from() {
 # story_note <url> <slug> <epic> [why] — once merge has landed story <slug>'s PR <url> and run
 # reconcile: one note to the conductor of <epic>, the story's (conductor_note), that the PR merged and
 # which stories of <epic> it made ready: each blocked one whose depends_on names <slug> and has no
-# open slug left (open_deps), which the conductor's unblock readies. To start are those unblock
+# open slug left (open_deps), nor has its epic's depends_on (epic_deps), which the conductor's unblock readies. To start are those unblock
 # --startable would print: of a kind an agent builds, in an active epic or none, their build not
 # started. One unblock readies as held, by its own rule (a held_by: and the build's worktree still
 # there), is named apart, to merge its base in and be reviewed again, never to start; with no
@@ -2181,7 +2181,7 @@ story_note() {
     while IFS= read -r f; do
       e="$(fm "${f}" epic)"; s="$(basename "${f}" .md)"
       [[ "${e:--}" == "$3" && "$(fm "${f}" status)" == blocked && " $(story_deps "${f}") " == *" $2 "* ]] || continue
-      [[ -z "$(open_deps "$(story_deps "${f}")")" ]] || continue
+      [[ -z "$(open_deps "$(story_deps "${f}") $(epic_deps "${f}")")" ]] || continue
       if [[ -n "$(get_fm "${f}" held_by)" ]] && src="$(repo_dir "$(fm "${f}" repo)")" && [[ -d "$(worktree_for "${src}" "${s}")" ]]; then
         held+="${held:+ }${s}"
       elif [[ -n "${live}" ]] && agent_kind "$(fm "${f}" kind)" && ! one_off_started "${s}"; then slugs+="${slugs:+ }${s}"; fi
