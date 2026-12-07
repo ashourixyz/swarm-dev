@@ -128,6 +128,16 @@ type Store interface {
 	WriteLine(path, line string) error
 	// AppendLines adds each line, with a newline, to the end of path, making the file if it is missing.
 	AppendLines(path string, lines []string) error
+	// ReadTail returns path's bytes from n before its end to the end, all of them for a file shorter
+	// than n, and the size the file had. Its error wraps fs.ErrNotExist for a missing path.
+	ReadTail(path string, n int64) (tail []byte, size int64, err error)
+	// ReadFrom returns path's bytes past offset, none for an offset at or past its end. Its error
+	// wraps as ReadTail's does.
+	ReadFrom(path string, offset int64) ([]byte, error)
+	// WalkFiles returns each regular file under dir, at any depth, whose name ends in suffix, mapped
+	// to its mtime. dir is taken literally, and a dot name below it is skipped, as Python's recursive
+	// glob of **/*<suffix> skips it. Its error is the os error for a dir that cannot be listed.
+	WalkFiles(dir, suffix string) (map[string]time.Time, error)
 	// PythonVersion runs python3 --version from PATH and gives what it printed, killing python3 once
 	// bound passes: the one program the store runs, for doctor's check of the Python bin/lib needs. The
 	// error is for a python3 that could not start, that failed, or that bound cut short.

@@ -292,6 +292,13 @@ func (failing) WriteFile(string, []byte) error              { return errFailing 
 func (failing) Rename(string, string) error                 { return errFailing }
 func (failing) PythonVersion(time.Duration) (string, error) { return "", errFailing }
 
+// The session reads fail too.
+func (failing) ReadTail(string, int64) ([]byte, int64, error) { return nil, 0, errFailing }
+func (failing) ReadFrom(string, int64) ([]byte, error)        { return nil, errFailing }
+func (failing) WalkFiles(string, string) (map[string]time.Time, error) {
+	return nil, errFailing
+}
+
 // TestGetFMTextCallsNoStore: `get_fm - <key>` reads only the bytes given, with no state file and no
 // gone check, so a store that fails every call changes nothing.
 func TestGetFMTextCallsNoStore(t *testing.T) {
