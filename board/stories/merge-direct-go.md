@@ -1,0 +1,21 @@
+---
+kind: code
+status: blocked
+epic: port-merge
+risk: high
+port: true
+depends_on: [release-check-go, pull-forward-switch, base-moved-switch, lead-pr-merge-route, readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr]
+needs: release-check-go: release.Moved. pull-forward-switch: pull_forward's glue as it leaves it. base-moved-switch: BaseMoved. lead-pr-merge-route: --lead's base-moved refusal.; the epics this one waits on (readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/merge/direct.go, internal/merge/direct_test.go]
+estimate_lines: 290
+easy: false
+---
+
+# Go that nothing runs: merge's direct merge under the lock, its pull-forward step and --lead's base check
+
+Needs release-check-go (release.Moved), pull-forward-switch (pull_forward's glue as it leaves it), base-moved-switch (BaseMoved, for --lead's check) and lead-pr-merge-route (the --lead route's refusal when the base moved, https://github.com/ashourixyz/swarm-dev/pull/1416). Planned ahead of its dependency epics (the user, 2026-12-04 and 2026-12-06): it waits on them and the epics before them. risk high: this is the merge call. internal/merge/direct.go, rule for rule from merge_pr's direct branch and merged_state. It takes the lock (passed in); on --release it runs release.Moved. On --lead, a base with code the head lacks refuses `--lead: <base> has <n> commits <h7> lacks, so its CI never ran with them: merge origin/<base> in, push, and run swarm.sh merge --lead again once the new head is green`. On the story route it runs the rounds (passed in), and on landed it returns landed with the lock freed. When the head moved under merge_admin = on it runs ci_gate admin again, refusing `--admin may not merge <h7> into <base>: <why>; <pull_first>`. Then `gh pr merge <n> --repo <r> --<method> --match-head-commit <head> [--admin]`, and merged_state: up to MERGE_READS (5) reads MERGE_READ_WAIT apart, `unreadable` when none succeeded. A failed merge on a PR still open or closed refuses `gh pr merge failed: <last line>`. Any other miss refuses `unconfirmed (<state>): gh pr merge ran, but <url> does not read as merged; check it by hand`, with `MERGED, no merge commit` when that is the case. On a merge it frees the lock, records `merge <target> ok` and prints the `merged: <url> (<method>, head <h7>, merge commit <o7>); waiting for CI on <base>` line. The pull-forward step is pull_forward's glue as pull-forward-switch leaves it: the story's worktree lookup, pull-forward's Go and, on a `tell:` answer, the nudge within PULL_FORWARD_WAIT, printing its `nudged:` or warning line. The lookup, pull-forward and the nudge come in as funcs: tell's Go is in a package internal/merge may not import, and merge-wire-after fills it. Package rules shared by this epic's parallel internal/merge stories: every package-level name this story adds starts with `direct` (or its exported form), so no two of them declare one name; a refusal goes back as a plain string and a hold kind as a string, for merge-run-go's one refusal path; a line for events.tsv goes through a recorder func passed in (record_event's fields in order), never formatted here; every input from another package is a func whose signature holds only strings, []string, []byte, ints, bools and error, the shape the merge-wire-* stories give, called in bash's order and only where bash calls it.
+
+**Done when:**
+- Go tests through a stub host and stub steps, each want recorded from the bash with the commands in the PR: a merge read back at once and on the third read; a failed merge on an open PR; a merge that ran with no merged read; merged with no commit; unreadable every time; the admin recheck after a moved head, passing and refusing; landed; the lock freed on a merge and on each refusal; the pull-forward step with no worktree, a pull and a tell; --lead with the base moved (refused) and not moved.
+- Each goes red on a worktree copy without .git with one rule broken (one read too few, the admin recheck skipped, the lock kept after a merge); the PR quotes the FAIL lines.
+- gofmt -l . prints nothing; go vet ./... and go test ./... (internal/layers included) pass.
