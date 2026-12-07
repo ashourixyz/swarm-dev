@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test_helpers_test.sh — tests/test_helpers.sh's stop_test_group, which the EXIT trap of every test
+# test_helpers_test.sh — tests/test_helpers.sh's stop_named, then its stop_test_group, which the EXIT trap of every test
 # that starts a background process runs before its rm -rf. A fixture test, started as the leader of a
 # process group of its own as make test starts each file, leaves a sleeping child and a sleeping
 # grandchild re-parented to init behind it; once its EXIT trap has run, its group has no process
@@ -85,5 +85,26 @@ for ((i = 0; i < 100; i++)); do [[ ! -s "${C}/self" ]] || break; sleep 0.05; don
 check "the pipe ends" "$(reap "${s}")" ""
 check "a test at the head of a pipe spares the pipe's other end, which reads the trap's last line" "$(cat "${C}/out" 2>/dev/null)|$(cat "${C}/rc" 2>/dev/null)" "trap-done|cat=0"
 check "and leaves no process of its own" "$(alive "${C}/child" "${C}/orphan")" ""
+
+# --- stop_named stops what names a directory, in a group of its own, which stop_group of another group
+# misses (a gh call that merge.sh's within runs, as swarm.sh watch's graphql read, is one): it ends the
+# process that names the directory, leaves one that does not, and refuses a directory that is no
+# absolute path, as one would match every process.
+D="${ROOT}/d"; mkdir -p "${D}"
+# shellcheck disable=SC2016 # the inner bash's variable
+(in_new_group bash -c 'sleep 300; : "$1"' _ "${D}/stub-gh" > /dev/null 2>&1) &
+named=$!; group_record "${named}" "${ROOT}/groups"
+sleep 300 > /dev/null 2>&1 & other=$!
+for ((i = 0; i < 50; i++)); do [[ -n "$(pgrep -f -- "${D}/stub-gh" || true)" ]] && break; sleep 0.1; done
+check "a process that names the directory runs before stop_named" "$([[ -n "$(pgrep -f -- "${D}/stub-gh" || true)" ]] && echo runs)" "runs"
+check "stop_named of the directory succeeds" "$(stop_named "${D}" 2>&1; echo "rc=$?")" "rc=0"
+check "and no process names the directory after it" "$(pgrep -f -- "${D}/stub-gh" || true)" ""
+check "and a process that does not name it runs on" "$(running "${other}" && echo runs)" "runs"
+check "stop_named of a relative path refuses and kills nothing" "$(stop_named rel 2>&1; echo "rc=$?")" "stop_named: no absolute directory: 'rel'
+rc=2"
+check "and so does an empty one" "$(stop_named '' 2>&1; echo "rc=$?")" "stop_named: no absolute directory: ''
+rc=2"
+kill "${other}" 2>/dev/null || true
+stop_group "${named}" "${ROOT}/groups" || true
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

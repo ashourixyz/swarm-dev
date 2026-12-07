@@ -20,7 +20,8 @@
 # are not swarm.sh calls; each hook checks it itself and writes no line there. tests/live_logs_test.sh checks that every test sources
 # this first. It also defines signer_stubs and isolate_signer, below, for a test of what signs a commit,
 # no_version, for a test that compares whole events.tsv lines, in_new_group, group_record,
-# stop_group and stop_groups, for a test that stops a background process and every process it started,
+# stop_group, stop_groups and stop_named, for a test that stops a background process and every process
+# it started, one that leads a group of its own too,
 # and stop_test_group, which the EXIT trap of every test that starts a background process runs.
 for v in $(compgen -e); do case ${v} in SWARM_SLEEP_SCALE) ;; SWARM_*) unset "${v}" ;; esac; done
 unset HERDR_SOCKET_PATH HERDR_WORKSPACE_ID
@@ -140,6 +141,26 @@ stop_groups() {
   local g
   [[ -f "$1" ]] || return 0
   while read -r g; do stop_group "${g}" "$1" || true; done < <(cat "$1")
+}
+
+# stop_named <dir> — KILL every process whose command line names <dir>, and return once pgrep -f finds
+# none. stop_group stops a group, and a command run through merge.sh's within (swarm.sh watch's
+# `gh api graphql` read) leads a group of its own, so it outlives the stop of the watch's group and
+# can write into <dir> while the test's rm -rf removes it ("Directory not empty"). A test whose stub
+# lives under <dir> names it in each such process's command line. Run it after stop_group, before rm -rf.
+# Returns 1, naming what is left on stderr, if a process outlives 50 polls of 0.1 s.
+stop_named() {
+  local d="${1//./\\.}" tries=50 pause=0.1 i left=""
+  [[ -n "$1" && "$1" == /?* ]] || { echo "stop_named: no absolute directory: '$1'" >&2; return 2; }
+  for ((i = 0; i < tries; i++)); do
+    left="$(pgrep -f -- "${d}" || true)"
+    [[ -n "${left}" ]] || return 0
+    # shellcheck disable=SC2086 # one pid a word
+    kill -KILL ${left} 2>/dev/null || true
+    sleep "${pause}"
+  done
+  echo "stop_named: $1 still named by $(echo "${left}" | tr '\n' ' ')after ${tries} polls" >&2
+  return 1
 }
 
 # stop_test_group — for the EXIT trap of every test that starts a background process, before its
