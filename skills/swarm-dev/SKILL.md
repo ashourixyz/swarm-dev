@@ -31,8 +31,7 @@ Only the user agrees a draft epic, through /epic, which writes `agreed:` as it s
 The lead sets a new or draft epic `active` itself only when no agreement is needed: it has a
 `parent:`, an agreed HLD grants `epics`, or `lead_epics = on`. An `agreed:` already on a draft is
 stale and does not count. After the user acts, run `/swarm-dev:swarm` again.
-An `escalated <slug>` story (failed on the top model, called impossible, or held) is the lead's: it
-re-scopes it and runs `swarm.sh reset`, or `swarm.sh drop`, and tells the user why. README's
+An `escalated <slug>` story (failed on the top model, called impossible, or held) is the lead's: it re-scopes it and runs `swarm.sh reset`, or `swarm.sh drop`, and tells the user why. README's
 § When `/swarm-dev:swarm` stops for you has the full table.
 
 ## While it builds
@@ -42,6 +41,7 @@ builder, 60 minutes by default), `conflict:`, `unmerged:`, `no-review:`, `main-r
 `planned:` (a plan swarm's agents have all written their output), `plan-missing:` (one of them ended without it), `usage:` (an estimate past `usage_warn_percent`, a warning only) and `idle:` each name their exit. From review round 2 the round cap sends back only regressions and
 false statements; the rest is logged as deferred. Each time a person steps in, log it with
 `swarm.sh intervene lead-hand|user-caught <cause> "<line>"`. The lead makes routine calls (restarts, reviews, conductors, load, a `--force-with-lease` push to a story branch after its same-diff and signed checks) without asking, and logs each the same way.
+Fold story PRs by closing each with the comment `combined into #<n>` (exact, case-sensitive) from the closing login; see `${CLAUDE_PLUGIN_ROOT}/docs/lead-by-hand.md`, § Combining story PRs into one.
 
 ## Commands
 
