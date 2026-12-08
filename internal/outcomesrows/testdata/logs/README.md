@@ -22,10 +22,6 @@ The logs:
 - A `.gz` copy cut midway through its deflate data.
 - Token counts of Infinity and -Infinity, so the costs and the subagent tokens are inf, -inf and nan.
 
-`want.tsv` was recorded on 2026-12-08, with Python 3.14.7, from `internal/outcomesrows`:
-
-```bash
-TZ=UTC SWARM_ESCALATE_MODEL=fable python3 ../../bin/lib/outcomes_rows.py testdata/logs/agents.tsv testdata/logs/events.tsv 0000-00-00 testdata/logs/projects "code code-sonnet code-risky docs escalate" testdata/logs/archive | cut -f2,6,7,13,14,15-18,26-28 > testdata/logs/want.tsv
-```
+`want.tsv` was recorded on 2026-12-08, with Python 3.14.7, from `internal/outcomesrows`. The run set `TZ` to `UTC` and the escalate model to `fable`, then ran `python3 ../../bin/lib/outcomes_rows.py testdata/logs/agents.tsv testdata/logs/events.tsv 0000-00-00 testdata/logs/projects "code code-sonnet code-risky docs escalate" testdata/logs/archive`. It kept the columns above (`cut -f2,6,7,13,14,15-18,26-28`). The PR that added these files gives the exact command.
 
 There is no `events.tsv`, so the run read no events. Python 3.9.6 printed the same bytes.
