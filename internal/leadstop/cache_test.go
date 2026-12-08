@@ -194,21 +194,31 @@ func TestKeepDatesTheFileToTheStartsSecond(t *testing.T) {
 	}
 }
 
-// If Keep wrote in place rather than renaming its temp file over the kept step, or kept the old
-// text, the next Fresh would read the old step: this goes red.
+// If Keep kept the old text, the next Fresh would read the old step. If it wrote over the kept file
+// in place rather than renaming a new file over it, a stop reading the file as Keep wrote it could
+// see part of a line. A hard link to the old file shows which: a rename leaves it the old text, and
+// a write in place changes it. Either way this goes red.
 func TestKeepReplacesTheKeptStep(t *testing.T) {
 	path := cacheTestFile{data: "story old\n", age: time.Second}.make(t)
+	old := path + ".old"
+	if err := os.Link(path, old); err != nil {
+		t.Fatal(err)
+	}
 	if err := (Cache{Store: store.Files{}, Path: path}).Keep("conduct e", time.Unix(1700000000, 0)); err != nil {
 		t.Fatalf("Keep() = %v, want nil", err)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "conduct e\n" {
 		t.Errorf("the kept file holds %q, %v; want %q", data, err, "conduct e\n")
 	}
+	if data, err := os.ReadFile(old); err != nil || string(data) != "story old\n" {
+		t.Errorf("the old file now holds %q, %v; want %q, as a rename leaves it", data, err, "story old\n")
+	}
 }
 
 // If Keep left its temp file when the rename failed (Path is a folder), the folder would fill with
-// them; and if two Keeps in one second shared a temp file, or the second did not replace the first's
-// step, the kept step would be wrong: this goes red.
+// them; and if a second Keep in the same second did not replace the first's step, the next Fresh
+// would reuse the first: this goes red. That two Keeps never share a temp file is
+// TestCreateTempMakesANewFileEachCall's, in the store.
 func TestKeepTempFile(t *testing.T) {
 	t.Run("rename fails", func(t *testing.T) {
 		path := cacheTestFile{dir: true}.make(t)
