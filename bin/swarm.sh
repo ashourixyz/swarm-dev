@@ -966,6 +966,8 @@ dispatch() {
 # _goal-entry is the binary's helper entry that goal_entry runs: it reads a builder's session log and writes nothing.
 # _restart-took is the one restart_took runs: it reads a session's log and writes nothing.
 # _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
+# _usage-limit is the one usage_state runs: it reads a pane's screen on its stdin and writes nothing.
+# _pane-clear is the one pane_clear runs: it reads a pane's screen on its stdin and writes nothing.
 # _clashes is the one clash_parent runs: it reads the board's stories and writes nothing.
 # _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
@@ -982,7 +984,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here or in bin/readonly/), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle"
 # A new read-only command goes in bin/readonly/ instead, so stories that each add one never extend the
 # line above: a file named after the command, whose one line says what it writes, if anything. Each
 # file's name joins READ_ONLY_COMMANDS once, as swarm.sh loads, through a glob, so no process starts.
