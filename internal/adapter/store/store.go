@@ -29,7 +29,7 @@ const fileMode = 0o600
 // appendMode is the mode AppendLine makes a file with, before the umask, as bash's >> makes it.
 const appendMode = 0o666
 
-// exclusiveMode is the mode CreateExclusive makes a file with, before the umask, as poll_cache.py's
+// exclusiveMode is the mode CreateExclusive makes a file with, before the umask, as the Python poll cache's
 // lock opens its lock file.
 const exclusiveMode = 0o644
 
@@ -462,7 +462,7 @@ func (Files) Remove(path string) error {
 	return nil
 }
 
-// CreateExclusive makes path holding data, as poll_cache.py's lock makes a lock file: an open with
+// CreateExclusive makes path holding data, as the Python poll cache's lock makes a lock file: an open with
 // O_CREAT|O_EXCL, 0644 before the umask, then one write. The open fails when path is there in any
 // form, a dangling symlink too, with an error wrapping fs.ErrExist, and leaves it as it was. When
 // the write or the close fails it removes path again and returns that error, joined with the
@@ -495,7 +495,7 @@ func (Files) RemoveDir(path string) error {
 	return nil
 }
 
-// Alive reports whether process pid runs, as ci_gate.py's alive does: a signal 0 that finds it, or
+// Alive reports whether process pid runs, as the Python ci_gate's alive does: a signal 0 that finds it, or
 // is refused because another user owns it. It is false for a pid of 0 or less, which kill would
 // take as a process group, and for one past the largest pid_t, which Python's os.kill refuses with
 // an OverflowError and Go's syscall would cut down to another pid.

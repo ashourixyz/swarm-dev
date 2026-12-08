@@ -60,7 +60,7 @@ type CodeHost interface {
 	// Run runs gh from PATH with args, stdin closed, and gives what it wrote and how it ended. It reads
 	// gh's output to its end, which a process gh started can hold open after gh exits. When ctx ends
 	// before that, gh is killed, the reading stops and the result is cut short. The context is the
-	// caller's bound: one with a deadline bounds the run, and one with none, as ci_gate.py's calls have,
+	// caller's bound: one with a deadline bounds the run, and one with none, as the Python ci_gate's calls have,
 	// leaves gh to end on its own unless the caller cancels it.
 	Run(ctx context.Context, args ...string) GhResult
 }

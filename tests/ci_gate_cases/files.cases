@@ -1,11 +1,10 @@
 # files.cases — ci_gate's files mode, `files <owner/repo> <pr> <changed> [<base> <sha> [<hold>]]`
-# (bin/lib/ci_gate.py, the files arm and pr_files): every path the PR changes, a renamed file's old
+# (internal/merge/files.go; in the Python ci_gate, the files arm and pr_files): every path the PR changes, a renamed file's old
 # path too, one a line, read from the PR files API page by page. A list that does not hold <changed>
 # files, or holds no path, is an error (exit 3). With <base> <sha>, the compare of base...sha lists
 # them instead; files-status.cases has that form's cases, and its <hold>. Where Python prints an
 # exception's own text, each side wants its own line. tests/ci_gate_cases_test.sh says how to read
 # this file.
-sides: python go
 
 case a full list: each path the PR files API gives, one a line
 args files o/r 12 2
@@ -100,8 +99,7 @@ case an entry with no filename is unreadable
 args files o/r 12 1
 gh api --paginate repos/o/r/pulls/12/files?per_page=100
   out [{"status":"added"}]
-want python out ci_gate.py:588 error unreadable files for #12: KeyError('filename')
-want go out ci_gate.py:588 error unreadable files for #12: entry 1 has no filename
+want out error unreadable files for #12: entry 1 has no filename
 want exit 3
 want call api --paginate repos/o/r/pulls/12/files?per_page=100
 
@@ -109,8 +107,7 @@ case an entry that is not an object is unreadable
 args files o/r 12 1
 gh api --paginate repos/o/r/pulls/12/files?per_page=100
   out [5]
-want python out ci_gate.py:588 error unreadable files for #12: TypeError("'int' object is not subscriptable")
-want go out ci_gate.py:588 error unreadable files for #12: entry 1 is 5, not an object
+want out error unreadable files for #12: entry 1 is 5, not an object
 want exit 3
 want call api --paginate repos/o/r/pulls/12/files?per_page=100
 
@@ -118,8 +115,7 @@ case a path that is not a string is an error, where files-status prints it
 args files o/r 12 1
 gh api --paginate repos/o/r/pulls/12/files?per_page=100
   out [{"filename":5}]
-want python out ci_gate.py:1167 error sequence item 0: expected str instance, int found
-want go out ci_gate.py:1167 error the list holds a path that is not a string: 5
+want out error the list holds a path that is not a string: 5
 want exit 3
 want call api --paginate repos/o/r/pulls/12/files?per_page=100
 

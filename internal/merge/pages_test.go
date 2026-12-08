@@ -74,7 +74,7 @@ func readPagesTwice(t *testing.T, dir, secs string) [][]string {
 }
 
 // If pagesThrough read gh without the cache, the second read in the same max age would call gh again;
-// if its form were other than ci_gate.py's (another argv, or a filter), the entry would sit under a
+// if its form were other than the Python ci_gate's (another argv, or a filter), the entry would sit under a
 // key Python's pages never reads: this goes red. pollKeyRows[0]'s sum is the key python3 gave for
 // pages' argv on this path.
 func TestPagesThroughTheCacheCallsGhOnce(t *testing.T) {
@@ -89,7 +89,7 @@ func TestPagesThroughTheCacheCallsGhOnce(t *testing.T) {
 	}
 }
 
-// If pagesThrough cached with the cache off, as ci_gate.py's pages does not when SWARM_POLL_CACHE is
+// If pagesThrough cached with the cache off, as the Python ci_gate's pages does not when SWARM_POLL_CACHE is
 // unset or SWARM_POLL_CACHE_SECONDS is 0, a caller that asked for a fresh read would get a kept one:
 // this goes red.
 func TestPagesWithTheCacheOffCallsGhEachRead(t *testing.T) {

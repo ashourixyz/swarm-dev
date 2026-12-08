@@ -1040,15 +1040,15 @@ next_reads() {
   }
 }
 
-# next_queued — conductors_queued with ci_gate run through report_read too: its gh calls are python's,
-# which next_reads' gh never sees. WATCH_SHARE set as watch sets it, so queued_line's ci_gate age reads
+# next_queued — conductors_queued with ci_gate run through report_read too: its gh calls are the
+# binary's, which next_reads' gh never sees. WATCH_SHARE set as watch sets it, so queued_line's ci_gate age reads
 # take a running watch's check-run and status reads from the poll cache, and keep their own for it. In a
 # subshell, so that ci_gate and WATCH_SHARE end with it.
 # shellcheck disable=SC2329 # queued_line calls it
 next_queued() (
   # shellcheck disable=SC2034 # queued_line reads it
   WATCH_SHARE="$(watch_share)"
-  ci_gate() { report_read "ci_gate $1" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" "$@" </dev/null; }
+  ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
   conductors_queued
 )
 
@@ -3696,7 +3696,7 @@ review_heads() {
       # The review waited for green on <sha> only: a merge of the base can still break a check. With the
       # base, number and file count, as wait-pr passes them, a workflow that has not started yet is not
       # finished, so one green check alone does not take the head.
-      rc=0; why="$(within "${secs}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" "${base}" "${n}" "${changed}" < /dev/null 2>&1)" || rc=$?
+      rc=0; why="$(within "${secs}" "$(gate_bin)" _ci-gate head "${repo}" "${head}" "${base}" "${n}" "${changed}" < /dev/null 2>&1)" || rc=$?
       if [[ ${rc} -eq 0 ]]; then REVIEW_ACCEPTED+="${url} ${head} ${base} ${merges}"$'\n'; continue; fi
       case ${rc} in 1) ci="red" ;; 2) ci="not finished" ;; *) ci="unread" ;; esac
       why="$(tr -d '\000-\037\177' <<< "${why%%$'\n'*}")"

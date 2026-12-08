@@ -12,7 +12,7 @@ import (
 )
 
 // The forms and sums python3's json.dumps([argv, filt]) and its sha256 gave, run by hand through
-// bin/lib/poll_cache.py's own imports (Python 3.9.6 and 3.14.7, 2026-11-25, the same on both); the
+// the Python poll cache's own imports (Python 3.9.6 and 3.14.7, 2026-11-25, the same on both); the
 // PR that added them has the run. The second argv ends in the byte 0xff, which Python's argv holds
 // as U+DCFF through surrogateescape.
 var pollKeyRows = []struct {

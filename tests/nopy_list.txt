@@ -47,6 +47,13 @@ resend_box_body python3
 hook_idle python3 sed
 test_running_body python3
 login_expired_body python3
+ci_gate_cases_1_body python3 awk sed perl curl
+ci_gate_cases_2_body python3 awk sed perl curl
+ci_gate_cases_3_body python3 awk sed perl curl
+ci_gate_cases_4_body python3 awk sed perl curl
+ci_gate_cases_5_body python3 awk sed perl curl
+ci_gate_cases_6_body python3 awk sed perl curl
+ci_gate_poll_cache_body python3 awk sed perl curl
 stuck_kinds_body python3
 longest_child_body python3
 goal_entry_body python3

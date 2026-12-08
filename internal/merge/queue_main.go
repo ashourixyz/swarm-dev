@@ -3,8 +3,7 @@ package merge
 // The queue-main mode, `queue-main <owner/repo> <sha> <base> <seconds> <poll>`: after a
 // merge through the merge queue, whether the queue's run on the merge commit already stands for CI on
 // the base, and which push runs are left to wait for. The queue tests the very commit that lands, so
-// a second full run on it repeats what the queue ran. ci_gate.py has no such mode. Nothing runs it
-// yet: merge_pr still waits for CI on the base with ci_gate main.
+// a second full run on it repeats what the queue ran. The Python ci_gate had no such mode. queue_main (bin/lib/merge.sh) runs it, through the binary's _ci-gate entry.
 
 import (
 	"context"
