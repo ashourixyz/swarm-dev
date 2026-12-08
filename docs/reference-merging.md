@@ -80,7 +80,7 @@ file a pull already took off the board before reconcile saw its PRs merge (you p
 reconcile stopped after its pull) is finished after the pull in the same way: its builder and idle review agent closed (or the review agent retired, when reconcile runs in its pane),
 its build cleared in the repo the deleted file named, and `reconcile <slug> ok (finished)` logged.
 When its builder's pane cannot be closed, its build and state stay, and the next reconcile tries
-again. One whose PRs did not all merge, such as a story a board PR dropped, only loses its state. On a board outside the repo it deletes the file of the item that merged.
+again. One whose PRs did not all merge, such as a story a board PR dropped, only loses its state. On a board outside the repo it moves the file of the item that merged to `done/<slug>.md` in its folder, as `finish` does.
 reconcile finishes three more kinds of story once their PR has merged.
 A story whose review was held for its parents (`blocked`, with its `prs:` line) is finished like one in review once every PR on that line merged, and is otherwise left as it is.
 So is a `ready` story that kept its `prs:` line when `unblock` readied it.
@@ -725,7 +725,7 @@ six times that (3 hours), which starts again when the queue takes its group apar
 queue never merges unreviewed. If the PR has already merged at another head, `merge` logs
 `merge merged at head <sha>, not <sha>, ...`, runs reconcile (main has changed) and exits non-zero,
 so the merged code gets a review. A merged PR logs `merge ok`, and a
-`main-ci` wait follows before reconcile, as for a direct merge: the queue ran the PR's checks on its group, but the
+`main-ci` wait follows before reconcile, which the queue's own run may stand for (below): the queue ran the PR's checks on its group, but the
 workflows that run only on a push to the base (a release, a deploy) run where the base was pushed.
 The queue pushes a batch of PRs at its last commit, so `merge` waits on the base's head once it holds
 the PR's merge commit, not on that commit itself. A PR that reads merged
@@ -770,6 +770,7 @@ merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base 
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
 In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
 On a PR, macos.yml runs it as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
+The merge queue's run skips `TestBashCompare`, which takes about 4 minutes on macOS, and the run on `main` keeps it.
 
 It reads the PR back after `gh pr merge`, whether gh succeeded or not, since an error can follow a
 merge GitHub made. A PR that does not read as merged is read again a few times, then logged as
@@ -816,6 +817,19 @@ How the wait for CI on the merge commit polls:
 - Only the base's newest merge reads CI there.
 - When CI on its commit goes red, that merge alone prints `fix-main:` and writes the story.
 - A `--board` or `--release` merge always waits on its own commit, since what it does next needs that commit green.
+
+How a merge through a merge queue reads CI on the base:
+
+- The queue already ran CI on the commit it pushed, so `merge` first asks the binary's `_ci-gate queue-main` whether that run stands for CI on the base.
+- It does when the base requires checks, each of them passed in a `merge_group` run on that commit, none comes from another app or a commit status, and no run of one is red there.
+- A workflow that a push of that commit starts is covered when the queue ran it on that commit and every such run passed.
+- `merge` then waits only for the push runs of the rest, the push-only workflows (a release, a deploy), for up to 30 minutes.
+- Once they pass, it prints `main-ci: ok (queue run on <sha>)` and goes on as after a green main: it may clear a red main, a `--board` merge tells the conductors what it made ready, and a `--release` merge updates the plugin.
+- It clears a red main only once every run on that commit of a check the base requires has passed, the push's runs included; while one still runs, a later reconcile or `wait --lead` clears it.
+- This wait keeps no record in `.swarm/main-waits/`, so an older merge never leaves its own wait to it.
+- When the queue's run does not stand for the base, a push-only run goes red or is still going after 30 minutes, or a read fails, `merge` waits for CI on the base as above, with the same lines.
+- When `queue-main` itself fails, `merge` first prints `warning: could not tell whether the merge queue's run on <sha> stands for CI on <base> (exit <n>: <its last line>), so merge waits for CI there itself`.
+- A direct merge never asks.
 
 Without
 `--board` or `--release` it then runs `swarm.sh reconcile`, also after a red main, since the PR has merged.
@@ -1159,6 +1173,9 @@ Right after the closed check, before it acts on any agent, it prints `will move:
 With none, the line says `none` and why.
 When herdr's first read fails, the closed check does not run, and the line says `not known` instead of naming agents.
 A detached run's starter prints that line too, once the worker has written it to its log, waiting 30 seconds at most.
+Just before that line, it prints what changed from the oldest version among those agents to this one: for each release tag in between, newest first, the `What every project gets on upgrade` section of the PR whose merge commit the tag points at, under the version, then a `Release pages:` line.
+A read of GitHub that fails ends the reads: the releases left unread name their pages, and the upgrade goes on.
+A detached run's starter prints that block from the log too.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
 `<name>: already on <new>` (with a reason, when a conductor already on it wrote no handover: it is
@@ -1221,12 +1238,18 @@ closing nothing, while the conductor is in any state but idle or done, and, with
 while its epic's Finish PR (`board/finish-<epic>`) is open or gh cannot list that PR, since the PR's
 `swarm.sh merge --board` may run in the conductor's pane ([reference-building.md](reference-building.md)).
 `swarm.sh close <name> [cause] [--drop] --all` closes the kept tabs as well.
-close takes the full recorded name. It closes only what `.swarm/state` records under exactly the
+close takes the full recorded name, or its cut as below. It closes only what `.swarm/state` records under exactly the
 name you give it: its pane, its tabs, and for a conductor the tabs of its epic, which its brief or
 its full name gives. herdr and `swarm.sh` print agent names cut at 32 characters, so two long names
 can look the same. A cut stands for a full name only when it is the one name the project's records
 hold under it, counting the pane names in `.swarm/state`, the briefs in `.swarm/briefs` and the
-stories together. When two names share the cut, it stands for neither: a conductor closed by such a
+stories together.
+Closing by such a cut, such as a plan skeptic's name as `swarm.sh wait` prints it, closes that full name.
+close logs the close under the full name and says on stderr which name it took.
+Closing by a cut that two or more recorded names share is refused before anything closes, and the refusal names each of them.
+A cut that starts with `conduct-` may be a conductor's, so it is mapped or refused this way only when `.swarm/state` has a pane line under one of its names, as for a builder whose slug starts with `conduct-`.
+Otherwise it is never refused as shared, and it closes the epic's tabs, as below.
+When two names share the cut, it stands for neither: a conductor closed by such a
 cut closes no epic's tabs, and close says so. An old brief whose name
 shares a live slug's first 32 characters keeps that cut ambiguous while it stays, and close errs
 that way on purpose: the pane is kept, or the close refused. A conductor named by its cut closes
@@ -1549,6 +1572,7 @@ After a plugin update, move a running epic's (or the backlog's) agents to the ne
 It runs detached, in rounds, until every agent is moved or 2 hours pass, logging to `.swarm/upgrade-<version>.log`; one runs per project.
 It prints each one's old and new version and never touches a worktree.
 Before it moves any agent, it prints a `will move:` line naming them, with closed agents left out.
+Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**

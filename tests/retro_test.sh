@@ -8,9 +8,11 @@
 # project: swarm-dev, under metadata: or at the top, or with swarm in its name: or description:),
 # skips a note about something else, with swarm only in its body, and counts it after the list, says so for an empty
 # or missing folder, and with no --memory reads the folder named for the project's main checkout
-# under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, a section that raises prints its error while the next still runs,
-# and a section imports bin/lib's report.py, not the project's. A full run makes no gh call. In the copy,
-# with no marker a missing binary (SWARMDEV_BIN naming no file) changes nothing; given the fixture's
+# under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, the Go fixture section with a 3 in <memory>/fixture-exit
+# prints its error and fails the run while every section still runs, in name order, and a .py section imports
+# bin/lib's report.py, not the project's. A full run makes no gh call. In the copy,
+# a missing binary (SWARMDEV_BIN naming no file) changes only the sections with a marker in bin/sections/retro/
+# (findings, incidents, memories and reaped), each printing the binary's line as its error; given the fixture's
 # marker bin/sections/retro/fixture, the Go fixture section runs through the binary (SWARMDEV_BIN,
 # which make test sets) in name order and prints the context, the findings_open lines and
 # SWARM_FINDING_REVIEWERS a .py section gets; a 3 in <memory>/fixture-exit is its error, and with a
@@ -67,8 +69,8 @@ printf '%s\n' $'2026-02-13T09:00:00Z\tincident\tconduct-e\t-\tstalled: no output
   $'2026-02-13T10:00:00Z\treap\ttests/slow_test.sh\t-\tTIMEOUT after 600s' >> "${P}/.swarm/events.tsv"
 
 # The memory folders: three swarm-dev notes (tagged under metadata:, past a blank and a comment line, named swarm-lead-decides, Swarm in
-# the description) and one about something else with swarm only in its body, the index and a session
-# log beside them; an empty one; the default one, its note tagged at the top level with a trailing comment.
+# the description) and one about something else with swarm only in its body, the index, a session
+# log and a subfolder with a tagged note beside them; an empty one; the default one, its note tagged at the top level with a trailing comment.
 M="${ROOT}/memory"; E="${ROOT}/empty"; mkdir -p "${M}" "${E}"
 printf -- '---\nname: wait-on-ci\ndescription: wait on CI with wait-pr, never a loop\nmetadata:\n  type: feedback\n\n# tags\n  project: swarm-dev\n---\n\nbody\n' > "${M}/wait-on-ci.md"
 printf -- '---\nname: swarm-lead-decides\ndescription: make routine calls without asking\n---\n' > "${M}/swarm-lead-decides.md"
@@ -76,6 +78,7 @@ printf -- '---\nname: board-dir\ndescription: the Swarm board lives in board/\n-
 printf -- '---\nname: co-kanban-board\ndescription: where the work backlog lives\nmetadata:\n  type: reference\n---\n\nits pipeline is the swarm-dev plugin\n' > "${M}/co-kanban-board.md"
 printf -- '- [Wait on CI](wait-on-ci.md) — index line\n' > "${M}/MEMORY.md"
 echo '{"secret":"session text"}' > "${M}/s1.jsonl"
+mkdir -p "${M}/old"; printf -- '---\nname: old-note\ndescription: in a subfolder\nproject: swarm-dev\n---\n' > "${M}/old/old-note.md"
 D="${CLAUDE_PROJECTS_DIR}/${P//[^A-Za-z0-9]/-}/memory"; mkdir -p "${D}"
 printf -- '---\nname: default-note\ndescription: read from the default folder\nproject: swarm-dev # tagged by hand\n---\n' > "${D}/default-note.md"
 
@@ -120,34 +123,44 @@ check "run from a checkout it names the checkout's short commit" \
   "$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${G}/bin/swarm.sh" retro --memory "${M}" | sed -n 2p)" \
   "written by swarm.sh at commit $(git -C "${G}" rev-parse --short HEAD)"
 
-# A copy of bin/ and .claude-plugin/ outside any git checkout, with a section that raises before
-# memories and one after it that imports report, beside a project-root report.py and json.py that must not load.
+# A copy of bin/ and .claude-plugin/ outside any git checkout, with the Go fixture section's marker and a 3 in
+# <memory>/fixture-exit, so that section fails, and a .py section after memories that imports report, beside a
+# project-root report.py and json.py that must not load. The fixture section runs through the binary make test sets.
+[[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
 C="${ROOT}/plugin"; mkdir -p "${C}"
 cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${C}/"
-printf 'raise RuntimeError("broken on purpose")\n' > "${C}/bin/lib/retro_aa_boom.py"
+mkdir -p "${C}/bin/sections/retro"
+: > "${C}/bin/sections/retro/fixture"
+echo 3 > "${M}/fixture-exit"
 printf 'import report\nprint(report.__file__)\n' > "${C}/bin/lib/retro_zz_lib.py"
 echo 'print("project report.py")' > "${P}/report.py"
 printf 'open("%s/json-imported", "w")\n' "${ROOT}" > "${P}/json.py"
 version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${C}/.claude-plugin/plugin.json")"
 rc=0; out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${C}/bin/swarm.sh" retro --memory "${M}" 2>/dev/null)" || rc=$?
+rm -f "${M}/fixture-exit" "${C}/bin/sections/retro/fixture"
 check "outside a git checkout it names plugin.json's version and says it is not one" "$(sed -n 2p <<< "${out}")" \
   "written by swarm.sh at version ${version}, not a git checkout"
 check "reading that version imports no json.py from the project" "$([[ -e "${ROOT}/json-imported" ]] && echo imported || echo none)" none
-check "a section that raises prints its error and fails the run" "$(grep '^error:' <<< "${out}") rc=${rc}" "error: aa_boom: broken on purpose rc=1"
-check "the sections still run, in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## findings ## incidents ## memories ## reaped ## recurring ## zz_lib "
+check "a section that fails prints its error and fails the run" "$(grep '^error:' <<< "${out}") rc=${rc}" "error: fixture: exit 3 rc=1"
+check "every section still runs, in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## findings ## fixture ## incidents ## memories ## reaped ## recurring ## zz_lib "
 check "a section imports bin/lib's report.py" "$(sed -n '/^## zz_lib$/{n;p;}' <<< "${out}")" "${C}/bin/lib/report.py"
 
 # Go sections, in the copy. zz_ctx prints the context as the fixture does, so the two blocks must match.
-[[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
 retro_c() { (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "${C}/bin/swarm.sh" retro --since v0.1.0 --memory "${M}" 2>&1); }
 block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
 missing="${ROOT}/no-such-binary"
-rm -f "${C}/bin/lib/retro_aa_boom.py"
-nomarker="$(retro_c)" && rc=0 || rc=$?
-check "with no marker and every section passing, retro exits 0" "${rc}" 0
+withbin="$(retro_c)" && rc=0 || rc=$?
+check "with no fixture marker and every section passing, retro exits 0" "${rc}" 0
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
-check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
-check "with no marker, a missing binary still exits 0" "${rc}" 0
+# withbin with each marked section's lines replaced by the binary's line, as the missing binary should leave it.
+# A marked section's lines run to the next heading, blank ones inside it too (incidents and reaped print one).
+want="$(awk -v dir="${C}/bin/sections/retro" -v err="binary: SWARMDEV_BIN names '${missing}', which is not a file" '
+  /^## / { if (held) print ""; held = 0; name = substr($0, 4); go = (system("test -e \"" dir "/" name "\"") == 0); print; if (go) print "error: " name ": " err; next }
+  go { held = ($0 == ""); next }
+  { print }' <<< "${withbin}")"
+check "a missing binary changes only the marked sections, each printing the binary's line as its error" "${nobin}" "${want}"
+check "and findings is one of them" "$(grep -c "^error: findings: binary: " <<< "${nobin}")" 1
+check "a missing binary fails the run" "${rc}" 1
 
 cat > "${C}/bin/lib/retro_zz_ctx.py" <<'SECTION'
 import os

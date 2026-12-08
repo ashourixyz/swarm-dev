@@ -353,11 +353,12 @@ history_ref() {
 # the deleted file's last status was done or review (reconcile finishes only items in review) or it
 # listed prs. A re-scope (a board/ PR, or a commit that edits only the board and root notes such as
 # STATUS.md) has none of these, so it counts as nothing. An after: story (waits_on_epic, on the deleted
-# version's front matter) never counts in its epic.
+# version's front matter) never counts in its epic. The binary's _finished entry (cmd/swarm/finished.go)
+# reads the history; a git that fails, or runs past 60 s, counts nothing.
 stories_finished() {
   local prefix tag epic kind after
   prefix="$(git -C "${BOARD}" rev-parse --show-prefix 2>/dev/null)" || return 0
-  { python3 "${SWARM_HOME}/bin/lib/finished.py" "${BOARD}" "${prefix}" "$(history_ref "${BOARD}")" "${EVENTS_LOG}" 2>/dev/null || true; } \
+  { binary_run _finished "${BOARD}" "${prefix}" "$(history_ref "${BOARD}")" "${EVENTS_LOG}" 2>/dev/null || true; } \
     | while IFS=$'\t' read -r tag epic kind after; do
         if [[ "${tag}" == story ]] && ! waits_on_epic "${kind}" "${after}" "${epic}"; then printf '%s\n' "${epic}"; fi
       done | sort | uniq -c | awk '{ print "finished\t" $2 "\t" $1 }'
@@ -1039,15 +1040,15 @@ next_reads() {
   }
 }
 
-# next_queued — conductors_queued with ci_gate run through report_read too: its gh calls are python's,
-# which next_reads' gh never sees. WATCH_SHARE set as watch sets it, so queued_line's ci_gate age reads
+# next_queued — conductors_queued with ci_gate run through report_read too: its gh calls are the
+# binary's, which next_reads' gh never sees. WATCH_SHARE set as watch sets it, so queued_line's ci_gate age reads
 # take a running watch's check-run and status reads from the poll cache, and keep their own for it. In a
 # subshell, so that ci_gate and WATCH_SHARE end with it.
 # shellcheck disable=SC2329 # queued_line calls it
 next_queued() (
   # shellcheck disable=SC2034 # queued_line reads it
   WATCH_SHARE="$(watch_share)"
-  ci_gate() { report_read "ci_gate $1" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" "$@" </dev/null; }
+  ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
   conductors_queued
 )
 
@@ -1279,6 +1280,29 @@ fix_main_owner() {
   [[ "${name}" == conduct-* ]] || return 0
   e="$(conduct_epic "${name}")" || return 0
   if [[ "${e}" == backlog ]]; then echo -; else echo "${e}"; fi
+}
+
+# FIX_MAIN_SLUG: the one slug shape fix_main writes, fix-main-<short sha>.
+FIX_MAIN_SLUG='^fix-main-[0-9a-f]{7}$'
+
+# fix_main_wrote <slug> — true when swarm.sh wrote story <slug> as a fix-main story: <slug> is
+# fix-main-<short sha>, and events.tsv has a main-red line for a sha that starts with it. fix_main logs
+# that line only once the story is written, whether a merge or wait --lead's run called it. It is the
+# record the rest of the red-main flow reads too (red_mains, key_reds): with it missing, nothing knows
+# main is red, and the lead starts the story with plain story, which checks no slug.
+fix_main_wrote() {
+  [[ "$1" =~ ${FIX_MAIN_SLUG} ]] || return 1   # loose-match: ok an anchored constant, matched against the whole slug
+  awk -F'\t' -v s="${1#fix-main-}" '$2 == "main-red" && index($3, s) == 1 { found = 1; exit } END { exit !found }' \
+    "${EVENTS_LOG}" 2>/dev/null
+}
+
+# fix_main_slug_why <slug> — why a planner's story may not take <slug>, or nothing when it may: a slug
+# that starts with fix-main- is swarm.sh's own (fix_main), and ignore_fixes git-ignores
+# <board>/stories/fix-main-*.md in the clone's info/exclude, which every worktree of it shares, so a
+# git add skips such a story and says nothing. story --strict and board-pr open refuse it.
+fix_main_slug_why() {
+  [[ "$1" == fix-main-* ]] || return 0
+  echo "$1 starts with fix-main-, which swarm.sh keeps for its own fix-main-<short sha> stories: git ignores the board's stories/fix-main-*.md, so git add skips it; give the story another slug"
 }
 
 # note_group <slug> <epic> — the group a note about story <slug> goes to: <epic> (- for none), or for a
@@ -2477,8 +2501,8 @@ HLD_MARKER="writing-epics"
 # rerun may overwrite them: its marker (HLD_MARKER) is there and lists each of them, and no work has
 # started on them. Work has started when a story names one in epic: or an epic in parent:, done or not,
 # or when the project's log (EVENTS_LOG) has a conductor started for one (conduct <epic>) or one, or an
-# epic the marker lists, finished (finish <epic>): finish deletes a story on a board outside the repo,
-# so the log is what keeps it. An epic the marker does not list (an older or hand-written one) is not the run's.
+# epic the marker lists, finished (finish <epic>): finish moves a story on a board outside the repo
+# into done/, which no board reader reads, so the log is what keeps it. An epic the marker does not list (an older or hand-written one) is not the run's.
 hld_resumable() {
   local marker f e slugs=" "; marker="${PROJECT_DIR}/.swarm/$1/${HLD_MARKER}"
   [[ -f "${marker}" ]] || return 1
@@ -3091,16 +3115,28 @@ clash_parent() {
 # and held_by:, and its line says to merge the base in and review it again; with its worktree gone
 # it is readied plainly, without held_by: or the prs: line the hold kept, to be built fresh. An old
 # blocked_by line stays; nothing reads it. Prints each story it flips.
+# The binary's _unblock-scan reads the board in one pass and names the stories left to visit, each
+# with its open deps. The loop skips every other story, and reads only a named one's status again, as
+# another agent may have moved it since. When the binary cannot run, the loop reads each story itself,
+# as it did before the scan.
 unblock() {
-  local story slug deps open on why src rc drop
+  local story slug deps open on why src rc drop rows="" scanned=""
+  if rows="$(binary_run _unblock-scan 2>/dev/null)"; then scanned=1; rows=$'\n'"${rows}"$'\n'; fi
   while IFS= read -r story; do
-    [[ "$(fm "${story}" status)" == blocked ]] || continue
-    drop=()
-    slug="$(basename "${story}" .md)"
-    deps=$(story_deps "${story}")
-    [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
-    [[ -z "$(open_deps "$(epic_deps "${story}")")" ]] || continue   # its epic still waits
-    open="$(open_deps "${deps}")"; why=""
+    slug="${story##*/}"; slug="${slug%.md}"
+    if [[ -n "${scanned}" ]]; then
+      [[ "${rows}" == *$'\n'"${slug}"$'\t'* ]] || continue   # loose-match: ok the quoted slug sits between a row's newline and its tab, so it matches one row's whole slug
+      # Read again: another agent may have moved it since the scan (review, reconcile).
+      [[ "$(fm "${story}" status)" == blocked ]] || continue
+      open="${rows#*$'\n'"${slug}"$'\t'}"; open="${open%%$'\n'*}"
+    else
+      [[ "$(fm "${story}" status)" == blocked ]] || continue
+      deps=$(story_deps "${story}")
+      [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
+      [[ -z "$(open_deps "$(epic_deps "${story}")")" ]] || continue   # its epic still waits
+      open="$(open_deps "${deps}")"
+    fi
+    drop=(); why=""
     if [[ -n "${open}" ]]; then
       rc=0; on="$(stacked_on "${story}" "${open}")" || rc=$?
       [[ ${rc} -ne 2 ]] || echo "not stacked: ${slug} (its worktree or story/${slug} is already there, so it cannot start on ${open}; remove them, or let it wait until they merge)"
@@ -3127,11 +3163,14 @@ unblock() {
 # line ends (stacked on <parents>) while depends_on has open stories, as story stacks it, or, with
 # none, (stacked on <p>) for the one story clash_parent names, which story stacks it on too, and (its PR
 # <url> was closed unmerged) when the story's last event is reconcile's reopen, for the lead.
+# After unblock's writes it reads the board from one snapshot (board_snapshot), so board_ready's read
+# of every story starts no process; it writes nothing, so the snapshot holds to the end.
 unblock_startable() {
   local want="$1" slug e f open why
   unblock
   if [[ "${want}" == --backlog ]]; then want=-
   else [[ -f "${BOARD}/epics/${want}.md" ]] || return 0; fi
+  board_snapshot "${TMPDIR:-/tmp}/swarm-unblock-startable.$$.written" || true
   while read -r slug e; do
     [[ "${e}" == "${want}" ]] || continue
     f="${BOARD}/stories/${slug}.md"; why=""
@@ -3143,6 +3182,8 @@ unblock_startable() {
     fi
     echo "startable: ${slug}${why:+ (${why})}"
   done < <(board_ready)
+  [[ -z "${BOARD_SNAP_MARK}" ]] || rm -f "${BOARD_SNAP_MARK}"
+  board_snap_drop
 }
 
 # last_event <slug> — the command and outcome of the last events.tsv line for <slug>, tab-separated, the
@@ -3151,9 +3192,19 @@ unblock_startable() {
 # after a reopen would otherwise hide the reopen.
 last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
-# delete_item <file> — delete a story, epic or HLD file where it is, and its state file (state_drop), so
-# a later item with the slug starts with none: reconcile's, on a board outside the repo.
-delete_item() { state_drop "$1"; rm "$1"; echo "deleted: $1"; }
+# delete_item <file> — take a story, epic or HLD file off the board where it is, and drop its state
+# file (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's,
+# on a board outside the repo. There the binary's _finish-safe (cmd/swarm/finish_safe.go) moves the
+# file to done/<slug>.md beside it, where no board reader looks, and prints `moved: <old> -> <new>`,
+# saying when git had not committed its edits: the project's git does not keep that board's files. A
+# file that does not move stops it before the state goes. finish-port (port-board-writers) carries the
+# rest into Go. On a board in the repo (reconcile's file git does not track) it deletes the file and
+# prints `deleted:`.
+delete_item() {
+  if [[ ${BOARD_IN_REPO} == 1 ]]; then state_drop "$1"; rm "$1"; echo "deleted: $1"; return; fi
+  binary_run _finish-safe "$1" || exit 1
+  state_drop "$1"
+}
 
 # finish <slug> — take a merged story or epic off the board, or a finished HLD (<board>/hld/<slug>.md,
 # when no story or epic has the slug): delete its file (remove_item). An HLD hld_unfinished names a
@@ -3426,7 +3477,8 @@ get_fm_or_gone() {
 # when it is held, else pass. A --head pass of a findings round whose builder pushed nothing
 # (decline_only_round, read once) is a decline-only end instead: it writes decline-only <slug> ok (round N)
 # with round=N and verdict=decline-only, and its review line has the same. A --head that passes writes
-# review-finished <slug> ok with the review line's fields; a review held writes none. A failed read of
+# review-finished <slug> ok with the review line's fields; a review held writes none. A --head review held
+# writes .swarm/review-held/<slug> (review_held_record), and a later pass removes it. A failed read of
 # decline_only_round is a pass, never a failed review. A story put in review under merge = human with no
 # HLD merge grant, from review-<slug>'s own pane, has that pane closed once this command has exited
 # and the agent is idle (handed_review).
@@ -3452,11 +3504,15 @@ mark_review() {
   slug="$(basename "${f}" .md)"
   [[ "${f}" != "${BOARD}/stories/"* ]] || round="$(review_round "${slug}")"
   if [[ -n "${held}" ]]; then
+    # The record of a --head review's PR, head and parents (review_held_record), before the suffix below.
+    [[ -z "${want}" ]] || review_held_record "${slug}" "${want}" "${held}" "$@"
     # A parent that costs money waits on the user's merge (money_walk), maybe for days.
     [[ -z "$(money_walk "${held}")" ]] || held+=" (costs money)"
     event_fields ${round:+"round=${round}"} verdict=held
     die "held: ${slug} waits for ${held} to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again"
   fi
+  # A pass ends the hold: its record goes (review_held_record). No process starts while there is none.
+  [[ ! -e "${PROJECT_DIR}/.swarm/review-held/${slug}" ]] || review_held_drop "${slug}"
   # A head past <sha> that adds only clean merges of the base, or only merges of it that leave the PR's
   # own diff as it was (carried), carries the pass on <sha> (review_pass).
   while read -r url head base merges; do
@@ -3480,6 +3536,23 @@ mark_review() {
     handed_review "${slug}"
   fi
 }
+
+# review_held_record <slug> <head> <parents> <pr-url>... — mark_review's record of a --head review a
+# parent's merge holds: the binary's _review-held (cmd/swarm/review_held.go) writes
+# .swarm/review-held/<slug>, naming the PR, the full reviewed head and the parents, so a later step
+# can record the pass on that head without guessing it. The record names one PR, so a review that
+# names several writes none. It runs in a subshell and never fails: a record that cannot be written
+# says why on stderr, and the hold's own refusal still follows. events.tsv's verdict=held lines carry
+# no head, and nothing reads one as a record. review-switch (port-reconcile) moves mark_review to Go.
+review_held_record() {
+  [[ $# -eq 4 ]] || return 0
+  ( binary_run _review-held "$1" "$2" "$3" "$4" ) || true
+}
+
+# review_held_drop <slug> — mark_review's pass removes the slug's held record through _review-held's
+# --drop form. Like review_held_record it never fails the review: a record it cannot remove says why on
+# stderr and stays.
+review_held_drop() { ( binary_run _review-held --drop "$1" ) || true; }
 
 # handed_review <slug> — mark_review's handover under merge = human with no HLD merge grant over the
 # story (no_agent_granted): review-<slug> merges nothing after this, so when this command runs in its
@@ -3633,7 +3706,7 @@ review_heads() {
       # The review waited for green on <sha> only: a merge of the base can still break a check. With the
       # base, number and file count, as wait-pr passes them, a workflow that has not started yet is not
       # finished, so one green check alone does not take the head.
-      rc=0; why="$(within "${secs}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" "${base}" "${n}" "${changed}" < /dev/null 2>&1)" || rc=$?
+      rc=0; why="$(within "${secs}" "$(gate_bin)" _ci-gate head "${repo}" "${head}" "${base}" "${n}" "${changed}" < /dev/null 2>&1)" || rc=$?
       if [[ ${rc} -eq 0 ]]; then REVIEW_ACCEPTED+="${url} ${head} ${base} ${merges}"$'\n'; continue; fi
       case ${rc} in 1) ci="red" ;; 2) ci="not finished" ;; *) ci="unread" ;; esac
       why="$(tr -d '\000-\037\177' <<< "${why%%$'\n'*}")"
@@ -3911,7 +3984,9 @@ pr_state() {
 }
 
 # reconcile — for each item in review: finish it once every PR it lists has merged; send it back to
-# ready, saying which, if any closed without merging; otherwise leave it waiting. A story review held
+# ready, saying which, if any closed without merging; otherwise leave it waiting. Before that send-back,
+# a closed PR whose closer commented `combined into #<n>` moves the item's prs: to #<n> and keeps it in
+# review, and a failed read of that leaves the item as it is and holds the pull (_combined-into). A story review held
 # (blocked), or ready, with a prs: line is finished the same way once every PR on it merged, and
 # otherwise left as it is. A story with its build in place and no prs: line, in review or ready, is finished when the PR on
 # story/<slug> that holds its worktree's HEAD merged (branch_merged); a branch gh cannot read holds the pull,
@@ -3935,6 +4010,7 @@ pr_state() {
 # merged story's PR is restacked, once per merge (restack_children).
 reconcile_board() {
   local f slug url state closed waiting urls st was why rc unread="" kept="" merged=() merged_files=() merged_prs=() i
+  local combined closed_urls into out new pair nums
   pr_batch "$(reconcile_reads)"
   while IFS= read -r f; do
     st="$(fm "${f}" status)"
@@ -3969,6 +4045,50 @@ reconcile_board() {
     if [[ -n "${closed}" ]]; then
       # A held review's closed PR is the lead's: swarm.sh status lists the story as blocked.
       [[ "${st}" == review ]] || continue
+      # Before a reopen, the binary's _combined-into (cmd/swarm/combined_into.go) reads each closed PR's
+      # closer and comments. A read that failed for any of them leaves the story as it is and holds the
+      # pull, for the next pass to read again. Otherwise one closed PR with no marker reopens the story as
+      # before. Otherwise every closed PR was
+      # combined into another: prs: names those PRs in their place and the story stays in review, so
+      # their merge retires it as its own PR's would. The reconcile-switch story deletes this bash.
+      combined=(); into=0
+      read -r -a closed_urls <<< "${closed}"
+      # A failed read outweighs a closed PR with no marker, which outweighs a combined one. A URL that is
+      # no GitHub PR's has no marker gh can read, so it reopens the story as before.
+      for url in "${closed_urls[@]}"; do
+        if ! pr_key "${url}" >/dev/null; then
+          [[ ${into} == 2 ]] || into=1; continue
+        fi
+        rc=0; out="$(binary_run _combined-into "${url}" </dev/null)" || rc=$?
+        if [[ ${rc} == 0 && "${out}" =~ ^combined\ ([0-9]+)$ ]]; then
+          combined+=("${url} ${url%/*}/${BASH_REMATCH[1]}")
+        elif [[ ${rc} == 1 && "${out}" == none ]]; then
+          [[ ${into} == 2 ]] || into=1
+        else
+          into=2
+        fi
+      done
+      if [[ ${into} == 2 ]]; then
+        # It holds the pull, as an unread PR does: a PR this one was combined into may have merged and
+        # deleted the story, and the pull would then drop its state before the next pass reads again.
+        record_event reconcile "${slug}" "skipped (combined read failed)"
+        echo "cannot read whether${closed} was combined into another PR; ${slug} stays in review, and the next reconcile reads again"
+        unread+="${unread:+, }whether${closed} was combined (${slug})"
+        continue
+      fi
+      if [[ ${into} == 0 ]]; then
+        new=""; nums=""
+        for url in "${urls[@]}"; do
+          for pair in ${combined[@]+"${combined[@]}"}; do
+            [[ "${pair%% *}" != "${url}" ]] || { url="${pair#* }"; nums+="${nums:+ }#${url##*/}"; }
+          done
+          [[ " ${new} " == *" ${url} "* ]] || new+="${new:+ }${url}"
+        done
+        state_set "${f}" prs "${new}"
+        record_event reconcile "${slug}" "ok (combined into ${nums})"
+        echo "combined: ${slug}'s PR${closed} closed, combined into ${nums}; ${slug} stays in review with prs: ${new}"
+        continue
+      fi
       if [[ "${f}" == "${BOARD}/stories/"* ]]; then
         case "$(builder_state "${slug}")" in
           none) clear_build "${slug}" "the PR of ${slug} closed unmerged" "[]" </dev/null ;;

@@ -9,18 +9,18 @@ import (
 )
 
 // This file catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its stop
-// runs, as bin/lib/ci_gate.py's on_signal and stop_pr do. It is the one file outside the four adapters
+// runs, as the Python ci_gate's on_signal and stop_pr do. It is the one file outside the four adapters
 // that may import os/signal and syscall (internal/layers' signalsFile), so internal/merge takes both
 // helpers as functions in its Deps. SIGQUIT is left as Go has it: it ends the run with a goroutine dump.
 
-// stopSignal is one of ci_gate.py's SIGNALS, with the name its Stopped carries: Python's
+// stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
 type stopSignal struct {
 	sig  syscall.Signal
 	name string
 }
 
-// stops are ci_gate.py's SIGNALS.
+// stops are the Python ci_gate's SIGNALS.
 var stops = []stopSignal{{syscall.SIGTERM, "SIGTERM"}, {syscall.SIGHUP, "SIGHUP"}, {syscall.SIGINT, "SIGINT"}}
 
 // stopSignals is stops' signals, as signal.Notify and signal.Ignore take them.

@@ -4,14 +4,17 @@
 # and the full suite for anything else, a change to the gate's own files included. Only the PR's own
 # changes count: when origin/main is a later main than the event's base, merged into the branch or under
 # GitHub's merge commit, main's changes are not the PR's. Then the five
-# workflows that run the gate (ci.yml, diff-run.yml, go.yml, macos.yml, speed.yml): the seven gated jobs
+# workflows that run the gate (ci.yml, diff-run.yml, go.yml, macos.yml, speed.yml): the eight gated jobs
 # are the only ones that run it or read checks and statuses, each one's checkout fetches the base, Go is
 # set up once, before the gate, every step after the gate runs only when the gate says no (a conjunct,
-# never under ||), the seven gate steps run the same commands, shellcheck covers the script (by name or
+# never under ||), the eight gate steps run the same commands, shellcheck covers the script (by name or
 # by a glob, expanded from the repo root), and the test job passes only when every test-shard did. Last,
-# the gate step run as ci.yml has it: the base's copy of the gate judges the PR, or the PR's when the base has none. gh is
+# the gate step run as ci.yml has it: the base's copy of the gate judges the PR, or the PR's when the base has none,
+# and with this checkout's gate as the base's copy, a version-only release on a green main is fast-path. gh is
 # a stub on PATH answering main's latest commit from ${FX}/tip and each commit's check runs from
-# ${FX}/<sha>.checks.
+# ${FX}/<sha>.checks. The version-only path reads main's CI with the swarm binary's `_ci-gate head`:
+# SWARMDEV_BIN, which make test builds, and with no SWARMDEV_BIN and no go on PATH it runs everything.
+# Every other verdict starts neither: a SWARMDEV_BIN that logs each run stays unrun on them.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -45,13 +48,12 @@ esac
 STUB
 chmod +x "${tmp}/bin/gh"
 
-# main: base0 has a story, a board README, a script, plugin.json and the checkout's bin/lib, which the
-# gate reads CI through; base adds the gate.
+# main: base0 has a story, a board README, a script and plugin.json; base adds the gate.
+[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
 git init -q -b main "${G}"
 mkdir -p "${G}/board/stories" "${G}/bin" "${G}/.claude-plugin" "${G}/scripts"
 echo story > "${G}/board/stories/a.md"; echo readme > "${G}/board/stories/README.md"; echo 'echo x' > "${G}/bin/x.sh"
 echo '{"name": "p", "version": "1.0.0", "description": "d"}' > "${G}/.claude-plugin/plugin.json"
-cp -R "${REPO}/bin/lib" "${G}/bin/"; rm -rf "${G}/bin/lib/__pycache__"
 git -C "${G}" add -A; git -C "${G}" commit -qm base0
 BASE0="$(git -C "${G}" rev-parse HEAD)"
 cp "${GATE}" "${G}/scripts/"
@@ -172,7 +174,7 @@ fails = 0
 # The jobs that run the gate, by workflow file. Every job in these files that runs it is listed here.
 GATED = {
     "ci.yml": ("shellcheck", "test-shard", "plugin-validate"),
-    "diff-run.yml": ("diff-run",),
+    "diff-run.yml": ("diff-run-shard", "diff-run-repeat"),
     "go.yml": ("go-checks",),
     "macos.yml": ("macos-tests",),
     "speed.yml": ("speed",),
@@ -285,9 +287,11 @@ total = sum(len(n) for n in GATED.values())
 check("the %d gate steps run the same commands" % total, len(runs) == total and len(set(runs)) == 1)
 def shellchecked(run):
     """The repo paths a shellcheck step's command covers, its globs expanded from the repo root as bash would."""
-    words = (run or "").split()
-    if words[:1] != ["shellcheck"]:
+    # The step lists its glob in all=(...) and checks a selection of it, so the glob is what the step covers.
+    m = re.search(r"^all=\((.*)\)$", run or "", re.M)
+    if not m or not re.search(r"^\s*shellcheck \"\$\{files\[@\]\}\"$", run, re.M):
         return set()
+    words = ["shellcheck"] + m.group(1).split()
     return {os.path.relpath(f, repo) for w in words[1:] for f in glob.glob(os.path.join(repo, w))}
 check("ci.yml shellcheck: the shellcheck step covers scripts/board-only.sh",
       any("scripts/board-only.sh" in shellchecked(field(s, "run")) for s in jobs.get("shellcheck", {}).get("steps", [])))
@@ -304,5 +308,40 @@ branch first "echo more >> board/stories/a.md; mkdir -p scripts && cp '${GATE}' 
 check "the gate step runs the PR's copy when the base has none" says false BASE_SHA="${BASE0}"
 branch board2 'echo more >> board/stories/a.md'
 check "the gate step says board-only for a board-only PR" says true
+# The first release after this gate lands: the base holds it (as ${BASE} holds this checkout's copy), its
+# CI is green, and the PR bumps the version alone.
+echo "${BASE}" > "${FX}/tip"; checks "${BASE}" completed '"success"'
+branch release-step "${bump}"
+check "the gate step, this checkout's gate as the base's copy, says fast-path for a version-only release on a green main" says true
+SH="${GATE}"
+
+# No SWARMDEV_BIN and no go on PATH: the version-only path cannot read main's CI, so it runs everything,
+# and says why. Each PATH folder holding go is replaced by one with links to everything in it but go.
+NOGO=""; i=0
+IFS=: read -r -a dirs <<< "${PATH}"
+for d in "${dirs[@]}"; do
+  if [[ -n "${d}" && -e "${d}/go" ]]; then
+    i=$((i + 1)); s="${tmp}/nogo${i}"; mkdir -p "${s}"
+    ln -s "${d}"/* "${s}/" 2>/dev/null || true
+    rm -f "${s}/go"
+    d="${s}"
+  fi
+  NOGO="${NOGO:+${NOGO}:}${d}"
+done
+# shellcheck disable=SC2317,SC2329 # called through check
+nobin() ( unset SWARMDEV_BIN; PATH="${NOGO}"; says "$@" )
+check "the no-go PATH has no go" [ -z "$(PATH="${NOGO}" command -v go || true)" ]
+git -C "${G}" checkout -q release
+check "a version-only release with no SWARMDEV_BIN and no go runs everything" nobin false
+check "a version-only release with no SWARMDEV_BIN and no go says why" grep -qF 'SWARMDEV_BIN is unset and go is not on PATH' "${tmp}/log"
+
+# Every verdict before the version-only path's last check starts no binary: a SWARMDEV_BIN that logs each
+# run stays unrun on a board-only PR and on a release whose base is behind main.
+printf '#!/bin/sh\necho "$@" >> "%s"\nexit 1\n' "${tmp}/bin-runs" > "${tmp}/logbin"; chmod +x "${tmp}/logbin"
+git -C "${G}" checkout -q board
+check "a board-only PR with a logging SWARMDEV_BIN is board-only" says true SWARMDEV_BIN="${tmp}/logbin"
+echo 1111111111111111111111111111111111111111 > "${FX}/tip"; git -C "${G}" checkout -q release
+check "a release on a base behind main with a logging SWARMDEV_BIN runs everything" says false SWARMDEV_BIN="${tmp}/logbin"
+check "neither ran the binary" [ ! -e "${tmp}/bin-runs" ]
 
 exit $((fails > 0))

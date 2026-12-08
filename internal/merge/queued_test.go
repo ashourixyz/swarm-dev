@@ -14,7 +14,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The wants of the queued tests are python3 3.14's: ci_gate.py's queued on the same gh answers, with
+// The wants of the queued tests are python3 3.14's: the Python ci_gate's queued on the same gh answers, with
 // gh answering from a table, a clock that only its sleep moves, and each signal raised as on_signal
 // raises it (the PR shows the harness and its output). The pyFloatStr, sleepLength and pyEqual wants are
 // python3's float(), time.sleep and ==.
@@ -181,7 +181,7 @@ func checkQueued(t *testing.T, host *seqHost, got, want printed, kinds ...string
 }
 
 // merge_queue_test.sh's go_check (docs/port/tests.tsv): a TERM the moment queued starts catching, in
-// place of its case that runs a patched copy of ci_gate.py. If the TERM escaped the stop as an error,
+// place of its case that runs a patched copy of the Python ci_gate. If the TERM escaped the stop as an error,
 // the run would end in error with the PR still queued; if the stop ran on the context the TERM ended,
 // its steps would be cut short. Either goes red.
 func TestQueuedTakesASignalAsItStartsCatchingAsAStop(t *testing.T) {

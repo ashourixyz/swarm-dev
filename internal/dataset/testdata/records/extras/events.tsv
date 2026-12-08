@@ -1,0 +1,12 @@
+2026-10-05T08:00:00Z	escalate	a-very-long-story-slug-that-herd	w:1	ok (ci-red-2: sonnet -> opus)
+2026-10-05T08:10:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (attempt 2)
+2026-10-05T08:20:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (odd: a b -> c)
+2026-10-05T08:30:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (x:y -> z)
+2026-10-05T08:40:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (t: a -> b))
+2026-10-05T08:50:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (u: c -> d) ~~ k=v
+2026-10-05T09:00:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok ()
+2026-10-05T09:10:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	failed (exit 1)
+2026-10-05T09:20:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (a: b -> c)	extra
+2026-10-05T09:30:00Z	escalate	tie	w:1	ok (attempt 3)
+2026-10-05T09:40:00Z	tell:findings	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (attempt 4)
+2026-10-05T09:50:00Z	escalate	a-very-long-story-slug-that-herdr-cuts-short	w:1	ok (v:  e -> f)

@@ -1,0 +1,19 @@
+date	slug	model	cost_usd	subagent_cost_usd	tells_findings	findings_fixed	pr	rework	started
+2026-10-01	unicode-text	sonnet	2.5		1		https://github.com/o/r/pull/21	0	2026-10-01T09:00:00Z
+2026-10-01	unicode-text	opus	2.0	0.5	 1 	2	https://github.com/o/r/pull/21	0	2026-10-01T10:00:00Z
+2026-10-02	quarter	sonnet	1.25	0.00	0	0	https://github.com/o/r/pull/22	1	2026-10-02T08:00:00Z
+2026-10-02	tenths	sonnet	0.1	0.2			https://github.com/o/r/pull/23		2026-10-02T08:00:00Z
+2026-10-03	compensated	sonnet	0.773		0	0	https://github.com/o/r/pull/24	0	2026-10-03T08:00:00Z
+2026-10-03	compensated	opus	0.774		0	0	https://github.com/o/r/pull/24	0	2026-10-03T09:00:00Z
+2026-10-03	compensated	opus	0.288		0	0	https://github.com/o/r/pull/24	0	2026-10-03T10:00:00Z
+2026-10-04	tie	sonnet	1.115		0	0	https://github.com/o/r/pull/25	0	2026-10-04T08:00:00Z
+2026-10-04	tiny	sonnet	0.004		0	0	https://github.com/o/r/pull/26	0	2026-10-04T08:00:00Z
+2026-9-5	dated	sonnet	not a number	-	0	0	https://github.com/o/r/pull/27	0	
+2026-09-06	dated	opus	 1e0 	1_0	0	0	https://github.com/o/r/pull/27	0	
+2026-02-30	bad-date	sonnet	1		0	0	https://github.com/o/r/pull/28	0	
+2026-10-05	a-very-long-story-slug-that-herdr-cuts-short	sonnet	1		0	0	https://github.com/o/r/pull/29	0	2026-10-05T08:00:00Z
+2026-10-06	rework-mixed	sonnet	1		0	0	https://github.com/o/r/pull/30	1	2026-10-06T08:00:00Z
+2026-10-06	rework-mixed	sonnet	1		0	0	https://github.com/o/r/pull/30	0	2026-10-06T09:00:00Z
+2026-10-07	no-epic	sonnet	1		0	0	https://github.com/o/r/pull/32	0	2026-10-07T08:00:00Z
+2026-10-08	whole	sonnet	2.5		0	0	https://github.com/o/r/pull/33	0	2026-10-08T08:00:00Z
+2026-10-08	whole	sonnet	2.5		0	0	https://github.com/o/r/pull/33	0	2026-10-08T09:00:00Z

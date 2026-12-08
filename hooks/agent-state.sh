@@ -11,19 +11,48 @@
 # report its own state and session into the agent's pane. A /clear moves the argv to the new id, but
 # only the pane's own: its SessionEnd (reason clear, the pane's session) leaves a marker, and only the
 # SessionStart (source clear) that finds it within a minute moves the argv; a nested session's clear
-# leaves none. The hook input is read as JSON by python3 -I (so no json.py in the agent's folder
-# stands in for the stdlib's), and the top-level session_id counts, never one in a tool's input or
-# output. Every report has a --seq of the time in nanoseconds, taken before the call is forked, so
-# herdr keeps the newest event's report whatever order the calls arrive in. release hands the pane
-# back only when the user quits (SessionEnd's reason prompt_input_exit or logout): a herdr restart
-# ends the session too, and a release then would drop the command that restores the agent. herdr
-# runs in the background, so a herdr that hangs never holds a prompt, and the hook always exits 0 and
-# prints nothing, since a UserPromptSubmit hook's output reaches the agent's context.
+# leaves none. The top-level session_id counts, never one in a tool's input or output. Every report
+# has a --seq of the time in nanoseconds, taken before the call is forked, so herdr keeps the newest
+# event's report whatever order the calls arrive in. release hands the pane back only when the user
+# quits (SessionEnd's reason prompt_input_exit or logout): a herdr restart ends the session too, and a
+# release then would drop the command that restores the agent. herdr runs in the background, so a
+# herdr that hangs never holds a prompt, and the hook always exits 0 and prints nothing, since a
+# UserPromptSubmit hook's output reaches the agent's context. So each printf of the input into a pipe
+# sends its own stderr to /dev/null: a stale binary exits without reading its stdin, and where SIGPIPE
+# is ignored, a printf that writes after that exit says so on stderr.
+# working, idle and blocked first ask the swarm binary's _agent-idle, which reads the input, takes the
+# seq and decides the report, so a report starts no python3 or sed. The binary is found by
+# bin/lib/binary.sh's binary_find rule, written here in sh: SWARMDEV_BIN when it is set (a bare name
+# is a file in the cwd, never a PATH lookup), else <root>/swarm, the root two levels up from $0; it
+# must be an executable file. The binary runs in the foreground, so the seq is still taken before
+# herdr forks. Only when it exits 0 and its last line is `end` does the hook start herdr, with the
+# lines before it as the args after `pane`. Anything else (no binary, a stale one with no
+# _agent-idle, `sh` for a /clear, no report) falls through to the sh path below. That path reads the
+# input as JSON by python3 -I (so no json.py in the agent's folder stands in for the stdlib's), and
+# alone handles a /clear's marker and move, and release.
 # ponytail: a herdr that never answers leaves its call running; give it a timeout if one ever piles up.
 input="$(cat)"
 [ -n "${SWARM_AGENT:-}" ] && [ -n "${HERDR_PANE_ID:-}" ] && [ -f "${SWARM_RESUME:-}" ] || exit 0
-h="${HERDR_BIN_PATH:-herdr}" state="$1"
-out="$(printf '%s' "${input}" | python3 -I -c '
+h="${HERDR_BIN_PATH:-herdr}" state="$1" nl='
+'
+case "${state}" in
+  working|idle|blocked)
+    if [ -n "${SWARMDEV_BIN+set}" ]; then bin="${SWARMDEV_BIN}"; else bin="${0%/*}"; bin="${bin%/*}/swarm"; fi
+    case "${bin}" in */*) ;; *) bin="./${bin}" ;; esac
+    if [ -f "${bin}" ] && [ -x "${bin}" ] \
+        && out="$(printf '%s' "${input}" 2>/dev/null | "${bin}" _agent-idle "${state}" "${SWARM_RESUME}" "${HERDR_PANE_ID}" 2>/dev/null)"; then
+      case "${out}" in
+        *"${nl}end")
+          set --
+          while IFS= read -r a; do set -- "$@" "${a}"; done <<EOF
+${out%?end}
+EOF
+          "${h}" pane "$@" < /dev/null > /dev/null 2>&1 &
+          exit 0 ;;
+      esac
+    fi ;;
+esac
+out="$(printf '%s' "${input}" 2>/dev/null | python3 -I -c '
 import json, sys, time
 print(time.time_ns())
 try:

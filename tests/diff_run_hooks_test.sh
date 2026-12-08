@@ -8,7 +8,10 @@
 # with its --seq masked, the reminder prints in the lead's session alone. (2) With copy b changed, the
 # run is red, naming the fixture and stream, for merge-guard's exit code, one byte of lead-stop's
 # stdout, one byte of merge-guard's event line, one extra herdr call from agent-state, one byte of
-# agent-state's herdr argv outside --seq and a --seq of another shape. (3) The caller's
+# agent-state's herdr argv outside --seq and a --seq of another shape. The copies' agent-state takes
+# the binary's report path (diff_run.sh hands a tree with no .git make test's SWARMDEV_BIN), so the
+# two argv cases first send b's hook down its sh path, whose report is the same, then change a byte
+# there. (3) The caller's
 # SWARM_FORBID_PROJECT, which make test exports, leaves merge-guard's event line in both trees, and b
 # dropping it is red. (4) An agent-state fixture with its SWARM_RESUME file removed is red in both
 # trees by its missing herdr call (MISSING), though the trees agree.
@@ -144,14 +147,17 @@ rm -rf "${K}"
 # (2) One change to b at a time.
 mutate "${B}" hooks/merge-guard.sh '[[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "${rc}"' '[[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "$((rc + 1))"'
 expect "merge-guard's exit code" hook_guard_merge "hook_guard_merge exit;"
-mutate "${B}" hooks/lead-stop.sh '"next says: "' '"next sayz: "'
+mutate "${B}" hooks/lead-stop.sh '<<< "${input}" 2>/dev/null' '<<< "${input}" 2>/dev/null | sed "s/next says: /next sayz: /"'
 expect "one byte of lead-stop's stdout" hook_stop_step "hook_stop_step stdout;"
 mutate "${B}" hooks/merge-guard.sh '"incident", "-",' '"incidenT", "-",'
 expect "one byte of merge-guard's event line" hook_guard_merge "hook_guard_merge files;"
 mutate "${B}" hooks/agent-state.sh '"${h}" pane "$@" <' '"${h}" pane extra < /dev/null > /dev/null 2>&1 & "${h}" pane "$@" <'
 expect_calls "one extra herdr call from agent-state" hook_state_working
+SH_PATH=('    if [ -f "${bin}" ] && [ -x "${bin}" ]' '    if false && [ -x "${bin}" ]')
+mutate "${B}" hooks/agent-state.sh "${SH_PATH[@]}"
 mutate "${B}" hooks/agent-state.sh '--agent claude --state' '--agent claudE --state'
 expect_calls "one byte of agent-state's herdr argv outside --seq" hook_state_working
+mutate "${B}" hooks/agent-state.sh "${SH_PATH[@]}"
 mutate "${B}" hooks/agent-state.sh '--state "${state}" --seq "${seq}"' '--state "${state}" --seq "${seq}0"'
 expect_calls "a --seq of another shape is not masked" hook_state_working
 

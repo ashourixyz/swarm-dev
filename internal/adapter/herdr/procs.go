@@ -1,0 +1,74 @@
+package herdr
+
+import (
+	"context"
+	"io"
+	"os"
+	"os/exec"
+	"time"
+)
+
+// run starts cmd, made with exec.CommandContext on ctx, with stdin closed, and gives what it wrote on
+// stdout and stderr and how it ended. It returns once the program has exited and its output has
+// closed, or once ctx ends, whichever is first. So a child the program left holding its output open
+// is waited for, as Python's subprocess.run waits, but never past ctx. When ctx ends first the error
+// is ctx's, and no output is given.
+//
+// It reads the output from pipes of its own, not exec's, as exec's WaitDelay counts from the
+// program's exit and would cut a child's output short before ctx ends. Closing the read ends once ctx
+// ends stops the reads, so nothing run started is left waiting.
+func run(ctx context.Context, cmd *exec.Cmd) (stdout, stderr []byte, err error) {
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = outR.Close() }()
+	errR, errW, err := os.Pipe()
+	if err != nil {
+		_ = outW.Close()
+		return nil, nil, err
+	}
+	defer func() { _ = errR.Close() }()
+	cmd.Stdout, cmd.Stderr = outW, errW
+	err = cmd.Start()
+	_ = outW.Close() // the program holds its own copies; the reads end when the last writer closes
+	_ = errW.Close()
+	if err != nil {
+		return nil, nil, err
+	}
+	outC, errC, waitC := readAll(outR), readAll(errR), make(chan error, 1)
+	go func() { waitC <- cmd.Wait() }()
+	for outC != nil || errC != nil || waitC != nil {
+		select {
+		case stdout = <-outC:
+			outC = nil
+		case stderr = <-errC:
+			errC = nil
+		case err = <-waitC:
+			waitC = nil
+		case <-ctx.Done():
+			return nil, nil, ctx.Err() // the deferred closes end the reads; exec kills the program
+		}
+	}
+	return stdout, stderr, err
+}
+
+// readAll reads r to its end, or until it is closed, and sends what it read.
+func readAll(r io.Reader) chan []byte {
+	got := make(chan []byte, 1)
+	go func() {
+		b, _ := io.ReadAll(r)
+		got <- b
+	}()
+	return got
+}
+
+// Processes runs ps -A -o columns from PATH, stdin closed, and gives what it printed on stdout. ps
+// is killed once bound passes. The error is for a ps that could not start, that failed, or that bound
+// cut short.
+func (Runner) Processes(columns string, bound time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	out, _, err := run(ctx, exec.CommandContext(ctx, "ps", "-A", "-o", columns))
+	return string(out), err
+}

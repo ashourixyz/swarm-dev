@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # diff_run_test.sh — tests/diff_run.sh, the differential run, on two copies of this tree at different
 # paths. (1) Every fixture on disk builds, and the copies compare clean, next's and status's
-# run-times.tsv rows included. (2) With copy b changed, the run exits 1 naming the fixture and stream
+# run-times.tsv rows included, and resend_backlog compares clean while a swarm.sh conduct --backlog runs. (2) With copy b changed, the run exits 1 naming the fixture and stream
 # for one byte of stdout, a stdout line moved to stderr, a changed exit code, an extra file, one byte of
 # a file both write, a written file deleted, a built file deleted, a run-times.tsv row's command
 # column, that row missing, an extra gh call and an extra herdr call. (3) A time stamp is masked, but a
@@ -17,6 +17,7 @@
 # masks nothing nor passes for another file, nor moves where one ends, a symbolic link is compared by
 # its target, a run-times.tsv row keeps a missing newline, a tree path with a space is replaced in a
 # logged call, the run's own paths in a written file compare clean, and masked names set no order.
+# (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -39,10 +40,11 @@ bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1));
 # plugin manifest and the harness with its fixtures. A copy of the whole tree takes a minute on a Mac
 # that scans each new file.
 # Each copy also gets tests/merge_fixture.sh, whose project and stubs the merge fixtures build on.
+# The screen fixtures read tests/claude_stub.sh and the pane screens in tests/fixtures/panes.
 A="${ROOT}/a" B="${ROOT}/copies/b"
 for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh tests/claude_stub.sh tests/fixtures/panes) | tar -C "${t}" -xf -
   cp "${REPO}/tests/merge_fixture.sh" "${t}/tests/"
 done
 
@@ -91,6 +93,13 @@ for fx in next status; do
   done
 done
 rm -rf "${KEEP}"
+# A decoy whose command line reads <dir>/swarm.sh conduct --backlog, as another test's conduct --backlog
+# does: resend_backlog's stub ps hides it, so the pass still reaches the backlog conductor in both trees.
+sh -c 'while :; do sleep 1; done' decoy "${ROOT}/decoy/swarm.sh" conduct --backlog &
+DECOY=$!
+if run 0 "${A}" "${B}" resend_backlog > "${ROOT}/why"; then ok "resend_backlog compares clean while a swarm.sh conduct --backlog runs"
+else bad "resend_backlog compares clean while a swarm.sh conduct --backlog runs" "$(cat "${ROOT}/why")"; fi
+kill "${DECOY}" 2>/dev/null || true; wait "${DECOY}" 2>/dev/null || true
 
 # (2) One change to b at a time.
 NEXT_ARM='    next)   timed next next_report ;;'
@@ -246,6 +255,45 @@ mv "${B}/plugin.json.aside" "${B}/.claude-plugin/plugin.json"
 if run 1 --timeout 1 "${A}" "${B}" probe_slow > "${ROOT}/why" && grep -qE '^TIMEOUT probe_slow \(a\): still running after 1s; killed; it ran: .*sleep 20' "${ROOT}/out"; then
   ok "a command past --timeout is killed and named"
 else bad "a command past --timeout is killed and named" "$(cat "${ROOT}/why")"; fi
+
+# (7) SHARD=i/N: 1/3, 2/3 and 3/3 together run each fixture exactly once, SHARD unset runs all, and a
+# bad SHARD or a shard with no fixture is refused.
+sh_fx=(probe_gh probe_stub probe_env probe_reenter)
+ran_in() { grep -E '^same ' "${ROOT}/out" | sed 's/^same //' | LC_ALL=C sort | paste -sd' ' -; }
+want="$(printf '%s\n' "${sh_fx[@]}" | LC_ALL=C sort | paste -sd' ' -)"
+got=""
+for i in 1 2 3; do
+  SHARD="${i}/3" run 0 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" || { bad "SHARD=${i}/3 runs" "$(cat "${ROOT}/why")"; continue; }
+  got+="$(ran_in) "
+done
+got="$(tr ' ' '\n' <<< "${got}" | grep . | LC_ALL=C sort | paste -sd' ' -)"
+if [[ "${got}" == "${want}" ]]; then ok "SHARD=1/3, 2/3 and 3/3 together run each fixture exactly once"
+else bad "SHARD=1/3, 2/3 and 3/3 together run each fixture exactly once" "ran '${got}', not '${want}'"; fi
+SHARD="" run 0 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" || true
+if [[ "$(ran_in)" == "${want}" ]]; then ok "SHARD unset runs every fixture"; else bad "SHARD unset runs every fixture" "ran '$(ran_in)'"; fi
+SHARD=2/3 run 0 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" || true
+if [[ "$(ran_in)" == "probe_stub" ]]; then ok "shard 2/3 keeps the fixture at position 2, in the order given"; else bad "shard 2/3 keeps the fixture at position 2, in the order given" "ran '$(ran_in)'"; fi
+if SHARD=4/3 run 2 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" && SHARD=9/9 run 2 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" \
+  && grep -qF 'shard 9/9 keeps no fixture' "${ROOT}/out"; then ok "a bad SHARD, or a shard with no fixture, is refused"
+else bad "a bad SHARD, or a shard with no fixture, is refused" "$(cat "${ROOT}/why")"; fi
+
+# The workflow's shard list is 1 to N, each once, N being the one its SHARD names.
+wf="${REPO}/.github/workflows/diff-run.yml"
+list="$(sed -nE 's/^ +shard: \[(.*)\]$/\1/p' "${wf}")"
+n="$(sed -nE 's|^ +SHARD: \$\{\{ matrix.shard \}\}/([0-9]+)$|\1|p' "${wf}")"
+if [[ -n "${n}" && "${list// /}" == "$(seq 1 "${n}" | paste -sd, -)" ]]; then ok "diff-run.yml's shard list is 1 to N, each once"
+else echo "FAIL diff-run.yml's shard list is 1 to N, each once: '${list}' for N '${n}'"; fails=$((fails + 1)); fi
+
+# The diff-run job's check: red when any needed job did not succeed, green when all did, red on no context.
+res="${REPO}/scripts/diff-run-result.sh"
+if NEEDS='{"a":{"result":"success"},"b":{"result":"success"}}' bash "${res}" > "${ROOT}/why" 2>&1; then ok "diff-run-result.sh passes when every job succeeded"
+else bad "diff-run-result.sh passes when every job succeeded" "$(cat "${ROOT}/why")"; fi
+for r in failure cancelled skipped; do
+  if NEEDS='{"a":{"result":"success"},"b":{"result":"'"${r}"'"}}' bash "${res}" > "${ROOT}/why" 2>&1; then bad "diff-run-result.sh fails when a job is ${r}" "exited 0"
+  elif grep -qF 'b: '"${r}" "${ROOT}/why"; then ok "diff-run-result.sh fails when a job is ${r}, and names it"
+  else bad "diff-run-result.sh fails when a job is ${r}, and names it" "$(cat "${ROOT}/why")"; fi
+done
+if NEEDS='{}' bash "${res}" > "${ROOT}/why" 2>&1; then bad "diff-run-result.sh fails on an empty needs context" "exited 0"; else ok "diff-run-result.sh fails on an empty needs context"; fi
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

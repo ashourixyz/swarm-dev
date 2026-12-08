@@ -54,6 +54,7 @@ epic, it moves every agent the project started). It moves them to the new versio
 so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
 It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+Before that line, it prints what each release since those agents' version changed, and the release pages.
 It ends a few minutes after those 2 hours at most, however long a herdr call takes.
 To stop it sooner, send its pid a TERM: it ends within seconds and its log's last line names the agents it had not moved.
 Only one runs per project: a second prints the running one and starts nothing. While it runs,
@@ -935,6 +936,13 @@ More rules for the lead:
   These are routine: restart a dead or stuck agent (as the restart rule above says), start review agents and conductors, nudge and resume agents, open finish and board PRs for stale story files, re-scope held stories, and throttle or restore load (the test cap, build holds).
   Log each one as it happens, as a `lead-hand` line in the form above.
   Ask the user only for what is theirs: a merge `swarm.sh merge` holds for a protected path or dropped lines, a `kind: lead` story's **You:** steps, anything that spends money or touches credentials, and a change to their own settings files (`~/.claude/settings.json`, `~/.codex/config.toml`).
+- A quiet board is not a reason to stop and ask.
+  When no build, review or merge needs you, run `swarm.sh next` again.
+  It names the epic to conduct, so start that conductor and log it with `swarm.sh intervene lead-hand no-conductor "<one line>"`.
+  When it names another step, such as a plan or a release, do that step as the loop says.
+  Stop only when `next` says stop, and then `swarm.sh status` says what waits on a person.
+- Under load, hold new work yourself and log it with `swarm.sh intervene lead-hand load-or-logs "<one line>"`.
+  Start it again once the load has dropped.
 - A force-push to a `story/*` branch the swarm owns (a story's PR branch) is a routine call too, in one form only: `git push --force-with-lease=<branch>:<old-head> origin <new-head>:<branch>`, naming the branch and both SHAs.
   Never `--force`, never a bare `--force-with-lease`, and never any other branch.
   Before you push, run `git fetch origin` and make both checks, where `<old-head>` is the SHA `git rev-parse origin/<branch>` prints after the fetch.

@@ -296,6 +296,7 @@ Agents already running stay on the old version until
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
 It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+Before that line, it prints what each release since those agents' version changed, and the release pages.
 A builder with no session to resume starts fresh from a handover brief.
 
 swarm-dev's rules, [rules.md](../rules.md), ship with the plugin, so a project gets new rules with
@@ -357,6 +358,7 @@ claude plugin update swarm-dev@swarm-dev-pre
 
 - `make test` stops a test file that runs past `TEST_FILE_TIMEOUT` seconds (600 unless set, three times that for the files in `SLOW`) and fails it as
   `TIMEOUT <file> after <n>s`, with the file's last 20 lines of output. It also adds a `reap` line naming the file to `.swarm/events.tsv`, beside `test-runs.tsv`; `codex-review` writes one too when it stops a codex that ran past `codex_minutes`.
+- In swarm-dev's own repo, `make test` first times a few process starts. Where the median is over 0.5 s, such as while a virus scanner checks each start, it prints that, then runs the same files through `make test-docker` when docker answers. With no docker it gives each file three times its `TEST_FILE_TIMEOUT`. `SWARM_SLOW_CHECK=off` skips the check.
 - `make test` and `scripts/test.sh` refuse to run under codex, where `CODEX_SANDBOX` or
   `CODEX_THREAD_ID` is set.
 - Each `make test` run adds a start line and an end line to the main checkout's `.swarm/test-runs.tsv`: its times, `JOBS`, filter, branch, load, CPUs, the other runs going (load, CPUs and runs read again at the end) and its exit status. A run killed with KILL writes no end line, so the next run writes one for it: status 137, with `-` for the end time, seconds, load, CPUs and other runs, which nobody measured. `swarm.sh flow` leaves it out, as it does every run with a status of 128 or more. `flow` reads the file in its `test_runs` section: the full runs by how many ran at once, and the median and p90 seconds of builders' runs on `story/*` branches. The section's `timeouts` column counts the test files that ran past `TEST_FILE_TIMEOUT` in the window, from `make test`'s `reap` lines (not `codex-review`'s).

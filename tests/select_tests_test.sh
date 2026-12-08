@@ -13,7 +13,10 @@
 # each select every test, and say why. --known keeps only the row's floor of each path that would select every
 # test and names it (a bin/ path alone, when the bin/ paths together would), or every path when git fails.
 # --run hands --known's list to a stub make with JOBS=4, naming the paths it leaves to CI, or runs
-# nothing and says so; it never runs every test. --functions names the bin/ functions and dispatch arms a change reaches,
+# nothing and says so; it never runs every test. On a slow machine (a git whose --version sleeps 0.6 s),
+# --run and make test send the file to test-docker.sh when docker answers, or triple its timeout when not;
+# a nested run, one inside docker, one with SWARM_SLOW_CHECK=off and one under a run's tests skip the check.
+# --functions names the bin/ functions and dispatch arms a change reaches,
 # from both sides of the diff, and the functions that run a changed .py; a line in no function, or a
 # .py no function runs, gives full. A Go file under cmd/ selects the Go row's tests, one under internal/merge/
 # or the _poll-cache entry ci_gate_cases_test.sh and poll_cache_lock_test.sh beside them, and a marker under bin/ported/ the tests that read the markers. Last,
@@ -29,6 +32,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SEL="${REPO}/scripts/select-tests.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 export CLAUDE_CONFIG_DIR="${tmp}/claude-config"   # under its own root, so parallel runs share no ~/.claude
+export HOME="${tmp}/home"   # the slow-machine cases start top-level runs: no ~/.swarm/test-cap of the real one
 trap 'rm -rf "${tmp}"' EXIT
 G="${tmp}/repo"; fails=0
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
@@ -57,7 +61,7 @@ mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" 
 for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
   hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
 cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
-for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/binary_dispatch_test.sh tests/nopy_test.sh tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/optimise_test.sh tests/doctor_test.sh tests/stalls_test.sh tests/next_release_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/binary_dispatch_test.sh tests/nopy_test.sh tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/optimise_test.sh tests/doctor_test.sh tests/stalls_test.sh tests/next_release_test.sh tests/reconcile_combined_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The review carry's row (internal/merge/carry*.go cmd/swarm/carry*.go) names these.
 for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The Go sections' row's test (internal/sections), which the selector needs on disk.
@@ -66,6 +70,28 @@ echo 'echo floor' > "${G}/tests/conductor_wakes_test.sh"
 for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The clash check's rows' row (internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go) names these too.
 for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# unblock's board read's row (internal/unblockscan/** cmd/swarm/unblock_scan*.go) names these too.
+for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# watch's merged line's row (internal/watch/** cmd/swarm/watch_merged*.go) names this too.
+echo 'echo floor' > "${G}/tests/watch_test.sh"
+# where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
+for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.
+for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
+echo 'echo floor' > "${G}/tests/review_held_test.sh"
+# delete_item's _finish-safe row (internal/finishsafe/** cmd/swarm/finish_safe*.go) names this too.
+echo 'echo floor' > "${G}/tests/finish_test.sh"
+# login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
+for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
+for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
+for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.
+echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
+# restart's _restart-took row (internal/sessions/restart*.go cmd/swarm/restart_took*.go) names this too.
+echo 'echo floor' > "${G}/tests/restart_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
 echo 'echo floor' > "${G}/tests/diff_allow_test.sh"
@@ -259,7 +285,7 @@ check "a dropped-lines Go file selects the tests that drive its check (dropped_l
 check "a change to ci_gate's Go alone selects ci_gate_cases_test.sh, which runs its case files on the binary, beside the Go floor, and no other" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/cigate.go; ${commit}")" \
   "$(lines tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
-check "a change to the _poll-cache entry alone selects poll_cache_lock_test.sh, which runs it beside poll_cache.py, with the merge row's tests, and no other" \
+check "a change to the _poll-cache entry alone selects poll_cache_lock_test.sh, which runs its command form and lock, with the merge row's tests, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/pollcache.go; ${commit}")" \
   "$(lines tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
 check "a marker under bin/ported/ selects the tests that read the markers, binary_dispatch_test.sh and the port list tests, and no other" \
@@ -420,6 +446,84 @@ sel 'echo 1 > notes.txt' > /dev/null
 out="$(run_all)"
 check "--run with only an unmapped file runs nothing, exits 0 and says CI covers it" "${out}|$([[ -e "${tmp}/make.args" ]] && echo ran)" \
   "$(printf '%s\n' "${LEFT}" "select-tests: nothing to run" "rc 0")|"
+
+# The slow-machine check (scripts/test.sh), reached through select-tests.sh --run and through make test.
+# The fixture S has the real Makefile and a scripts/test.sh that runs the real runner, so its runs reuse
+# this run's binary; its map sends notes/** to tests/slow_fx_test.sh, which sleeps FX_SLEEP seconds.
+# The stubs: slow/git, whose --version (the start the check times) sleeps 0.6 s and is logged; dock/docker,
+# whose daemon answers and whose run logs SWARM_IN_DOCKER and the container's make arguments, then exits 7;
+# nodock/docker, whose daemon does not answer. If test.sh stopped sending a slow machine with docker to
+# test-docker.sh (or lost TESTS, JOBS or its status), stopped raising the watchdog's timeout with none,
+# or ran the check in a nested run, inside docker, with SWARM_SLOW_CHECK=off or under a run's tests,
+# or test-docker.sh stopped setting SWARM_IN_DOCKER, a case below goes red.
+S="${tmp}/slow"; SB="${tmp}/slowbin"; real_git="$(command -v git)"
+mkdir -p "${S}/scripts" "${S}/tests" "${S}/notes" "${SB}/slow" "${SB}/dock" "${SB}/nodock" "${HOME}"
+git init -q -b main "${S}"
+cp "${REPO}/Makefile" "${S}/"
+printf '#!/usr/bin/env bash\nexec bash %q "$@"\n' "${REPO}/scripts/test.sh" > "${S}/scripts/test.sh"
+printf 'notes/**\ttests/slow_fx_test.sh\n' > "${S}/scripts/test-map.tsv"
+# shellcheck disable=SC2016 # the fixture test expands it
+printf '%s\n' 'sleep "${FX_SLEEP:-0}"' 'echo slept' > "${S}/tests/slow_fx_test.sh"
+echo base > "${S}/notes/a.md"
+git -C "${S}" add -A && git -C "${S}" commit -qm base && git -C "${S}" update-ref refs/remotes/origin/main HEAD
+echo 1 >> "${S}/notes/a.md" && git -C "${S}" commit -qam change
+cat > "${SB}/slow/git" <<STUB
+#!/usr/bin/env bash
+if [[ "\${1:-}" == --version ]]; then echo version >> "${tmp}/git.versions"; sleep 0.6; fi
+exec "${real_git}" "\$@"
+STUB
+cat > "${SB}/dock/docker" <<STUB
+#!/usr/bin/env bash
+[[ "\${1:-}" == run ]] || exit 0
+on=""
+for a in "\$@"; do
+  [[ "\${a}" != SWARM_IN_DOCKER=1 ]] || echo "env \${a}" >> "${tmp}/docker.log"
+  [[ -z "\${on}" ]] || echo "make \${a}" >> "${tmp}/docker.log"
+  [[ "\${a}" != test-docker ]] || on=1
+done
+exit 7
+STUB
+printf '#!/bin/sh\nexit 1\n' > "${SB}/nodock/docker"
+chmod +x "${SB}"/*/*
+# in_s <PATH dirs> [NAME=value...] <command>... — the command in S as a top-level run (TEST_SH_RUN and
+# TEST_SH_SLOW_CHECK, which this run gave this test, dropped; a NAME=value puts one back), under this
+# file's HOME (no test cap) and with no runs log, the stub dirs first on PATH; its output, then "rc <status>".
+in_s() {
+  local dirs="$1"; shift
+  rm -f "${tmp}/git.versions" "${tmp}/docker.log"
+  (cd "${S}" && env -u TEST_SH_RUN -u TEST_SH_SLOW_CHECK TEST_RUNS_LOG= PATH="${dirs}:${PATH}" "$@" 2>&1) && echo "rc 0" || echo "rc $?"
+}
+# seen <output> — the verdict line, whether make reported its recipe's exit 7, whether the file ran here
+# and how it ended, what the docker stub logged and whether the check timed git.
+seen() {
+  local ran
+  ran="$(grep -E '^(ok   |FAIL |TIMEOUT )tests/slow_fx_test.sh' <<< "$1" | head -1 | cut -d' ' -f1)" || true
+  printf '%s|%s|%s|%s|%s' "$(head -1 <<< "$1")" "$(grep -cE 'Error 7$' <<< "$1")" "${ran:-not run}" \
+    "$(cat "${tmp}/docker.log" 2>/dev/null)" "$([[ -s "${tmp}/git.versions" ]] && echo checked || echo unchecked)"
+}
+for how in sel mk; do
+  if [[ "${how}" == sel ]]; then jobs=4 cmd=(bash "${SEL}" --run); else jobs=3 cmd=(make test TESTS=tests/slow_fx_test.sh JOBS=3); fi
+  dock="$(printf '%s\n' "env SWARM_IN_DOCKER=1" "make test" "make JOBS=${jobs}" "make TESTS=tests/slow_fx_test.sh")"
+  out="$(in_s "${SB}/slow:${SB}/dock" "${cmd[@]}")"
+  check "${how}: a slow machine with docker runs the file through test-docker.sh with its TESTS and JOBS, and exits with its status" \
+    "$(seen "${out}")|$(tail -1 <<< "${out}")" "docker|1|not run|${dock}|checked|rc 2"
+  out="$(in_s "${SB}/slow:${SB}/nodock" TEST_FILE_TIMEOUT=2 FX_SLEEP=3 "${cmd[@]}")"
+  check "${how}: a slow machine with no docker gives the file three times its timeout, so a 3 s file passes under TEST_FILE_TIMEOUT=2" \
+    "$(seen "${out}")|$(tail -1 <<< "${out}")" "timeout 6|0|ok||checked|rc 0"
+  for skip in "TEST_SH_RUN=${TEST_SH_RUN:-}" SWARM_IN_DOCKER=1; do
+    out="$(in_s "${SB}/slow:${SB}/dock" "${skip}" "${cmd[@]}")"
+    check "${how}: a run with ${skip%%=*} set (nested, or inside docker) never runs the check" \
+      "$(seen "${out}" | cut -d'|' -f3-)|$(tail -1 <<< "${out}")" "ok||unchecked|rc 0"
+  done
+done
+# The control, with the check off so the host's own speed cannot raise the limit.
+out="$(in_s "${SB}/slow:${SB}/nodock" SWARM_SLOW_CHECK=off TEST_FILE_TIMEOUT=2 FX_SLEEP=3 make test TESTS=tests/slow_fx_test.sh)"
+check "with no raise the same 3 s file times out under TEST_FILE_TIMEOUT=2" "$(seen "${out}" | cut -d'|' -f3-)" "TIMEOUT||unchecked"
+for skip in SWARM_SLOW_CHECK=off TEST_SH_SLOW_CHECK=1; do
+  out="$(in_s "${SB}/slow:${SB}/dock" "${skip}" make test TESTS=tests/slow_fx_test.sh)"
+  check "a run with ${skip} (switched off, or started under a run's tests) never runs the check" \
+    "$(seen "${out}" | cut -d'|' -f3-)|$(tail -1 <<< "${out}")" "ok||unchecked|rc 0"
+done
 
 # --check-map, on a map with no row for any of these, then on one that lists a missing test.
 M="${tmp}/map"; mkdir -p "${M}/scripts"; git init -q "${M}"

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -21,6 +22,21 @@ func TestMain(m *testing.M) {
 		os.Exit(99)
 	}
 	os.Exit(m.Run())
+}
+
+// writeExecutable writes body to path as a program, holding syscall.ForkLock for reading while the
+// file is open. On Linux, exec of a file some process still holds open for writing fails with "text
+// file busy". A child that another test forks while the file is open inherits that write fd until
+// the child itself execs, so a parallel test's quick exec of path could fail (golang/go#22315).
+// Every fork takes ForkLock for writing, so none can happen while the file is open here.
+func writeExecutable(t *testing.T, path, body string) {
+	t.Helper()
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(path, []byte(body), 0o755)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // runMain runs the test binary as the command with args, env added to this process's environment

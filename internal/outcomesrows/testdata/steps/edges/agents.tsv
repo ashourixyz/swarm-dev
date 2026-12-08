@@ -1,0 +1,17 @@
+2026-10-4	code	one-day	claude	opus	high	-
+2026-1-05	code	one-month	claude	opus	high	-
+2026-10- 6	code	space-day	claude	opus	high	-
+２０２６-10-07	code	wide-year	claude	opus	high	-
+2026-10-1٣	code	arabic-day	claude	opus	high	-
+2026-02-30	code	no-such-day	claude	opus	high	-
+2026-10-310	code	left-over	claude	opus	high	-
+2026-10-04 	code	trailing	claude	opus	high	-
+not-a-day	code	bad-day	claude	opus	high	-
+2026-03-08	code	gap-day	claude	opus	high	-
+2026-11-01	code	fold-day	claude	opus	high	-
+2026-10-08	code	tie	claude	opus	high	-
+2026-10-08	code	tie	claude	opus	high	-
+2026-10-08	code	lower	claude	sonnet	high	-
+2026-10-08	code	lower	claude	opus	high	-
+2026-10-08	escalate	lower	claude	fable	xhigh	-
+2026-10-09	escalate	answered	claude	fable	xhigh	-

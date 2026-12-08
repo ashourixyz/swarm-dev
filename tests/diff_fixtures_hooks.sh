@@ -43,9 +43,15 @@ fx_hook_guard_ls() { hook_project; hook_run merge-guard.sh "$(hook_bash ls)"; }
 # hook_lead — the lead's pane in herdr, whose agent list (swarm.sh _step's, and lead-stop.sh's own
 # when the step may have started) has no agent. SWARM_SLEEP_SCALE=1 gives lead-stop its own 45 s
 # deadline: make test's 0.01 cuts it to 1 s, which a slow machine's _step outruns, and the hook then
-# allows with no step and no herdr call.
+# allows with no step and no herdr call. In a tree with _lead-stop's marker it first runs binary_path:
+# lead-stop.sh runs the binary it finds, a git checkout's <tree>/swarm, which this builds, or in a tree
+# with no .git the SWARMDEV_BIN diff_run.sh passes on, which this checks. A build that fails fails the
+# fixture. An older tree builds nothing: its hook has no Go path.
 hook_lead() {
   hook_project
+  if [[ -f "${TREE}/bin/ported/_lead-stop" ]]; then
+    ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) > /dev/null
+  fi
   printf '#!/bin/sh\necho %s\n' "'{\"result\": {\"agents\": []}}'" > "${ROOT}/herdr-stub"; chmod +x "${ROOT}/herdr-stub"
   FX_HERDR="${ROOT}/herdr-stub"; FX_ENV=(HERDR_ENV=1 SWARM_SLEEP_SCALE=1); FX_CALLS=("herdr agent list")
 }
