@@ -199,14 +199,16 @@ A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own b
 It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
 - `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
+- `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
 - `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
+- `swarm.sh step-up --resume <slug>` for a failed step-up that `stalls` lists, one story a tick and at most 3 times a story.
 - `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
 
 It never acts on a `kind: lead` story or epic, and never merges, releases or edits code.
-While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor.
+While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
-Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake held for load, or a report it could not keep.
+Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
 A need is printed once while it stands, and again only after it goes away and comes back.
 A lock a dead tick left is the exception: its `need: lock: ...` line comes on every poll until the lead removes the lock, as no tick runs until then.
 A poll whose tick printed a `need:` line still reads the queue, then returns 0, as one with a queue item does.
@@ -1221,7 +1223,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
-- once its poll runs the drive (`swarm.sh _drive tick`, which nothing runs yet), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
+- once its poll runs the drive (`swarm.sh _drive tick`), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
 - once its poll runs the drive, a failed step-up that `swarm.sh stalls` lists, resumed one story a tick (`drive: step-up --resume <slug>`).
   It logs `drive step-up started on=<slug>` before each resume, so a tick killed in one still counts it.
   After three resumes since the first failure it stops, and says `need: step-up: <slug>'s step-up failed to start, and the drive's 3 resumes did not start it, exit: swarm.sh step-up --resume <slug> once the cause is fixed`.
