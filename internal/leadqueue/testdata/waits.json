@@ -1,0 +1,1328 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "tz": "America/New_York"
+ },
+ "cases": [
+  {
+   "name": "kept lines and closes",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk1\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk1\t%1\tok\n2026-10-01T12:00:00Z\tstory\tk1\t%1\tok\n2026-10-01T10:00:00Z\tkept\tk2\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk2\t%1\tfailed: gh down\n2026-10-01T11:00:00Z\tclose\tk2\t%1\tok\n2026-10-01T13:00:00Z\tfinish\tk2\t%1\tok\n2026-10-01T10:00:00Z\tkept\tk3\t%1\tok\n2026-10-01T10:00:00Z\tclose:retire\tk3\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk3\t%1\tok\n2026-10-01T14:00:00Z\tstory\tk3\t%1\tok\n2026-10-01T10:00:00Z\tkept\tk4\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk4\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk4\t%1\tok\n2026-10-01T12:00:00Z\treset\tk4\t%1\tok\n2026-10-01T10:00:00Z\tkept\tk5\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk5\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk5\t%1\tok\n2026-10-01T10:00:00Z\tkept\tk6\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk6\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk6\t%1\tok\n2026-10-01T10:00:00Z\tkept\tk7\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk7\t%1\tok\n2026-10-01T10:00:00Z\tkept\tk8\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk8\t%1\tok\n2026-10-01T11:00:00Z\treview\tk8\t%1\tok\n2026-10-01T11:30:00Z\treconcile\tk8\t%1\tok (finished)\n2026-10-01T10:00:00Z\tkept\tk9\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk9\t%1\tok\n2026-10-01T10:40:00Z\theld\tk9\t%1\tok\n2026-10-01T11:00:00Z\tfinish\tk9\t%1\tok\n2026-10-01T09:00:00Z\tkept\tk10\t%1\tok\n2026-10-01T09:00:00Z\tclose\tk10\t%1\tok\n2026-10-01T09:30:00Z\tkept\tk10\t%1\tok\n2026-10-01T09:30:00Z\tclose\tk10\t%1\tok\n2026-10-01T10:00:00Z\tdrop\tk10\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t11\t60\t1080\tkept:k7",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "11\t60\t180\t1080"
+   ],
+   "board": {
+    "k1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k10": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k3": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k4": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k5": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k6": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k7": {
+     "still_kept": true,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k8": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "k9": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept children",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T09:00:00Z\tstory\tc1\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc1\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc1\t%1\tok\n2026-10-01T11:00:00Z\tunblock\tc1\t%1\tok\n2026-10-01T09:00:00Z\tstory\tc2\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc2\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc2\t%1\tok\n2026-10-01T08:00:00Z\tkept\tc3\t%1\tok\n2026-10-01T08:00:00Z\tclose\tc3\t%1\tok\n2026-10-01T08:30:00Z\tclose\tc3\t%1\tok\n2026-10-01T09:00:00Z\tstory\tc3\t%1\tok\n2026-10-01T09:00:00Z\tstory\tc4\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc4\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc4\t%1\tok\n2026-10-01T10:30:00Z\tclose\tc4\t%1\tok\n2026-10-01T09:00:00Z\tstory\tc5\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc5\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc5\t%1\tok\n2026-10-01T11:00:00Z\tunblock\tc5\t%1\tok\n2026-10-01T12:00:00Z\tfinish\tc5\t%1\tok\n2026-10-01T09:00:00Z\tstory\tc6\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc6\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc6\t%1\tok\n2026-10-01T11:00:00Z\treset\tc6\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t30\t30\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t30\t30\t30"
+   ],
+   "board": {
+    "c1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "c2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": true,
+     "costs_money": false
+    },
+    "c3": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": true,
+     "costs_money": false
+    },
+    "c4": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "c5": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "c6": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": true,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "reviews under merge agent",
+   "merge": "agent",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\treview\tr1\t%1\tok\n2026-10-01T11:00:00Z\tfinish\tr1\t%1\tok\n2026-10-01T10:00:00Z\treview\tr2\t%1\tok\n2026-10-01T11:30:00Z\tfinish\tr2\t%1\tok\n2026-10-01T10:00:00Z\treview\tr3\t%1\tok\n2026-10-01T10:30:00Z\tfinish\tr3\t%1\tok\n2026-10-01T10:00:00Z\theld\th1\t%1\tok\n2026-10-01T10:20:00Z\tfinish\th1\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t3\t30\t90\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "3\t30\t90\t90"
+   ],
+   "board": {
+    "h1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "r1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "r2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": true
+    },
+    "r3": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": true
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tm1\t%1\tok\n2026-10-01T10:30:00Z\tmerge\tm1\t%1\tok ~~ pr=4\n2026-10-01T11:00:00Z\tfinish\tm1\t%1\tok\n2026-10-01T10:00:00Z\tescalated\te1\t%1\tok\n2026-10-01T10:45:00Z\treset:held\te1\t%1\tok\n2026-10-01T10:00:00Z\tclose:impossible\te2\t%1\tok\n2026-10-01T10:15:00Z\tdrop\te2\t%1\tok\n2026-10-01T10:00:00Z\theld\to1\t%1\tokay\n2026-10-01T10:05:00Z\tfinish\to1\t%1\tok ~~ pr=9\n2026-10-01T10:00:00Z\theld\tn1\t%1\tfailed: no story\n2026-10-01T10:05:00Z\tfinish\tn1\t%1\tok\n2026-10-02T02:00:00Z\theld\tp1\t%1\tok\n2026-10-02T06:00:00Z\tfinish\tp1\t%1\tok\n2026-10-02T05:00:00Z\theld\tp2\t%1\tok\n2026-10-01T10:00:00Z\treview\ts1\t%1\tok\n2026-10-01T10:00:00Z\treview\ts2\t%1\tok\r\n2026-10-01T10:00:00Z\theld\ts3\t%1\tok\r\n2026-10-01T10:00:00Z\tescalated\ts4\t%1\tok\r\n2026-09-29T15:00:00Z\theld\tw1\t%1\tok\r\n2026-09-29T16:00:00Z\tfinish\tw1\t%1\tok\r\n2026-09-30T15:00:00Z\theld\tw2\t%1\tok\r\n2026-09-30T16:30:00Z\tfinish\tw2\t%1\tok\r\n2026-10-01T10:00:00Z\theld\tt1\t%1\tok\r\nnot-a-time\tfinish\tt1\t%1\tok\r\n2026-10-01T12:00:00Z\tfinish\tt1\t%1\tok\r\n2026-10-01T10:00:00+05:30\theld\tt2\t%1\tok\r\n2026-10-01 18:00\tfinish\tt2\t%1\tok\r\n2026-10-01T10:00:00Z\theld\tf1\tok\r\n2026-10-01T10:05:00Z\tfinish\tf1\t%1\tok\r\n2026-10-01T10:00:00Z\theld\tf2\t%1\tok\textra\r\n2026-10-01T10:05:00Z\tfinish\tf2\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-09-30\t1\t90\t90\t-",
+    "2026-10-01\t10\t120\t1080\tescalated:s4,held:p1,held:s3,merge:s1",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "11\t120\t1080\t1080"
+   ],
+   "board": {
+    "e1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "e2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "f1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "f2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "m1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "n1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "o1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "p1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "p2": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "s1": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "s2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "s3": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "s4": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "t1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "t2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "w1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "w2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "a leaving time of the epoch reads as none",
+   "merge": "human",
+   "since": "1969-12-30",
+   "until": "1970-01-01",
+   "events": "1969-12-31T23:00:00Z\theld\tz1\t%1\tok\n1970-01-01T00:00:00Z\tfinish\tz1\t%1\tok\n",
+   "stop": 104400.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "1969-12-31\t1\t1800\t1800\theld:z1",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t1800\t1800\t1800"
+   ],
+   "board": {
+    "z1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "fractions round half to even",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tq1\t%1\tok\n2026-10-01T10:02:30Z\tfinish\tq1\t%1\tok\n2026-10-01T10:00:00Z\theld\tq2\t%1\tok\n2026-10-01T10:00:30Z\tfinish\tq2\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t2\t2\t2\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "2\t2\t2\t2"
+   ],
+   "board": {
+    "q1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    },
+    "q2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "no events file",
+   "merge": "",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": null,
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {}
+  },
+  {
+   "name": "kept lines and closes: k1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk1\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk1\t%1\tok\n2026-10-01T12:00:00Z\tstory\tk1\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "k1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk2\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk2\t%1\tfailed: gh down\n2026-10-01T11:00:00Z\tclose\tk2\t%1\tok\n2026-10-01T13:00:00Z\tfinish\tk2\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t180\t180\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t180\t180\t180"
+   ],
+   "board": {
+    "k2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k3",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk3\t%1\tok\n2026-10-01T10:00:00Z\tclose:retire\tk3\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk3\t%1\tok\n2026-10-01T14:00:00Z\tstory\tk3\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t60\t60\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t60\t60\t60"
+   ],
+   "board": {
+    "k3": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k4",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk4\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk4\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk4\t%1\tok\n2026-10-01T12:00:00Z\treset\tk4\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t60\t60\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t60\t60\t60"
+   ],
+   "board": {
+    "k4": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k5",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk5\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk5\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk5\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t60\t60\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t60\t60\t60"
+   ],
+   "board": {
+    "k5": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k6",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk6\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk6\t%1\tok\n2026-10-01T11:00:00Z\tclose\tk6\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "k6": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k7",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk7\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk7\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t1080\t1080\tkept:k7",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t1080\t1080\t1080"
+   ],
+   "board": {
+    "k7": {
+     "still_kept": true,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k8",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk8\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk8\t%1\tok\n2026-10-01T11:00:00Z\treview\tk8\t%1\tok\n2026-10-01T11:30:00Z\treconcile\tk8\t%1\tok (finished)\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t2\t45\t60\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "2\t45\t60\t60"
+   ],
+   "board": {
+    "k8": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k9",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tkept\tk9\t%1\tok\n2026-10-01T10:00:00Z\tclose\tk9\t%1\tok\n2026-10-01T10:40:00Z\theld\tk9\t%1\tok\n2026-10-01T11:00:00Z\tfinish\tk9\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t2\t30\t40\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "2\t30\t40\t40"
+   ],
+   "board": {
+    "k9": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept lines and closes: k10",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T09:00:00Z\tkept\tk10\t%1\tok\n2026-10-01T09:00:00Z\tclose\tk10\t%1\tok\n2026-10-01T09:30:00Z\tkept\tk10\t%1\tok\n2026-10-01T09:30:00Z\tclose\tk10\t%1\tok\n2026-10-01T10:00:00Z\tdrop\tk10\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t2\t30\t30\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "2\t30\t30\t30"
+   ],
+   "board": {
+    "k10": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept children: c1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T09:00:00Z\tstory\tc1\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc1\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc1\t%1\tok\n2026-10-01T11:00:00Z\tunblock\tc1\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "c1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept children: c2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T09:00:00Z\tstory\tc2\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc2\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc2\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "c2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": true,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept children: c3",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T08:00:00Z\tkept\tc3\t%1\tok\n2026-10-01T08:00:00Z\tclose\tc3\t%1\tok\n2026-10-01T08:30:00Z\tclose\tc3\t%1\tok\n2026-10-01T09:00:00Z\tstory\tc3\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t30\t30\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t30\t30\t30"
+   ],
+   "board": {
+    "c3": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": true,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept children: c4",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T09:00:00Z\tstory\tc4\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc4\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc4\t%1\tok\n2026-10-01T10:30:00Z\tclose\tc4\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "c4": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept children: c5",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T09:00:00Z\tstory\tc5\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc5\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc5\t%1\tok\n2026-10-01T11:00:00Z\tunblock\tc5\t%1\tok\n2026-10-01T12:00:00Z\tfinish\tc5\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "c5": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "kept children: c6",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T09:00:00Z\tstory\tc6\t%1\tok\n2026-10-01T10:00:00Z\tkept\tc6\t%1\tok\n2026-10-01T10:00:00Z\tclose\tc6\t%1\tok\n2026-10-01T11:00:00Z\treset\tc6\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "c6": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": true,
+     "blocked_held_by": true,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "reviews under merge agent: r1",
+   "merge": "agent",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\treview\tr1\t%1\tok\n2026-10-01T11:00:00Z\tfinish\tr1\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "r1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "reviews under merge agent: r2",
+   "merge": "agent",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\treview\tr2\t%1\tok\n2026-10-01T11:30:00Z\tfinish\tr2\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t90\t90\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t90\t90\t90"
+   ],
+   "board": {
+    "r2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": true
+    }
+   }
+  },
+  {
+   "name": "reviews under merge agent: r3",
+   "merge": "agent",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\treview\tr3\t%1\tok\n2026-10-01T10:30:00Z\tfinish\tr3\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t30\t30\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t30\t30\t30"
+   ],
+   "board": {
+    "r3": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": true
+    }
+   }
+  },
+  {
+   "name": "reviews under merge agent: h1",
+   "merge": "agent",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\th1\t%1\tok\n2026-10-01T10:20:00Z\tfinish\th1\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t20\t20\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t20\t20\t20"
+   ],
+   "board": {
+    "h1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: m1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tm1\t%1\tok\n2026-10-01T10:30:00Z\tmerge\tm1\t%1\tok ~~ pr=4\r\n2026-10-01T11:00:00Z\tfinish\tm1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t60\t60\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t60\t60\t60"
+   ],
+   "board": {
+    "m1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: e1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tescalated\te1\t%1\tok\n2026-10-01T10:45:00Z\treset:held\te1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t45\t45\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t45\t45\t45"
+   ],
+   "board": {
+    "e1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: e2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\tclose:impossible\te2\t%1\tok\n2026-10-01T10:15:00Z\tdrop\te2\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t15\t15\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t15\t15\t15"
+   ],
+   "board": {
+    "e2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: o1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\to1\t%1\tokay\n2026-10-01T10:05:00Z\tfinish\to1\t%1\tok ~~ pr=9\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t5\t5\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t5\t5\t5"
+   ],
+   "board": {
+    "o1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: n1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tn1\t%1\tfailed: no story\n2026-10-01T10:05:00Z\tfinish\tn1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "n1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: p1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-02T02:00:00Z\theld\tp1\t%1\tok\n2026-10-02T06:00:00Z\tfinish\tp1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t120\t120\theld:p1",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t120\t120\t120"
+   ],
+   "board": {
+    "p1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: p2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "\n2026-10-02T05:00:00Z\theld\tp2\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "p2": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: s1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "\n2026-10-01T10:00:00Z\treview\ts1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t1080\t1080\tmerge:s1",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t1080\t1080\t1080"
+   ],
+   "board": {
+    "s1": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: s2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "\n2026-10-01T10:00:00Z\treview\ts2\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "s2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: s3",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "\n2026-10-01T10:00:00Z\theld\ts3\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t1080\t1080\theld:s3",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t1080\t1080\t1080"
+   ],
+   "board": {
+    "s3": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: s4",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "\n2026-10-01T10:00:00Z\tescalated\ts4\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t1080\t1080\tescalated:s4",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t1080\t1080\t1080"
+   ],
+   "board": {
+    "s4": {
+     "still_kept": false,
+     "still_other": true,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: w1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-09-29T15:00:00Z\theld\tw1\t%1\tok\n2026-09-29T16:00:00Z\tfinish\tw1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "w1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: w2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-09-30T15:00:00Z\theld\tw2\t%1\tok\n2026-09-30T16:30:00Z\tfinish\tw2\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-09-30\t1\t90\t90\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t90\t90\t90"
+   ],
+   "board": {
+    "w2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: t1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tt1\t%1\tok\nnot-a-time\tfinish\tt1\t%1\tok\r\n2026-10-01T12:00:00Z\tfinish\tt1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t120\t120\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t120\t120\t120"
+   ],
+   "board": {
+    "t1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: t2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00+05:30\theld\tt2\t%1\tok\n2026-10-01 18:00\tfinish\tt2\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t1050\t1050\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t1050\t1050\t1050"
+   ],
+   "board": {
+    "t2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: f1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tf1\tok\n2026-10-01T10:05:00Z\tfinish\tf1\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "f1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "enter, leave and the stop: f2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tf2\t%1\tok\textra\n2026-10-01T10:05:00Z\tfinish\tf2\t%1\tok\r\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "-\t-\t-\t-"
+   ],
+   "board": {
+    "f2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "fractions round half to even: q1",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tq1\t%1\tok\n2026-10-01T10:02:30Z\tfinish\tq1\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t2\t2\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t2\t2\t2"
+   ],
+   "board": {
+    "q1": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  },
+  {
+   "name": "fractions round half to even: q2",
+   "merge": "human",
+   "since": "2026-09-30",
+   "until": "2026-10-01",
+   "events": "2026-10-01T10:00:00Z\theld\tq2\t%1\tok\n2026-10-01T10:00:30Z\tfinish\tq2\t%1\tok\n",
+   "stop": 1790913600.0,
+   "stdout": [
+    "day\titems\tmedian_min\tmax_min\topen",
+    "2026-10-01\t1\t0\t0\t-",
+    "",
+    "items\tmedian_min\tp90_min\tmax_min",
+    "1\t0\t0\t0"
+   ],
+   "board": {
+    "q2": {
+     "still_kept": false,
+     "still_other": false,
+     "blocked": false,
+     "blocked_held_by": false,
+     "costs_money": false
+    }
+   }
+  }
+ ]
+}

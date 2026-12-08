@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes, shared by status and tidy (each python
-# imports it), so the two views agree.
+# bin/lib/panes.py: the one reader of this project's panes, shared by status (its python imports it) and
+# tidy (through its Go copy, internal/panes, in the binary's _tidy-panes entry), so the two views agree.
 #   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
 #     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
 #   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
@@ -941,32 +941,28 @@ session_for_pane() {
   herdr agent list 2>/dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" 2>/dev/null || true
 }
 
-# recorded_session <name> — <name>'s Claude session id as agents.tsv recorded it (panes.py's
-# session_id), or nothing: none, or a codex agent.
+# recorded_session <name> — <name>'s Claude session id as agents.tsv recorded it (the binary's
+# _session-id entry, cmd/swarm/session_state.go), or nothing: none, or a codex agent. The subshell holds
+# binary_run's die when there is no binary, so the || true keeps a caller under set -e going with
+# nothing.
 recorded_session() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import session_id
-print(session_id(*sys.argv[1:3]) or "")' "${AGENTS_LOG}" "$1" 2>/dev/null || true
+  ( binary_run _session-id "${AGENTS_LOG}" "$1" ) 2>/dev/null || true
 }
 
 # claude_agents [err-file] — Claude Code's own list of its sessions, as JSON; fails when it cannot be
 # read. Its errors go to <err-file>, else nowhere.
 claude_agents() { claude agents --json 2>"${1:-/dev/null}"; }
 
-# session_state <name> [listing] — the state Claude Code reports for <name>'s session (panes.py's
-# session_state over one claude_agents call, its listing on stdin, or over <listing>, one a caller
-# read once for many agents, empty when that read failed): busy, idle, waiting[:
-# <waitingFor>], unknown or gone; `herdr` when herdr answers for the agent instead (codex, or no
-# session recorded). A reader that fails, or prints nothing, is unknown, never herdr.
+# session_state <name> [listing] — the state Claude Code reports for <name>'s session (the binary's
+# _session-state entry, cmd/swarm/session_state.go, over one claude_agents call, its listing on stdin,
+# or over <listing>, one a caller read once for many agents, empty when that read failed): busy, idle,
+# waiting[: <waitingFor>], unknown or gone; `herdr` when herdr answers for the agent instead (codex, or
+# no session recorded). A reader that fails, or prints nothing, is unknown, never herdr: so is a run
+# with no binary, whose die ends only the pipeline it runs in.
 session_state() {
-  local list ok=1 out
-  if [[ $# -gt 1 ]]; then list="$2"; [[ -n "$2" ]] || ok=""; else list="$(claude_agents)" || ok=""; fi
-  out="$(printf '%s' "${list}" | SWARM_LIST_OK="${ok}" SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-s = session_state(sys.argv[1], sys.argv[2], sys.stdin.read() if os.environ["SWARM_LIST_OK"] else None)
-print("herdr" if s is None else s[0] + (": " + s[1] if s[1] else ""))' "${AGENTS_LOG}" "$1")" || out=""
+  local list read=ok out
+  if [[ $# -gt 1 ]]; then list="$2"; [[ -n "$2" ]] || read=failed; else list="$(claude_agents)" || read=failed; fi
+  out="$(printf '%s' "${list}" | binary_run _session-state "${AGENTS_LOG}" "$1" "${read}")" || out=""
   echo "${out:-unknown}"
 }
 
@@ -1321,47 +1317,23 @@ prompt_settle() {
 }
 
 # session_mark <name> — the byte size of <name>'s own Claude session log (its agents.tsv session id,
-# report.py's session_log), 0 when it has none yet, for session_took to read past.
+# report.SessionLog's main log), 0 when it has none yet, for session_took to read past. The binary's
+# _session-mark entry (cmd/swarm/session_took.go) reads it; it fails, printing nothing on stdout, when
+# it finds a log it cannot stat, or when there is no binary (binary_run's die line, on stderr).
 session_mark() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *; from report import session_log
-sid = session_id(sys.argv[1], sys.argv[2]); path = session_log(sys.argv[3], sid) if sid else ""
-print(os.path.getsize(path) if path else 0)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
+  binary_run _session-mark "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
 }
 
 # session_took <name> <mark> <line> [logonly] — succeed when <name>'s Claude session shows it took a
 # prompt: Claude Code reads it busy or waiting (one claude_agents call; not with logonly, for a session
 # that was not idle before the prompt, which makes no call), or its main log has, past byte
-# <mark>, a user prompt (panes.py's is_prompt, not a Task subagent's entry) whose text holds <line>
+# <mark>, a user prompt (sessions.IsPrompt, not a Task subagent's entry) whose text holds <line>
 # (whitespace aside). Not a tool result, an automated prompt or another tell's: a turn the prompt did
-# not start writes those too.
+# not start writes those too. The binary's _session-took entry (cmd/swarm/session_took.go) decides,
+# the listing on its stdin; with no binary, binary_run's die fails it, read as not taken.
 session_took() {
-  { [[ -n "${4:-}" ]] || claude_agents || true; } | SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *; from report import session_log
-log, name, projects, mark, line, logonly = sys.argv[1:7]
-if not logonly and (session_state(log, name, sys.stdin.read() or None) or ("",))[0] in ("busy", "waiting"):
-    sys.exit(0)
-want, sid = " ".join(line.split()), session_id(log, name)
-path = session_log(projects, sid) if sid else ""
-if not want or not path:
-    sys.exit(1)
-with open(path, "rb") as f:
-    f.seek(int(mark))
-    for l in f:
-        try:
-            d = json.loads(l)
-        except ValueError:
-            continue
-        if not isinstance(d, dict) or d.get("type") != "user" or d.get("isSidechain") or not is_prompt(d):
-            continue
-        c = (d.get("message") or {}).get("content")
-        if isinstance(c, list):
-            c = " ".join(str(x.get("text") or "") for x in c if isinstance(x, dict) and x.get("type") == "text")
-        if want in " ".join(str(c or "").split()):
-            sys.exit(0)
-sys.exit(1)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
+  { [[ -n "${4:-}" ]] || claude_agents || true; } \
+    | binary_run _session-took "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
 }
 
 # IDLE_NUDGES: how many times one `wait` re-prompts a builder that went idle before its story has a

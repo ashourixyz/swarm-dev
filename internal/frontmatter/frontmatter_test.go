@@ -291,6 +291,8 @@ func (failing) Alive(int) bool                              { return false }
 func (failing) WriteFile(string, []byte) error              { return errFailing }
 func (failing) Rename(string, string) error                 { return errFailing }
 func (failing) PythonVersion(time.Duration) (string, error) { return "", errFailing }
+func (failing) KeepMeta(string, string) error               { return errFailing }
+func (failing) ReadDir(string) ([]fs.DirEntry, error)       { return nil, errFailing }
 
 // The session reads fail too.
 func (failing) ReadTail(string, int64) ([]byte, int64, error) { return nil, 0, errFailing }
