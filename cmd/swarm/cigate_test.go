@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"reflect"
 	"testing"
 )
@@ -31,6 +32,11 @@ func TestCIGateDepsCarryTheCallsStreams(t *testing.T) {
 	}
 	if d.Getenv == nil || d.Now == nil || d.Sleep == nil {
 		t.Errorf("ciGateDeps left Getenv, Now or Sleep unset: %v, %v, %v", d.Getenv != nil, d.Now != nil, d.Sleep != nil)
+	}
+	// A poll cache lock holds the pid. With 0, which the store never calls alive, every other reader
+	// would release the lock as a dead reader's and read gh for itself.
+	if d.Pid != os.Getpid() {
+		t.Errorf("ciGateDeps gave Pid %d; want this process's, %d", d.Pid, os.Getpid())
 	}
 	// queued and stop would get nil, or a stand-in that catches nothing, in place of signals.go's.
 	if !sameFunc(d.StopContext, stopContext) || !sameFunc(d.IgnoreStops, ignoreStops) {

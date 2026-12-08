@@ -6,8 +6,8 @@ package merge
 // switch, ci_gate.py's copy decides.
 //
 // Where Python's Err embeds its exception's text (pr_tree's %r), the Go prints its own words after
-// the same prefix. inactive reads through pages, which reads gh each time (reads.go), where Python's
-// reads through the poll cache when the call sets one up.
+// the same prefix. inactive reads through pages, so through the poll cache when the call sets one up,
+// as Python's does (reads.go).
 //
 // Python keeps a workflow's path, and each path a PR changes, as json.loads gave it. GitHub gives
 // strings, and the Go takes only strings: a path that is not one is an error that is not an Err.
