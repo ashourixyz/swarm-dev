@@ -43,6 +43,7 @@ mtime python3
 stuck_rows_body python3
 tidy python3
 tidy_panes_body python3 awk sed perl curl
+waiting_agents_body python3
 resend_box_body python3
 hook_idle python3 sed
 test_running_body python3
