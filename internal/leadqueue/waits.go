@@ -26,6 +26,8 @@ type waitsBoard interface {
 	CostsMoney(slug string) (bool, error)
 }
 
+var _ waitsBoard = (*Board)(nil)
+
 // events.tsv's columns, as ParseEvents gives a row: the time, the command, its slug, the pane, and
 // the outcome without its tail.
 const (

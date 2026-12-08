@@ -542,26 +542,6 @@ func timeStampLocal(ts, sec float64, nsec int64) (time.Time, error) {
 	return at, nil
 }
 
-// The exported forms below are for the packages outside pyfmt that read times as a flow section's
-// Python does. Each is the unexported rule above that its comment names.
-
-// Datetime is a Python datetime, as FromISO, FromTimestamp and AddDays give one.
-type Datetime = timeDatetime
-
-// FromISO is timeFromISO: datetime.fromisoformat(s.replace("Z", "+00:00")), and false where Python
-// raises its ValueError.
-func FromISO(s string) (Datetime, bool) { return timeFromISO(s) }
-
-// Timestamp is timeTimestamp: d.timestamp(), failing with Python's ValueError text where a naive
-// time has no instant in years 1..9999.
-func Timestamp(d Datetime) (float64, error) { return timeTimestamp(d) }
-
-// FromTimestamp is timeFromTimestamp: datetime.datetime.fromtimestamp(ts), a naive local time.
-func FromTimestamp(ts float64) (Datetime, error) { return timeFromTimestamp(ts) }
-
-// Date is d.date().isoformat(): the day of d's own clock fields, in its own offset when it is aware.
-func Date(d Datetime) string { return d.wall.Format(time.DateOnly) }
-
 // AddDays is d + datetime.timedelta(days=days): the clock fields move by whole days, so no DST
 // change moves the clock, an aware time keeps its offset, and a naive time's fold is 0 again. A
 // result outside years 1..9999 fails with Python's OverflowError text.
