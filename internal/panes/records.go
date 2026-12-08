@@ -298,7 +298,9 @@ func AgentState(a pyjson.Object, name string, s *Session) (state string, look bo
 }
 
 // herdrState is herdr's agent_status for the agent a, as herdr gave it, and whether a has one. It is
-// the one place internal/panes reads it, so a Claude agent's state comes from its session.
+// the one place internal/panes reads it, so a Claude agent's state comes from its session. It folds
+// nothing: AgentState folds a falsy status into Unknown, and Listed skips only a missing, null or
+// "unknown" one.
 func herdrState(a pyjson.Object) (any, bool) {
 	return a.Get("agent_status")
 }
