@@ -40,4 +40,6 @@ session_mark_body python3
 turn_over_body python3
 tidy python3
 tidy_panes_body python3 awk sed perl curl
+resend_box_body python3
+hook_idle python3 sed
 longest_child_body python3
