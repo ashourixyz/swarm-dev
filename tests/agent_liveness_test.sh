@@ -542,7 +542,7 @@ check "a session busy before the prompt and after it is no sign the brief was ta
 check "a session busy before the prompt whose log has the brief since took it" \
   test "$(SESS='busy busy' SLOG=1 PROMPT_REPLY=junk OWN='- unclear' dp)" = "0|1|2|"
 
-# The signer probe (panes.py's sign_blocked) says blocked, clear or unknown for whether the signer git is
+# The signer probe (sign_blocked, the binary's _sign-blocked entry) says blocked, clear or unknown for whether the signer git is
 # set to use in a builder's worktree can sign its uncommitted work. These checks reach it only through
 # swarm.sh wait --stall, on stall_scene's builder s-sign, 46 minutes quiet: past stall_minutes, so the wait
 # asks the probe, and under 3 x stall_minutes, so the probe is heeded. Blocked holds the builder: no
@@ -667,13 +667,31 @@ key cSC "2222222222222222:1700000100:${SG}" > "${S}/alt/stub/gpg.out"; agent "${
 check "with gpg.program in another directory, the gpg-connect-agent beside it answers, never the one on PATH" \
   test "$(is_blocked && echo blocked)|$(calls gpg)$(calls gpg-connect-agent)|$(cat "${S}/alt/log/gpg-connect-agent")" = "blocked||--no-autostart KEYINFO ${SG} /bye"
 # A gpg-connect-agent that hangs for a minute. The probe kills each signer call, with its process group, at
-# 5 s (panes.py's SIGN_SECONDS) and says unknown, so the wait stalls well inside SIGN_BOUND; a probe that
+# 5 s (signBound in cmd/swarm/sign_blocked.go) and says unknown, so the wait stalls well inside SIGN_BOUND; a probe that
 # waits for the call instead takes the whole minute. SIGN_BOUND is those 5 s plus the wait's own reads.
+# The stub here logs its call, then waits on a sleep it starts in the background, the sleep's pid in
+# ${S}/hang.pid. The kill of the stub's group ends that sleep too; a kill of the stub alone returns as
+# soon, but leaves the sleep running, as a hung signer's children would be left.
 SIGN_BOUND=30
-preblock; sset commit.gpgsign true; gpgkey "${SG}:-:P"; echo 60 > "${S}/stub/gpg-connect-agent.sleep"
+preblock; sset commit.gpgsign true; gpgkey "${SG}:-:P"
+{ printf '#!/bin/sh\nL=%q P=%q\n' "${S}/log/gpg-connect-agent" "${S}/hang.pid"
+  cat <<'STUB'
+printf '%s\n' "$*" >> "$L"
+sleep 60 &
+echo $! > "$P"
+wait
+STUB
+} > "${S}/bin/gpg-connect-agent"
+# alive <pid> — <pid> runs, and is no zombie: a killed sleep whose reaper is slow, or a pid 1 that
+# reaps nothing, leaves one.
+alive() { local st; st="$(ps -o stat= -p "$1" 2>/dev/null)" || return 1; st="${st// /}"; [[ -n "${st}" && "${st}" != Z* ]]; }
 t0=${SECONDS}; hang="$(is_unknown && echo unknown)"; took=$((SECONDS - t0))
+pid="$(cat "${S}/hang.pid" 2>/dev/null || true)" left=gone
+if [[ -z "${pid}" ]]; then left="never started"; elif alive "${pid}"; then left=running; kill "${pid}" 2>/dev/null || true; fi
 check "a gpg-connect-agent that hangs: unknown, a stall, within SIGN_BOUND (${took} of ${SIGN_BOUND} s)" \
   test "${hang}|$(calls gpg-connect-agent | wc -l | tr -d ' ')" = "unknown|1" -a "${took}" -le "${SIGN_BOUND}"
+check "and the kill took the hung signer's whole process group: its background sleep is ${left}" test "${left}" = gone
+signer_stubs "${S}"
 # gpg.format=ssh. gpg.ssh.program is a stub of its own that must never run, and ssh-keygen may run only -l.
 signer_stubs "${S}/sshprog"
 blob() { printf '%s' "$1" | base64 | tr -d '\n'; }
