@@ -32,7 +32,7 @@ func oldVersion(c *call) int {
 			"and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	in := oldversion.Input{State: c.args[0], Events: c.args[1], Home: c.frame.home, Agents: c.args[2],
-		Log: c.args[3], Claude: c.args[4]}
+		Log: c.args[3], Claude: c.args[4]} // outcome-scan: ok args[4] is claude agents --json, no events.tsv row
 	lines, err := oldversion.Lines(c.store, in)
 	rc := 0
 	if err != nil {

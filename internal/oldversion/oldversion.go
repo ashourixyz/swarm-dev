@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/redscaresu/swarm-dev/internal/events"
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/plugin"
@@ -27,14 +27,12 @@ import (
 // swarm.sh version reads it.
 const manifest = "/.claude-plugin/plugin.json"
 
-// versionKey starts the field of an events.tsv line's tail that names its writer's version.
-const versionKey = "version="
+// versionField is the key of an events.tsv line's tail field that names its writer's version.
+const versionField = "version"
 
-// The columns of an events.tsv line: time, command, target, pane, then the outcome and its tail.
-const (
-	paneColumn    = 3
-	outcomeColumn = 4
-)
+// paneColumn is the column of an events.tsv line that holds its writer's herdr pane, after the time,
+// command and target, and before the outcome and its tail.
+const paneColumn = 3
 
 // The keys read in herdr's agent list.
 const (
@@ -203,28 +201,12 @@ func lastVersions(st iface.Store, path string, keep map[string]bool) (map[string
 	last := map[string]string{}
 	for _, line := range strings.Split(string(data), "\n") {
 		cols := strings.Split(line, "\t")
-		if len(cols) <= outcomeColumn || !keep[cols[paneColumn]] {
+		if len(cols) <= paneColumn || !keep[cols[paneColumn]] {
 			continue
 		}
-		last[cols[paneColumn]] = lineVersion(cols[outcomeColumn])
+		last[cols[paneColumn]] = eventsoutcome.Fields(cols)[versionField]
 	}
 	return last, nil
-}
-
-// lineVersion is the version= value in an outcome column's key=value tail, after events.Sep; "" when
-// the tail has none.
-func lineVersion(outcome string) string {
-	_, tail, found := strings.Cut(outcome, events.Sep)
-	if !found {
-		return ""
-	}
-	v := ""
-	for _, f := range strings.Fields(tail) {
-		if rest, ok := strings.CutPrefix(f, versionKey); ok {
-			v = rest
-		}
-	}
-	return v
 }
 
 // older reports whether v is a lower version than installed, both dotted runs of numbers compared
