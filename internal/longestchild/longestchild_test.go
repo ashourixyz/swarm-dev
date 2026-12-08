@@ -37,6 +37,15 @@ func ago(s int64) string { return strconv.FormatInt(testNow.Unix()-s, 10) }
 // testInfo is herdr's process info for the builder's pane, whose shell is pid 100.
 const testInfo = `{"result":{"process_info":{"pane_id":"w:7","shell_pid":100}}}`
 
+// The four lines that name none, written out here, not built from longestchild.go's reasons, so a
+// changed word in a reason goes red: the stalled line and events.tsv carry them as the Python wrote them.
+const (
+	noneInfo       = "longest-running: none named (herdr's process info for its pane could not be read)"
+	nonePs         = "longest-running: none named (ps could not be read)"
+	noneTool       = "longest-running: none named (no Bash tool call is running a command)"
+	noneForeground = "longest-running: none named (no foreground Bash call: every tool shell running a command started before its last own work)"
+)
+
 // snap starts a Bash tool shell's command line.
 const snap = "/bin/zsh -c source /Users/u/.claude/shell-snapshots/snapshot-zsh-1.sh 2>/dev/null || true && eval "
 
@@ -114,7 +123,7 @@ func TestNamesTheHungLeaf(t *testing.T) {
 // own work came after every tool shell started) gets the old background server or the old foreground
 // call named in place of none.
 func TestShellBeforeLastWorkIsNotNamed(t *testing.T) {
-	want := "longest-running: none named (" + WhyNoForeground + ")"
+	want := noneForeground
 	if got := lineFor(t, hungTree, testInfo, ago(40*60)); got != want {
 		t.Errorf("own work 40 minutes ago: Line = %q; want %q", got, want)
 	}
@@ -127,7 +136,7 @@ func TestSlack(t *testing.T) {
 	if got := lineFor(t, hungTree, testInfo, ago(45*60+1)); got != hungLine {
 		t.Errorf("a shell that seems to start 2 s before the last own work: Line = %q; want %q", got, hungLine)
 	}
-	want := "longest-running: none named (" + WhyNoForeground + ")"
+	want := noneForeground
 	if got := lineFor(t, hungTree, testInfo, ago(45*60)); got != want {
 		t.Errorf("a shell that seems to start 3 s before the last own work: Line = %q; want %q", got, want)
 	}
@@ -187,30 +196,30 @@ func TestNoneNamedReasons(t *testing.T) {
 	for _, c := range []struct {
 		name, info string
 		lines      []string
-		why        string
+		want       string
 		psReads    int
 	}{
-		{"no process info", "", hungTree, WhyNoInfo, 0},
-		{"process info that is not JSON", "herdr: no pane", hungTree, WhyNoInfo, 0},
-		{"no result", `{"error":{"code":"not_found"}}`, hungTree, WhyNoInfo, 0},
-		{"a result that is a list", `{"result":[]}`, hungTree, WhyNoInfo, 0},
-		{"a null shell_pid", `{"result":{"process_info":{"shell_pid":null}}}`, hungTree, WhyNoInfo, 0},
-		{"a shell_pid int() refuses", `{"result":{"process_info":{"shell_pid":"1.5"}}}`, hungTree, WhyNoInfo, 0},
-		{"a shell_pid of NaN", `{"result":{"process_info":{"shell_pid":NaN}}}`, hungTree, WhyNoInfo, 0},
-		{"ps printing nothing", testInfo, nil, WhyNoPs, 1},
+		{"no process info", "", hungTree, noneInfo, 0},
+		{"process info that is not JSON", "herdr: no pane", hungTree, noneInfo, 0},
+		{"no result", `{"error":{"code":"not_found"}}`, hungTree, noneInfo, 0},
+		{"a result that is a list", `{"result":[]}`, hungTree, noneInfo, 0},
+		{"a null shell_pid", `{"result":{"process_info":{"shell_pid":null}}}`, hungTree, noneInfo, 0},
+		{"a shell_pid int() refuses", `{"result":{"process_info":{"shell_pid":"1.5"}}}`, hungTree, noneInfo, 0},
+		{"a shell_pid of NaN", `{"result":{"process_info":{"shell_pid":NaN}}}`, hungTree, noneInfo, 0},
+		{"ps printing nothing", testInfo, nil, nonePs, 1},
 		{"ps printing no line of four fields with a numeric pid and ppid", testInfo,
-			[]string{"  PID  PPID ELAPSED COMMAND", "  100  1 02:00:00"}, WhyNoPs, 1},
-		{"no tool shell, only caffeinate and MCP servers", testInfo, paneTree, WhyNoTool, 2},
-		{"a tool shell running no command", testInfo, append(append([]string{}, paneTree...), tool...), WhyNoTool, 2},
-		{"a tool shell in another pane only", testInfo, append(append([]string{}, paneTree...), other...), WhyNoTool, 2},
-		{"a shell_pid past Go's int", `{"result":{"process_info":{"shell_pid":99999999999999999999}}}`, hungTree, WhyNoTool, 2},
-		{"a shell_pid string past Go's int", `{"result":{"process_info":{"shell_pid":"99999999999999999999"}}}`, hungTree, WhyNoTool, 2},
-		{"a shell_pid of false, pid 0", `{"result":{"process_info":{"shell_pid":false}}}`, hungTree, WhyNoTool, 2},
-		{"every tool shell older than the last own work", testInfo, hungTree, WhyNoForeground, 2},
+			[]string{"  PID  PPID ELAPSED COMMAND", "  100  1 02:00:00"}, nonePs, 1},
+		{"no tool shell, only caffeinate and MCP servers", testInfo, paneTree, noneTool, 2},
+		{"a tool shell running no command", testInfo, append(append([]string{}, paneTree...), tool...), noneTool, 2},
+		{"a tool shell in another pane only", testInfo, append(append([]string{}, paneTree...), other...), noneTool, 2},
+		{"a shell_pid past Go's int", `{"result":{"process_info":{"shell_pid":99999999999999999999}}}`, hungTree, noneTool, 2},
+		{"a shell_pid string past Go's int", `{"result":{"process_info":{"shell_pid":"99999999999999999999"}}}`, hungTree, noneTool, 2},
+		{"a shell_pid of false, pid 0", `{"result":{"process_info":{"shell_pid":false}}}`, hungTree, noneTool, 2},
+		{"every tool shell older than the last own work", testInfo, hungTree, noneForeground, 2},
 	} {
 		var calls []string
 		last := ""
-		if c.why == WhyNoForeground {
+		if c.want == noneForeground {
 			last = ago(40 * 60)
 		}
 		text := ""
@@ -218,8 +227,8 @@ func TestNoneNamedReasons(t *testing.T) {
 			text = strings.Join(c.lines, "\n") + "\n"
 		}
 		got, err := Line(psRunner{tree: text, comm: commOf(c.lines), calls: &calls}, c.info, last, fixedNow)
-		if want := "longest-running: none named (" + c.why + ")"; err != nil || got != want {
-			t.Errorf("%s: Line = %q, %v; want %q", c.name, got, err, want)
+		if err != nil || got != c.want {
+			t.Errorf("%s: Line = %q, %v; want %q", c.name, got, err, c.want)
 		}
 		if len(calls) != c.psReads {
 			t.Errorf("%s: %d ps reads %q; want %d", c.name, len(calls), calls, c.psReads)
