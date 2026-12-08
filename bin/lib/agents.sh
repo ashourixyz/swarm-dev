@@ -974,14 +974,11 @@ read_state() {
 # "a prompt" when its state does not say.
 waiting_for() { local w="${1#waiting: }"; [[ "${w}" != "$1" ]] || w="a prompt"; echo "${w}"; }
 
-# login_expired <name> — succeed when <name>'s Claude session stopped on an expired login (panes.py's
-# login_expired): only the user's /login clears it, so nudging or waiting on it is wasted.
-login_expired() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-sys.exit(0 if login_expired(*sys.argv[1:4]) else 1)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
-}
+# login_expired <name> — succeed when <name>'s Claude session stopped on an expired login: only the
+# user's /login clears it, so nudging or waiting on it is wasted. The binary's _login-expired entry
+# (cmd/swarm/login_expired.go) reads it by internal/sessions' LoginExpired, the last assistant entry or
+# prompt in the session's log, sidechain entries left out, with CLAUDE_PROJECTS taken as a glob pattern.
+login_expired() { binary_run _login-expired "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"; }
 
 # record_agent <role> <name> <kind> <model> <effort> <session> — append the agent's line; session is
 # '-' for codex.
@@ -1608,9 +1605,10 @@ stall_py() {
 # tool result, in the log or its Task subagents' logs (<session>/subagents/*.jsonl). A compaction,
 # summary or background-task notice, which a hung session still writes, is no sign of life. Empty when
 # it has none. Never close's copy (SESSIONS_DIR): an archive says nothing
-# about a live agent.
+# about a live agent. The binary's _session-mtime entry (cmd/swarm/session_mtime.go) reads it. With no
+# binary, binary_run's die ends the $(...) a caller runs this in, which then reads no sign.
 session_mtime() {
-  python3 "${SWARM_HOME}/bin/lib/session_mtime.py" "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
+  binary_run _session-mtime "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
 }
 
 # longest_child <name> <target> — what a builder's foreground Bash tool call runs, from
