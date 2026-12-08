@@ -969,7 +969,13 @@ The lead runs it for each board edit.
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
 Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
-On a board outside the repo it deletes the file where it is.
+On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
+The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
+A second record of the slug goes to `<slug>.2.md`, so none is written over.
+When the board folder is a git checkout and git has not committed the file's edits, the `moved:` line says so.
+A move that fails stops the command and leaves the file where it was.
+A file that is a symlink is refused the same way, since moving the link would not keep the record.
+`reconcile` takes a merged item's file off such a board the same way.
 
 **`swarm.sh hold <slug> <why>`**
 Log that a conductor held a ready story back this wave, and why: what it clashes with (a story or PR) and the shared files, or the other reason.
