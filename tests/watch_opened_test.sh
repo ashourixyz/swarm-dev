@@ -6,6 +6,8 @@
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+# shellcheck source=tests/stall_age_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/stall_age_helpers.sh"
 
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
@@ -136,10 +138,8 @@ check "watch --epic says its own story's PR opened, skipping another epic's, and
 check "watch --epic reads nothing of the PR it says opened past the list" "0" "$(grep -cE 'pulls/2|commits/head2' "${ROOT}/calls" || true)"
 check "watch --epic records the PR as opened in watch-seen" "opened o/svc#2" "$(grep '^opened ' "${seen}")"
 check "watch --epic logs one pr-opened line: the slug, outcome ok, the PR's URL in url=" "a|ok|https://github.com/o/svc/pull/2" "$(opened_events)"
-check "the stall rule's sign_time skips the pr-opened line" "None" "$(SWARM_LIB="${SWARM%/*}/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from stall import sign_time
-print(sign_time(sys.argv[1].split("\t")))' "$(tail -1 "${EV}")")"
+check "the stall rule skips the pr-opened line: wait --stall's age is the wait's, not the line's" "${STALL_WAIT_AGO}" \
+  "$(stall_age_after "${ROOT}/stall-opened" "$(tail -1 "${EV}")")"
 check "a second watch --epic polls on, saying nothing: not its own PR again, nor another epic's" "|polling" "$(watch_for --epic e)"
 check "a second watch --epic logs no second pr-opened line" "a|ok|https://github.com/o/svc/pull/2" "$(opened_events)"
 check "watch --backlog says a no-epic story's PR opened, and exits 0" "o/svc #3 story/c opened|0" "$(watch_for --backlog)"
