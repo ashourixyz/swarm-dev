@@ -10,6 +10,9 @@ gate_next_cached
 goal_entry
 handover
 hook_idle
+hook_stop
+hook_stop_agent
+hook_stop_kept
 login_expired
 longest_child
 mtime

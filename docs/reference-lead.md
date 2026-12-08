@@ -933,6 +933,7 @@ So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read st
 A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
 A kept `collect` step is read again too, since collecting it changes no story or epic.
 The board and the panes the hook checks to tell whether the step has started are read on every stop.
+The hook makes that decision in the swarm binary (`_lead-stop`), so a plugin copy with no binary yet lets every turn end.
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
 That suits a lead that `/loop` drives, which wakes on its own schedule.
 

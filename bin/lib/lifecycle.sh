@@ -266,7 +266,7 @@ board_pr() {
       f="$(git -C "${PROJECT_DIR}" worktree list --porcelain \
         | awk -v b="branch refs/heads/${b}" -v w="${wt}" '/^worktree / { p = substr($0, 10) } $0 == b && p != w { print p; exit }')"
       [[ -z "${f}" ]] || die "board-pr: ${b} is checked out at ${f}; switch that checkout off it first"
-      # A plan PR that closed unmerged leaves its critic's answer behind, which lead-stop's plan_drafted
+      # A plan PR that closed unmerged leaves its critic's answer behind, which lead-stop's plan check
       # would count as a plan still waiting on the user. Only an answer no newer than the branch's tip
       # commit is that plan's; a re-plan begun before this done writes a newer one, which stays. The kind
       # is read from the PR's worktree, as open read it: the main checkout may be behind origin.
