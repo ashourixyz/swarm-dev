@@ -17,11 +17,24 @@ import (
 func stubGit(t *testing.T, script string) string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\n"+script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(dir, "git"), "#!/bin/sh\n"+script)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return dir
+}
+
+// writeExecutable writes body to path as a program, holding syscall.ForkLock for reading while the
+// file is open. On Linux, exec of a file some process still holds open for writing fails with "text
+// file busy". A child that another test forks while the file is open inherits that write fd until
+// the child itself execs, so a parallel test's quick exec of path could fail (golang/go#22315).
+// Every fork takes ForkLock for writing, so none can happen while the file is open here.
+func writeExecutable(t *testing.T, path, body string) {
+	t.Helper()
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(path, []byte(body), 0o755)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // readPID reads the process id the stub wrote to path.

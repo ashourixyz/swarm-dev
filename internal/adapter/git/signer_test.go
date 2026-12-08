@@ -87,9 +87,7 @@ func runHelper(t *testing.T, dir string, args ...string) (iface.SignerResult, ma
 func stubSigner(t *testing.T, script string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "signer")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, path, "#!/bin/sh\n"+script)
 	return path
 }
 
@@ -242,9 +240,7 @@ func TestRunSignerNoProgram(t *testing.T) {
 // stubOnPath writes an executable named name into dir.
 func stubOnPath(t *testing.T, dir, name string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeExecutable(t, filepath.Join(dir, name), "#!/bin/sh\nexit 0\n")
 }
 
 // If LookPath stopped searching PATH, or found a name PATH does not hold, gpg_blocked's bare-name

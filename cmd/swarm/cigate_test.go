@@ -140,9 +140,7 @@ func runQueueMain(t *testing.T, seconds, poll string, release map[string]string)
 	maps.Copy(files, qmFiles)
 	maps.Copy(files, release)
 	for name, text := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		writeExecutable(t, filepath.Join(dir, name), text)
 	}
 	code, stdout, stderr := runMain(t, []string{"PATH=" + dir + ":/usr/bin:/bin", "QM_DIR=" + dir},
 		"", "_ci-gate", "queue-main", "o/r", qmSHA, "main", seconds, poll)
