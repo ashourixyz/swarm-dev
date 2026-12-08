@@ -962,6 +962,7 @@ Run everything after the design, stopping when a decision is yours.
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
+`open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 The lead runs it for each board edit.
 
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
@@ -1011,7 +1012,15 @@ The kinds:
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
   `queue_minutes` is checked against the median CI time of PR heads, and `stall_minutes` against the builders' test runs at p90.
+  `tidy_minutes` is checked against the median time between conductor collects over 14 days, rounded to 15 minutes and kept within 15 to 240.
+  A collect is an ok `swarm.sh close` of a `conduct-` agent, and the check needs 5 gaps between collects.
+  It prints a line only when the setting and the suggestion differ by more than half the smaller of the two.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+- `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
+  It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
+  Events with no ok `tidy` line say nothing of when the last tidy ran, so they are not overdue.
+  Only then does optimise run `swarm.sh tidy`, the list form that changes nothing, and count the panes it would close and the worktrees it marks `remove`.
+  A worktree `tidy` keeps, such as one with uncommitted work, does not count, and a `tidy` that fails prints a `skipped:` line.
 
 It reads each record once and writes nothing; the gh shim logs its gh calls in `.swarm/gh-calls.tsv`.
 It never changes a setting.
@@ -1052,7 +1061,9 @@ List the work that waits on nobody, one line per stall, with how long it has wai
 Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` line, with the age before the exit:
 
 - `idle: <slug> is ready with no build, for <age>, exit: <exit>`: a ready story an agent builds, with no build started and no `story/<slug>` branch, ready past `queue_minutes`, and clashing with no running build. The exit is a note to its running conductor, else `swarm.sh story --strict <slug>`.
-- `idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock`: no entry of its `depends_on` is still on the board unfinished. The age runs from the newest `merge` line of those stories in `events.tsv`.
+- `idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock`: no entry of its `depends_on` is still on the board unfinished. The age runs from the newest `merge` line of those stories in `events.tsv`. Its epic's `depends_on`, less the epic's `parent:`, has nothing open either, as `unblock` reads it.
+- `idle: <slug> is blocked by its epic's dependency <epic>, for <age>, exit: swarm.sh finish <epic>`: in place of the unblock line, for each open entry of its epic's `depends_on` that has the no-stories-left line below. An entry still being built gets no line, as the story waits on its builds. The age is the unblock line's.
+- `idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>`: an active epic with an ok `conduct` line in `events.tsv`, no story on the board whose `epic:` names it, and no child epic. A `kind: lead` story waiting on it with `after:` still names it, so that epic gets no line. The `conduct` line shows it was planned, since an epic nobody planned has no stories either. The age runs from its newest `conduct` or `report` line, since `events.tsv` does not say which epic a story was in.
 - `unmerged: <slug> <PR URL>, for <age>, exit: <exit>`: a ready story whose open PR's head passed review `queue_minutes` or more ago, which nobody merged or handed over with `swarm.sh review`. The exit is `swarm.sh review <slug> --head <sha> <PR URL>`, then with `merge = agent` `swarm.sh merge --head <sha> <PR URL>`, since merge takes only a story in review. It starts with a triage of the findings file when that lists findings.
 - `idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>`: a running conductor that herdr shows idle, in place of the ready lines of its stories. herdr cuts names at 32 characters, so the name is matched to its epic by that cut.
 

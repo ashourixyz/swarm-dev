@@ -127,6 +127,13 @@ func (f *fakeRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 	return res, nil
 }
 
+// fakeRanOther is the panic of fakeRepo's methods that Rows must never call.
+const fakeRanOther = "Rows ran a signer, read PATH or ran a probe"
+
+func (*fakeRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(fakeRanOther) }
+func (*fakeRepo) LookPath(string) (string, error)                        { panic(fakeRanOther) }
+func (*fakeRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(fakeRanOther) }
+
 // oneDeletion is a git log of one commit that names story/s and deletes its file.
 const oneDeletion = "\x00abc\tMerge story/s\n\nD\tboard/stories/s.md\n"
 

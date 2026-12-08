@@ -13,9 +13,9 @@
 # rebuild is a build of its own, and a nudge under a cut agent name counts for its story. Then docs/features.tsv itself: every row
 # has a metric, a uses entry and a baseline (a value, or unavailable:), and every role: is one policy accepts.
 # Then the section check over a fixture and docs/features.tsv: a metric naming `flow <section>` names a
-# flow_<section>.py that exists, a row landed by an epic of the 0.30 and 0.31 HLD names a column that section
-# prints, the two rows read by hand are exempt by name and fail without it, Goal 6's events have rows,
-# and Goal 11's two rows fail when their column is renamed.
+# section `swarm.sh flow` runs (one that raises or exits non-zero did not run), a row landed by an epic of
+# the 0.30 and 0.31 HLD names a column that section prints, the two rows read by hand are exempt by name and
+# fail without it, Goal 6's events have rows, and Goal 11's two rows fail when their column is renamed.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -178,7 +178,10 @@ check "docs/features.tsv: a landed date or epic, a metric, uses and a baseline o
 check "docs/features.tsv has its rows" "$(( $(wc -l < "$(dirname "${SWARM}")/../docs/features.tsv") > 40 ))" 1
 
 # The section check. A metric naming `flow <section>` (not `flow:`, and not a metric without flow) names a
-# bin/lib/flow_<section>.py that exists. A row landed by an epic of the 0.30 and 0.31 HLD also names,
+# section that ran under `swarm.sh flow` over the fixture project below, whether it is a .py file or Go: flow
+# printed its `## <section>` line and no `error: <section>:` line in that section's block. The runner prints
+# the `## ` line before it loads a section, so a missing or failing one prints it too, and one failing
+# section hides none of the others. A row landed by an epic of the 0.30 and 0.31 HLD also names,
 # after the colon, a column that section prints as a header (a tab-separated line of lowercase names, or one
 # name alone after a blank line, as panes' over_30 and test_runs' timeouts) over the fixture logs below, which
 # give each section the rows its headers need. panes and test_runs print over_30 and timeouts with no rows too;
@@ -206,36 +209,51 @@ printf '%s\n' $'2026-10-01T07:00:00Z\tstory\ts-a\t-\tok' $'2026-10-01T07:10:00Z\
   $'2026-10-01T08:00:00Z\treview-finished\ts-c\tw1:p2\tok' $'2026-10-01T08:01:00Z\treview\ts-c\tw1:p2\tok (https://github.com/o/r/pull/2)' \
   $'2026-10-01T08:10:00Z\tpane-closed\treview-s-c\tw1:p0\tok ~~ pane=w1:p2 slug=s-c role=review' \
   $'2026-10-01T11:00:00Z\treap\ttests/a_test.sh\tw1:p0\tTIMEOUT after 600s ~~ slug=s-a role=builder version=0.30.1' > "${Q}/.swarm/events.tsv"
-# One full run's end line, with the fields flow_test_runs.py reads (start, seconds, filter all, branch, load, other runs,
+# One full run's end line, with the fields test_runs reads (start, seconds, filter all, branch, load, other runs,
 # status, PID), so `flow test_runs` prints its blocks.
 printf '%s\n' $'2026-10-01T09:00:00Z\t2026-10-01T09:10:00Z\t600\t4\tall\tmain\t1.00\t10\t0\t0\t123' > "${Q}/.swarm/test-runs.tsv"
-headers() { # <section>... — `<section><TAB><word>` for each header word those sections print over the fixture,
-  # run as flow runs them (flow_report.py), without the outcomes rows flow builds first, which no header needs.
-  # A header is a line of lowercase names, or a one-name line (panes' over_30, test_runs' timeouts) straight
-  # after a blank line or the section's `## ` line.
-  local q="${Q}/.swarm"
-  { (cd "${Q}" && env -u HERDR_ENV -u SWARM_PROJECT SWARM_FINDING_REVIEWERS=codex PATH="${dir}/bin:${PATH}" python3 "${ROOT}/bin/lib/flow_report.py" \
-    0000-00-00 9999-12-30 "" "${q}/agents.tsv" "${q}/events.tsv" "${q}/findings.tsv" x code x x "" x "$@" 2>/dev/null) || true; } |
-    awk -F'\t' '/^## /{s = substr($0, 4); b = 1; next}
+flow_q() { # <section>... — `swarm.sh flow`'s stdout over the fixture project, those sections alone, with gh's
+  # stub first on PATH failing every call, so nothing leaves the machine. FLOW_SWARM names the swarm.sh (this
+  # checkout's by default). Its exit is 1 when a section failed, which ran() reads per section instead.
+  (cd "${Q}" && env -u HERDR_ENV -u SWARM_PROJECT SWARM_FLOW_SECTIONS="$*" PATH="${dir}/bin:${PATH}" \
+    bash "${FLOW_SWARM:-${SWARM}}" flow 2>/dev/null) || true
+}
+ran() { # flow's output on stdin — each section that ran: its `## <name>` line and no `error: <name>:` in its block
+  awk '/^## /{if (s != "" && !bad) print s; s = substr($0, 4); bad = 0; next}
+    index($0, "error: " s ": ") == 1 {bad = 1}
+    END {if (s != "" && !bad) print s}'
+}
+headers() { # flow's output on stdin — `<section><TAB><word>` for each header word its sections print. A header
+  # is a line of lowercase names, or a one-name line (panes' over_30, test_runs' timeouts) straight after a
+  # blank line or the section's `## ` line.
+  awk -F'\t' '/^## /{s = substr($0, 4); b = 1; next}
     /^$/{b = 1; next}
     NF > 1 || b {b = 0; for (i = 1; i <= NF; i++) if ($i !~ /^[a-z][a-z0-9_]*$/) next; for (i = 1; i <= NF; i++) print s "\t" $i}'
 }
 # The whole word after `flow ` and after its colon, so a name that only starts like a real one fails.
 SECTION_RE='^flow ([^: ]+)' COLUMN_RE='^flow [^: ]+: ([^ ,;]+)'
 section_check() { # <features.tsv> [exempt feature names, one per line] — one line per row that fails
-  local f="$1" exempt="${2-${EXEMPT}}" bad="" todo="" sections=() feature landed metric baseline uses section col
+  local f="$1" exempt="${2-${EXEMPT}}" bad="" named="" todo="" out ran seen feature landed metric baseline uses section col
   while IFS=$'\t' read -r feature landed metric baseline uses; do
     [[ "${metric}" =~ ${SECTION_RE} ]] || continue
     section="${BASH_REMATCH[1]}"
-    [[ -f "${ROOT}/bin/lib/flow_${section}.py" ]] || { bad+="${feature}: no bin/lib/flow_${section}.py"$'\n'; continue; }
+    col=""; [[ "${metric}" =~ ${COLUMN_RE} ]] && col="${BASH_REMATCH[1]}"
+    named+="${feature}"$'\t'"${landed}"$'\t'"${section}"$'\t'"${col}"$'\n'
+  done < <(tail -n +2 "${f}")
+  [[ -n "${named}" ]] || return 0
+  # One flow run over every section named, each once.
+  # shellcheck disable=SC2046 # one section name per word
+  out="$(flow_q $(cut -f3 <<< "${named%$'\n'}" | sort -u))"
+  ran="$(ran <<< "${out}")"
+  while IFS=$'\t' read -r feature landed section col; do
+    grep -Fxq "${section}" <<< "${ran}" || { bad+="${feature}: flow ${section} did not run"$'\n'; continue; }
     [[ "${HLD_EPICS}" == *" ${landed} "* ]] || continue
     ! grep -Fxq "${feature}" <<< "${exempt}" || continue
-    col=""; [[ "${metric}" =~ ${COLUMN_RE} ]] && col="${BASH_REMATCH[1]}"
     [[ -n "${col}" ]] || { bad+="${feature}: flow ${section} names no column"$'\n'; continue; }
-    todo+="${feature}"$'\t'"${section}"$'\t'"${col}"$'\n'; sections+=("${section}")
-  done < <(tail -n +2 "${f}")
+    todo+="${feature}"$'\t'"${section}"$'\t'"${col}"$'\n'
+  done <<< "${named%$'\n'}"
   if [[ -n "${todo}" ]]; then
-    local seen; seen="$(headers "${sections[@]}")"
+    seen="$(headers <<< "${out}")"
     while IFS=$'\t' read -r feature section col; do
       grep -Fxq "${section}"$'\t'"${col}" <<< "${seen}" || bad+="${feature}: flow ${section} prints no column ${col}"$'\n'
     done <<< "${todo%$'\n'}"
@@ -247,8 +265,8 @@ printf '%s\n' $'feature\tlanded\tmetric\tbaseline\tuses' $'no-section\tlead-woke
   $'old-gone\t2020-01-01\tflow no_such_section\t0\tevent:story' $'prefix\t2020-01-01\tflow lead_queue-v2: p90_min\t0\tevent:story' \
   $'col-prefix\tlead-woken\tflow lead_queue: p90_minX\t0\tevent:story' > "${dir}/bad.tsv"
 check "a missing flow section fails on any row; a column the section does not print, or none, fails on a row of the HLD's epics; a name that only starts like a real one fails" \
-  "$(section_check "${dir}/bad.tsv")" "$(printf '%s\n' 'no-section: no bin/lib/flow_no_such_section.py' \
-  'bare: flow lead_queue names no column' 'old-gone: no bin/lib/flow_no_such_section.py' 'prefix: no bin/lib/flow_lead_queue-v2.py' \
+  "$(section_check "${dir}/bad.tsv")" "$(printf '%s\n' 'no-section: flow no_such_section did not run' \
+  'bare: flow lead_queue names no column' 'old-gone: flow no_such_section did not run' 'prefix: flow lead_queue-v2 did not run' \
   'no-column: flow lead_queue prints no column no_such_column' 'col-prefix: flow lead_queue prints no column p90_minX')"
 printf '%s\n' $'feature\tlanded\tmetric\tbaseline\tuses' $'flow-bare\tlead-woken\tflow: builders_mean\t0\tevent:story' \
   $'no-flow\tlead-woken\toutcomes: story_merged share\t0\tevent:story' $'column\tlead-woken\tflow lead_queue: p90_min\t0\tevent:story' \
@@ -257,6 +275,17 @@ check "with the HLD deleted from the board, a row of its epics still has its col
   "$(HLD="${dir}/no-such-hld.md" section_check "${dir}/bad.tsv" | grep '^no-column')" 'no-column: flow lead_queue prints no column no_such_column'
 check "flow: and a metric without flow pass; a column the section prints passes; outside the HLD's epics no column is read" \
   "$(section_check "${dir}/good.tsv")" ""
+# A copy of bin/ with two sections that fail after their `## ` line: aa_boom raises at its first line, and
+# ab_exit prints its one column and then exits 3. Each did not run, though flow printed its heading, and
+# lead_queue, run in the same flow, still did.
+mkdir -p "${dir}/failing"; cp -R "${ROOT}/bin" "${dir}/failing/"
+printf 'raise RuntimeError("boom")\n' > "${dir}/failing/bin/lib/flow_aa_boom.py"
+printf 'import sys\nprint("x")\nsys.exit(3)\n' > "${dir}/failing/bin/lib/flow_ab_exit.py"
+printf '%s\n' $'feature\tlanded\tmetric\tbaseline\tuses' $'boom\tlead-woken\tflow aa_boom: x\t0\tevent:story' \
+  $'exits\tlead-woken\tflow ab_exit: x\t0\tevent:story' $'beside\tlead-woken\tflow lead_queue: p90_min\t0\tevent:story' > "${dir}/failing.tsv"
+check "a section that raises, or prints its column and exits non-zero, did not run; the section beside them did" \
+  "$(FLOW_SWARM="${dir}/failing/bin/swarm.sh" section_check "${dir}/failing.tsv")" \
+  "$(printf '%s\n' 'boom: flow aa_boom did not run' 'exits: flow ab_exit did not run')"
 check "docs/features.tsv passes the section check" "$(section_check "${ROOT}/docs/features.tsv")" ""
 check "without its exemption, lead-woken incidents fails" "$(section_check "${ROOT}/docs/features.tsv" '')" \
   "lead-woken incidents: flow incidents prints no column lead-hand"

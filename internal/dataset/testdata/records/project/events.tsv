@@ -1,0 +1,6 @@
+2026-09-02T11:00:00Z	tell:findings	easy-easy	w:1	ok
+2026-09-02T13:00:00Z	tell:findings	easy-hard	w:1	ok
+2026-09-02T14:00:00Z	tell:findings	easy-hard	w:1	ok
+2026-09-04T08:00:00Z	escalate	escalated	w:1	ok (ci-red-2: sonnet -> opus)
+2026-09-04T10:00:00Z	escalate	escalated	w:1	ok (attempt 3)
+2026-09-04T10:30:00Z	escalate	escalated	w:1	failed (exit 1)

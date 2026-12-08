@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -39,9 +40,20 @@ var leaves = map[string][]string{
 	signalsFile: {"os/signal", "syscall"},
 }
 
-// hasLeave reports whether file alone may import imp.
+// sectionsPkg is internal/sections, by its slash path relative to the root. Its section runner
+// recovers a section's panic and prints the goroutine's stack, as the Go runtime prints a panic
+// nothing recovers, so it needs runtime/debug.
+const sectionsPkg = "internal/sections"
+
+// pkgLeaves is, for each package by its slash path relative to the root, the packages its files alone
+// may import. A package below it gets no leave of its own.
+var pkgLeaves = map[string][]string{
+	sectionsPkg: {"runtime/debug"},
+}
+
+// hasLeave reports whether file alone, or the files of its package alone, may import imp.
 func hasLeave(file, imp string) bool {
-	return slices.Contains(leaves[file], imp)
+	return slices.Contains(leaves[file], imp) || slices.Contains(pkgLeaves[path.Dir(file)], imp)
 }
 
 // importFinding is one import the rule fails.
@@ -176,6 +188,40 @@ func TestImportsEscapedPath(t *testing.T) {
 	}
 }
 
+// If the package leave stops reaching internal/sections, its runner cannot recover a panic with its
+// stack; if it reaches another package, or a package below internal/sections, any package could
+// import runtime/debug. Either way this goes red. The tree is made here, as the fixture trees under
+// testdata/imports/ hold no internal/sections.
+func TestImportsPackageLeave(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"internal/sections/run.go":   "package sections\n\nimport _ \"runtime/debug\"\n",
+		"internal/sections/sub/x.go": "package sub\n\nimport _ \"runtime/debug\"\n",
+		"internal/rules/rules.go":    "package rules\n\nimport _ \"runtime/debug\"\n",
+	}
+	for rel, src := range files {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	records, err := walk(root, fixtureModule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const notAllowed = "a standard package not on the allowed list"
+	want := []string{
+		"internal/rules/rules.go:3: " + fixtureModule + "/internal/rules imports runtime/debug: " + notAllowed,
+		"internal/sections/sub/x.go:3: " + fixtureModule + "/internal/sections/sub imports runtime/debug: " + notAllowed,
+	}
+	if got := findingLines(importFindings(records, fixtureModule)); !slices.Equal(got, want) {
+		t.Errorf("findings on runtime/debug imports:\n got %s\nwant %s", strings.Join(got, "\n     "), strings.Join(want, "\n     "))
+	}
+}
+
 // TestRealTreeImports applies the rule to the module itself, and logs the allowed list.
 func TestRealTreeImports(t *testing.T) {
 	root, module := moduleRoot(t)
@@ -186,6 +232,9 @@ func TestRealTreeImports(t *testing.T) {
 	t.Logf("standard packages a package outside the four adapters may import: %s", strings.Join(allowedStd, " "))
 	for _, file := range slices.Sorted(maps.Keys(leaves)) {
 		t.Logf("and %s alone may import %s", file, strings.Join(leaves[file], " "))
+	}
+	for _, pkg := range slices.Sorted(maps.Keys(pkgLeaves)) {
+		t.Logf("and the files of %s alone may import %s", pkg, strings.Join(pkgLeaves[pkg], " "))
 	}
 	if !slices.ContainsFunc(records, func(r fileRecord) bool { return r.pkg == module+"/cmd/swarm" }) {
 		t.Errorf("the walk of %s found no file of cmd/swarm", root)

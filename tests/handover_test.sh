@@ -11,6 +11,8 @@
 # the lead's memory folder is in it, though one sits where Claude Code keeps it for the project; with
 # --memory <dir> that folder's files are. An out dir that is not empty, or is inside the project's repo,
 # is refused.
+# The keep-list checks run handover over tests/diff_fixtures_handover.sh's project: only the files a KEEP
+# entry names are copied, and every other file is listed as skipped and never opened.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -272,6 +274,46 @@ mkdir -p "${T}/.claude/swarm"; printf 'board_dir = %s\n' "${B}/docs" > "${T}/.cl
 sw "${T}" handover "${ROOT}/ht" > "${ROOT}/out" 2>&1 || { echo "FAIL handover of t exited non-zero:"; cat "${ROOT}/out"; fails=$((fails + 1)); }
 check "with a project that is no git repo, RESTORE.md puts the board in a repo of its own" "1" \
   "$(grep -cF "Its board is in a repo of its own (${B})" "${ROOT}/ht/RESTORE.md" 2>/dev/null)"
+
+# --- The keep list (KEEP and KEEP_MEMORY in bin/lib/handover.py), over diff_fixtures_handover.sh's project:
+# its .swarm/ holds one file of each KEEP kind, an unknown file at the top and one in each kept folder, and
+# credential names in kept folders; its memory folder two notes and a file that is not .md.
+# shellcheck source=tests/diff_fixtures_handover.sh
+source "${REPO}/tests/diff_fixtures_handover.sh"
+K="${ROOT}/k" KM="${ROOT}/km" HK="${ROOT}/hk"
+handover_keep_project "${K}" "${KM}"
+sw "${K}" handover "${HK}" --memory "${KM}" > "${ROOT}/out" 2>&1 || { echo "FAIL handover of k exited non-zero:"; cat "${ROOT}/out"; exit 1; }
+check "every KEEP kind's file is copied, and no other file of .swarm/" \
+  "$(printf '%s\n' "${HANDOVER_KEEP_FILES[@]}" | LC_ALL=C sort)" "$(cd "${HK}/swarm" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
+differs=""
+for f in "${HANDOVER_KEEP_FILES[@]}"; do
+  case "${f}" in agents.tsv|events.tsv) continue ;; esac   # scrubbed of session ids, checked above
+  cmp -s "${K}/.swarm/${f}" "${HK}/swarm/${f}" || differs+="${f} "
+done
+check "each copied KEEP file is its source byte for byte" "" "${differs}"
+not_kept=": not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+check "each unknown file, and the memory file that is not .md, is skipped with the not-a-record line" \
+  "$({ handover_unknown_files | sed "s|^|- swarm/|; s|\$|${not_kept}|"; echo "- memory/settings.json${not_kept}"; } | LC_ALL=C sort)" \
+  "$(grep -F "${not_kept}" "${HK}/RESTORE.md" | LC_ALL=C sort)"
+check "the memory folder's notes are copied, at any depth, and nothing else of it" $'lead.md\nsub/deep.md' \
+  "$(cd "${HK}/memory" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
+check "a credential name in a kept folder, in a shape a KEEP entry matches, is skipped as a credential" \
+  "- swarm/briefs/x-token.md: its name looks like a credential, so it was not read
+- swarm/e1/aws-key.json: its name looks like a credential, so it was not read" \
+  "$(grep -E '^- swarm/(briefs/x-token\.md|e1/aws-key\.json):' "${HK}/RESTORE.md")"
+# With every unknown file and the memory file that is not .md at mode 000, a run that opened one would fail.
+# Under root a mode-000 file can still be read, so the check is left out there.
+if [[ "$(id -u)" == 0 ]]; then
+  echo "skip with the files no KEEP entry names at mode 000, the handover still succeeds (root reads mode-000 files)"
+else
+  while IFS= read -r f; do chmod 000 "${K}/.swarm/${f}"; done < <(handover_unknown_files)
+  chmod 000 "${KM}/settings.json"
+  rc=0; sw "${K}" handover "${ROOT}/hk2" --memory "${KM}" > "${ROOT}/out" 2>&1 || rc=$?
+  while IFS= read -r f; do chmod 644 "${K}/.swarm/${f}"; done < <(handover_unknown_files)
+  chmod 644 "${KM}/settings.json"
+  check "with the files no KEEP entry names at mode 000, the handover still succeeds, so none was opened" \
+    "0|$(grep -cF "${not_kept}" "${HK}/RESTORE.md")" "${rc}|$(grep -cF "${not_kept}" "${ROOT}/hk2/RESTORE.md" 2>/dev/null)"
+fi
 
 if (( fails > 0 )); then echo "${fails} failed"; exit 1; fi
 echo "all passed"

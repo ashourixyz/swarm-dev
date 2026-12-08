@@ -435,6 +435,8 @@ cannot list its agents or the board's `touches` cannot be read, where plain `sto
 cannot tell. Then nothing is known to be open, so the message says to retry the story, not to wait
 for a merge. `--strict` may come before or after the slug. Conductors always pass
 `--strict`.
+`story --strict` also refuses a slug that starts with `fix-main-`, unless swarm.sh wrote it as a fix-main story: the slug is `fix-main-<short sha>`, and `events.tsv` has the `main-red` line for that sha.
+git ignores `<board>/stories/fix-main-*.md` in the clone, so a planner's story with that prefix never reaches a commit.
 
 With `max_load` set, `story --strict` also refuses while the machine's 1-minute load per core is over it, naming the load (reference-models.md § Settings).
 The conductor logs a `hold` line for the story with that load, and starts it in a later wave, once the load has dropped.
@@ -1394,6 +1396,8 @@ At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the sam
 In this repository, `make test-docker` runs `make test` inside a Linux container.
 A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
 `scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.
+`make test` and `scripts/select-tests.sh --run` switch to it on their own when the binary finds a process start takes over 0.5 s and docker answers.
+With no docker they give each file three times its `TEST_FILE_TIMEOUT`.
 It takes the same `TESTS`, `JOBS` and `SHARD`, with `JOBS` 4 when none is given, and the container gets 4 CPUs.
 The image has the Ubuntu and Go that the test-shard job in `.github/workflows/ci.yml` names, so a change there reaches the container.
 The checkout is mounted read-only, and the container copies its tracked files and the untracked ones git does not ignore, so an ignored file such as a `.env` never reaches it.
