@@ -50,7 +50,8 @@ func agentWhere(c *call) int {
 		return c.die(exitUsage, "_agent-where takes <name> <own panes> <state dir> <agent list> <pane list> "+
 			"<workspace list>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	name, ownText, state, agentList, paneList, wsList := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5]
+	name, ownText, state, lists := c.args[0], c.args[1], c.args[2], c.args[3:]
+	agentList, paneList, wsList := lists[0], lists[1], lists[2]
 	agents, ok := herdrList(agentList, whereAgents)
 	if !ok {
 		return whereFail(c, whereNotJSON)
