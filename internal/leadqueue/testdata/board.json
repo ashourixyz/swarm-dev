@@ -1,0 +1,677 @@
+{
+ "recorded": {
+  "python": "3.14.7"
+ },
+ "board": {
+  "home": "home",
+  "projects": {
+   "main": {
+    "git": true,
+    "commits": [
+     {
+      "write": {
+       "board/stories/gone-story.md": "---\nstatus: review\ncosts: money\n---\n",
+       "board/stories/gone-free.md": "---\nstatus: review\ncosts: none\n---\n",
+       "board/epics/gone-epic.md": "---\nstatus: review\ncosts: money\n---\n",
+       "board/stories/head-only.md": "---\nstatus: review\ncosts:\n  - none  # nothing\n---\n",
+       "board/stories/kept-file.md": "---\nstatus: review\ncosts: none\n---\n"
+      },
+      "hex": {
+       "board/stories/bad-bytes.md": "2d2d2d0a7374617475733a207265766965770a636f7374733a206e6f6e6520ff0a2d2d2d0a"
+      }
+     },
+     {
+      "remove": [
+       "board/stories/gone-story.md",
+       "board/stories/gone-free.md",
+       "board/epics/gone-epic.md",
+       "board/stories/bad-bytes.md"
+      ]
+     }
+    ],
+    "files": {
+     ".claude/swarm/config": "# board_dir = wrong\nboard_dir = board   # the board's folder\nmerge=agent\n  codex  =  off  \nBad-Key = x\nlimit_x = 1 = 2\n",
+     "board/stories/body-key.md": "---\nstatus: ready\nkind: code\n---\n\nheld_for: someone\nkept: yes\nepic: body-epic\nstatus: review\n",
+     "board/stories/state-base.md": "---\nstatus: ready\nepic: own-epic\n---\n",
+     ".swarm/board-state/stories/state-base": "status: review\nstatus@base: ready\nepic: state-epic\n",
+     "board/stories/state-stale.md": "---\nstatus: blocked\nheld_by: parent\n---\n",
+     ".swarm/board-state/stories/state-stale": "status: review\nstatus@base: ready\n",
+     "board/stories/state-nobase.md": "---\nstatus: ready\n---\n",
+     ".swarm/board-state/stories/state-nobase": "status: review\n",
+     "board/stories/crlf.md": "---\r\nstatus: review\r\nkept: yes\r\ncosts: none\r\nepic: crlf-epic\r\n---\r\n",
+     "board/stories/escalated.md": "---\nstatus: ready\nkind: lead\nescalated_from: build\n---\n",
+     "board/stories/blocked-held.md": "---\nstatus: blocked\nheld_by: parent\n---\n",
+     "board/stories/blocked-plain.md": "---\nstatus: blocked\n---\n",
+     "board/stories/alert-code.md": "---\nstatus: ready\nkind: code\n---\n",
+     "board/stories/alert-lead.md": "---\nstatus: ready\nkind: lead\n---\n",
+     "board/stories/alert-nokind.md": "---\nstatus: ready\n---\n",
+     "board/stories/alert-held.md": "---\nstatus: ready\nheld_for: user\n---\n",
+     "board/stories/costs-block.md": "---\nstatus: review\ncosts:  # what it costs\n  # a comment line\n\n  - none\n  - \"money\"   # a quoted one\nepic: e1\n---\n",
+     "board/stories/costs-none-block.md": "---\ncosts:\n  - None  # nothing\nkind: code\n---\n",
+     "board/stories/costs-list.md": "---\ncosts: [ 'none' ]\n---\n",
+     "board/stories/costs-money.md": "---\ncosts: money\n---\n",
+     "board/stories/costs-missing.md": "---\nstatus: review\n---\n",
+     "board/stories/costs-twice.md": "---\ncosts: none\ncosts: money\n---\n",
+     "board/stories/costs-body.md": "---\nstatus: review\n---\ncosts: money\n",
+     "board/stories/both.md": "---\nstatus: ready\n---\n",
+     "board/epics/both.md": "---\nstatus: review\n---\n",
+     "board/epics/live-epic.md": "---\nstatus: blocked\nheld_by: x\n---\n",
+     "board/stories/.hidden.md": "---\nstatus: review\n---\n",
+     "board/stories/notes.txt": "not a story\n",
+     "board/stories/kept-file.md": "---\nstatus: review\nkept: yes\ncosts: none\n---\n"
+    },
+    "dirs": [
+     "board/stories/dir.md"
+    ],
+    "remove": [
+     "board/stories/head-only.md"
+    ]
+   },
+   "tilde": {
+    "git": false,
+    "commits": [],
+    "files": {
+     ".claude/swarm/config": "board_dir = ~/tb  # under home\n",
+     "~/tb/stories/t.md": "---\nstatus: review\n---\n",
+     ".swarm/board-state/stories/t": "status: ready\nstatus@base: review\n"
+    },
+    "dirs": [],
+    "remove": []
+   },
+   "default": {
+    "git": false,
+    "commits": [],
+    "files": {
+     "docs/stories/d.md": "---\nstatus: blocked\nheld_by: p\n---\n"
+    },
+    "dirs": [],
+    "remove": []
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "the board, from a config line with a comment",
+   "project": "main",
+   "do": "dir",
+   "want": {
+    "value": "<root>/main/board"
+   }
+  },
+  {
+   "name": "the config's loose lines",
+   "project": "main",
+   "do": "cfg",
+   "want": {
+    "value": {
+     "board_dir": "board",
+     "merge": "agent",
+     "codex": "off",
+     "limit_x": "1 = 2"
+    }
+   }
+  },
+  {
+   "name": "board_dir with ~",
+   "project": "tilde",
+   "do": "dir",
+   "want": {
+    "value": "<root>/home/tb"
+   }
+  },
+  {
+   "name": "no config",
+   "project": "default",
+   "do": "dir",
+   "want": {
+    "value": "<root>/default/docs"
+   }
+  },
+  {
+   "name": "a key only in the body is not waiting",
+   "project": "main",
+   "do": "still_waiting",
+   "slug": "body-key",
+   "what": "merge",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a key only in the body is not kept",
+   "project": "main",
+   "do": "still_waiting",
+   "slug": "body-key",
+   "what": "kept",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a key only in the body is no epic",
+   "project": "main",
+   "do": "story_epic",
+   "slug": "body-key",
+   "want": {
+    "value": ""
+   }
+  },
+  {
+   "name": "state with a matching @base",
+   "project": "main",
+   "do": "still_waiting",
+   "slug": "state-base",
+   "what": "merge",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "state's epic with no @base",
+   "project": "main",
+   "do": "story_epic",
+   "slug": "state-base",
+   "want": {
+    "value": "state-epic"
+   }
+  },
+  {
+   "name": "state with a stale @base",
+   "project": "main",
+   "do": "blocked_now",
+   "slug": "state-stale",
+   "held_by": true,
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "state without @base",
+   "project": "main",
+   "do": "still_waiting",
+   "slug": "state-nobase",
+   "what": "merge",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "state under the tilde board",
+   "project": "tilde",
+   "do": "still_waiting",
+   "slug": "t",
+   "what": "merge",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "CRLF kept",
+   "project": "main",
+   "do": "still_waiting",
+   "slug": "crlf",
+   "what": "kept",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "CRLF epic",
+   "project": "main",
+   "do": "story_epic",
+   "slug": "crlf",
+   "want": {
+    "value": "crlf-epic"
+   }
+  },
+  {
+   "name": "CRLF costs none",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "crlf",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "escalated lead story",
+   "project": "main",
+   "do": "still_waiting",
+   "slug": "escalated",
+   "what": "held",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "blocked with held_by",
+   "project": "main",
+   "do": "blocked_now",
+   "slug": "blocked-held",
+   "held_by": true,
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "blocked with no held_by, held_by asked",
+   "project": "main",
+   "do": "blocked_now",
+   "slug": "blocked-plain",
+   "held_by": true,
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "blocked with no held_by",
+   "project": "main",
+   "do": "blocked_now",
+   "slug": "blocked-plain",
+   "held_by": false,
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "blocked epic with held_by",
+   "project": "main",
+   "do": "blocked_now",
+   "slug": "live-epic",
+   "held_by": true,
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "blocked in the docs board",
+   "project": "default",
+   "do": "blocked_now",
+   "slug": "d",
+   "held_by": true,
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "no board file is not blocked",
+   "project": "main",
+   "do": "blocked_now",
+   "slug": "nowhere",
+   "held_by": false,
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a story before an epic of its slug",
+   "project": "main",
+   "do": "still_waiting",
+   "slug": "both",
+   "what": "merge",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "alert, an agent kind",
+   "project": "main",
+   "do": "alert_waiting",
+   "slug": "alert-code",
+   "kinds": [
+    "code",
+    "docs"
+   ],
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "alert, a lead kind",
+   "project": "main",
+   "do": "alert_waiting",
+   "slug": "alert-lead",
+   "kinds": [
+    "code",
+    "docs"
+   ],
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "alert, no kind",
+   "project": "main",
+   "do": "alert_waiting",
+   "slug": "alert-nokind",
+   "kinds": [],
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "alert, held",
+   "project": "main",
+   "do": "alert_waiting",
+   "slug": "alert-held",
+   "kinds": [
+    "code"
+   ],
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "alert, an epic only",
+   "project": "main",
+   "do": "alert_waiting",
+   "slug": "live-epic",
+   "kinds": [
+    "code"
+   ],
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "alert, blocked",
+   "project": "main",
+   "do": "alert_waiting",
+   "slug": "blocked-plain",
+   "kinds": [],
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "the board's stories",
+   "project": "main",
+   "do": "stories",
+   "want": {
+    "value": [
+     ".hidden",
+     "alert-code",
+     "alert-held",
+     "alert-lead",
+     "alert-nokind",
+     "blocked-held",
+     "blocked-plain",
+     "body-key",
+     "both",
+     "costs-block",
+     "costs-body",
+     "costs-list",
+     "costs-missing",
+     "costs-money",
+     "costs-none-block",
+     "costs-twice",
+     "crlf",
+     "dir",
+     "escalated",
+     "kept-file",
+     "state-base",
+     "state-nobase",
+     "state-stale"
+    ]
+   }
+  },
+  {
+   "name": "a costs block list with comments",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "costs-block",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "a costs block list of None",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "costs-none-block",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a costs flow list of none",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "costs-list",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "costs money",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "costs-money",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "no costs",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "costs-missing",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "the first costs line only",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "costs-twice",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "costs in the body only",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "costs-body",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a story deleted in git, money",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "gone-story",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "a story deleted in git, none",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "gone-free",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a deleted story's text",
+   "project": "main",
+   "do": "story_text",
+   "slug": "gone-free",
+   "want": {
+    "value": "---\nstatus: review\ncosts: none\n---\n"
+   }
+  },
+  {
+   "name": "an unreadable deleted story is money",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "nowhere",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "an unreadable deleted story has no text",
+   "project": "main",
+   "do": "story_text",
+   "slug": "nowhere",
+   "want": {
+    "value": null
+   }
+  },
+  {
+   "name": "a deleted epic is not money",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "gone-epic",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a deleted epic is an epic",
+   "project": "main",
+   "do": "is_epic",
+   "slug": "gone-epic",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "a live epic is an epic",
+   "project": "main",
+   "do": "is_epic",
+   "slug": "live-epic",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "no epic",
+   "project": "main",
+   "do": "is_epic",
+   "slug": "nowhere",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a story in HEAD only",
+   "project": "main",
+   "do": "story_text",
+   "slug": "head-only",
+   "want": {
+    "value": "---\nstatus: review\ncosts:\n  - none  # nothing\n---\n"
+   }
+  },
+  {
+   "name": "a story in HEAD only, its costs",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "head-only",
+   "want": {
+    "value": false
+   }
+  },
+  {
+   "name": "a live story's text",
+   "project": "main",
+   "do": "story_text",
+   "slug": "crlf",
+   "want": {
+    "value": "---\nstatus: review\nkept: yes\ncosts: none\nepic: crlf-epic\n---\n"
+   }
+  },
+  {
+   "name": "a git answer that is not UTF-8",
+   "project": "main",
+   "do": "story_text",
+   "slug": "bad-bytes",
+   "want": {
+    "error": "'utf-8' codec can't decode byte 0xff in position 31: invalid start byte"
+   }
+  },
+  {
+   "name": "a git answer that is not UTF-8, its costs",
+   "project": "main",
+   "do": "costs_money",
+   "slug": "bad-bytes",
+   "want": {
+    "error": "'utf-8' codec can't decode byte 0xff in position 31: invalid start byte"
+   }
+  },
+  {
+   "name": "no git under the board is money",
+   "project": "tilde",
+   "do": "costs_money",
+   "slug": "nowhere",
+   "want": {
+    "value": true
+   }
+  },
+  {
+   "name": "a limit of 20",
+   "project": "main",
+   "do": "agent_name",
+   "slug": "a-very-long-story-slug-for-names",
+   "limit": 20,
+   "want": {
+    "value": "a-very-long-story-sl"
+   }
+  },
+  {
+   "name": "a limit of 20, a review agent",
+   "project": "main",
+   "do": "agent_name",
+   "slug": "review-a-very-long-story-slug",
+   "limit": 20,
+   "want": {
+    "value": "review-a-very-long-s"
+   }
+  },
+  {
+   "name": "the default limit",
+   "project": "main",
+   "do": "agent_name",
+   "slug": "Ünïcode_Slug-with-a-long-tail-past-32",
+   "limit": 32,
+   "want": {
+    "value": "s-n-code_slug-with-a-long-tail-p"
+   }
+  },
+  {
+   "name": "a limit of 0",
+   "project": "main",
+   "do": "agent_name",
+   "slug": "slug",
+   "limit": 0,
+   "want": {
+    "value": ""
+   }
+  },
+  {
+   "name": "a negative limit",
+   "project": "main",
+   "do": "agent_name",
+   "slug": "9lives",
+   "limit": -3,
+   "want": {
+    "value": "s9li"
+   }
+  },
+  {
+   "name": "a negative limit past the name",
+   "project": "main",
+   "do": "agent_name",
+   "slug": "ab",
+   "limit": -9,
+   "want": {
+    "value": ""
+   }
+  }
+ ]
+}
