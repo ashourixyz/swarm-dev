@@ -48,10 +48,32 @@ jobs:
         run: |
           git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
           bash "${RUNNER_TEMP}/board-only.sh"
+      # A PR checks only its changed files in the glob below; the merge queue and a push to main check them all.
+      # BASE_SHA is the PR's base, and HEAD is GitHub's merge of the PR into it, so the diff is the PR's own change.
       - name: Run shellcheck
         if: steps.gate.outputs.board_only != 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         # shellcheck is preinstalled on GitHub's ubuntu runners.
-        run: shellcheck bin/swarm.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
+        run: |
+          all=(bin/swarm.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh)
+          if [ "${EVENT_NAME:-${GITHUB_EVENT_NAME:-}}" = pull_request ]; then
+            changed=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD)
+            files=()
+            for f in "${all[@]}"; do
+              if grep -qxF -- "$f" <<< "$changed"; then files+=("$f"); fi
+            done
+          else
+            files=("${all[@]}")
+          fi
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No shell file in the glob changed: nothing to check."
+            exit 0
+          fi
+          echo "shellcheck checks ${#files[@]} file(s):"
+          printf '  %s\n' "${files[@]}"
+          shellcheck "${files[@]}"
       - name: Compile bin/lib/*.py and scripts/select_tests.py
         if: steps.gate.outputs.board_only != 'true'
         run: python3 -m py_compile bin/lib/*.py scripts/select_tests.py

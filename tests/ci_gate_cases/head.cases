@@ -1,0 +1,380 @@
+# head.cases — ci_gate's head mode, `head <owner/repo> <sha> [<base> <pr> <changed> [<memo>]]`
+# (bin/lib/ci_gate.py, the "head" arm and head_expected): the head's check runs and statuses, a check run
+# needed. Given <base> and the rest, and with no check red, each workflow a pull_request at the head
+# runs waits until its newest pull_request run on the head finishes, and is red when that run finished
+# other than green. A red head is red whatever has run, so the workflows are read only when nothing is
+# red. A workflow whose triggers are not read is not waited on, and a second line names it. <memo> keeps
+# the workflows read, so a later run reads none. It prints the red and waiting lines, or the passes when
+# there are none; exit 1 is red, 2 waiting. tests/ci_gate_cases_test.sh says how to read this file.
+sides: python go
+
+case the bare form board-only.sh uses: a green check run and status are green
+args head o/r abc1234def
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/build","state":"success"}]}
+want out test (success); ci/build (success)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+
+case a red head prints its red checks, then those still waiting
+args head o/r abc1234def
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":3,"check_runs":[{"name":"lint","status":"in_progress"},{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/8"},{"name":"vet","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"deploy","state":"error","target_url":"https://ci.example/3"}]}
+want out test (failure) https://github.com/o/r/actions/runs/7/job/8; deploy (error) https://ci.example/3; lint (in_progress)
+want exit 1
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+
+case a pending head prints what it waits on, and no green check
+args head o/r abc1234def
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"queued"},{"name":"vet","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"docs","state":"pending"}]}
+want out test (queued); docs (pending)
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+
+case a status alone is not green: head needs a check run, as base does not
+args head o/r abc1234def
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":0,"check_runs":[]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/build","state":"success"}]}
+want out no check runs
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+
+case a red head with expected workflows reads no workflow
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/8"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out test (failure) https://github.com/o/r/actions/runs/7/job/8
+want exit 1
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+
+case an expected workflow whose newest run is green, read at the merge commit that merges the head
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  out {"sha":"fed4321cba","parents":[{"sha":"0b0b0b0"},{"sha":"abc1234def"}]}
+gh api repos/o/r/contents/.github/workflows?ref=fed4321cba
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=fed4321cba
+  out on:
+  out   pull_request:
+  out     branches: [main]
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":1,"workflows":[{"path":".github/workflows/ci.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"completed","conclusion":"success","html_url":"https://github.com/o/r/actions/runs/10"}]}
+want out test (success)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=fed4321cba
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=fed4321cba
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case a pull_request workflow with no run on the head waits, and a push run on it is not the PR's
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+  out on: [push, pull_request]
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":1,"workflows":[{"path":".github/workflows/ci.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":2,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"push","head_sha":"abc1234def","status":"completed","conclusion":"success"},{"id":11,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"0ther5ha","status":"completed","conclusion":"success"}]}
+want out .github/workflows/ci.yml (no run on abc1234)
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case only the newest pull_request run counts: an older green run a newer red one replaced is over
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"},{"type":"file","name":"lint.yml","path":".github/workflows/lint.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+  out on: pull_request
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/lint.yml?ref=abc1234def
+  out on: pull_request
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":2,"workflows":[{"path":".github/workflows/ci.yml","state":"active"},{"path":".github/workflows/lint.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":4,"workflow_runs":[{"id":12,"path":".github/workflows/ci.yml@refs/heads/main","event":"pull_request","head_sha":"abc1234def","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/12"},{"id":11,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"completed","conclusion":"success","html_url":"https://github.com/o/r/actions/runs/11"},{"id":20,"path":".github/workflows/lint.yml","event":"pull_request","head_sha":"abc1234def","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/20"},{"id":21,"path":".github/workflows/lint.yml","event":"pull_request","head_sha":"abc1234def","status":"in_progress","html_url":"https://github.com/o/r/actions/runs/21"}]}
+want out .github/workflows/ci.yml (failure) https://github.com/o/r/actions/runs/12; .github/workflows/lint.yml (in_progress)
+want exit 1
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/lint.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case a workflow Actions has disabled is not waited on
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"},{"type":"file","name":"old.yml","path":".github/workflows/old.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+  out on: pull_request
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/old.yml?ref=abc1234def
+  out on: pull_request
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":2,"workflows":[{"path":".github/workflows/ci.yml","state":"active"},{"path":".github/workflows/old.yml","state":"disabled_inactivity"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"completed","conclusion":"skipped"}]}
+want out test (success)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/old.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case a workflow whose triggers are not read is not waited on, and a second line names it
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"},{"type":"file","name":"odd.yml","path":".github/workflows/odd.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+  out on: pull_request
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/odd.yml?ref=abc1234def
+  out name: odd
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":2,"workflows":[{"path":".github/workflows/ci.yml","state":"active"},{"path":".github/workflows/odd.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"queued"}]}
+want out .github/workflows/ci.yml (queued)
+want out not waited on: .github/workflows/odd.yml (triggers not read: no on: key)
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/odd.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case with no workflow waited on but one not read, no run is read and the second line still names it
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"odd.yml","path":".github/workflows/odd.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/odd.yml?ref=abc1234def
+  out name: odd
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":1,"workflows":[{"path":".github/workflows/odd.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+want out test (success)
+want out not waited on: .github/workflows/odd.yml (triggers not read: no on: key)
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/odd.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+
+case the memo form: the second run takes the workflows from the memo, and reads the checks and runs again
+args head o/r abc1234def main 12 1 {dir}/memo
+again
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"},{"type":"file","name":"odd.yml","path":".github/workflows/odd.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+  out on: pull_request
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/odd.yml?ref=abc1234def
+  out name: odd
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":2,"workflows":[{"path":".github/workflows/ci.yml","state":"active"},{"path":".github/workflows/odd.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"in_progress"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"completed","conclusion":"success"}]}
+want out .github/workflows/ci.yml (in_progress)
+want out not waited on: .github/workflows/odd.yml (triggers not read: no on: key)
+want out test (success)
+want out not waited on: .github/workflows/odd.yml (triggers not read: no on: key)
+want exit 2
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/odd.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case under the poll cache, as wait-pr runs it, the second run takes the kept reads and the memo, and reads gh for none
+args head o/r abc1234def main 12 1 {dir}/expected
+env SWARM_POLL_CACHE={dir}/poll-cache
+env SWARM_POLL_CACHE_SECONDS=60
+env SWARM_POLL_CACHE_AGE={dir}/age
+again
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+  out on: pull_request
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":1,"workflows":[{"path":".github/workflows/ci.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"in_progress"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"completed","conclusion":"success"}]}
+want out .github/workflows/ci.yml (in_progress)
+want out .github/workflows/ci.yml (in_progress)
+want exit 2
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case a run read that fails ends the run in error, after the workflows are read
+args head o/r abc1234def main 12 1
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/commits/refs/pull/12/merge
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=abc1234def
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+  out on: pull_request
+gh api --paginate repos/o/r/actions/workflows?per_page=100
+  out {"total_count":1,"workflows":[{"path":".github/workflows/ci.yml","state":"active"}]}
+gh api repos/o/r/compare/main...abc1234def
+  out {"files":[{"filename":"src/a.go","status":"modified"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+  out {"total_count":2,"workflow_runs":[{"id":10,"path":".github/workflows/ci.yml","event":"pull_request","head_sha":"abc1234def","status":"queued"}]}
+want out error repos/o/r/actions/runs?head_sha=abc1234def&per_page=100: read 1 of 2
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+want call api repos/o/r/commits/refs/pull/12/merge
+want call api repos/o/r/contents/.github/workflows?ref=abc1234def
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=abc1234def
+want call api --paginate repos/o/r/actions/workflows?per_page=100
+want call api repos/o/r/compare/main...abc1234def
+want call api --paginate repos/o/r/actions/runs?head_sha=abc1234def&per_page=100
+
+case a base and PR with no changed count ends the run in error once the checks are read
+args head o/r abc1234def main 12
+gh api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out error list index out of range
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234def/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234def/status?per_page=100
+
+case no sha is an error before any read
+args head o/r
+want out error list index out of range
+want exit 3
