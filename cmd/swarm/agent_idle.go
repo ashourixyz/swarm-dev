@@ -22,7 +22,7 @@ const (
 )
 
 func init() {
-	// hooks/agent-state.sh runs it on its report path, for working, idle and blocked, with no frame.
+	// No caller yet: hooks/agent-state.sh will run it on its report path, with no frame.
 	register("_agent-idle", entry{run: agentIdle})
 }
 

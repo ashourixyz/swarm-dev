@@ -7,9 +7,9 @@
 path_within() { [[ "$2" == / || "$1" == "$2" || "${1#"$2"/}" != "$1" ]]; }   # loose-match: ok both quoted, so exact text
 
 # handover_report <dir> [--memory <dir>] — write into <dir>, a new or empty folder outside the project's
-# repo, the board's repo and the memory folder: swarm/ (the project's .swarm/ without session logs, agent
-# session ids or what belongs to this machine (pane records, launch wrappers, locks and pid files), and
-# with no file whose name looks like a credential),
+# repo, the board's repo and the memory folder: swarm/ (the records swarm.sh writes in the project's .swarm/,
+# without session logs, agent session ids or what belongs to this machine (pane records, launch wrappers,
+# locks and pid files), and with no file whose name looks like a credential),
 # board.patch (the main checkout's uncommitted board edits, untracked files too, against its HEAD),
 # snapshot.md (the open PRs and this project's agents) and RESTORE.md (the commands that restore each part into a fresh clone,
 # naming the handover by HANDOVER_DIR wherever it was moved to, and every path left out). The lead's
