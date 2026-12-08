@@ -148,7 +148,7 @@ func timeStep(t *testing.T, st *State, s timeStepIn) string {
 			v = at
 		}
 	case "windowed":
-		prs, err := Window{Rows: s.Rows, Epic: s.Epic}.Windowed(s.Start, s.End)
+		prs, err := Outcomes{Rows: s.Rows, Epic: s.Epic}.Windowed(s.Start, s.End)
 		v = readsOutcome(timeStrings(prs), err)
 	case "health":
 		row, unread, err := st.Health(s.URLs)
@@ -186,12 +186,12 @@ func timeMain(t *testing.T, st *State, s timeStepIn) any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := Window{Rows: s.Rows, Epic: s.Epic}
+	o := Outcomes{Rows: s.Rows, Epic: s.Epic}
 	var lines []string
 	fail := func(err error) any {
 		return pyjson.Object{{Key: "lines", Value: timeStrings(lines)}, {Key: "raise", Value: err.Error()}}
 	}
-	now, err := w.Windowed(s.Since, end.Format(timeISODate))
+	now, err := o.Windowed(s.Since, end.Format(timeISODate))
 	if err != nil {
 		return fail(err)
 	}
@@ -199,7 +199,7 @@ func timeMain(t *testing.T, st *State, s timeStepIn) any {
 	if lines = append(lines, health...); err != nil {
 		return fail(err)
 	}
-	before, err := w.Before(now, start, end)
+	before, err := o.Before(now, start, end)
 	if err != nil {
 		return fail(err)
 	}

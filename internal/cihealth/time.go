@@ -1,7 +1,7 @@
 package cihealth
 
 // time.go holds flow_ci_health.py's secs, windowed, health, ci_time, summary and trend, and the
-// lines its main block prints from the health row through the CI time table: Secs, Window
+// lines its main block prints from the health row through the CI time table: Secs, Outcomes
 // (Windowed and Before), Health and HealthLines, CITime, Summary, and Trend and TrendLines.
 //
 // Three errors here have no Python raise behind them, where GitHub sends neither value:
@@ -67,9 +67,9 @@ func Secs(t any) (float64, bool) {
 	return at, err == nil
 }
 
-// Window is what windowed reads: the outcomes rows, each by its column names, and --epic's slug,
+// Outcomes is what windowed reads: the outcomes rows, each by its column names, and --epic's slug,
 // "" for every epic.
-type Window struct {
+type Outcomes struct {
 	Rows []map[string]string
 	Epic string
 }
@@ -78,10 +78,10 @@ type Window struct {
 // epic, its own), one per report.PRKey, the last row's URL for a key, sorted. One off github.com
 // (Enterprise, or written by hand) is left out, as gh run list needs its repo. A row with no pr,
 // or no date or epic where Python reads one, fails with Python's KeyError text.
-func (w Window) Windowed(start, end string) ([]string, error) {
+func (o Outcomes) Windowed(start, end string) ([]string, error) {
 	at := map[string]int{} // a PR key's place in prs
 	var prs []string
-	for _, r := range w.Rows {
+	for _, r := range o.Rows {
 		pr, ok := r[timePRKey]
 		if !ok {
 			return nil, readsKeyError(timePRKey)
@@ -96,12 +96,12 @@ func (w Window) Windowed(start, end string) ([]string, error) {
 		if start > date || date > end {
 			continue
 		}
-		if w.Epic != "" {
+		if o.Epic != "" {
 			epic, ok := r[timeEpicKey]
 			if !ok {
 				return nil, readsKeyError(timeEpicKey)
 			}
-			if epic != w.Epic {
+			if epic != o.Epic {
 				continue
 			}
 		}
@@ -120,7 +120,7 @@ func (w Window) Windowed(start, end string) ([]string, error) {
 // Before is main's window before start..end, two dates at midnight UTC: as many days, up to the day
 // before start, its Windowed PRs less those whose report.PRKey is in now, so a PR built in both
 // windows counts in this one alone. A day outside years 1..9999 fails as Python's date does.
-func (w Window) Before(now []string, start, end time.Time) ([]string, error) {
+func (o Outcomes) Before(now []string, start, end time.Time) ([]string, error) {
 	days := int((end.Unix() - start.Unix()) / timeSecsPerDay) // a Duration stops at 292 years
 	mid := start.AddDate(0, 0, -days)
 	lo, hi := mid.AddDate(0, 0, -1), start.AddDate(0, 0, -1)
@@ -129,7 +129,7 @@ func (w Window) Before(now []string, start, end time.Time) ([]string, error) {
 			return nil, errors.New(timeDateRange)
 		}
 	}
-	got, err := w.Windowed(lo.Format(timeISODate), hi.Format(timeISODate))
+	got, err := o.Windowed(lo.Format(timeISODate), hi.Format(timeISODate))
 	if err != nil {
 		return nil, err
 	}
