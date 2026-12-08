@@ -958,6 +958,7 @@ dispatch() {
 # _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
 # _finished is the one stories_finished runs: it reads the board's history through git and writes nothing.
 # _tidy-panes is the binary's helper entry that tidy runs: it reads the tab records and the herdr lists it is given, and writes nothing.
+# _waiting-agents is the binary's helper entry that watch runs: it reads herdr's list on stdin and agents.tsv, and writes nothing.
 # _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
 # _turn-over is the one turn_over runs: it reads a session's log and writes nothing.
 # _session-mtime is the binary's helper entry that session_mtime runs: it reads a session's logs and writes nothing.
@@ -981,7 +982,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here or in bin/readonly/), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _close-when-idle"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle"
 # A new read-only command goes in bin/readonly/ instead, so stories that each add one never extend the
 # line above: a file named after the command, whose one line says what it writes, if anything. Each
 # file's name joins READ_ONLY_COMMANDS once, as swarm.sh loads, through a glob, so no process starts.
