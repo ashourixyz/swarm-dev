@@ -4,10 +4,10 @@
 # and the full suite for anything else, a change to the gate's own files included. Only the PR's own
 # changes count: when origin/main is a later main than the event's base, merged into the branch or under
 # GitHub's merge commit, main's changes are not the PR's. Then the five
-# workflows that run the gate (ci.yml, diff-run.yml, go.yml, macos.yml, speed.yml): the seven gated jobs
+# workflows that run the gate (ci.yml, diff-run.yml, go.yml, macos.yml, speed.yml): the eight gated jobs
 # are the only ones that run it or read checks and statuses, each one's checkout fetches the base, Go is
 # set up once, before the gate, every step after the gate runs only when the gate says no (a conjunct,
-# never under ||), the seven gate steps run the same commands, shellcheck covers the script (by name or
+# never under ||), the eight gate steps run the same commands, shellcheck covers the script (by name or
 # by a glob, expanded from the repo root), and the test job passes only when every test-shard did. Last,
 # the gate step run as ci.yml has it: the base's copy of the gate judges the PR, or the PR's when the base has none. gh is
 # a stub on PATH answering main's latest commit from ${FX}/tip and each commit's check runs from
@@ -172,7 +172,7 @@ fails = 0
 # The jobs that run the gate, by workflow file. Every job in these files that runs it is listed here.
 GATED = {
     "ci.yml": ("shellcheck", "test-shard", "plugin-validate"),
-    "diff-run.yml": ("diff-run",),
+    "diff-run.yml": ("diff-run-shard", "diff-run-repeat"),
     "go.yml": ("go-checks",),
     "macos.yml": ("macos-tests",),
     "speed.yml": ("speed",),
