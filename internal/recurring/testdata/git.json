@@ -1,0 +1,802 @@
+{
+ "board": "docs",
+ "cases": [
+  {
+   "name": "a deleted checks: story beside another, after an older one",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/old-docs.md",
+     "text": "checks: docs\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add old"
+     ],
+     "date": "2026-01-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/old-docs.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge old"
+     ],
+     "date": "2026-01-03T12:00:00+0000"
+    },
+    {
+     "write": "docs/stories/check-docs.md",
+     "text": "kind: code\nchecks: docs\n"
+    },
+    {
+     "write": "docs/stories/a-beside.md",
+     "text": "kind: code\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add two"
+     ],
+     "date": "2026-01-04T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/check-docs.md",
+      "docs/stories/a-beside.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge two"
+     ],
+     "date": "2026-01-05T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "docs",
+     "want": [
+      "check-docs",
+      "2026-01-05"
+     ]
+    },
+    {
+     "op": "commits",
+     "args": [
+      "--diff-filter=D",
+      "--format=%x01%cs"
+     ],
+     "want": [
+      [
+       "2026-01-05",
+       [
+        "docs/stories/a-beside.md",
+        "docs/stories/check-docs.md"
+       ]
+      ],
+      [
+       "2026-01-03",
+       [
+        "docs/stories/old-docs.md"
+       ]
+      ]
+     ]
+    },
+    {
+     "op": "log",
+     "args": [
+      "--format=%H %cs %s",
+      "--name-status"
+     ],
+     "want": "bbdc92dddaf227c7613c12cb6d1e4596564c74df 2026-01-05 merge two\n\nD\tdocs/stories/a-beside.md\nD\tdocs/stories/check-docs.md\n4abf8be6d3cd0d4a630a42fb7428405b59fcd768 2026-01-04 add two\n\nA\tdocs/stories/a-beside.md\nA\tdocs/stories/check-docs.md\n5042f7b75cc7372c8164ae8fadccc8679ba03f6f 2026-01-03 merge old\n\nD\tdocs/stories/old-docs.md\ne2e72c6991099179540d5daed80a0d282f5e585e 2026-01-01 add old\n\nA\tdocs/stories/old-docs.md\n"
+    }
+   ]
+  },
+  {
+   "name": "a rename is still a deletion",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/renamed.md",
+     "text": "checks: rename\nthe same text, so git would call it a rename\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-01-06T12:00:00+0000"
+    },
+    {
+     "git": [
+      "mv",
+      "docs/stories/renamed.md",
+      "docs/stories/kept.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "rename"
+     ],
+     "date": "2026-01-07T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "rename",
+     "want": [
+      "renamed",
+      "2026-01-07"
+     ]
+    },
+    {
+     "op": "log",
+     "args": [
+      "--format=%H %cs %s",
+      "--name-status"
+     ],
+     "want": "68b5422f356de2c2a74a64958e6b47eb3f4e3bbc 2026-01-07 rename\n\nA\tdocs/stories/kept.md\nD\tdocs/stories/renamed.md\ne89fe45f25b3b942b5d09e11f3ebffde3292c693 2026-01-06 add\n\nA\tdocs/stories/renamed.md\n"
+    }
+   ]
+  },
+  {
+   "name": "origin/HEAD is read over HEAD",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/first.md",
+     "text": "checks: origin\n"
+    },
+    {
+     "write": "docs/stories/second.md",
+     "text": "checks: origin\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-01-08T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/first.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge first"
+     ],
+     "date": "2026-01-09T12:00:00+0000"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/remotes/origin/main",
+      "HEAD"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "symbolic-ref",
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/origin/main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/second.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "local only"
+     ],
+     "date": "2026-01-10T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "origin",
+     "want": [
+      "first",
+      "2026-01-09"
+     ]
+    },
+    {
+     "op": "log",
+     "args": [
+      "--format=%H %cs %s",
+      "--name-status"
+     ],
+     "want": "3f679c69a4b16270b09e74dc536771e24db5e512 2026-01-09 merge first\n\nD\tdocs/stories/first.md\n49e98e1a8e0180b4c3f028830d05323f89363a19 2026-01-08 add\n\nA\tdocs/stories/first.md\nA\tdocs/stories/second.md\n"
+    }
+   ]
+  },
+  {
+   "name": "no origin/HEAD reads HEAD",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/first.md",
+     "text": "checks: origin\n"
+    },
+    {
+     "write": "docs/stories/second.md",
+     "text": "checks: origin\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-01-08T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/first.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge first"
+     ],
+     "date": "2026-01-09T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/second.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "local only"
+     ],
+     "date": "2026-01-10T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "origin",
+     "want": [
+      "second",
+      "2026-01-10"
+     ]
+    },
+    {
+     "op": "log",
+     "args": [
+      "--format=%H %cs %s",
+      "--name-status"
+     ],
+     "want": "d0044bd45b466bbbd1d2b93c73d39565d9928d14 2026-01-10 local only\n\nD\tdocs/stories/second.md\n3f679c69a4b16270b09e74dc536771e24db5e512 2026-01-09 merge first\n\nD\tdocs/stories/first.md\n49e98e1a8e0180b4c3f028830d05323f89363a19 2026-01-08 add\n\nA\tdocs/stories/first.md\nA\tdocs/stories/second.md\n"
+    }
+   ]
+  },
+  {
+   "name": "a story branch's own commit is no merge",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/branch.md",
+     "text": "checks: branch\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-02-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "-b",
+      "story/branch"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/branch.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "branch deletes"
+     ],
+     "date": "2026-02-02T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/stories/other.md",
+     "text": "kind: code\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "main moves"
+     ],
+     "date": "2026-02-03T12:00:00+0000"
+    },
+    {
+     "git": [
+      "merge",
+      "-q",
+      "--no-ff",
+      "-m",
+      "merge story/branch",
+      "story/branch"
+     ],
+     "date": "2026-02-04T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "branch",
+     "want": [
+      "branch",
+      "2026-02-04"
+     ]
+    },
+    {
+     "op": "commits",
+     "args": [
+      "--diff-filter=D",
+      "--format=%x01%cs"
+     ],
+     "want": [
+      [
+       "2026-02-04",
+       [
+        "docs/stories/branch.md"
+       ]
+      ]
+     ]
+    },
+    {
+     "op": "log",
+     "args": [
+      "--format=%H %cs %s",
+      "--name-status"
+     ],
+     "want": "9296e9629e6e5010f2a54466411ca592ef4c4f78 2026-02-04 merge story/branch\n\nD\tdocs/stories/branch.md\nd4a9d47ab5e4d66c9fa7da8d8b2e28cdf51378b7 2026-02-03 main moves\n\nA\tdocs/stories/other.md\na39818ef2a0005d3e7839193d74295432b6bf2b6 2026-02-01 add\n\nA\tdocs/stories/branch.md\n"
+    }
+   ]
+  },
+  {
+   "name": "a path with a tab",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/tab\there.md",
+     "text": "checks: tab\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-03-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/tab\there.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge"
+     ],
+     "date": "2026-03-02T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "tab",
+     "want": [
+      "tab\there",
+      "2026-03-02"
+     ]
+    },
+    {
+     "op": "commits",
+     "args": [
+      "--diff-filter=D",
+      "--format=%x01%cs"
+     ],
+     "want": [
+      [
+       "2026-03-02",
+       [
+        "docs/stories/tab\there.md"
+       ]
+      ]
+     ]
+    },
+    {
+     "op": "commits",
+     "args": [
+      "--format=%x01%H"
+     ],
+     "want": [
+      [
+       "86a164860b4700ea88930534350ab936a7535c73",
+       [
+        "docs/stories/tab\there.md"
+       ]
+      ],
+      [
+       "8ae5f6038efa4a3c2d059232d38a10c7c5f0e89e",
+       [
+        "docs/stories/tab\there.md"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a kind with a space or a capital is none",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/capital.md",
+     "text": "checks: Docs\n"
+    },
+    {
+     "write": "docs/stories/space.md",
+     "text": "checks: a b\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-04-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/capital.md",
+      "docs/stories/space.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge"
+     ],
+     "date": "2026-04-02T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "Docs",
+     "want": null
+    },
+    {
+     "op": "check",
+     "kind": "a b",
+     "want": null
+    },
+    {
+     "op": "check",
+     "kind": "docs",
+     "want": null
+    },
+    {
+     "op": "commits",
+     "args": [
+      "--diff-filter=D",
+      "--format=%x01%cs"
+     ],
+     "want": [
+      [
+       "2026-04-02",
+       [
+        "docs/stories/capital.md",
+        "docs/stories/space.md"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a repo with no commits",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "docs",
+     "want": null
+    },
+    {
+     "op": "commits",
+     "args": [
+      "--diff-filter=D",
+      "--format=%x01%cs"
+     ],
+     "want": []
+    },
+    {
+     "op": "log",
+     "args": [
+      "--format=%H %cs %s",
+      "--name-status"
+     ],
+     "want": ""
+    }
+   ]
+  },
+  {
+   "name": "no git repo",
+   "steps": [
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    }
+   ],
+   "calls": [
+    {
+     "op": "check",
+     "kind": "docs",
+     "want": null
+    },
+    {
+     "op": "commits",
+     "args": [
+      "--diff-filter=D",
+      "--format=%x01%cs"
+     ],
+     "want": []
+    },
+    {
+     "op": "log",
+     "args": [
+      "--format=%H %cs %s",
+      "--name-status"
+     ],
+     "want": ""
+    }
+   ]
+  }
+ ]
+}
