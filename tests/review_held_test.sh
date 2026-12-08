@@ -39,7 +39,11 @@ chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr"
 p="${ROOT}/proj"; b="${p}/docs"; rec="${p}/.swarm/review-held"
 mkdir -p "${p}/.claude/swarm"; : > "${p}/.claude/swarm/config"
 run() { (cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
-held_line() { if grep -qF -- "held: $1 waits for vp to merge" <<< "$2"; then echo held; else echo "not held, got: $2"; fi; }
+# held_line <slug> <output> — held when the review printed its held refusal and no other line: a
+# record's write prints nothing, and a review with no --head starts no _review-held to refuse it.
+held_line() {
+  if [[ "$2" == *"held: $1 waits for vp to merge"* && "$2" != *$'\n'* ]]; then echo held; else echo "not held alone, got: $2"; fi
+}
 
 item "${b}" stories/vp.md "status: ready" "kind: code"
 item "${b}" stories/vh.md "status: ready" "kind: code" "depends_on: [vp]"

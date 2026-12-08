@@ -46,3 +46,5 @@ resend_box_body python3
 hook_idle python3 sed
 test_running_body python3
 login_expired_body python3
+stuck_kinds_body python3
+goal_entry_body python3
