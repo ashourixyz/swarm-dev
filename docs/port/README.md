@@ -93,6 +93,8 @@ In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` 
 It builds into a file of its own beside `swarm` and renames it, so two calls at once never run half a file.
 With no go on PATH it stops in one line, and a failed build stops with Go's error and leaves the old binary unrun.
 `binary_find` itself never builds, so a hook that sources `bin/lib/binary.sh` and calls it starts no build.
+`hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
+With no binary there, or one that prints no `end` line, the hook takes its own sh path.
 tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree.
 `is_command` counts a marked name as a command, so `main` logs it as it logs a bash arm.
 A name with no marker runs its bash arm, and the check for its marker starts no process.

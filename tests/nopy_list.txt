@@ -35,3 +35,4 @@ agent_where_body python3
 where python3
 session_took_body python3
 session_mark_body python3
+hook_idle python3 sed
