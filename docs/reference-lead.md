@@ -1041,6 +1041,10 @@ The kinds:
   A reason that names a build, a load hold or a reason the conductor brief skips a story for (the give-up rule, closed this wave, `not held:`) outside its shared files, a second story or a second clash does not count, as that hold waits with the setting on too.
   The reasons are free text, so a reason these rules cannot read as one clash, such as one whose part has " on " in it, is left out too, and the count can only err low.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+- `test cap`: a value for `~/.swarm/test-cap`, with `echo <n> > ~/.swarm/test-cap` as its fix (after `mkdir -p ~/.swarm` when there is no cap), from the readings since the file last changed, 7 days back at most.
+  It suggests a cap half as high again when at least a quarter of the runs under the cap waited 60 s or more for a slot (`.swarm/test-waits.tsv`), and the median load per core in `.swarm/test-runs.tsv` stayed at or under 2.5. It needs 5 such runs.
+  It suggests a lower cap, the core count divided by the median `JOBS` and rounded, when that median load per core reached 3.5 and the cap is unset or above that number.
+  Each needs 5 load readings, and a cap file optimise cannot read, one that is no regular file, or one `scripts/test.sh` refuses, gives none.
 - `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
   It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
   Events with no ok `tidy` line say nothing of when the last tidy ran, so they are not overdue.
