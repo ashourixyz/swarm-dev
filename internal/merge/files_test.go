@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// The wants of these tests are python3 3.14's: ci_gate.py's workflows and pr_files, and
+// The wants of these tests are python3 3.14's: the Python ci_gate's workflows and pr_files, and
 // urllib.parse.quote, on the same gh answers, with gh replaced by one that answers from a table (the PR
 // shows the harness and its output). Where Python's Err embeds its exception's text, the Go's own words
 // follow the same prefix, and the test checks the prefix and that it is an Err. tests/ci_gate_cases/

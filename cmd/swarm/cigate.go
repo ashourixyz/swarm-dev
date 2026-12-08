@@ -14,11 +14,10 @@ func init() {
 	register("_ci-gate", entry{run: ciGate})
 }
 
-// ciGate is the _ci-gate entry: bin/lib/ci_gate.py's command line, `_ci-gate <mode> <owner/repo>
-// [<arg>...]`, run by merge.CIGate. Its modes are ci_gate.py's, and queue-main, which only the Go
+// ciGate is the _ci-gate entry: the Python ci_gate's command line, `_ci-gate <mode> <owner/repo>
+// [<arg>...]`, run by merge.CIGate. Its modes are the Python ci_gate's, and queue-main, which only the Go
 // has: `_ci-gate queue-main <owner/repo> <sha> <base> <seconds> <poll>`, whether the merge queue's
-// run on a merge commit stands for CI on the base. Nothing runs it yet: every caller still starts
-// ci_gate.py, and none runs queue-main.
+// run on a merge commit stands for CI on the base. Every bash caller of ci_gate runs it, and queue_main (bin/lib/merge.sh) runs queue-main.
 func ciGate(c *call) int {
 	return merge.CIGate(ciGateDeps(c), c.args)
 }

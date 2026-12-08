@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # merge_ci_budget_test.sh — swarm.sh merge's wait for CI on the base (ci_gate main) stays inside the
-# GitHub API budget: its reads back off while nothing changes, and when several merges wait at once,
-# an older one leaves the wait to the newest merge whose commit holds it.
+# GitHub API budget: merge hands the wait its poll cap, and when several merges wait at once, an older
+# one leaves the wait to the newest merge whose commit holds it. The reads' back-off while nothing
+# changes is internal/merge's TestMainWaitBacksOffInsideTheBudget.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -15,59 +16,18 @@ export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
 
-# --- ci_gate main on a simulated clock, with merge.sh's own poll, cap and wait, and a gh stub whose CI
-# stays pending for the whole wait: it counts the stub's calls and when each read came. A second
-# workflow run starts halfway through, so the read after the one that sees it comes a poll later.
-read -r POLL CAP SPAN <<< "$(PROJECT_DIR="${ROOT}" bash -c 'source "$1/bin/lib/merge.sh"; echo "${MERGE_POLL} ${MERGE_POLL_MAX} ${MERGE_CI_SECONDS}"' _ "${REPO}")"
-sim="$(env -u SWARM_POLL_CACHE python3 -I - "${REPO}/bin/lib" "${POLL}" "${CAP}" "${SPAN}" "${M}" <<'PY'
-import json, sys, types
-sys.path.insert(0, sys.argv[1])
-import ci_gate as c
-poll, cap, span, sha = float(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), sys.argv[5]
-clock, calls, reads, late = [0.0], [0], [], span / 2
-def run(i, name, status):
-    return {"id": i, "name": name, "path": ".github/workflows/%s.yml" % name, "head_sha": sha, "event": "push",
-            "status": status, "conclusion": None, "html_url": "https://github.com/o/r/actions/runs/%d" % i}
-def gh(*args):
-    calls[0] += 1
-    path = args[-1]
-    if "/actions/runs?" in path:
-        reads.append(clock[0])
-        runs = [run(1, "ci", "in_progress")] + ([run(2, "late", "queued")] if clock[0] >= late else [])
-        return json.dumps({"total_count": len(runs), "workflow_runs": runs})
-    if "/check-runs?" in path:
-        return json.dumps({"total_count": 0, "check_runs": []})
-    if "/status?" in path:
-        return json.dumps({"total_count": 0, "statuses": []})
-    raise c.Err("no stub for " + path)
-c.gh = gh
-c.expected = lambda *a: [".github/workflows/ci.yml"]   # read once, before the polls: not counted
-c.required = lambda *a: ([], "")
-c.time = types.SimpleNamespace(time=lambda: clock[0], sleep=lambda t: clock.__setitem__(0, clock[0] + t))
-rc, msg = c.main_ci("o/r", sha, "main", "7", 1, span, poll, 0, cap, None)
-first = min(i for i, t in enumerate(reads) if t >= late)
-gaps = [b - a for a, b in zip(reads, reads[1:])]
-print(rc, calls[0], len(reads), "%g" % max(gaps[:first]), "%g" % gaps[first])
-PY
-)"
-read -r sim_rc sim_calls sim_reads sim_max sim_after <<< "${sim}"
-fixed=$(( 3 * (${SPAN%.*} / ${POLL%.*} + 1) ))
-is "simulated wait: CI pending for ${SPAN}s ends in a timeout" 2 "${sim_rc}"
-check "simulated wait: at most half the ${fixed} calls a fixed ${POLL}s poll makes over ${SPAN}s (made ${sim_calls})" \
-  test "$(( sim_calls * 2 ))" -le "${fixed}"
-check "simulated wait: each read is three calls, and CI was read more than twice" test "${sim_calls}" = "$(( sim_reads * 3 ))" -a "${sim_reads}" -gt 2
-is "simulated wait: with nothing changing, the gap between reads grows to the cap" "${CAP}" "${sim_max}"
-is "simulated wait: once a run starts, the next read comes a poll later" "${POLL}" "${sim_after}"
-
 # --- merge hands its wait for CI on the base its poll cap (SWARM_MERGE_POLL_MAX), and keeps a record of
 # a story merge's wait under .swarm/main-waits while it waits; a --board merge waits on its own commit
 # and keeps none. Each merge runs in the background with CI on ${M} pending until the test flips it
-# green, once the wait has read it twice. A python3 spy logs ci_gate main's arguments, for the cap.
+# green, once the wait has read it twice. A spy on the binary (SWARMDEV_BIN) logs ci_gate main's
+# arguments, for the cap, and runs the real one. internal/merge's TestMainWaitBacksOffInsideTheBudget
+# checks the wait's back-off on a simulated clock.
+[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
 mkdir -p "${ROOT}/spy"
 # shellcheck disable=SC2016 # expanded when the spy runs
-printf '#!/bin/sh\ncase "$1 $2" in *ci_gate.py\\ main) printf "[%%s]" "$@" >> "%s"; echo >> "%s" ;; esac\nexec "%s" "$@"\n' \
-  "${ROOT}/spy.log" "${ROOT}/spy.log" "$(command -v python3)" > "${ROOT}/spy/python3"
-chmod +x "${ROOT}/spy/python3"
+printf '#!/bin/sh\ncase "$1 $2" in "_ci-gate main") printf "[%%s]" "$@" >> "%s"; echo >> "%s" ;; esac\nexec "%s" "$@"\n' \
+  "${ROOT}/spy.log" "${ROOT}/spy.log" "${SWARMDEV_BIN}" > "${ROOT}/spy/swarm"
+chmod +x "${ROOT}/spy/swarm"
 # main_reads — the wait's reads of the check runs on ${M} so far.
 main_reads() { grep -c "commits/${M}/check-runs" "${ROOT}/gh.log" || true; }
 recorded() { compgen -G "${P}/.swarm/main-waits/*.json" > /dev/null; }
@@ -77,7 +37,7 @@ recorded() { compgen -G "${P}/.swarm/main-waits/*.json" > /dev/null; }
 pending_merge() {
   rm -rf "${P}/.swarm/main-waits"; : > "${ROOT}/spy.log"; rm -f "${ROOT}/rc"
   checks "${FX}/${M}.checks" "$(run test in_progress)"
-  ( merge PATH="${ROOT}/spy:${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0.2 SWARM_MERGE_POLL_MAX=0.4 SWARM_MERGE_CI_SECONDS=60 \
+  ( merge SWARMDEV_BIN="${ROOT}/spy/swarm" PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0.2 SWARM_MERGE_POLL_MAX=0.4 SWARM_MERGE_CI_SECONDS=60 \
       "$@" "${URL}"; echo "${rc}" > "${ROOT}/rc" ) &
   local pm=$! i
   for i in $(seq 600); do [[ $(main_reads) -lt 2 ]] || break; sleep 0.1; done

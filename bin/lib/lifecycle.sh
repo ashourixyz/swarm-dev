@@ -1315,22 +1315,13 @@ recorded_current() {
   echo "${cur}"
 }
 
-# restart_took <session> — succeed when Claude session <session>'s main log (report.py's session_log)
-# holds a user prompt (panes.py's is_prompt, not a Task subagent's entry): its brief, or a later one,
-# landed. Fails with no log.
+# restart_took <session> — succeed when Claude session <session>'s main log (report.Logs.SessionLog)
+# holds a user prompt (sessions.IsPrompt, not a Task subagent's entry): its brief, or a later one,
+# landed. Fails with no log. The binary's _restart-took entry (cmd/swarm/restart_took.go) reads it. It
+# runs in a subshell of its own: with no binary, binary_run's die ends only that subshell, so the
+# restart goes on and starts a fresh builder, as a failed python3 did.
 restart_took() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import is_prompt; from report import session_log
-path = session_log(sys.argv[1], sys.argv[2])
-for l in (open(path, errors="replace") if path else ()):
-    try:
-        d = json.loads(l)
-    except ValueError:
-        continue
-    if isinstance(d, dict) and d.get("type") == "user" and not d.get("isSidechain") and is_prompt(d):
-        sys.exit(0)
-sys.exit(1)' "${CLAUDE_PROJECTS}" "$1" 2>/dev/null
+  ( binary_run _restart-took "${CLAUDE_PROJECTS}" "$1" ) 2>/dev/null
 }
 
 # restart_resume <slug> <tab> <wt> "<session> <resume>" <names> — reopen <slug>'s builder's Claude session
@@ -3116,10 +3107,11 @@ heads_green() {
       LEAD_CACHED=1
     else
       [[ "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] || { rc=2; continue; }
-      g=0; within "${LEAD_PRS_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" "${base}" "${n}" "${changed}" \
+      g=0; within "${LEAD_PRS_WAIT}" "$(gate_bin)" _ci-gate head "${repo}" "${head}" "${base}" "${n}" "${changed}" \
         </dev/null >/dev/null 2>&1 || g=$?
-      # A read that failed (3) or was cut off (within's 142) is no answer: unread, never red.
-      [[ ${g} -eq 0 ]] || { [[ ${g} -eq 3 || ${g} -eq 142 ]] || { LEAD_RED="${url} ${head}"; return 1; }; rc=2; continue; }
+      # A read that failed (3), was cut off (within's 142) or never started (within's 127: gate_bin found
+      # no binary, as when a checkout's Go does not build) is no answer: unread, never red.
+      [[ ${g} -eq 0 ]] || { [[ ${g} -eq 3 || ${g} -eq 142 || ${g} -eq 127 ]] || { LEAD_RED="${url} ${head}"; return 1; }; rc=2; continue; }
     fi
     echo "${url} ${head}" >> "${LEAD_GREEN}.new"
   done
@@ -3526,7 +3518,7 @@ lead_bases() {
     if [[ "${v}" == green ]] && (( now - at >= LEAD_BASE_RECHECK )); then
       line="${old}"
     else
-      rc=0; out="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" base "${nwo}" "${head}" </dev/null 2>/dev/null)" || rc=$?
+      rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${nwo}" "${head}" </dev/null 2>/dev/null)" || rc=$?
       case ${rc} in 0) nv=green ;; 1) nv=red ;; 2) nv=pending ;; *) nv=unread ;; esac
       if [[ "${nv}" == unread ]]; then lead_base_failed "${nwo} ${base}" "read CI on ${base} of ${nwo}"; else lead_base_read "${nwo} ${base}"; fi
       # A CI read that fails, on the line's head or a new one, replaces nothing: the line stands as last read. A red
@@ -4318,7 +4310,7 @@ main_red_run() {
   head="$(within "${BASE_HEAD_WAIT}" gh api --jq .sha "repos/${LEAD_NWO}/commits/$2" </dev/null 2>/dev/null)" || head=""
   [[ "${head}" =~ ^[0-9a-f]{40}$ ]] || die "_fix-main: cannot read the head of $2; no fix-main story written"
   [[ "${head}" == "$3" ]] || { echo "stale: $2 is at ${head:0:7} now, not ${3:0:7}; no fix-main story written"; return 0; }
-  rc=0; out="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" base "${LEAD_NWO}" "$3" </dev/null 2>/dev/null)" || rc=$?
+  rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${LEAD_NWO}" "$3" </dev/null 2>/dev/null)" || rc=$?
   case ${rc} in
     1) ;;
     0) echo "stale: CI on $2 at ${3:0:7} reads green now; no fix-main story written"; return 0 ;;
@@ -4328,14 +4320,14 @@ main_red_run() {
   # The red checks' names, as clear_red_main takes them from main-red.
   while IFS= read -r n; do [[ -z "${n}" ]] || names+=("${n}"); done \
     <<< "$(awk '{ n = split($0, c, "; "); for (i = 1; i <= n; i++) { sub(" \\((" r ")\\)( .*)?$", "", c[i]); print c[i] } }' r="${CI_CONCLUSIONS}" <<< "${out%%$'\n'*}")"
-  rc=0; why="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" fixed "${LEAD_NWO}" "$3" "$2" "$3" "$(board_paths)" \
+  rc=0; why="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate fixed "${LEAD_NWO}" "$3" "$2" "$3" "$(board_paths)" \
     ${names[@]+"${names[@]}"} </dev/null 2>/dev/null)" || rc=$?
   if (( rc == 0 )); then
     echo "not required: CI on $2 at ${3:0:7} is red only on checks $2 does not require; no fix-main story written"; return 0
   fi
   # A red check the base requires (ci_gate required) is a red it requires, whatever fixed waits on: with a required
   # check absent, fixed counts every check, so its own red entries cannot tell. A list it cannot read names none.
-  req="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" required "${LEAD_NWO}" "$2" </dev/null 2>/dev/null)" || req=""
+  req="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate required "${LEAD_NWO}" "$2" </dev/null 2>/dev/null)" || req=""
   hard=""; for n in ${names[@]+"${names[@]}"}; do if grep -qxF -- "${n}" <<< "${req}"; then hard=1; fi; done
   why="$(tr ';' '\n' <<< "${why%%$'\n'*}")"
   if (( rc == 1 )) && [[ -z "${hard}" ]]; then
@@ -4538,8 +4530,8 @@ unpushed_lines() {
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
 # (own_panes) that the poll's herdr list (lead_agents) shows blocked, idle or done, and whose pane
-# panes.py's stuck_kind finds stuck: on a prompt or dialog (prompt), an expired login (login), an API
-# error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
+# the binary's _stuck-kinds (screen.LeadKind) finds stuck: on a prompt or dialog (prompt), an expired
+# login (login), an API error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
 # sleep mid-response" is sleep, which it resumes itself (wait_lead_resume). A prompt with the manual-mode footer under it is manual
 # for a ready story's builder (manual_slug), whose restart clears both, and for any other agent a
 # prompt whose exit also turns manual mode off. Skipped: a retired agent (<name>-done), one whose agents.tsv role is in CO_WRITER_ROLES, and
@@ -4720,28 +4712,13 @@ prompt_lines() {
     if [[ -n "${text}" ]]; then n=$((n + 1)); printf '%s' "${text}" > "${dir}/@${n}"; files+=("${dir}/@${n}"); kind="@${n}"; fi
     state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\t'"${lsince:--}"$'\n'
   done <<< "${rows}"
-  # One python classifies every pane read: its stuck_kind, manual for a prompt over the manual-mode
-  # footer (a builder in manual mode is nearly always on a permission prompt), - for none; with :m
-  # after it when the manual-mode footer shows below the last reply, whatever the kind (a command
-  # running, a login or an API error stop come first), so a manual mark goes only once it is gone.
+  # The binary's _stuck-kinds classifies every pane read (screen.LeadKind): its stuck kind, manual-prompt
+  # for a prompt over the manual-mode footer (a builder in manual mode is nearly always on a permission
+  # prompt), sleep for an API error stop that is the machine's sleep, - for none; with :m after it when
+  # the manual-mode footer shows below the last reply, whatever the kind (a command running, a login or
+  # an API error stop come first), so a manual mark goes only once it is gone.
   if [[ ${n} -gt 0 ]]; then
-    while IFS= read -r i; do kinds+=("${i}"); done < <(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE, STOP_LINE, turn_lines
-for f in sys.argv[1:]:
-    t = open(f, encoding="utf-8", errors="replace").read()
-    k = stuck_kind(t) or "-"
-    # An API error stop that is Claude Code saying "Your computer went to sleep mid-response": wait --lead resumes it.
-    if k == "api-error" and "Your computer went to sleep mid-response" in ([""] + [l for l in turn_lines(t.splitlines()) if STOP_LINE.match(l)])[-1]:
-        k = "sleep"
-    if k == "prompt":
-        lines = t.splitlines()
-        reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-        if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]):
-            k = "manual-prompt"
-    lines = t.splitlines()
-    reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-    print(k + (":m" if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]) else ""))' "${files[@]}" 2>/dev/null)
+    while IFS= read -r i; do kinds+=("${i}"); done < <(binary_run _stuck-kinds "${files[@]}" 2>/dev/null)
   fi
   # The new record: what each read found and when; an agent left unread keeps its last kind and key, so
   # its next poll reads it again, with its read time moved on only when a read was tried.
