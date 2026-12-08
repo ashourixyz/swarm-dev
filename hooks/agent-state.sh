@@ -37,8 +37,10 @@ case "${state}" in
   working|idle|blocked)
     if [ -n "${SWARMDEV_BIN+set}" ]; then bin="${SWARMDEV_BIN}"; else bin="${0%/*}"; bin="${bin%/*}/swarm"; fi
     case "${bin}" in */*) ;; *) bin="./${bin}" ;; esac
+    # A binary that exits before it reads its stdin, as a stale one does, fails printf's write. With
+    # SIGPIPE ignored, printf then says so on stderr, so its stderr goes to the null device too.
     if [ -f "${bin}" ] && [ -x "${bin}" ] \
-        && out="$(printf '%s' "${input}" | "${bin}" _agent-idle "${state}" "${SWARM_RESUME}" "${HERDR_PANE_ID}" 2>/dev/null)"; then
+        && out="$(printf '%s' "${input}" 2>/dev/null | "${bin}" _agent-idle "${state}" "${SWARM_RESUME}" "${HERDR_PANE_ID}" 2>/dev/null)"; then
       case "${out}" in
         *"${nl}end")
           set --
