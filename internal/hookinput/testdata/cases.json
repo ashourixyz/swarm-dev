@@ -1,0 +1,816 @@
+{
+ "recorded": "each hook's own lines, from its python3 read to its shell's read, run under bash with the input on stdin",
+ "python": "3.14.7",
+ "bash": "3.2.57(1)-release",
+ "system": "Darwin",
+ "locale": "en_GB.UTF-8",
+ "cases": [
+  {
+   "name": "object",
+   "input": "{\"session_id\":\"s1\",\"hook_event_name\":\"Stop\",\"source\":\"startup\",\"reason\":\"clear\",\"cwd\":\"/tmp/p\",\"stop_hook_active\":false}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "Stop",
+    "source": "startup",
+    "reason": "clear"
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "object pretty-printed",
+   "input": "{\n  \"cwd\": \"/tmp/p\",\n  \"session_id\": \"s1\"\n}\n\n",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "nested keys only",
+   "input": "{\"tool_input\":{\"cwd\":\"/inner\",\"session_id\":\"s9\"},\"stop_hook_active\":{\"x\":true}}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "list",
+   "input": "[\"cwd\",\"/tmp/p\"]",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "list of an object",
+   "input": "[{\"cwd\":\"/tmp/p\",\"stop_hook_active\":true}]",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "number",
+   "input": "42",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "string",
+   "input": "\"cwd\"",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "null",
+   "input": "null",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "true",
+   "input": "true",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "empty input",
+   "input": "",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "only newlines",
+   "input": "\n\n",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "bad JSON",
+   "input": "{\"cwd\":\"/tmp/p\"",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "data after the object",
+   "input": "{\"cwd\":\"/tmp/p\"} x",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "byte order mark",
+   "input": "\ufeff{\"cwd\":\"/tmp/p\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "LF in every value",
+   "input": "{\"cwd\":\"a\\nb\",\"session_id\":\"a\\nb\",\"hook_event_name\":\"\\n\",\"source\":\"x\\n\",\"reason\":\"\\ny\",\"stop_hook_active\":true}",
+   "lead_stop": {
+    "active": "1",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "CR in every value",
+   "input": "{\"cwd\":\"a\\rb\",\"session_id\":\"a\\r\",\"hook_event_name\":\"\\rStop\",\"source\":\"\\r\",\"reason\":\"x\\r\\r\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "a\rb"
+   },
+   "agent_state": {
+    "id": "a\r",
+    "event": "\rStop",
+    "source": "\r",
+    "reason": "x\r\r"
+   },
+   "reminder": {
+    "cwd": "a\rb"
+   }
+  },
+  {
+   "name": "CRLF in a value",
+   "input": "{\"cwd\":\"a\\r\\nb\",\"session_id\":\"s\\r\\n\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "values not strings",
+   "input": "{\"cwd\":5,\"session_id\":null,\"hook_event_name\":true,\"source\":[\"x\"],\"reason\":{\"a\":\"b\"}}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "stop_hook_active true",
+   "input": "{\"stop_hook_active\":true,\"cwd\":\"/tmp/p\"}",
+   "lead_stop": {
+    "active": "1",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "stop_hook_active 1",
+   "input": "{\"stop_hook_active\":1,\"cwd\":\"/tmp/p\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "stop_hook_active 1.0",
+   "input": "{\"stop_hook_active\":1.0}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "stop_hook_active 'true'",
+   "input": "{\"stop_hook_active\":\"true\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "stop_hook_active false",
+   "input": "{\"stop_hook_active\":false}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "stop_hook_active null",
+   "input": "{\"stop_hook_active\":null}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "duplicate key, last wins",
+   "input": "{\"cwd\":\"/first\",\"cwd\":\"/second\",\"stop_hook_active\":true,\"stop_hook_active\":false,\"session_id\":\"a\",\"session_id\":\"b\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/second"
+   },
+   "agent_state": {
+    "id": "b",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/second"
+   }
+  },
+  {
+   "name": "duplicate key, last not a string",
+   "input": "{\"cwd\":\"/first\",\"cwd\":7,\"stop_hook_active\":false,\"stop_hook_active\":true}",
+   "lead_stop": {
+    "active": "1",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "bytes not UTF-8 in a value",
+   "input_hex": "7b22637764223a222f746d702fff222c2273657373696f6e5f6964223a227331227d",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "bytes not UTF-8 in another key",
+   "input_hex": "7b22637764223a222f746d702f70222c2273657373696f6e5f6964223a227331222c2278223a22c3227d",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "UTF-8 in values",
+   "input": "{\"cwd\":\"/tmp/caf\u00e9\",\"session_id\":\"\\u00e9\\ud83d\\ude00\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/caf\u00e9"
+   },
+   "agent_state": {
+    "id": "\u00e9\ud83d\ude00",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/caf\u00e9"
+   }
+  },
+  {
+   "name": "padded with spaces",
+   "input": "{\"cwd\":\"  /tmp/p  \",\"session_id\":\" s1 \",\"hook_event_name\":\"   Stop\",\"source\":\"startup   \",\"reason\":\"  clear  \"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "Stop",
+    "source": "startup",
+    "reason": "clear"
+   },
+   "reminder": {
+    "cwd": "  /tmp/p  "
+   }
+  },
+  {
+   "name": "padded with tabs",
+   "input": "{\"cwd\":\"\\t/tmp/p\\t\",\"session_id\":\"\\ts1\\t\\t\",\"hook_event_name\":\"\\tStop\",\"source\":\"startup\\t\",\"reason\":\"\\t\\tclear\\t\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "Stop",
+    "source": "startup",
+    "reason": "clear"
+   },
+   "reminder": {
+    "cwd": "\t/tmp/p\t"
+   }
+  },
+  {
+   "name": "padded with spaces and tabs",
+   "input": "{\"cwd\":\" \\t /tmp/p \\t \",\"session_id\":\"\\t s1 \\t\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": " \t /tmp/p \t "
+   }
+  },
+  {
+   "name": "spaces inside",
+   "input": "{\"cwd\":\"/tmp/a  b\",\"session_id\":\"s 1\\t2\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/a  b"
+   },
+   "agent_state": {
+    "id": "s 1\t2",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/a  b"
+   }
+  },
+  {
+   "name": "only spaces and tabs",
+   "input": "{\"cwd\":\" \\t \",\"session_id\":\"  \"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": " \t "
+   }
+  },
+  {
+   "name": "other whitespace kept",
+   "input": "{\"cwd\":\"\\u00a0/tmp/p\\u3000\",\"session_id\":\"\\u000bs1\\u000c\",\"hook_event_name\":\"\\u2028Stop\\u0085\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "\u00a0/tmp/p\u3000"
+   },
+   "agent_state": {
+    "id": "\u000bs1\f",
+    "event": "\u2028Stop\u0085",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "\u00a0/tmp/p\u3000"
+   }
+  },
+  {
+   "name": "backslash",
+   "input": "{\"cwd\":\"C:\\\\tmp\\\\p\\\\\",\"session_id\":\"a\\\\nb\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "C:\\tmp\\p\\"
+   },
+   "agent_state": {
+    "id": "a\\nb",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "C:\\tmp\\p\\"
+   }
+  },
+  {
+   "name": "NUL escaped",
+   "input": "{\"cwd\":\"/tmp/a\\u0000b\",\"session_id\":\"\\u0000\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/ab"
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/ab"
+   }
+  },
+  {
+   "name": "NUL raw",
+   "input": "{\"cwd\":\"/tmp/a\u0000b\",\"session_id\":\"s\u00001\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/ab"
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/ab"
+   }
+  },
+  {
+   "name": "NUL raw makes JSON",
+   "input": "{\"cwd\":\"/tmp/p\"\u0000}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "control bytes",
+   "input": "{\"cwd\":\"a\\u0001b\\u007fc\",\"session_id\":\"\\u0001s\\u007f\",\"hook_event_name\":\"\\u001b[0m\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "a\u0001b\u007fc"
+   },
+   "agent_state": {
+    "id": "\u0001s\u007f",
+    "event": "\u001b[0m",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "a\u0001b\u007fc"
+   }
+  },
+  {
+   "name": "lone surrogate in cwd",
+   "input": "{\"cwd\":\"/tmp/\\udc80\",\"session_id\":\"s1\",\"stop_hook_active\":false}",
+   "lead_stop": {
+    "exit": true
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "lone surrogate in session_id",
+   "input": "{\"cwd\":\"/tmp/p\",\"session_id\":\"\\ud800\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "exit": true
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "lone surrogate in reason",
+   "input": "{\"cwd\":\"/tmp/p\",\"session_id\":\"s1\",\"reason\":\"x\\udfff\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "exit": true
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "lone surrogate with LF",
+   "input": "{\"cwd\":\"\\udc80\\n\",\"session_id\":\"\\ud800\\n\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "lone surrogate in another key",
+   "input": "{\"cwd\":\"/tmp/p\",\"session_id\":\"s1\",\"x\":\"\\udc80\"}",
+   "lead_stop": {
+    "active": "",
+    "cwd": "/tmp/p"
+   },
+   "agent_state": {
+    "id": "s1",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": "/tmp/p"
+   }
+  },
+  {
+   "name": "int past the digit limit",
+   "input": "{\"cwd\":\"/tmp/p\",\"n\":1@D@}",
+   "repeat": [
+    [
+     "@D@",
+     "1",
+     5000
+    ]
+   ],
+   "lead_stop": {
+    "active": "",
+    "cwd": ""
+   },
+   "agent_state": {
+    "id": "",
+    "event": "",
+    "source": "",
+    "reason": ""
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  },
+  {
+   "name": "nested past python's depth",
+   "input": "{\"cwd\":\"/tmp/p\",\"a\":@O@@C@}",
+   "repeat": [
+    [
+     "@O@",
+     "[",
+     200000
+    ],
+    [
+     "@C@",
+     "]",
+     200000
+    ]
+   ],
+   "lead_stop": {
+    "exit": true
+   },
+   "agent_state": {
+    "exit": true
+   },
+   "reminder": {
+    "cwd": ""
+   }
+  }
+ ]
+}
