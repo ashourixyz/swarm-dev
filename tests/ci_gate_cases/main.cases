@@ -1,5 +1,5 @@
 # main.cases — ci_gate's main mode, `main <owner/repo> <sha> <base> <pr> <changed> <seconds> <poll>
-# <grace> [<cap> [<waits dir>]]` (bin/lib/ci_gate.py, the last arm, main_ci and main_wait): after a
+# <grace> [<cap> [<waits dir>]]` (internal/merge/mainwait.go; in the Python ci_gate, the last arm, main_ci and main_wait): after a
 # merge, it reads CI on the merge commit every <poll> seconds, twice as long while nothing changes, up
 # to <cap>. It ends ok (0), with a warning line for each red check the base does not require and a
 # flaky line for each run whose rerun went green; red (1), with a note when a rerun failed too, was
@@ -7,7 +7,6 @@
 # (4), once a newer merge's live wait in <waits dir> holds this commit. Base rules it cannot read are a
 # warning on stderr, and every check counts. Every case polls at 0 seconds with no grace, so none
 # sleeps. tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case ok: the expected workflow's push run and every check passed, with a record kept while it waits (0)
 args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0 {dir}/waits

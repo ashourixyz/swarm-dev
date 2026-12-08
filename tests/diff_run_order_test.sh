@@ -331,7 +331,7 @@ if [[ "$(rc_of "${ROOT}/subst-swap")" == 1 && "$(diffs "${ROOT}/subst-swap")" ==
   ok "two command substitutions swapped in a waited subshell are red on calls:fg"
 else bad "two command substitutions swapped in a waited subshell are red on calls:fg" "exit $(rc_of "${ROOT}/subst-swap"): $(cat "${ROOT}/subst-swap")"; fi
 
-# A command that ignores SIGINT itself (trap '' INT, as bin/lib/ci_gate.py does in its cleanup) makes
+# A command that ignores SIGINT itself (trap '' INT, as the binary's _ci-gate stop does in its cleanup) makes
 # foreground calls all the same: two swapped are red on calls:fg.
 printf '%s\n' "trap '' INT" 'gh api m-1 2> /dev/null' 'gh api m-2 2> /dev/null' 'gh api m-3 2> /dev/null' 'exit 0' > "${A}/mask.sh"
 printf '%s\n' "trap '' INT" 'gh api m-1 2> /dev/null' 'gh api m-3 2> /dev/null' 'gh api m-2 2> /dev/null' 'exit 0' > "${B}/mask.sh"

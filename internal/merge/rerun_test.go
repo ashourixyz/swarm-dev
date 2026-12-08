@@ -11,7 +11,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The wants below are python3 3.14's: ci_gate.py main (`main o/r <sha> main 7 3 60 0.01 0`) on a stub
+// The wants below are python3 3.14's: the Python ci_gate main (`main o/r <sha> main 7 3 60 0.01 0`) on a stub
 // gh that answers each read's runs and check runs from a list, one entry a read, the last again once
 // all are used. The base requires no check and the commit has no workflow folder, so every check and
 // run decides, and main ends at the first read that leaves nothing waiting. The poll wants are each
@@ -247,7 +247,7 @@ func TestRerunHoldsARunStillGoing(t *testing.T) {
 	}.check(t)
 
 	// main with <secs> 0.5 read this until the time ran out (3 or 4 reads, by the stub's speed), then
-	// ended on the timeout's red line (ci_gate.py:1032-1033), which with no run rerun is
+	// ended on the timeout's red line (the Python ci_gate's lines 1032-1033), which with no run rerun is
 	// red_line(held, [], []).
 	d := drive(t, rerunCase{answers: []rerunAnswers{going}, said: map[string][]iface.GhResult{}})
 	if d.end != "" || len(d.calls) != 0 || len(d.polls) != maxReads || !slices.Equal(d.polls[0].held, heldPoll.held) {
@@ -347,7 +347,7 @@ func TestRerunOnlyWhenEveryRedIsFromARun(t *testing.T) {
 	}.check(t)
 }
 
-// A rerun that starts gives the wait a fresh secs from when it started, as ci_gate.py:1015's end =
+// A rerun that starts gives the wait a fresh secs from when it started, as line 1015 of the Python ci_gate had it: end =
 // time.time() + secs, read after each one; a read that starts none leaves the end as it was. If step
 // kept the old end, or read the clock once before its reruns, this goes red.
 func TestRerunGivesAFreshWait(t *testing.T) {

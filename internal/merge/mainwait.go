@@ -1,13 +1,12 @@
 package merge
 
-// ci_gate.py's main mode, `main <owner/repo> <sha> <base> <pr> <changed> <seconds> <poll> <grace>
-// [<cap> [<waits dir>]]`, its last arm (bin/lib/ci_gate.py:1168-1172): main_ci (:895-918) and
+// The Python ci_gate's main mode, `main <owner/repo> <sha> <base> <pr> <changed> <seconds> <poll> <grace>
+// [<cap> [<waits dir>]]`, its last arm (the Python ci_gate's lines 1168-1172): main_ci (:895-918) and
 // main_wait's loop (:919-1036), which reads CI on the merge commit until it is green, red, covered
 // by a newer merge's wait, or out of time. Each read is mainPoll's read, then reruns' step, then
 // mainPoll's verdict (mainpoll.go, rerun.go), and the record of the wait is records.go's. Its gh
 // calls come in Python's order: the base's rules once, the expected workflows when first needed,
-// then each read's runs, check runs and statuses. Nothing runs this Go yet: until the switch,
-// ci_gate.py's copy decides.
+// then each read's runs, check runs and statuses. The binary's _ci-gate entry runs it.
 
 import (
 	"context"
@@ -38,7 +37,7 @@ type mainCI struct {
 	waits                  string // the records folder, "" for none
 }
 
-// mainCIMode is ci_gate.py's last arm: main_ci's code and message, the message printed as one
+// mainCIMode is the Python ci_gate's last arm: main_ci's code and message, the message printed as one
 // print() prints it. A missing argument, or one int() or float() refuses, is the error of the first
 // that fails, in Python's order, before any gh call. An empty <cap> is none, so the reads never space
 // out past <poll>.
@@ -77,7 +76,7 @@ func mainCIMode(d Deps, repo string, args []string) (int, error) {
 	return code, nil
 }
 
-// run is ci_gate.py's main_ci: the wait, with no record of it when there is no records folder, else
+// run is the Python ci_gate's main_ci: the wait, with no record of it when there is no records folder, else
 // inside records.go's recorded, which writes this wait's record first and removes it once the wait
 // ends.
 func (m *mainCI) run() (int, string, error) {
@@ -107,7 +106,7 @@ type mainLeft struct {
 	known  []knownRed
 }
 
-// wait is ci_gate.py's main_wait. It reads base's required checks once, warning on stderr when any
+// wait is the Python ci_gate's main_wait. It reads base's required checks once, warning on stderr when any
 // part cannot be read, so every check counts. Then it reads until a read decides (mainPoll's read,
 // reruns' step and verdict): ok (CI_OK), red (CI_RED), or, with shared, covered once the expected
 // workflows are read and a newer merge's live wait covers this one (CI_COVERED). A read that fails

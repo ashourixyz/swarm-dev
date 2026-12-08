@@ -129,7 +129,7 @@ KEEP = tuple((tuple(folder), re.compile(pattern)) for folder, pattern in [
     (["optimise"], r"%s\.md" % NAME),                            # optimise --file (cmd/swarm/optimise.go)
     (["gh-cache", GH_REPO], r"(merged|runs)\.json"),             # a listing's state (gh_cache.py, internal/ghcache)
 ] + [(["gh-cache", GH_REPO, kind], record) for kind, record in GH_KINDS] + [
-    (["poll-cache"], r"[0-9a-f]+\.json"),                        # poll_cache.py
+    (["poll-cache"], r"[0-9a-f]+\.json"),                        # the poll cache (_poll-cache)
     (["gh-etag"], r"\d+-\d+\.etag"),                             # bin/gh-shim/gh
     # A plan's folder, by its epic's or HLD's slug: the planners' answers and their .partial
     # (commands/plan-epic.md, plan-hld.md), board-pr's split-pr (lifecycle.sh), base-rev

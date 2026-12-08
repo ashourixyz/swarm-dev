@@ -1,8 +1,7 @@
 package merge
 
-// ci_gate.py's gh and graphql calls, its Err, and the constants its modes share but FIXED_WALK and
-// CI_ERROR, which cigate.go holds (bin/lib/ci_gate.py:1-26,235-246), over iface.CodeHost. Nothing runs
-// them yet: until the switch, ci_gate.py's copy decides.
+// The Python ci_gate's gh and graphql calls, its Err, and the constants its modes share but FIXED_WALK and
+// CI_ERROR, which cigate.go holds (the Python ci_gate's lines 1-26,235-246), over iface.CodeHost. The binary's _ci-gate entry runs them.
 
 import (
 	"cmp"
@@ -54,7 +53,7 @@ var runID = regexp.MustCompile(`https://github\.com/[^ ;]+/actions/runs/([0-9]+)
 // gqlUnreadable starts graphql's Err for an answer it cannot read.
 const gqlUnreadable = "unreadable GraphQL answer: "
 
-// Err is ci_gate.py's Err: gh failed, or answered something unreadable, so the caller may read again.
+// Err is the Python ci_gate's Err: gh failed, or answered something unreadable, so the caller may read again.
 type Err struct{ msg string }
 
 func (e *Err) Error() string { return e.msg }
@@ -64,17 +63,17 @@ func errf(format string, args ...any) error {
 	return &Err{msg: fmt.Sprintf(format, args...)}
 }
 
-// notText is gh output that is not UTF-8. Python's text mode cannot decode it, so ci_gate.py's gh
+// notText is gh output that is not UTF-8. Python's text mode cannot decode it, so the Python ci_gate's gh
 // raises UnicodeDecodeError, which is not an Err, and no caller reads again. Python's text names the
 // byte and its position; this one names the stream.
 type notText struct{ stream string }
 
 func (e *notText) Error() string { return "gh's " + e.stream + " is not UTF-8" }
 
-// hostCalls makes ci_gate.py's gh calls through the one iface.CodeHost a ci_gate run has.
+// hostCalls makes the Python ci_gate's gh calls through the one iface.CodeHost a ci_gate run has.
 type hostCalls struct{ host iface.CodeHost }
 
-// gh runs gh with args, as ci_gate.py's gh does, and gives its stdout as Python's text mode reads it:
+// gh runs gh with args, as the Python ci_gate's gh does, and gives its stdout as Python's text mode reads it:
 // UTF-8, with \r\n and \r made \n. A gh that exits non-zero or that a signal kills is an Err naming
 // the call and gh's last stderr line, or "exit <n>" when it wrote none, where a signal's death is
 // minus its number, as Python's returncode has it. Output that is not UTF-8 is a *notText, a gh that
@@ -129,7 +128,7 @@ type gqlVar struct {
 	typed       bool
 }
 
-// intVar is an int variable, which graphql passes typed, as ci_gate.py's isinstance(x, int) has it.
+// intVar is an int variable, which graphql passes typed, as the Python ci_gate's isinstance(x, int) has it.
 func intVar(name string, v int) gqlVar {
 	return gqlVar{name: name, value: strconv.Itoa(v), typed: true}
 }
@@ -147,10 +146,10 @@ func boolVar(name string, v bool) gqlVar {
 // strVar is a string variable, which graphql passes as a string.
 func strVar(name, v string) gqlVar { return gqlVar{name: name, value: v} }
 
-// graphql makes one GraphQL read, as ci_gate.py's graphql does: gh api graphql with each of vars in
+// graphql makes one GraphQL read, as the Python ci_gate's graphql does: gh api graphql with each of vars in
 // order, then the query, giving the answer's data.repository object. gh's own errors pass through as
 // gh gives them. An answer that is not UTF-8 or not JSON, or that has no data or data.repository, is
-// an Err that starts "unreadable GraphQL answer: ". ci_gate.py's goes on with Python's exception text,
+// an Err that starts "unreadable GraphQL answer: ". The Python ci_gate's goes on with Python's exception text,
 // and this one with its own reason. A data.repository that is not an object is the Err "unreadable
 // GraphQL answer: no repository", word for word.
 //

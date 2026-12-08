@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # wait_pr_cache_test.sh — concurrent swarm.sh wait-pr runs on one head share each poll's reads of the
-# check runs, commit statuses and workflow runs (bin/lib/poll_cache.py, through ci_gate's pages): one
+# check runs, commit statuses and workflow runs (the poll cache, through the binary's _ci-gate pages): one
 # read per poll between two waiters, two with the cache off; two that miss together make one read; a
 # fetcher killed before it writes, or one whose read fails, leaves the other to read for itself; a new
 # head is read from GitHub; a flip to green is seen within one poll, by a waiter out of step with the
