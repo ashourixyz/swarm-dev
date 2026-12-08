@@ -22,16 +22,22 @@ permissions:
   contents: read
 
 jobs:
-  diff-run:
+  # The base-against-head run, its fixtures split round-robin over the shards (tests/diff_run.sh's
+  # SHARD=i/N). The shard list is 1 to N, each once (tests/diff_run_test.sh).
+  diff-run-shard:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
       checks: read          # the gate reads main's check runs for a release PR
       statuses: read        # and its commit statuses
       pull-requests: read   # a merge group's PRs, by head branch
     env:
-      SWARM_TAG: v0.31.2    # the tree a dispatch's stage runs from
+      SHARD: ${{ matrix.shard }}/4
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,6 +73,39 @@ jobs:
           args=()
           while IFS= read -r b; do [[ -z "${b}" ]] || args+=(--branch "${b}"); done <<< "${branches}"
           bash tests/diff_run.sh --base "${args[@]}" "${RUNNER_TEMP}/base" "${GITHUB_WORKSPACE}"
+
+  # The merge fixtures ten times, head against head, and a dispatch's one stage: not sharded.
+  diff-run-repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      checks: read          # the gate reads main's check runs for a release PR
+      statuses: read        # and its commit statuses
+      pull-requests: read   # a merge group's PRs, by head branch
+    env:
+      SWARM_TAG: v0.31.2    # the tree a dispatch's stage runs from
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the gate diffs against the PR's base, and the base and v0.31.2 trees are worktrees
+          persist-credentials: false
+      # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Gate a board-only or version-only PR
+        id: gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          GH_TOKEN: ${{ github.token }}
+        # The base's copy when it has one: a PR is never judged by a gate it changed.
+        run: |
+          git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
+          bash "${RUNNER_TEMP}/board-only.sh"
       - name: Run the merge fixtures ten times, head against head
         if: steps.gate.outputs.board_only != 'true' && github.event_name != 'workflow_dispatch'
         run: |
@@ -82,3 +121,21 @@ jobs:
         run: |
           git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${SWARM_TAG}"
           bash tests/diff_run.sh --stage "${STAGE}" "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}"
+
+  # The one result: green only when every job above passed (or skipped its steps). Named diff-run, as
+  # the single job was, so a required check of that name still reads it.
+  diff-run:
+    needs: [diff-run-shard, diff-run-repeat]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: bash scripts/diff-run-result.sh
