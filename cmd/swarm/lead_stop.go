@@ -68,6 +68,7 @@ type leadStopDeps struct {
 }
 
 func init() {
+	// hooks/lead-stop.sh runs it, past the hook's gate.
 	register("_lead-stop", entry{run: func(c *call) int {
 		return leadStop(c, leadStopDeps{store: store.Files{}, repo: git.Repo{}, agents: herdr.Runner{}, getenv: os.Getenv})
 	}})
@@ -75,16 +76,19 @@ func init() {
 
 // leadStop is the _lead-stop entry: hooks/lead-stop.sh's decision from its JSON read to its verdict,
 // run as `_lead-stop <plugin root> <project>` with the hook's JSON on stdin. It needs no frame. The
-// caller has already found the project, as the hook's lead_project finds it, so the entry reads no
+// hook runs it once it has found the project, as its lead_project finds it, so the entry reads no
 // cwd. It runs the root's swarm.sh through the bridge, so the frame it makes names the root as its
-// home and the project as its project. Nothing runs it yet.
+// home and the project as its project. The hook's functions these comments name (swarm(), within,
+// allow(), board(), fresh_step, live() and the rest) are the bash hooks/lead-stop.sh of v0.40.0, the
+// last before the hook ran this entry.
 //
-// It does what the hook does, in order:
+// It does what that hook did, in order:
 //   - stdin as the hook's python3 reads it (hookinput.Fields). An input that python3 would fail
 //     on, or a stop_hook_active of true, allows the stop with no line.
 //   - The root's swarm.sh not executable allows with no line.
-//   - The deadline (leadstop.Deadline). A bad sleep scale allows, logging step -, as the
-//     hook's next swarm.sh call fails on it.
+//   - The deadline (leadstop.Deadline). A sleep scale bin/swarm.sh refuses gets the 1 s floor, as
+//     the hook's perl read it, and the swarm.sh call after it refuses that scale, which allows,
+//     logging step -. One too large to count allows, logging step -.
 //   - `swarm.sh config lead_stop`. off allows with no line.
 //   - The kept step when leadstop.Cache's Fresh gives one, else the first line of `swarm.sh _step`,
 //     kept with Keep and dated to when the read started. A _step that fails, or that prints an
@@ -97,7 +101,7 @@ func init() {
 //     JSON on stdout.
 //
 // Every swarm.sh, git and herdr call runs under the deadline, and one past it allows. Two parts
-// differ from the hook until the adapters catch up. At the deadline the entry stops waiting for
+// differ from that hook until the adapters catch up. At the deadline the entry stops waiting for
 // swarm.sh, but the bridge has no handle to kill it, so swarm.sh runs on to its own end with its
 // output dropped, where the hook's within kills its process group. And herdr is the one on PATH,
 // where the hook runs ${HERDR_BIN_PATH:-herdr}.

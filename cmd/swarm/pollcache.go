@@ -13,10 +13,9 @@ func init() {
 	register("_poll-cache", entry{run: pollCache})
 }
 
-// pollCache is the _poll-cache entry: bin/lib/poll_cache.py's command form, `_poll-cache <dir>
+// pollCache is the _poll-cache entry: the Python poll cache's command form, `_poll-cache <dir>
 // <max-age> -- gh <args...>`, run by merge.PollCache with the real code host and store, this process's
-// pid, which a lock it takes holds, and a pause no scale reaches. Nothing runs it yet: watch_gh
-// (bin/lib/merge.sh) still starts poll_cache.py.
+// pid, which a lock it takes holds, and a pause no scale reaches. watch_gh (bin/lib/merge.sh) runs it.
 func pollCache(c *call) int {
 	d := merge.PollCmd{
 		Host: gh.Host{}, Store: c.store, Pid: os.Getpid(), Pause: clock.Sleep,

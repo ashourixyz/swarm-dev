@@ -417,8 +417,8 @@ place="$("${PERL}" -e '
     close $e;
     return $hit;
   }
-  # Both, as bash and sh start each `&` job; trap "" INT, or Python ignoring SIGINT in a cleanup
-  # (bin/lib/ci_gate.py), leaves SIGQUIT as it was.
+  # Both, as bash and sh start each `&` job; trap "" INT, or a program ignoring SIGINT in a cleanup
+  # (the _ci-gate stop of the binary), leaves SIGQUIT as it was.
   my $flag = ($SIG{INT} // "") eq "IGNORE" && ($SIG{QUIT} // "") eq "IGNORE" ? "bg" : "fg";
   my $g = "";
   if (open(my $f, "<", $gf)) { $g = <$f> // ""; chomp $g; close $f }

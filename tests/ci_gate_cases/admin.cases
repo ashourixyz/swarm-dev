@@ -1,11 +1,10 @@
-# admin.cases — ci_gate's admin mode, `admin <owner/repo> <base> <sha> <method>` (bin/lib/ci_gate.py, the
+# admin.cases — ci_gate's admin mode, `admin <owner/repo> <base> <sha> <method>` (internal/merge/fixed.go; in the Python ci_gate, the
 # "admin" arm, admin and base_rules): why --admin may not merge <sha> into <base> with <method>, since it
 # must stand in for the review only. Each rule of the base --admin would skip is a why, then each red and
 # each waiting check of <sha>, then, on a strict base, how far <sha> is behind it. It prints the whys on one
 # line, joined by "; " (exit 1), or nothing (exit 0); any failure is an error (exit 3). The base is one
 # path segment, every byte but letters, digits and _.-~ encoded. tests/ci_gate_cases_test.sh says how to
 # read this file.
-sides: python go
 
 case nothing in the way: no output
 args admin o/r main 4444444444444444444444444444444444444444 squash

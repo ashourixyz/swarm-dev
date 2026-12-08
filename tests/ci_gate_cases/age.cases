@@ -1,9 +1,8 @@
-# age.cases — ci_gate's age mode, `age <owner/repo> <sha>` (bin/lib/ci_gate.py, the "age" arm): head's
+# age.cases — ci_gate's age mode, `age <owner/repo> <sha>` (internal/merge/rules.go; in the Python ci_gate, the "age" arm): head's
 # rule, and once green the whole minutes since its last check run or commit status finished, floored. A
 # red or waiting head prints its red and waiting lines together; exit 1 is red, 2 waiting. A finish time
 # time.strptime refuses is an error (exit 3). Each time is written relative to the run's clock, so a
 # minute's edge is never within 25 seconds of it. tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case minutes since the last finish, floored
 args age o/r abc1234

@@ -5,11 +5,7 @@ import (
 	"errors"
 	"io"
 	"maps"
-	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"strconv"
 	"testing"
 )
 
@@ -43,28 +39,10 @@ func runReg(reg map[string]Mode, args ...string) printed {
 	return printed{code: code, stdout: stdout.String(), stderr: stderr.String()}
 }
 
-// pyFixedWalk finds FIXED_WALK's assignment in ci_gate.py.
-var pyFixedWalk = regexp.MustCompile(`(?m)^FIXED_WALK = ([0-9]+)\b`)
-
-// If fixedWalk and ci_gate.py's FIXED_WALK drifted apart, the Go port of fixed steps would walk back
-// over a different number of board-only commits than the Python does: this goes red. It goes red too
-// when both move to a new value together, so a change to the walk's length is made on purpose.
-func TestFixedWalkMatchesPython(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "bin", "lib", "ci_gate.py"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := pyFixedWalk.FindSubmatch(b)
-	if m == nil {
-		t.Fatal("ci_gate.py has no FIXED_WALK = <number> line")
-	}
-	py, err := strconv.Atoi(string(m[1]))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fixedWalk != py {
-		t.Errorf("fixedWalk is %d, ci_gate.py's FIXED_WALK is %d", fixedWalk, py)
-	}
+// If fixedWalk moved, fixed would walk back over a different number of board-only commits than the
+// Python ci_gate's FIXED_WALK, 20, did, before the port: this goes red, so a change to the walk's
+// length is made on purpose.
+func TestFixedWalkIsTwenty(t *testing.T) {
 	if fixedWalk != 20 {
 		t.Errorf("fixedWalk is %d, want 20", fixedWalk)
 	}
@@ -93,7 +71,7 @@ func TestModeErrorPrintsErrorAndExits3(t *testing.T) {
 }
 
 // If a mode's stderr line landed on stdout, or were lost, main's warnings would read as part of its
-// answer, or go unseen, as ci_gate.py prints them to sys.stderr: this goes red. So does a run that
+// answer, or go unseen, as the Python ci_gate prints them to sys.stderr: this goes red. So does a run that
 // hands a mode its stderr as stdout.
 func TestModeStderrStaysOnStderr(t *testing.T) {
 	var calls []ran
@@ -104,7 +82,7 @@ func TestModeStderrStaysOnStderr(t *testing.T) {
 }
 
 // If an error with no text printed a bare "error ", the line would say nothing of what failed:
-// ci_gate.py prints the exception's class name then. This goes red.
+// the Python ci_gate prints the exception's class name then. This goes red.
 func TestErrorWithNoTextPrintsItsType(t *testing.T) {
 	var calls []ran
 	got := runReg(map[string]Mode{"base": fakeMode("base", &calls, 0, errors.New(""))}, "base", "o/r")
@@ -113,7 +91,7 @@ func TestErrorWithNoTextPrintsItsType(t *testing.T) {
 	}
 }
 
-// If a name with no mode of its own stopped running main, as ci_gate.py's last arm runs main_ci,
+// If a name with no mode of its own stopped running main, as the Python ci_gate's last arm runs main_ci,
 // or ran it without the repo and the arguments, merge's wait would stop: this goes red.
 func TestUnknownNameRunsMain(t *testing.T) {
 	var calls []ran

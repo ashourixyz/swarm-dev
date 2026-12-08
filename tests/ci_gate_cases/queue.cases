@@ -1,8 +1,7 @@
-# queue.cases — ci_gate's queue mode, `queue <owner/repo> <base> <wait>` (bin/lib/ci_gate.py, the "queue" arm and
+# queue.cases — ci_gate's queue mode, `queue <owner/repo> <base> <wait>` (internal/merge/queue.go; in the Python ci_gate, the "queue" arm and
 # has_queue): yes when GitHub names a merge queue for <base>, from a ruleset or classic protection, and no when it
 # names none. A read that fails, or whose repository has no mergeQueue, is read again after <wait> seconds, three reads
 # in all, and the third failure ends the run in error (exit 3). tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case a merge queue: yes
 args queue o/r main 0

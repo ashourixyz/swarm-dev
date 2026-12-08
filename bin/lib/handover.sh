@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # handover.sh — swarm.sh handover: what another machine needs to carry on a project that git does not
-# carry. Sourced by bin/swarm.sh; bin/lib/handover.py does the copy and writes the two notes.
+# carry. Sourced by bin/swarm.sh; the binary's _handover entry (cmd/swarm/handover.go, over internal/handover)
+# does the copy and writes the two notes.
 
 # path_within <path> <dir> — true when <path> is <dir> or under it; both are real paths (pwd -P).
 # / holds every path: its prefix is not "//".
@@ -99,9 +100,11 @@ handover_report() {
   fi
   # The last argument is the board's checkout again when the board is in the project's repo, else the
   # project's, so RESTORE.md can tell the user to apply the patch in the board repo's clone.
-  # handover.py reads this project's pane records itself: own_panes would open a file named like a token.
-  HANDOVER_PRS="${prs}" HANDOVER_PRS_ERR="${prs_err}" HANDOVER_AGENTS="${agents}" HANDOVER_AGENTS_ERR="${agents_err}" \
-    HANDOVER_BOARD="${bdir}" python3 -I "${SWARM_HOME}/bin/lib/handover.py" "${out}" "${PROJECT_DIR}/.swarm" "${memory}" "${top}" "${commit}" \
-    "${branch}" "$([[ "${pcommon}" == "${common}" ]] && echo "${top}" || echo "${PROJECT_DIR}")" || rc=$?
+  # _handover reads this project's pane records itself: own_panes would open a file named like a token.
+  # In a subshell, so a die in binary_run (no binary) ends only it, and the line below still says to
+  # delete the folder.
+  ( HANDOVER_PRS="${prs}" HANDOVER_PRS_ERR="${prs_err}" HANDOVER_AGENTS="${agents}" HANDOVER_AGENTS_ERR="${agents_err}" \
+    HANDOVER_BOARD="${bdir}" binary_run _handover "${out}" "${PROJECT_DIR}/.swarm" "${memory}" "${top}" "${commit}" \
+    "${branch}" "$([[ "${pcommon}" == "${common}" ]] && echo "${top}" || echo "${PROJECT_DIR}")" ) || rc=$?
   (( rc == 0 )) || die "handover: copying into ${out} failed; delete it before you try again"
 }

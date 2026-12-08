@@ -1,10 +1,9 @@
-# required.cases — ci_gate's required mode, `required <owner/repo> <base>` (bin/lib/ci_gate.py, the
+# required.cases — ci_gate's required mode, `required <owner/repo> <base>` (internal/merge/rules.go; in the Python ci_gate, the
 # "required" arm, required and base_rules): the checks <base> requires, from its rulesets and its
 # classic branch protection, one name a line, sorted, each once. A base that requires none prints an
 # empty line. Any part of its rules that cannot be read is an error (exit 3). The base is one path
 # segment, every byte but letters, digits and _.-~ encoded. tests/ci_gate_cases_test.sh says how to
 # read this file.
-sides: python go
 
 case rulesets and classic protection: each check once, sorted
 args required o/r main
@@ -124,8 +123,7 @@ gh api --paginate repos/o/r/rules/branches/main?per_page=100
   out []
 gh api repos/o/r/branches/main/protection
   out <html>rate limited</html>
-want python out ci_gate.py:803 error Expecting value: line 1 column 1 (char 0)
-want go out ci_gate.py:803 error not JSON as python3's json.loads reads it: expecting value at byte 0
+want out error not JSON as python3's json.loads reads it: expecting value at byte 0
 want exit 3
 want call api --paginate repos/o/r/rules/branches/main?per_page=100
 want call api repos/o/r/branches/main/protection
@@ -136,8 +134,7 @@ gh api --paginate repos/o/r/rules/branches/main?per_page=100
   out []
 gh api repos/o/r/branches/main/protection
   out {"required_status_checks":{"contexts":null}}
-want python out ci_gate.py:803 error 'NoneType' object is not iterable
-want go out ci_gate.py:803 error 'NoneType' object is not iterable
+want out error 'NoneType' object is not iterable
 want exit 3
 want call api --paginate repos/o/r/rules/branches/main?per_page=100
 want call api repos/o/r/branches/main/protection
@@ -149,8 +146,7 @@ gh api --paginate repos/o/r/rules/branches/main?per_page=100
 gh api repos/o/r/branches/main/protection
   exit 1
   err gh: Branch not protected (HTTP 404)
-want python out ci_gate.py:1123 error sequence item 0: expected str instance, int found
-want go out ci_gate.py:1123 error the required check 5 is not a string, so Python cannot sort or print it
+want out error the required check 5 is not a string, so Python cannot sort or print it
 want exit 3
 want call api --paginate repos/o/r/rules/branches/main?per_page=100
 want call api repos/o/r/branches/main/protection

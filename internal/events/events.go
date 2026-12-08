@@ -1,8 +1,8 @@
 // Package events is bin/lib/agents.sh's append_event, rule for rule: one line on
 // PROJECT_DIR/.swarm/events.tsv for each command that changes state. It holds append_event's
 // constants, EVENTS_LOG (LogFile), EVENT_SEP (Sep) and EVENT_VERSION (the version an Appender reads
-// once). It also refuses the project SWARM_FORBID_PROJECT names, as hooks/lead-stop.sh's forbidden
-// does; the worktree half of bin/swarm.sh's refusal stays the frame's.
+// once). It also refuses the project SWARM_FORBID_PROJECT names, as v0.40.0's hooks/lead-stop.sh's forbidden
+// did; the worktree half of bin/swarm.sh's refusal stays the frame's.
 package events
 
 import (
@@ -118,7 +118,7 @@ func (a *Appender) Append(now time.Time, command, target, outcome string, fields
 	return a.store.AppendLine(a.project+"/"+LogFile, strings.Join(cols, "\t"))
 }
 
-// Forbidden is lead-stop.sh's forbidden: forbidVar is set, and its physical path and the project's
+// Forbidden is v0.40.0's lead-stop.sh's forbidden: forbidVar is set, and its physical path and the project's
 // both resolve and are the same. A worktree of that checkout is another folder, so it is not
 // forbidden and logs to its own .swarm. Append refuses on its answer; a caller that must skip other
 // writes for the same checkout asks it too, so both act on one copy of the check.

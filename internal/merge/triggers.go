@@ -1,8 +1,8 @@
 package merge
 
-// The workflow trigger reader: ci_gate.py's Unread, unq, flow and on_filters (bin/lib/ci_gate.py:19-20,
+// The workflow trigger reader: the Python ci_gate's Unread, unq, flow and on_filters (the Python ci_gate's lines 19-20,
 // :445-505). It reads a workflow's on: key from its text without a YAML parser, and YAML it does not
-// read is Unread, never a guess. Nothing runs it yet: until the switch, ci_gate.py's copy decides.
+// read is Unread, never a guess. The binary's _ci-gate entry runs it.
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 )
 
 // Unread is a workflow written in YAML the trigger reader does not read: never retried, never
-// skipped. Its text is ci_gate.py's message, word for word.
+// skipped. Its text is the Python ci_gate's message, word for word.
 type Unread struct{ msg string }
 
 func (e *Unread) Error() string { return e.msg }
@@ -142,8 +142,8 @@ func flow(v string) ([]string, error) {
 }
 
 // onFilters is on: <event>'s filters, empty for none, with on false when the workflow has no such
-// trigger (ci_gate.py's None). It reads the forms workflows use: on: push, on: [push, ...], and a
-// block of events with block or [flow] lists. text is the workflow as ci_gate.py's gh returns it.
+// trigger (the Python ci_gate's None). It reads the forms workflows use: on: push, on: [push, ...], and a
+// block of events with block or [flow] lists. text is the workflow as the Python ci_gate's gh returns it.
 func onFilters(text, event string) (filters map[string][]string, on bool, err error) {
 	lines := pyLines(text)
 	for i, l := range lines {
