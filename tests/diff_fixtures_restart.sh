@@ -6,10 +6,11 @@
 # restart_took runs its inline Python and a head that runs the binary's _restart-took entry must print
 # the same lines, leave the same files and make the same herdr and gh calls. Each fixture runs restart
 # s1 in a project with one story, s1, its worktree on story/s1 and its builder's agents.tsv line, with
-# herdr, gh and claude (tests/claude_stub.sh) stubs. A python3 on PATH before the real one answers a
-# new session's uuid4 with a fixed id, which differs on each run, and runs the real python3 for every
-# other call. diff_run.sh sources this file, and every
-# other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# herdr, gh and claude stubs. The claude stub is written here, not copied from tests/claude_stub.sh,
+# since diff_run_test.sh runs every fixture in trees that hold no other test file. A python3 on PATH
+# before the real one answers a new session's uuid4 with a fixed id, which differs on each run, and
+# runs the real python3 for every other call. diff_run.sh sources this file, and every other
+# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # The log lines the fixtures' session logs hold: the brief as a user prompt, and a sidechain's prompt.
@@ -21,7 +22,8 @@ RESTART_SUMMARY='{"type":"summary","summary":"none"}'
 # restart_project <log line>... — the project and its origin, story s1 started in its worktree, its
 # builder's agents.tsv line naming session sess-s1, the resume command resume_file writes for it, and
 # sess-s1's log holding <log line>s. The stubs: herdr lists ${ROOT}/agents ("<name> <pane>" lines, none
-# at first) and adds one on agent start; gh lists one open PR on story/s1; python3 as the header says.
+# at first) and adds one on agent start; gh lists one open PR on story/s1; claude gives its version and
+# an empty agent list, as tests/claude_stub.sh does; python3 as the header says.
 # The command is `swarm.sh restart s1` from the project, in herdr workspace w. A head tree's binary is
 # built here, in the fixture's build, so the run times restart and not the build.
 restart_project() {
@@ -42,9 +44,15 @@ restart_project() {
   printf '%s\n' python3 -I "${resume}/sess-s1.py" claude --resume sess-s1 --model sonnet --effort high \
     --permission-mode auto > "${resume}/sess-s1.argv"
   for l in "$@"; do printf '%s\n' "${l}"; done > "${ROOT}/claude-config/projects/p/sess-s1.jsonl"
-  echo '[]' > "${ROOT}/claude.json"
   : > "${ROOT}/agents"
-  cp "${BASH_SOURCE[0]%/*}/claude_stub.sh" "${stubs}/claude"
+  cat > "${stubs}/claude" <<'STUB'
+#!/bin/sh
+case "$*" in
+  --version) echo '2.1.296 (Claude Code)' ;;
+  "agents --json") echo '[]' ;;
+  *) echo "claude stub: unexpected call: $*" >&2; exit 1 ;;
+esac
+STUB
   py="$(command -v python3)"
   { printf '#!/bin/sh\n'
     printf 'case "$*" in\n'
@@ -80,8 +88,7 @@ STUB
   chmod +x "${stubs}/claude" "${stubs}/python3" "${ROOT}/herdr-stub" "${ROOT}/gh-stub"
   [[ ! -f "${TREE}/bin/ported/_restart-took" ]] || restart_bin > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"; FX_GH="${ROOT}/gh-stub"
-  FX_ENV=("PATH=${stubs}:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead TZ=UTC
-    "CLAUDE_STUB_AGENTS=${ROOT}/claude.json")
+  FX_ENV=("PATH=${stubs}:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead TZ=UTC)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" restart s1)
   FX_CALLS=("herdr agent list" "gh pr list" "herdr agent start")
 }
