@@ -17,7 +17,9 @@
 # quits (SessionEnd's reason prompt_input_exit or logout): a herdr restart ends the session too, and a
 # release then would drop the command that restores the agent. herdr runs in the background, so a
 # herdr that hangs never holds a prompt, and the hook always exits 0 and prints nothing, since a
-# UserPromptSubmit hook's output reaches the agent's context.
+# UserPromptSubmit hook's output reaches the agent's context. So each printf of the input into a pipe
+# sends its own stderr to /dev/null: a stale binary exits without reading its stdin, and where SIGPIPE
+# is ignored, a printf that writes after that exit says so on stderr.
 # working, idle and blocked first ask the swarm binary's _agent-idle, which reads the input, takes the
 # seq and decides the report, so a report starts no python3 or sed. The binary is found by
 # bin/lib/binary.sh's binary_find rule, written here in sh: SWARMDEV_BIN when it is set (a bare name
@@ -52,7 +54,7 @@ EOF
       esac
     fi ;;
 esac
-out="$(printf '%s' "${input}" | python3 -I -c '
+out="$(printf '%s' "${input}" 2>/dev/null | python3 -I -c '
 import json, sys, time
 print(time.time_ns())
 try:

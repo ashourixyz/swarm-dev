@@ -1,0 +1,96 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "day": "2026-11-19",
+  "events": "/p/.swarm/events.tsv"
+ },
+ "cases": [
+  {
+   "name": "scene",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "events": "2026-11-20T09:00:00Z\treap\ttests/a_test.sh\t-\tTIMEOUT after 600s ~~ slug=s1 role=builder\n2026-11-21T10:00:00Z\treap\tcodex-s3\t-\ttimed out after 10 min ~~ slug=s3\n2026-11-20T10:00:00Z\treap\ttests/a_test.sh\t-\tTIMEOUT after 600s\n2026-11-21T09:00:00Z\treap\tcodex-s2\t-\ttimed out after 10 min ~~ slug=s2 attempt=2\n2026-11-22T10:00:00Z\treap\ttests/a_test.sh\t-\tTIMEOUT after 1800s ~~ role=review\nnot-a-time\treap\tcodex-bad\t-\ttimed out after 10 min\n2026-11-22T10:00:00\treap\tcodex-naive\t-\ttimed out after 10 min\n2026-11-18T10:00:00Z\treap\tcodex-old\t-\ttimed out after 10 min\n2026-11-20T10:00:00Z\treap\tcodex-short\n2026-11-22T08:00:00Z\tincident\t-\t-\tuser-caught: the README named a gone flag ~~ cause=docs\n2026-11-20T08:00:00Z\tincident\t-\t-\tlead-hand: restarted a stuck builder ~~ cause=stall\n2026-11-21T08:00:00Z\tincident\t-\t-\tlead-hand: merged by hand\n2026-11-23T09:30:00Z\tincident\tconduct-f\t-\tstalled: no output for 30m ~~ cause=load\n2026-11-20T09:30:00Z\tincident\tconduct-e\t-\tstalled: no output for 30m ~~ cause=load\n2026-11-21T09:30:00Z\tincident\tconduct-e\t-\tstalled: no output for 45m\n2026-11-21T10:30:00Z\tincident\tconduct-g\t-\tpane gone\n2026-11-21T11:00:00Z\tescalate\ts4\t-\tok (stalled: sonnet -> opus)\n2026-11-21T12:00:00Z\tescalate\ts5\t-\tok (review-rounds: sonnet -> opus)\n2026-11-21T12:30:00Z\tescalate\ts6\t-\tok (attempt 2)\nyesterday\tincident\t-\t-\tlead-hand: a bad time ~~ cause=other\n2026-11-18T08:00:00Z\tincident\t-\t-\tlead-hand: before the tag ~~ cause=other\n2026-11-18T11:00:00Z\tescalate\ts7\t-\tok (stalled: sonnet -> opus)\n2026-11-21T13:00:00Z\tincident\t-\t-\tlead-hand: six fields\textra\n",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-20\tlead-hand\tstall\trestarted a stuck builder\n2026-11-21\tlead-hand\t-\tmerged by hand\n2026-11-22\tuser-caught\tdocs\tthe README named a gone flag\n\nkind\tcause\tincidents\tfirst\tlast\npane gone\t-\t1\t2026-11-21\t2026-11-21\nstalled\t-\t1\t2026-11-21\t2026-11-21\nstalled\tload\t2\t2026-11-20\t2026-11-23\nstalled step-up\t-\t1\t2026-11-21\t2026-11-21\n",
+   "reaped": "2026-11-20  tests/a_test.sh  TIMEOUT after 600s  slug=s1 role=builder\n2026-11-21  codex-s3  timed out after 10 min  slug=s3\n2026-11-20  tests/a_test.sh  TIMEOUT after 600s\n2026-11-21  codex-s2  timed out after 10 min  slug=s2\n2026-11-22  tests/a_test.sh  TIMEOUT after 1800s  role=review\n\n3  tests/a_test.sh\n1  codex-s2\n1  codex-s3\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "no events.tsv",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "incidents": "no incidents: /p/.swarm/events.tsv does not exist\n",
+   "reaped": "no reap lines: /p/.swarm/events.tsv does not exist\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "empty events.tsv",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "events": "",
+   "incidents": "no lead-hand or user-caught lines since 2026-11-19\n\nno other incidents since 2026-11-19\n",
+   "reaped": "no reap lines since 2026-11-19 in /p/.swarm/events.tsv\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "no line since the day",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "events": "2026-11-18T10:00:00Z\tincident\t-\t-\tlead-hand: old\n",
+   "incidents": "no lead-hand or user-caught lines since 2026-11-19\n\nno other incidents since 2026-11-19\n",
+   "reaped": "no reap lines since 2026-11-19 in /p/.swarm/events.tsv\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "line endings",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "events": "2026-11-20T08:00:00Z\tincident\t-\t-\tlead-hand: crlf ~~ cause=a\r\n2026-11-20T09:00:00Z\tincident\t-\t-\tlogin: lone cr\r2026-11-20T10:00:00Z\treap\ttests/b_test.sh\t-\tTIMEOUT after 600s\r\n2026-11-20T11:00:00Z\treap\ttests/c_test.sh\t-\tTIMEOUT after 600s\r2026-11-20T12:00:00Z\tincident\t-\t-\tuser-caught: no newline at the end",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-20\tlead-hand\ta\tcrlf\n2026-11-20\tuser-caught\t-\tno newline at the end\n\nkind\tcause\tincidents\tfirst\tlast\nlogin\t-\t1\t2026-11-20\t2026-11-20\n",
+   "reaped": "2026-11-20  tests/b_test.sh  TIMEOUT after 600s\n2026-11-20  tests/c_test.sh  TIMEOUT after 600s\n\n1  tests/b_test.sh\n1  tests/c_test.sh\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "bad UTF-8",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "events_hex": "323032362d31312d32305430383a30303a30305a09696e636964656e74092d092d096c6561642d68616e643a20612062ff616420627974650dff0a323032362d31312d32305430393a30303a30305a09726561700974657374732f645f746573742e7368092d0954494d454f555420e28220616674657220363030730a323032362d31312d32305431303a30303a30305a09696e636964656e74092d092d09776169742d74696d656f75743a2078ff207e7e2063617573653d63fffe0a323032362d31312d32305431313a30303a30305a09726561700974657374732fc3a95f746573742e7368092d0954494d454f55542061667465722039730a",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-20\tlead-hand\t-\ta bad byte\n\nkind\tcause\tincidents\tfirst\tlast\nwait-timeout\tc\t1\t2026-11-20\t2026-11-20\n",
+   "reaped": "2026-11-20  tests/d_test.sh  TIMEOUT � after 600s\n2026-11-20  tests/é_test.sh  TIMEOUT after 9s\n\n1  tests/d_test.sh\n1  tests/é_test.sh\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "stamps at UTC-5",
+   "tz": "EST+5",
+   "utc_offset": -18000,
+   "events": "2026-11-19T05:00:00+05:30\tincident\t-\t-\tlead-hand: an offset of +05:30\n2026-11-20 10:00:00+00:00\tincident\t-\t-\tlead-hand: a space for the T\n2026-11-19T00:30:00\tincident\t-\t-\tuser-caught: naive, read as local\n2026-11-21\tincident\t-\t-\tlead-hand: a date alone\n2026-11-18T23:59:59\tincident\t-\t-\tlead-hand: naive, the second before the day\n2026-11-21\tincident\t-\t-\tlogin: a date alone\n2026-11-19T05:00:00+05:30\treap\tcodex-offset\t-\ttimed out after 10 min\n2026-11-20 10:00:00+00:00\treap\tcodex-space\t-\ttimed out after 10 min\n2026-11-20T10:00:00\treap\tcodex-naive\t-\ttimed out after 10 min\n2026-11-21\treap\tcodex-date\t-\ttimed out after 10 min\n",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-19\tuser-caught\t-\tnaive, read as local\n2026-11-20\tlead-hand\t-\ta space for the T\n2026-11-21\tlead-hand\t-\ta date alone\n\nkind\tcause\tincidents\tfirst\tlast\nlogin\t-\t1\t2026-11-21\t2026-11-21\n",
+   "reaped": "2026-11-20  codex-space  timed out after 10 min\n\n1  codex-space\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "stamps at UTC+9",
+   "tz": "JST-9",
+   "utc_offset": 32400,
+   "events": "2026-11-19T05:00:00+05:30\tincident\t-\t-\tlead-hand: an offset of +05:30\n2026-11-20 10:00:00+00:00\tincident\t-\t-\tlead-hand: a space for the T\n2026-11-19T00:30:00\tincident\t-\t-\tuser-caught: naive, read as local\n2026-11-21\tincident\t-\t-\tlead-hand: a date alone\n2026-11-18T23:59:59\tincident\t-\t-\tlead-hand: naive, the second before the day\n2026-11-21\tincident\t-\t-\tlogin: a date alone\n2026-11-19T05:00:00+05:30\treap\tcodex-offset\t-\ttimed out after 10 min\n2026-11-20 10:00:00+00:00\treap\tcodex-space\t-\ttimed out after 10 min\n2026-11-20T10:00:00\treap\tcodex-naive\t-\ttimed out after 10 min\n2026-11-21\treap\tcodex-date\t-\ttimed out after 10 min\n",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-19\tuser-caught\t-\tnaive, read as local\n2026-11-19\tlead-hand\t-\tan offset of +05:30\n2026-11-20\tlead-hand\t-\ta space for the T\n2026-11-21\tlead-hand\t-\ta date alone\n\nkind\tcause\tincidents\tfirst\tlast\nlogin\t-\t1\t2026-11-21\t2026-11-21\n",
+   "reaped": "2026-11-19  codex-offset  timed out after 10 min\n2026-11-20  codex-space  timed out after 10 min\n\n1  codex-offset\n1  codex-space\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "fields and spacing",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "events": "2026-11-20T08:00:00Z\tincident\t-\t-\tlead-hand: an empty cause ~~ cause=\n2026-11-20T09:00:00Z\tincident\t-\t-\t  user-caught  : \u001c spaced\u000btext \u000b ~~ slug=x cause=y\n2026-11-20T10:00:00Z\tincident\t-\t-\t  login  : padded kind\n2026-11-20T11:00:00Z\tincident\t-\t-\tno colon at all ~~ cause=z\n2026-11-20T12:00:00Z\tescalate\ta\t-\tok (stalled: sonnet -> opus) ~~ slug=a cause=ignored\n2026-11-20T13:00:00Z\tescalate\tb\t-\tok (stalled: sonnet -> opus) \n2026-11-20T14:00:00Z\tescalate\tc\t-\tok (Stalled: sonnet -> opus)\n2026-11-20T15:00:00Z\tescalate\td\t-\tok (stalled: sonnet -> opus)\tsix\n2026-11-20T16:00:00Z\tincident\t-\t-\tlead-hand: tab\tin the text\n2026-11-20T08:00:00Z\treap\ttests/e_test.sh\t-\tTIMEOUT after 600s ~~ role=builder slug=e\textra\n2026-11-20T09:00:00Z\treap\ttests/e_test.sh\t-\tTIMEOUT after 600s ~~ slug= role=r\n2026-11-20T10:00:00Z\treap\tcodex-f\t-\ttimed out after 10 min ~~ attempt=2\n2026-11-20T11:00:00Z\treap\tcodex-f\t-\n2026-11-20T12:00:00Z\tREAP\tcodex-g\t-\ttimed out\n",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-20\tlead-hand\t\tan empty cause\n2026-11-20\tuser-caught\ty\tspaced\u000btext\n\nkind\tcause\tincidents\tfirst\tlast\nlogin\t-\t1\t2026-11-20\t2026-11-20\nno colon at all\tz\t1\t2026-11-20\t2026-11-20\nstalled step-up\t-\t1\t2026-11-20\t2026-11-20\n",
+   "reaped": "2026-11-20  tests/e_test.sh  TIMEOUT after 600s  slug=e role=builder\n2026-11-20  tests/e_test.sh  TIMEOUT after 600s  slug= role=r\n2026-11-20  codex-f  timed out after 10 min\n\n2  tests/e_test.sh\n1  codex-f\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "ties",
+   "tz": "UTC",
+   "utc_offset": 0,
+   "events": "2026-11-20T10:00:00Z\tincident\t-\t-\tlead-hand: first in the log\n2026-11-20T10:00:00Z\tincident\t-\t-\tlead-hand: second in the log\n2026-11-20T11:00:00+02:00\tincident\t-\t-\tuser-caught: earlier, at 09:00Z\n2026-11-20T10:00:00Z\treap\tzeta\t-\tx\n2026-11-20T10:00:00Z\treap\talpha\t-\tx\n2026-11-20T10:00:00Z\treap\tBeta\t-\tx\n2026-11-20T10:00:00Z\treap\tzeta\t-\tx\n2026-11-20T10:00:00Z\treap\talpha\t-\tx\n2026-11-20T10:00:00Z\treap\tmid\t-\tx\n",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-20\tuser-caught\t-\tearlier, at 09:00Z\n2026-11-20\tlead-hand\t-\tfirst in the log\n2026-11-20\tlead-hand\t-\tsecond in the log\n\nno other incidents since 2026-11-19\n",
+   "reaped": "2026-11-20  zeta  x\n2026-11-20  alpha  x\n2026-11-20  Beta  x\n2026-11-20  zeta  x\n2026-11-20  alpha  x\n2026-11-20  mid  x\n\n2  alpha\n2  zeta\n1  Beta\n1  mid\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  },
+  {
+   "name": "the window's local day",
+   "tz": "JST-9",
+   "utc_offset": 32400,
+   "events": "2026-11-18T15:00:00Z\tincident\t-\t-\tlead-hand: local midnight at UTC+9\n2026-11-18T14:59:59Z\tincident\t-\t-\tlead-hand: a second before it\n2026-11-18T15:00:00Z\tincident\t-\t-\tlogin: local midnight\n2026-11-18T14:59:59Z\tescalate\ts\t-\tok (stalled: a -> b)\n2026-11-18T15:00:00Z\treap\tcodex-in\t-\ttimed out\n2026-11-18T14:59:59Z\treap\tcodex-out\t-\ttimed out\n",
+   "incidents": "day\tkind\tcause\ttext\n2026-11-19\tlead-hand\t-\tlocal midnight at UTC+9\n\nkind\tcause\tincidents\tfirst\tlast\nlogin\t-\t1\t2026-11-19\t2026-11-19\n",
+   "reaped": "2026-11-19  codex-in  timed out\n\n1  codex-in\na fallback reviewer killed on its timeout writes no reap line, so this list is not every kill\n"
+  }
+ ]
+}
