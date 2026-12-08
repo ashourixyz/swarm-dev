@@ -1,0 +1,504 @@
+# fixed.cases — ci_gate's fixed mode, `fixed <owner/repo> <sha> <base> <red sha> <board paths> <check>...`
+# (bin/lib/ci_gate.py, the "fixed" arm and fixed): whether <sha> shows the red main <red sha> fixed. A
+# commit whose every file is on <board paths> is judged by its first parent, at most 20 commits back.
+# The commit judged must hold <red sha> in its history, and every check on it must be green, or only
+# the base's required checks once each has a run. When the base requires none, each <check> must have
+# passed there. It prints "fixed" (exit 0) or why not (exit 1); any failure is an error (exit 3). A
+# case's <board paths> is one entry, since an args line holds no newline: internal/merge/fixed_test.go
+# splits a list of them. tests/ci_gate_cases_test.sh says how to read this file.
+sides: python go
+
+case fixed: every check green on a head past the red, and the check that went red passed
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out fixed
+want exit 0
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case why not: a check a path filter skipped has no run that passed
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test lint
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out lint (no run that passed)
+want exit 1
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case why not: a red check and a pending status, red first
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/8"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"deploy","state":"pending","target_url":"https://ci.example/1"}]}
+want out test (failure) https://github.com/o/r/actions/runs/7/job/8; deploy (pending)
+want exit 1
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case the head is the red commit itself: no compare is read
+args fixed o/r 1111111111111111111111111111111111111111 main 1111111111111111111111111111111111111111 board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out fixed
+want exit 0
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case a walk back over board-only commits, by first parent, a board README.md among them
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"board/stories/a.md"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api --paginate repos/o/r/commits/2222222222222222222222222222222222222222
+  out {"files":[{"filename":"board/README.md"},{"filename":"board/epics/b.md"}],"parents":[{"sha":"3333333333333333333333333333333333333333"},{"sha":"ffffffffffffffffffffffffffffffffffffffff"}]}
+gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333
+  out {"files":[{"filename":"bin/swarm.sh"},{"filename":"board/stories/c.md"}],"parents":[{"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...3333333333333333333333333333333333333333
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=3333333333333333333333333333333333333333&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"3333333333333333333333333333333333333333","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out fixed
+want exit 0
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/commits/2222222222222222222222222222222222222222
+want call api --paginate repos/o/r/commits/3333333333333333333333333333333333333333
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...3333333333333333333333333333333333333333
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=3333333333333333333333333333333333333333&per_page=100
+want call api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/status?per_page=100
+
+case a commit on three pages: the files of each, the parents of the last page that lists one
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"board/a.md"}],"parents":[{"sha":"ffffffffffffffffffffffffffffffffffffffff"}]}
+  out {"files":[{"filename":"board/b.md"}],"parents":[{"sha":"3333333333333333333333333333333333333333"}]}
+  out {"files":[{"filename":"board/c.md"}],"parents":[]}
+gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...3333333333333333333333333333333333333333
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=3333333333333333333333333333333333333333&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"3333333333333333333333333333333333333333","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out fixed
+want exit 0
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/commits/3333333333333333333333333333333333333333
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...3333333333333333333333333333333333333333
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=3333333333333333333333333333333333333333&per_page=100
+want call api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/status?per_page=100
+
+case the twentieth commit, the first that is not board-only, is the one judged
+args fixed o/r 01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s1.md"}],"parents":[{"sha":"02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s2.md"}],"parents":[{"sha":"03aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/03aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s3.md"}],"parents":[{"sha":"04aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/04aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s4.md"}],"parents":[{"sha":"05aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/05aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s5.md"}],"parents":[{"sha":"06aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/06aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s6.md"}],"parents":[{"sha":"07aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/07aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s7.md"}],"parents":[{"sha":"08aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/08aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s8.md"}],"parents":[{"sha":"09aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/09aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s9.md"}],"parents":[{"sha":"10aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/10aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s10.md"}],"parents":[{"sha":"11aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/11aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s11.md"}],"parents":[{"sha":"12aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/12aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s12.md"}],"parents":[{"sha":"13aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/13aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s13.md"}],"parents":[{"sha":"14aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/14aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s14.md"}],"parents":[{"sha":"15aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/15aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s15.md"}],"parents":[{"sha":"16aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/16aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s16.md"}],"parents":[{"sha":"17aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/17aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s17.md"}],"parents":[{"sha":"18aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/18aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s18.md"}],"parents":[{"sha":"19aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/19aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s19.md"}],"parents":[{"sha":"20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"21aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out fixed
+want exit 0
+want call api --paginate repos/o/r/commits/01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/03aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/04aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/05aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/06aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/07aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/08aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/09aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/10aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/11aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/12aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/13aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/14aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/15aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/16aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/17aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/18aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/19aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100
+want call api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100
+
+case twenty board-only commits: none is judged, and the twenty-first is not read
+args fixed o/r 01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s1.md"}],"parents":[{"sha":"02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s2.md"}],"parents":[{"sha":"03aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/03aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s3.md"}],"parents":[{"sha":"04aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/04aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s4.md"}],"parents":[{"sha":"05aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/05aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s5.md"}],"parents":[{"sha":"06aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/06aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s6.md"}],"parents":[{"sha":"07aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/07aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s7.md"}],"parents":[{"sha":"08aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/08aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s8.md"}],"parents":[{"sha":"09aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/09aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s9.md"}],"parents":[{"sha":"10aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/10aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s10.md"}],"parents":[{"sha":"11aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/11aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s11.md"}],"parents":[{"sha":"12aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/12aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s12.md"}],"parents":[{"sha":"13aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/13aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s13.md"}],"parents":[{"sha":"14aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/14aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s14.md"}],"parents":[{"sha":"15aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/15aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s15.md"}],"parents":[{"sha":"16aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/16aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s16.md"}],"parents":[{"sha":"17aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/17aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s17.md"}],"parents":[{"sha":"18aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/18aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s18.md"}],"parents":[{"sha":"19aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/19aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s19.md"}],"parents":[{"sha":"20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+gh api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"board/stories/s20.md"}],"parents":[{"sha":"21aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+want out no commit that is not board-only within 20 of the head
+want exit 1
+want call api --paginate repos/o/r/commits/01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/03aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/04aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/05aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/06aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/07aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/08aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/09aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/10aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/11aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/12aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/13aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/14aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/15aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/16aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/17aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/18aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/19aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+want call api --paginate repos/o/r/commits/20aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+case why not: a board-only root commit has no parent to judge
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"board/stories/a.md"}],"parents":[]}
+want out 1111111 changes only the board's files
+want exit 1
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+
+case why not: a board-only commit whose parent is not 40 lower-case hex digits
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"board/stories/a.md"}],"parents":[{"sha":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}]}
+want out 1111111 changes only the board's files
+want exit 1
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+
+case a file entry is that file alone: a commit beside it is judged as it is
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee x.md test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"board/stories/a.md"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out fixed
+want exit 0
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case why not: the commit judged does not hold the red one
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"diverged","ahead_by":1,"behind_by":3}
+want out 1111111 does not have the red eeeeeee in its history
+want exit 1
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+
+case the base requires checks and each has a run: only they decide, and the check that went red need not pass
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ lint
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/8"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out fixed
+want exit 0
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case a required check with no run: every check counts, and it waits
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"deploy"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/8"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out lint (failure) https://github.com/o/r/actions/runs/7/job/8; deploy (required, absent)
+want exit 1
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case required checks that cannot be read: none is required, so each check that went red must pass
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ lint
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out {"status":"ahead","ahead_by":2,"behind_by":0}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+  out {"total_count":1,"workflow_runs":[{"head_sha":"1111111111111111111111111111111111111111","name":"CI","path":".github/workflows/ci.yml","status":"completed","conclusion":"success"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out lint (no run that passed)
+want exit 1
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/actions/runs?head_sha=1111111111111111111111111111111111111111&per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111/status?per_page=100
+
+case a commit read gh fails on is an error (3)
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  exit 1
+  err HTTP 502: Bad Gateway
+want out error gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111: HTTP 502: Bad Gateway
+want exit 3
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+
+case a commit whose files are not a list is unreadable (3)
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":null,"parents":[]}
+want out error unreadable commit 1111111
+want exit 3
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+
+case a filename that is not a string fails on a folder entry as Python's startswith does (3)
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":5}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+want out error 'int' object has no attribute 'startswith'
+want exit 3
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+
+case a history compare that is not an object has no .get (3)
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test
+gh api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+  out {"files":[{"filename":"bin/swarm.sh"}],"parents":[{"sha":"2222222222222222222222222222222222222222"}]}
+gh api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+  out []
+want out error 'list' object has no attribute 'get'
+want exit 3
+want call api --paginate repos/o/r/commits/1111111111111111111111111111111111111111
+want call api repos/o/r/compare/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...1111111111111111111111111111111111111111
+
+case a missing argument fails before any gh call (3)
+args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+want out error list index out of range
+want exit 3
