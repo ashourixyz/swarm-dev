@@ -96,6 +96,7 @@ A repo with a single PR to read reads it with `gh pr view`, which costs the same
 A PR that call leaves out is read on its own with `gh pr view`, and a branch with `gh pr list`.
 Reconciles in one project run one at a time (merges through a merge queue run side by side): one
 waits up to 300 seconds (`SWARM_RECONCILE_WAIT`) for `.swarm/reconcile.lock`, then stops naming it.
+A reconcile lock left by a reconcile that died is removed and taken by the next one, as a board state lock is ([reference-building.md § Building](reference-building.md#building), **Board state.**).
 Direct merges (no merge queue) into one repo's base also run one at a time in a project, from the
 check that the base has not moved through `gh pr merge` and its read back, so two review agents
 that pass at once cannot both merge a head the other's merge left untested. A merge waits up to 900

@@ -486,6 +486,14 @@ func (Files) CreateExclusive(path string, data []byte) (err error) {
 	return f.Close()
 }
 
+// MakeDir makes the folder path, 0777 before the umask, with one mkdir(2), as perl's mkdir made
+// state_lock's lock (bin/lib/board.sh): it fails when anything is at path, a dangling symlink too,
+// with an error wrapping fs.ErrExist, so of two callers at once exactly one makes it. It makes no
+// parent, and returns the os error.
+func (Files) MakeDir(path string) error {
+	return os.Mkdir(path, dirMode)
+}
+
 // RemoveDir deletes the folder path when it is empty, as Python's os.rmdir does, and never a file
 // or a folder that holds anything. It returns the os error, so errors.Is tells fs.ErrNotExist apart.
 func (Files) RemoveDir(path string) error {

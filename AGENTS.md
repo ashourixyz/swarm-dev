@@ -224,6 +224,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
+                      the store also makes a folder only where none is, as mkdir(2) does
                       the store also writes a file whole and renames a file over another
                       the store also lists a folder, and copies a file's mode and times to another
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
@@ -323,6 +324,7 @@ Development rules for anyone, agent or person, working in this repository:
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
+  `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   A start of `gh`, `herdr` or `curl` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.

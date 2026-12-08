@@ -628,7 +628,7 @@ check "a root board: a hand edit the pull changes too is named as a board file" 
 # lock makes the next one wait, then stop naming it.
 check "a reconcile that dies frees its lock, and logs why" "gone|yes" \
   "$(gone "${ROOT}/rx/.swarm/reconcile.lock")|$(has "reconcile: cannot pull" "$(tail -1 "${ROOT}/rx/.swarm/events.tsv")")"
-mkdir "${ROOT}/ra/.swarm/reconcile.lock"
+mkdir "${ROOT}/ra/.swarm/reconcile.lock"; echo "$$ 2026-12-08T09:08:00Z" > "${ROOT}/ra/.swarm/reconcile.lock/holder"   # held by this test, which runs
 rc=0; out="$(SWARM_RECONCILE_WAIT=1 at ra reconcile)" || rc=$?
 check "a reconcile while another holds the lock waits, then stops naming it" "1|yes|there" \
   "${rc}|$(has "${ROOT}/ra/.swarm/reconcile.lock is still there after 1s" "${out}")|$([[ -d "${ROOT}/ra/.swarm/reconcile.lock" ]] && echo there || echo gone)"

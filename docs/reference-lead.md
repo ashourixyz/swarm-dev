@@ -1175,6 +1175,16 @@ Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
 
+**`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
+Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).
+`--startable` then prints a `startable: <slug>` line for each ready story in that scope whose build has not started.
+That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
+An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
+Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.
+It then lets go of any lock it holds and exits 1 with `swarm: unblock: stopped after <N>s at <what it was reading>`: a story's file, or the board read it was in.
+Run it again.
+If it stops at the same place again, the read it names is the one that hangs.
+
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
 

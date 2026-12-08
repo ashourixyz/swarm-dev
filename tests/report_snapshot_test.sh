@@ -81,11 +81,13 @@ put hld/h.md --- 'status: agreed' 'grants: [epics]' ---
 printf 'status: draft\n' > "${ST}/hld/h"
 
 # bs <command>... — <command> in a shell with board.sh loaded on E's board, the counting wrappers first
-# on PATH.
-# shellcheck source=/dev/null disable=SC2030,SC2317,SC2329 # die is board.sh's, called from there
+# on PATH. A state write takes its lock through the binary (binary.sh's binary_run, make test's
+# SWARMDEV_BIN), so bs sets what binary_run reads: the plugin root, no config keys and no die file.
+# shellcheck source=/dev/null disable=SC2030,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${B}" PROJECT_DIR="${E}"
   die() { echo "swarm: $*" >&2; exit 1; }
-  . "${REPO}/bin/lib/board.sh"; "$@"); }
+  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
 
 # KEYS — every key named in a line of the fixture's files, those swarm.sh writes, and one no file has.
 KEYS="missing $(cat "${B}"/*/*.md "${ST}"/*/* | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)\(@base\)*:.*/\1/p' | sort -u | tr '\n' ' ')"
@@ -180,10 +182,11 @@ printf 'kind: lead\nkind@base: code\n' > "${W}/.swarm/board-state/stories/e"
 wput stories/f.md --- 'kind: code' 'status: ready' --- '' 'epic: w2'
 wput stories/README.md '# stories'
 # ws <command>... — bs on board W.
-# shellcheck source=/dev/null disable=SC2030,SC2031,SC2317,SC2329 # die is board.sh's, called from there
+# shellcheck source=/dev/null disable=SC2030,SC2031,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
 ws() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${W}/docs" PROJECT_DIR="${W}"
   die() { echo "swarm: $*" >&2; exit 1; }
-  . "${REPO}/bin/lib/board.sh"; "$@"); }
+  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
 # walks — epic_stories for every epic of W, one with none and "": "<epic>: <names>" lines.
 walks() {
   local e
