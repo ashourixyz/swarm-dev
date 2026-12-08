@@ -47,8 +47,8 @@ type Tree struct {
 // handover.py's text-mode run raises, and for a board path filepath.Rel cannot make relative to the
 // checkout.
 func KnownSlugs(repo iface.Repo, st iface.Store, tree Tree) (Slugs, error) {
-	names := Slugs{}
-	if err := gitSlugs(repo, tree, names); err != nil {
+	names, err := gitSlugs(repo, tree, slugFolders)
+	if err != nil {
 		return nil, err
 	}
 	for _, k := range slugFolders {
@@ -74,32 +74,34 @@ func KnownSlugs(repo iface.Repo, st iface.Store, tree Tree) (Slugs, error) {
 	return names, nil
 }
 
-// gitSlugs adds to names each story and epic name in git log --name-only over the board's folders,
-// from the checkout. git quotes a path that is not plain ASCII, and the quote then ends it, so such
-// a path adds no name, as in handover.py. Both of git's outputs are decoded as subprocess's
-// text=True decodes them, stdout first, before its exit is looked at.
-func gitSlugs(repo iface.Repo, tree Tree, names Slugs) error {
+// gitSlugs is the name, less .md, of each .md file in git log --name-only over folders, the board's
+// folders by name, from the checkout: the stories and epics for KnownSlugs, the HLDs for FolderSlugs.
+// git quotes a path that is not plain ASCII, and the quote then ends it, so such a path adds no name,
+// as in handover.py. Both of git's outputs are decoded as subprocess's text=True decodes them, stdout
+// first, before its exit is looked at.
+func gitSlugs(repo iface.Repo, tree Tree, folders []string) (Slugs, error) {
+	names := Slugs{}
 	rel, err := filepath.Rel(tree.Checkout, tree.Board)
 	if err != nil {
-		return fmt.Errorf("handover: the board %s from the checkout %s: %w", tree.Board, tree.Checkout, err)
+		return nil, fmt.Errorf("handover: the board %s from the checkout %s: %w", tree.Board, tree.Checkout, err)
 	}
 	args := []string{"log", "--format=", "--name-only", "--"}
-	for _, k := range slugFolders {
+	for _, k := range folders {
 		args = append(args, path.Join(rel, k))
 	}
 	got, err := repo.Run(iface.GitCall{Dir: tree.Checkout, Bound: GitSeconds * time.Second, Args: args})
 	if err != nil || got.TimedOut {
-		return nil
+		return names, nil
 	}
 	log, err := pytext.Strict([]byte(got.Stdout))
 	if err != nil {
-		return fmt.Errorf("handover: git log's stdout in %s: %w", tree.Checkout, err)
+		return nil, fmt.Errorf("handover: git log's stdout in %s: %w", tree.Checkout, err)
 	}
 	if _, err := pytext.Strict([]byte(got.Stderr)); err != nil {
-		return fmt.Errorf("handover: git log's stderr in %s: %w", tree.Checkout, err)
+		return nil, fmt.Errorf("handover: git log's stderr in %s: %w", tree.Checkout, err)
 	}
 	if got.Code != 0 {
-		return nil
+		return names, nil
 	}
 	for _, p := range strings.Split(log, "\n") {
 		if strings.HasSuffix(p, slugFile) {
@@ -107,7 +109,7 @@ func gitSlugs(repo iface.Repo, tree Tree, names Slugs) error {
 			names[strings.TrimSuffix(base, slugFile)] = true
 		}
 	}
-	return nil
+	return names, nil
 }
 
 // OwnPanes is own_panes: the pane ids this project's pane records in swarm's state/ name, read from

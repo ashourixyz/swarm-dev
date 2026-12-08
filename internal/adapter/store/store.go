@@ -29,7 +29,7 @@ const fileMode = 0o600
 // appendMode is the mode AppendLine makes a file with, before the umask, as bash's >> makes it.
 const appendMode = 0o666
 
-// exclusiveMode is the mode CreateExclusive makes a file with, before the umask, as poll_cache.py's
+// exclusiveMode is the mode CreateExclusive makes a file with, before the umask, as the Python poll cache's
 // lock opens its lock file.
 const exclusiveMode = 0o644
 
@@ -281,7 +281,7 @@ func joinRaw(base, name string) string {
 }
 
 // ReadTail returns path's bytes from n before its end to the end, and the size the file had, as
-// session_mtime.py's last_work and internal/sessiontail's Ended read a session log from its end: the size
+// internal/sessiontail's LastWork and Ended read a session log from its end: the size
 // is where a seek to the end lands, and the bytes run from max(size-n, 0) to the end the read finds,
 // so a file that grows between the two gives more than n. A file shorter than n gives all of it, and
 // an n of 0 or less gives none. Its error is the os error, which wraps fs.ErrNotExist for a missing
@@ -426,7 +426,7 @@ func (Files) WriteFile(path string, data []byte) error {
 	return os.WriteFile(path, data, writeMode)
 }
 
-// KeepMeta gives dest src's permission bits and times, as handover.py's copy does after its write:
+// KeepMeta gives dest src's permission bits and times, as handover's copy (internal/handover) does after its write:
 // os.chmod(dest, st.st_mode & 0o777), then os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns)), with
 // st from os.stat(src). All three follow symlinks. The times are kept to the nanosecond where dest's
 // file system keeps them. It stops at the first step that fails and returns its os error, or
@@ -462,7 +462,7 @@ func (Files) Remove(path string) error {
 	return nil
 }
 
-// CreateExclusive makes path holding data, as poll_cache.py's lock makes a lock file: an open with
+// CreateExclusive makes path holding data, as the Python poll cache's lock makes a lock file: an open with
 // O_CREAT|O_EXCL, 0644 before the umask, then one write. The open fails when path is there in any
 // form, a dangling symlink too, with an error wrapping fs.ErrExist, and leaves it as it was. When
 // the write or the close fails it removes path again and returns that error, joined with the
@@ -495,7 +495,7 @@ func (Files) RemoveDir(path string) error {
 	return nil
 }
 
-// Alive reports whether process pid runs, as ci_gate.py's alive does: a signal 0 that finds it, or
+// Alive reports whether process pid runs, as the Python ci_gate's alive does: a signal 0 that finds it, or
 // is refused because another user owns it. It is false for a pid of 0 or less, which kill would
 // take as a process group, and for one past the largest pid_t, which Python's os.kill refuses with
 // an OverflowError and Go's syscall would cut down to another pid.

@@ -128,6 +128,9 @@ case "$1 $2" in
       else get h "${FX}/head"; out="[{\"sha\":\"${h}\",\"parents\":[{\"sha\":\"0000000000000000000000000000000000000000\"}]}]"; fi
       printf '%s\n' "${out}" | jq -r "${q}"; exit ;;
     esac
+    # reconcile's read of who closed a PR (_combined-into, repos/<o>/<r>/issues/<n> --hostname github.com):
+    # no one named, so reconcile reopens a story whose PR closed unmerged, as before that read.
+    case "$2" in repos/*/issues/*) echo '{"closed_by":null}'; exit 0 ;; esac
     for a in "$@"; do [ "${a}" = -i ] || path="${a}"; done   # the gh shim appends -i to a conditional read
     sha="${path#*/commits/}"; sha="${sha%%/*}"
     case "${path}" in
@@ -177,6 +180,10 @@ case "$1 $2" in
       */commits/*/status*) serve "${sha}.status" ;;
       *event=merge_group*) serve mgruns ;;
       */actions/runs*) sha="${path#*head_sha=}"; serve "${sha%%&*}.runs" ;;
+      # One workflow's own runs (queue-main's read of a push-only workflow's push runs): wfruns.<file>.
+      */actions/workflows/*/runs\?*) w="${path#*/actions/workflows/}"; serve "wfruns.${w%%/*}" ;;
+      # The base's activity (queue-main's read of the push that put a commit on it): activity.
+      */activity\?*) serve activity ;;
       # --slurp (merge_gone's read) wraps the one page in a list of pages.
       */pulls/*/files*) case " $* " in *" --slurp "*) out="$(serve files)" || exit 1; echo "[${out}]" ;; *) serve files ;; esac ;;
       */rules/branches/*) serve rules ;;

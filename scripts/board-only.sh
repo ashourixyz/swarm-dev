@@ -8,13 +8,17 @@
 # tests/board_readme_test.sh checks against templates/. It is fast-path too when the only other path
 # is .claude-plugin/plugin.json, changed in nothing but its version (compared as parsed JSON), that
 # version is MAJOR.MINOR.PATCH and greater than the base's, the base is main's latest commit and main's
-# CI on that commit is green (ci_gate head): the code being released has to be the code main tested.
+# CI on that commit is green (the swarm binary's `_ci-gate head`): the code being released has to be
+# the code main tested. The binary is found as bin/lib/binary.sh finds it: SWARMDEV_BIN when set, else
+# one go build of the checkout's ./cmd/swarm into the runner's temp folder, removed on exit; with
+# neither, the PR runs everything. Only this last check starts the binary or go.
 # The paths a PR changes are those since the base: where HEAD meets main's latest fetched commit
 # (origin/main, which actions/checkout fetches at fetch-depth 0) when that commit holds BASE_SHA, else
 # BASE_SHA. The event's base can lag main: GitHub checks out a merge onto main's newer tip, or the
 # branch has main merged in, and a diff from the older base counts main's own changes as the PR's.
 # A push, an empty diff, a failed diff, a failed read or a change to the gate's own files runs everything.
-# Env: GITHUB_EVENT_NAME, BASE_SHA (the event's base SHA), GITHUB_REPOSITORY, GITHUB_OUTPUT; gh reads GH_TOKEN.
+# Env: GITHUB_EVENT_NAME, BASE_SHA (the event's base SHA), GITHUB_REPOSITORY, GITHUB_OUTPUT, RUNNER_TEMP
+# (else TMPDIR) and SWARMDEV_BIN; gh reads GH_TOKEN.
 set -euo pipefail
 
 BOARD=board/
@@ -22,6 +26,7 @@ PLUGIN=.claude-plugin/plugin.json
 MAIN=main
 ORIGIN_MAIN="refs/remotes/origin/${MAIN}"
 GATE_FILES=" scripts/board-only.sh .github/workflows/ci.yml tests/board_only_test.sh "
+GATE_BUILD=board-only-swarm   # the binary a build writes, under RUNNER_TEMP (else TMPDIR), with this run's PID
 
 # verdict <true|false> <why> — the answer, then stop.
 verdict() {
@@ -67,7 +72,18 @@ elif json.dumps(o, sort_keys=True) != json.dumps(n, sort_keys=True):
 [[ -z "${why}" ]] || verdict false "${PLUGIN}: ${why}"
 tip="$(gh api "repos/${GITHUB_REPOSITORY:-}/commits/${MAIN}" --jq .sha)" || verdict false "gh cannot read ${MAIN}'s latest commit"
 [[ "${tip}" == "${base}" ]] || verdict false "the base ${base:0:7} is not ${MAIN}'s latest commit ${tip:0:7}"
-gate="$(git rev-parse --show-toplevel)/bin/lib/ci_gate.py"
-why="$(python3 "${gate}" head "${GITHUB_REPOSITORY}" "${base}")" \
+if [[ -n "${SWARMDEV_BIN+set}" ]]; then
+  bin="${SWARMDEV_BIN}"
+  [[ -f "${bin}" && -x "${bin}" ]] || verdict false "SWARMDEV_BIN names '${bin}', which is not an executable file, so ${MAIN}'s CI cannot be read"
+  [[ "${bin}" == */* ]] || bin="./${bin}"
+else
+  command -v go > /dev/null 2>&1 || verdict false "no swarm binary to read ${MAIN}'s CI with: SWARMDEV_BIN is unset and go is not on PATH"
+  root="$(git rev-parse --show-toplevel)" || verdict false "cannot find the checkout to build the swarm binary in"
+  bin="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/${GATE_BUILD}.$$"
+  trap 'rm -f "${bin}"' EXIT
+  (cd "${root}" && go build -o "${bin}" ./cmd/swarm) >&2 \
+    || verdict false "go build ./cmd/swarm failed in ${root}, so there is no swarm binary to read ${MAIN}'s CI with"
+fi
+why="$("${bin}" _ci-gate head "${GITHUB_REPOSITORY:-}" "${base}" < /dev/null)" \
   || verdict false "${MAIN}'s CI on ${base:0:7} is not green: ${why}"
 verdict true "a version-only release on ${MAIN}'s latest, green commit"

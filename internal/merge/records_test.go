@@ -14,7 +14,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The bytes ci_gate.py's own wait_record wrote, its os.getpid patched to 1, for the record of a wait
+// The bytes the Python ci_gate's own wait_record wrote, its os.getpid patched to 1, for the record of a wait
 // on o/r's base rélease at commit shaB for PR 8: first with want None, then with two workflows, one
 // of them non-ASCII. Run by hand with Python 3.9.6 and 3.14.7 on 2026-11-25, the same on both; the
 // PR shows the run.

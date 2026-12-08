@@ -208,26 +208,37 @@ else ok "a group whose head is in no entry is an error"; fi
 # every step after it runs only when it says the PR is not board-only, so a board-only PR skips them.
 if python3 - "${REPO}/.github/workflows/diff-run.yml" <<'PY'
 import sys
-steps, cur = [], None
+jobs, cur = [], None
 for raw in open(sys.argv[1]).read().split("\n"):
-    if raw.startswith("      - "):
+    if raw.startswith("  ") and not raw.startswith("   ") and raw.strip().endswith(":") and not raw.strip().startswith("#"):
+        jobs.append([])
+        cur = None
+    elif raw.startswith("      - ") and jobs:
         cur = [raw[8:]]
-        steps.append(cur)
+        jobs[-1].append(cur)
     elif raw.startswith("        ") and cur is not None:
         cur.append(raw[8:])
     elif raw.strip() and not raw.startswith("        "):
         cur = None
 def top(step, key):
     return next((line[len(key) + 1:].strip() for line in step if line.startswith(key + ":")), None)
-gates = [i for i, s in enumerate(steps) if 'git show "${BASE_SHA}:scripts/board-only.sh"' in "\n".join(s)]
-if len(gates) != 1 or top(steps[gates[0]], "id") != "gate":
-    sys.exit("FAIL diff-run.yml: no one gate step with id gate that runs the base's copy")
-rest = steps[gates[0] + 1:]
 want = "steps.gate.outputs.board_only != 'true'"
 cond = lambda s: top(s, "if") or ""
-bad = [top(s, "name") for s in rest if "||" in cond(s) or not (cond(s) == want or cond(s).startswith(want + " &&"))]
-if not rest or bad:
-    sys.exit("FAIL diff-run.yml: a step after the gate runs on a board-only PR: %s" % (bad or "none after it"))
+# Every job that runs the gate (the shards and the repeat), and at least one of them.
+gated = 0
+for steps in jobs:
+    gates = [i for i, s in enumerate(steps) if 'git show "${BASE_SHA}:scripts/board-only.sh"' in "\n".join(s)]
+    if not gates:
+        continue
+    gated += 1
+    if len(gates) != 1 or top(steps[gates[0]], "id") != "gate":
+        sys.exit("FAIL diff-run.yml: no one gate step with id gate that runs the base's copy")
+    rest = steps[gates[0] + 1:]
+    bad = [top(s, "name") for s in rest if "||" in cond(s) or not (cond(s) == want or cond(s).startswith(want + " &&"))]
+    if not rest or bad:
+        sys.exit("FAIL diff-run.yml: a step after the gate runs on a board-only PR: %s" % (bad or "none after it"))
+if gated < 2:
+    sys.exit("FAIL diff-run.yml: %d jobs run the gate, not the shards and the repeat" % gated)
 PY
 then ok "diff-run.yml: every step after the gate skips a board-only PR"; else fails=$((fails + 1)); fi
 

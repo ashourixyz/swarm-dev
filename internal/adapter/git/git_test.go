@@ -123,3 +123,47 @@ func TestRunNoGit(t *testing.T) {
 		t.Error("Run with no git on PATH gave no error")
 	}
 }
+
+// The blob ids git hash-object gives for "hello\n" and for no bytes, written out so a change to what
+// reaches git's stdin goes red.
+const (
+	helloBlob = "ce013625030ba8dba906f756967f9e9ca394464a"
+	emptyBlob = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+)
+
+// If Run dropped Stdin, git hash-object --stdin would hash no bytes and give the empty blob's id; if
+// it gave git a stdin of its own for an empty Stdin (the test's, say), git would hash that or wait on
+// it. The real git, not the stub, reads the bytes.
+func TestRunPassesStdin(t *testing.T) {
+	for _, c := range []struct{ name, stdin, want string }{
+		{"Stdin reaches git", "hello\n", helloBlob},
+		{"an empty Stdin gives git none", "", emptyBlob},
+	} {
+		got, err := Repo{}.Run(iface.GitCall{Dir: t.TempDir(), Bound: 30 * time.Second, Args: []string{"hash-object", "--stdin"}, Stdin: c.stdin})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Code != 0 || got.Stdout != c.want+"\n" || got.TimedOut {
+			t.Errorf("%s: Run = %#v, want Code 0 and stdout %q", c.name, got, c.want+"\n")
+		}
+	}
+}
+
+// If Run held its end of git's stdin open, or waited on the write, past the bound, a git that never
+// reads (here one that sleeps, with more than a pipe holds to write) would keep Run waiting the
+// stub's 30 s.
+func TestRunStdinUnreadAtBound(t *testing.T) {
+	stubGit(t, "exec sleep 30\n")
+	const bound = 3 * time.Second
+	start := time.Now()
+	got, err := Repo{}.Run(iface.GitCall{Dir: ".", Bound: bound, Stdin: strings.Repeat("x", 1<<20)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.TimedOut {
+		t.Errorf("Run of a git that never reads its stdin = %#v, want TimedOut", got)
+	}
+	if took, limit := time.Since(start), bound+3*time.Second; took > limit {
+		t.Errorf("Run took %v, want at most %v: the bound and slack", took, limit)
+	}
+}

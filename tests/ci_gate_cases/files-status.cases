@@ -1,12 +1,11 @@
 # files-status.cases — ci_gate's files-status mode, `files-status <owner/repo> <pr> <changed> [<base>
-# <sha> [<hold>]]` (bin/lib/ci_gate.py, the files arm and pr_files): files' list, each line
+# <sha> [<hold>]]` (internal/merge/files.go; in the Python ci_gate, the files arm and pr_files): files' list, each line
 # "<status> <path>", the status as GitHub gives it and empty when it gives none. With <base> <sha>
 # (grants' read at the pin), the compare of base...sha lists the files, the base quoted whole. With
 # <hold> too (merge's pinned_files), a transient gh error is read again after <hold> seconds, three
 # reads in all, and a list the compare cannot give fails saying why. Where Python prints an
 # exception's own text, each side wants its own line. tests/ci_gate_cases_test.sh says how to read
 # this file.
-sides: python go
 
 case the status column: each path after its status, a rename's old path with the same status
 args files-status o/r 12 2
@@ -148,8 +147,7 @@ gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
   out <html>
 gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
   out {"files":[{"filename":"a.txt","status":"added"}]}
-want python out ci_gate.py:566 error Expecting value: line 1 column 1 (char 0)
-want go out ci_gate.py:566 error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: not JSON as python3's json.loads reads it: expecting value at byte 0
+want out error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: not JSON as python3's json.loads reads it: expecting value at byte 0
 want exit 3
 want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
 
@@ -159,8 +157,7 @@ gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
   out [{"filename":"a.txt","status":"added"}]
 gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
   out {"files":[{"filename":"a.txt","status":"added"}]}
-want python out ci_gate.py:566 error 'list' object has no attribute 'get'
-want go out ci_gate.py:566 error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: its answer, of type list, is not an object
+want out error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: its answer, of type list, is not an object
 want exit 3
 want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
 
