@@ -84,6 +84,8 @@ for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor'
 for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.
 echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
+# restart's _restart-took row (internal/sessions/restart*.go cmd/swarm/restart_took*.go) names this too.
+echo 'echo floor' > "${G}/tests/restart_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
 echo 'echo floor' > "${G}/tests/diff_allow_test.sh"
