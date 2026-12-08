@@ -6,7 +6,8 @@ Part of [the reference](reference.md), which lists every section and the file th
 
 **The audit log.** Every `swarm.sh` command appends one line to `.swarm/events.tsv`: the time, the command, its target, the herdr pane that ran it, and how it ended: `ok`, `interrupted`, the first line of the error that stopped it, or `failed (exit N)` when the error came from a nested step, whose message a caller may have handled (it still reaches the terminal).
 Only the read-only commands are exempt (`READ_ONLY_COMMANDS` in `bin/swarm.sh`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
-A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything; a new read-only command goes there, not on the line in `bin/swarm.sh`.
+A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
+A new read-only command goes there, so stories that each add one never edit the shared line in `bin/swarm.sh`.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.
 Their `nudge`, `resume`, `resend`, `pr-opened` and `first-green` lines each have the outcome `ok`, with the PR's URL in the field `url=` or the head SHA in `sha=`.
 Builders open their PRs with `gh pr create`, so no `swarm.sh` command runs at that moment to log it.
