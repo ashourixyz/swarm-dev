@@ -264,12 +264,17 @@ func EscalateBuild(result, model string) bool {
 	return ok && to == model
 }
 
-// AgentName is report.py's agent_name: the name agents.tsv keeps for a slug. It lowercases n as
-// Python does (pyLower), makes each code point outside [a-z0-9_-] one dash, puts an s first when the
-// name does not start with a letter, and cuts it to AgentNameMax. It works per code point, so é gives
-// one dash, İ gives i and a dash, and the Kelvin sign gives k. bash's agent_name works per byte, which
-// is not this rule.
-func AgentName(n string) string {
+// AgentName is report.py's agent_name: the name agents.tsv keeps for a slug, AgentNameCut cut to
+// AgentNameMax.
+func AgentName(n string) string { return AgentNameCut(n, AgentNameMax) }
+
+// AgentNameCut is agent_name with its own limit, as flow_lead_queue.py takes it from the environment.
+// It lowercases n as Python does (pyLower), makes each code point outside [a-z0-9_-] one dash, puts
+// an s first when the name does not start with a letter, and cuts it as Python's [:limit] cuts: to
+// limit characters, or for a negative limit without its last -limit, "" once that is all of it. It
+// works per code point, so é gives one dash, İ gives i and a dash, and the Kelvin sign gives k.
+// bash's agent_name works per byte, which is not this rule.
+func AgentNameCut(n string, limit int) string {
 	var b strings.Builder
 	for _, r := range pyLower(n) {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
@@ -282,8 +287,11 @@ func AgentName(n string) string {
 	if name == "" || name[0] < 'a' || name[0] > 'z' {
 		name = "s" + name
 	}
-	if len(name) > AgentNameMax { // every rune is ASCII by now, so bytes are code points
-		name = name[:AgentNameMax]
+	if limit < 0 {
+		limit = max(len(name)+limit, 0)
+	}
+	if len(name) > limit { // every rune is ASCII by now, so bytes are code points
+		name = name[:limit]
 	}
 	return name
 }

@@ -541,3 +541,17 @@ func timeStampLocal(ts, sec float64, nsec int64) (time.Time, error) {
 	}
 	return at, nil
 }
+
+// AddDays is d + datetime.timedelta(days=days): the clock fields move by whole days, so no DST
+// change moves the clock, an aware time keeps its offset, and a naive time's fold is 0 again. A
+// result outside years 1..9999 fails with Python's OverflowError text.
+func AddDays(d Datetime, days int) (Datetime, error) {
+	wall := d.wall.AddDate(0, 0, days)
+	if y := wall.Year(); y < timeMinYear || y > timeMaxYear {
+		return Datetime{}, timeOutOfRange
+	}
+	if !d.aware {
+		return Datetime{wall: wall}, nil
+	}
+	return Datetime{at: wall.Add(-d.offset), wall: wall, offset: d.offset, aware: true}, nil
+}
