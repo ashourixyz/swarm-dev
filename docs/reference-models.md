@@ -267,6 +267,10 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A clash with two or more running builds, or with one that has no open PR yet, still waits.
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
+- `tidy_minutes` (default `60`): a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy` (empty and retired panes, and worktrees whose story left the board with nothing to lose), and the interval `swarm.sh optimise` is to check the last tidy against.
+  `swarm.sh optimise` reads it; the lead's drive does not yet.
+  `swarm.sh config tidy_minutes` prints the value in force.
+  Any other value stops `swarm.sh` with the file and line.
 - `wake_action_floor` (default `off`): a whole number from 1 to 100, the percent of wakes that must lead to action for a conductor's `watch` line to wake it at once.
   Each conductor wake re-reads its whole session, so a wake that only starts its watch again costs tokens and does nothing.
   With the floor on, when a conductor's `watch` (`--epic` or `--backlog`) finds a line, the binary looks up the line's reason over every conductor's wakes of the last 7 days.
