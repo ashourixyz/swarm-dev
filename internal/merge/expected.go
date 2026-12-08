@@ -82,9 +82,15 @@ func (h hostCalls) expected(ctx context.Context, c expectCall) ([]string, error)
 			return nil, err
 		}
 	}
+	return pushWant(texts, c.base, files)
+}
+
+// pushWant is expected's answer from what it read: the workflows of texts whose push filters cover a
+// push of files to base, in texts' order, with expected's Unread and badPattern.
+func pushWant(texts []workflowFile, base string, files fileList) ([]string, error) {
 	want := []string{}
 	for _, w := range texts {
-		hit, err := triggered(w.text, pushEvent, c.base, files)
+		hit, err := triggered(w.text, pushEvent, base, files)
 		var u *Unread
 		switch {
 		case errors.As(err, &u):
