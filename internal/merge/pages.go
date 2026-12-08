@@ -1,8 +1,18 @@
 package merge
 
-// ci_gate.py's pages reads gh's answer for a path through the poll cache when the call sets one up
-// (bin/lib/ci_gate.py:46-66). This is that read, with the page rules left to the caller's accept.
-// Nothing runs it yet: until the switch, ci_gate.py's copy decides.
+// The Python ci_gate's pages reads gh's answer for a path through the poll cache when the call sets one up
+// (the Python ci_gate's lines 46-66). This is that read, with the page rules left to the caller's accept.
+// pages (reads.go) reads through it when its host is a pollHost, which CIGate makes when the call's
+// environment sets the cache up. The binary's _ci-gate entry runs it.
+
+import "github.com/redscaresu/swarm-dev/internal/iface"
+
+// pollHost is a code host whose pages reads go through the poll cache on. Its gh calls are its
+// CodeHost's.
+type pollHost struct {
+	iface.CodeHost
+	on pollOn
+}
 
 // pageSource is where pages' reads come from: gh, which runs one gh call and gives its stdout, and the
 // poll cache, off when the call's environment does not set one up (newPollOn).
@@ -11,7 +21,7 @@ type pageSource struct {
 	on pollOn
 }
 
-// pagesThrough gives accept of gh api --paginate path's answer, as ci_gate.py's pages does. With
+// pagesThrough gives accept of gh api --paginate path's answer, as the Python ci_gate's pages does. With
 // src.on on, the read goes through pollThrough, its form gh's argv with no filter, as Python's
 // through(argv, "", ...) has it, so a Go reader and a Python one share each other's entries: a kept
 // read under the max age stands in for gh's, and a read accept takes is kept for the next reader.

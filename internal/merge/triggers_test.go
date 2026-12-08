@@ -14,7 +14,7 @@ import (
 // workflow is a workflow's text, one line per argument.
 func workflow(lines ...string) string { return strings.Join(lines, "\n") + "\n" }
 
-// result is what ci_gate.py's on_filters gave, as the Python run printed it: None for no such
+// result is what the Python ci_gate's on_filters gave, as the Python run printed it: None for no such
 // trigger, the filters as json.dumps(f, sort_keys=True, separators=(",", ":")) prints them, or
 // "Unread: " and the message.
 func result(filters map[string][]string, on bool, err error) string {
@@ -34,7 +34,7 @@ func result(filters map[string][]string, on bool, err error) string {
 	return string(b)
 }
 
-// The rows of TestOnFilters. Each want is what ci_gate.py's on_filters gave on the same text and event,
+// The rows of TestOnFilters. Each want is what the Python ci_gate's on_filters gave on the same text and event,
 // run by python3 3.14.7 on 2026-11-24; the PR that added this table has the run. A file: text is a
 // workflow under testdata/workflows, a copy of this repo's own.
 var filterRows = []struct {
@@ -83,7 +83,7 @@ var filterRows = []struct {
 	{"release.yml push", "file:release.yml", "push", `{"branches":["main"]}`},
 	{"release.yml pull_request", "file:release.yml", "pull_request", "None"},
 
-	// Unread, one row per raise site of ci_gate.py.
+	// Unread, one row per raise site of the Python ci_gate.
 	{"anchor (:450)", workflow("on:", "  push:", "    branches:", "      - &main main"), "push",
 		"Unread: &main main: YAML anchors and aliases are not read"},
 	{"alias (:450)", "on: [push, *events]\n", "push", "Unread: *events: YAML anchors and aliases are not read"},

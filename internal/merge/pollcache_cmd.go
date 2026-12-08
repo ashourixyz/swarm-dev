@@ -12,25 +12,24 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The poll cache's command form, as bin/lib/poll_cache.py's command and run have it, for the binary's
+// The poll cache's command form, as the Python poll cache's command and run have it, for the binary's
 // _poll-cache entry: `_poll-cache <dir> <max-age> -- gh <args...>` prints gh's stdout, from an entry
-// under <dir> younger than <max-age> seconds or from a run of gh, and exits as gh did. Nothing runs
-// this Go yet: watch_gh (bin/lib/merge.sh) still starts poll_cache.py.
+// under <dir> younger than <max-age> seconds or from a run of gh, and exits as gh did. watch_gh (bin/lib/merge.sh) runs it as the binary's _poll-cache.
 
 const (
 	// pollUsage is the command form's usage line.
 	pollUsage = "usage: _poll-cache <dir> <max-age seconds> -- gh <args...>"
-	// pollUsageExit is the exit of a call whose arguments do not parse, as poll_cache.py's command
+	// pollUsageExit is the exit of a call whose arguments do not parse, as the Python poll cache's command
 	// gives it.
 	pollUsageExit = 2
-	// pollProgram is the one command the form runs, as the code host runs only gh. poll_cache.py runs
+	// pollProgram is the one command the form runs, as the code host runs only gh. The Python poll cache runs
 	// any command, and its one caller passes gh.
 	pollProgram = "gh"
-	// pollNoStartExit is the exit when gh cannot start, as poll_cache.py's run gives it.
+	// pollNoStartExit is the exit when gh cannot start, as the Python poll cache's run gives it.
 	pollNoStartExit = 127
-	// pollSignalExit plus n is the exit when signal n killed gh, as poll_cache.py's run gives it.
+	// pollSignalExit plus n is the exit when signal n killed gh, as the Python poll cache's run gives it.
 	pollSignalExit = 128
-	// pollNoStartLine starts the line a gh that cannot start writes on stderr, as poll_cache.py's
+	// pollNoStartLine starts the line a gh that cannot start writes on stderr, as the Python poll cache's
 	// "poll_cache: %s: " does. Python ends it with the errno's text; the Go ends it with its own reason.
 	pollNoStartLine = "poll_cache: " + pollProgram + ": "
 )
@@ -38,7 +37,7 @@ const (
 // PollCmd is what the command form works through: the code host and the store, the pid a lock it
 // takes holds, which is the process's own, and a waiter's pause between looks at another reader's
 // lock, which must sleep unscaled, as Python's time.sleep does. What it prints goes to Stdout and
-// Stderr. It writes only under the folder its caller names, as poll_cache.py does; the refusal of
+// Stderr. It writes only under the folder its caller names, as the Python poll cache does; the refusal of
 // the project the tests forbid is the frame's (bin/swarm.sh), which watch_gh's command passes first.
 type PollCmd struct {
 	Host           iface.CodeHost
@@ -48,7 +47,7 @@ type PollCmd struct {
 	Stdout, Stderr io.Writer
 }
 
-// pollFailed is a gh run that failed, as poll_cache.py's Failed is: the exit code, and gh's stdout
+// pollFailed is a gh run that failed, as the Python poll cache's Failed is: the exit code, and gh's stdout
 // and stderr, which the command passes on and never keeps.
 type pollFailed struct {
 	code     int
@@ -57,7 +56,7 @@ type pollFailed struct {
 
 func (f *pollFailed) Error() string { return "gh failed with exit " + strconv.Itoa(f.code) }
 
-// PollCache runs the command form on args, as poll_cache.py's command does, and returns its exit
+// PollCache runs the command form on args, as the Python poll cache's command does, and returns its exit
 // code. With a max age above 0, a read goes through the cache in <dir> (pollThrough): a kept entry
 // of the same argv stands in for gh, and only a run that exits 0 is kept. A max age of 0 runs gh with
 // no cache. A run that exits 0 writes gh's stderr first, then its stdout, which a kept read writes
@@ -88,7 +87,7 @@ func PollCache(d PollCmd, args []string) int {
 	return 0
 }
 
-// pollArgs returns the max age args give and true, when they parse as poll_cache.py's command
+// pollArgs returns the max age args give and true, when they parse as the Python poll cache's command
 // parses them: a <dir> that is not empty, a <max-age> of digits, --, and then gh with its arguments.
 // Python's isdigit also takes other scripts' digits, which no caller passes, and its int any size;
 // here they and digits past an int's range are bad usage.
@@ -105,7 +104,7 @@ func pollArgs(args []string) (int, bool) {
 	return age, err == nil
 }
 
-// pollRun runs gh with args through the code host, as poll_cache.py's run does. Python's run has no
+// pollRun runs gh with args through the code host, as the Python poll cache's run does. Python's run has no
 // bound, so the context never ends and no run is cut short. On exit 0 it writes gh's stderr on
 // d.Stderr and returns gh's stdout as Python's surrogateescape reads it (surrogateEscape), so put
 // keeps every byte. Otherwise it returns a *pollFailed with gh's output and its exit code: 128 + n

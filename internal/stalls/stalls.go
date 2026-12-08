@@ -5,8 +5,11 @@
 //
 //	idle: <slug> is ready with no build, for <age>, exit: <exit>
 //	idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock
+//	idle: <slug> is blocked by its epic's dependency <epic>, for <age>, exit: swarm.sh finish <epic>
+//	idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>
 //	unmerged: <slug> <PR URL>, for <age>, exit: <exit>
 //	idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>
+//	idle: <slug>'s step-up failed to start, for <age>, exit: swarm.sh step-up --resume <slug>
 //
 // With --ready it lists the PRs that wait only on a merge in their place (ready.go).
 package stalls
@@ -37,6 +40,8 @@ const (
 	statusReview  = "review"
 	statusDone    = "done"
 	statusActive  = "active"
+	statusSplit   = "split" // an epic /plan-epic split into child epics
+	kindLead      = "lead"
 	backlog       = "backlog"
 	conductPrefix = "conduct-"
 	legacyBacklog = "conduct-backlog" // the backlog conductor's name in older logs
@@ -60,6 +65,16 @@ type Story struct {
 	PR       *PR                 // its open PR on story/<slug>, or nil when none or not read
 	Review   *Review             // its findings file, or nil when it has none
 	Costs    string              // its file's costs: (CostsValue), read only for --ready
+	StepUp   *StepUp             // its .swarm/briefs/<slug>.step-up marker, or nil when it has none
+}
+
+// StepUp is a story's .step-up marker, which a step-up writes before it closes the builder and removes
+// once the next one starts, as the adapters read it with events.tsv and herdr.
+type StepUp struct {
+	Failed  bool    // events.tsv's last step-up line of the story is step-up:failed (drive.StepUpLogs)
+	Since   float64 // when that run of failures began, epoch seconds
+	Running bool    // the swarm.sh on the marker's pid line still runs: the step-up is under way
+	Listed  bool    // herdr lists a pane this project opened under the story's builder's name, or could not be read
 }
 
 // PR is a story's open pull request.
@@ -100,9 +115,10 @@ type Board struct {
 	Conductors     []Agent                            // nil when herdr was not read
 }
 
-// Lines is every stall on b, one line each: the blocked stories, the passed reviews nobody handed on,
-// then the ready stories with no build, each group by slug, and an idle conductor's line in place of
-// the ready lines of the stories it could start.
+// Lines is every stall on b, one line each: the blocked stories, the epics with no stories left, the
+// passed reviews nobody handed on, the failed step-ups, then the ready stories with no build, each
+// group by slug, and an idle conductor's line in place of the ready lines of the stories it could
+// start.
 func Lines(b Board) []string {
 	slugs := make([]string, 0, len(b.Stories))
 	for s := range b.Stories {
@@ -111,7 +127,10 @@ func Lines(b Board) []string {
 	sort.Strings(slugs)
 	var out []string
 	for _, s := range slugs {
-		if l, ok := blockedLine(b, s); ok {
+		out = append(out, blockedLines(b, s)...)
+	}
+	for _, e := range b.epicSlugs() {
+		if l, ok := emptyEpicLine(b, e); ok {
 			out = append(out, l)
 		}
 	}
@@ -120,40 +139,196 @@ func Lines(b Board) []string {
 			out = append(out, l)
 		}
 	}
+	for _, s := range slugs {
+		if l, ok := stepUpLine(b, s); ok {
+			out = append(out, l)
+		}
+	}
 	return append(out, readyLines(b, slugs)...)
 }
 
-// blockedLine is the line for a blocked story whose depends_on lists something and every entry of it
-// is a plain slug with no open story or epic on the board (open_deps gives none): swarm.sh unblock
-// readies it. Its age runs from the newest ok merge line of its dependencies, else from its own
-// file's last change.
-func blockedLine(b Board, slug string) (string, bool) {
+// stepUpLine is the line for a ready story an agent builds, not held, whose step-up closed its builder
+// and failed to start the next: its marker is there, events.tsv's last step-up line of it is
+// step-up:failed, the swarm.sh that wrote the marker no longer runs, and herdr lists no builder of it.
+// The age runs from the first failure of the run. The exit starts the rung from the marker.
+func stepUpLine(b Board, slug string) (string, bool) {
+	st := b.Stories[slug]
+	u := st.StepUp
+	if u == nil || !u.Failed || u.Running || u.Listed || st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" {
+		return "", false
+	}
+	return fmt.Sprintf("idle: %s's step-up failed to start, for %s, exit: swarm.sh step-up --resume %s", slug, Age(b.Now-u.Since), slug), true
+}
+
+// blockedLines are the lines for a blocked story whose depends_on lists something and every entry of
+// it is a plain slug with no open story or epic on the board (open_deps gives none). While its epic's
+// depends_on (epicDeps) has nothing open either, swarm.sh unblock readies it: one unblock line.
+// Otherwise unblock leaves it blocked, so it gets no unblock line, and a line for each open entry
+// that is an epic with no stories left (emptyEpic), whose finish lets it go. Either age runs from the
+// newest ok merge line of its own dependencies, else from its own file's last change.
+func blockedLines(b Board, slug string) []string {
 	st := b.Stories[slug]
 	deps := sortedDeps(st.FM)
 	if st.FM["status"] != statusBlocked || len(deps) == 0 {
-		return "", false
+		return nil
 	}
 	since := 0.0
 	for _, d := range deps {
 		if !plainSlug.MatchString(d) || b.open(d) {
-			return "", false
+			return nil
 		}
 		since = max(since, newest(b.Events[touchesrows.EventKey{Command: "merge", Target: d}]))
 	}
 	if since == 0 {
 		since = st.Changed
 	}
-	return fmt.Sprintf("idle: %s is blocked but every story it depends on has merged, for %s, exit: swarm.sh unblock",
-		slug, Age(b.Now-since)), true
+	age := Age(b.Now - since)
+	var held []string
+	for _, d := range b.epicDeps(slug) {
+		if plainSlug.MatchString(d) && !b.open(d) {
+			continue
+		}
+		held = append(held, d)
+	}
+	if len(held) == 0 {
+		return []string{fmt.Sprintf("idle: %s is blocked but every story it depends on has merged, for %s, exit: swarm.sh unblock", slug, age)}
+	}
+	var out []string
+	for _, d := range held {
+		if b.emptyEpic(d) {
+			out = append(out, fmt.Sprintf("idle: %s is blocked by its epic's dependency %s, for %s, exit: swarm.sh finish %s", slug, d, age, d))
+		}
+	}
+	return out
 }
 
-// open reports whether slug is a story or an epic on the board that is not done.
+// epicDeps are the depends_on slugs of slug's epic, less the epic's parent:, as epic_deps gives them:
+// none for a story with no epic or whose epic's file is gone.
+func (b Board) epicDeps(slug string) []string {
+	e := b.Stories[slug].FM["epic"]
+	if _, ok := b.Epics[e]; e == "" || !ok {
+		return nil
+	}
+	parent := slugList(b.EpicFM[e]["parent"])
+	var out []string
+	for _, d := range slugList(b.EpicFM[e]["depends_on"]) {
+		if !slices.Contains(parent, d) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// open reports whether slug is a story on the board that is not done, or an open epic (epicOpen).
 func (b Board) open(slug string) bool {
 	if st, ok := b.Stories[slug]; ok && st.FM["status"] != statusDone {
 		return true
 	}
+	return b.epicOpen(slug, nil)
+}
+
+// epicOpen reports whether slug is an open epic, as open_item reads one: its file is there and not
+// done; a split epic only while a child epic (parent: slug) is open, with seen the split epics
+// already walked so a parent: cycle ends; and not an active epic whose only open stories are after:
+// lead stories (afterOnly).
+func (b Board) epicOpen(slug string, seen []string) bool {
 	status, ok := b.Epics[slug]
-	return ok && status != statusDone
+	switch {
+	case !ok || status == statusDone:
+		return false
+	case status == statusSplit:
+		seen = append(slices.Clone(seen), slug)
+		for _, c := range b.epicSlugs() {
+			if !slices.Contains(seen, c) && strings.Join(slugList(b.EpicFM[c]["parent"]), " ") == slug && b.epicOpen(c, seen) {
+				return true
+			}
+		}
+		return false
+	}
+	return !b.afterOnly(slug)
+}
+
+// afterOnly reports whether an active epic counts as done to open_item, as epic_after_only has it:
+// no story that counts in it (counts) is open, an after: lead story of it is on the board, and its
+// stories were planned (planned).
+func (b Board) afterOnly(epic string) bool {
+	if b.Epics[epic] != statusActive {
+		return false
+	}
+	after := false
+	for _, st := range b.Stories {
+		if st.FM["epic"] != epic {
+			continue
+		}
+		if waitsOnEpic(st.FM) {
+			after = true
+		} else if st.FM["status"] != statusDone {
+			return false
+		}
+	}
+	return after && b.planned(epic)
+}
+
+// planned reports whether stories were planned for epic: one counts in it on the board (counts), or
+// a conductor ran for it (an ok conduct line, or its report file). epic_planned reads the board's
+// history in place of the conductor, which stalls does not read.
+func (b Board) planned(epic string) bool {
+	for _, st := range b.Stories {
+		if st.FM["epic"] == epic && !waitsOnEpic(st.FM) {
+			return true
+		}
+	}
+	return len(b.Events[touchesrows.EventKey{Command: "conduct", Target: epic}]) > 0 || b.Reports[epic]
+}
+
+// waitsOnEpic reports whether a story waits on its own epic, as waits_on_epic reads its front matter:
+// kind lead, and after: names its epic. Such a story does not count in the epic.
+func waitsOnEpic(fm map[string]string) bool {
+	return fm["epic"] != "" && fm["kind"] == kindLead && slices.Contains(slugList(fm["after"]), fm["epic"])
+}
+
+// emptyEpic reports whether epic is active with no story on the board whose epic: names it (an
+// after: lead story too, which finish would leave waiting), no child epic (parent: epic) and an ok
+// conduct line for it, so its stories were planned and have all left: swarm.sh finish takes it
+// off the board. The conductor is the proof that it was planned, since an active epic nobody planned
+// yet has no stories either.
+func (b Board) emptyEpic(epic string) bool {
+	if b.Epics[epic] != statusActive {
+		return false
+	}
+	for _, st := range b.Stories {
+		if st.FM["epic"] == epic {
+			return false
+		}
+	}
+	for _, c := range b.epicSlugs() {
+		if slices.Contains(slugList(b.EpicFM[c]["parent"]), epic) {
+			return false
+		}
+	}
+	return len(b.Events[touchesrows.EventKey{Command: "conduct", Target: epic}]) > 0
+}
+
+// emptyEpicLine is the line for an epic with no stories left (emptyEpic). Its age runs from its
+// conductor's newest ok conduct or report line, the nearest events.tsv has to when its last story
+// left, since its lines do not name a story's epic.
+func emptyEpicLine(b Board, epic string) (string, bool) {
+	if !b.emptyEpic(epic) {
+		return "", false
+	}
+	since := max(newest(b.Events[touchesrows.EventKey{Command: "conduct", Target: epic}]),
+		newest(b.Events[touchesrows.EventKey{Command: "report", Target: epic}]))
+	return fmt.Sprintf("idle: epic %s has no stories left, for %s, exit: swarm.sh finish %s", epic, Age(b.Now-since), epic), true
+}
+
+// epicSlugs is every epic on the board, sorted.
+func (b Board) epicSlugs() []string {
+	out := make([]string, 0, len(b.Epics))
+	for e := range b.Epics {
+		out = append(out, e)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // unmergedLine is the line for a ready story an agent builds, not kept, whose open PR's head has a
@@ -344,11 +519,7 @@ func (b Board) backlogName() string {
 // matched to its epic with review.NameSlug over every epic on the board, and the backlog's by its
 // name.
 func (b Board) idle(name, epic string) bool {
-	epics := make([]string, 0, len(b.Epics))
-	for e := range b.Epics {
-		epics = append(epics, e)
-	}
-	sort.Strings(epics)
+	epics := b.epicSlugs()
 	for _, a := range b.Conductors {
 		if !slices.Contains(idleStates, a.Status) {
 			continue

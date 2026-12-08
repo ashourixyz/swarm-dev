@@ -1,8 +1,7 @@
-# stop.cases — ci_gate's stop mode, `stop <owner/repo> <pr>` (bin/lib/ci_gate.py, the "stop" arm and
+# stop.cases — ci_gate's stop mode, `stop <owner/repo> <pr>` (internal/merge/stop.go; in the Python ci_gate, the "stop" arm and
 # stop_pr): one read of the PR, then auto-merge off and out of the merge queue, both whatever the read
 # showed, since it may be behind. The line says what it did and what is left to do by hand; it exits 0
 # unless the arguments cannot be read. tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case auto-merge on and queued: both steps are done
 args stop o/r 12

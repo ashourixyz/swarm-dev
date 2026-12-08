@@ -5,7 +5,7 @@
 // bin/lib/touches_rows.py's front, the findings and declines readers) and with errors="ignore"
 // (report.py's log_lines). DecodeReplace and DecodeIgnore give what bytes.decode("utf-8", errors)
 // gives on the same bytes. Text mode's newline translation, which open() and subprocess's text mode
-// add on top, is not theirs: a caller that needs it does it after.
+// add on top, is not theirs: Text and Strict (text.go) add it, and Lines splits the result.
 package pytext
 
 import (

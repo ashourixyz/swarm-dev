@@ -206,3 +206,44 @@ func TestForbidden(t *testing.T) {
 		t.Errorf("line\n got %q\nwant %q", got, want)
 	}
 }
+
+// TestForbiddenCases is lead-stop.sh's forbidden, recorded from the bash: the checkout forbidVar
+// names through a symlink is forbidden; a worktree of it, under <checkout>-wt, and another project
+// are not, so each logs to its own .swarm. If Forbidden matched a worktree by its path's prefix, or
+// stopped resolving the symlink, a case goes red.
+func TestForbiddenCases(t *testing.T) {
+	base := t.TempDir()
+	checkout := filepath.Join(base, "proj")
+	worktree := filepath.Join(base, "proj-wt", "story")
+	other := filepath.Join(base, "other")
+	for _, d := range []string{filepath.Join(checkout, ".git", "worktrees", "story"), worktree, other} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitFile := "gitdir: " + filepath.Join(checkout, ".git", "worktrees", "story") + "\n"
+	if err := os.WriteFile(filepath.Join(worktree, ".git"), []byte(gitFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(base, "link")
+	if err := os.Symlink(checkout, link); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, forbid, project string
+		want                  bool
+	}{
+		{"the forbidden checkout", link, checkout, true},
+		{"a worktree of it", link, worktree, false},
+		{"another project", link, other, false},
+		{"none forbidden", "", checkout, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv(forbidVar, c.forbid)
+			if got := New(store.Files{}, c.project, base, &bytes.Buffer{}).Forbidden(); got != c.want {
+				t.Errorf("Forbidden() = %v, want %v", got, c.want)
+			}
+		})
+	}
+}

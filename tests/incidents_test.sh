@@ -34,6 +34,13 @@ check() { # <name> <output> <exact expected output>
 export AGENT_NAME_MAX=32 BUILDER_ROLES="code code-risky code-sonnet docs chore escalate verify" CFG_stall_minutes=30
 # swarm.sh's agent_name, for the same.
 agent_name() { local n; n=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-'); [[ "${n}" =~ ^[a-z] ]] || n="s${n}"; printf '%s' "${n:0:32}"; }
+# lib_frame — binary_run's frame as swarm.sh sets it (binary.sh, die, the die file and the settings), for a
+# harness below whose bin/lib call may run the binary. BOARD is the harness's own.
+lib_frame() {
+  # shellcheck source=bin/lib/binary.sh
+  source "${REPO}/bin/lib/binary.sh"
+  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
+}
 # sites <case> [status] — run one case in a fresh project, in a subshell with agents.sh and lifecycle.sh
 # sourced and their helpers stubbed, and print the incident lines' command, target and outcome (without
 # its tail). Agent a is a code builder in agents.tsv.
@@ -45,6 +52,7 @@ sites() (
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
+  lib_frame
   impossible_refused() { return 1; }
   impossible_story() { :; }
   json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
@@ -149,6 +157,7 @@ reads() (
   PROJECT_DIR="${ROOT}/p-reads"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off
   # shellcheck source=bin/lib/agents.sh
   source "${REPO}/bin/lib/agents.sh"
+  lib_frame
   on="$1"
   stall_py() { [[ "$1" != story ]] || echo a; }
   story_work_time() { :; }
@@ -224,6 +233,7 @@ ladder() (
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
+  lib_frame
   own_target() { echo w:1; }
   stall_py() { echo a; }
   settle() { echo "stalled: working 40 min with no commit"; }
