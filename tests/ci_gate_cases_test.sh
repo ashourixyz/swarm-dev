@@ -9,6 +9,9 @@
 #   case <name>
 #   args <argv>             ci_gate's arguments (`args` alone: none)
 #   env <NAME>=<value>      one variable; a side runs with only PATH, HOME, TMPDIR and these
+#   file {dir}/<path> <text>
+#                           a line of <text> in that file under the side's {dir}, written before its
+#                           first run, such as another wait's record in main's records folder
 #   again                   the side runs the case a second time, right after the first
 #   gh <argv>               an answer to the gh call with exactly this argv; under it, indented:
 #     exit <n>              its exit code (0 when left out)
@@ -25,7 +28,7 @@
 # order, and the last again once all are used. gh is a stub that fails any argv with no answer.
 # {now-<n>} or {now+<n>} in an answer is that many seconds from the run's clock, as %Y-%m-%dT%H:%M:%SZ
 # in UTC.
-# {dir} in an args or env line is a directory of the side's own, made empty for each case, such as a
+# {dir} in an args, env or file line is a directory of the side's own, made empty for each case, such as a
 # memo file's or the poll cache's. With again, the second run gets the same {dir}, and the answers go on
 # from where the first left them. The wants then hold both runs' stdout, stderr and gh calls, the
 # first's before the second's.
@@ -34,7 +37,7 @@
 # stderr line, a time, an argv with a space, one with a newline, an answer used twice, a side's own
 # want, again and {dir}). Then it runs the first case again with its stdout, stderr, exit code or gh
 # calls wanted wrong, and each must fail on that part alone, so a comparison that stops counting a part
-# goes red.
+# goes red. The second sample case writes a file line too.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -113,6 +116,9 @@ placed() {
 side_run() {
   local side="$1" c="$2" r="$3" now f b l line rc runs=1 n e=() a=()
   mkdir -p "${r}/answers" "${r}/dir"; : > "${r}/calls"; : > "${r}/out"; : > "${r}/err"; : > "${r}/rc"; now="$(date +%s)"
+  while IFS= read -r l; do
+    placed "${l%% *}" "${r}/dir"; mkdir -p "${PLACED%/*}"; printf '%s\n' "${l#* }" >> "${PLACED}"
+  done < "${c}/files"
   for f in "${c}"/answers/*.argv; do
     [[ -f "${f}" ]] || continue
     b="${f%.argv}"; cp "${f}" "${b}.rc" "${r}/answers/"
@@ -177,7 +183,7 @@ run_file() {
       # shellcheck disable=SC2086 # sides is a list of words
       [[ -z "${c}" ]] || run_case "${name}" "${c}" ${sides}
       c="$(mktemp -d "${ROOT}/case.XXXXXX")"; ans=""; k=0
-      mkdir -p "${c}/answers"; printf '%s\n' "${line#case }" > "${c}/name"; : > "${c}/env"; : > "${c}/args"
+      mkdir -p "${c}/answers"; printf '%s\n' "${line#case }" > "${c}/name"; : > "${c}/env"; : > "${c}/args"; : > "${c}/files"
       : > "${c}/want.exit"; : > "${c}/want.calls"
       for s in ${sides}; do : > "${c}/want.${s}.out"; : > "${c}/want.${s}.err"; done
       continue
@@ -188,6 +194,8 @@ run_file() {
       "args "*) words "${line#args }" > "${c}/args" ;;
       again) : > "${c}/again" ;;
       "env "*=*) printf '%s\n' "${line#env }" >> "${c}/env" ;;
+      "file {dir}/"?*" "*) printf '%s\n' "${line#file }" >> "${c}/files" ;;
+      "file "*) fail "${name}:${ln}: a file line is 'file {dir}/<path> <text>', under the side's own {dir}: ${line}" ;;
       gh|"gh "*)
         k=$((k + 1)); ans="${c}/answers/$(printf %03d "${k}")"; rest=""; [[ "${line}" == gh ]] || rest="${line#gh }"
         printf '%s\n' "${rest}" > "${ans}.argv"; echo 0 > "${ans}.rc"; : > "${ans}.out"; : > "${ans}.err" ;;
@@ -221,6 +229,7 @@ run_file() {
 cat > "${ROOT}/sample.sh" <<'SAMPLE'
 if [[ -n "${SAMPLE_DIR-}" ]]; then
   [[ "$1" == "${SAMPLE_DIR}/seen" && -d "${SAMPLE_DIR}" ]] || { echo "{dir} is not one directory in args and env"; exit 1; }
+  cat "${SAMPLE_DIR}/given/note"
   gh api repos/o/r/again
   if [[ -e "$1" ]]; then echo "second run"; exit 6; fi
   : > "$1"; echo "first run"; exit 4
@@ -274,13 +283,16 @@ want call api repos/o/r/none
 case again runs the side a second time, in the same {dir}
 args {dir}/seen
 env SAMPLE_DIR={dir}
+file {dir}/given/note a line the case wrote
 again
 gh api repos/o/r/again
   out first answer
 gh api repos/o/r/again
   out second answer
+want out a line the case wrote
 want out first answer
 want out first run
+want out a line the case wrote
 want out second answer
 want out second run
 want exit 4
