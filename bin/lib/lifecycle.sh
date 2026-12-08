@@ -7278,8 +7278,10 @@ print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("
 }
 
 # turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
-# (log_turn_over.py); fails with no session or log.
-turn_over() { [[ -n "$1" ]] && python3 "${SWARM_HOME}/bin/lib/log_turn_over.py" "${CLAUDE_PROJECTS}" "$1"; }
+# (the binary's _turn-over entry, cmd/swarm/turn_over.go, over internal/sessiontail's Ended); fails
+# with no session or log. In a subshell, so a die in binary_run (no binary) ends only it, and fails:
+# busy.
+turn_over() { [[ -n "$1" ]] && ( binary_run _turn-over "${CLAUDE_PROJECTS}" "$1" ); }
 
 # upgrade_idle <name> <pane> <end-ms> — succeed once <name> is idle (upgrade_state; herdr's wait is
 # only the wake-up, as for settle); a busy one is waited on at least once, and fails when it is

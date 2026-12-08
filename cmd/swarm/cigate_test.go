@@ -2,7 +2,12 @@ package main
 
 import (
 	"bytes"
+	"maps"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -44,4 +49,145 @@ func TestCIGateDepsCarryTheCallsStreams(t *testing.T) {
 func sameFunc(got, want any) bool {
 	g := reflect.ValueOf(got)
 	return !g.IsNil() && g.Pointer() == reflect.ValueOf(want).Pointer()
+}
+
+// qmSHA is the merge commit the queue-main process tests read, qmSHA7 its short form, and qmBefore
+// the base's head before the merge queue pushed it.
+const (
+	qmSHA    = "abc1234def5678abc1234def5678abc1234def56"
+	qmSHA7   = "abc1234"
+	qmBefore = "0123456789abcdef0123456789abcdef01234567"
+)
+
+// qmStub is the gh the queue-main process tests run. It logs each call to $QM_DIR/gh.log and answers
+// from the files under $QM_DIR: main requires test from GitHub Actions; the merge queue ran ci.yml on
+// the commit, green, and the push's ci.yml run is still going; the merge queue's push to main, from
+// qmBefore, changed src/a.go, and runs ci.yml and release.yml. The nth read of release.yml's push runs
+// answers release-<n>.json, else release.json.
+const qmStub = `#!/bin/sh
+echo "$*" >> "$QM_DIR/gh.log"
+case "$*" in
+*"/rules/branches/main?"*) cat "$QM_DIR/rules.json" ;;
+*"/branches/main/protection") echo "gh: Branch not protected (HTTP 404)" >&2; exit 1 ;;
+*"/actions/runs?head_sha=` + qmSHA + `&event=merge_group&"*) cat "$QM_DIR/group.json" ;;
+*"/commits/` + qmSHA + `/check-runs?"*) cat "$QM_DIR/checks.json" ;;
+*"/commits/` + qmSHA + `/status?"*) echo '{"state": "pending", "total_count": 0, "statuses": []}' ;;
+*"/contents/.github/workflows?ref=` + qmSHA + `") cat "$QM_DIR/listing.json" ;;
+*"/contents/.github/workflows/ci.yml?ref=` + qmSHA + `") printf 'on:\n  push:\n    branches: [main]\n  merge_group:\n' ;;
+*"/contents/.github/workflows/release.yml?ref=` + qmSHA + `") printf 'on:\n  push:\n    branches: [main]\n' ;;
+*"/activity?ref=main&per_page=100") echo '[{"before": "` + qmBefore + `", "after": "` + qmSHA + `", "activity_type": "merge_queue_merge"}]' ;;
+*"/compare/` + qmBefore + `...` + qmSHA + `") echo '{"status": "ahead", "files": [{"filename": "src/a.go", "status": "modified"}]}' ;;
+*"/actions/workflows/release.yml/runs?head_sha=` + qmSHA + `&event=push&"*)
+  n=$(( $(cat "$QM_DIR/polls" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" > "$QM_DIR/polls"
+  f="$QM_DIR/release-$n.json"
+  [ -f "$f" ] || f="$QM_DIR/release.json"
+  cat "$f" ;;
+*) echo "the stub has no answer for $*" >&2; exit 1 ;;
+esac
+`
+
+// qmFiles are the stub's answers but release.yml's push runs.
+var qmFiles = map[string]string{
+	"rules.json": `[{"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": false,
+		"required_status_checks": [{"context": "test", "integration_id": 15368}]},
+		"ruleset_source_type": "Repository", "ruleset_source": "o/r", "ruleset_id": 1}]`,
+	"group.json": `{"total_count": 1, "workflow_runs": [{"id": 101, "name": "CI", "path": ".github/workflows/ci.yml",
+		"head_sha": "` + qmSHA + `", "event": "merge_group", "status": "completed", "conclusion": "success",
+		"run_attempt": 1, "check_suite_id": 201, "html_url": "https://github.com/o/r/actions/runs/101"}]}`,
+	"checks.json": `{"total_count": 2, "check_runs": [
+		{"id": 301, "name": "test", "head_sha": "` + qmSHA + `", "status": "completed", "conclusion": "success",
+		 "html_url": "https://github.com/o/r/actions/runs/101/job/301", "app": {"id": 15368, "slug": "github-actions"},
+		 "check_suite": {"id": 201}},
+		{"id": 302, "name": "test", "head_sha": "` + qmSHA + `", "status": "in_progress", "conclusion": null,
+		 "html_url": "https://github.com/o/r/actions/runs/102/job/302", "app": {"id": 15368, "slug": "github-actions"},
+		 "check_suite": {"id": 202}}]}`,
+	"listing.json": `[{"type": "file", "name": "ci.yml", "path": ".github/workflows/ci.yml"},
+		{"type": "file", "name": "release.yml", "path": ".github/workflows/release.yml"}]`,
+}
+
+// qmRelease is a page of release.yml's push runs on qmSHA, one run with status and conclusion (JSON),
+// or none when status is "".
+func qmRelease(status, conclusion string) string {
+	if status == "" {
+		return `{"total_count": 0, "workflow_runs": []}`
+	}
+	return `{"total_count": 1, "workflow_runs": [{"id": 103, "name": "Release", "path": ".github/workflows/release.yml",
+		"head_branch": "main", "head_sha": "` + qmSHA + `", "event": "push", "status": "` + status + `", "conclusion": ` + conclusion + `,
+		"run_attempt": 1, "check_suite_id": 203, "html_url": "https://github.com/o/r/actions/runs/103"}]}`
+}
+
+// qmGHRun is one run of the binary's `_ci-gate queue-main` on the stub: its exit, stdout and stderr,
+// the calls the stub logged and how many reads of release.yml's push runs it answered.
+type qmGHRun struct {
+	code           int
+	stdout, stderr string
+	calls          []string
+	polls          int
+}
+
+// runQueueMain runs `swarm _ci-gate queue-main o/r <qmSHA> main <seconds> <poll>` with qmStub as
+// gh, the release.yml answers named in release, and the rest from qmFiles.
+func runQueueMain(t *testing.T, seconds, poll string, release map[string]string) qmGHRun {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{"gh": qmStub}
+	maps.Copy(files, qmFiles)
+	maps.Copy(files, release)
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, stdout, stderr := runMain(t, []string{"PATH=" + dir + ":/usr/bin:/bin", "QM_DIR=" + dir},
+		"", "_ci-gate", "queue-main", "o/r", qmSHA, "main", seconds, poll)
+	r := qmGHRun{code: code, stdout: stdout, stderr: stderr}
+	if b, err := os.ReadFile(filepath.Join(dir, "gh.log")); err == nil {
+		r.calls = strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "polls")); err == nil {
+		r.polls, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+	}
+	return r
+}
+
+// If queue-main, its merge queue run covering ci.yml, read ci.yml's push runs (or any workflow's but
+// release.yml's), it would wait on what the queue already ran; if it printed ok before release.yml's
+// push run went green, or anything but full and exit 5 once that run went red, never started or
+// outlasted the seconds, the caller would skip a wait it still needs. Each goes red.
+func TestCIGateQueueMain(t *testing.T) {
+	for _, c := range []struct {
+		name, seconds string
+		release       map[string]string
+		code          int
+		stdout        string
+		polls         int // 0 for any number but none
+	}{
+		{"pending then green", "60",
+			map[string]string{"release-1.json": qmRelease("in_progress", "null"), "release.json": qmRelease("completed", `"success"`)},
+			0, "ok queue " + qmSHA7 + "\n", 2},
+		{"red", "60", map[string]string{"release.json": qmRelease("completed", `"failure"`)},
+			5, "full red on " + qmSHA7 + ": Release (failure) https://github.com/o/r/actions/runs/103\n", 1},
+		{"missing", "5", map[string]string{"release.json": qmRelease("", "")},
+			5, "full timed out after 5s: .github/workflows/release.yml (no push run on " + qmSHA7 + ")\n", 0},
+		{"past the seconds", "5", map[string]string{"release.json": qmRelease("in_progress", "null")},
+			5, "full timed out after 5s: Release (in_progress)\n", 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := runQueueMain(t, c.seconds, "0.2", c.release)
+			if r.code != c.code || r.stdout != c.stdout || r.stderr != "" {
+				t.Errorf("queue-main: exit %d, stdout %q, stderr %q; want %d, %q, nothing", r.code, r.stdout, r.stderr, c.code, c.stdout)
+			}
+			if (c.polls != 0 && r.polls != c.polls) || (c.polls == 0 && r.polls < 2) {
+				t.Errorf("queue-main read release.yml's push runs %d times; want %d (0: more than one)", r.polls, c.polls)
+			}
+			for _, call := range r.calls {
+				if strings.Contains(call, "/runs") && !strings.Contains(call, "event=merge_group") &&
+					!strings.Contains(call, "/actions/workflows/release.yml/runs?") {
+					t.Errorf("queue-main read %q; want no runs read but the merge queue's and release.yml's push runs", call)
+				}
+			}
+		})
+	}
 }
