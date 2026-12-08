@@ -34,5 +34,6 @@ trusted_git
 turn_over_ended
 unblock_scan
 usage
+watch_waiting
 where
 finished_story_merge

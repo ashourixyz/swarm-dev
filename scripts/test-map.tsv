@@ -115,6 +115,10 @@ cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh t
 # it, and nopy_test.sh runs fx_tidy and fx_tidy_panes_body with python3 stubbed. The Go row's tests are its
 # floor, since a path takes this row and not that one.
 cmd/swarm/tidy_panes*.go	tests/agent_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# watch's waiting-agents lines and their _waiting-agents entry: review_test.sh runs watch through it, and
+# nopy_test.sh runs fx_waiting_agents_body with python3 stubbed. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+cmd/swarm/waiting_agents*.go internal/panes/waiting*.go	tests/review_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it beside the fallback, and
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.
