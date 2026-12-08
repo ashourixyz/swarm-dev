@@ -194,10 +194,10 @@ func agentsLog(data []byte) map[string][2]string {
 func stuckRecords(data []byte) map[[2]string]readRecord {
 	out := map[[2]string]readRecord{}
 	for _, f := range textRows(data) {
-		if len(f) < stuckMinFields || len(f) > stuckMaxFields || !asciiDigits(f[stuckRead]) {
+		if len(f) < stuckMinFields || len(f) > stuckMaxFields || !asciiDigits(f[stuckRead]) { // outcome-scan: ok .swarm/lead/stuck's read time, not events.tsv
 			continue
 		}
-		out[[2]string{f[0], f[1]}] = readRecord{strings.TrimLeft(f[stuckRead], "0"), f[stuckKind]}
+		out[[2]string{f[0], f[1]}] = readRecord{strings.TrimLeft(f[stuckRead], "0"), f[stuckKind]} // outcome-scan: ok .swarm/lead/stuck's read time, not events.tsv
 	}
 	return out
 }

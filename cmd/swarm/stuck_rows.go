@@ -40,7 +40,7 @@ func stuckRows(c *call) int {
 	}
 	projects := c.args[1]
 	in := stuckrows.Input{
-		Agents: agents, Own: c.args[3], Roles: c.args[4],
+		Agents: agents, Own: c.args[3], Roles: c.args[4], // outcome-scan: ok c.args[4] is the <roles> argument; this line reads no file's column
 		AgentsLog: c.readOrNil(c.args[0]), Stuck: c.readOrNil(c.args[2]),
 		Work: func(session string) (int64, bool) {
 			path := report.Logs{Store: c.store}.SessionLog(projects, session, "")
