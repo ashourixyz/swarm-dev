@@ -13,3 +13,4 @@ retro_sections
 status
 trusted_git
 usage
+finished_story_merge
