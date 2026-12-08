@@ -1,0 +1,1046 @@
+[
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {
+   "c": [
+    1728000300
+   ]
+  },
+  "depends": {},
+  "epic": "",
+  "epics": {
+   "c": "old"
+  },
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "status-commit",
+  "pairs": [],
+  "readied": {
+   "a-b": [
+    1728000100,
+    1728000200
+   ],
+   "c": [
+    1728000300
+   ]
+  },
+  "ready": [],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ]
+  },
+  "status_commit": {
+   ".hidden": "1728000000",
+   "README": "1728000000",
+   "a": "1728000600",
+   "a-b": "1728000150",
+   "draft": "1728000000"
+  },
+  "stories": {
+   ".hidden": {
+    "status": "ready"
+   },
+   "README": {
+    "status": "ready"
+   },
+   "a": {
+    "epic": "e1",
+    "status": "ready"
+   },
+   "a-b": {
+    "epic": "e1",
+    "status": "ready"
+   },
+   "c": {
+    "epic": "e2",
+    "status": "ready"
+   },
+   "draft": {
+    "status": "draft"
+   }
+  },
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [
+    [
+     "a-b",
+     1728000200,
+     1728001800
+    ],
+    [
+     "a",
+     1728000600.0,
+     1728001800
+    ],
+    [
+     "c",
+     1728000300,
+     1728001800
+    ]
+   ],
+   "built_since_calls": [
+    [
+     "a-b",
+     1728000200,
+     "2024-10-04"
+    ],
+    [
+     "a",
+     1728000600.0,
+     "2024-10-04"
+    ],
+    [
+     "c",
+     1728000300,
+     "~"
+    ]
+   ],
+   "clashes": [],
+   "epics": {
+    "a": "e1",
+    "a-b": "e1",
+    "c": "e2"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t27\t0\t2",
+    "e2\t0\t25\t1",
+    "all\t27\t25\t3"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [
+   [
+    "built",
+    1728000100,
+    "2024-10-04"
+   ]
+  ],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {},
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "held-and-built",
+  "pairs": [],
+  "readied": {
+   "built": [
+    1728000100
+   ],
+   "held": [
+    1728000100
+   ],
+   "waits": [
+    1728000100
+   ]
+  },
+  "ready": [],
+  "rows": [],
+  "runs": {
+   "e2": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {
+   "built": {
+    "epic": "e1",
+    "status": "ready"
+   },
+   "held": {
+    "epic": "e2",
+    "held_by": "lead",
+    "status": "ready"
+   },
+   "waits": {
+    "epic": "e1",
+    "status": "ready"
+   }
+  },
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [
+    [
+     "waits",
+     1728000100,
+     1728001800
+    ]
+   ],
+   "built_since_calls": [
+    [
+     "built",
+     1728000100,
+     "2024-10-04"
+    ],
+    [
+     "waits",
+     1728000100,
+     "2024-10-04"
+    ]
+   ],
+   "clashes": [],
+   "epics": {
+    "waits": "e1"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t0\t28\t1",
+    "all\t0\t28\t1"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {},
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "epic-named-all",
+  "pairs": [],
+  "readied": {
+   "a1": [
+    1728000000
+   ],
+   "b1": [
+    1728000900
+   ]
+  },
+  "ready": [],
+  "rows": [],
+  "runs": {
+   "all": [
+    [
+     1728000000,
+     1728001200
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {
+   "a1": {
+    "epic": "all",
+    "status": "ready"
+   },
+   "b1": {
+    "status": "ready"
+   }
+  },
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [
+    [
+     "a1",
+     1728000000,
+     1728001800
+    ],
+    [
+     "b1",
+     1728000900,
+     1728001800
+    ]
+   ],
+   "built_since_calls": [
+    [
+     "a1",
+     1728000000,
+     "2024-10-04"
+    ],
+    [
+     "b1",
+     1728000900,
+     "2024-10-04"
+    ]
+   ],
+   "clashes": [],
+   "epics": {
+    "a1": "all",
+    "b1": ""
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "all\t20\t10\t1",
+    "all\t20\t15\t2"
+   ]
+  }
+ },
+ {
+  "builds": [
+   [
+    "p",
+    1728000000,
+    1728001200
+   ]
+  ],
+  "built_since": [],
+  "closes": {},
+  "depends": {
+   "q": "[p, ]"
+  },
+  "epic": "",
+  "epics": {},
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "clash-depends",
+  "pairs": [
+   [
+    "q",
+    "p"
+   ],
+   [
+    "r",
+    "p"
+   ],
+   [
+    "p",
+    "q"
+   ],
+   [
+    "q",
+    "q"
+   ]
+  ],
+  "readied": {
+   "q": [
+    1728000000
+   ],
+   "r": [
+    1728000000
+   ]
+  },
+  "ready": [],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ],
+   "e2": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {
+   "q": {
+    "epic": "e1",
+    "status": "ready"
+   },
+   "r": {
+    "epic": "e2",
+    "status": "ready"
+   }
+  },
+  "touches": {
+   "p": [
+    [
+     "",
+     "f.go",
+     ""
+    ]
+   ],
+   "q": [
+    [
+     "",
+     "f.go",
+     ""
+    ]
+   ],
+   "r": [
+    [
+     "",
+     "f.go",
+     ""
+    ]
+   ]
+  },
+  "under": {},
+  "want": {
+   "board_ready": [
+    [
+     "q",
+     1728000000,
+     1728001800
+    ],
+    [
+     "r",
+     1728000000,
+     1728001800
+    ]
+   ],
+   "built_since_calls": [
+    [
+     "q",
+     1728000000,
+     "2024-10-04"
+    ],
+    [
+     "r",
+     1728000000,
+     "2024-10-04"
+    ]
+   ],
+   "clashes": [
+    [
+     "q",
+     "p",
+     false
+    ],
+    [
+     "r",
+     "p",
+     true
+    ],
+    [
+     "p",
+     "q",
+     false
+    ],
+    [
+     "q",
+     "q",
+     false
+    ]
+   ],
+   "epics": {
+    "q": "e1",
+    "r": "e2"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t30\t0\t1",
+    "e2\t10\t0\t1",
+    "all\t30\t0\t2"
+   ]
+  }
+ },
+ {
+  "builds": [
+   [
+    "sh",
+    1728000000,
+    1728001200
+   ]
+  ],
+  "built_since": [],
+  "closes": {},
+  "depends": {
+   "z": "y"
+  },
+  "epic": "",
+  "epics": {
+   "w": "e1",
+   "x": "e2",
+   "z": "e3"
+  },
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "shared-build",
+  "pairs": [
+   [
+    "x",
+    "sh"
+   ],
+   [
+    "z",
+    "sh"
+   ],
+   [
+    "w",
+    "sh"
+   ],
+   [
+    "sh",
+    "sh"
+   ]
+  ],
+  "readied": {},
+  "ready": [
+   [
+    "x",
+    1728000000,
+    1728001800
+   ],
+   [
+    "z",
+    1728000000,
+    1728001800
+   ],
+   [
+    "w",
+    1728000000,
+    1728001800
+   ]
+  ],
+  "rows": [
+   {
+    "slug": "sh",
+    "started": ""
+   }
+  ],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ],
+   "e2": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ],
+   "e3": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {
+   "w": [
+    [
+     "",
+     "f3",
+     ""
+    ]
+   ],
+   "x": [
+    [
+     "",
+     "f1",
+     ""
+    ]
+   ],
+   "y": [
+    [
+     "",
+     "f2",
+     ""
+    ]
+   ],
+   "z": [
+    [
+     "",
+     "f2",
+     ""
+    ]
+   ]
+  },
+  "under": {
+   "sh": [
+    "x",
+    "y"
+   ]
+  },
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [
+    [
+     "x",
+     "sh",
+     true
+    ],
+    [
+     "z",
+     "sh",
+     true
+    ],
+    [
+     "w",
+     "sh",
+     false
+    ],
+    [
+     "sh",
+     "sh",
+     false
+    ]
+   ],
+   "epics": {
+    "w": "e1",
+    "x": "e2",
+    "z": "e3"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t30\t0\t1",
+    "e2\t10\t0\t1",
+    "e3\t10\t0\t1",
+    "all\t30\t0\t3"
+   ]
+  }
+ },
+ {
+  "builds": [
+   [
+    "s",
+    1728000600,
+    1728001200
+   ]
+  ],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {
+   "s": "e1"
+  },
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "own-build",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728001800
+   ]
+  ],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": "e1"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t20\t0\t1",
+    "all\t20\t0\t1"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {
+   "s": "e1"
+  },
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "two-spans",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728000900
+   ],
+   [
+    "s",
+    1728000300,
+    1728001500
+   ]
+  ],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728001500
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": "e1"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t25\t0\t1",
+    "all\t25\t0\t1"
+   ]
+  }
+ },
+ {
+  "builds": [
+   [
+    "u",
+    1727992800,
+    1727996400
+   ]
+  ],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {
+   "s": "e1",
+   "t": "e2"
+  },
+  "hi": 1728001800,
+  "lo": 1728000600,
+  "name": "outside-window",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728003600
+   ],
+   [
+    "t",
+    1727996400,
+    1728000000
+   ]
+  ],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000900,
+     1728007200
+    ]
+   ],
+   "e2": [
+    [
+     1727996400,
+     1728000000
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": "e1",
+    "t": "e2"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t15\t5\t1",
+    "all\t15\t5\t1"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {
+   "s": "e1"
+  },
+  "hi": 1728001800,
+  "lo": 1728000600,
+  "name": "conductor-before-lo",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728001800
+   ]
+  ],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728001200
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": "e1"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t10\t10\t1",
+    "all\t10\t10\t1"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {
+   "s": "e1",
+   "t": "e2"
+  },
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "half-even",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728000150
+   ],
+   [
+    "t",
+    1728000000,
+    1728000210
+   ]
+  ],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728001800
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": "e1",
+    "t": "e2"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t2\t0\t1",
+    "e2\t0\t4\t1",
+    "all\t2\t4\t2"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {
+   "s": ""
+  },
+  "hi": 1728001800,
+  "lo": null,
+  "name": "no-since",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728000600
+   ]
+  ],
+  "rows": [],
+  "runs": {
+   "--backlog": [
+    [
+     1728000000,
+     1728000300
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": ""
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "all\t5\t5\t1"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "e9",
+  "epics": {
+   "s": "e1"
+  },
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "epic-nothing-ready",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728000600
+   ]
+  ],
+  "rows": [],
+  "runs": {},
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": "e1"
+   },
+   "out": [
+    "no story of epic e9 was ready in the window"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "e1",
+  "epics": {
+   "s": "e1",
+   "t": "e2"
+  },
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "epic-row",
+  "pairs": [],
+  "readied": {},
+  "ready": [
+   [
+    "s",
+    1728000000,
+    1728000600
+   ],
+   [
+    "t",
+    1728000000,
+    1728001200
+   ]
+  ],
+  "rows": [],
+  "runs": {
+   "e1": [
+    [
+     1728000000,
+     1728000300
+    ]
+   ]
+  },
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {
+    "s": "e1",
+    "t": "e2"
+   },
+   "out": [
+    "epic\tidle_min\tno_conductor_min\tmost_ready",
+    "e1\t5\t5\t1"
+   ]
+  }
+ },
+ {
+  "builds": [],
+  "built_since": [],
+  "closes": {},
+  "depends": {},
+  "epic": "",
+  "epics": {},
+  "hi": 1728001800,
+  "lo": 1728000000,
+  "name": "nothing-ready",
+  "pairs": [],
+  "readied": {},
+  "ready": [],
+  "rows": [],
+  "runs": {},
+  "status_commit": {},
+  "stories": {},
+  "touches": {},
+  "under": {},
+  "want": {
+   "board_ready": [],
+   "built_since_calls": [],
+   "clashes": [],
+   "epics": {},
+   "out": [
+    "no story was ready in the window"
+   ]
+  }
+ }
+]
