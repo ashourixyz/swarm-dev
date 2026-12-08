@@ -44,7 +44,7 @@ const (
 // Input is one event as agent-state.sh has it.
 type Input struct {
 	Fields hookinput.Values // the hook's JSON input, as hookinput.Fields reads it
-	Resume string           // the resume file's whole content (SWARM_RESUME)
+	Resume string           // the whole content of the resume file the hook names
 	Pane   string           // herdr's pane id (HERDR_PANE_ID)
 	State  string           // the hook's first argument
 	Seq    int64            // the time in nanoseconds, taken before the input was read
