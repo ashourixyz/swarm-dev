@@ -11,7 +11,7 @@
 # under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, the Go fixture section with a 3 in <memory>/fixture-exit
 # prints its error and fails the run while every section still runs, in name order, and a .py section imports
 # bin/lib's report.py, not the project's. A full run makes no gh call. In the copy,
-# with no marker a missing binary (SWARMDEV_BIN naming no file) changes nothing; given the fixture's
+# with no marker (its own set aside) a missing binary (SWARMDEV_BIN naming no file) changes nothing; given the fixture's
 # marker bin/sections/retro/fixture, the Go fixture section runs through the binary (SWARMDEV_BIN,
 # which make test sets) in name order and prints the context, the findings_open lines and
 # SWARM_FINDING_REVIEWERS a .py section gets; a 3 in <memory>/fixture-exit is its error, and with a
@@ -147,11 +147,14 @@ check "a section imports bin/lib's report.py" "$(sed -n '/^## zz_lib$/{n;p;}' <<
 retro_c() { (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "${C}/bin/swarm.sh" retro --since v0.1.0 --memory "${M}" 2>&1); }
 block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
 missing="${ROOT}/no-such-binary"
+# The copy's own markers (the ported sections') go aside for the two runs with no marker.
+mkdir -p "${ROOT}/markers"; mv "${C}/bin/sections/retro/"* "${ROOT}/markers/"
 nomarker="$(retro_c)" && rc=0 || rc=$?
 check "with no marker and every section passing, retro exits 0" "${rc}" 0
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
 check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
 check "with no marker, a missing binary still exits 0" "${rc}" 0
+mv "${ROOT}/markers/"* "${C}/bin/sections/retro/"
 
 cat > "${C}/bin/lib/retro_zz_ctx.py" <<'SECTION'
 import os
