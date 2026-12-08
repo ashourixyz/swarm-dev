@@ -66,8 +66,8 @@ const (
 )
 
 // The events.tsv words the tick reads and writes. Each form it runs is logged as
-// `drive <form> ok|failed`, with on=<what it acted on> and, for a failure, exit=<code>; a wake is
-// logged `drive tell started` too, before its tell runs.
+// `drive <form> ok|failed`, with on=<what it acted on> and, for a failure, exit=<code>; a wake and a
+// step-up resume are logged `drive tell started` and `drive step-up started` too, before the form runs.
 const (
 	driveEvent      = "drive"
 	driveOK         = "ok"
@@ -103,10 +103,10 @@ func init() {
 // unblock. (d) It reads events.tsv, the board's kind: lead items, the uncollected reports (each kept
 // in .swarm/drive/reports/ before anything closes its conductor), the held review records in
 // .swarm/review-held/ (each cleared one's PR state and head through host), stalls' lines (in-process, through
-// host, repo and runner), tidy_minutes and --load-held. (e) It prints `need: <line>` for each need
+// host, repo and runner), the drive's resumes of each failed step-up, tidy_minutes and --load-held. (e) It prints `need: <line>` for each need
 // line the last tick did not print and keeps them in .swarm/drive/seen, before any form runs, so a
 // tick killed in a form has said them. (f) It runs each form drive.Plan names, logging
-// `drive <form> ok|failed` (a wake also `started` before it) and printing `drive: <form>`, then
+// `drive <form> ok|failed` (a wake and a step-up resume also `started` before it) and printing `drive: <form>`, then
 // writes .swarm/drive/last. It exits driveNeedExit when it printed a need line, 0 when it did not,
 // and 1 when a read it cannot act without fails.
 func driveCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.AgentRunner) int {
@@ -367,25 +367,12 @@ func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive
 	held, unheld := d.held(src.host)
 	return drive.Inputs{Now: d.now, Reports: reports, Stalls: d.stalls(src), Held: held, Last: driveTimes(rows),
 		TidyMinutes: d.tidyMinutes(), OverLoad: loadHeld, Woken: driveWoken(rows, since), Lead: lead,
-		Note: d.path(driveNoteFile)}, append(unkept, unheld...), nil
+		Note: d.path(driveNoteFile), Resumes: driveResumes(rows)}, append(unkept, unheld...), nil
 }
 
 // rows are events.tsv's rows, each split at its tabs; none when it is missing.
 func (d driveTick) rows() ([][]string, error) {
-	data, err := d.c.store.ReadFile(filepath.Join(d.c.frame.project, events.LogFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var rows [][]string
-	for _, line := range strings.Split(string(data), "\n") {
-		if line != "" {
-			rows = append(rows, strings.Split(line, "\t"))
-		}
-	}
-	return rows, nil
+	return eventRows(d.c.store, filepath.Join(d.c.frame.project, events.LogFile))
 }
 
 // reports are the conductors' reports nobody has collected (collected.Uncollected), neither under
@@ -545,6 +532,18 @@ func driveTimes(rows [][]string) drive.Times {
 	return t
 }
 
+// driveResumes is how many times the drive resumed each story's failed step-up since it first failed
+// (drive.StepUpLogs' Tries), by slug.
+func driveResumes(rows [][]string) map[string]int {
+	out := map[string]int{}
+	for slug, l := range drive.StepUpLogs(rows) {
+		if l.Failed {
+			out[slug] = l.Tries
+		}
+	}
+	return out
+}
+
 // driveWoken is each conductor that a `drive tell` line at or after since names, once, in file order,
 // when its last such line is ok, or is started with no ok or failed line after it: the tick that sent
 // it was killed while the note landed. A failed tell woke nobody.
@@ -592,12 +591,13 @@ func (d driveTick) run(a drive.Action) {
 		return // no kind outside drive.Kinds has a form
 	}
 	why := ""
-	if a.Kind == drive.KindWake {
-		// Logged before the tell, so a tick killed while the note lands sends no second one
-		// (driveWoken); with no such line a kill could, so the tell does not run.
+	if a.Kind == drive.KindWake || a.Kind == drive.KindStepUp {
+		// Logged before the form, so a tick killed while the note lands sends no second one
+		// (driveWoken), and one killed in a resume still counts it towards drive.MaxResumes
+		// (driveResumes); with no such line a kill could do either, so the form does not run.
 		if err := d.log.Append(clock.Real(), driveEvent, string(a.Kind), driveStarted, driveOnField+"="+a.Target); err != nil {
 			why = "its started line could not be logged: " + err.Error()
-		} else {
+		} else if a.Kind == drive.KindWake {
 			why = d.write(a.File, []byte(driveNote))
 		}
 	}
