@@ -115,6 +115,10 @@ cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh t
 # it, and nopy_test.sh runs fx_tidy and fx_tidy_panes_body with python3 stubbed. The Go row's tests are its
 # floor, since a path takes this row and not that one.
 cmd/swarm/tidy_panes*.go	tests/agent_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# watch's waiting-agents lines and their _waiting-agents entry: review_test.sh runs watch through it, and
+# nopy_test.sh runs fx_waiting_agents_body with python3 stubbed. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+cmd/swarm/waiting_agents*.go internal/panes/waiting*.go	tests/review_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it beside the fallback, and
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.
@@ -134,6 +138,11 @@ internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_
 # reconcile's closed-PR read and its _combined-into entry: reconcile_combined_test.sh drives reconcile
 # through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# delete_item's _finish-safe entry, which moves a finished item's file into done/ on a board outside the repo:
+# finish_test.sh drives finish, next and unblock through it. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/finishsafe/** cmd/swarm/finish_safe*.go	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# upgrade's _whats-new entry: upgrade_test.sh and upgrade_detached_test.sh drive it through upgrade
+internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # A held review's record: review_held_test.sh drives swarm.sh review through mark_review to the _review-held entry.
 internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and

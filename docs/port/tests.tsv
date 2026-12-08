@@ -72,6 +72,7 @@ tests/events_test.sh	lib,py,text	rewrite-from-outside	a Go test reads the read-o
 tests/fail_lines_test.sh	text	rewrite-from-outside	a Go test reads the mutation rule from the Go brief and fails when it stops telling builders to paste each FAIL line	port-story
 tests/fallback_reviewer_test.sh	py	rewrite-from-outside		helpers-shared
 tests/features_test.sh	py	rewrite-from-outside		helpers-flow-queues
+tests/finish_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/finished_test.sh	py	rewrite-from-outside		helpers-panes
 tests/flow_review_loops_test.sh	py	rewrite-from-outside		helpers-flow-reviews
 tests/flow_run_times_test.sh	python3-stub	rewrite-from-outside		port-reports
