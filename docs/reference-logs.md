@@ -344,6 +344,7 @@ the others.
 A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, which holds `conductor_wakes`'s.
 `flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
 When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+A Go section that fails prints `error: <name>: <message>` under its heading, as a `.py` section that raises does, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
 Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 A name that is both a `.py` file and a marker fails the run before any section runs.
@@ -1183,7 +1184,7 @@ It must also be outside the `--memory` folder.
 It holds `swarm/`, the project's `.swarm/` without session logs (no `*.jsonl` or `*.jsonl.gz`, nothing under a `sessions` folder).
 No agent session id comes with it: `agents.tsv`'s session column is `-`, and so is every UUID in the files it copies, since `events.tsv` names sessions in free text.
 It also leaves out what belongs to this machine: `state/` (herdr pane records, which would claim panes of the same id on another machine), `launch/` (agent launch wrappers, which hold the environment values an agent started with), `locks/`, the lead's herdr workspace records, every lock and pid file, and `auto-mode-done`, which on a new machine would hide that auto mode's setup has not run there.
-Of what is left, it copies only the records swarm.sh writes, each named in the `Keep` allowlist in `internal/handover/copy.go`.
+Of what is left, it copies only the records swarm.sh writes, each named in the `KEEP` allowlist in `bin/lib/handover.py`.
 Any other file is never read, and `RESTORE.md` lists it as skipped, so you can copy it by hand if the new machine needs it.
 It also holds `board.patch` (the main checkout's uncommitted board edits, new files too, against its `HEAD`), `snapshot.md` (the open PRs and this project's agents) and `RESTORE.md` (the commands that restore each part into a fresh clone, run from the clone's root with `HANDOVER_DIR` set to the handover's path on the new machine; with the board in a repo of its own, the patch goes in that repo's clone, and `board_dir` may need to name its new path).
 A file or folder whose name looks like a token, key, secret or password is never read; `RESTORE.md` lists it as skipped, beside any symlink.
