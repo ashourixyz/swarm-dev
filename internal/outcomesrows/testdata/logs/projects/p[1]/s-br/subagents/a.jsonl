@@ -1,0 +1,2 @@
+{"message":{"id":"br-a","model":"claude-sonnet-5-5","usage":{"cache_read_input_tokens":1000000}}}
+{"message":{"id":"br-b","model":"claude-fable-5-1","usage":{"input_tokens":7}}}

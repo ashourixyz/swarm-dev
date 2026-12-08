@@ -10,20 +10,20 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// ciError is ci_gate.py's CI_ERROR: the exit of a run that ends in error, whatever its mode.
+// ciError is the Python ci_gate's CI_ERROR: the exit of a run that ends in error, whatever its mode.
 const ciError = 3
 
-// fixedWalk is ci_gate.py's FIXED_WALK: the board-only commits fixed steps back over to the commit it
-// judges. No mode reads it yet.
+// fixedWalk is the Python ci_gate's FIXED_WALK: the board-only commits fixed steps back over to the commit it
+// judges.
 const fixedWalk = 20
 
-// mainMode is the mode that runs a name with no mode of its own, as ci_gate.py's last arm runs
+// mainMode is the mode that runs a name with no mode of its own, as the Python ci_gate's last arm runs
 // main_ci for every name the arms before it do not take.
 const mainMode = "main"
 
-// Deps is what a mode works through. ci_gate.py reads time.time() and sleeps with time.sleep, which
+// Deps is what a mode works through. The Python ci_gate reads time.time() and sleeps with time.sleep, which
 // neither a test's pinned clock nor the sleep scale reaches, so the wiring passes the real clock and
-// an unscaled sleep. A mode writes only the paths its caller names, as ci_gate.py does; the refusal of
+// an unscaled sleep. A mode writes only the paths its caller names, as the Python ci_gate does; the refusal of
 // the project the tests forbid is the frame's (bin/swarm.sh), which every bash caller passes first.
 type Deps struct {
 	Host   iface.CodeHost
@@ -31,12 +31,15 @@ type Deps struct {
 	Getenv func(key string) string // the environment, as os.Getenv reads it
 	Now    func() time.Time
 	Sleep  func(time.Duration)
-	Stdout io.Writer // what ci_gate.py prints, its answer and its error line among them
+	// Pid is the process's own pid, which a poll cache lock it takes holds. A rules package may not
+	// read it, so the wiring passes it.
+	Pid    int
+	Stdout io.Writer // what the Python ci_gate prints, its answer and its error line among them
 	Stderr io.Writer // what it prints to sys.stderr: main's warnings
 	// StopContext and IgnoreStops are functions because this package imports no os/signal: the
 	// wiring's signals.go is the one file that may. StopContext returns a context that the first
 	// TERM, HUP or INT cancels, with the signal's name (SIGTERM, SIGHUP or SIGINT) as its cause's
-	// text, as ci_gate.py's Stopped carries it, and a release. From that signal on the three are
+	// text, as the Python ci_gate's Stopped carries it, and a release. From that signal on the three are
 	// ignored, so the stop it starts runs to the end. queued waits under it.
 	StopContext func(parent context.Context) (context.Context, context.CancelFunc)
 	// IgnoreStops runs f with TERM, HUP and INT ignored, and they stay ignored until the process
@@ -46,7 +49,7 @@ type Deps struct {
 
 // Mode is one ci_gate subcommand. It runs on repo, the <owner/repo> argument, with the arguments
 // after it, and prints to d.Stdout and d.Stderr. It returns its exit code, or an error, which ends the
-// run as ci_gate.py's except arm ends it.
+// run as the Python ci_gate's except arm ends it.
 type Mode func(d Deps, repo string, args []string) (int, error)
 
 // modes is the registry, by mode name. Each mode's file adds its mode from an init with
@@ -62,15 +65,19 @@ func registerMode(name string, m Mode) {
 	modes[name] = m
 }
 
-// CIGate runs ci_gate.py's command line, <mode> <owner/repo> [<arg>...], through the registry, and
-// returns its exit code.
+// CIGate runs the Python ci_gate's command line, <mode> <owner/repo> [<arg>...], through the registry, and
+// returns its exit code. When the call's environment sets the poll cache up (newPollOn), every mode's
+// pages reads go through it, as the Python ci_gate's pages reads do: the host becomes a pollHost.
 func CIGate(d Deps, args []string) int {
+	if on := newPollOn(d.Store, d.Pid, d.Sleep); on.c != nil {
+		d.Host = pollHost{CodeHost: d.Host, on: on}
+	}
 	return runMode(modes, d, args)
 }
 
 // runMode runs args[0]'s mode of reg, or reg's main mode when args[0] has none. With fewer than two
 // arguments, with neither mode, or when the mode returns an error, it prints `error <text>` on
-// d.Stdout and returns ciError. ci_gate.py prints its IndexError's text for the missing arguments;
+// d.Stdout and returns ciError. The Python ci_gate prints its IndexError's text for the missing arguments;
 // no bash caller leaves them out, so the text here is the Go's own.
 func runMode(reg map[string]Mode, d Deps, args []string) int {
 	if len(args) < 2 {
@@ -90,7 +97,7 @@ func runMode(reg map[string]Mode, d Deps, args []string) int {
 	return code
 }
 
-// fail prints err to out, the run's stdout, as ci_gate.py's except arm does: `error <text>` on one
+// fail prints err to out, the run's stdout, as the Python ci_gate's except arm does: `error <text>` on one
 // line. It returns ciError. An error with no text prints its type, as the arm prints the exception's
 // class name.
 func fail(out io.Writer, err error) int {

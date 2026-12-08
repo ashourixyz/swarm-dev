@@ -42,6 +42,8 @@ git -C "${P}" init -q
 cat > "${ROOT}/bin/gh" <<'STUB'
 #!/bin/sh
 [ "$1 $2" = "pr list" ] && { echo 0; exit 0; }   # no story has a PR
+# reconcile's read of who closed a PR (_combined-into): no one named, so c1 is reopened.
+case "$1 $2" in "api repos/"*/issues/*) echo '{"closed_by":null}'; exit 0 ;; esac
 case "$3" in */pull/1) echo '{"state":"MERGED"}' ;; */pull/2) echo '{"state":"CLOSED"}' ;; *) exit 1 ;; esac
 STUB
 cat > "${ROOT}/bin/herdr" <<'STUB'
@@ -178,7 +180,7 @@ check "a TERM to the pid stops a long wait at once, with exit 143" test "${code}
 
 # The read-only commands, written out here: READ_ONLY_COMMANDS must be exactly this, so a command
 # that changes state (story, say) cannot be declared read-only without this test changing too.
-RO_EXPECTED="base cost config dataset dropped-lines flow retro features findings grants review-yield lessons next outcomes policy status where swarms wait wait-pr watch _base _brief _name _conductor _board-rel _role _pane _target _trusted _require-trusted _declines _name-slug _session-log _session-id _session-state _session-mark _session-took _turn-over _agent-where _dropped-lines _union-file _mtime _step-up _step _review-red-scan _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _close-when-idle _outcomes-join"
+RO_EXPECTED="base cost config dataset dropped-lines flow retro features findings grants review-yield lessons next outcomes policy status where swarms wait wait-pr watch _base _brief _name _conductor _board-rel _role _pane _target _trusted _require-trusted _declines _name-slug _session-log _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _session-mtime _stuck-rows _dropped-lines _union-file _mtime _step-up _step _review-red-scan _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _close-when-idle"
 ro_sorted() { tr ' ' '\n' | grep -v '^$' | sort | tr '\n' ' '; }
 check "READ_ONLY_COMMANDS is exactly the expected read-only set" \
   test "$(sed -n 's/^READ_ONLY_COMMANDS="\(.*\)"$/\1/p' "${SWARM}" | ro_sorted)" == "$(ro_sorted <<< "${RO_EXPECTED}")"

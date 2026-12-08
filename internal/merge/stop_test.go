@@ -14,7 +14,7 @@ import (
 )
 
 // The wants of the stop, dequeued, removals, groupCommit, when and pyInt tests are python3 3.14's:
-// ci_gate.py's functions on the same values and gh answers, with gh replaced by one that answers from a
+// the Python ci_gate's functions on the same values and gh answers, with gh replaced by one that answers from a
 // table (the PR shows the harness and its output). The other tests check the Go's own texts and
 // conversions, as each says.
 

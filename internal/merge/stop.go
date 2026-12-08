@@ -1,8 +1,8 @@
 package merge
 
-// ci_gate.py's stop mode, and the parts of queued it shares: QUEUE_QUERY, when, group_commit, removals,
-// dequeued, stop, Stopped and stop_pr (bin/lib/ci_gate.py:277-364), over hostCalls' gh and graphql.
-// Nothing runs them yet: until the switch, ci_gate.py's copy decides.
+// The Python ci_gate's stop mode, and the parts of queued it shares: QUEUE_QUERY, when, group_commit, removals,
+// dequeued, stop, Stopped and stop_pr (the Python ci_gate's lines 277-364), over hostCalls' gh and graphql.
+// The binary's _ci-gate entry runs them.
 //
 // graphql reads its answer with encoding/json, so a PR's read reaches this file as encoding/json's
 // values; gqlValue turns it into the values the rest of the package holds (pyvalues.go) first. A read
@@ -34,14 +34,14 @@ const queueQuery = `query($o: String!, $r: String!, $n: Int!) { repository(owner
 // byHand ends stop's line when it cannot say that no head will merge unwatched.
 const byHand = "take it out of the merge queue and turn auto-merge off by hand"
 
-// shortSHA is how many characters of a commit dequeued names, as ci_gate.py's [:7].
+// shortSHA is how many characters of a commit dequeued names, as the Python ci_gate's [:7].
 const shortSHA = 7
 
 // pyReprCut is how many characters of the text int() refuses its ValueError shows, as CPython's
 // %.200R cuts it.
 const pyReprCut = 200
 
-// queueStop is one of ci_gate.py's STOPS: the key of the PR's read that shows the step is needed,
+// queueStop is one of the Python ci_gate's STOPS: the key of the PR's read that shows the step is needed,
 // what stop's line says once it is done, and the GraphQL mutation that does it.
 type queueStop struct{ key, done, mutation string }
 
@@ -52,7 +52,7 @@ var queueStops = []queueStop{
 	{"isInMergeQueue", "it is out of the merge queue", "dequeuePullRequest(input: {id: $id})"},
 }
 
-// stopMode is ci_gate.py's stop arm, `stop <owner/repo> <pr>`: stopPR on the PR, its line printed,
+// stopMode is the Python ci_gate's stop arm, `stop <owner/repo> <pr>`: stopPR on the PR, its line printed,
 // exit 0. Python reads <pr> before stop_pr ignores the signals, so a missing one fails with its
 // IndexError's text while they are still caught.
 func stopMode(d Deps, repo string, args []string) (int, error) {
@@ -70,7 +70,7 @@ func stopMode(d Deps, repo string, args []string) (int, error) {
 	return 0, nil
 }
 
-// stopPR is ci_gate.py's stop_pr: stop, with every, on PR n of repo as one read of queueQuery shows
+// stopPR is the Python ci_gate's stop_pr: stop, with every, on PR n of repo as one read of queueQuery shows
 // it, for a signal that landed before queued could stop it. Its caller runs it with TERM, HUP and INT
 // ignored (Deps.IgnoreStops), so it runs to the end. repo must be <owner>/<name>, and n is read as
 // Python's int(n) reads it. A read that fails with an Err, or whose repository has no pullRequest,
@@ -96,7 +96,7 @@ func (h hostCalls) stopPR(ctx context.Context, repo, n string) (string, error) {
 	return h.stop(ctx, pr, true)
 }
 
-// stop is ci_gate.py's stop: turn the PR's auto-merge off, then take it out of the queue, each as
+// stop is the Python ci_gate's stop: turn the PR's auto-merge off, then take it out of the queue, each as
 // pr, the last read (gqlValue's), shows it needed, or both with every, since the last read may be
 // behind, so no head merges unwatched. It says what it did, and what is left to do by hand. A
 // mutation that fails with an Err is left for a person; any other failure ends the stop.
@@ -152,7 +152,7 @@ type dequeueCall struct {
 	since               float64
 }
 
-// dequeued is ci_gate.py's dequeued: why the PR left the queue. That is GitHub's reason for its last
+// dequeued is the Python ci_gate's dequeued: why the PR left the queue. That is GitHub's reason for its last
 // removal since the enqueue, then the red or unfinished checks on the merge group's commit (group,
 // else the one groupCommit finds), else on the head. A read of the checks that fails with an Err is
 // named in the line; any other failure is the error.
@@ -202,7 +202,7 @@ func (h hostCalls) dequeued(ctx context.Context, c dequeueCall) (string, error) 
 	return fmt.Sprintf("%s: no red check on %s %s", why, where, short), nil
 }
 
-// groupCommit is ci_gate.py's group_commit: the head_sha of the first merge_group run GitHub lists
+// groupCommit is the Python ci_gate's group_commit: the head_sha of the first merge_group run GitHub lists
 // whose branch is this PR's at head (gh-readonly-queue/<base>/pr-<n>-<head>-...) and that started at
 // or after since, for a PR that entered and left the queue between two reads. It is nil when there is
 // none, or when the read fails with an Err, is not UTF-8 or JSON, or is not an object, as Python's try
@@ -250,7 +250,7 @@ func (h hostCalls) groupCommit(ctx context.Context, c dequeueCall) (any, error) 
 	return nil, nil
 }
 
-// removals is ci_gate.py's removals: the PR's removals from the queue that GitHub dated at or after
+// removals is the Python ci_gate's removals: the PR's removals from the queue that GitHub dated at or after
 // since, which is read just before this enqueue, so never an earlier run's, such as the dequeue its
 // stop made. They come as read, oldest first. pr is a read gqlValue gave.
 func removals(pr any, since float64) ([]*Object, error) {
@@ -354,7 +354,7 @@ func first7(v any) (string, error) {
 var ghTime = regexp.MustCompile(`(?i)^(\p{Nd}{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12]\p{Nd}|0[1-9]|[1-9]| [1-9])` +
 	`T(2[0-3]|[01]\p{Nd}|\p{Nd}| \p{Nd}):([0-5]\p{Nd}|\p{Nd}):(6[01]|[0-5]\p{Nd}|\p{Nd})Z$`)
 
-// when is ci_gate.py's when: a GitHub timestamp as epoch seconds (ghEpoch), or 0 for a value that
+// when is the Python ci_gate's when: a GitHub timestamp as epoch seconds (ghEpoch), or 0 for a value that
 // is not a string or that strptime refuses.
 func when(v any) int64 {
 	at, _ := ghEpoch(v)
@@ -509,7 +509,7 @@ func gqlValue(v any) any {
 	return v
 }
 
-// Stopped is ci_gate.py's Stopped: a TERM, HUP or INT while queued waits. Its text is the signal's
+// Stopped is the Python ci_gate's Stopped: a TERM, HUP or INT while queued waits. Its text is the signal's
 // name, the cause Deps.StopContext gives the context it cancels.
 type Stopped struct{ signal string }
 

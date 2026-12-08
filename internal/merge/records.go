@@ -1,11 +1,10 @@
 package merge
 
-// main_ci's records of its waits for CI on the base (bin/lib/ci_gate.py:742-818), over iface.Store
+// main_ci's records of its waits for CI on the base (the Python ci_gate's lines 742-818), over iface.Store
 // and the code host. While a merge's wait reads CI on its commit it keeps a record in the records
 // folder (.swarm/main-waits), so a newer merge's wait, whose commit holds this one, can end it
 // (covering). A record keeps Python's name, <sha>-<pid>.json, its temp, <path>.tmp, and its JSON, so
-// a Python wait and a Go wait on one machine read each other's. Nothing runs this Go yet: until the
-// switch, ci_gate.py's copy decides.
+// a Python wait and a Go wait on one machine read each other's. The binary's _ci-gate entry runs it.
 
 import (
 	"context"
@@ -27,7 +26,7 @@ const (
 	recordTemp = ".tmp"
 )
 
-// waitRecord is main_ci's record of one wait, as ci_gate.py's mine holds it.
+// waitRecord is main_ci's record of one wait, as the Python ci_gate's mine holds it.
 type waitRecord struct {
 	repo, base, sha string
 	// pr is the merged PR's number, as Python's str(n) writes it.
@@ -106,7 +105,7 @@ func (w mainWaits) records() []string {
 	return paths
 }
 
-// covering returns another live wait's record that covers mine, as ci_gate.py's covering does: the
+// covering returns another live wait's record that covers mine, as the Python ci_gate's covering does: the
 // first record, in name order, on mine's repo and base, of another commit, whose expected workflows
 // include each of mine's, whose pid runs, and whose commit the compare API says is ahead of mine's
 // and not behind it. mine's want must be read. ahead keeps each commit's answer, so a commit's compare
@@ -195,7 +194,7 @@ func (w mainWaits) rival(r *Object, mine *waitRecord) (string, bool, error) {
 	return sha, alive(w.st, pid), nil
 }
 
-// alive reports whether the pid a record holds runs, as ci_gate.py's alive does through st: an int
+// alive reports whether the pid a record holds runs, as the Python ci_gate's alive does through st: an int
 // over 0, or true, which Python's isinstance takes as the int 1. Any other value, false and an int too
 // large for a pid among them, is no live wait.
 func alive(st iface.Store, pid any) bool {
@@ -273,7 +272,7 @@ func (s *sharedWait) keepWant(want []string) {
 	}
 }
 
-// recorded runs wait as main_ci runs main_wait with a records folder (ci_gate.py:796-818). It writes
+// recorded runs wait as main_ci runs main_wait with a records folder (the Python ci_gate's lines 796-818). It writes
 // mine's record first. When it cannot, it warns on stderr, naming the folder and the os error's text,
 // which is Go's (Python's OSError prints as [Errno 13] Permission denied: '<path>'), and wait runs
 // with no record, so no newer merge's wait can cover it. A warning that cannot be written is dropped.

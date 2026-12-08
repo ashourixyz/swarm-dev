@@ -11,11 +11,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The poll cache's lock and its read through the cache, as bin/lib/poll_cache.py's lock, owner,
+// The poll cache's lock and its read through the cache, as the Python poll cache's lock, owner,
 // release, stale, holder and through have them. Two readers that miss together make one read: the
-// first to create <key>.lock, holding its pid, reads, and the others wait for its entry. The lock
-// file and its protocol are Python's, so a Go reader and a Python one wait on each other. Nothing
-// runs this Go yet; poll_cache.py still takes the lock.
+// first to create <key>.lock, holding its pid, reads, and the others wait for its entry. The lock file and its protocol are the Python poll cache's, which this replaced.
 
 const (
 	// pollCacheVar names the cache's folder, <project>/.swarm/poll-cache. ci_gate's pages caches
@@ -25,12 +23,12 @@ const (
 	pollSecondsVar = "SWARM_POLL_CACHE_SECONDS"
 	// pollLock ends a lock's name, after its key.
 	pollLock = ".lock"
-	// pollLockPause is poll_cache.py's LOCK_PAUSE: how long a waiter pauses between looks at another
+	// pollLockPause is the Python poll cache's LOCK_PAUSE: how long a waiter pauses between looks at another
 	// reader's lock.
 	pollLockPause = 50 * time.Millisecond
 )
 
-// pollOn is a read's cache, poll_cache.py's on: the folder's cache and the oldest entry a reader
+// pollOn is a read's cache, the Python poll cache's on: the folder's cache and the oldest entry a reader
 // takes, in whole seconds. pause is how a waiter sleeps between looks at another reader's lock, and
 // pid is the pid this process writes in a lock it takes. The zero value is off.
 type pollOn struct {
@@ -48,7 +46,7 @@ type pollRead struct {
 	fetch func() (string, error)
 }
 
-// newPollOn is the cache the call's environment asks for, as poll_cache.py's settings() gives it:
+// newPollOn is the cache the call's environment asks for, as the Python poll cache's settings() gives it:
 // on when pollCacheVar names a folder and pollSecondsVar is ASCII digits for a number above 0, off
 // otherwise. Python's isdigit also takes other scripts' digits, which no caller sets; digits past
 // an int's range are off here. pid is the process's own, which a rules package may not read, and
@@ -67,7 +65,7 @@ func newPollOn(st iface.Store, pid int, pause func(time.Duration)) pollOn {
 	return pollOn{c: newPollCache(st, dir), maxAge: age, pause: pause, pid: pid}
 }
 
-// pollThrough returns accept of gh's output for r, as poll_cache.py's through does. With on off,
+// pollThrough returns accept of gh's output for r, as the Python poll cache's through does. With on off,
 // r.fetch reads it. With on on, an entry of r's form under on.maxAge old stands in for the read, and
 // a read accept returned no error for is kept, stamped with when it started, so a read slower than
 // the max age is kept as old as it is. A miss takes the form's lock first, or waits in
@@ -134,7 +132,7 @@ func fetchAccept[T any](r pollRead, accept func(string) (T, error)) (T, error) {
 	return accept(out)
 }
 
-// lockTake is what a try at a lock gave, poll_cache.py's lock's True, False and None.
+// lockTake is what a try at a lock gave, the Python poll cache's lock's True, False and None.
 type lockTake int
 
 const (
@@ -143,7 +141,7 @@ const (
 	lockFailed                 // it cannot be made, so the read goes to gh uncached
 )
 
-// lock makes the lock at path holding pid, as poll_cache.py's lock does: an exclusive create, with
+// lock makes the lock at path holding pid, as the Python poll cache's lock does: an exclusive create, with
 // the pid written after it. A create that fails because path is there gives lockOther; any other
 // failure, a full disk's failed write among them, gives lockFailed, and leaves no lock.
 func (c *pollCache) lock(path string, pid int) lockTake {
@@ -157,7 +155,7 @@ func (c *pollCache) lock(path string, pid int) lockTake {
 	return lockFailed
 }
 
-// owner returns the pid in the lock at path and true, as poll_cache.py's owner does: false when it
+// owner returns the pid in the lock at path and true, as the Python poll cache's owner does: false when it
 // is gone, and 0 while it is still being written, or holds anything but an int with spaces around
 // it. Python's int also reads underscores and other scripts' digits, which no lock holds.
 func (c *pollCache) owner(path string) (int, bool) {
@@ -175,7 +173,7 @@ func (c *pollCache) owner(path string) (int, bool) {
 	return pid, true
 }
 
-// release removes the lock at path while it still names pid, as poll_cache.py's release does, so
+// release removes the lock at path while it still names pid, as the Python poll cache's release does, so
 // a reader never removes a lock that another took after the one it looked at.
 func (c *pollCache) release(path string, pid int) {
 	if got, ok := c.owner(path); ok && got == pid {
@@ -183,7 +181,7 @@ func (c *pollCache) release(path string, pid int) {
 	}
 }
 
-// stale reports whether the lock at path was made maxAge seconds ago or more, as poll_cache.py's
+// stale reports whether the lock at path was made maxAge seconds ago or more, as the Python poll cache's
 // stale does: false when its stat fails.
 func (c *pollCache) stale(path string, maxAge int) bool {
 	info, err := c.st.Stat(path)
@@ -193,7 +191,7 @@ func (c *pollCache) stale(path string, maxAge int) bool {
 	return epochSeconds(c.now())-epochSeconds(info.ModTime()) >= float64(maxAge)
 }
 
-// holderState is a lock's state, poll_cache.py's holder's "gone", "dead" and "alive".
+// holderState is a lock's state, the Python poll cache's holder's "gone", "dead" and "alive".
 type holderState int
 
 const (
@@ -202,7 +200,7 @@ const (
 	holderAlive                    // its pid runs, or is still being written
 )
 
-// holder returns the lock's state and its pid, as poll_cache.py's holder does. A pid of 0, still
+// holder returns the lock's state and its pid, as the Python poll cache's holder does. A pid of 0, still
 // being written, is alive. A pid below 0 is dead here, where Python's os.kill signals the process
 // group it names; no lock holds one.
 func (c *pollCache) holder(path string) (holderState, int) {

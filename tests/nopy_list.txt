@@ -34,8 +34,27 @@ touches_rows_body python3
 session_state_body python3
 session_id_body python3
 agent_where_body python3
+restart_took_body python3
 where python3
 outcomes_join_body python3
 session_took_body python3
 session_mark_body python3
 turn_over_body python3
+mtime python3
+stuck_rows_body python3
+tidy python3
+tidy_panes_body python3 awk sed perl curl
+resend_box_body python3
+hook_idle python3 sed
+test_running_body python3
+login_expired_body python3
+ci_gate_cases_1_body python3 awk sed perl curl
+ci_gate_cases_2_body python3 awk sed perl curl
+ci_gate_cases_3_body python3 awk sed perl curl
+ci_gate_cases_4_body python3 awk sed perl curl
+ci_gate_cases_5_body python3 awk sed perl curl
+ci_gate_cases_6_body python3 awk sed perl curl
+ci_gate_poll_cache_body python3 awk sed perl curl
+stuck_kinds_body python3
+longest_child_body python3
+goal_entry_body python3
