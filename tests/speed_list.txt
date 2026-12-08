@@ -17,6 +17,7 @@ outcomes
 prompt_lines
 resend_box
 resend_delivery
+restart_took
 retro_lists
 retro_sections
 session_state_waiting
