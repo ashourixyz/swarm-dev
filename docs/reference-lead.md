@@ -1012,7 +1012,15 @@ The kinds:
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
   `queue_minutes` is checked against the median CI time of PR heads, and `stall_minutes` against the builders' test runs at p90.
+  `tidy_minutes` is checked against the median time between conductor collects over 14 days, rounded to 15 minutes and kept within 15 to 240.
+  A collect is an ok `swarm.sh close` of a `conduct-` agent, and the check needs 5 gaps between collects.
+  It prints a line only when the setting and the suggestion differ by more than half the smaller of the two.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+- `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
+  It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
+  Events with no ok `tidy` line say nothing of when the last tidy ran, so they are not overdue.
+  Only then does optimise run `swarm.sh tidy`, the list form that changes nothing, and count the panes it would close and the worktrees it marks `remove`.
+  A worktree `tidy` keeps, such as one with uncommitted work, does not count, and a `tidy` that fails prints a `skipped:` line.
 
 It reads each record once and writes nothing; the gh shim logs its gh calls in `.swarm/gh-calls.tsv`.
 It never changes a setting.

@@ -14,7 +14,7 @@ import (
 const ciError = 3
 
 // fixedWalk is ci_gate.py's FIXED_WALK: the board-only commits fixed steps back over to the commit it
-// judges. No mode reads it yet.
+// judges.
 const fixedWalk = 20
 
 // mainMode is the mode that runs a name with no mode of its own, as ci_gate.py's last arm runs
@@ -31,6 +31,9 @@ type Deps struct {
 	Getenv func(key string) string // the environment, as os.Getenv reads it
 	Now    func() time.Time
 	Sleep  func(time.Duration)
+	// Pid is the process's own pid, which a poll cache lock it takes holds. A rules package may not
+	// read it, so the wiring passes it.
+	Pid    int
 	Stdout io.Writer // what ci_gate.py prints, its answer and its error line among them
 	Stderr io.Writer // what it prints to sys.stderr: main's warnings
 	// StopContext and IgnoreStops are functions because this package imports no os/signal: the
@@ -63,8 +66,12 @@ func registerMode(name string, m Mode) {
 }
 
 // CIGate runs ci_gate.py's command line, <mode> <owner/repo> [<arg>...], through the registry, and
-// returns its exit code.
+// returns its exit code. When the call's environment sets the poll cache up (newPollOn), every mode's
+// pages reads go through it, as ci_gate.py's pages reads do: the host becomes a pollHost.
 func CIGate(d Deps, args []string) int {
+	if on := newPollOn(d.Store, d.Pid, d.Sleep); on.c != nil {
+		d.Host = pollHost{CodeHost: d.Host, on: on}
+	}
 	return runMode(modes, d, args)
 }
 
