@@ -1,0 +1,862 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "tz": "America/New_York"
+ },
+ "cases": [
+  {
+   "name": "a failed review-agent start while the builder runs",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "",
+   "rows": [
+    [
+     "2026-10-02T10:00:00Z",
+     "story",
+     "s1",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-02T10:10:00Z",
+     "review-agent",
+     "s1",
+     "w:p",
+     "failed (no pane)"
+    ],
+    [
+     "2026-10-02T10:20:00Z",
+     "lead-woken",
+     "s1",
+     "w:p",
+     "ok (no-review)"
+    ],
+    [
+     "2026-10-03T09:00:00Z",
+     "lead-woken",
+     "s1",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-02T11:00:00Z",
+     "story",
+     "s2",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-02T11:05:00Z",
+     "review-agent",
+     "s2",
+     "w:p",
+     "failed (no pane)"
+    ]
+   ],
+   "stories": [
+    "s1",
+    "s2"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "2026-10-02\t1\t10\t10\t0\t-",
+    "2026-10-03\t0\t-\t-\t1\t-"
+   ],
+   "error": "",
+   "alert": {
+    "s1": true,
+    "s2": true
+   },
+   "epic": {
+    "s1": "",
+    "s2": ""
+   }
+  },
+  {
+   "name": "upgrades naming -, backlog and an epic",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "",
+   "rows": [
+    [
+     "2026-10-04T08:00:00Z",
+     "story",
+     "a",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T08:00:00Z",
+     "story",
+     "b",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T08:00:00Z",
+     "story",
+     "c",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T08:00:00Z",
+     "story",
+     "d",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:00:00Z",
+     "close",
+     "a",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:00:00Z",
+     "close",
+     "b",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:00:00Z",
+     "close",
+     "c",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:10:00Z",
+     "no-agent",
+     "a",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:10:00Z",
+     "no-agent",
+     "b",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:10:00Z",
+     "no-agent",
+     "c",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:15:00Z",
+     "step-up:failed",
+     "d",
+     "w:p",
+     "failed (no model)"
+    ],
+    [
+     "2026-10-04T09:20:00Z",
+     "upgrade",
+     "e1",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:25:00Z",
+     "upgrade",
+     "backlog",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T09:30:00Z",
+     "upgrade",
+     "e2",
+     "w:p",
+     "failed (busy)"
+    ],
+    [
+     "2026-10-04T09:40:00Z",
+     "lead-woken",
+     "c",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-04T10:00:00Z",
+     "close",
+     "c",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T10:05:00Z",
+     "no-agent",
+     "c",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T10:10:00Z",
+     "upgrade",
+     "-",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-04T10:30:00Z",
+     "lead-woken",
+     "a",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-04T10:30:00Z",
+     "lead-woken",
+     "b",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-04T10:30:00Z",
+     "lead-woken",
+     "c",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-04T11:00:00Z",
+     "lead-woken",
+     "d",
+     "w:p",
+     "ok (step-up failed)"
+    ]
+   ],
+   "stories": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "2026-10-04\t2\t72\t105\t0\t-"
+   ],
+   "error": "",
+   "alert": {
+    "-": false,
+    "a": true,
+    "b": true,
+    "backlog": false,
+    "c": true,
+    "d": true,
+    "e1": false,
+    "e2": false
+   },
+   "epic": {
+    "-": "",
+    "a": "e1",
+    "b": "",
+    "backlog": "",
+    "c": "e2",
+    "d": "e1",
+    "e1": "",
+    "e2": ""
+   }
+  },
+  {
+   "name": "a failed step-up then step-up:failed",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "",
+   "rows": [
+    [
+     "2026-10-05T08:00:00Z",
+     "story",
+     "x",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-05T08:30:00Z",
+     "close",
+     "x",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-05T08:40:00Z",
+     "step-up",
+     "x",
+     "w:p",
+     "failed (no rung)"
+    ],
+    [
+     "2026-10-05T08:45:00Z",
+     "_step-up",
+     "x",
+     "w:p",
+     "failed (no rung)"
+    ],
+    [
+     "2026-10-05T09:00:00Z",
+     "step-up:failed",
+     "x",
+     "w:p",
+     "failed (start)"
+    ],
+    [
+     "2026-10-05T09:50:00Z",
+     "lead-woken",
+     "x",
+     "w:p",
+     "ok (step-up failed)"
+    ]
+   ],
+   "stories": [
+    "x"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "2026-10-05\t1\t50\t50\t0\t-"
+   ],
+   "error": "",
+   "alert": {
+    "x": true
+   },
+   "epic": {
+    "x": ""
+   }
+  },
+  {
+   "name": "a reopen then a start",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "",
+   "rows": [
+    [
+     "2026-10-06T08:00:00Z",
+     "story",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-06T08:30:00Z",
+     "close",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-06T08:35:00Z",
+     "no-agent",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-06T08:40:00Z",
+     "reconcile",
+     "r",
+     "w:p",
+     "ok (reopened)"
+    ],
+    [
+     "2026-10-06T08:45:00Z",
+     "no-agent",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-06T08:50:00Z",
+     "close",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-06T09:00:00Z",
+     "lead-woken",
+     "r",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-07T08:00:00Z",
+     "story",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-07T08:20:00Z",
+     "close",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-07T08:25:00Z",
+     "no-agent",
+     "r",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-07T09:02:00Z",
+     "lead-woken",
+     "r",
+     "w:p",
+     "ok (no-agent)"
+    ]
+   ],
+   "stories": [
+    "r"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "2026-10-07\t1\t42\t42\t0\t-"
+   ],
+   "error": "",
+   "alert": {
+    "r": true
+   },
+   "epic": {
+    "r": ""
+   }
+  },
+  {
+   "name": "a story named review-x",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "",
+   "rows": [
+    [
+     "2026-10-08T08:00:00Z",
+     "story",
+     "app",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-08T08:00:00Z",
+     "story",
+     "review-app",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-08T08:30:00Z",
+     "close",
+     "review-app",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-08T08:40:00Z",
+     "no-agent",
+     "review-app",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-08T09:10:00Z",
+     "lead-woken",
+     "review-app",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-08T10:00:00Z",
+     "story",
+     "y",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-08T10:30:00Z",
+     "close",
+     "y",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-08T10:40:00Z",
+     "close",
+     "review-y",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-08T10:45:00Z",
+     "review-agent",
+     "y",
+     "w:p",
+     "failed (no pane)"
+    ]
+   ],
+   "stories": [
+    "app",
+    "review-app",
+    "y"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "2026-10-08\t2\t17098\t34155\t0\tno-review:y"
+   ],
+   "error": "",
+   "alert": {
+    "app": true,
+    "review-app": true,
+    "review-y": false,
+    "y": true
+   },
+   "epic": {
+    "app": "",
+    "review-app": "",
+    "review-y": "",
+    "y": ""
+   }
+  },
+  {
+   "name": "a limit of 20",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "20",
+   "rows": [
+    [
+     "2026-10-09T08:00:00Z",
+     "story",
+     "a-very-long-story-slug-name",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-09T08:30:00Z",
+     "close",
+     "a-very-long-story-sl",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-09T08:40:00Z",
+     "no-agent",
+     "a-very-long-story-sl",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-09T09:00:00Z",
+     "lead-woken",
+     "a-very-long-story-sl",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "2026-10-09T10:00:00Z",
+     "close",
+     "review-a-very-long-s",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-09T10:10:00Z",
+     "review-agent",
+     "a-very-long-story-slug-name",
+     "w:p",
+     "failed (no pane)"
+    ]
+   ],
+   "stories": [
+    "a-very-long-story-slug-name"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "2026-10-09\t1\t30\t30\t0\t-"
+   ],
+   "error": "",
+   "alert": {
+    "a-very-long-story-sl": false,
+    "a-very-long-story-slug-name": true,
+    "review-a-very-long-s": false
+   },
+   "epic": {
+    "a-very-long-story-sl": "",
+    "a-very-long-story-slug-name": "",
+    "review-a-very-long-s": ""
+   }
+  },
+  {
+   "name": "a limit that is no number",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "x2",
+   "rows": [
+    [
+     "2026-10-10T08:00:00Z",
+     "story",
+     "z",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-10T08:30:00Z",
+     "close",
+     "z",
+     "w:p",
+     "ok"
+    ]
+   ],
+   "stories": [
+    "z"
+   ],
+   "lines": [],
+   "error": "invalid literal for int() with base 10: 'x2'"
+  },
+  {
+   "name": "a wake with nothing waiting",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "stop": 1793505600.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "",
+   "rows": [
+    [
+     "2026-10-11T08:00:00Z",
+     "story",
+     "w",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-11T08:30:00Z",
+     "lead-woken",
+     "w",
+     "w:p",
+     "ok (no-agent)"
+    ],
+    [
+     "not-a-time",
+     "close",
+     "w",
+     "w:p",
+     "ok"
+    ],
+    [
+     "0001-01-01T00:00:00",
+     "close",
+     "w",
+     "w:p",
+     "ok"
+    ],
+    [
+     "2026-10-11T08:40:00Z",
+     "lead-woken",
+     "w",
+     "w:p",
+     "ok (no-review)"
+    ]
+   ],
+   "stories": [
+    "w"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "2026-10-11\t0\t-\t-\t1\t-"
+   ],
+   "error": "",
+   "alert": {
+    "w": true
+   },
+   "epic": {
+    "w": ""
+   }
+  },
+  {
+   "name": "a wake at the epoch",
+   "since": "1969-12-01",
+   "until": "1970-01-31",
+   "stop": 2696400.0,
+   "starts": [
+    "story",
+    "escalate",
+    "agent",
+    "step-up",
+    "_step-up",
+    "restart",
+    "review-agent"
+   ],
+   "kinds": [
+    "code",
+    "docs",
+    "chore"
+   ],
+   "name_max": "",
+   "rows": [
+    [
+     "1969-12-31T23:00:00Z",
+     "story",
+     "e",
+     "w:p",
+     "ok"
+    ],
+    [
+     "1969-12-31T23:30:00Z",
+     "close",
+     "e",
+     "w:p",
+     "ok"
+    ],
+    [
+     "1969-12-31T23:40:00Z",
+     "no-agent",
+     "e",
+     "w:p",
+     "ok"
+    ],
+    [
+     "1970-01-01T00:00:00Z",
+     "lead-woken",
+     "e",
+     "w:p",
+     "ok (no-agent)"
+    ]
+   ],
+   "stories": [
+    "e"
+   ],
+   "lines": [
+    "no_agent_day\titems\tmedian_min\tmax_min\twoken_while_working\topen",
+    "1969-12-31\t1\t44970\t44970\t0\tno-agent:e"
+   ],
+   "error": "",
+   "alert": {
+    "e": true
+   },
+   "epic": {
+    "e": ""
+   }
+  }
+ ]
+}

@@ -1,0 +1,20 @@
+{
+  "status": "ahead",
+  "ahead_by": 1,
+  "behind_by": 0,
+  "total_commits": 1,
+  "files": [
+    {
+      "filename": "board/stories/agent-name-cut-go.md",
+      "status": "removed"
+    },
+    {
+      "filename": "internal/agentnames/cut.go",
+      "status": "added"
+    },
+    {
+      "filename": "internal/agentnames/cut_test.go",
+      "status": "added"
+    }
+  ]
+}

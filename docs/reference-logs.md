@@ -62,6 +62,7 @@ The stall rule skips those lines, because none is a sign of life.
   otherwise `merge ok`, then `main-ci` with `ok`, `red <checks>`, `timeout (<what it waited on>)` or `error <why>` (a red one followed by `main-red`, target the merge commit, outcome its repo, base and checks; an ok one that clears a red main of that repo and base by `main-green`, outcome its repo, base and the red commit it clears, and a `fix-main` line, outcome `retired: <why>`, for each unstarted fix-main story that retires), then reconcile's lines.
   Under `merge_protected = code`, the protected-path line ends `merged under merge_protected = code` instead.
   A story's merge that left its wait to a newer merge (§ Merging) logs `main-ci` with `covered by <short sha> (PR #<n>)`, naming that merge's commit and PR.
+  A merge through a merge queue whose own run stands for CI on the base (§ Merging) logs `main-ci` with `ok (queue run on <short sha>)`, a green main.
   Before an ok `main-ci` comes a `flake` line for each run whose rerun went green, outcome `<jobs> <run URL>: <FAIL lines>`, a record that no command reads yet.
   Through a merge queue (§ Merging) it is the same `merge ok`, `main-ci` and reconcile lines, or a single line: `merge dequeued (<reason>): <checks>`, `merge closed while queued`, `merge the head is <sha>, not <sha>, the head that was checked; ...`, `merge gh pr merge --auto failed: <error>`, `merge could not read whether <base> has a merge queue: <error>`, or `merge unconfirmed (<why>)` for a timeout (`timeout (<what it waited on>)`), an error, a PR never read as queued, or a merge with no merge commit.
   A merge at a head other than the checked one is `merge merged at head <sha>, not <sha>, ...` and then reconcile's lines.
@@ -344,6 +345,7 @@ the others.
 A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, which holds `conductor_wakes`'s.
 `flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
 When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
+A Go section that fails prints `error: <name>: <message>` under its heading, as a `.py` section that raises does, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
 Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 A name that is both a `.py` file and a marker fails the run before any section runs.
@@ -1183,11 +1185,14 @@ It must also be outside the `--memory` folder.
 It holds `swarm/`, the project's `.swarm/` without session logs (no `*.jsonl` or `*.jsonl.gz`, nothing under a `sessions` folder).
 No agent session id comes with it: `agents.tsv`'s session column is `-`, and so is every UUID in the files it copies, since `events.tsv` names sessions in free text.
 It also leaves out what belongs to this machine: `state/` (herdr pane records, which would claim panes of the same id on another machine), `launch/` (agent launch wrappers, which hold the environment values an agent started with), `locks/`, the lead's herdr workspace records, every lock and pid file, and `auto-mode-done`, which on a new machine would hide that auto mode's setup has not run there.
+Of what is left, it copies only the records swarm.sh writes, each named in the `KEEP` allowlist in `bin/lib/handover.py`.
+Any other file is never read, and `RESTORE.md` lists it as skipped, so you can copy it by hand if the new machine needs it.
 It also holds `board.patch` (the main checkout's uncommitted board edits, new files too, against its `HEAD`), `snapshot.md` (the open PRs and this project's agents) and `RESTORE.md` (the commands that restore each part into a fresh clone, run from the clone's root with `HANDOVER_DIR` set to the handover's path on the new machine; with the board in a repo of its own, the patch goes in that repo's clone, and `board_dir` may need to name its new path).
 A file or folder whose name looks like a token, key, secret or password is never read; `RESTORE.md` lists it as skipped, beside any symlink.
 A name that is a story, epic or agent slug swarm.sh knows, alone or with `.md`, is its own record, such as `board-state/stories/<slug>`, and is copied whatever words the slug holds.
 A credential file's type (`.pem`, `.key`, `.env` and the like) is skipped whatever its name.
 The lead's memory folder goes in `memory/` only when `--memory <dir>` names it.
+Of that folder, it copies only the notes (the `*.md` files at any depth) and lists every other file as skipped.
 Nothing is pushed or published.
 
 **`swarm.sh intervene <kind> <cause> "<one line>"`**

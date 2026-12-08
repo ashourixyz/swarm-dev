@@ -1,0 +1,1228 @@
+{
+ "cases": [
+  {
+   "name": "a flaky head, a startup_failure and a cancelled run rerun to green",
+   "cache": true,
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/1"],
+     "out": "{\"number\": 1, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-1\", \"sha\": \"a2\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/1/commits?per_page=100"],
+     "out": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}, {\"sha\": \"a2\", \"commit\": {\"message\": \"m a2\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat-1",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 11, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"startup_failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T09:00:00Z\", \"startedAt\": \"2026-11-01T09:00:00Z\", \"updatedAt\": \"2026-11-01T09:01:00Z\"}, {\"databaseId\": 12, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:20:00Z\", \"updatedAt\": \"2026-11-01T10:50:00Z\"}, {\"databaseId\": 13, \"headSha\": \"a2\", \"workflowName\": \"Lint\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:01:00Z\", \"startedAt\": \"2026-11-01T10:30:00Z\", \"updatedAt\": \"2026-11-01T10:40:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/12/attempts/1"],
+     "out": "{\"id\": 12, \"run_attempt\": 1, \"conclusion\": \"failure\"}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/actions/runs/13/attempts/1"],
+     "out": "{\"id\": 13, \"run_attempt\": 1, \"conclusion\": \"cancelled\"}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/12/attempts/2/jobs?per_page=100"],
+     "out": "[{\"total_count\": 3, \"jobs\": [{\"name\": \"carried over\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T11:59:00Z\", \"status\": \"completed\", \"steps\": []}, {\"name\": \"test\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:20:00Z\", \"completed_at\": \"2026-11-01T10:45:00Z\", \"status\": \"completed\", \"steps\": []}, {\"name\": \"lint\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:20:00Z\", \"completed_at\": \"2026-11-01T10:30:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "health", "urls": ["https://github.com/o/r/pull/1"]},
+    {"do": "ci_time", "url": "https://github.com/o/r/pull/1"},
+    {
+     "do": "main",
+     "rows": [{"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/1", "date": "2026-11-20"}],
+     "epic": "",
+     "since": "2026-11-15",
+     "until": "2026-11-25"
+    }
+   ],
+   "want": [
+    {
+     "results": [
+      "[[\"1\", \"2\", \"25.5\", \"2.00\", \"1\"], []]",
+      "[30.0, \"test\", 25.0]",
+      "{\"lines\": [\"prs\\theads\\tci_min_median\\tred_runs_per_pr\\tflakes\", \"1\\t2\\t25.5\\t2.00\\t1\", \"\", \"repo\\tprs\\tci_min_median\\tslowest_job\\tslowest_job_min_median\\tprev_prs\\tprev_ci_min_median\\tprev_slowest_job\\tprev_slowest_job_min_median\\tci_min_change\", \"o/r\\t1\\t30.0\\ttest\\t25.0\\t0\\t\\t\\t\\t\"], \"raise\": null}"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/1"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/1/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat-1",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/actions/runs/12/attempts/1"], "seconds": 10},
+      {"args": ["api", "repos/o/r/actions/runs/13/attempts/1"], "seconds": 10},
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/12/attempts/2/jobs?per_page=100"],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/attempts/12-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/attempts/13-1.json": "{\"conclusion\": \"cancelled\"}",
+      "o--r/commits/1-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}, {\"sha\": \"a2\", \"commit\": {\"message\": \"m a2\"}}]]",
+      "o--r/jobs/12-2.json": "[{\"jobs\": [{\"name\": \"carried over\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T11:59:00Z\"}, {\"name\": \"test\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:20:00Z\", \"completed_at\": \"2026-11-01T10:45:00Z\"}, {\"name\": \"lint\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:20:00Z\", \"completed_at\": \"2026-11-01T10:30:00Z\"}]}]",
+      "o--r/pulls/1.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-1\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/1-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 11, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"startup_failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T09:00:00Z\", \"startedAt\": \"2026-11-01T09:00:00Z\", \"updatedAt\": \"2026-11-01T09:01:00Z\"}, {\"databaseId\": 12, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:20:00Z\", \"updatedAt\": \"2026-11-01T10:50:00Z\"}, {\"databaseId\": 13, \"headSha\": \"a2\", \"workflowName\": \"Lint\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:01:00Z\", \"startedAt\": \"2026-11-01T10:30:00Z\", \"updatedAt\": \"2026-11-01T10:40:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs/12/attempts/2/jobs?per_page=100: an answer it could not read"
+    },
+    {
+     "results": [
+      "[[\"1\", \"2\", \"25.5\", \"2.00\", \"1\"], []]",
+      "[30.0, \"test\", 25.0]",
+      "{\"lines\": [\"prs\\theads\\tci_min_median\\tred_runs_per_pr\\tflakes\", \"1\\t2\\t25.5\\t2.00\\t1\", \"\", \"repo\\tprs\\tci_min_median\\tslowest_job\\tslowest_job_min_median\\tprev_prs\\tprev_ci_min_median\\tprev_slowest_job\\tprev_slowest_job_min_median\\tci_min_change\", \"o/r\\t1\\t30.0\\ttest\\t25.0\\t0\\t\\t\\t\\t\"], \"raise\": null}"
+     ],
+     "calls": [],
+     "tree": {
+      "o--r/attempts/12-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/attempts/13-1.json": "{\"conclusion\": \"cancelled\"}",
+      "o--r/commits/1-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"a1\", \"commit\": {\"message\": \"m a1\"}}, {\"sha\": \"a2\", \"commit\": {\"message\": \"m a2\"}}]]",
+      "o--r/jobs/12-2.json": "[{\"jobs\": [{\"name\": \"carried over\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T11:59:00Z\"}, {\"name\": \"test\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:20:00Z\", \"completed_at\": \"2026-11-01T10:45:00Z\"}, {\"name\": \"lint\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:20:00Z\", \"completed_at\": \"2026-11-01T10:30:00Z\"}]}]",
+      "o--r/pulls/1.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-1\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/1-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 11, \"headSha\": \"a1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"startup_failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T09:00:00Z\", \"startedAt\": \"2026-11-01T09:00:00Z\", \"updatedAt\": \"2026-11-01T09:01:00Z\"}, {\"databaseId\": 12, \"headSha\": \"a2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:20:00Z\", \"updatedAt\": \"2026-11-01T10:50:00Z\"}, {\"databaseId\": 13, \"headSha\": \"a2\", \"workflowName\": \"Lint\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-01T10:01:00Z\", \"startedAt\": \"2026-11-01T10:30:00Z\", \"updatedAt\": \"2026-11-01T10:40:00Z\"}]"
+     },
+     "why": {},
+     "error": ""
+    }
+   ]
+  },
+  {
+   "name": "an unparsed createdAt adds no minutes",
+   "cache": true,
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/2"],
+     "out": "{\"number\": 2, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-2\", \"sha\": \"b1\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/2/commits?per_page=100"],
+     "out": "[[{\"sha\": \"b1\", \"commit\": {\"message\": \"m b1\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat-2",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 21, \"headSha\": \"b1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"not a time\", \"startedAt\": \"2026-11-01T11:00:00Z\", \"updatedAt\": \"2026-11-01T12:00:00Z\"}, {\"databaseId\": 22, \"headSha\": \"b1\", \"workflowName\": \"Lint\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": null, \"updatedAt\": \"2026-11-01T10:06:00Z\"}, {\"databaseId\": 23, \"headSha\": \"b1\", \"workflowName\": \"Docs\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:02:00Z\", \"startedAt\": \"2026-11-01T10:02:00Z\", \"updatedAt\": \"2026-11-01T10:04:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/21/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"docs\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T11:00:00Z\", \"completed_at\": \"2026-11-01T11:30:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "health", "urls": ["https://github.com/o/r/pull/2"]},
+    {"do": "ci_time", "url": "https://github.com/o/r/pull/2"}
+   ],
+   "want": [
+    {
+     "results": ["[[\"1\", \"1\", \"6.0\", \"1.00\", \"0\"], []]", "[60.0, \"docs\", 30.0]"],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/2"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/2/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat-2",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/21/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/2-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"b1\", \"commit\": {\"message\": \"m b1\"}}]]",
+      "o--r/jobs/21-1.json": "[{\"jobs\": [{\"name\": \"docs\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T11:00:00Z\", \"completed_at\": \"2026-11-01T11:30:00Z\"}]}]",
+      "o--r/pulls/2.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-2\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/2-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 21, \"headSha\": \"b1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"not a time\", \"startedAt\": \"2026-11-01T11:00:00Z\", \"updatedAt\": \"2026-11-01T12:00:00Z\"}, {\"databaseId\": 22, \"headSha\": \"b1\", \"workflowName\": \"Lint\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": null, \"updatedAt\": \"2026-11-01T10:06:00Z\"}, {\"databaseId\": 23, \"headSha\": \"b1\", \"workflowName\": \"Docs\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:02:00Z\", \"startedAt\": \"2026-11-01T10:02:00Z\", \"updatedAt\": \"2026-11-01T10:04:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs/21/attempts/1/jobs?per_page=100: an answer it could not read"
+    }
+   ]
+  },
+  {
+   "name": "an old head not among the commits, and a rerun of an older one created last",
+   "cache": false,
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/3"],
+     "out": "{\"number\": 3, \"state\": \"open\", \"merged_at\": null, \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-3\", \"sha\": \"c2\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/3/commits?per_page=100"],
+     "out": "[[{\"sha\": \"c1\", \"commit\": {\"message\": \"m c1\"}}, {\"sha\": \"c2\", \"commit\": {\"message\": \"m c2\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat-3",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 30, \"headSha\": \"c0\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T08:00:00Z\", \"startedAt\": \"2026-11-01T08:00:00Z\", \"updatedAt\": \"2026-11-01T08:30:00Z\"}, {\"databaseId\": 31, \"headSha\": \"c2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:10:00Z\"}, {\"databaseId\": 32, \"headSha\": \"c1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T11:00:00Z\", \"startedAt\": \"2026-11-01T11:00:00Z\", \"updatedAt\": \"2026-11-01T13:00:00Z\"}, {\"databaseId\": 33, \"headSha\": \"c2\", \"workflowName\": \"Lint\", \"event\": \"pull_request\", \"status\": \"in_progress\", \"conclusion\": null, \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T14:00:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/31/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"only\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:09:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "health", "urls": ["https://github.com/o/r/pull/3"]},
+    {"do": "ci_time", "url": "https://github.com/o/r/pull/3"}
+   ],
+   "want": [
+    {
+     "results": ["[[\"1\", \"2\", \"65.0\", \"1.00\", \"0\"], []]", "[10.0, \"only\", 9.0]"],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/3"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/3/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat-3",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/31/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "why": {},
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs/31/attempts/1/jobs?per_page=100: an answer it could not read"
+    }
+   ]
+  },
+  {
+   "name": "a PR in both windows counts in this one",
+   "cache": true,
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/4"],
+     "out": "{\"number\": 4, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-4\", \"sha\": \"d4\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/4/commits?per_page=100"],
+     "out": "[[{\"sha\": \"d4\", \"commit\": {\"message\": \"m d4\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat-4",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 41, \"headSha\": \"d4\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:30:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/41/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"test\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:20:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/O/R/pulls/4"],
+     "out": "{\"number\": 4, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-4\", \"sha\": \"d4\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/O/R/pulls/4/commits?per_page=100"],
+     "out": "[[{\"sha\": \"d4\", \"commit\": {\"message\": \"m d4\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "O/R",
+      "--branch",
+      "feat-4",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 41, \"headSha\": \"d4\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:30:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/O/R/actions/runs/41/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"test\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:20:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/pulls/5"],
+     "out": "{\"number\": 5, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-5\", \"sha\": \"d5\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/5/commits?per_page=100"],
+     "out": "[[{\"sha\": \"d5\", \"commit\": {\"message\": \"m d5\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat-5",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 51, \"headSha\": \"d5\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:10:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/51/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"test\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:08:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/x/y/pulls/6"],
+     "out": "{\"number\": 6, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-6\", \"sha\": \"d6\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/x/y/pulls/6/commits?per_page=100"],
+     "out": "[[{\"sha\": \"d6\", \"commit\": {\"message\": \"m d6\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "x/y",
+      "--branch",
+      "feat-6",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 61, \"headSha\": \"d6\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:07:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/x/y/actions/runs/61/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"build\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:05:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {
+     "do": "main",
+     "rows": [
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/4", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/O/R/pull/4", "date": "2026-11-05"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/5", "date": "2026-11-06"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/x/y/pull/6", "date": "2026-11-14"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/7", "date": "2026-11-03"}
+     ],
+     "epic": "",
+     "since": "2026-11-15",
+     "until": "2026-11-25"
+    },
+    {
+     "do": "trend",
+     "now": ["https://github.com/o/r/pull/4"],
+     "before": ["https://github.com/O/R/pull/4", "https://github.com/o/r/pull/5", "https://github.com/x/y/pull/6"]
+    }
+   ],
+   "want": [
+    {
+     "results": [
+      "{\"lines\": [\"prs\\theads\\tci_min_median\\tred_runs_per_pr\\tflakes\", \"1\\t1\\t30.0\\t0.00\\t0\", \"\", \"repo\\tprs\\tci_min_median\\tslowest_job\\tslowest_job_min_median\\tprev_prs\\tprev_ci_min_median\\tprev_slowest_job\\tprev_slowest_job_min_median\\tci_min_change\", \"o/r\\t1\\t30.0\\ttest\\t20.0\\t1\\t10.0\\ttest\\t8.0\\t+20.0\", \"x/y\\t0\\t\\t\\t\\t1\\t7.0\\tbuild\\t5.0\\t\"], \"raise\": null}",
+      "[[[\"o/r\", \"1\", \"30.0\", \"test\", \"20.0\", \"2\", \"20.0\", \"test\", \"14.0\", \"+10.0\"], [\"x/y\", \"0\", \"\", \"\", \"\", \"1\", \"7.0\", \"build\", \"5.0\", \"\"]], [[], []]]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/4"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/4/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat-4",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/41/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/pulls/5"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/5/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat-5",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/51/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/x/y/pulls/6"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/x/y/pulls/6/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "x/y",
+        "--branch",
+        "feat-6",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/x/y/actions/runs/61/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/4-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"d4\", \"commit\": {\"message\": \"m d4\"}}]]",
+      "o--r/commits/5-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"d5\", \"commit\": {\"message\": \"m d5\"}}]]",
+      "o--r/jobs/41-1.json": "[{\"jobs\": [{\"name\": \"test\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:20:00Z\"}]}]",
+      "o--r/jobs/51-1.json": "[{\"jobs\": [{\"name\": \"test\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:08:00Z\"}]}]",
+      "o--r/pulls/4.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-4\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/pulls/5.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-5\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/4-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 41, \"headSha\": \"d4\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:30:00Z\"}]",
+      "o--r/runs/5-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 51, \"headSha\": \"d5\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:10:00Z\"}]",
+      "x--y/commits/6-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"d6\", \"commit\": {\"message\": \"m d6\"}}]]",
+      "x--y/jobs/61-1.json": "[{\"jobs\": [{\"name\": \"build\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:05:00Z\"}]}]",
+      "x--y/pulls/6.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-6\"}, \"base\": {\"ref\": \"main\"}}",
+      "x--y/runs/6-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 61, \"headSha\": \"d6\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:07:00Z\"}]"
+     },
+     "why": {},
+     "error": "gh api --paginate --slurp repos/x/y/actions/runs/61/attempts/1/jobs?per_page=100: an answer it could not read"
+    },
+    {
+     "results": [
+      "{\"lines\": [\"prs\\theads\\tci_min_median\\tred_runs_per_pr\\tflakes\", \"1\\t1\\t30.0\\t0.00\\t0\", \"\", \"repo\\tprs\\tci_min_median\\tslowest_job\\tslowest_job_min_median\\tprev_prs\\tprev_ci_min_median\\tprev_slowest_job\\tprev_slowest_job_min_median\\tci_min_change\", \"o/r\\t1\\t30.0\\ttest\\t20.0\\t1\\t10.0\\ttest\\t8.0\\t+20.0\", \"x/y\\t0\\t\\t\\t\\t1\\t7.0\\tbuild\\t5.0\\t\"], \"raise\": null}",
+      "[[[\"o/r\", \"1\", \"30.0\", \"test\", \"20.0\", \"2\", \"20.0\", \"test\", \"14.0\", \"+10.0\"], [\"x/y\", \"0\", \"\", \"\", \"\", \"1\", \"7.0\", \"build\", \"5.0\", \"\"]], [[], []]]"
+     ],
+     "calls": [],
+     "tree": {
+      "o--r/commits/4-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"d4\", \"commit\": {\"message\": \"m d4\"}}]]",
+      "o--r/commits/5-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"d5\", \"commit\": {\"message\": \"m d5\"}}]]",
+      "o--r/jobs/41-1.json": "[{\"jobs\": [{\"name\": \"test\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:20:00Z\"}]}]",
+      "o--r/jobs/51-1.json": "[{\"jobs\": [{\"name\": \"test\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:08:00Z\"}]}]",
+      "o--r/pulls/4.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-4\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/pulls/5.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-5\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/4-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 41, \"headSha\": \"d4\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:30:00Z\"}]",
+      "o--r/runs/5-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 51, \"headSha\": \"d5\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:10:00Z\"}]",
+      "x--y/commits/6-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"d6\", \"commit\": {\"message\": \"m d6\"}}]]",
+      "x--y/jobs/61-1.json": "[{\"jobs\": [{\"name\": \"build\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:05:00Z\"}]}]",
+      "x--y/pulls/6.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-6\"}, \"base\": {\"ref\": \"main\"}}",
+      "x--y/runs/6-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 61, \"headSha\": \"d6\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:07:00Z\"}]"
+     },
+     "why": {},
+     "error": ""
+    }
+   ]
+  },
+  {
+   "name": "a job name with control characters, and a PR gh cannot read",
+   "cache": false,
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/8"],
+     "out": "{\"number\": 8, \"state\": \"open\", \"merged_at\": null, \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"feat-8\", \"sha\": \"e1\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/8/commits?per_page=100"],
+     "out": "[[{\"sha\": \"e1\", \"commit\": {\"message\": \"m e1\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "feat-8",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 81, \"headSha\": \"e1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:30:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/81/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"a\\u001b[31mbuild\\u0007\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:20:00Z\", \"status\": \"completed\", \"steps\": []}]}, {\"total_count\": 2, \"jobs\": [{\"name\": \"z-tie\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:05:00Z\", \"completed_at\": \"2026-11-01T10:25:00Z\", \"status\": \"completed\", \"steps\": []}, {\"name\": \"b\\u0085job\", \"run_attempt\": 1, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:05:00Z\", \"status\": \"completed\", \"steps\": []}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/r/pulls/9"],
+     "out": "",
+     "err": "HTTP 404: Not Found\u001b[0m (https://api.github.com/repos/o/r/pulls/9)\n",
+     "exit": 1,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {
+     "do": "main",
+     "rows": [
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/8", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/9", "date": "2026-11-21"}
+     ],
+     "epic": "",
+     "since": "2026-11-15",
+     "until": "2026-11-25"
+    }
+   ],
+   "want": [
+    {
+     "results": [
+      "{\"lines\": [\"prs\\theads\\tci_min_median\\tred_runs_per_pr\\tflakes\", \"1\\t1\\t30.0\\t0.00\\t0\", \"ci health: gh could not read 1 of 2 PRs, left out\", \"ci health: left out https://github.com/o/r/pull/9: gh api repos/o/r/pulls/9: HTTP 404: Not Found[0m (https://api.github.com/repos/o/r/pulls/9)\", \"\", \"repo\\tprs\\tci_min_median\\tslowest_job\\tslowest_job_min_median\\tprev_prs\\tprev_ci_min_median\\tprev_slowest_job\\tprev_slowest_job_min_median\\tci_min_change\", \"o/r\\t1\\t30.0\\tz-tie\\t20.0\\t0\\t\\t\\t\\t\", \"ci time: gh could not read 1 of 2 PRs (1 of 2 in this window), left out\", \"ci time: left out https://github.com/o/r/pull/9: gh api repos/o/r/pulls/9: HTTP 404: Not Found[0m (https://api.github.com/repos/o/r/pulls/9)\"], \"raise\": null}"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/r/pulls/8"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/pulls/8/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "feat-8",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/r/pulls/9"], "seconds": 10},
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs/81/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "why": {
+      "https://github.com/o/r/pull/9": "gh api repos/o/r/pulls/9: HTTP 404: Not Found[0m (https://api.github.com/repos/o/r/pulls/9)"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs/81/attempts/1/jobs?per_page=100: an answer it could not read"
+    }
+   ]
+  },
+  {
+   "name": "rows off github.com, another epic's and a repeated key",
+   "cache": false,
+   "answers": [
+    {
+     "args": ["api", "repos/o/r/pulls/12"],
+     "out": "",
+     "err": "HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/12)\n",
+     "exit": 1,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {
+     "do": "windowed",
+     "rows": [
+      {"story": "s", "epic": "e1", "pr": "https://ghe.example.com/o/r/pull/9", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "o/r#10", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/O/R/pull/11", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/11/", "date": "2026-11-21"},
+      {"story": "s", "epic": "e2", "pr": "https://github.com/o/r/pull/12", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/13", "date": "2026-11-26"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/14", "date": "2026-11-15"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/15", "date": "2026-11-25"}
+     ],
+     "epic": "",
+     "start": "2026-11-15",
+     "end": "2026-11-25"
+    },
+    {
+     "do": "windowed",
+     "rows": [
+      {"story": "s", "epic": "e1", "pr": "https://ghe.example.com/o/r/pull/9", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "o/r#10", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/O/R/pull/11", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/11/", "date": "2026-11-21"},
+      {"story": "s", "epic": "e2", "pr": "https://github.com/o/r/pull/12", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/13", "date": "2026-11-26"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/14", "date": "2026-11-15"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/15", "date": "2026-11-25"}
+     ],
+     "epic": "e1",
+     "start": "2026-11-15",
+     "end": "2026-11-25"
+    },
+    {
+     "do": "windowed",
+     "rows": [{"pr": "https://github.com/o/r/pull/1", "date": "2026-11-20"}],
+     "epic": "e1",
+     "start": "2026-11-15",
+     "end": "2026-11-25"
+    },
+    {
+     "do": "windowed",
+     "rows": [{"pr": "https://ghe.example.com/o/r/pull/1"}, {"date": "2026-11-20"}],
+     "epic": "",
+     "start": "a",
+     "end": "z"
+    },
+    {"do": "windowed", "rows": [{"pr": "https://github.com/o/r/pull/1"}], "epic": "", "start": "a", "end": "z"},
+    {
+     "do": "main",
+     "rows": [
+      {"story": "s", "epic": "e1", "pr": "https://ghe.example.com/o/r/pull/9", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "o/r#10", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/O/R/pull/11", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/11/", "date": "2026-11-21"},
+      {"story": "s", "epic": "e2", "pr": "https://github.com/o/r/pull/12", "date": "2026-11-20"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/13", "date": "2026-11-26"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/14", "date": "2026-11-15"},
+      {"story": "s", "epic": "e1", "pr": "https://github.com/o/r/pull/15", "date": "2026-11-25"}
+     ],
+     "epic": "e2",
+     "since": "2026-11-15",
+     "until": "2026-11-25"
+    },
+    {"do": "main", "rows": [], "epic": "", "since": "0001-01-01", "until": "2026-11-25"}
+   ],
+   "want": [
+    {
+     "results": [
+      "[\"https://github.com/o/r/pull/11/\", \"https://github.com/o/r/pull/12\", \"https://github.com/o/r/pull/14\", \"https://github.com/o/r/pull/15\"]",
+      "[\"https://github.com/o/r/pull/11/\", \"https://github.com/o/r/pull/14\", \"https://github.com/o/r/pull/15\"]",
+      "{\"raise\": \"'epic'\"}",
+      "{\"raise\": \"'pr'\"}",
+      "{\"raise\": \"'date'\"}",
+      "{\"lines\": [\"prs\\theads\\tci_min_median\\tred_runs_per_pr\\tflakes\", \"0\\t0\\t\\t\\t0\", \"ci health: gh could not read 1 of 1 PRs, left out\", \"ci health: left out https://github.com/o/r/pull/12: gh api repos/o/r/pulls/12: HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/12)\", \"\", \"repo\\tprs\\tci_min_median\\tslowest_job\\tslowest_job_min_median\\tprev_prs\\tprev_ci_min_median\\tprev_slowest_job\\tprev_slowest_job_min_median\\tci_min_change\", \"\", \"ci time: gh could not read 1 of 1 PRs (1 of 1 in this window), left out\", \"ci time: left out https://github.com/o/r/pull/12: gh api repos/o/r/pulls/12: HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/12)\"], \"raise\": null}",
+      "{\"lines\": [\"prs\\theads\\tci_min_median\\tred_runs_per_pr\\tflakes\", \"0\\t0\\t\\t\\t0\"], \"raise\": \"date value out of range\"}"
+     ],
+     "calls": [{"args": ["api", "repos/o/r/pulls/12"], "seconds": 10}],
+     "tree": {},
+     "why": {
+      "https://github.com/o/r/pull/12": "gh api repos/o/r/pulls/12: HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/12)"
+     },
+     "error": "gh api repos/o/r/pulls/12: HTTP 404: Not Found (https://api.github.com/repos/o/r/pulls/12)"
+    }
+   ]
+  },
+  {
+   "name": "summary's ties and medians",
+   "cache": false,
+   "answers": [],
+   "steps": [
+    {"do": "summary", "times": []},
+    {"do": "summary", "times": [[3.0, "b", 2.0], [5.0, "a", 2.0], [4.0, "c", 1.0], [10.0, "a", 1.0]]},
+    {"do": "summary", "times": [[0.25, "x", 0.05], [0.35, "y", 0.15]]}
+   ],
+   "want": [{"results": ["null", "[4.5, \"b\", 2.0]", "[0.3, \"y\", 0.15]"], "calls": [], "tree": {}, "why": {}, "error": ""}]
+  },
+  {
+   "name": "jobs gh cannot list, of another attempt, or not a list",
+   "cache": true,
+   "answers": [
+    {
+     "args": ["api", "repos/o/g/pulls/1"],
+     "out": "{\"number\": 1, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g1\", \"sha\": \"g1\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/1/commits?per_page=100"],
+     "out": "[[{\"sha\": \"g1\", \"commit\": {\"message\": \"m g1\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/g",
+      "--branch",
+      "g1",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 101, \"headSha\": \"g1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:03:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+     "out": "",
+     "err": "HTTP 502\n",
+     "exit": 1,
+     "times": 12
+    },
+    {
+     "args": ["api", "repos/o/g/pulls/2"],
+     "out": "{\"number\": 2, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g2\", \"sha\": \"g2\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/2/commits?per_page=100"],
+     "out": "[[{\"sha\": \"g2\", \"commit\": {\"message\": \"m g2\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/g",
+      "--branch",
+      "g2",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 102, \"headSha\": \"g2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:04:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/102/attempts/1/jobs?per_page=100"],
+     "out": "[{\"total_count\": 1, \"jobs\": [{\"name\": \"old\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:03:00Z\", \"status\": \"completed\", \"steps\": []}]}, {\"total_count\": 0, \"jobs\": []}, {\"total_count\": 10, \"jobs\": \"not a page\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/g/pulls/3"],
+     "out": "{\"number\": 3, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g3\", \"sha\": \"g3\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/3/commits?per_page=100"],
+     "out": "[[{\"sha\": \"g3\", \"commit\": {\"message\": \"m g3\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/g",
+      "--branch",
+      "g3",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 103, \"headSha\": \"g3\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/103/attempts/1/jobs?per_page=100"],
+     "out": "[{\"jobs\": \"ab\"}, {\"jobs\": null}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "repos/o/g/pulls/4"],
+     "out": "{\"number\": 4, \"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g4\", \"sha\": \"g4\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/4/commits?per_page=100"],
+     "out": "[[{\"sha\": \"g4\", \"commit\": {\"message\": \"m g4\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/g",
+      "--branch",
+      "g4",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 104, \"headSha\": \"g4\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:06:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/104/attempts/1/jobs?per_page=100"],
+     "out": "[{\"jobs\": 5}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {
+     "do": "health",
+     "urls": ["https://github.com/o/g/pull/1", "https://github.com/o/g/pull/2", "https://github.com/o/g/pull/3"]
+    },
+    {"do": "ci_time", "url": "https://github.com/o/g/pull/1"},
+    {"do": "ci_time", "url": "https://github.com/o/g/pull/2"},
+    {"do": "ci_time", "url": "https://github.com/o/g/pull/3"},
+    {"do": "ci_time", "url": "https://github.com/o/g/pull/4"},
+    {
+     "do": "trend",
+     "now": ["https://github.com/o/g/pull/1", "https://github.com/o/g/pull/2"],
+     "before": ["https://github.com/o/g/pull/3"]
+    }
+   ],
+   "want": [
+    {
+     "results": [
+      "[[\"3\", \"3\", \"4.0\", \"0.33\", \"0\"], []]",
+      "null",
+      "[]",
+      "[]",
+      "{\"raise\": \"'int' object is not iterable\"}",
+      "[[], [[\"https://github.com/o/g/pull/1\"], []]]"
+     ],
+     "calls": [
+      {"args": ["api", "repos/o/g/pulls/1"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/1/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/g",
+        "--branch",
+        "g1",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/g/pulls/2"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/2/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/g",
+        "--branch",
+        "g2",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/g/pulls/3"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/3/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/g",
+        "--branch",
+        "g3",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/102/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/103/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {"args": ["api", "repos/o/g/pulls/4"], "seconds": 10},
+      {"args": ["api", "--paginate", "--slurp", "repos/o/g/pulls/4/commits?per_page=100"], "seconds": 10},
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/g",
+        "--branch",
+        "g4",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/104/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--g/commits/1-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g1\", \"commit\": {\"message\": \"m g1\"}}]]",
+      "o--g/commits/2-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g2\", \"commit\": {\"message\": \"m g2\"}}]]",
+      "o--g/commits/3-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g3\", \"commit\": {\"message\": \"m g3\"}}]]",
+      "o--g/commits/4-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g4\", \"commit\": {\"message\": \"m g4\"}}]]",
+      "o--g/jobs/102-1.json": "[{\"jobs\": [{\"name\": \"old\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:03:00Z\"}]}, {\"jobs\": []}, {\"jobs\": []}]",
+      "o--g/jobs/103-1.json": "[{\"jobs\": []}, {\"jobs\": []}]",
+      "o--g/pulls/1.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g1\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/pulls/2.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g2\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/pulls/3.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g3\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/pulls/4.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g4\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/runs/1-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 101, \"headSha\": \"g1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:03:00Z\"}]",
+      "o--g/runs/2-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 102, \"headSha\": \"g2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:04:00Z\"}]",
+      "o--g/runs/3-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 103, \"headSha\": \"g3\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+      "o--g/runs/4-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 104, \"headSha\": \"g4\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:06:00Z\"}]"
+     },
+     "why": {
+      "https://github.com/o/g/pull/1": "gh api --paginate --slurp repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100: HTTP 502"
+     },
+     "error": "gh api --paginate --slurp repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100: HTTP 502"
+    },
+    {
+     "results": [
+      "[[\"3\", \"3\", \"4.0\", \"0.33\", \"0\"], []]",
+      "null",
+      "[]",
+      "[]",
+      "{\"raise\": \"'int' object is not iterable\"}",
+      "[[], [[\"https://github.com/o/g/pull/1\"], []]]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/104/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100"],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--g/commits/1-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g1\", \"commit\": {\"message\": \"m g1\"}}]]",
+      "o--g/commits/2-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g2\", \"commit\": {\"message\": \"m g2\"}}]]",
+      "o--g/commits/3-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g3\", \"commit\": {\"message\": \"m g3\"}}]]",
+      "o--g/commits/4-2026-11-02T00:00:00Z.json": "[[{\"sha\": \"g4\", \"commit\": {\"message\": \"m g4\"}}]]",
+      "o--g/jobs/102-1.json": "[{\"jobs\": [{\"name\": \"old\", \"run_attempt\": 2, \"started_at\": \"2026-11-01T10:00:00Z\", \"completed_at\": \"2026-11-01T10:03:00Z\"}]}, {\"jobs\": []}, {\"jobs\": []}]",
+      "o--g/jobs/103-1.json": "[{\"jobs\": []}, {\"jobs\": []}]",
+      "o--g/pulls/1.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g1\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/pulls/2.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g2\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/pulls/3.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g3\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/pulls/4.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-02T00:00:00Z\", \"updated_at\": \"2026-11-02T00:00:00Z\", \"head\": {\"ref\": \"g4\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--g/runs/1-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 101, \"headSha\": \"g1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:03:00Z\"}]",
+      "o--g/runs/2-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 102, \"headSha\": \"g2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:04:00Z\"}]",
+      "o--g/runs/3-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 103, \"headSha\": \"g3\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:05:00Z\"}]",
+      "o--g/runs/4-2026-11-02T00:00:00Z.json": "[{\"databaseId\": 104, \"headSha\": \"g4\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"status\": \"completed\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\", \"startedAt\": \"2026-11-01T10:00:00Z\", \"updatedAt\": \"2026-11-01T10:06:00Z\"}]"
+     },
+     "why": {
+      "https://github.com/o/g/pull/1": "gh api --paginate --slurp repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100: HTTP 502"
+     },
+     "error": "gh api --paginate --slurp repos/o/g/actions/runs/101/attempts/1/jobs?per_page=100: HTTP 502"
+    }
+   ]
+  },
+  {
+   "name": "secs",
+   "cache": false,
+   "answers": [],
+   "steps": [
+    {"do": "secs", "value": "2026-11-01T10:00:00Z"},
+    {"do": "secs", "value": "2026-11-01T10:00:00.5Z"},
+    {"do": "secs", "value": "2026-11-01T10:00:00+05:30"},
+    {"do": "secs", "value": "2026-W45-1T10:00Z"},
+    {"do": "secs", "value": "2026-11-01T10:00:00"},
+    {"do": "secs", "value": "2026-03-08T02:30:00"},
+    {"do": "secs", "value": "0001-01-01T00:00:00"},
+    {"do": "secs", "value": "9999-12-31T23:59:59"},
+    {"do": "secs", "value": "0001-01-01T00:00:00Z"},
+    {"do": "secs", "value": ""},
+    {"do": "secs", "value": "not a time"},
+    {"do": "secs", "value": "2026-02-30T10:00:00Z"},
+    {"do": "secs", "value": null},
+    {"do": "secs", "value": 5},
+    {"do": "secs", "value": ["2026-11-01T10:00:00Z"]}
+   ],
+   "want": [
+    {
+     "results": [
+      "1793527200.0",
+      "1793527200.5",
+      "1793507400.0",
+      "1793613600.0",
+      "1793545200.0",
+      "1772955000.0",
+      "null",
+      "253402318799.0",
+      "-62135596800.0",
+      "null",
+      "null",
+      "null",
+      "null",
+      "null",
+      "null"
+     ],
+     "calls": [],
+     "tree": {},
+     "why": {},
+     "error": ""
+    }
+   ]
+  }
+ ],
+ "python": "3.14.7",
+ "tz": "America/New_York"
+}
