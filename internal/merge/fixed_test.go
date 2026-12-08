@@ -94,14 +94,15 @@ func TestFixedOnBoardReadsAsPython(t *testing.T) {
 }
 
 // Each want is python3's fixed on a board-only head whose parents are as given, and a parent that is a
-// board-only root (the PR shows the run). It steps back to 2222222 only when the first parent object's
-// sha is 40 lower-case hex digits. If fixedCommit read parents other than Python's loop over (parents
+// board-only root (the PR shows the run). It steps back to the parent only when the first parent
+// object's sha is 40 lower-case hex digits. If fixedCommit read parents other than Python's loop over (parents
 // or []), kept a parent that is not an object, or fixedParent took a sha with a capital, a newline, a
 // character outside ASCII or one digit short, or stepped past a falsy one, this goes red. Python 3.14
 // says "expected string or bytes-like object, got 'int'" for a sha of 5, and 3.9 leaves out the type,
 // so the Go writes its own words there.
 func TestFixedWalkReadsParentsAsPython(t *testing.T) {
 	two := `[{"sha": "` + fixedParent2 + `"}]`
+	letters := "abcdef" + fixedParent2[:34]
 	cases := []struct{ parents, want string }{
 		{two, `"2222222 changes only the board's files"`},
 		{`"abc"`, `"1111111 changes only the board's files"`},
@@ -110,7 +111,8 @@ func TestFixedWalkReadsParentsAsPython(t *testing.T) {
 		{`[5, {"sha": "` + fixedParent2 + `"}]`, `"2222222 changes only the board's files"`},
 		{`null`, `"1111111 changes only the board's files"`},
 		{`[]`, `"1111111 changes only the board's files"`},
-		{strings.ToUpper(two), `"1111111 changes only the board's files"`},
+		{`[{"sha": "` + letters + `"}]`, `"abcdef2 changes only the board's files"`},
+		{`[{"sha": "` + strings.ToUpper(letters) + `"}]`, `"1111111 changes only the board's files"`},
 		{`[{"sha": "` + fixedParent2[:39] + `"}]`, `"1111111 changes only the board's files"`},
 		{`[{"sha": "` + fixedParent2 + `\n"}]`, `"1111111 changes only the board's files"`},
 		{`[{"sha": "İ` + fixedParent2[:38] + `"}]`, `"1111111 changes only the board's files"`},
@@ -122,6 +124,7 @@ func TestFixedWalkReadsParentsAsPython(t *testing.T) {
 		answers := map[string]string{
 			fixedCommitPath(fixedHead):    `{"files": [{"filename": "board/a.md"}], "parents": ` + c.parents + `}`,
 			fixedCommitPath(fixedParent2): `{"files": [{"filename": "board/b.md"}], "parents": []}`,
+			fixedCommitPath(letters):      `{"files": [{"filename": "board/b.md"}], "parents": []}`,
 		}
 		if got := fixedRun(answers, []string{"board/"}); got != c.want {
 			t.Errorf("fixed with parents %s = %s, want python3's %s", c.parents, got, c.want)
