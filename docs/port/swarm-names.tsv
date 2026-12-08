@@ -79,7 +79,6 @@ SWARM_ORIGIN_ASK_SECONDS	seam	bin/lib/lifecycle.sh
 SWARM_OWN	handoff	bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/status_report.py cmd/swarm/panes_env.go
 SWARM_PANE	handoff	bin/lib/merge.sh
 SWARM_PANES	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/build.sh bin/lib/lifecycle.sh
-SWARM_PANE_LIST	handoff	bin/lib/agents.sh
 SWARM_POLL_CACHE	handoff	bin/lib/ci_gate.py bin/lib/merge.sh bin/lib/poll_cache.py internal/merge/pollcache_lock.go
 SWARM_POLL_CACHE_AGE	handoff	bin/lib/merge.sh bin/lib/poll_cache.py internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/ci_gate.py bin/lib/merge.sh bin/lib/poll_cache.py internal/merge/pollcache_lock.go
@@ -113,7 +112,6 @@ SWARM_STALL_MINUTES	handoff	bin/lib/flow_features.py bin/lib/reports.sh
 SWARM_STALL_POLL_MS	seam	bin/lib/agents.sh
 SWARM_STALL_READS	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_START_TRY	handoff	bin/lib/build.sh bin/lib/lifecycle.sh
-SWARM_STATE	handoff	bin/lib/agents.sh
 SWARM_STOP_GRACE	setting	bin/lib/lifecycle.sh
 SWARM_STORIES	handoff	bin/lib/flow_report.py bin/lib/reports.sh internal/sections/flow.go
 SWARM_STORY	setting	bin/lib/build.sh bin/swarm.sh

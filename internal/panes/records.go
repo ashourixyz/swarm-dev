@@ -1,8 +1,9 @@
 // Package panes is the Go copy of bin/lib/panes.py's pane records and agent state: pane_records,
 // herdr_labels, pane_ids, pane_where and agent_state. It reads the tab records swarm-dev keeps for
 // the panes it opened, herdr's workspace and tab labels, where a pane sits, and what state its agent
-// is in. The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go), which tidy runs, reads the records
-// and agent state through it.
+// is in. The binary's _agent-where entry, which swarm.sh where runs, is its first caller.
+// The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go), which tidy runs, reads the records and
+// agent state through it too.
 //
 // It reads herdr's lists as internal/pyjson decodes them, which is how json.loads reads them, and a
 // record file's bad UTF-8 as internal/pytext decodes it, which is how errors="replace" reads it. Both
@@ -80,11 +81,38 @@ type Record struct {
 // so the two differ only for a project path with one of those in it. The error is a record file that
 // could not be read, where panes.py raises.
 func PaneRecords(st iface.Store, state string, keep map[string]bool) ([]Record, error) {
+	var out []Record
+	err := eachRecord(st, state, keep, func(r Record) bool {
+		out = append(out, r)
+		return true
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// FirstRecord is next(pane_records(state, {pane}), None): the first record of pane, as PaneRecords
+// reads it, and whether there is one. Like the Python's generator, it reads no record file after the
+// one that holds it, so a later file it cannot read, or one removed meanwhile, is no error.
+func FirstRecord(st iface.Store, state, pane string) (rec Record, found bool, err error) {
+	err = eachRecord(st, state, map[string]bool{pane: true}, func(r Record) bool {
+		rec, found = r, true
+		return false
+	})
+	if err != nil {
+		return Record{}, false, err
+	}
+	return rec, found, nil
+}
+
+// eachRecord is pane_records' walk: it calls yield with each record PaneRecords gives, in its order,
+// and stops, reading no further file, when yield returns false.
+func eachRecord(st iface.Store, state string, keep map[string]bool, yield func(Record) bool) error {
 	paths, err := st.Glob(state, "*")
 	if err != nil {
-		return nil, fmt.Errorf("panes: list %s: %w", state, err)
+		return fmt.Errorf("panes: list %s: %w", state, err)
 	}
-	var out []Record
 	seen := map[string]bool{}
 	for _, path := range paths {
 		if strings.HasSuffix(path, tmpSuffix) || !st.IsFile(path) {
@@ -92,7 +120,7 @@ func PaneRecords(st iface.Store, state string, keep map[string]bool) ([]Record, 
 		}
 		data, err := st.ReadFile(path)
 		if err != nil {
-			return nil, fmt.Errorf("panes: read %s: %w", path, err)
+			return fmt.Errorf("panes: read %s: %w", path, err)
 		}
 		for _, line := range strings.Split(universal(pytext.DecodeReplace(data)), "\n") {
 			f := Fields(line)
@@ -104,10 +132,12 @@ func PaneRecords(st iface.Store, state string, keep map[string]bool) ([]Record, 
 			if len(f) > 1 {
 				name = f[1]
 			}
-			out = append(out, Record{Tab: filepath.Base(path), Pane: f[0], Name: name})
+			if !yield(Record{Tab: filepath.Base(path), Pane: f[0], Name: name}) {
+				return nil
+			}
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // Fields is Python's str.split() with no argument: s cut at each run of what str.isspace takes as

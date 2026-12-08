@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: helpers-reports
 port: true
 depends_on: [dataset-go-git, dataset-go-records, outcomes-diff-fixtures, outcomes-tests-outside, nopy-expect, helpers-shared-base, helpers-shared-sections]

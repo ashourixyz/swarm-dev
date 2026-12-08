@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: helpers-panes
 port: true
 depends_on: [panes-screen-go, sessions-go, resend-pass-binary, helpers-shared-base, helpers-shared-report]

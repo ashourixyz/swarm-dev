@@ -1,0 +1,91 @@
+{
+ "recorded": "bin/lib/dataset.py, run by python3 3.14.7 with git version 2.54.0 (Apple Git-157), once per case over the fixtures TestGitFixtures builds",
+ "cases": [
+  {
+   "name": "squash",
+   "merge_sha": "61fe7cbea06644b71762d0913f34d59b6cd273cf",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 3,
+   "diff_files": 1,
+   "stderr": []
+  },
+  {
+   "name": "merge commit",
+   "merge_sha": "28622260034734b8755b2d8dd528ebc9c6648aeb",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 5,
+   "diff_files": 2,
+   "stderr": [
+    "dataset: git fetch origin failed in <root>/repo, so its origin/HEAD may be stale"
+   ]
+  },
+  {
+   "name": "merge commit off the branch",
+   "merge_sha": "0123456789abcdef0123456789abcdef01234567",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 1,
+   "diff_files": 1,
+   "stderr": [
+    "dataset: git fetch origin failed in <root>/repo, so its origin/HEAD may be stale"
+   ]
+  },
+  {
+   "name": "rebase of three commits",
+   "merge_sha": "ef339769f4b5b1f8fdf329c4ef9d2be427623425",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 6,
+   "diff_files": 3,
+   "stderr": [
+    "dataset: git fetch origin failed in <root>/repo, so its origin/HEAD may be stale"
+   ]
+  },
+  {
+   "name": "rebase whose headline gh cut",
+   "merge_sha": "5e8f63afbfa678078e6688d197c00244212a75e6",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 6,
+   "diff_files": 3,
+   "stderr": [
+    "dataset: git fetch origin failed in <root>/repo, so its origin/HEAD may be stale"
+   ]
+  },
+  {
+   "name": "squash off the branch",
+   "merge_sha": "0123456789abcdef0123456789abcdef01234567",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 3,
+   "diff_files": 1,
+   "stderr": [
+    "dataset: git fetch origin failed in <root>/repo, so its origin/HEAD may be stale"
+   ]
+  },
+  {
+   "name": "subject over two lines",
+   "merge_sha": "e6f3aca1c23e2a9549e7f8abffc857c4bbaed43f",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 3,
+   "diff_files": 2,
+   "stderr": [
+    "dataset: git fetch origin failed in <root>/repo, so its origin/HEAD may be stale"
+   ]
+  },
+  {
+   "name": "board in a subfolder",
+   "merge_sha": "2c448e9f5ec4468b477370c549d00094dcd962d5",
+   "text": "---\nkind: code\nepic: e\nestimate_lines: 40\n---\n\n# Build the parser\n",
+   "diff_lines": 4,
+   "diff_files": 2,
+   "stderr": [
+    "dataset: git fetch origin failed in <root>/repo, so its origin/HEAD may be stale"
+   ]
+  },
+  {
+   "name": "shallow clone",
+   "merge_sha": "61fe7cbea06644b71762d0913f34d59b6cd273cf",
+   "text": "---\nkind: code\nepic: e\n---\n\n# Caf�\n",
+   "diff_lines": null,
+   "diff_files": null,
+   "stderr": []
+  }
+ ]
+}
