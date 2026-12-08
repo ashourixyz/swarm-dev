@@ -320,7 +320,7 @@ func (Files) ReadFrom(path string, offset int64) ([]byte, error) {
 }
 
 // WalkFiles returns each regular file under dir, at any depth, dir itself included, whose name ends in
-// suffix, mapped to its mtime: what usage_estimate.py's
+// suffix, mapped to its mtime: what the removed usage_estimate.py's
 // glob.glob(os.path.join(glob.escape(dir), "**", "*"+suffix), recursive=True) lists, with
 // os.path.getmtime of each. dir is taken literally, and each path is joined as Glob joins them. As in
 // Python, a dot name below dir is skipped, a folder or file, and a folder below dir that cannot be

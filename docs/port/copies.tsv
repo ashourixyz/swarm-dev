@@ -88,7 +88,6 @@ report	bin/lib/recurring.py	py
 report	bin/lib/retro_incidents.py	py
 report	bin/lib/retro_reaped.py	py
 report	bin/lib/touches_rows.py	py
-report	bin/lib/usage_estimate.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
 report	tests/model_fit_test.sh	test
