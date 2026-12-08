@@ -5,7 +5,8 @@
 # writes the file $STUB_WRITE when set; config board_dir sleeps $STUB_CONFIG_SLEEP, or fails with
 # STUB_CONFIG_FAIL). config lead_stop prints on, or with STUB_REAL_CONFIG runs the real swarm.sh, so the
 # project's config sets it. And a
-# herdr stub (HERDR_BIN_PATH) whose agent list is $STUB_AGENTS. `agents` writes the project's
+# herdr stub, first on PATH and named by HERDR_BIN_PATH, whose agent list is $STUB_AGENTS: the hook's
+# binary (make test's SWARMDEV_BIN) runs the herdr on PATH. `agents` writes the project's
 # .swarm/state panes and STUB_AGENTS together. Each stub records the command it ran; every case
 # checks the hook's stdout and, in run, the events.tsv line it left, read through outcome() (its
 # role= and version= tail aside). The copy's plugin.json is the repo's.
@@ -21,7 +22,7 @@ trap 'rm -rf "${root}"' EXIT
 root="$(cd "${root}" && pwd -P)"   # as git prints it, so paths compare
 export CLAUDE_CONFIG_DIR="${root}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 project="${root}/project"
-mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin" "${root}/plugin/.claude-plugin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
+mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin" "${root}/plugin/.claude-plugin" "${root}/herdr-bin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
 : > "${project}/.claude/swarm/config"
 cp "${HOOK}" "$(dirname "${HOOK}")/lead-session.sh" "${root}/plugin/hooks/"
 cp "${PLUGIN_JSON}" "${root}/plugin/.claude-plugin/"
@@ -40,15 +41,16 @@ case "$1 ${2:-}" in
           echo "${STUB_BOARD}" ;;
 esac
 EOF
-cat > "${root}/plugin/herdr" <<'EOF'
+cat > "${root}/herdr-bin/herdr" <<'EOF'
 #!/usr/bin/env bash
 echo herdr >> "${STUB_RAN}"
 [[ -z "${STUB_HERDR_FAIL:-}" ]] || exit 1
 printf '{"result":{"agents":%s}}\n' "${STUB_AGENTS:-[]}"
 EOF
-chmod +x "${root}/plugin/bin/swarm.sh" "${root}/plugin/herdr"
+chmod +x "${root}/plugin/bin/swarm.sh" "${root}/herdr-bin/herdr"
 # A total deadline of 45 x 0.05 = 2.25 seconds.
-export STUB_RAN="${root}/ran" STUB_BOARD="${project}/docs" SWARM_SLEEP_SCALE=0.05 HERDR_ENV=1 HERDR_BIN_PATH="${root}/plugin/herdr"
+export STUB_RAN="${root}/ran" STUB_BOARD="${project}/docs" SWARM_SLEEP_SCALE=0.05 HERDR_ENV=1 HERDR_BIN_PATH="${root}/herdr-bin/herdr"
+export PATH="${root}/herdr-bin:${PATH}" SWARMDEV_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
 unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT CLAUDE_PROJECT_DIR   # a hook's, or a builder's for make test
 fails=0 cases=0
 
@@ -429,13 +431,15 @@ check "a SWARM_PROJECT that is one runs the hook there" blocked "plan-epic X"
 check "it logs to that project" [ "$(read_events "${root}/other/.swarm/events.tsv" outcome)" = "lead-stop plan-epic blocked" ]
 mv "${project}/.claude-off" "${project}/.claude"
 
-# The hook's name is swarm.sh's agent_name copied: a drift would let a builder run unseen, and the lead
-# start it again.
-eval "$(sed -n '/^name() {/,/^}/p' "${HOOK}")"
+# The name the hook looks for is swarm.sh's agent_name copied: a drift would let a builder run unseen,
+# and the lead start it again. Each slug's builder runs under the name the real swarm.sh's _name gives
+# it, alone, and the hook allows the story only when it looks for that name. A subject is the step
+# line's second word, so it holds no space: the space slug is cut at it, as the hook reads the line.
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 for slug in "${long}" Big_Slug 9lives "fix main/sha:1.2" "conduct-${long}" "a.b,c" "x"; do
-  check "the hook's name and swarm.sh's agent_name agree on '${slug}'" \
-    [ "$(name "${slug}")" = "$(SWARM_PROJECT="${project}" "${SWARM}" _name "${slug}")" ]
+  agents "$(SWARM_PROJECT="${project}" "${SWARM}" _name "${slug%% *}")" epic working
+  STUB_NEXT="story ${slug}" run "lead-stop story allowed"
+  check "the hook's name and swarm.sh's agent_name agree on '${slug}'" [ -z "${out}" ]
 done
 
 # --- lead_stop: on unless set. If its default goes, a project with no setting loses the hook; if its

@@ -1,6 +1,6 @@
-// Package handover holds the rules of swarm.sh handover's copy half, bin/lib/handover.py, as they
-// move to Go. Nothing runs this Go yet: handover.py still does the copy until a later story switches
-// swarm.sh handover over to it.
+// Package handover holds the rules of swarm.sh handover's copy half, which the binary's _handover
+// entry (cmd/swarm/handover.go) runs. They were ported from bin/lib/handover.py, which it replaced, and
+// the comments name each rule by its Python name.
 //
 // This file holds handover.py's rules for what the copy leaves out: names that look like a
 // credential's, what in .swarm/ belongs to this machine, and agent session ids. Each name is

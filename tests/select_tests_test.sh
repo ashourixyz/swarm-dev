@@ -80,6 +80,8 @@ for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > 
 echo 'echo floor' > "${G}/tests/review_held_test.sh"
 # login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
 for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
+for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
 for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.
