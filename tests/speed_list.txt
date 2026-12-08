@@ -7,11 +7,13 @@ config
 dropped_entry_scan
 flow_sections
 gate_next_cached
+mtime
 next
 outcomes
 resend_delivery
 retro_sections
 status
+stuck_rows_blocked
 trusted_git
 unblock_scan
 usage

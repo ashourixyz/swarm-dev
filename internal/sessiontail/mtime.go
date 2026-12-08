@@ -1,6 +1,6 @@
 // Package sessiontail decides when an agent last did its own work, from the end of its Claude Code
-// session log and its Task subagents' logs: bin/lib/session_mtime.py's own_work, last_work and
-// newest, rule for rule. It reads the logs only through Reader.
+// session log and its Task subagents' logs, rule for rule as the Python it replaced (own_work, last_work
+// and newest) read them. It reads the logs only through Reader.
 package sessiontail
 
 import (
