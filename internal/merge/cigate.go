@@ -14,7 +14,7 @@ import (
 const ciError = 3
 
 // fixedWalk is ci_gate.py's FIXED_WALK: the board-only commits fixed steps back over to the commit it
-// judges. No mode reads it yet.
+// judges.
 const fixedWalk = 20
 
 // mainMode is the mode that runs a name with no mode of its own, as ci_gate.py's last arm runs
