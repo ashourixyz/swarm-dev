@@ -1,5 +1,5 @@
 # docs/port/locks.tsv: every place swarm-dev takes a lock, in the code the v0.32 port starts from.
-# 21 lock files, taken with 6 protocols. tests/port_locks_test.sh fails on a take site that has no row here, or that a function takes more often than its row's n.
+# 23 lock files, taken with 6 protocols. tests/port_locks_test.sh fails on a take site that has no row here, or that a function takes more often than its row's n.
 # A take site is a lock primitive, or a call to a function that holds one. Each row is keyed by file, function and expr, never by line.
 # lock: the lock file, under the project unless it starts with <TMPDIR>. A call that takes two lock files names both, joined by " + ".
 # A lock that starts with <caller's path> is a path the function's callers pass. Their rows name it, so the count above leaves it out.
@@ -66,5 +66,7 @@
 .swarm/first-green/<owner>+<repo>#<n>	mkdir	never: the marker stays, so each PR logs one first-green; it is removed only when that line cannot be written	bin/lib/merge.sh	wait_pr	first_green "${repo}" "${n}" "${branch}" "${head}"	1
 .swarm/poll-cache/<key>.lock	o-excl	a dead pid, or held past the cache's max age: released by the next reader, which takes it then	bin/lib/poll_cache.py	lock	path	1
 .swarm/poll-cache/<key>.lock	o-excl	a dead pid, or held past the cache's max age: released by the next reader, which takes it then	bin/lib/poll_cache.py	through	lock(lk)	1
+.swarm/drive/pid.reclaim	o-excl	never: a dead pid, or an empty file 10 minutes old, stops the drive, and each due tick prints a need line asking the lead to remove it	cmd/swarm/drive.go	reclaim	CreateExclusive(lock, d.pidLine())	1
+.swarm/drive/pid	o-excl	a dead pid, or an empty file 10 minutes old: taken over by the next tick, removed under .swarm/drive/pid.reclaim only while it still holds what was read, then created again once	cmd/swarm/drive.go	take	CreateExclusive(path, d.pidLine())	1
 .swarm/poll-cache/<key>.lock	o-excl	a dead pid, or held past the cache's max age: released by the next reader, which takes it then	internal/merge/pollcache_lock.go	lock	CreateExclusive(path, []byte(strconv.Itoa(pid)))	1
 <caller's path>	o-excl	never: the create fails while the path is there, with an error wrapping fs.ErrExist; its caller breaks a stale lock	internal/adapter/store/store.go	CreateExclusive	path	1

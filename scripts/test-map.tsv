@@ -122,6 +122,8 @@ internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh te
 # nopy_test.sh runs fx_where and fx_agent_where_body with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 cmd/swarm/agent_where*.go	tests/where_test.sh tests/agent_labels_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A held review's record: review_held_test.sh drives swarm.sh review through mark_review to the _review-held entry.
+internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and
 # next on a conductor, review_agent_test.sh an unclear review-agent start, and nopy_test.sh runs
 # fx_login_expired_body with python3 stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
@@ -132,6 +134,9 @@ internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go	tests/stuck_work_watch_t
 # lead-stop's _lead-stop entry, which nothing runs yet, so go test ./cmd/swarm/ alone checks it. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 cmd/swarm/lead_stop*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# goal_entry's _goal-entry entry: epic_goal_test.sh and epic_briefs_test.sh drive story's send_goal through it,
+# and nopy_test.sh runs fx_goal_entry_body with python3 stubbed.
+internal/goalentry/** cmd/swarm/goal_entry*.go	tests/epic_goal_test.sh tests/epic_briefs_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
