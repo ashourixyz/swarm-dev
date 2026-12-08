@@ -2,8 +2,10 @@ package optimise
 
 import (
 	"math"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The thresholds the setting suggestions use.
@@ -21,12 +23,7 @@ const configFile = ".claude/swarm/config"
 // plan_parallel gets none: the swarm records no plan that waited for a free slot.
 func settingFindings(settings map[string]string, runs []testRun, ci CI) []Finding {
 	var out []Finding
-	suggest := func(key, now, want, why string) {
-		out = append(out, Finding{Kind: KindSettings, Touches: []string{configFile},
-			What:  key + " is " + now + ", but " + why,
-			Fix:   "set " + key + " = " + want + " in " + configFile,
-			Title: "Set " + key + " to " + want + " to fit the repo's own numbers"})
-	}
+	suggest := func(key, now, want, why string) { out = append(out, settingFinding(key, now, want, why)) }
 	if ci.PRsRead >= minPRs {
 		codex := settings["codex"]
 		bots := strconv.Itoa(ci.BotPRs) + " of " + strconv.Itoa(ci.PRsRead) + " recent merged PRs"
@@ -57,6 +54,58 @@ func settingFindings(settings map[string]string, runs []testRun, ci CI) []Findin
 		}
 	}
 	return out
+}
+
+// settingFinding is the finding that suggests want for setting key, now set to now, and why.
+func settingFinding(key, now, want, why string) Finding {
+	return Finding{Kind: KindSettings, Touches: []string{configFile},
+		What:  key + " is " + now + ", but " + why,
+		Fix:   "set " + key + " = " + want + " in " + configFile,
+		Title: "Set " + key + " to " + want + " to fit the repo's own numbers"}
+}
+
+// The bounds of the tidy_minutes suggestion.
+const (
+	tidyWindowDays = 14  // how far back the conductor collects are read
+	tidyMinGaps    = 5   // the gaps between collects a suggestion needs
+	tidyRoundTo    = 15  // the suggestion is rounded to a multiple of this many minutes
+	tidyMinSuggest = 15  // the lowest tidy_minutes it suggests
+	tidyMaxSuggest = 240 // the highest tidy_minutes it suggests
+)
+
+// tidyMinutesFinding suggests a tidy_minutes from the median time between conductor collects (an ok
+// swarm.sh close of a conduct- agent, collect's last step) in the last tidyWindowDays days: that
+// median rounded to tidyRoundTo minutes, within tidyMinSuggest and tidyMaxSuggest. It suggests one only
+// when the setting and the suggestion differ by more than half the smaller of the two, so halving and
+// doubling count alike.
+func tidyMinutesFinding(setting string, ev []event, now time.Time) []Finding {
+	s, ok := minutes(setting)
+	if !ok {
+		return nil
+	}
+	since := now.Add(-tidyWindowDays * 24 * time.Hour)
+	var collects []time.Time
+	for _, e := range ev {
+		if e.cmd == "close" && strings.HasPrefix(e.target, "conduct-") && e.outcome == "ok" && !e.at.Before(since) && !e.at.After(now) {
+			collects = append(collects, e.at)
+		}
+	}
+	sort.Slice(collects, func(i, j int) bool { return collects[i].Before(collects[j]) })
+	var gaps []float64
+	for i := 1; i < len(collects); i++ {
+		gaps = append(gaps, collects[i].Sub(collects[i-1]).Minutes())
+	}
+	if len(gaps) < tidyMinGaps {
+		return nil
+	}
+	med := median(gaps)
+	want := min(max(math.Round(med/tidyRoundTo)*tidyRoundTo, tidyMinSuggest), tidyMaxSuggest)
+	if 2*math.Abs(want-s) <= min(want, s) {
+		return nil
+	}
+	return []Finding{settingFinding("tidy_minutes", setting, strconv.Itoa(int(want)),
+		"the median time between conductor collects is "+round(med)+" min ("+count(len(collects), "collect", "collects")+
+			" in "+strconv.Itoa(tidyWindowDays)+" days), so the lead's tidy runs out of step with the work it tidies after")}
 }
 
 // minutes is a setting's whole number of minutes, and whether it was one.

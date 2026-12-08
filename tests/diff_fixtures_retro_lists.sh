@@ -168,9 +168,9 @@ fx_retro_lists() { retro_scene; rl_run; }
 # No events.tsv, no memory folder and no findings.tsv: each list's line saying it has nothing.
 fx_retro_lists_empty() { rl_project; rl_run; }
 
-# Two lists raise: events.tsv is a folder, which incidents opens, and a memory note has mode 000, which
-# memories opens. Each prints `error: <name>: <message>` under its heading and a traceback on stderr,
-# and retro exits 1. The note is a link to the mode 000 file, which sits under a .git folder: diff_run's
+# Two lists fail: events.tsv is a folder, which incidents opens, and a memory note has mode 000, which
+# memories opens. Each prints `error: <name>: ...` under its heading and its cause on stderr (a .py
+# section its message and a traceback, a Go section `exit <code>` and one line), and retro exits 1. The note is a link to the mode 000 file, which sits under a .git folder: diff_run's
 # snapshot skips a .git folder, and its cksum would fail on a file it cannot read. Under root a mode
 # 000 file still opens, so there the file is left readable and memories lists the note.
 fx_retro_lists_fail() {
