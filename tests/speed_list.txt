@@ -12,6 +12,7 @@ outcomes
 resend_delivery
 retro_sections
 status
+test_running_pane
 trusted_git
 unblock_scan
 usage
