@@ -49,6 +49,7 @@ bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/remo
 # A ported command's marker: the tests that read the markers as command names (doc_check, skill_test,
 # port_names and events_test, through tests/swarm_commands.sh), the dispatch to the binary, and the port
 # list tests. CI's go-checks job runs cmd/swarm's check that the markers match the Go table.
+bin/readonly/*	tests/events_test.sh
 bin/ported/*	tests/doc_check_test.sh tests/skill_test.sh tests/port_names_test.sh tests/events_test.sh tests/binary_dispatch_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh
 # test.sh sets every test's environment, and the Makefile runs it.
 scripts/test.sh Makefile	all
@@ -173,6 +174,7 @@ tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/diff_run_hooks_test.sh tes
 # A test helper: removed_test.sh greps every tests/*.sh, port_tests_list_test.sh reads each one, and
 # port_copies_test.sh scans each for an import of a Python copy.
 tests/*.sh	named tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+tests/readonly/*	tests/events_test.sh
 tests/**	named
 # A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
 # not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
