@@ -7,7 +7,7 @@ const dash = '-'
 // lead goes first in a name that does not start with a letter.
 const lead = 's'
 
-// Cut is bash's agent_name in bin/swarm.sh, and the lead-stop hook's name(), with the length as a
+// Cut is bash's agent_name in bin/swarm.sh, and v0.40.0's lead-stop hook's name(), with the length as a
 // parameter: the agent name for name, at most limit bytes long.
 // It works per byte, as tr does in the C locale and GNU tr does in any: an ASCII upper-case letter is
 // lowered, each byte outside [a-z0-9_-] becomes one dash, so é gives two, and an s goes first when the

@@ -16,8 +16,8 @@
 # call left unpinned stops at "not in a swarm project", so no green test has one. And it names the
 # checkout these tests run from (the main checkout, from a worktree) in SWARM_FORBID_PROJECT, which
 # swarm.sh refuses to act on, named directly or through a worktree of it: such a swarm.sh call stops
-# before it writes. The hooks' own event lines (hooks/merge-guard.sh record, hooks/lead-stop.sh log)
-# are not swarm.sh calls; each hook checks it itself and writes no line there. tests/live_logs_test.sh checks that every test sources
+# before it writes. The hooks' own event lines (hooks/merge-guard.sh record, and hooks/lead-stop.sh
+# through the binary's _lead-stop) are not swarm.sh calls; each hook checks it itself and writes no line there. tests/live_logs_test.sh checks that every test sources
 # this first. It also defines signer_stubs and isolate_signer, below, for a test of what signs a commit,
 # no_version, for a test that compares whole events.tsv lines, in_new_group, group_record,
 # stop_group, stop_groups and stop_named, for a test that stops a background process and every process

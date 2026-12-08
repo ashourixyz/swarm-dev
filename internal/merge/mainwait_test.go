@@ -17,7 +17,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The wants of these tests are python3's: ci_gate.py's main_ci on the same gh answers, with time.time
+// The wants of these tests are python3's: the Python ci_gate's main_ci on the same gh answers, with time.time
 // and time.sleep on a clock that only the sleep moves (the PR shows the harness and its output).
 
 const (

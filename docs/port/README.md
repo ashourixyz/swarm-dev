@@ -129,6 +129,9 @@ A git checkout also runs one `find` first, to see whether the binary is older th
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
 `non_fix_cache` in `bin/lib/board.sh` runs `_non-fix-cache` that way too, in a subshell of its own.
 With no binary, `binary_run` dies, and the subshell keeps that from ending the patch gate.
+A site that runs under `within`, which execs what it is given, passes the binary's path instead: `gate_bin` in `bin/lib/merge.sh` prints it, and ci_gate's sites run `"$(gate_bin)" _ci-gate <args>`.
+`queue_merge` runs `_ci-gate queued` from that path in the background too, so its PID is the binary's and a signal its trap passes on reaches it.
+The `ci_gate` wrapper uses `gate_bin` as well: with no binary it prints `error <why>` and exits 3, as a failed read does, where `binary_run`'s die would exit 1, which head and main read as red.
 A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through the dispatch too.
 `wrapper-fixture`'s first argument `name` or `board-rel` is its bash form, which runs `_name` or `_board-rel`.
 `_wrapper-fixture` is the `_` entry tests/binary_dispatch_test.sh runs through `swarm.sh`.

@@ -1,9 +1,9 @@
 package merge
 
-// ci_gate.py's fixed and admin modes, `fixed <owner/repo> <sha> <base> <red sha> <board paths>
+// The Python ci_gate's fixed and admin modes, `fixed <owner/repo> <sha> <base> <red sha> <board paths>
 // <check>...` and `admin <owner/repo> <base> <sha> <method>`: fixed with its walk of fixedWalk
-// commits, admin, and their arms (bin/lib/ci_gate.py:148-159, :1046-1085, :1104-1108 and :1136-1140),
-// over hostCalls' gh. Nothing runs them yet: until the switch, ci_gate.py's copy decides.
+// commits, admin, and their arms (the Python ci_gate's lines 148-159, :1046-1085, :1104-1108 and :1136-1140),
+// over hostCalls' gh. The binary's _ci-gate entry runs them.
 //
 // Where Python raises on a value fixed or admin reads, this file writes Python's text when it is the
 // same from 3.9 to 3.14: .startswith's AttributeError, len()'s TypeError, and %d's errors on an
@@ -48,7 +48,7 @@ type fixedCall struct {
 // adminCall is one admin: whether --admin may merge sha into base on repo with method.
 type adminCall struct{ repo, base, sha, method string }
 
-// fixedMode is ci_gate.py's fixed arm: "fixed" and exit 0 when fixed finds no why, else the why and
+// fixedMode is the Python ci_gate's fixed arm: "fixed" and exit 0 when fixed finds no why, else the why and
 // exit whyNot. Python reads <sha>, <base>, <red sha> and <board paths> before fixed runs, so a missing
 // one fails before any gh call. <board paths> is one path a line; the arguments after it are the
 // checks.
@@ -74,7 +74,7 @@ func fixedMode(d Deps, repo string, args []string) (int, error) {
 	return whyNot, nil
 }
 
-// fixed is ci_gate.py's fixed: why c.sha does not show the red main fixed, or "" when it does. A
+// fixed is the Python ci_gate's fixed: why c.sha does not show the red main fixed, or "" when it does. A
 // board-only commit may skip its tests in CI, so fixedBack judges it by its first parent. The commit
 // judged must hold c.red in its history: a merge that landed before the red one fixes nothing. There
 // every check must be green, as main_ci judges a merge commit, with no check run needed of its own.
@@ -153,7 +153,7 @@ func (h hostCalls) fixedBack(ctx context.Context, c fixedCall) (sha, why string,
 	return "", fmt.Sprintf("no commit that is not board-only within %d of the head", fixedWalk), nil
 }
 
-// fixedCommit reads commit sha's pages as ci_gate.py's fixed does: each page's files' filenames, a
+// fixedCommit reads commit sha's pages as the Python ci_gate's fixed does: each page's files' filenames, a
 // falsy one as "", and the shas of the last page that lists a parent that is an object. A page that
 // is not an object whose files are a list is the Err "unreadable commit <sha[:7]>".
 func (h hostCalls) fixedCommit(ctx context.Context, repo, sha string) (files, parents []any, err error) {
@@ -304,7 +304,7 @@ func fixedMissing(mine []*Object, names []string) ([]string, error) {
 	return missing, nil
 }
 
-// adminMode is ci_gate.py's admin arm: nothing and exit 0 when admin finds no why, else its whys on
+// adminMode is the Python ci_gate's admin arm: nothing and exit 0 when admin finds no why, else its whys on
 // one line, joined by "; ", and exit whyNot. Python reads <base>, <sha> and <method> before admin
 // runs, so a missing one fails before any gh call.
 func adminMode(d Deps, repo string, args []string) (int, error) {
@@ -322,7 +322,7 @@ func adminMode(d Deps, repo string, args []string) (int, error) {
 	return whyNot, nil
 }
 
-// admin is ci_gate.py's admin: why --admin may not merge c.sha into c.base with c.method, since it
+// admin is the Python ci_gate's admin: why --admin may not merge c.sha into c.base with c.method, since it
 // must stand in for the review only. Each rule baseRules finds that --admin would skip is a why, then
 // each red and each waiting check of the head, judged against the base's required checks. A strict
 // base then reads compare <base>...<sha>, the base one path segment, and a behind_by that is truthy

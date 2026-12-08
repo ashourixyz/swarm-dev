@@ -13,7 +13,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
-// The wants of these tests are python3 3.14's: ci_gate.py's head arm and head_expected's loops over
+// The wants of these tests are python3 3.14's: the Python ci_gate's head arm and head_expected's loops over
 // the same runs (the PR shows the harness and its output). Where Python raises a TypeError the Go
 // gives its own words, and the test checks only that the error is not an Err.
 

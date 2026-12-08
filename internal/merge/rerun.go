@@ -1,8 +1,8 @@
 package merge
 
-// main_wait's rerun of a red run's failed jobs (bin/lib/ci_gate.py:995-1019), and red_line
+// main_wait's rerun of a red run's failed jobs (the Python ci_gate's lines 995-1019), and red_line
 // (:1038-1044), over hostCalls' gh. main_wait's loop calls mainPoll's read, then step on what read
-// gives, then mainPoll's verdict. Nothing runs it yet: until the switch, ci_gate.py's copy decides.
+// gives, then mainPoll's verdict. The binary's _ci-gate entry runs it.
 
 import (
 	"context"
@@ -176,7 +176,7 @@ type redNotes struct {
 	under   []string
 }
 
-// redLine is ci_gate.py's red_line: "red <checks>", then a second line, "note: <why>", when n says
+// redLine is the Python ci_gate's red_line: "red <checks>", then a second line, "note: <why>", when n says
 // anything.
 func redLine(red []string, n redNotes) string {
 	var why []string

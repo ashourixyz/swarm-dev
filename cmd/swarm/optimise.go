@@ -294,7 +294,7 @@ func (r *optReader) rules(ci *optimise.CI, branch string) {
 			}
 		}
 	}
-	// Classic branch protection's required checks too, as ci_gate.py's base_rules reads them. Only this
+	// Classic branch protection's required checks too, as the Python ci_gate's base_rules reads them. Only this
 	// 404 means unprotected: a token that cannot read protection gets Not Found.
 	var prot struct {
 		RequiredStatusChecks struct {
@@ -310,7 +310,7 @@ func (r *optReader) rules(ci *optimise.CI, branch string) {
 	}
 	ci.Required = slices.Compact(slices.Sorted(slices.Values(ci.Required)))
 	// A queue set through classic protection has no ruleset rule: GitHub's own answer covers both, as
-	// ci_gate.py's has_queue reads it.
+	// the Python ci_gate's has_queue reads it.
 	owner, name, _ := strings.Cut(r.repo, "/")
 	var queue struct {
 		Data struct {

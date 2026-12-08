@@ -8,14 +8,20 @@ dropped_entry_scan
 flow_sections
 gate_next_cached
 goal_entry
+handover
 hook_idle
+hook_stop
+hook_stop_agent
+hook_stop_kept
 login_expired
+longest_child
 mtime
 next
 outcomes
 prompt_lines
 resend_box
 resend_delivery
+restart_took
 retro_lists
 retro_sections
 session_state_waiting
@@ -29,3 +35,4 @@ turn_over_ended
 unblock_scan
 usage
 where
+finished_story_merge

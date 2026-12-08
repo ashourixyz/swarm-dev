@@ -147,7 +147,7 @@ rm -rf "${K}"
 # (2) One change to b at a time.
 mutate "${B}" hooks/merge-guard.sh '[[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "${rc}"' '[[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "$((rc + 1))"'
 expect "merge-guard's exit code" hook_guard_merge "hook_guard_merge exit;"
-mutate "${B}" hooks/lead-stop.sh '"next says: "' '"next sayz: "'
+mutate "${B}" hooks/lead-stop.sh '<<< "${input}" 2>/dev/null' '<<< "${input}" 2>/dev/null | sed "s/next says: /next sayz: /"'
 expect "one byte of lead-stop's stdout" hook_stop_step "hook_stop_step stdout;"
 mutate "${B}" hooks/merge-guard.sh '"incident", "-",' '"incidenT", "-",'
 expect "one byte of merge-guard's event line" hook_guard_merge "hook_guard_merge files;"

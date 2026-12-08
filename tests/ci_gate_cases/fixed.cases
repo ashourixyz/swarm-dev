@@ -1,12 +1,11 @@
 # fixed.cases — ci_gate's fixed mode, `fixed <owner/repo> <sha> <base> <red sha> <board paths> <check>...`
-# (bin/lib/ci_gate.py, the "fixed" arm and fixed): whether <sha> shows the red main <red sha> fixed. A
+# (internal/merge/fixed.go; in the Python ci_gate, the "fixed" arm and fixed): whether <sha> shows the red main <red sha> fixed. A
 # commit whose every file is on <board paths> is judged by its first parent, at most 20 commits back.
 # The commit judged must hold <red sha> in its history, and every check on it must be green, or only
 # the base's required checks once each has a run. When the base requires none, each <check> must have
 # passed there. It prints "fixed" (exit 0) or why not (exit 1); any failure is an error (exit 3). A
 # case's <board paths> is one entry, since an args line holds no newline: internal/merge/fixed_test.go
 # splits a list of them. tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case fixed: every check green on a head past the red, and the check that went red passed
 args fixed o/r 1111111111111111111111111111111111111111 main eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee board/ test

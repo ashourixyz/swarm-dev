@@ -1,8 +1,8 @@
 package merge
 
-// ci_gate.py's reads that every mode shares: docs, pages, judge and checks (bin/lib/ci_gate.py:28-96),
-// over hostCalls' gh. Nothing runs them yet: until the switch, ci_gate.py's copy decides. pages reads
-// through the poll cache when its host is a pollHost (pages.go), as ci_gate.py's does when the call
+// The Python ci_gate's reads that every mode shares: docs, pages, judge and checks (the Python ci_gate's lines 28-96),
+// over hostCalls' gh. The binary's _ci-gate entry runs them. pages reads
+// through the poll cache when its host is a pollHost (pages.go), as the Python ci_gate's does when the call
 // sets the cache up; docs always reads gh, as Python's does.
 
 import (
@@ -15,7 +15,7 @@ import (
 	"unicode/utf8"
 )
 
-// docs gives each JSON document gh prints for path, one per page, as ci_gate.py's docs does (see
+// docs gives each JSON document gh prints for path, one per page, as the Python ci_gate's docs does (see
 // splitDocs). gh's own errors pass through as gh gives them.
 func (h hostCalls) docs(ctx context.Context, path string) ([]any, error) {
 	s, err := h.gh(ctx, "api", "--paginate", path)
@@ -25,7 +25,7 @@ func (h hostCalls) docs(ctx context.Context, path string) ([]any, error) {
 	return splitDocs(path, s)
 }
 
-// splitDocs reads s, what gh printed for path, as ci_gate.py's docs does: one JSON document after
+// splitDocs reads s, what gh printed for path, as the Python ci_gate's docs does: one JSON document after
 // another, skipping between them what Python's str.isspace calls space (pySpace), which is more than
 // JSON's whitespace. A document json.loads cannot read is the Err "unreadable answer for <path>", and an s
 // with no document is the Err "no answer for <path>". A document nested past the decoder's depth is an
@@ -58,7 +58,7 @@ func splitDocs(path, s string) ([]any, error) {
 	return out, nil
 }
 
-// pages gives every page's items under key, as ci_gate.py's pages does (see pageItems). When h's host
+// pages gives every page's items under key, as the Python ci_gate's pages does (see pageItems). When h's host
 // is a pollHost, the read goes through its poll cache (pagesThrough), and else to gh.
 func (h hostCalls) pages(ctx context.Context, path, key string) ([]*Object, error) {
 	src := pageSource{gh: func(args ...string) (string, error) { return h.gh(ctx, args...) }}
@@ -68,7 +68,7 @@ func (h hostCalls) pages(ctx context.Context, path, key string) ([]*Object, erro
 	return pagesThrough(src, path, func(s string) ([]*Object, error) { return pageItems(path, key, s) })
 }
 
-// pageItems is ci_gate.py's accept: the items under key on each page of s, what gh printed for path.
+// pageItems is the Python ci_gate's accept: the items under key on each page of s, what gh printed for path.
 // Each page must be an object whose key is a list of objects and whose total_count is an int as
 // Python's isinstance has it, so true counts, as 1, and 5.0 does not; any other page is the Err
 // "unreadable answer for <path>". Fewer items than the first page's total_count is the Err
@@ -151,12 +151,12 @@ func isStr(v any, want string) bool {
 }
 
 // verdict is what judge and checks make of a commit's runs: the lines for those that went red, for
-// those still to finish and for those that passed, each as ci_gate.py writes it.
+// those still to finish and for those that passed, each as the Python ci_gate writes it.
 type verdict struct{ red, wait, ok []string }
 
-// judge sorts runs as ci_gate.py's judge does: a run whose status is not "completed" waits, a
+// judge sorts runs as the Python ci_gate's judge does: a run whose status is not "completed" waits, a
 // completed one passes with a conclusion in okConclusions and is red with any other. Each line prints
-// a field that is missing or not a string as Python's %s does, so a missing one is "None". ci_gate.py
+// a field that is missing or not a string as Python's %s does, so a missing one is "None". The Python ci_gate
 // appends to its caller's lists; this gives new ones, which a caller appends to its own.
 func judge(runs []*Object) verdict {
 	var v verdict
@@ -174,36 +174,36 @@ func judge(runs []*Object) verdict {
 	return v
 }
 
-// requiredCheck is one status check a base requires, as ci_gate.py's base_rules reads it: its context
+// requiredCheck is one status check a base requires, as the Python ci_gate's base_rules reads it: its context
 // and the app that must report it, where nil (None) or -1 binds it to no app. Both hold what json.loads
 // gave.
 type requiredCheck struct{ context, app any }
 
 // checkCall is what checks reads: a commit, the checks its base requires, and whether a status alone
-// may pass it (ci_gate.py's need_run=False; the zero value is need_run's default, True).
+// may pass it (the Python ci_gate's need_run=False; the zero value is need_run's default, True). With read
+// set, checks judges those runs and statuses and reads none: poll's, from its GraphQL read.
 type checkCall struct {
 	repo, sha   string
 	required    []requiredCheck
 	noRunNeeded bool
+	read        *checkRead
 }
 
-// checks judges a commit's check runs and commit statuses, as ci_gate.py's checks does. It reads the
+// checkRead is a commit's check runs and statuses, in the shapes REST's reads give them.
+type checkRead struct{ runs, sts []*Object }
+
+// checks judges a commit's check runs and commit statuses, as the Python ci_gate's checks does. It reads the
 // runs, then the statuses, and passes either read's error on as it is. With no run and a run needed,
 // "no check runs" waits first. A pending status waits, one not "success" is red, and the rest pass.
 // A required check bound to an app needs a run from that app, and one bound to none needs a run or a
 // status of its name: each one missing waits, last, as "<context> (required, absent)". It takes the
 // required checks as given and never reads them itself.
 //
-// It also gives what ci_gate.py's done collects, for age: each run's completed_at, then each status's
-// updated_at, as read, with nil for one that is missing. ci_gate.py collects them only when the
+// It also gives what the Python ci_gate's done collects, for age: each run's completed_at, then each status's
+// updated_at, as read, with nil for one that is missing. The Python ci_gate collects them only when the
 // caller passes a list for them; collecting them always changes nothing else.
 func (h hostCalls) checks(ctx context.Context, c checkCall) (verdict, []any, error) {
-	commit := "repos/" + c.repo + "/commits/" + c.sha
-	runs, err := h.pages(ctx, commit+"/check-runs?per_page=100", "check_runs")
-	if err != nil {
-		return verdict{}, nil, err
-	}
-	sts, err := h.pages(ctx, commit+"/status?per_page=100", "statuses")
+	runs, sts, err := h.checkReads(ctx, c)
 	if err != nil {
 		return verdict{}, nil, err
 	}
@@ -237,11 +237,25 @@ func (h hostCalls) checks(ctx context.Context, c checkCall) (verdict, []any, err
 	return v, done, nil
 }
 
+// checkReads is the runs and statuses checks judges: c.read's, or REST's reads of them, the runs
+// first.
+func (h hostCalls) checkReads(ctx context.Context, c checkCall) (runs, sts []*Object, err error) {
+	if c.read != nil {
+		return c.read.runs, c.read.sts, nil
+	}
+	commit := "repos/" + c.repo + "/commits/" + c.sha
+	if runs, err = h.pages(ctx, commit+"/check-runs?per_page=100", "check_runs"); err != nil {
+		return nil, nil, err
+	}
+	sts, err = h.pages(ctx, commit+"/status?per_page=100", "statuses")
+	return runs, sts, err
+}
+
 // absentRequired gives the "(required, absent)" lines of checks. Names and app ids match as in
 // Python's sets, by Python's ==, so the app 15368 is the app 15368.0 (see pyKey). A run's app id is
-// ci_gate.py's (r.get("app") or {}).get("id"). An app that is neither falsy nor an object, and a name,
+// the Python ci_gate's (r.get("app") or {}).get("id"). An app that is neither falsy nor an object, and a name,
 // context or app id that is a list or an object, is an error that is not an Err, as Python's
-// AttributeError and TypeError are not ones: ci_gate.py meets these for every run and status, before
+// AttributeError and TypeError are not ones: the Python ci_gate meets these for every run and status, before
 // it reads the required checks.
 func absentRequired(runs, sts []*Object, required []requiredCheck) ([]string, error) {
 	type pair struct{ name, app string }
@@ -278,7 +292,7 @@ func absentRequired(runs, sts []*Object, required []requiredCheck) ([]string, er
 	return absent, nil
 }
 
-// appID is ci_gate.py's (r.get("app") or {}).get("id") on run r.
+// appID is the Python ci_gate's (r.get("app") or {}).get("id") on run r.
 func appID(r *Object) (any, error) {
 	app := pyGet(r, "app")
 	if o, ok := app.(*Object); ok {

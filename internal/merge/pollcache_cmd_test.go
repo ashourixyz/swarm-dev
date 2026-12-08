@@ -30,7 +30,7 @@ type cmdHost struct {
 
 func (h *cmdHost) Run(ctx context.Context, args ...string) iface.GhResult {
 	if _, ok := ctx.Deadline(); ok {
-		h.t.Errorf("gh %q ran under a deadline; poll_cache.py's run has none", args)
+		h.t.Errorf("gh %q ran under a deadline; the Python poll cache's run has none", args)
 	}
 	h.calls = append(h.calls, args)
 	if h.during != nil {
@@ -92,7 +92,7 @@ func (r *cmdRig) entries(t *testing.T) []string {
 	return got
 }
 
-// If the command form took arguments poll_cache.py refuses, or ran a command other than gh, which the
+// If the command form took arguments the Python poll cache refuses, or ran a command other than gh, which the
 // code host cannot run, a caller's typo would read gh or the cache instead of failing; if it wrote its
 // usage anywhere but stderr, or exited with another code, the caller would read the line as gh's
 // answer: this goes red.
@@ -127,7 +127,7 @@ func TestPollCacheRefusesBadUsage(t *testing.T) {
 // If an exit-0 run's stderr were dropped, or written after its stdout, or a kept read replayed it; if
 // the form ran gh with "gh" again as its first argument, under a bound, or with a lock that did not
 // hold the process's pid; or if a second call read gh again where the first kept its answer, the
-// form would differ from poll_cache.py's: this goes red.
+// form would differ from the Python poll cache's: this goes red.
 func TestPollCacheKeepsAnExit0Run(t *testing.T) {
 	r := newCmdRig(t, iface.GhResult{Stdout: []byte("out\n"), Stderr: []byte("note\n")})
 	lock := filepath.Join(r.dir, pollKey(pollForm([]string{"gh", "api", "x"}, ""))+pollLock)
@@ -189,7 +189,7 @@ func TestPollCachePassesOnAFailureAndKeepsNothing(t *testing.T) {
 	}
 }
 
-// pyBytesOut is the out field poll_cache.py's command form kept for a gh that printed
+// pyBytesOut is the out field the Python poll cache's command form kept for a gh that printed
 // "\xffok\xed\xb2\x80\xc3(\n": run by hand with Python 3.14.7 on 2026-12-04, through a stub gh, with
 // the form [["gh", "api", "x"], ""]. Each byte that is not part of a UTF-8 character is its
 // surrogateescape surrogate, an encoded surrogate (\xed\xb2\x80) among them.
