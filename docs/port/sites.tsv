@@ -9,7 +9,6 @@
 bin/lib/agents.sh	agent_where_in	panes	1	helpers-panes
 bin/lib/agents.sh	bg_running	panes	1	helpers-panes
 bin/lib/agents.sh	login_expired	panes	1	helpers-panes
-bin/lib/agents.sh	pane_clear	panes	1	helpers-panes
 bin/lib/agents.sh	recorded_session	panes	1	helpers-panes
 bin/lib/agents.sh	session_mark	panes	1	helpers-panes
 bin/lib/agents.sh	session_mark	report	1	helpers-panes
@@ -19,7 +18,6 @@ bin/lib/agents.sh	session_took	report	1	helpers-panes
 bin/lib/agents.sh	sign_blocked	panes	1	helpers-panes
 bin/lib/agents.sh	sign_held	panes	1	helpers-panes
 bin/lib/agents.sh	test_running	panes	1	helpers-panes
-bin/lib/agents.sh	usage_state	panes	1	helpers-panes
 bin/lib/lifecycle.sh	prompt_lines	panes	1	helpers-panes
 bin/lib/lifecycle.sh	prompt_lines	report	1	helpers-panes
 bin/lib/lifecycle.sh	prompt_lines	session_mtime	1	helpers-panes
