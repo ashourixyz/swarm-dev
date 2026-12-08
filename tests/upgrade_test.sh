@@ -41,8 +41,17 @@ trap 'stop_test_group; rm -rf "${H}"' EXIT
 export CLAUDE_CONFIG_DIR="${H}/claude-config" CLAUDE_PROJECTS_DIR="${H}/claude-config/projects"
 # shellcheck source=upgrade_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/upgrade_fixture.sh"
+# The release this version came in, and one the agents' 0.21.0 already had: only the first is printed.
+printf '[{"name":"v%s","commit":{"sha":"tnew"}},{"name":"v0.21.0","commit":{"sha":"told"}}]\n' "${NEW}" > "${H}/gh/tags"
+python3 -c 'import json, sys; print(json.dumps([{"html_url": "https://github.com/o/r/pull/9", "merge_commit_sha": "tnew",
+  "body": "Release.\n\n## What every project gets on upgrade\n\n- upgrade prints what changed\n\n## Docs\n\nnone\n"}]))' > "${H}/gh/pulls-tnew"
 upgrade e
 check "upgrade e succeeds" "0" "${rc}"
+# If upgrade stops printing what changed since its agents' version, or prints it after it moved one,
+# a lead keeps working around gaps the release closed: this goes red.
+check "before it moves any agent, it prints what changed since 0.21.0: this version's section, under its version" \
+  "What changed from 0.21.0 to ${NEW}:||## v${NEW}||  - upgrade prints what changed||Release pages: https://github.com/ashourixyz/swarm-dev/releases/tag/v${NEW} https://github.com/ashourixyz/swarm-dev/releases|will move: conduct-e b1 b2" \
+  "$(sed -n '/^What changed from /,/^will move:/p' "${H}/out" | paste -sd'|' -)"
 n="$(grep -c '^agent list' "${LOG}")"   # 19 when each agent's pane was its own herdr read
 check "herdr's agent list is read once a round, not once an agent" "yes" "$( ((n <= 8)) && echo yes || echo "no, ${n} reads")"
 HANDOVER="$(ls "${P}"/.swarm/handover-e-*.md 2>/dev/null || true)"
@@ -314,6 +323,11 @@ check "an unread list skips nobody and says it was not read" "0|0|1|yes" \
 # Its will move: line says the agents are not known: a later read comes after no closed check, so a
 # list printed then could name a closed agent.
 check "its will move: line says the agents are not known, once" "will move: not known, as herdr's agent list could not be read before the first round" "$(grep '^will move:' "${H}/out")"
+# If what changed were printed only with the first will move: line, a run whose first read failed
+# would never print it: this goes red. It comes once, from the first round that read the list, before
+# any agent of it moved.
+check "it still prints what changed, once, before it moves an agent" "1|What changed from 0.21.0 to ${NEW}:" \
+  "$(grep -c '^What changed from ' "${H}/out")|$(grep -E '^What changed from |^[a-z0-9-]+: 0\.21\.0 -> ' "${H}/out" | head -1)"
 
 # --- A builder the conductor starts before it writes its handover is restarted too.
 printf -- '---\nkind: code\nstatus: ready\nepic: e\n---\n\n# b4\n' > "${P}/docs/stories/b4.md"

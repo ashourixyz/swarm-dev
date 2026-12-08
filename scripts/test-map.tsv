@@ -138,6 +138,8 @@ internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_
 # reconcile's closed-PR read and its _combined-into entry: reconcile_combined_test.sh drives reconcile
 # through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# upgrade's _whats-new entry: upgrade_test.sh and upgrade_detached_test.sh drive it through upgrade
+internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # A held review's record: review_held_test.sh drives swarm.sh review through mark_review to the _review-held entry.
 internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and
