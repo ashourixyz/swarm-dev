@@ -7,6 +7,7 @@
 package sections
 
 import (
+	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -14,17 +15,33 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// Input is what one run of a section gets: the arguments its runner passes after the section's name,
+// ExitReported is the exit code of a section that printed its own error line through Fail. flow's
+// runner, bin/lib/flow_report.py, names it EXIT_REPORTED: for it, the run fails and the runner adds no
+// "exit <code>" line of its own. Nothing else in the binary exits with it, but the flow fixture
+// given the epic exit-100.
+const ExitReported = 100
+
+// Input is what one run of a section gets: its name, the arguments its runner passes after the name,
 // the runner's environment, read through Getenv, the streams it writes to, the code host it calls gh
 // through, the store it reads files through and the repo it runs git through. A section reaches gh,
-// files and git only through these, and the time only through internal/clock.
+// files and git only through these, and the time only through internal/clock. A section calls gh
+// through Host with a bound on each call, as report.GH's Call does.
 type Input struct {
+	Name           string
 	Args           []string
 	Getenv         func(string) string
 	Stdout, Stderr io.Writer
 	Host           iface.CodeHost
 	Store          iface.Store
 	Repo           iface.Repo
+}
+
+// Fail ends a section that failed: it writes "error: <Name>: <msg>" and a newline to Stdout, the line
+// flow prints under the heading of a .py section that raises, and returns ExitReported for the section
+// to exit with. Only flow's runner reads ExitReported; retro's prints it as "exit 100".
+func (in Input) Fail(msg string) int {
+	_, _ = fmt.Fprintf(in.Stdout, "error: %s: %s\n", in.Name, msg)
+	return ExitReported
 }
 
 // Section is one section of a runner.
