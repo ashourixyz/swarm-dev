@@ -7,6 +7,7 @@ config
 dropped_entry_scan
 flow_sections
 gate_next_cached
+goal_entry
 hook_idle
 login_expired
 mtime
