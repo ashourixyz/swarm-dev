@@ -1,0 +1,1779 @@
+{
+ "backlog": "conduct-backlog-proj-ab12",
+ "bad_wait": {
+  "error": "invalid literal for int() with base 10: 'x5'",
+  "rows": [
+   {
+    "date": "2026-12-01",
+    "epic": "",
+    "ready_wait_min": "x5",
+    "slug": "bad-wait",
+    "started": "2026-12-01T15:00:00Z"
+   },
+   {
+    "date": "2026-12-01",
+    "epic": "",
+    "ready_wait_min": "still read only from the first",
+    "slug": "bad-wait",
+    "started": "2026-12-01T15:10:00Z"
+   }
+  ]
+ },
+ "builds": [
+  [
+   "twin",
+   1796137200.0,
+   1796137800.0
+  ],
+  [
+   "twin",
+   1796137800.0,
+   1796137800.0
+  ],
+  [
+   "retry",
+   1796137200.0,
+   1796138400.0
+  ],
+  [
+   "retry",
+   1796138400.0,
+   1796139600.0
+  ],
+  [
+   "rev",
+   1796137200.0,
+   1796139000.0
+  ],
+  [
+   "rev",
+   1796140800.0,
+   1796187600.0
+  ],
+  [
+   "kept",
+   1796137200.0,
+   1796139000.0
+  ],
+  [
+   "kept",
+   1796140800.0,
+   1796187600.0
+  ],
+  [
+   "reset-late",
+   1796140800.0,
+   1796187600.0
+  ],
+  [
+   "reset-early",
+   1796140800.0,
+   1796187600.0
+  ],
+  [
+   "reopen",
+   1796140800.0,
+   1796187600.0
+  ],
+  [
+   "fin",
+   1796137200.0,
+   1796138700.0
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137200.0,
+   1796139300.0
+  ],
+  [
+   "naive",
+   1796139000.0,
+   1796187600.0
+  ],
+  [
+   "no-day",
+   1796101200.0,
+   1796187600.0
+  ]
+ ],
+ "built_since": [
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137199.0,
+   "~",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137199.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137199.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137199.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137200.0,
+   "~",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137200.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137200.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796137200.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796139300.0,
+   "~",
+   false
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796139300.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796139300.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "a-story-whose-slug-runs-past-the-agent-name-cap",
+   1796139300.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "fin",
+   1796137199.0,
+   "~",
+   true
+  ],
+  [
+   "fin",
+   1796137199.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "fin",
+   1796137199.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "fin",
+   1796137199.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "fin",
+   1796137200.0,
+   "~",
+   true
+  ],
+  [
+   "fin",
+   1796137200.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "fin",
+   1796137200.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "fin",
+   1796137200.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "fin",
+   1796138700.0,
+   "~",
+   false
+  ],
+  [
+   "fin",
+   1796138700.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "fin",
+   1796138700.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "fin",
+   1796138700.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "kept",
+   1796137199.0,
+   "~",
+   true
+  ],
+  [
+   "kept",
+   1796137199.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "kept",
+   1796137199.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "kept",
+   1796137199.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "kept",
+   1796137200.0,
+   "~",
+   true
+  ],
+  [
+   "kept",
+   1796137200.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "kept",
+   1796137200.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "kept",
+   1796137200.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "kept",
+   1796139000.0,
+   "~",
+   true
+  ],
+  [
+   "kept",
+   1796139000.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "kept",
+   1796139000.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "kept",
+   1796139000.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "kept",
+   1796140799.0,
+   "~",
+   true
+  ],
+  [
+   "kept",
+   1796140799.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "kept",
+   1796140799.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "kept",
+   1796140799.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "kept",
+   1796140800.0,
+   "~",
+   true
+  ],
+  [
+   "kept",
+   1796140800.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "kept",
+   1796140800.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "kept",
+   1796140800.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "kept",
+   1796187600.0,
+   "~",
+   false
+  ],
+  [
+   "kept",
+   1796187600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "kept",
+   1796187600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "kept",
+   1796187600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "naive",
+   1796138999.0,
+   "~",
+   true
+  ],
+  [
+   "naive",
+   1796138999.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "naive",
+   1796138999.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "naive",
+   1796138999.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "naive",
+   1796139000.0,
+   "~",
+   true
+  ],
+  [
+   "naive",
+   1796139000.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "naive",
+   1796139000.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "naive",
+   1796139000.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "naive",
+   1796187600.0,
+   "~",
+   false
+  ],
+  [
+   "naive",
+   1796187600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "naive",
+   1796187600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "naive",
+   1796187600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "no-day",
+   1796101199.0,
+   "~",
+   true
+  ],
+  [
+   "no-day",
+   1796101199.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "no-day",
+   1796101199.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "no-day",
+   1796101199.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "no-day",
+   1796101200.0,
+   "~",
+   true
+  ],
+  [
+   "no-day",
+   1796101200.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "no-day",
+   1796101200.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "no-day",
+   1796101200.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "no-day",
+   1796187600.0,
+   "~",
+   false
+  ],
+  [
+   "no-day",
+   1796187600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "no-day",
+   1796187600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "no-day",
+   1796187600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "reopen",
+   1796140799.0,
+   "~",
+   true
+  ],
+  [
+   "reopen",
+   1796140799.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "reopen",
+   1796140799.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "reopen",
+   1796140799.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "reopen",
+   1796140800.0,
+   "~",
+   true
+  ],
+  [
+   "reopen",
+   1796140800.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "reopen",
+   1796140800.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "reopen",
+   1796140800.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "reopen",
+   1796187600.0,
+   "~",
+   false
+  ],
+  [
+   "reopen",
+   1796187600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "reopen",
+   1796187600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "reopen",
+   1796187600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "reset-early",
+   1796140799.0,
+   "~",
+   true
+  ],
+  [
+   "reset-early",
+   1796140799.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "reset-early",
+   1796140799.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "reset-early",
+   1796140799.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "reset-early",
+   1796140800.0,
+   "~",
+   true
+  ],
+  [
+   "reset-early",
+   1796140800.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "reset-early",
+   1796140800.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "reset-early",
+   1796140800.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "reset-early",
+   1796187600.0,
+   "~",
+   false
+  ],
+  [
+   "reset-early",
+   1796187600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "reset-early",
+   1796187600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "reset-early",
+   1796187600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "reset-late",
+   1796140799.0,
+   "~",
+   true
+  ],
+  [
+   "reset-late",
+   1796140799.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "reset-late",
+   1796140799.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "reset-late",
+   1796140799.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "reset-late",
+   1796140800.0,
+   "~",
+   true
+  ],
+  [
+   "reset-late",
+   1796140800.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "reset-late",
+   1796140800.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "reset-late",
+   1796140800.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "reset-late",
+   1796187600.0,
+   "~",
+   false
+  ],
+  [
+   "reset-late",
+   1796187600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "reset-late",
+   1796187600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "reset-late",
+   1796187600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "retry",
+   1796137199.0,
+   "~",
+   true
+  ],
+  [
+   "retry",
+   1796137199.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "retry",
+   1796137199.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "retry",
+   1796137199.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "retry",
+   1796137200.0,
+   "~",
+   true
+  ],
+  [
+   "retry",
+   1796137200.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "retry",
+   1796137200.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "retry",
+   1796137200.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "retry",
+   1796138399.0,
+   "~",
+   true
+  ],
+  [
+   "retry",
+   1796138399.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "retry",
+   1796138399.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "retry",
+   1796138399.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "retry",
+   1796138400.0,
+   "~",
+   true
+  ],
+  [
+   "retry",
+   1796138400.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "retry",
+   1796138400.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "retry",
+   1796138400.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "retry",
+   1796139600.0,
+   "~",
+   false
+  ],
+  [
+   "retry",
+   1796139600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "retry",
+   1796139600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "retry",
+   1796139600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "rev",
+   1796137199.0,
+   "~",
+   true
+  ],
+  [
+   "rev",
+   1796137199.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "rev",
+   1796137199.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "rev",
+   1796137199.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "rev",
+   1796137200.0,
+   "~",
+   true
+  ],
+  [
+   "rev",
+   1796137200.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "rev",
+   1796137200.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "rev",
+   1796137200.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "rev",
+   1796139000.0,
+   "~",
+   true
+  ],
+  [
+   "rev",
+   1796139000.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "rev",
+   1796139000.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "rev",
+   1796139000.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "rev",
+   1796140799.0,
+   "~",
+   true
+  ],
+  [
+   "rev",
+   1796140799.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "rev",
+   1796140799.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "rev",
+   1796140799.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "rev",
+   1796140800.0,
+   "~",
+   true
+  ],
+  [
+   "rev",
+   1796140800.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "rev",
+   1796140800.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "rev",
+   1796140800.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "rev",
+   1796187600.0,
+   "~",
+   false
+  ],
+  [
+   "rev",
+   1796187600.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "rev",
+   1796187600.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "rev",
+   1796187600.0,
+   "2026-12-02",
+   false
+  ],
+  [
+   "twin",
+   1796137199.0,
+   "~",
+   true
+  ],
+  [
+   "twin",
+   1796137199.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "twin",
+   1796137199.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "twin",
+   1796137199.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "twin",
+   1796137200.0,
+   "~",
+   true
+  ],
+  [
+   "twin",
+   1796137200.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "twin",
+   1796137200.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "twin",
+   1796137200.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "twin",
+   1796137799.0,
+   "~",
+   true
+  ],
+  [
+   "twin",
+   1796137799.0,
+   "2026-11-30",
+   true
+  ],
+  [
+   "twin",
+   1796137799.0,
+   "2026-12-01",
+   true
+  ],
+  [
+   "twin",
+   1796137799.0,
+   "2026-12-02",
+   true
+  ],
+  [
+   "twin",
+   1796137800.0,
+   "~",
+   false
+  ],
+  [
+   "twin",
+   1796137800.0,
+   "2026-11-30",
+   false
+  ],
+  [
+   "twin",
+   1796137800.0,
+   "2026-12-01",
+   false
+  ],
+  [
+   "twin",
+   1796137800.0,
+   "2026-12-02",
+   false
+  ]
+ ],
+ "closes": {
+  "a-story-whose-slug-runs-past-the-agent-name-cap": [
+   1796139300.0
+  ],
+  "conduct-backlog": [
+   1796137800.0
+  ],
+  "conduct-backlog-proj-ab12": [
+   1796138700.0
+  ],
+  "conduct-e1": [
+   1796139000.0
+  ],
+  "kept": [
+   1796139000.0
+  ],
+  "retry": [
+   1796138400.0,
+   1796139600.0
+  ],
+  "rev": [
+   1796139000.0,
+   1796140200.0
+  ],
+  "twin": [
+   1796137800.0,
+   1796137800.0
+  ]
+ },
+ "conducts": {
+  "--backlog": [
+   1796137200.0,
+   1796138400.0,
+   1796139600.0,
+   1796141400.0
+  ],
+  "e1": [
+   1796137200.0,
+   1796140800.0
+  ],
+  "e2": [
+   1796137200.0
+  ],
+  "e3": [
+   1796137200.0
+  ]
+ },
+ "epic_of": {
+  "a-story-whose-slug-runs-past-the-agent-name-cap": "e1",
+  "fin": "e3",
+  "kept": "",
+  "naive": "",
+  "no-day": "",
+  "reopen": "e3",
+  "reset-early": "e2",
+  "reset-late": "e2",
+  "retry": "e1",
+  "rev": "e1",
+  "twin": "e1"
+ },
+ "events": [
+  [
+   1796137800.0,
+   "close",
+   "twin",
+   "ok"
+  ],
+  [
+   1796137800.0,
+   "close",
+   "twin",
+   "ok"
+  ],
+  [
+   1796138400.0,
+   "close",
+   "retry",
+   "ok"
+  ],
+  [
+   1796139600.0,
+   "close",
+   "retry",
+   "ok"
+  ],
+  [
+   1796138400.0,
+   "review",
+   "rev",
+   "ok"
+  ],
+  [
+   1796139000.0,
+   "close",
+   "rev",
+   "ok"
+  ],
+  [
+   1796140200.0,
+   "close:drop",
+   "rev",
+   "ok"
+  ],
+  [
+   1796139000.0,
+   "kept",
+   "kept",
+   "ok"
+  ],
+  [
+   1796139000.0,
+   "close",
+   "kept",
+   "ok"
+  ],
+  [
+   1796139900.0,
+   "reset",
+   "kept",
+   "ok"
+  ],
+  [
+   1796139900.0,
+   "reset:held",
+   "reset-late",
+   "ok"
+  ],
+  [
+   1796138100.0,
+   "reset",
+   "reset-early",
+   "ok"
+  ],
+  [
+   1796140200.0,
+   "reconcile",
+   "reopen",
+   "ok (reopened)"
+  ],
+  [
+   1796138700.0,
+   "reconcile",
+   "fin",
+   "ok (finished: merged)"
+  ],
+  [
+   1796138760.0,
+   "reconcile",
+   "fin",
+   "ok (other)"
+  ],
+  [
+   1796139300.0,
+   "close",
+   "a-story-whose-slug-runs-past-the",
+   "ok"
+  ],
+  [
+   1796137500.0,
+   "unblock",
+   "naive",
+   "ok"
+  ],
+  [
+   1796137200.0,
+   "conduct",
+   "e1",
+   "ok"
+  ],
+  [
+   1796139000.0,
+   "close",
+   "conduct-e1",
+   "ok"
+  ],
+  [
+   1796140800.0,
+   "conduct",
+   "e1",
+   "ok"
+  ],
+  [
+   1796142300.0,
+   "report",
+   "e1",
+   "ok (2026-12-01T16:20:00Z)"
+  ],
+  [
+   1796137200.0,
+   "conduct",
+   "e2",
+   "ok"
+  ],
+  [
+   1796137500.0,
+   "report",
+   "e2",
+   "ok"
+  ],
+  [
+   1796137200.0,
+   "conduct",
+   "e3",
+   "ok"
+  ],
+  [
+   1796137200.0,
+   "conduct",
+   "--backlog",
+   "ok"
+  ],
+  [
+   1796137800.0,
+   "close",
+   "conduct-backlog",
+   "ok"
+  ],
+  [
+   1796138400.0,
+   "conduct",
+   "--backlog",
+   "ok"
+  ],
+  [
+   1796138700.0,
+   "close:retire",
+   "conduct-backlog-proj-ab12",
+   "ok"
+  ],
+  [
+   1796139600.0,
+   "conduct",
+   "--backlog",
+   "ok"
+  ],
+  [
+   1796140260.0,
+   "report",
+   "backlog",
+   "ok (2026-12-01T15:50:00Z)"
+  ],
+  [
+   1796141400.0,
+   "conduct",
+   "--backlog",
+   "ok"
+  ],
+  [
+   1796137380.0,
+   "unblock",
+   "tail",
+   "ok"
+  ],
+  [
+   1796155560.0,
+   "unblock",
+   "naive",
+   "ok"
+  ],
+  [
+   1796137620.0,
+   "unblock",
+   "cr-only",
+   "ok"
+  ]
+ ],
+ "events_tsv": "2026-12-01T15:10:00Z\tclose\ttwin\t%1\tok\n2026-12-01T15:10:00Z\tclose\ttwin\t%1\tok\n2026-12-01T15:20:00Z\tclose\tretry\t%1\tok\n2026-12-01T15:40:00Z\tclose\tretry\t%1\tok\n2026-12-01T15:20:00Z\treview\trev\t%1\tok\n2026-12-01T15:30:00Z\tclose\trev\t%1\tok\n2026-12-01T15:50:00Z\tclose:drop\trev\t%1\tok\n2026-12-01T15:30:00Z\tkept\tkept\t%1\tok\n2026-12-01T15:30:00Z\tclose\tkept\t%1\tok\n2026-12-01T15:45:00Z\treset\tkept\t%1\tok\n2026-12-01T15:45:00Z\treset:held\treset-late\t%1\tok\n2026-12-01T15:15:00Z\treset\treset-early\t%1\tok\n2026-12-01T15:50:00Z\treconcile\treopen\t%1\tok (reopened)\n2026-12-01T15:25:00Z\treconcile\tfin\t%1\tok (finished: merged)\n2026-12-01T15:26:00Z\treconcile\tfin\t%1\tok (other)\n2026-12-01T15:35:00Z\tclose\ta-story-whose-slug-runs-past-the\t%1\tok\n2026-12-01T15:05:00Z\tunblock\tnaive\t%1\tok\n2026-12-01T15:00:00Z\tconduct\te1\t%1\tok\n2026-12-01T15:30:00Z\tclose\tconduct-e1\t%1\tok\n2026-12-01T16:00:00Z\tconduct\te1\t%1\tok\n2026-12-01T16:25:00Z\treport\te1\t%1\tok (2026-12-01T16:20:00Z)\n2026-12-01T15:00:00Z\tconduct\te2\t%1\tok\n2026-12-01T15:05:00Z\treport\te2\t%1\tok\n2026-12-01T15:00:00Z\tconduct\te3\t%1\tok\n2026-12-01T15:00:00Z\tconduct\t--backlog\t%1\tok\n2026-12-01T15:10:00Z\tclose\tconduct-backlog\t%1\tok\n2026-12-01T15:20:00Z\tconduct\t--backlog\t%1\tok\n2026-12-01T15:25:00Z\tclose:retire\tconduct-backlog-proj-ab12\t%1\tok\n2026-12-01T15:40:00Z\tconduct\t--backlog\t%1\tok\n2026-12-01T15:51:00Z\treport\tbacklog\t%1\tok (2026-12-01T15:50:00Z)\n2026-12-01T16:10:00Z\tconduct\t--backlog\t%1\tok\n2026-12-01T15:01:00Z\tunblock\tnot-ok\t%1\tfailed: no story\n2026-12-01T15:02:00Z\tunblock\tnot-ok\t%1\tokay\n2026-12-01T15:03:00Z\tunblock\ttail\t%1\tok ~~ pr=1\n2026-12-01T15:04:00Z\tunblock\tshort\t%1\nnot a time\tunblock\tbad-time\t%1\tok\r\n2026-12-01T15:06:00\tunblock\tnaive\t%1\tok\r2026-12-01T15:07:00Z\tunblock\tcr-only\t%1\tok\n",
+ "full": {
+  "--backlog": "--backlog",
+  "a-story-whose-slug-runs-past-the": "a-story-whose-slug-runs-past-the-agent-name-cap",
+  "a-story-whose-slug-runs-past-the-agent-name-cap": "a-story-whose-slug-runs-past-the-agent-name-cap",
+  "backlog": "backlog",
+  "bad-wait": "bad-wait",
+  "conduct-backlog": "conduct-backlog",
+  "conduct-backlog-proj-ab12": "conduct-backlog-proj-ab12",
+  "conduct-e1": "conduct-e1",
+  "cr-only": "cr-only",
+  "e1": "e1",
+  "e2": "e2",
+  "e3": "e3",
+  "fin": "fin",
+  "kept": "kept",
+  "naive": "naive",
+  "no-day": "no-day",
+  "reopen": "reopen",
+  "reset-early": "reset-early",
+  "reset-late": "reset-late",
+  "retry": "retry",
+  "rev": "rev",
+  "tail": "tail",
+  "twin": "twin"
+ },
+ "hi": 1796187600.0,
+ "readied": {
+  "a-story-whose-slug-runs-past-the-agent-name-cap": [
+   1796139300.0
+  ],
+  "conduct-backlog": [
+   1796137800.0
+  ],
+  "conduct-backlog-proj-ab12": [
+   1796138700.0
+  ],
+  "conduct-e1": [
+   1796139000.0
+  ],
+  "cr-only": [
+   1796137620.0
+  ],
+  "fin": [],
+  "kept": [
+   1796139900.0
+  ],
+  "naive": [
+   1796137500.0,
+   1796155560.0
+  ],
+  "no-day": [],
+  "reopen": [
+   1796140200.0
+  ],
+  "reset-early": [
+   1796138100.0
+  ],
+  "reset-late": [
+   1796139900.0
+  ],
+  "retry": [
+   1796138400.0,
+   1796139600.0
+  ],
+  "rev": [
+   1796140200.0
+  ],
+  "tail": [
+   1796137380.0
+  ],
+  "twin": [
+   1796137800.0,
+   1796137800.0
+  ]
+ },
+ "readies": {
+  "cr-only": [
+   1796137620.0
+  ],
+  "kept": [
+   1796139900.0
+  ],
+  "naive": [
+   1796137500.0,
+   1796155560.0
+  ],
+  "reopen": [
+   1796140200.0
+  ],
+  "reset-early": [
+   1796138100.0
+  ],
+  "reset-late": [
+   1796139900.0
+  ],
+  "tail": [
+   1796137380.0
+  ]
+ },
+ "ready": [
+  [
+   "rev",
+   1796136300.0,
+   1796137200.0
+  ],
+  [
+   "reset-late",
+   1796139900.0,
+   1796140800.0
+  ],
+  [
+   "reset-early",
+   1796139000.0,
+   1796140800.0
+  ],
+  [
+   "reopen",
+   1796140200.0,
+   1796140800.0
+  ],
+  [
+   "fin",
+   1796136780.0,
+   1796137200.0
+  ],
+  [
+   "naive",
+   1796138880.0,
+   1796139000.0
+  ],
+  [
+   "twin",
+   1796137800.0,
+   1796137800.0
+  ],
+  [
+   "retry",
+   1796138400.0,
+   1796138400.0
+  ],
+  [
+   "rev",
+   1796140200.0,
+   1796140800.0
+  ],
+  [
+   "kept",
+   1796139900.0,
+   1796140800.0
+  ]
+ ],
+ "recorded": {
+  "python": "3.14.7",
+  "tz": "America/New_York"
+ },
+ "report_mtime_ns": {
+  "conduct-backlog.report.md": 1796142600000000000,
+  "conduct-e3.report.md": 1796137920500000123
+ },
+ "reports": {
+  "--backlog": [
+   1796140200.0
+  ],
+  "e1": [
+   1796142000.0
+  ]
+ },
+ "reviews": {
+  "kept": [
+   1796139000.0
+  ],
+  "rev": [
+   1796138400.0
+  ]
+ },
+ "rows": [
+  {
+   "date": "2026-12-01",
+   "epic": "e1",
+   "ready_wait_min": "",
+   "slug": "twin",
+   "started": "2026-12-01T15:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "",
+   "ready_wait_min": "",
+   "slug": "twin",
+   "started": ""
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "e1",
+   "ready_wait_min": "",
+   "slug": "retry",
+   "started": "2026-12-01T15:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "",
+   "ready_wait_min": "",
+   "slug": "retry",
+   "started": "2026-12-01T15:20:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "e1",
+   "ready_wait_min": "15",
+   "slug": "rev",
+   "started": "2026-12-01T15:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "",
+   "ready_wait_min": "",
+   "slug": "rev",
+   "started": "2026-12-01T16:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "",
+   "ready_wait_min": "",
+   "slug": "kept",
+   "started": "2026-12-01T15:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "",
+   "ready_wait_min": "",
+   "slug": "kept",
+   "started": "2026-12-01T16:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "e2",
+   "ready_wait_min": "30",
+   "slug": "reset-late",
+   "started": "2026-12-01T16:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "e2",
+   "ready_wait_min": "30",
+   "slug": "reset-early",
+   "started": "2026-12-01T16:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "e3",
+   "ready_wait_min": "",
+   "slug": "reopen",
+   "started": "2026-12-01T16:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "e3",
+   "ready_wait_min": " 7 ",
+   "slug": "fin",
+   "started": "2026-12-01T15:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "e1",
+   "ready_wait_min": "",
+   "slug": "a-story-whose-slug-runs-past-the-agent-name-cap",
+   "started": "2026-12-01T15:00:00Z"
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "",
+   "ready_wait_min": "+2",
+   "slug": "naive",
+   "started": "2026-12-01T15:30:00Z"
+  },
+  {
+   "date": "",
+   "epic": "",
+   "ready_wait_min": "",
+   "slug": "no-day",
+   "started": ""
+  },
+  {
+   "date": "2026-12-01",
+   "epic": "",
+   "ready_wait_min": "",
+   "slug": "no-day",
+   "started": "-"
+  }
+ ],
+ "runs": {
+  "--backlog": [
+   [
+    1796137200.0,
+    1796137800.0
+   ],
+   [
+    1796138400.0,
+    1796138700.0
+   ],
+   [
+    1796139600.0,
+    1796140200.0
+   ],
+   [
+    1796141400.0,
+    1796142600.0
+   ]
+  ],
+  "e1": [
+   [
+    1796137200.0,
+    1796139000.0
+   ],
+   [
+    1796140800.0,
+    1796142000.0
+   ]
+  ],
+  "e2": [
+   [
+    1796137200.0,
+    1796187600.0
+   ]
+  ],
+  "e3": [
+   [
+    1796137200.0,
+    1796137920.5000002
+   ]
+  ],
+  "e4": []
+ },
+ "starts": {
+  "a-story-whose-slug-runs-past-the-agent-name-cap": [
+   1796137200.0
+  ],
+  "fin": [
+   1796137200.0
+  ],
+  "kept": [
+   1796137200.0,
+   1796140800.0
+  ],
+  "naive": [
+   1796139000.0
+  ],
+  "no-day": [
+   1796101200.0
+  ],
+  "reopen": [
+   1796140800.0
+  ],
+  "reset-early": [
+   1796140800.0
+  ],
+  "reset-late": [
+   1796140800.0
+  ],
+  "retry": [
+   1796137200.0,
+   1796138400.0
+  ],
+  "rev": [
+   1796137200.0,
+   1796140800.0
+  ],
+  "twin": [
+   1796137200.0,
+   1796137800.0
+  ]
+ },
+ "stops": {
+  "a-story-whose-slug-runs-past-the-agent-name-cap": [
+   1796139300.0
+  ],
+  "conduct-backlog": [
+   1796137800.0
+  ],
+  "conduct-backlog-proj-ab12": [
+   1796138700.0
+  ],
+  "conduct-e1": [
+   1796139000.0
+  ],
+  "fin": [
+   1796138700.0
+  ],
+  "kept": [
+   1796139000.0
+  ],
+  "retry": [
+   1796138400.0,
+   1796139600.0
+  ],
+  "rev": [
+   1796139000.0,
+   1796140200.0
+  ],
+  "twin": [
+   1796137800.0,
+   1796137800.0
+  ]
+ }
+}
