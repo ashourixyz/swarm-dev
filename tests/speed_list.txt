@@ -8,6 +8,7 @@ dropped_entry_scan
 flow_sections
 gate_next_cached
 hook_idle
+mtime
 next
 outcomes
 resend_box
@@ -17,6 +18,7 @@ retro_sections
 session_state_waiting
 session_took_log
 status
+stuck_rows_blocked
 test_running_pane
 tidy
 trusted_git
