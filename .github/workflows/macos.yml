@@ -22,7 +22,7 @@ jobs:
   # One job, not a Linux job and a macOS job under one name: GitHub counts a skipped job as passed, so a
   # skipped twin would report macos-tests green on the merge group whatever the macOS run did.
   macos-tests:
-    runs-on: ${{ 'macos-15' }} # macos-15 is arm64
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }} # macos-15 is arm64
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR
@@ -46,25 +46,20 @@ jobs:
         if: github.event_name == 'pull_request'
         run: echo "macos-tests runs on macOS in the merge queue and on main, not on a pull request."
       - name: Checkout
-        if: true
+        if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the gate diffs against the PR's base
           persist-credentials: false
       # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
       - name: Set up Go from go.mod
-        if: true
+        if: github.event_name != 'pull_request'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # The module has no go.sum (standard library only), so the cache key hashes go.mod. The cache holds
-          # Go's build cache, mostly the compiled standard library, which a cold macOS runner rebuilds in
-          # every go test and make test. A PR's run never reaches this step, so only main and the merge
-          # queue write it, and a cache hit changes no result: Go checks each cached package by content.
-          cache: true
-          cache-dependency-path: go.mod
+          cache: false
       - name: Gate a board-only or version-only PR
-        if: true
+        if: github.event_name != 'pull_request'
         id: gate
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
@@ -74,7 +69,7 @@ jobs:
           git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
           bash "${RUNNER_TEMP}/board-only.sh"
       - name: Put macOS's bash 3.2 first on PATH
-        if: true && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
         # PATH takes directories, so /bin/bash gets one of its own. It keeps bash 3.2 first even when the
         # runner image or an earlier step puts another bash, such as Homebrew's bash 5, ahead of /bin.
         # $GITHUB_PATH puts it first for every later step: make test runs `bash scripts/test.sh`, and each
@@ -83,11 +78,17 @@ jobs:
           mkdir "${RUNNER_TEMP}/bash32"
           ln -s /bin/bash "${RUNNER_TEMP}/bash32/bash"
           echo "${RUNNER_TEMP}/bash32" >> "${GITHUB_PATH}"
+      # TestBashCompare runs bash over the whole board and takes about 4 minutes on a macOS runner, where a
+      # process start is slow. The merge queue skips it to stay under 3 minutes. main runs it after each
+      # merge, so a difference between the Go and bash 3.2 still turns main red.
+      - name: Run the Go tests (the merge queue skips TestBashCompare)
+        if: github.event_name == 'merge_group' && steps.gate.outputs.board_only != 'true'
+        run: go test -skip '^TestBashCompare$' ./...
       - name: Run the Go tests
-        if: true && steps.gate.outputs.board_only != 'true'
-        run: go test -skip TestBashCompare ./...
+        if: github.event_name == 'push' && steps.gate.outputs.board_only != 'true'
+        run: go test ./...
       - name: Check bash on PATH is 3.2
-        if: true && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
         run: |
           version="$(bash --version | head -n 1)"
           echo "${version}"
@@ -96,5 +97,5 @@ jobs:
             *) echo "bash on PATH is not 3.2: $(command -v bash)" >&2; exit 1 ;;
           esac
       - name: Run the bash subset (make test)
-        if: true && steps.gate.outputs.board_only != 'true'
+        if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
         run: make test TESTS="${SUBSET}" JOBS=2
