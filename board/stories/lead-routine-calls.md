@@ -1,6 +1,6 @@
 ---
 kind: docs
-status: blocked
+status: ready
 epic: v041-fixes-speed
 fix: true
 depends_on: []
