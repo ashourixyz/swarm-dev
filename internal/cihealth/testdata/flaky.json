@@ -1,0 +1,1984 @@
+{
+ "python": "3.14.7",
+ "cases": [
+  {
+   "name": "a FAIL line quoted inside a test's output counts once, and the log is cached",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 10,
+       "headSha": "s1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 11,
+       "headSha": "s1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T11:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "run",
+      "view",
+      "10",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z ok 1\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\ntest\tRun tests\t2026-11-02T10:00:01.5Z     FAIL tests/b_test.sh 3s\ntest\tRun tests\t2026-11-02T10:00:01.5Z echo \"FAIL tests/c_test.sh 1s\"\ntest\tRun tests\t2026-11-02T10:00:01.5Z + FAIL tests/d_test.sh 2s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s   \ntest\tRun tests\tFAIL tests/e_test.sh 4s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [
+      [
+       "tests/a_test.sh",
+       "1",
+       "2026-11-02",
+       "https://github.com/o/r/actions/runs/10/attempts/1"
+      ]
+     ],
+     "lines": [],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "10",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/logs/10-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+     },
+     "error": "gh run view 10 -R o/r --attempt 1 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 1
+    },
+    {
+     "rows": [
+      [
+       "tests/a_test.sh",
+       "1",
+       "2026-11-02",
+       "https://github.com/o/r/actions/runs/10/attempts/1"
+      ]
+     ],
+     "lines": [],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/logs/10-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+     },
+     "error": "gh api repos/o/r/pulls/1: no recorded answer",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "a TIMEOUT line and a job that ended without a result",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 20,
+       "headSha": "s2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 3,
+       "createdAt": "2026-11-03T09:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "api",
+      "repos/o/r/actions/runs/20/attempts/1"
+     ],
+     "out": "{\"conclusion\": \"timed_out\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "api",
+      "repos/o/r/actions/runs/20/attempts/2"
+     ],
+     "out": "{\"conclusion\": \"failure\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "20",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 600s\ntest\tRun tests\t2026-11-02T10:00:01.5Z TIMEOUT tests/half_test.sh after\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/x_test.sh 1s trailing\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "20",
+      "-R",
+      "o/r",
+      "--attempt",
+      "2",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/gone_test.sh: its job ended without a result\ntest\tRun tests\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 9s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [
+      [
+       "tests/gone_test.sh",
+       "1",
+       "2026-11-03",
+       "https://github.com/o/r/actions/runs/20/attempts/2"
+      ],
+      [
+       "tests/slow_test.sh",
+       "1",
+       "2026-11-03",
+       "https://github.com/o/r/actions/runs/20/attempts/1"
+      ]
+     ],
+     "lines": [],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs/20/attempts/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs/20/attempts/2"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "20",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "20",
+        "-R",
+        "o/r",
+        "--attempt",
+        "2",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/logs/20-2.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/gone_test.sh: its job ended without a result\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 9s\"}",
+      "o--r/logs/20-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z TIMEOUT tests/slow_test.sh after 600s\"}",
+      "o--r/attempts/20-2.json": "{\"conclusion\": \"failure\"}",
+      "o--r/attempts/20-1.json": "{\"conclusion\": \"timed_out\"}"
+     },
+     "error": "gh run view 20 -R o/r --attempt 2 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 4
+    }
+   ]
+  },
+  {
+   "name": "a BOM before the time",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 30,
+       "headSha": "s3",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 31,
+       "headSha": "s3",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T12:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "run",
+      "view",
+      "30",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t﻿2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\ntest\tRun tests\t﻿﻿2026-11-02T10:00:01.5Z FAIL tests/two_boms_test.sh 1s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [
+      [
+       "tests/a_test.sh",
+       "1",
+       "2026-11-02",
+       "https://github.com/o/r/actions/runs/30/attempts/1"
+      ]
+     ],
+     "lines": [],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "30",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/logs/30-1.json": "{\"fail\": \"test\\tRun tests\\t\\ufeff2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+     },
+     "error": "gh run view 30 -R o/r --attempt 1 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "a log gh cannot read, and one that names no test file",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 40,
+       "headSha": "s4",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 41,
+       "headSha": "s4",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T12:00:00Z"
+      },
+      {
+       "databaseId": 42,
+       "headSha": "s5",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-01T08:00:00Z"
+      },
+      {
+       "databaseId": 43,
+       "headSha": "s5",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-01T09:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "run",
+      "view",
+      "40",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "",
+     "err": "HTTP 404: Not Found\u001b[0m\n",
+     "exit": 1,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "42",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z Error: exit 1\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: could not read https://github.com/o/r/actions/runs/40/attempts/1: gh run view 40 -R o/r --attempt 1 --log-failed: HTTP 404: Not Found[0m",
+      "flaky tests: 1 of the 1 flaky runs whose failed logs were read have no FAIL or TIMEOUT tests/<file> line"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "40",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "42",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/logs/42-1.json": "{\"fail\": \"\"}"
+     },
+     "error": "gh run view 42 -R o/r --attempt 1 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "an attempt gh cannot read is left out",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 50,
+       "headSha": "s6",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 2,
+       "createdAt": "2026-11-02T10:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "api",
+      "repos/o/r/actions/runs/50/attempts/1"
+     ],
+     "out": "{\"conclusion\": \"failure\"}",
+     "err": "HTTP 502: Bad Gateway\n",
+     "exit": 1,
+     "times": 3
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: left out https://github.com/o/r/actions/runs/50: gh api repos/o/r/actions/runs/50/attempts/1: HTTP 502: Bad Gateway"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs/50/attempts/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs/50/attempts/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs/50/attempts/1"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "error": "gh api repos/o/r/actions/runs/50/attempts/1: HTTP 502: Bad Gateway",
+     "limit": "",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "the cap reached reading the logs",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 60,
+       "headSha": "s7",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-04T10:00:00Z"
+      },
+      {
+       "databaseId": 61,
+       "headSha": "s7",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-04T11:00:00Z"
+      },
+      {
+       "databaseId": 62,
+       "headSha": "s8",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-03T10:00:00Z"
+      },
+      {
+       "databaseId": 63,
+       "headSha": "s8",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-03T11:00:00Z"
+      },
+      {
+       "databaseId": 64,
+       "headSha": "s9",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 65,
+       "headSha": "s9",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T11:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 1,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "run",
+      "view",
+      "60",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "62",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "64",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/c_test.sh 2s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 97,
+   "want": [
+    {
+     "rows": [
+      [
+       "tests/a_test.sh",
+       "1",
+       "2026-11-04",
+       "https://github.com/o/r/actions/runs/60/attempts/1"
+      ],
+      [
+       "tests/b_test.sh",
+       "1",
+       "2026-11-03",
+       "https://github.com/o/r/actions/runs/62/attempts/1"
+      ]
+     ],
+     "lines": [
+      "flaky tests: stopped at its cap of 100 gh invocations: 2 of 6 runs that may be flaky not read in full"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs?window"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "60",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "62",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/logs/60-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
+      "o--r/logs/62-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\"}"
+     },
+     "error": "gh run view 62 -R o/r --attempt 1 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 100
+    }
+   ]
+  },
+  {
+   "name": "the cap reached while listing",
+   "urls": [
+    "https://github.com/o/r/pull/1",
+    "https://github.com/O/Second/pull/2"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 70,
+       "headSha": "t1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 71,
+       "headSha": "t1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T11:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 1,
+     "lines": [],
+     "none": false
+    },
+    "o/second": {
+     "runs": [
+      {
+       "databaseId": 72,
+       "headSha": "t2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 2,
+     "lines": [
+      "flaky tests: a line the window adds"
+     ],
+     "none": false
+    }
+   },
+   "answers": [],
+   "epic": "",
+   "origin": "",
+   "spent": 98,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: a line the window adds",
+      "flaky tests: stopped at its cap of 100 gh invocations: the runs of o/second not listed; 2 of 2 runs that may be flaky not read in full"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ],
+      [
+       "o/second",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/O/Second/pulls/2"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs?window"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/second/actions/runs?window"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "error": "gh api repos/o/second/actions/runs?window: no recorded answer",
+     "limit": "",
+     "spent": 100
+    }
+   ]
+  },
+  {
+   "name": "the limit spent reading a log",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 80,
+       "headSha": "u1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-04T10:00:00Z"
+      },
+      {
+       "databaseId": 81,
+       "headSha": "u1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-04T11:00:00Z"
+      },
+      {
+       "databaseId": 82,
+       "headSha": "u2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 83,
+       "headSha": "u2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T11:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "run",
+      "view",
+      "80",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "",
+     "err": "API rate limit exceeded for user ID 1.\u0007\n",
+     "exit": 1,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: stopped at gh's rate limit (API rate limit exceeded for user ID 1.): 4 of 4 runs that may be flaky not read in full"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "80",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {},
+     "error": "gh run view 80 -R o/r --attempt 1 --log-failed: API rate limit exceeded for user ID 1.\u0007",
+     "limit": "API rate limit exceeded for user ID 1.\u0007",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "an origin over ssh, and a window gh cannot list",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "lead/proj": {
+     "runs": [
+      {
+       "databaseId": 90,
+       "headSha": "v1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 91,
+       "headSha": "v1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T11:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    },
+    "o/r": {
+     "runs": [],
+     "whole": false,
+     "calls": 0,
+     "lines": [
+      "flaky tests: left out the runs of o/r created >=2026-11-01: gh api: HTTP 500"
+     ],
+     "none": true
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "run",
+      "view",
+      "90",
+      "-R",
+      "lead/proj",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "ssh://git@github.com/Lead/Proj.git",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [
+      [
+       "tests/a_test.sh",
+       "1",
+       "2026-11-02",
+       "https://github.com/lead/proj/actions/runs/90/attempts/1"
+      ]
+     ],
+     "lines": [
+      "flaky tests: left out the runs of o/r created >=2026-11-01: gh api: HTTP 500"
+     ],
+     "listed": [
+      [
+       "lead/proj",
+       ">=2026-11-01"
+      ],
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "90",
+        "-R",
+        "lead/proj",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "lead--proj/logs/90-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}"
+     },
+     "error": "gh run view 90 -R lead/proj --attempt 1 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "an origin over https with .git, the same repo as a PR's in another case",
+   "urls": [
+    "https://github.com/O/R/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 95,
+       "headSha": "w1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [],
+   "epic": "",
+   "origin": "https://github.com/O/R.git",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: none in the 1 runs read"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/O/R/pulls/1"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "error": "gh api repos/O/R/pulls/1: no recorded answer",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "an origin over git@ with a trailing slash",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "zed/tool": {
+     "runs": [
+      {
+       "databaseId": 96,
+       "headSha": "w2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 97,
+       "headSha": "w2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-02T11:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [],
+   "epic": "",
+   "origin": "git@github.com:Zed/Tool/",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: none in the 2 runs read"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ],
+      [
+       "zed/tool",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "error": "gh api repos/o/r/pulls/1: no recorded answer",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "no origin",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 98,
+       "headSha": "w3",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: none in the 1 runs read"
+     ],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "error": "gh api repos/o/r/pulls/1: no recorded answer",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "an origin off github.com",
+   "urls": [
+    "https://github.com/o/r/pull/1"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 99,
+       "headSha": "w4",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "cancelled",
+       "attempt": 1,
+       "createdAt": "2026-11-02T10:00:00Z"
+      },
+      {
+       "databaseId": 100,
+       "headSha": "w4",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-02T11:00:00Z"
+      }
+     ],
+     "whole": false,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [],
+   "epic": "",
+   "origin": "https://gitlab.com/o/r.git",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {},
+     "error": "gh api repos/o/r/pulls/1: no recorded answer",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  },
+  {
+   "name": "health's conclusions kept, and a file in two runs worst first",
+   "urls": [
+    "https://github.com/o/r/pull/1",
+    "https://github.com/o/r/pull/2"
+   ],
+   "windows": {
+    "o/r": {
+     "runs": [
+      {
+       "databaseId": 110,
+       "headSha": "x1",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 2,
+       "createdAt": "2026-11-05T10:00:00Z"
+      },
+      {
+       "databaseId": 111,
+       "headSha": "x2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-01T10:00:00Z"
+      },
+      {
+       "databaseId": 112,
+       "headSha": "x2",
+       "workflowName": "CI",
+       "event": "pull_request",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-01T11:00:00Z"
+      },
+      {
+       "databaseId": 113,
+       "headSha": "x3",
+       "workflowName": "CI",
+       "event": "push",
+       "conclusion": "failure",
+       "attempt": 1,
+       "createdAt": "2026-11-06T10:00:00Z"
+      },
+      {
+       "databaseId": 114,
+       "headSha": "x3",
+       "workflowName": "CI",
+       "event": "push",
+       "conclusion": "success",
+       "attempt": 1,
+       "createdAt": "2026-11-06T11:00:00Z"
+      }
+     ],
+     "whole": true,
+     "calls": 0,
+     "lines": [],
+     "none": false
+    }
+   },
+   "answers": [
+    {
+     "args": [
+      "api",
+      "repos/o/r/pulls/1"
+     ],
+     "out": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b1\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "api",
+      "--paginate",
+      "--slurp",
+      "repos/o/r/pulls/1/commits?per_page=100"
+     ],
+     "out": "[[{\"sha\": \"x1\", \"commit\": {\"message\": \"m\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "b1",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 110, \"headSha\": \"x1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-05T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-05T10:00:00Z\", \"updatedAt\": \"2026-11-05T10:00:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "api",
+      "repos/o/r/actions/runs/110/attempts/1"
+     ],
+     "out": "{\"conclusion\": \"failure\"}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "api",
+      "repos/o/r/pulls/2"
+     ],
+     "out": "",
+     "err": "HTTP 404: Not Found\n",
+     "exit": 1,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "110",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\ntest\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/z_test.sh 1s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "111",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "113",
+      "-R",
+      "o/r",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [
+      [
+       "tests/a_test.sh",
+       "2",
+       "2026-11-05",
+       "https://github.com/o/r/actions/runs/110/attempts/1"
+      ],
+      [
+       "tests/b_test.sh",
+       "1",
+       "2026-11-06",
+       "https://github.com/o/r/actions/runs/113/attempts/1"
+      ],
+      [
+       "tests/z_test.sh",
+       "1",
+       "2026-11-05",
+       "https://github.com/o/r/actions/runs/110/attempts/1"
+      ]
+     ],
+     "lines": [],
+     "listed": [
+      [
+       "o/r",
+       ">=2026-11-01"
+      ]
+     ],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "--paginate",
+        "--slurp",
+        "repos/o/r/pulls/1/commits?per_page=100"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "b1",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/actions/runs/110/attempts/1"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/2"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "113",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "110",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "111",
+        "-R",
+        "o/r",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/commits/1-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"x1\", \"commit\": {\"message\": \"m\"}}]]",
+      "o--r/logs/111-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
+      "o--r/logs/113-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\"}",
+      "o--r/logs/110-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/z_test.sh 1s\"}",
+      "o--r/pulls/1.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b1\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/attempts/110-1.json": "{\"conclusion\": \"failure\"}",
+      "o--r/runs/1-2026-11-03T00:00:00Z.json": "[{\"databaseId\": 110, \"headSha\": \"x1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-05T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-05T10:00:00Z\", \"updatedAt\": \"2026-11-05T10:00:00Z\"}]"
+     },
+     "error": "gh run view 111 -R o/r --attempt 1 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 3
+    }
+   ]
+  },
+  {
+   "name": "with --epic, the PRs' own runs, one gh could not read",
+   "urls": [
+    "https://github.com/O/R/pull/3",
+    "https://github.com/o/r/pull/4"
+   ],
+   "windows": {},
+   "answers": [
+    {
+     "args": [
+      "api",
+      "repos/O/R/pulls/3"
+     ],
+     "out": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b3\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "api",
+      "--paginate",
+      "--slurp",
+      "repos/O/R/pulls/3/commits?per_page=100"
+     ],
+     "out": "[[{\"sha\": \"y1\", \"commit\": {\"message\": \"m\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "O/R",
+      "--branch",
+      "b3",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 120, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-02T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T10:00:00Z\", \"updatedAt\": \"2026-11-02T10:00:00Z\"}, {\"databaseId\": 121, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-02T11:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T11:00:00Z\", \"updatedAt\": \"2026-11-02T11:00:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "api",
+      "repos/o/r/pulls/4"
+     ],
+     "out": "",
+     "err": "HTTP 404: Not Found\n",
+     "exit": 1,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "view",
+      "120",
+      "-R",
+      "O/R",
+      "--attempt",
+      "1",
+      "--log-failed"
+     ],
+     "out": "test\tRun tests\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\n",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "the-epic",
+   "origin": "https://github.com/o/other",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [
+      [
+       "tests/a_test.sh",
+       "1",
+       "2026-11-02",
+       "https://github.com/O/R/actions/runs/120/attempts/1"
+      ]
+     ],
+     "lines": [],
+     "listed": [],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/O/R/pulls/3"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "--paginate",
+        "--slurp",
+        "repos/O/R/pulls/3/commits?per_page=100"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "O/R",
+        "--branch",
+        "b3",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/4"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "view",
+        "120",
+        "-R",
+        "O/R",
+        "--attempt",
+        "1",
+        "--log-failed"
+       ],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/commits/3-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"y1\", \"commit\": {\"message\": \"m\"}}]]",
+      "o--r/logs/120-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
+      "o--r/pulls/3.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b3\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/3-2026-11-03T00:00:00Z.json": "[{\"databaseId\": 120, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-02T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T10:00:00Z\", \"updatedAt\": \"2026-11-02T10:00:00Z\"}, {\"databaseId\": 121, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-02T11:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T11:00:00Z\", \"updatedAt\": \"2026-11-02T11:00:00Z\"}]"
+     },
+     "error": "gh run view 120 -R O/R --attempt 1 --log-failed: an answer it could not read",
+     "limit": "",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "with --epic, none flaky in the runs read whole",
+   "urls": [
+    "https://github.com/o/r/pull/5"
+   ],
+   "windows": {},
+   "answers": [
+    {
+     "args": [
+      "api",
+      "repos/o/r/pulls/5"
+     ],
+     "out": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b5\"}, \"base\": {\"ref\": \"main\"}}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "api",
+      "--paginate",
+      "--slurp",
+      "repos/o/r/pulls/5/commits?per_page=100"
+     ],
+     "out": "[[{\"sha\": \"z1\", \"commit\": {\"message\": \"m\"}}, {\"sha\": \"z2\", \"commit\": {\"message\": \"m\"}}]]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": [
+      "run",
+      "list",
+      "-R",
+      "o/r",
+      "--branch",
+      "b5",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+     ],
+     "out": "[{\"databaseId\": 130, \"headSha\": \"z1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-02T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T10:00:00Z\", \"updatedAt\": \"2026-11-02T10:00:00Z\"}, {\"databaseId\": 131, \"headSha\": \"z2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-02T11:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T11:00:00Z\", \"updatedAt\": \"2026-11-02T11:00:00Z\"}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "epic": "the-epic",
+   "origin": "",
+   "spent": 0,
+   "want": [
+    {
+     "rows": [],
+     "lines": [
+      "flaky tests: none in the 2 runs read"
+     ],
+     "listed": [],
+     "calls": [
+      {
+       "args": [
+        "api",
+        "repos/o/r/pulls/5"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "api",
+        "--paginate",
+        "--slurp",
+        "repos/o/r/pulls/5/commits?per_page=100"
+       ],
+       "seconds": 10
+      },
+      {
+       "args": [
+        "run",
+        "list",
+        "-R",
+        "o/r",
+        "--branch",
+        "b5",
+        "--limit",
+        "200",
+        "--json",
+        "databaseId,headSha,workflowName,event,status,conclusion,attempt,createdAt,startedAt,updatedAt"
+       ],
+       "seconds": 10
+      }
+     ],
+     "tree": {
+      "o--r/commits/5-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"z1\", \"commit\": {\"message\": \"m\"}}, {\"sha\": \"z2\", \"commit\": {\"message\": \"m\"}}]]",
+      "o--r/pulls/5.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b5\"}, \"base\": {\"ref\": \"main\"}}",
+      "o--r/runs/5-2026-11-03T00:00:00Z.json": "[{\"databaseId\": 130, \"headSha\": \"z1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-02T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T10:00:00Z\", \"updatedAt\": \"2026-11-02T10:00:00Z\"}, {\"databaseId\": 131, \"headSha\": \"z2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-02T11:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T11:00:00Z\", \"updatedAt\": \"2026-11-02T11:00:00Z\"}]"
+     },
+     "error": "gh run list -R o/r --branch b5 --limit 200: an answer it could not read",
+     "limit": "",
+     "spent": 0
+    }
+   ]
+  }
+ ]
+}

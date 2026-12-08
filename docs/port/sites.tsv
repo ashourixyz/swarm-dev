@@ -6,16 +6,11 @@
 # the later one of helpers-shared and helpers-panes.
 # tests/port_sites_test.sh fails on a site with no row here.
 # file	function	imports	n	epic
-bin/lib/agents.sh	agent_where_in	panes	1	helpers-panes
 bin/lib/agents.sh	bg_running	panes	1	helpers-panes
 bin/lib/agents.sh	login_expired	panes	1	helpers-panes
 bin/lib/agents.sh	pane_clear	panes	1	helpers-panes
 bin/lib/agents.sh	recorded_session	panes	1	helpers-panes
-bin/lib/agents.sh	session_mark	panes	1	helpers-panes
-bin/lib/agents.sh	session_mark	report	1	helpers-panes
 bin/lib/agents.sh	session_state	panes	1	helpers-panes
-bin/lib/agents.sh	session_took	panes	1	helpers-panes
-bin/lib/agents.sh	session_took	report	1	helpers-panes
 bin/lib/agents.sh	sign_blocked	panes	1	helpers-panes
 bin/lib/agents.sh	sign_held	panes	1	helpers-panes
 bin/lib/agents.sh	test_running	panes	1	helpers-panes
