@@ -1,0 +1,104 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"strconv"
+
+	"github.com/redscaresu/swarm-dev/internal/report"
+	"github.com/redscaresu/swarm-dev/internal/sessions"
+)
+
+// sessionMarkArgs is how many arguments _session-mark takes: <agents.tsv> <name> <projects>.
+const sessionMarkArgs = 3
+
+// sessionTookArgs is how many arguments _session-took takes:
+// <agents.tsv> <name> <projects> <mark> <line> <logonly>.
+const sessionTookArgs = 6
+
+// tookNot is _session-took's exit when the session shows no sign it took the prompt.
+const tookNot = 1
+
+func init() {
+	// bash's session_mark and session_took (bin/lib/agents.sh) run them in place of their inline Python.
+	register("_session-mark", entry{needsFrame: true, run: sessionMark})
+	register("_session-took", entry{needsFrame: true, run: sessionTook})
+}
+
+// sessionMark is the _session-mark entry, which bash's session_mark runs as
+// `binary_run _session-mark <agents.tsv> <name> <projects>`. It prints the byte size of the main log
+// (report.Logs.SessionLog under <projects>) of <name>'s session (sessions.SessionID in <agents.tsv>),
+// or 0 when it has no session or no log, and exits 0. A log it finds and cannot stat prints nothing
+// and exits 1 with one line on stderr, as the inline Python's traceback failed it, and writes no die
+// file: deliver_baseline carries on without the mark. It writes nothing. With any other number of
+// arguments it exits exitUsage with one line.
+func sessionMark(c *call) int {
+	if len(c.args) != sessionMarkArgs {
+		return c.die(exitUsage, "_session-mark takes <agents.tsv> <name> <projects>, and was given "+
+			strconv.Itoa(len(c.args))+" argument(s)")
+	}
+	path := sessionPath(c, sessions.Sessions{Store: c.store}.SessionID(c.args[0], c.args[1]), c.args[2])
+	size := int64(0)
+	if path != "" {
+		info, err := c.store.Stat(path)
+		if err != nil {
+			_, _ = fmt.Fprintln(c.stderr, "swarm: _session-mark: "+err.Error())
+			return 1
+		}
+		size = info.Size()
+	}
+	// A stdout that fails to take the line leaves bash an empty mark, which session_took reads as no
+	// number and so as not taken, as a failed python3 left it.
+	_, _ = fmt.Fprintln(c.stdout, size)
+	return 0
+}
+
+// sessionTook is the _session-took entry, which bash's session_took runs as
+// `binary_run _session-took <agents.tsv> <name> <projects> <mark> <line> <logonly>`, with Claude Code's
+// listing on stdin. It exits 0 when <name>'s session shows it took a prompt: unless <logonly> is set,
+// the listing shows the session busy or waiting (sessions.Listed; a listing that is not UTF-8 reads
+// as no JSON, so as unknown); else its main log has, past byte
+// <mark>, a user prompt holding <line> (sessions.PromptHolds). Else it exits tookNot: for no session,
+// no log, an empty <line>, a <mark> that is no whole number of 0 or more, a log it cannot read past
+// the mark, and a log line PromptHolds fails on. It prints nothing, writes nothing, and reads stdin
+// only without <logonly>, as the inline Python did. With any other number of arguments it exits
+// exitUsage with one line.
+func sessionTook(c *call) int {
+	if len(c.args) != sessionTookArgs {
+		return c.die(exitUsage, "_session-took takes <agents.tsv> <name> <projects> <mark> <line> <logonly>, and was given "+
+			strconv.Itoa(len(c.args))+" argument(s)")
+	}
+	agents, name, projects, mark, line, logonly := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5]
+	sid := sessions.Sessions{Store: c.store}.SessionID(agents, name)
+	if logonly == "" {
+		listing, err := io.ReadAll(c.stdin)
+		if err != nil {
+			return tookNot // the Python failed on a stdin it could not read
+		}
+		if sessions.Listed(sid, string(listing)) {
+			return 0
+		}
+	}
+	from, err := strconv.ParseInt(mark, 10, 64)
+	path := sessionPath(c, sid, projects)
+	if err != nil || from < 0 || path == "" {
+		return tookNot
+	}
+	data, err := c.store.ReadFrom(path, from)
+	if err != nil {
+		return tookNot
+	}
+	if took, err := sessions.PromptHolds(data, line); err != nil || !took {
+		return tookNot
+	}
+	return 0
+}
+
+// sessionPath is the main log of session sid (SessionID's), as the inline Python found it:
+// report.Logs.SessionLog under <projects>, "" for no session or no log.
+func sessionPath(c *call, sid, projects string) string {
+	if sid == "" {
+		return ""
+	}
+	return report.Logs{Store: c.store}.SessionLog(projects, sid, "")
+}

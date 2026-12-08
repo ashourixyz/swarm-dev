@@ -11,6 +11,7 @@ next
 outcomes
 resend_delivery
 retro_sections
+session_took_log
 status
 trusted_git
 unblock_scan

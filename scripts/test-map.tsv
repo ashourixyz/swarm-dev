@@ -112,6 +112,10 @@ cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh t
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh tests/backlog_test.sh tests/stacked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# session_took's log scan and the _session-mark and _session-took entries: agent_liveness_test.sh drives
+# deliver_prompt through them, and nopy_test.sh runs their fixtures. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+internal/sessions/took*.go cmd/swarm/session_took*.go	tests/agent_liveness_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
