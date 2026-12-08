@@ -263,31 +263,33 @@ check "a refused report, before the brief, closes the pane and fails the start" 
 # whose matcher finds <subject> (or that has none), as Claude Code would: through sh, with <input> on
 # stdin (@S1@ in it the builder's session), CLAUDE_PLUGIN_ROOT this repo, in agent a1's session
 # (SWARM_AGENT, and SWARM_RESUME a copy of the builder's resume command, fresh unless KEEP is set) in
-# herdr pane w:9 (HERDR_PANE_ID), from HOOK_CWD (ROOT), less the variable <unset> names; with SLOWPY set, the hook's first
-# python3 takes a second. run_hooks does the same without clearing hook.log or waiting. The herdr stub
+# herdr pane w:9 (HERDR_PANE_ID), from HOOK_CWD (ROOT), less the variable <unset> names. SWARMDEV_BIN is
+# the binary make test hands every test; with SLOWBIN set, the hook's first run of it takes a second,
+# and with NOBIN set it names no file, so the hook takes its sh path.
+# run_hooks does the same without clearing hook.log or waiting. The herdr stub
 # logs its argv to hook.log, prints a result, fails while hookfail exists and sleeps 5 s while
 # hookslow does. A hook's herdr runs in the background, so its line is waited for, up to a second.
 # Sets got: what was logged (--seq shown as N), then what the hooks printed and their exit code; raw,
 # what was logged; and took, their milliseconds.
-HOOK_LOG="${ROOT}/hook.log"; REAL_PY="$(command -v python3)"
+HOOK_LOG="${ROOT}/hook.log"; REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
 cat > "${ROOT}/herdr-bin" <<EOF
 #!/bin/sh
 echo "\$*" >> "${HOOK_LOG}"; echo '{"result":{}}'
 [ ! -e "${ROOT}/hookslow" ] || sleep 5
 [ ! -e "${ROOT}/hookfail" ] || exit 2
 EOF
-mkdir -p "${ROOT}/slowpy"
-cat > "${ROOT}/slowpy/python3" <<EOF
+cat > "${ROOT}/slowbin" <<EOF
 #!/bin/sh
-if [ -e "${ROOT}/slowpy-once" ]; then rm -f "${ROOT}/slowpy-once"; sleep 1; fi
-exec "${REAL_PY}" "\$@"
+if [ -e "${ROOT}/slowbin-once" ]; then rm -f "${ROOT}/slowbin-once"; sleep 1; fi
+exec "${REAL_BIN}" "\$@"
 EOF
-chmod +x "${ROOT}/herdr-bin" "${ROOT}/slowpy/python3"
+chmod +x "${ROOT}/herdr-bin" "${ROOT}/slowbin"
 cp "${ROOT}/a1.argv" "${ROOT}/a1.argv.orig"
 run_hooks() {
-  local cmd v vars=() path="${PATH}"
-  [[ -z "${SLOWPY:-}" ]] || { path="${ROOT}/slowpy:${PATH}"; touch "${ROOT}/slowpy-once"; }
-  for v in CLAUDE_PLUGIN_ROOT="${REPO}" HERDR_BIN_PATH="${ROOT}/herdr-bin" HERDR_PANE_ID=w:9 SWARM_AGENT=a1 SWARM_RESUME="${ROOT}/a1.argv" PATH="${path}"; do
+  local cmd v vars=() bin="${REAL_BIN}"
+  [[ -z "${SLOWBIN:-}" ]] || { bin="${ROOT}/slowbin"; touch "${ROOT}/slowbin-once"; }
+  [[ -z "${NOBIN:-}" ]] || bin="${ROOT}/no-such-swarm"
+  for v in CLAUDE_PLUGIN_ROOT="${REPO}" HERDR_BIN_PATH="${ROOT}/herdr-bin" HERDR_PANE_ID=w:9 SWARM_AGENT=a1 SWARM_RESUME="${ROOT}/a1.argv" SWARMDEV_BIN="${bin}"; do
     [[ "${v%%=*}" == "${4:-}" ]] || vars+=("${v}")
   done
   while IFS= read -r cmd; do
@@ -333,12 +335,13 @@ hook Notification idle_prompt '{"hook_event_name":"Notification","session_id":"@
 check "an idle Notification reports nothing: the agent is idle, not blocked" "||0" "${got}"
 # A working report whose seq is slow to come, then a blocked one: the blocked one still has the higher seq.
 : > "${HOOK_LOG}"; printed="" rc=0; cp "${ROOT}/a1.argv.orig" "${ROOT}/a1.argv"
-SLOWPY=1 run_hooks PostToolUse Bash '{"hook_event_name":"PostToolUse","session_id":"@S1@","tool_name":"Bash"}'
+SLOWBIN=1 run_hooks PostToolUse Bash '{"hook_event_name":"PostToolUse","session_id":"@S1@","tool_name":"Bash"}'
 run_hooks Notification permission_prompt '{"hook_event_name":"Notification","session_id":"@S1@","notification_type":"permission_prompt"}'
 for ((i = 0; i < 30; i++)); do [[ $(grep -c . "${HOOK_LOG}") -lt 2 ]] || break; sleep 0.1; done
 sw="$(sed -nE 's/.*--state working --seq ([0-9]+).*/\1/p' "${HOOK_LOG}")"; sb="$(sed -nE 's/.*--state blocked --seq ([0-9]+).*/\1/p' "${HOOK_LOG}")"
-check "a working report then a blocked one keep that order: the seq is taken before the call forks" "yes" \
-  "$([[ -n "${sw}" && -n "${sb}" ]] && ((sb > sw)) && echo yes || echo "no: working ${sw:-none}, blocked ${sb:-none}")"
+check "a working report then a blocked one keep that order: the binary takes the seq before the call forks" "yes" \
+  "$([[ -n "${sw}" && -n "${sb}" && ! -e "${ROOT}/slowbin-once" ]] && ((sb > sw)) && echo yes \
+    || echo "no: working ${sw:-none}, blocked ${sb:-none}, slowed binary $([[ -e "${ROOT}/slowbin-once" ]] && echo 'never ran' || echo ran)")"
 hook SessionEnd clear '{"hook_event_name":"SessionEnd","session_id":"child-1","reason":"clear"}'
 KEEP=1 hook SessionStart clear '{"hook_event_name":"SessionStart","source":"clear","session_id":"child-2"}'
 check "a nested session's /clear (its SessionEnd, then SessionStart) moves nothing and reports nothing" "${S1}|||0" "$(resumes)|${got}"
@@ -371,8 +374,8 @@ check "SessionEnd on a quit releases the pane" "pane release-agent --source swar
 hook SessionEnd other '{"hook_event_name":"SessionEnd","session_id":"@S1@","reason":"other"}'
 check "SessionEnd as the pane dies (a herdr restart) releases nothing, keeping the resume command" "||0" "${got}"
 mkdir -p "${ROOT}/evil"; printf '%s\n' "open('${ROOT}/json-py-ran', 'w').close()" "raise ImportError('planted')" > "${ROOT}/evil/json.py"
-HOOK_CWD="${ROOT}/evil" hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}'
-check "a json.py in the agent's folder never stands in for the stdlib's: the hook reports, and it never ran" "$(as idle "${S1}")||0|no" \
+NOBIN=1 HOOK_CWD="${ROOT}/evil" hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}'
+check "a json.py in the agent's folder never stands in for the stdlib's on the sh path: the hook reports, and it never ran" "$(as idle "${S1}")||0|no" \
   "${got}|$([[ -e "${ROOT}/json-py-ran" ]] && echo yes || echo no)"
 hook Stop "" '{"hook_event_name":"Stop"}'
 check "a report with no session id reports nothing: it cannot be told from a nested session's" "||0" "${got}"

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -48,6 +49,7 @@ func (r *originRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 
 func (*originRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (*originRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (*originRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // project makes a config dir and a project under a new temp folder, and returns a Reader over them
 // with repo as its git.
@@ -204,6 +206,7 @@ type fixedRepo iface.GitResult
 func (f fixedRepo) Run(iface.GitCall) (iface.GitResult, error)           { return iface.GitResult(f), nil }
 func (fixedRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (fixedRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (fixedRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // If the matcher stops matching the whole command (a prefix or a piece out of order passes), lets the
 // first and last pieces overlap, or stops a * at a newline, a row goes red.

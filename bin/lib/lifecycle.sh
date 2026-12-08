@@ -2251,7 +2251,10 @@ tidy_panes() {
   [[ "${yes}" != --yes || -n "${HERDR_PANE_ID:-}" ]] || die "tidy --yes: HERDR_PANE_ID is not set, so this pane could not be kept open"
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
-  closable=$(SWARM_OWN="$(own_panes)" python3 "${SWARM_HOME}/bin/lib/tidy_panes.py" "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
+  # The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go) picks them, one <pane>\t<name>\t<reason>\t<tab>
+  # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
+  # die ends only the $(...): either way tidy closes nothing and dies with its own line.
+  closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
   if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
@@ -4162,15 +4165,13 @@ stuck_seen() {
 }
 
 # stuck_test_run <pane> — succeed when a test suite runs under <pane>'s shell, however long ago it started
-# (panes.py's test_running, as agents.sh's test_running reads it), with herdr's process info read within
-# STUCK_READ_WAIT seconds: a read that fails or hangs sees no run.
+# (the binary's _test-running entry, as agents.sh's test_running runs it), with herdr's process info read
+# within STUCK_READ_WAIT seconds: a read that fails or hangs sees no run. As in test_running, binary_run
+# runs in a subshell of its own, so a binary that cannot run sees no run and leaves the poll going.
 stuck_test_run() {
   local info
   info="$(within "${STUCK_READ_WAIT}" herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || info=""
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import test_running
-sys.exit(0 if test_running(sys.argv[1]) else 1)' "${info}"
+  ( binary_run _test-running "${info}" )
 }
 
 # main_red_lines — `main-red: <short sha> <owner/repo> <base> (<red checks>), exit: <exit>`, one line per red base:
@@ -5579,8 +5580,8 @@ resend_busy() {
 # LEAD_READ_DEADLINE, RESEND_PASS_WAIT seconds after lead_wake set it (the rest wait for the next poll),
 # so a hung herdr cannot hold the poll. Each read's text, or its failure, goes in LEAD_READS for
 # prompt_lines, which reads no pane twice in a poll. When
-# the box holds a collapsed paste (panes.py's unsent_brief) and no turn started since the prompt went
-# out (turn_since: for a start, which opens its own session, any turn in it; for a tell, one later than
+# the box holds a collapsed paste (the binary's _resend-box) and no turn started since the prompt went
+# out (in the session log: for a start, which opens its own session, any turn in it; for a tell, one later than
 # RESEND_SLACK before the line), it sends the pane Enter and logs `resend <agent>`. A turn that started
 # and ended in those seconds before a tell reads as the tell taken up: the log cannot tell them apart,
 # so that tell is left alone, never submitted on a guess. The line goes in LEAD_RESENT once the pane is
@@ -5631,16 +5632,11 @@ resend_pass() {
     # prompt_lines reads the pane from here, not from herdr again.
     [[ -z "${LEAD_READS}" ]] || printf '%s' "${text}" > "${LEAD_READS}/${pane}"
     since="${at}"; [[ "${cmd}" == tell* ]] || since=-
+    # The binary's _resend-box entry (cmd/swarm/resend_box.go) checks the box and the session log.
     # 10: a paste in the box and no turn since the prompt went out; 11: a clear box; 13: a paste, but a turn
-    # since. Anything else (12, a paste with no session log to say whether a turn ran, or python's own error
-    # exit) is tried again next poll.
-    rc=0; printf '%s' "${text}" | SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import unsent_brief, turn_since
-if not unsent_brief(sys.stdin.read()):
-    sys.exit(11)
-t = turn_since(*sys.argv[1:6])
-sys.exit(12 if t is None else 13 if t else 10)' \
+    # since. Anything else (12, a paste with no session log to say whether a turn ran, or the binary's own
+    # error exit) is tried again next poll.
+    rc=0; printf '%s' "${text}" | binary_run _resend-box \
       "${AGENTS_LOG}" "${name}" "${CLAUDE_PROJECTS}" "${since}" "${RESEND_SLACK}" 2>/dev/null || rc=$?
     # A clear box, or a turn since the brief went out, takes the agent's .unsent marker down.
     [[ ( ${rc} -ne 11 && ${rc} -ne 13 ) || "${marked}" == - ]] || rm -f "${PROJECT_DIR}/.swarm/briefs/${marked}.unsent"
@@ -7283,8 +7279,10 @@ print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("
 }
 
 # turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
-# (log_turn_over.py); fails with no session or log.
-turn_over() { [[ -n "$1" ]] && python3 "${SWARM_HOME}/bin/lib/log_turn_over.py" "${CLAUDE_PROJECTS}" "$1"; }
+# (the binary's _turn-over entry, cmd/swarm/turn_over.go, over internal/sessiontail's Ended); fails
+# with no session or log. In a subshell, so a die in binary_run (no binary) ends only it, and fails:
+# busy.
+turn_over() { [[ -n "$1" ]] && ( binary_run _turn-over "${CLAUDE_PROJECTS}" "$1" ); }
 
 # upgrade_idle <name> <pane> <end-ms> — succeed once <name> is idle (upgrade_state; herdr's wait is
 # only the wake-up, as for settle); a busy one is waited on at least once, and fails when it is

@@ -81,6 +81,7 @@ type droppedPanics struct{}
 func (droppedPanics) Run(iface.GitCall) (iface.GitResult, error)             { panic("git exploded\nmid-read") }
 func (droppedPanics) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (droppedPanics) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (droppedPanics) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // droppedBadPath is the adapter, with the remerge diff of every merge replaced by one whose --- path
 // holds an octal escape droppedUnquote cannot read (\9), as Python's unquote raised on.
@@ -96,6 +97,7 @@ func (droppedBadPath) Run(call iface.GitCall) (iface.GitResult, error) {
 
 func (droppedBadPath) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (droppedBadPath) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (droppedBadPath) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // If the entry stops recovering a panic, Go exits 2 with a stack trace, which dropped_lines would read
 // as the check's stop. If it exits other than 1, prints on stdout, or leaves a line break in the
