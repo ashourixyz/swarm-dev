@@ -1,5 +1,4 @@
-// Package merge holds the rules bin/lib/ci_gate.py decides merges by, ported to Go. Nothing runs
-// them yet: ci_gate.py still decides, until the story that switches its callers to the binary.
+// Package merge holds the rules ci_gate decides merges by, ported to Go from the Python ci_gate, which it replaced. The binary's _ci-gate and _poll-cache entries run them, for bin/lib/merge.sh's callers and CI's board-only gate.
 package merge
 
 import (
@@ -12,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// The values this file reads and writes are those ci_gate.py's json.loads gives: nil (None), bool,
+// The values this file reads and writes are those the Python ci_gate's json.loads gives: nil (None), bool,
 // Int, float64, string, []any (a list) and *Object (a dict). Python's isinstance(v, int) is true of
 // a bool too, so a caller that mirrors one checks for both. Str, Repr and Dumps also take a Go int
 // as an Int, and a []string as a list of strings.
@@ -51,7 +50,7 @@ func (o *Object) Set(key string, v any) {
 }
 
 var (
-	// ErrNotJSON is text json.loads refuses with a ValueError, which ci_gate.py catches. The error
+	// ErrNotJSON is text json.loads refuses with a ValueError, which the Python ci_gate catches. The error
 	// names the byte offset, not Python's message, which differs between Python versions.
 	ErrNotJSON = errors.New("not JSON as python3's json.loads reads it")
 	// ErrTooDeep is text that nests lists and objects past maxDepth.
@@ -60,7 +59,7 @@ var (
 
 const (
 	// maxDepth is how deep lists and objects may nest. Python's own limit is its C stack: python3
-	// 3.14 read 100,000 levels and raised RecursionError, which ci_gate.py does not catch, at
+	// 3.14 read 100,000 levels and raised RecursionError, which the Python ci_gate does not catch, at
 	// 1,000,000.
 	maxDepth = 100000
 	// maxIntDigits is sys.int_info.default_max_str_digits. python3 3.14 refuses an int with more

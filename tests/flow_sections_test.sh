@@ -6,10 +6,13 @@
 # calls sys.exit(0) only ends itself. Each section sees SWARM_GH_STATE name an empty file under
 # TMPDIR, which flow removes when it ends. A Go section, the fixture section given its marker
 # bin/sections/flow/fixture, runs through the binary (SWARMDEV_BIN, which make test sets) in name
-# order and prints the context a .py section gets; its exit 3 is its error. With SWARMDEV_BIN naming a
+# order and prints the context a .py section gets; its exit 3 is its error, and so is its exit 2. The
+# fail fixture, given its marker too, fails through Input.Fail: flow prints its own message under its
+# heading and no exit line, runs the next section, and exits 1. With SWARMDEV_BIN naming a
 # missing file it prints the binary's line as its error and the .py sections still run; with no marker
-# (the copy's shipped ones removed) a missing binary changes nothing. A name that is both a .py file and
-# a marker fails the run.
+# (the copy's shipped ones removed) a missing binary changes nothing, and section_bin looks up no binary,
+# so a section sees SWARM_SECTION_BIN empty. A name that is both a .py file and a marker fails the run.
+# The checks before the Go ones keep the shipped markers.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -29,7 +32,7 @@ fails=0
 check() { # <name> <output> <exact expected output>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$3") <(echo "$2") || true; fails=$((fails + 1)); fi
 }
-check "with no marker and every section passing, flow exits 0" "${code}" 0
+check "with the shipped markers and every section passing, flow exits 0" "${code}" 0
 check "the dropped-in section prints its line, with the window, under its name, last" "$(tail -2 <<< "${out}")" \
   "$(printf '%s\n' "## zz_test" "zz_test saw since 2026-10-01, until 9999-12-30, epic 'e1', 0 rows")"
 check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## conductor_wakes ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
@@ -78,10 +81,15 @@ flow_all() { (cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "$
 block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
 missing="${dir}/no-such-binary"
 epic=e1
-nomarker="$(flow_all)" || true   # its exit is checked on the first run above
+# ae_bin prints the SWARM_SECTION_BIN it sees, the binary section_bin found for flow's Go sections.
+printf 'import os\nprint(repr(os.environ.get("SWARM_SECTION_BIN")))\n' > "${dir}/plugin/bin/lib/flow_ae_bin.py"
+nomarker="$(flow_all)" && code=0 || code=$?
+check "with no marker, flow exits 0" "${code}" 0
 nobin="$(flow_all SWARMDEV_BIN="${missing}")" && code=0 || code=$?
 check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
 check "with no marker, a missing binary still exits 0" "${code}" 0
+check "with no marker, section_bin looks up no binary: SWARM_SECTION_BIN is empty" "$(block ae_bin "${nobin}")" "''"
+rm -f "${dir}/plugin/bin/lib/flow_ae_bin.py"
 
 mkdir -p "${dir}/plugin/bin/sections/flow"
 : > "${dir}/plugin/bin/sections/flow/fixture"
@@ -96,6 +104,19 @@ out="$(flow)" && code=0 || code=$?
 check "a Go section's exit 3 is its error, under its heading" "$(block fixture "${out}" | tail -1)" "error: fixture: exit 3"
 check "the sections after a failing Go section still run" "$(block zz_test "${out}" | sed -n 3p)" "epic = exit-3"
 check "flow exits 1 when a Go section failed" "${code}" 1
+
+epic=exit-2
+out="$(flow SWARM_FLOW_SECTIONS=fixture)" && code=0 || code=$?
+check "a Go section's exit 2 is its error, under its heading" "$(block fixture "${out}" | tail -1)" "error: fixture: exit 2"
+check "flow exits 1 when a Go section exited 2" "${code}" 1
+
+epic=e1
+: > "${dir}/plugin/bin/sections/flow/fail_fixture"
+out="$(flow SWARM_FLOW_SECTIONS="fail_fixture fixture")" && code=0 || code=$?
+check "a Go section that fails through Fail prints its message under its heading, then the next section runs" \
+  "$(sed -n 1,6p <<< "${out}")" "$(printf '%s\n' "## fail_fixture" "error: fail_fixture: boom" "" "## fixture" "since = 2026-10-01" "until = 9999-12-30")"
+check "flow exits 1 when a Go section failed through Fail" "${code}" 1
+rm -f "${dir}/plugin/bin/sections/flow/fail_fixture"
 
 epic=e1
 out="$(flow SWARMDEV_BIN="${missing}")" && code=0 || code=$?

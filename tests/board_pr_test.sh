@@ -648,6 +648,24 @@ bpr start edit-theirs; ep edit-theirs stories/st-theirs2.md '---\nstatus: ready\
 guard_opens edit-theirs "a story-scope edit to another epic's story"
 fold_body "The board edit."
 
+# --- A story named fix-main-* in a board PR is a planner's: swarm.sh git-ignores that name (ignore_fixes
+# writes it to the clone's info/exclude, which every worktree shares), so git add would skip it unsaid.
+# open refuses it, even when it is the PR's only change, which would otherwise read as "changes nothing".
+# One the base already tracks is left alone.
+fm_ex="$(git -C "${P}" rev-parse --git-path info/exclude)"; [[ "${fm_ex}" == /* ]] || fm_ex="${P}/${fm_ex}"
+mkdir -p "$(dirname "${fm_ex}")"; echo "/board/stories/fix-main-*.md" >> "${fm_ex}"
+fm_why() { echo "board-pr: $1 starts with fix-main-, which swarm.sh keeps for its own fix-main-<short sha> stories: git ignores the board's stories/fix-main-*.md, so git add skips it; give the story another slug"; }
+bpr start fm-plan
+ep fm-plan stories/st-fm-ok.md '---\nstatus: ready\nepic: pe-a\n---\n\n# st-fm-ok\n'
+ep fm-plan stories/fix-main-go.md '---\nstatus: ready\nepic: pe-a\n---\n\n# fix-main-go\n'
+guard_refused fm-plan "a board PR with a story named fix-main-go beside another story" "$(fm_why fix-main-go)"
+bpr start fm-only; ep fm-only stories/fix-main-abc1234.md '---\nstatus: ready\n---\n\n# fix-main-abc1234\n'
+guard_refused fm-only "a board PR whose only change is a story named like swarm.sh's own fix-main-<short sha>" "$(fm_why fix-main-abc1234)"
+on_main board/stories/fix-main-old.md '---\nstatus: ready\n---\n\n# fix-main-old\n'
+git -C "${P}" fetch -q origin
+bpr start fm-tracked; ep fm-tracked stories/st-fm-tracked.md '---\nstatus: ready\n---\n\n# st-fm-tracked\n'
+guard_opens fm-tracked "a board PR on a base that already tracks fix-main-old.md"
+
 # --- board_dir = .: the board is its own paths at the root (board_paths), as merge --board has it, so
 # open takes a story and refuses any other file.
 printf 'board_dir = .\n' > "${P}/.claude/swarm/config"

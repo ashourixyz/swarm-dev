@@ -1,10 +1,9 @@
 package merge
 
-// One read of main_wait's wait for CI on the merge commit (bin/lib/ci_gate.py:974-994 and :1020-1030),
+// One read of main_wait's wait for CI on the merge commit (the Python ci_gate's lines 974-994 and :1020-1030),
 // with ci_state and next_poll (:828-839), and the helpers the read splits its runs and checks by:
 // is_req and by_rule (:805-826) and run_path (:662-664). main_wait's loop reads the commit's runs and
-// checks, calls read, runs its rerun on what read gives, then calls verdict. Nothing runs this Go yet:
-// until the switch, ci_gate.py's copy decides.
+// checks, calls read, runs its rerun on what read gives, then calls verdict. The binary's _ci-gate entry runs it.
 
 import (
 	"cmp"
@@ -22,7 +21,7 @@ const rerunRequested = "rerun requested"
 // mainGoesOn is mainEnd's code when the read ends nothing: main_wait reads again, or times out.
 const mainGoesOn = -1
 
-// rerunMade is one run main_wait has rerun, as ci_gate.py's again holds it: the attempt that went red
+// rerunMade is one run main_wait has rerun, as the Python ci_gate's again holds it: the attempt that went red
 // (the run's run_attempt as read, or 1), and the names (as str() gives them) and red lines of its
 // checks that were red then, in the same order.
 type rerunMade struct {
@@ -264,7 +263,7 @@ func (p *mainPoll) verdict(r *mainRead, now float64) (mainEnd, error) {
 // conclusion, each as str() prints it.
 type ciRow [3]string
 
-// ciState is ci_gate.py's ci_state: a row for each run, then each check, sorted as Python sorts the
+// ciState is the Python ci_gate's ci_state: a row for each run, then each check, sorted as Python sorts the
 // tuples, so a run that starts or ends changes it. Python compares strings by code point, which is
 // Go's byte order on UTF-8. It is never nil, so nextPoll can tell it from no read at all.
 func ciState(runs, items []*Object) []ciRow {
@@ -283,7 +282,7 @@ func ciState(runs, items []*Object) []ciRow {
 // under poll).
 type mainPace struct{ poll, cap float64 }
 
-// nextPoll is ci_gate.py's next_poll: the seconds before the next read. It is poll when what was read
+// nextPoll is the Python ci_gate's next_poll: the seconds before the next read. It is poll when what was read
 // changed since the read before (before is nil when there was none), else twice last, up to cap.
 func (p mainPace) nextPoll(last float64, before, now []ciRow) float64 {
 	if before == nil || !slices.Equal(before, now) {
@@ -292,7 +291,7 @@ func (p mainPace) nextPoll(last float64, before, now []ciRow) float64 {
 	return pyMin(pyMax(last*2, p.poll), pyMax(p.cap, p.poll))
 }
 
-// isReq is ci_gate.py's is_req: whether check r is one req names, by Python's == on its name, and on
+// isReq is the Python ci_gate's is_req: whether check r is one req names, by Python's == on its name, and on
 // its app's id (appID) when req binds the check to an app (any but nil, for None, or -1).
 func isReq(r *Object, req []requiredCheck) (bool, error) {
 	app, err := appID(r)
@@ -305,7 +304,7 @@ func isReq(r *Object, req []requiredCheck) (bool, error) {
 	}), nil
 }
 
-// byRule is ci_gate.py's by_rule: the checks that decide (the required ones; every check, then every
+// byRule is the Python ci_gate's by_rule: the checks that decide (the required ones; every check, then every
 // run, when base requires none), the rest (the checks base does not require, then every run), and the
 // required checks no check in items answers, as %s prints each.
 func byRule(req []requiredCheck, runs, items []*Object) (mine, rest []*Object, absent []string, err error) {
@@ -339,7 +338,7 @@ func byRule(req []requiredCheck, runs, items []*Object) (mine, rest []*Object, a
 	return mine, append(rest, runs...), absent, nil
 }
 
-// runPath is ci_gate.py's run_path: a workflow run's file, without the @<ref> a reusable workflow's
+// runPath is the Python ci_gate's run_path: a workflow run's file, without the @<ref> a reusable workflow's
 // path carries. A path that is neither falsy nor a string is an error, as Python's split fails on it.
 func runPath(r *Object) (string, error) {
 	path := pyGet(r, "path")

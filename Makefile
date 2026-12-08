@@ -13,6 +13,8 @@ hooks:
 # Before any file runs, it builds ./cmd/swarm once and hands it to every test in SWARMDEV_BIN, so it
 # needs go on PATH: with no go, or a build that fails, it fails before any file runs. A make test that
 # a test starts of the same tree, while the run that built the binary is going, builds nothing.
+# Then, on a machine whose process starts are slow, it runs the files through make test-docker, or
+# with three times the timeout when there is no docker (scripts/test.sh: The slow-machine check).
 # SERIAL: files whose timing does not hold up beside the others: wait_stall's millisecond slices are
 # timed against a poll that slows under load, review_agent's fast waits against a timeout, and
 # sleep_scale's own make test runs against a 5 s bound.

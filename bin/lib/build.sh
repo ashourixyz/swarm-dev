@@ -539,8 +539,8 @@ goal_message() { local c; c="$(tr -s '[:space:]' ' ' <<< "$1")"; c="${c# }"; pri
 GOAL_SEND_MAX=700   # Claude Code 2.1.301, measured in a herdr pane: 800 ran, 801 pasted
 
 # goal_entry <name> <since-epoch> [<goal-file>] — the kind of the newest goal entry written at or
-# after <since> in <name>'s session log (its agents.tsv session id, report.py's session_log under
-# CLAUDE_PROJECTS), or nothing. Never the pane. The kinds, as the goal spike (Claude Code 2.1.299)
+# after <since> in <name>'s session log (its agents.tsv session id, its log under CLAUDE_PROJECTS),
+# or nothing. The binary's _goal-entry entry (cmd/swarm/goal_entry.go) reads it. Never the pane. The kinds, as the goal spike (Claude Code 2.1.299)
 # found them: set (goal_status with sentinel:true), continuing (the judge's met:false), met (the
 # judge's met:true, which is also how a turn bound and an IMPOSSIBLE escape are written), and
 # `refused: <Claude Code's reason>` (a system/local_command whose stdout is a /goal refusal, as with
@@ -550,7 +550,7 @@ GOAL_SEND_MAX=700   # Claude Code 2.1.301, measured in a herdr pane: 800 ran, 80
 # attachment's prompt, its <pasted_content> tags aside, starts with that /goal: Claude Code collapsed
 # the paste and queued it as a prompt, as it did on 2026-10-16.
 goal_entry() {
-  python3 "${SWARM_HOME}/bin/lib/goal_entry.py" "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "${3:-}"
+  binary_run _goal-entry "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "${3:-}"
 }
 
 # send_goal <slug> <goal-file> <brief|findings> [<since-epoch>] — send <slug>'s builder `/goal <condition>` once (deliver_prompt's
@@ -809,6 +809,10 @@ build_story() {
   local slug="$1" strict="${2:-}" story="${BOARD}/stories/$1.md" kind repo src role wt branch prompt base epic goal="" parents names since
   local try rc err why class pane clash="" reused=""
   [[ -f "${story}" ]] || die "no story ${story}"
+  # A fix-main- slug fix_main did not write is a planner's, and git skips its file (fix_main_slug_why).
+  if [[ -n "${strict}" ]] && ! fix_main_wrote "${slug}"; then
+    why="$(fix_main_slug_why "${slug}")"; [[ -z "${why}" ]] || die "${why}"
+  fi
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
   kind="$(fm "${story}" kind)"; kind="${kind:-code}"
   case "${kind}" in
@@ -1282,7 +1286,7 @@ review_recheck() {
   read -r base changed <<< "${why}"
   [[ "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] \
     || die "review-agent --recheck: could not read ${pr}'s base branch and changed file count (gh pr view --json baseRefName,changedFiles) within ${secs}s, so the workflows its pull_request runs are unknown; nothing was written: ${REVIEW_AGAIN}"
-  rc=0; why="$(within "${secs}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${REVIEW_HEAD}" "${base}" "${pr##*/}" "${changed}" </dev/null 2>&1)" || rc=$?
+  rc=0; why="$(within "${secs}" "$(gate_bin)" _ci-gate head "${repo}" "${REVIEW_HEAD}" "${base}" "${pr##*/}" "${changed}" </dev/null 2>&1)" || rc=$?
   why="${why//$'\n'/; }"   # ci_gate's "not waited on:" line joins the first
   case "${rc}" in
     0) ;;

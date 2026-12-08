@@ -13,7 +13,7 @@ merge then takes the same REST reads as before and says once on stderr that it r
 Its wait on a head it made by merging the base in (merge_elsewhere) polls the same way, and base_ci prints that wait's own fallback line on stdout.
 So the decisions and exits are the same in both trees.
 The differences are those lines, the GraphQL calls in the call logs, and the stub's `poll.n` counter.
-merge's own GraphQL call is a background step of its own, `[bash <tree>/bin/gh-shim/gh api graphql ...]`: ci_gate.py, a python3, starts the gh shim, and only a bash parent counts as waiting on it.
+merge's own GraphQL call is a background step of its own, `[bash <tree>/bin/gh-shim/gh api graphql ...]`: ci_gate poll, then a python3, starts the gh shim, and only a bash parent counts as waiting on it.
 That placement is Linux's, read from /proc; a run on macOS puts the call on calls:fg, where this entry does not cover it.
 
 ## dropped_merge_own_story stderr

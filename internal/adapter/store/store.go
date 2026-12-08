@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -28,7 +29,7 @@ const fileMode = 0o600
 // appendMode is the mode AppendLine makes a file with, before the umask, as bash's >> makes it.
 const appendMode = 0o666
 
-// exclusiveMode is the mode CreateExclusive makes a file with, before the umask, as poll_cache.py's
+// exclusiveMode is the mode CreateExclusive makes a file with, before the umask, as the Python poll cache's
 // lock opens its lock file.
 const exclusiveMode = 0o644
 
@@ -279,6 +280,103 @@ func joinRaw(base, name string) string {
 	return base + string(filepath.Separator) + name
 }
 
+// ReadTail returns path's bytes from n before its end to the end, and the size the file had, as
+// internal/sessiontail's LastWork and Ended read a session log from its end: the size
+// is where a seek to the end lands, and the bytes run from max(size-n, 0) to the end the read finds,
+// so a file that grows between the two gives more than n. A file shorter than n gives all of it, and
+// an n of 0 or less gives none. Its error is the os error, which wraps fs.ErrNotExist for a missing
+// path and fails a folder.
+func (Files) ReadTail(path string, n int64) (tail []byte, size int64, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = f.Close() }() // the file is only read, so a failed close loses no byte
+	if size, err = f.Seek(0, io.SeekEnd); err != nil {
+		return nil, 0, err
+	}
+	if _, err = f.Seek(max(size-max(n, 0), 0), io.SeekStart); err != nil {
+		return nil, 0, err
+	}
+	if tail, err = io.ReadAll(f); err != nil {
+		return nil, 0, err
+	}
+	return tail, size, nil
+}
+
+// ReadFrom returns path's bytes past offset, as session_took reads a session log past the mark
+// session_mark took: none for an offset at or past the end. Its error is the os error, which wraps
+// fs.ErrNotExist for a missing path and fails a folder or an offset below 0, as Python's seek does.
+func (Files) ReadFrom(path string, offset int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }() // the file is only read, so a failed close loses no byte
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return nil, err
+	}
+	return io.ReadAll(f)
+}
+
+// WalkFiles returns each regular file under dir, at any depth, dir itself included, whose name ends in
+// suffix, mapped to its mtime: what usage_estimate.py's
+// glob.glob(os.path.join(glob.escape(dir), "**", "*"+suffix), recursive=True) lists, with
+// os.path.getmtime of each. dir is taken literally, and each path is joined as Glob joins them. As in
+// Python, a dot name below dir is skipped, a folder or file, and a folder below dir that cannot be
+// read gives nothing. A symlink is stat'ed through for its mtime, and kept only when it names a
+// regular file. Unlike Python, a symlink to a folder is not walked into, so a link loop cannot hold
+// the walk. The one error is the os error for a dir that cannot be listed, a missing one included.
+func (Files) WalkFiles(dir, suffix string) (map[string]time.Time, error) {
+	list := dir
+	if list == "" {
+		list = "."
+	}
+	entries, err := os.ReadDir(list)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]time.Time{}
+	walkEntries(dir, entries, suffix, files)
+	return files, nil
+}
+
+// walkEntries adds to files each regular file in entries, folder base's listing, whose name ends in
+// suffix, and walks each folder in it the same way, skipping dot names and folders it cannot list.
+func walkEntries(base string, entries []os.DirEntry, suffix string, files map[string]time.Time) {
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		path := joinRaw(base, name)
+		if e.IsDir() {
+			if sub, err := os.ReadDir(path); err == nil {
+				walkEntries(path, sub, suffix, files)
+			}
+			continue
+		}
+		if !strings.HasSuffix(name, suffix) {
+			continue
+		}
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			files[path] = info.ModTime()
+		}
+	}
+}
+
+// ReadDir returns path's entries sorted by name, dot names included, as Python's os.listdir and
+// os.walk list a folder. Each entry's type is the entry's own, so a symlink to a folder is a symlink,
+// never followed. On an error it returns no entries and the *fs.PathError the os gave, so errors.Is
+// tells syscall.ENOENT (a missing path) and syscall.ENOTDIR (a file) apart.
+func (Files) ReadDir(path string) ([]fs.DirEntry, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
 // IsFile reports whether path, its symlinks followed, is a regular file, as Python's os.path.isfile
 // does: false for a folder, a missing path or one that cannot be stat'ed. A caller that must tell those
 // apart uses Stat, which returns the error.
@@ -328,6 +426,26 @@ func (Files) WriteFile(path string, data []byte) error {
 	return os.WriteFile(path, data, writeMode)
 }
 
+// KeepMeta gives dest src's permission bits and times, as handover's copy (internal/handover) does after its write:
+// os.chmod(dest, st.st_mode & 0o777), then os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns)), with
+// st from os.stat(src). All three follow symlinks. The times are kept to the nanosecond where dest's
+// file system keeps them. It stops at the first step that fails and returns its os error, or
+// errNoAccessTime, before any change, for a stat with no access time it can read.
+func (Files) KeepMeta(src, dest string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	atime, err := accessTime(info)
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(dest, info.Mode().Perm()); err != nil {
+		return err
+	}
+	return os.Chtimes(dest, atime, info.ModTime())
+}
+
 // Rename moves the file oldpath to newpath, as Python's os.replace does: rename(2), which takes the
 // place of a file at newpath in one step, so a reader sees the old file or the new one. It returns the
 // os error, an *os.LinkError naming both paths.
@@ -344,7 +462,7 @@ func (Files) Remove(path string) error {
 	return nil
 }
 
-// CreateExclusive makes path holding data, as poll_cache.py's lock makes a lock file: an open with
+// CreateExclusive makes path holding data, as the Python poll cache's lock makes a lock file: an open with
 // O_CREAT|O_EXCL, 0644 before the umask, then one write. The open fails when path is there in any
 // form, a dangling symlink too, with an error wrapping fs.ErrExist, and leaves it as it was. When
 // the write or the close fails it removes path again and returns that error, joined with the
@@ -377,7 +495,7 @@ func (Files) RemoveDir(path string) error {
 	return nil
 }
 
-// Alive reports whether process pid runs, as ci_gate.py's alive does: a signal 0 that finds it, or
+// Alive reports whether process pid runs, as the Python ci_gate's alive does: a signal 0 that finds it, or
 // is refused because another user owns it. It is false for a pid of 0 or less, which kill would
 // take as a process group, and for one past the largest pid_t, which Python's os.kill refuses with
 // an OverflowError and Go's syscall would cut down to another pid.

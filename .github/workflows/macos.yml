@@ -78,8 +78,14 @@ jobs:
           mkdir "${RUNNER_TEMP}/bash32"
           ln -s /bin/bash "${RUNNER_TEMP}/bash32/bash"
           echo "${RUNNER_TEMP}/bash32" >> "${GITHUB_PATH}"
+      # TestBashCompare runs bash over the whole board and takes about 4 minutes on a macOS runner, where a
+      # process start is slow. The merge queue skips it to stay under 3 minutes. main runs it after each
+      # merge, so a difference between the Go and bash 3.2 still turns main red.
+      - name: Run the Go tests (the merge queue skips TestBashCompare)
+        if: github.event_name == 'merge_group' && steps.gate.outputs.board_only != 'true'
+        run: go test -skip '^TestBashCompare$' ./...
       - name: Run the Go tests
-        if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'
+        if: github.event_name == 'push' && steps.gate.outputs.board_only != 'true'
         run: go test ./...
       - name: Check bash on PATH is 3.2
         if: github.event_name != 'pull_request' && steps.gate.outputs.board_only != 'true'

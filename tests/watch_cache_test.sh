@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # watch_cache_test.sh — concurrent swarm.sh watch runs on one repo share each poll's reads through the poll
-# cache (bin/lib/poll_cache.py's command form, and SWARM_POLL_CACHE on queued_line's ci_gate age): one
+# cache (the binary's _poll-cache command form, and SWARM_POLL_CACHE on queued_line's ci_gate age): one
 # open-PR list read and one check-runs read per head per poll between two watch --epic runs, two of each
 # with the cache off; each watch still reads every PR's mergeable state itself; a failed list read is not
 # kept, so the other watch reads again, and it is said as before; a head that moves is read fresh; the

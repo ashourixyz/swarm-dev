@@ -1,0 +1,146 @@
+{
+  "python": "3.14.7",
+  "cases": [
+    {
+      "name": "findings: an empty file says none since the tag",
+      "section": "findings",
+      "files": {
+        "open": ""
+      },
+      "stdout": "## findings\nno out-of-scope or deferred findings open since v0.1.0\n",
+      "exit": 0
+    },
+    {
+      "name": "findings: lines that are all whitespace, Python's \\x1c to \\x1f included, say none",
+      "section": "findings",
+      "tag": "v0.9.0",
+      "files": {
+        "open": " \t\n\n\u001c\n\u001f\u001d\n\u000b\n\f\n\u0085\n\u3000\u00a0\n\r\n\t"
+      },
+      "stdout": "## findings\nno out-of-scope or deferred findings open since v0.9.0\n",
+      "exit": 0
+    },
+    {
+      "name": "findings: each line as it comes, its first tab a space",
+      "section": "findings",
+      "files": {
+        "open": "deferred\t2026-11-21 test-gap o/r#2: no test\nout-of-scope\t2026-11-20 docs o/r#1: a\ttab kept\n\n  indented\tx\nnotab\ntrail  \t\r\nlone\rcr\tx\nsep\u2028\tkept\u0085one\u000bline\u001cstill\n\u001f\tfs\nlast\tno newline"
+      },
+      "stdout": "## findings\ndeferred 2026-11-21 test-gap o/r#2: no test\nout-of-scope 2026-11-20 docs o/r#1: a\ttab kept\n  indented x\nnotab\ntrail   \nlone\ncr x\nsep\u2028 kept\u0085one\u000bline\u001cstill\n\u001f fs\nlast no newline\n",
+      "exit": 0
+    },
+    {
+      "name": "findings: bad UTF-8 is read with errors=replace",
+      "section": "findings",
+      "hex": {
+        "open": "626164ff09780ac30ae282096375740af09f9880206f6b0a"
+      },
+      "stdout": "## findings\nbad\ufffd x\n\ufffd\n\ufffd cut\n\ud83d\ude00 ok\n",
+      "exit": 0
+    },
+    {
+      "name": "memories: a missing folder says it does not exist",
+      "section": "memories",
+      "stdout": "## memories\nno memory notes: <root>/memory does not exist\n",
+      "exit": 0
+    },
+    {
+      "name": "memories: a file in the folder's place says it does not exist",
+      "section": "memories",
+      "files": {
+        "memory": "---\nproject: swarm-dev\n---\n"
+      },
+      "stdout": "## memories\nno memory notes: <root>/memory does not exist\n",
+      "exit": 0
+    },
+    {
+      "name": "memories: a folder with no note says it holds none, and counts nothing",
+      "section": "memories",
+      "files": {
+        "memory/MEMORY.md": "---\nproject: swarm-dev\n---\n",
+        "memory/.hidden.md": "---\nproject: swarm-dev\n---\n",
+        "memory/sub.md/n.md": "---\nproject: swarm-dev\n---\n",
+        "memory/s.jsonl": "{}\n",
+        "memory/x.MD": "---\nproject: swarm-dev\n---\n"
+      },
+      "links": {
+        "memory/broken.md": "gone.md",
+        "memory/dirlink.md": "sub.md"
+      },
+      "stdout": "## memories\nno memory notes: <root>/memory holds none\n",
+      "exit": 0
+    },
+    {
+      "name": "memories: an empty folder says it holds none",
+      "section": "memories",
+      "dirs": [
+        "memory"
+      ],
+      "stdout": "## memories\nno memory notes: <root>/memory holds none\n",
+      "exit": 0
+    },
+    {
+      "name": "memories: every note skipped lists none and counts them",
+      "section": "memories",
+      "files": {
+        "memory/a.md": "---\nname: lunch\nproject: other\n---\n",
+        "memory/b.md": "no front matter\n"
+      },
+      "stdout": "## memories\n2 other notes skipped (not tagged project: swarm-dev)\n",
+      "exit": 0
+    },
+    {
+      "name": "memories: every rule of the scene",
+      "section": "memories",
+      "files": {
+        "memory/a-tagged.md": "---\nname: wait-on-ci\ndescription: wait on CI with wait-pr\nproject: swarm-dev\n---\nbody\n",
+        "memory/A-upper.md": "---\nname: upper first\ndescription: a capital sorts first\nproject: swarm-dev\n---\n",
+        "memory/b-metadata.md": "---\nname: board-links\ndescription: \"keep board links as markdown\"\nmetadata:\n  type: feedback\n\n  # a comment\n# a top-level comment\n  project: \"swarm-dev\" # the tag\n---\n",
+        "memory/c-untagged.md": "---\nname: lunch\ndescription: a note of my own\nproject: other\n---\n",
+        "memory/d-word.md": "---\nname: Swarm load\ndescription: keep the machine cool\n---\n",
+        "memory/d2-word-desc.md": "---\nname: cool\ndescription: the SWARM runs hot\n---\n",
+        "memory/e-nodesc.md": "---\nproject: swarm-dev\n---\nname: not front matter\n",
+        "memory/f-elsewhere.md": "---\nname: elsewhere\ndescription: tagged under another block\nother:\n  project: swarm-dev\n---\n",
+        "memory/g-nofm.md": "name: swarm with no front matter\nproject: swarm-dev\n",
+        "memory/i-single.md": "---\nname: 'single'\ndescription:   'quoted'  \nproject: 'swarm-dev'\n---\n",
+        "memory/j-nospace.md": "---\nname: j\nproject:swarm-dev\n---",
+        "memory/k-hash.md": "---\nname: k\nproject: swarm-dev#x\n---\n",
+        "memory/l-spacekey.md": "---\nname: l\nproject : swarm-dev\n---\n",
+        "memory/m-tab.md": "---\nname: m\nmetadata:\n\tproject: swarm-dev\n---\n",
+        "memory/n-metacomment.md": "---\nname: n\nmetadata: # the block\n  project: swarm-dev\n---\n",
+        "memory/o-nocolon.md": "---\nname: o\nmetadata\n  project: swarm-dev\n---\n",
+        "memory/o2-topproject.md": "---\nname: o2\nmetadata:\n  type: x\nproject: swarm-dev\n---\n",
+        "memory/p-unclosed.md": "---\nname: p swarm\ndescription: never closed\n",
+        "memory/q-dup.md": "---\nname: q-first\nname: q-second\ndescription: one\ndescription: two\nproject: swarm-dev\n---\n",
+        "memory/r-indentname.md": "---\n  name: indented\ndescription: d\nproject: swarm-dev\n---\n",
+        "memory/s-emptyname.md": "---\nname:\ndescription: \"\"\nproject: swarm-dev\n---\n",
+        "memory/t-breaks.md": "---\nname: t\u0085project: swarm-dev\u2028description: split by breaks\u001cother: x\u000bx\fy\u001dz\u001e\u2029---\n",
+        "memory/u-crlf.md": "---\r\nname: u\r\ndescription: crlf\rproject: swarm-dev\r\n---\r\n",
+        "memory/v-dashspace.md": " ---\u001f\nname: v\nproject: swarm-dev\n\u00a0--- \nname: past the end\n",
+        "memory/w-quoteinner.md": "---\nname: w\nproject: \" swarm-dev\"\n---\n",
+        "memory/x-trailing.md": "---\nname: x\nproject: swarm-dev   \n---\n",
+        "memory/y-nbsp.md": "---\nname: y\nmetadata:\n\u00a0project: swarm-dev\n---\n",
+        "memory/z-fs.md": "---\nname: z\nmetadata:\n\u001fproject: swarm-dev\n---\n",
+        "memory/z2-blankfs.md": "---\nname: z2\nmetadata:\n\u001f\n  project: swarm-dev\n---\n",
+        "memory/z3-case.md": "---\nname: case\nPROJECT: swarm-dev\n---\n",
+        "memory/z4-nofront.md": "--- not a fence\nname: swarm\nproject: swarm-dev\n---\n",
+        "memory/empty.md": "",
+        "memory/MEMORY.md": "---\nproject: swarm-dev\n---\n- [a](a-tagged.md)\n",
+        "memory/upper.MD": "---\nname: not globbed\nproject: swarm-dev\n---\n",
+        "memory/.hidden.md": "---\nname: hidden\nproject: swarm-dev\n---\n",
+        "memory/h-folder.md/nested.md": "---\nname: nested\ndescription: in a subfolder\nproject: swarm-dev\n---\n",
+        "memory/session.jsonl": "{\"project\": \"swarm-dev\"}\n"
+      },
+      "hex": {
+        "memory/bad-utf8.md": "2d2d2d0a6e616d653a20626164fffe6e616d650a6465736372697074696f6e3a20737761726d20e2820a2d2d2d0a"
+      },
+      "links": {
+        "memory/link.md": "a-tagged.md",
+        "memory/broken.md": "gone.md",
+        "memory/dirlink.md": "h-folder.md"
+      },
+      "stdout": "## memories\nA-upper.md: upper first \u2014 a capital sorts first\na-tagged.md: wait-on-ci \u2014 wait on CI with wait-pr\nb-metadata.md: board-links \u2014 keep board links as markdown\nbad-utf8.md: bad\ufffd\ufffdname \u2014 swarm \ufffd\nd-word.md: Swarm load \u2014 keep the machine cool\nd2-word-desc.md: cool \u2014 the SWARM runs hot\ne-nodesc.md: e-nodesc \u2014 (no description: line)\ni-single.md: single \u2014 quoted\nj-nospace.md: j \u2014 (no description: line)\nlink.md: wait-on-ci \u2014 wait on CI with wait-pr\nm-tab.md: m \u2014 (no description: line)\nn-metacomment.md: n \u2014 (no description: line)\no-nocolon.md: o \u2014 (no description: line)\no2-topproject.md: o2 \u2014 (no description: line)\np-unclosed.md: p swarm \u2014 never closed\nq-dup.md: q-first \u2014 one\nr-indentname.md: r-indentname \u2014 d\ns-emptyname.md: s-emptyname \u2014 (no description: line)\nt-breaks.md: t \u2014 split by breaks\nu-crlf.md: u \u2014 crlf\nv-dashspace.md: v \u2014 (no description: line)\nx-trailing.md: x \u2014 (no description: line)\ny-nbsp.md: y \u2014 (no description: line)\nz-fs.md: z \u2014 (no description: line)\nz2-blankfs.md: z2 \u2014 (no description: line)\n9 other notes skipped (not tagged project: swarm-dev)\n",
+      "exit": 0
+    }
+  ]
+}
