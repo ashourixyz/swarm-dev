@@ -45,7 +45,8 @@ func resendBox(c *call) int {
 	if len(c.args) != resendBoxArgs {
 		return c.die(exitUsage, resendBoxUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	log, name, projects, since, slack := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4]
+	log, name, projects, since := c.args[0], c.args[1], c.args[2], c.args[3]
+	slack := c.args[4] // outcome-scan: ok c.args[4] is the <slack> argument; this line reads no file's column
 	text, err := io.ReadAll(c.stdin)
 	if err != nil {
 		return c.die(1, "_resend-box: reading the pane: "+err.Error())
