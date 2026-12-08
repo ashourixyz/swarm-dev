@@ -376,8 +376,8 @@ into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a sw
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the
 checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh`
 refuses to act on that project, named directly or through a worktree of it, so such a `swarm.sh` call stops
-before it writes. The hooks' own event lines (`hooks/merge-guard.sh` `record`, `hooks/lead-stop.sh` `log`)
-are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
+before it writes. The hooks' own event lines (`hooks/merge-guard.sh` `record`, and `hooks/lead-stop.sh` through the
+binary's `_lead-stop`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
 `events_test.sh`, whose fixtures once reached the real logs, leaves a copy of the checkout's `findings.tsv`,
 `events.tsv` and `.swarm/lead/pid` as they were under `make test`, that a test naming the copy, or a
 worktree of it, is refused and writes nothing there, and that both hooks, run from a worktree of the copy,
