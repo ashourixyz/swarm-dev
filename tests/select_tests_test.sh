@@ -70,6 +70,8 @@ for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' >
 for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
 for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# restart's _restart-took row (internal/sessions/restart*.go cmd/swarm/restart_took*.go) names this too.
+echo 'echo floor' > "${G}/tests/restart_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
 echo 'echo floor' > "${G}/tests/diff_allow_test.sh"
