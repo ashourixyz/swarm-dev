@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The wants of these tests are python3 3.14's: ci_gate.py's expected, pr_tree, inactive,
+// The wants of these tests are python3 3.14's: the Python ci_gate's expected, pr_tree, inactive,
 // pr_expected and head_expected's memo branch on the same gh answers, with subprocess.run replaced by
 // one that answers from a table (the PR shows the harness and its output). Where Python's Err embeds
 // its exception's text, the test checks the prefix and that it is an Err. Where the Go parts from

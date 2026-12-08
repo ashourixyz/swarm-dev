@@ -1,8 +1,8 @@
 package merge
 
-// ci_gate.py's queue and pushed modes, `queue <owner/repo> <base> <wait>` and
-// `pushed <owner/repo> <base> <commit> <wait>` (bin/lib/ci_gate.py:252-275, and their arms), over
-// hostCalls' gh and graphql. Nothing runs them yet: until the switch, ci_gate.py's copy decides.
+// The Python ci_gate's queue and pushed modes, `queue <owner/repo> <base> <wait>` and
+// `pushed <owner/repo> <base> <commit> <wait>` (the Python ci_gate's lines 252-275, and their arms), over
+// hostCalls' gh and graphql. The binary's _ci-gate entry runs them.
 //
 // Each reads up to readTries times, and sleeps <wait> seconds, as time.sleep takes them, after every
 // read but the last that did not decide. The sleep is Deps.Sleep, which no sleep scale reaches.
@@ -35,7 +35,7 @@ const (
 // none.
 const quoteSafe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-~"
 
-// queueMode is ci_gate.py's queue arm: "yes" when <base> has a merge queue, else "no".
+// queueMode is the Python ci_gate's queue arm: "yes" when <base> has a merge queue, else "no".
 func queueMode(d Deps, repo string, args []string) (int, error) {
 	words, wait, err := waitArgs(args, queueWords)
 	if err != nil {
@@ -54,7 +54,7 @@ func queueMode(d Deps, repo string, args []string) (int, error) {
 	return 0, nil
 }
 
-// pushedMode is ci_gate.py's pushed arm: the commit pushed gives, printed as Python's print does.
+// pushedMode is the Python ci_gate's pushed arm: the commit pushed gives, printed as Python's print does.
 func pushedMode(d Deps, repo string, args []string) (int, error) {
 	words, wait, err := waitArgs(args, pushedWords)
 	if err != nil {
@@ -80,7 +80,7 @@ func waitArgs(args []string, n int) ([]string, float64, error) {
 	return args[:n], wait, err
 }
 
-// hasQueue is ci_gate.py's has_queue: whether GitHub's mergeQueue for base is not null. A read that
+// hasQueue is the Python ci_gate's has_queue: whether GitHub's mergeQueue for base is not null. A read that
 // fails with an Err, or whose repository has no mergeQueue (Python's KeyError, with its text), is read
 // again after wait seconds, readTries reads in all, and the last read's error ends the run. Any other
 // error ends it at once, as Python catches only those two.
@@ -109,7 +109,7 @@ func hasQueue(d Deps, repo, base string, wait float64) (bool, error) {
 	}
 }
 
-// pushed is ci_gate.py's pushed: the base's head once it holds oid, the commit a merge queue's batch
+// pushed is the Python ci_gate's pushed: the base's head once it holds oid, the commit a merge queue's batch
 // was pushed at, where the base's push-only workflows run. That is the head when it is oid, or when
 // the compare of oid with it is "ahead" or "identical". After readTries reads, wait seconds apart,
 // that never show it, it is oid. A read of the branch or the compare that fails with an Err, answers

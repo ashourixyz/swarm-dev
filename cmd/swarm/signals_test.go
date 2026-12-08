@@ -189,11 +189,11 @@ func (c *child) ends() *os.ProcessState {
 	}
 }
 
-// allStops is the three signals ci_gate.py's queued takes as a stop and its stop ignores.
+// allStops is the three signals the Python ci_gate's queued takes as a stop and its stop ignores.
 var allStops = []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT}
 
 // If a TERM, HUP or INT while the context is armed ends the process, or does not cancel the context,
-// or the cause does not name the signal as ci_gate.py's Stopped does, this goes red. So it does if the
+// or the cause does not name the signal as the Python ci_gate's Stopped does, this goes red. So it does if the
 // three are not ignored from that first signal on: after the release, a second signal would end the
 // run in the middle of the stop the first one started.
 func TestStopContextCatchesEachSignal(t *testing.T) {

@@ -266,7 +266,7 @@ board_pr() {
       f="$(git -C "${PROJECT_DIR}" worktree list --porcelain \
         | awk -v b="branch refs/heads/${b}" -v w="${wt}" '/^worktree / { p = substr($0, 10) } $0 == b && p != w { print p; exit }')"
       [[ -z "${f}" ]] || die "board-pr: ${b} is checked out at ${f}; switch that checkout off it first"
-      # A plan PR that closed unmerged leaves its critic's answer behind, which lead-stop's plan_drafted
+      # A plan PR that closed unmerged leaves its critic's answer behind, which lead-stop's plan check
       # would count as a plan still waiting on the user. Only an answer no newer than the branch's tip
       # commit is that plan's; a re-plan begun before this done writes a newer one, which stays. The kind
       # is read from the PR's worktree, as open read it: the main checkout may be behind origin.
@@ -1315,22 +1315,13 @@ recorded_current() {
   echo "${cur}"
 }
 
-# restart_took <session> — succeed when Claude session <session>'s main log (report.py's session_log)
-# holds a user prompt (panes.py's is_prompt, not a Task subagent's entry): its brief, or a later one,
-# landed. Fails with no log.
+# restart_took <session> — succeed when Claude session <session>'s main log (report.Logs.SessionLog)
+# holds a user prompt (sessions.IsPrompt, not a Task subagent's entry): its brief, or a later one,
+# landed. Fails with no log. The binary's _restart-took entry (cmd/swarm/restart_took.go) reads it. It
+# runs in a subshell of its own: with no binary, binary_run's die ends only that subshell, so the
+# restart goes on and starts a fresh builder, as a failed python3 did.
 restart_took() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import is_prompt; from report import session_log
-path = session_log(sys.argv[1], sys.argv[2])
-for l in (open(path, errors="replace") if path else ()):
-    try:
-        d = json.loads(l)
-    except ValueError:
-        continue
-    if isinstance(d, dict) and d.get("type") == "user" and not d.get("isSidechain") and is_prompt(d):
-        sys.exit(0)
-sys.exit(1)' "${CLAUDE_PROJECTS}" "$1" 2>/dev/null
+  ( binary_run _restart-took "${CLAUDE_PROJECTS}" "$1" ) 2>/dev/null
 }
 
 # restart_resume <slug> <tab> <wt> "<session> <resume>" <names> — reopen <slug>'s builder's Claude session
@@ -2241,13 +2232,16 @@ live_line() { LIVE+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\n'; }
 
 # tidy [--yes] — tidy's first half (tidy_worktrees is the second): the panes this script opened that
 # hold nothing to read any more: no agent in them
-# (a start that failed) or a retired agent (<name>-done, left open by retire_agent). Lists them; with
+# (a start that failed) or a retired agent (<name>-done, left open by retire_agent).
+# It also lists a builder, review agent or epic conductor that herdr has done or idle once its story or
+# epic has left origin's board, with nothing uncommitted or unpushed in its worktree, and names one it
+# keeps for such work (internal/drive's DoneOffBoard). Lists them; with
 # --yes, closes them, drops them from the tab records and logs a pane-closed line for each it closed
-# (pane_closed). Working, waiting and idle agents are never
+# (pane_closed). Working and waiting agents are never
 # touched, nor the pane this runs in. Run it when nothing is starting: a pane whose agent is still
 # starting has no agent yet, so it looks empty.
 tidy_panes() {
-  local yes="${1:-}" agents panes closable pane name reason file rec n=0
+  local yes="${1:-}" agents panes closable pane name reason file line close="" kept="" rec n=0
   [[ "${yes}" != --yes || -n "${HERDR_PANE_ID:-}" ]] || die "tidy --yes: HERDR_PANE_ID is not set, so this pane could not be kept open"
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
@@ -2255,8 +2249,22 @@ tidy_panes() {
   # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
   # die ends only the $(...): either way tidy closes nothing and dies with its own line.
   closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
-  if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
-  while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
+  # A line with a fifth field, keep, is a pane tidy keeps and names.
+  while IFS= read -r line; do
+    [[ -n "${line}" ]] || continue
+    if [[ "${line}" == *$'\t'keep ]]; then kept+="${line%$'\t'keep}"$'\n'; else close+="${line}"$'\n'; fi
+  done <<< "${closable}"
+  while IFS=$'\t' read -r pane name reason file; do
+    [[ -n "${pane}" ]] || continue
+    case "${reason}" in
+      done\;*) echo "  close ${name} (${reason})  [${file} ${pane}]" ;;
+      *) echo "  ${name}  ${reason}  [${file} ${pane}]" ;;
+    esac
+  done <<< "${close%$'\n'}"
+  while IFS=$'\t' read -r pane name reason file; do
+    [[ -z "${pane}" ]] || echo "  keep ${name} (${reason})  [${file} ${pane}]"
+  done <<< "${kept%$'\n'}"
+  if [[ -z "${close}" ]]; then echo "no pane to close"; return 0; fi
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do
     herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
@@ -2266,7 +2274,7 @@ tidy_panes() {
     [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
     pane_closed "${pane}" "${name}" "${rec}"
     n=$((n + 1))
-  done <<< "${closable}"
+  done <<< "${close%$'\n'}"
   echo "closed ${n}"
 }
 
@@ -3116,10 +3124,11 @@ heads_green() {
       LEAD_CACHED=1
     else
       [[ "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] || { rc=2; continue; }
-      g=0; within "${LEAD_PRS_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" "${base}" "${n}" "${changed}" \
+      g=0; within "${LEAD_PRS_WAIT}" "$(gate_bin)" _ci-gate head "${repo}" "${head}" "${base}" "${n}" "${changed}" \
         </dev/null >/dev/null 2>&1 || g=$?
-      # A read that failed (3) or was cut off (within's 142) is no answer: unread, never red.
-      [[ ${g} -eq 0 ]] || { [[ ${g} -eq 3 || ${g} -eq 142 ]] || { LEAD_RED="${url} ${head}"; return 1; }; rc=2; continue; }
+      # A read that failed (3), was cut off (within's 142) or never started (within's 127: gate_bin found
+      # no binary, as when a checkout's Go does not build) is no answer: unread, never red.
+      [[ ${g} -eq 0 ]] || { [[ ${g} -eq 3 || ${g} -eq 142 || ${g} -eq 127 ]] || { LEAD_RED="${url} ${head}"; return 1; }; rc=2; continue; }
     fi
     echo "${url} ${head}" >> "${LEAD_GREEN}.new"
   done
@@ -3526,7 +3535,7 @@ lead_bases() {
     if [[ "${v}" == green ]] && (( now - at >= LEAD_BASE_RECHECK )); then
       line="${old}"
     else
-      rc=0; out="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" base "${nwo}" "${head}" </dev/null 2>/dev/null)" || rc=$?
+      rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${nwo}" "${head}" </dev/null 2>/dev/null)" || rc=$?
       case ${rc} in 0) nv=green ;; 1) nv=red ;; 2) nv=pending ;; *) nv=unread ;; esac
       if [[ "${nv}" == unread ]]; then lead_base_failed "${nwo} ${base}" "read CI on ${base} of ${nwo}"; else lead_base_read "${nwo} ${base}"; fi
       # A CI read that fails, on the line's head or a new one, replaces nothing: the line stands as last read. A red
@@ -4318,7 +4327,7 @@ main_red_run() {
   head="$(within "${BASE_HEAD_WAIT}" gh api --jq .sha "repos/${LEAD_NWO}/commits/$2" </dev/null 2>/dev/null)" || head=""
   [[ "${head}" =~ ^[0-9a-f]{40}$ ]] || die "_fix-main: cannot read the head of $2; no fix-main story written"
   [[ "${head}" == "$3" ]] || { echo "stale: $2 is at ${head:0:7} now, not ${3:0:7}; no fix-main story written"; return 0; }
-  rc=0; out="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" base "${LEAD_NWO}" "$3" </dev/null 2>/dev/null)" || rc=$?
+  rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${LEAD_NWO}" "$3" </dev/null 2>/dev/null)" || rc=$?
   case ${rc} in
     1) ;;
     0) echo "stale: CI on $2 at ${3:0:7} reads green now; no fix-main story written"; return 0 ;;
@@ -4328,14 +4337,14 @@ main_red_run() {
   # The red checks' names, as clear_red_main takes them from main-red.
   while IFS= read -r n; do [[ -z "${n}" ]] || names+=("${n}"); done \
     <<< "$(awk '{ n = split($0, c, "; "); for (i = 1; i <= n; i++) { sub(" \\((" r ")\\)( .*)?$", "", c[i]); print c[i] } }' r="${CI_CONCLUSIONS}" <<< "${out%%$'\n'*}")"
-  rc=0; why="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" fixed "${LEAD_NWO}" "$3" "$2" "$3" "$(board_paths)" \
+  rc=0; why="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate fixed "${LEAD_NWO}" "$3" "$2" "$3" "$(board_paths)" \
     ${names[@]+"${names[@]}"} </dev/null 2>/dev/null)" || rc=$?
   if (( rc == 0 )); then
     echo "not required: CI on $2 at ${3:0:7} is red only on checks $2 does not require; no fix-main story written"; return 0
   fi
   # A red check the base requires (ci_gate required) is a red it requires, whatever fixed waits on: with a required
   # check absent, fixed counts every check, so its own red entries cannot tell. A list it cannot read names none.
-  req="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" required "${LEAD_NWO}" "$2" </dev/null 2>/dev/null)" || req=""
+  req="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate required "${LEAD_NWO}" "$2" </dev/null 2>/dev/null)" || req=""
   hard=""; for n in ${names[@]+"${names[@]}"}; do if grep -qxF -- "${n}" <<< "${req}"; then hard=1; fi; done
   why="$(tr ';' '\n' <<< "${why%%$'\n'*}")"
   if (( rc == 1 )) && [[ -z "${hard}" ]]; then
@@ -4538,8 +4547,8 @@ unpushed_lines() {
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
 # (own_panes) that the poll's herdr list (lead_agents) shows blocked, idle or done, and whose pane
-# panes.py's stuck_kind finds stuck: on a prompt or dialog (prompt), an expired login (login), an API
-# error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
+# the binary's _stuck-kinds (screen.LeadKind) finds stuck: on a prompt or dialog (prompt), an expired
+# login (login), an API error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
 # sleep mid-response" is sleep, which it resumes itself (wait_lead_resume). A prompt with the manual-mode footer under it is manual
 # for a ready story's builder (manual_slug), whose restart clears both, and for any other agent a
 # prompt whose exit also turns manual mode off. Skipped: a retired agent (<name>-done), one whose agents.tsv role is in CO_WRITER_ROLES, and
@@ -4720,28 +4729,13 @@ prompt_lines() {
     if [[ -n "${text}" ]]; then n=$((n + 1)); printf '%s' "${text}" > "${dir}/@${n}"; files+=("${dir}/@${n}"); kind="@${n}"; fi
     state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\t'"${lsince:--}"$'\n'
   done <<< "${rows}"
-  # One python classifies every pane read: its stuck_kind, manual for a prompt over the manual-mode
-  # footer (a builder in manual mode is nearly always on a permission prompt), - for none; with :m
-  # after it when the manual-mode footer shows below the last reply, whatever the kind (a command
-  # running, a login or an API error stop come first), so a manual mark goes only once it is gone.
+  # The binary's _stuck-kinds classifies every pane read (screen.LeadKind): its stuck kind, manual-prompt
+  # for a prompt over the manual-mode footer (a builder in manual mode is nearly always on a permission
+  # prompt), sleep for an API error stop that is the machine's sleep, - for none; with :m after it when
+  # the manual-mode footer shows below the last reply, whatever the kind (a command running, a login or
+  # an API error stop come first), so a manual mark goes only once it is gone.
   if [[ ${n} -gt 0 ]]; then
-    while IFS= read -r i; do kinds+=("${i}"); done < <(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE, STOP_LINE, turn_lines
-for f in sys.argv[1:]:
-    t = open(f, encoding="utf-8", errors="replace").read()
-    k = stuck_kind(t) or "-"
-    # An API error stop that is Claude Code saying "Your computer went to sleep mid-response": wait --lead resumes it.
-    if k == "api-error" and "Your computer went to sleep mid-response" in ([""] + [l for l in turn_lines(t.splitlines()) if STOP_LINE.match(l)])[-1]:
-        k = "sleep"
-    if k == "prompt":
-        lines = t.splitlines()
-        reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-        if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]):
-            k = "manual-prompt"
-    lines = t.splitlines()
-    reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-    print(k + (":m" if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]) else ""))' "${files[@]}" 2>/dev/null)
+    while IFS= read -r i; do kinds+=("${i}"); done < <(binary_run _stuck-kinds "${files[@]}" 2>/dev/null)
   fi
   # The new record: what each read found and when; an agent left unread keeps its last kind and key, so
   # its next poll reads it again, with its read time moved on only when a read was tried.
@@ -6368,16 +6362,27 @@ upgrade_detach() {
 UPGRADE_LIST_TENTHS=300
 
 # upgrade_detach_list <log> <from> <pid> — print the `will move:` line the detached worker <pid> writes
-# to <log> past byte <from>, once it is there; when the worker ends or UPGRADE_LIST_TENTHS passes
-# first, say that its log names them.
+# to <log> past byte <from>, once it is there, after the block of what changed the worker wrote before
+# it (upgrade_detach_whats_new); when the worker ends or UPGRADE_LIST_TENTHS passes first, say that its
+# log names them.
 upgrade_detach_list() {
   local i line
   for ((i = 0; i < UPGRADE_LIST_TENTHS; i++)); do
-    line="$(tail -c "+$(($2 + 1))" "$1" 2>/dev/null | grep -m1 '^will move:')" && { printf '%s\n' "${line}"; return 0; }
+    if line="$(tail -c "+$(($2 + 1))" "$1" 2>/dev/null | grep -m1 '^will move:')"; then
+      upgrade_detach_whats_new "$1" "$2"
+      printf '%s\n' "${line}"; return 0
+    fi
     kill -0 "$3" 2>/dev/null || break
     sleep 0.1
   done
   echo "will move: not read yet; its log names the agents once it has read herdr's list"
+}
+
+# upgrade_detach_whats_new <log> <from> — print the block upgrade_whats_new wrote to <log> past byte
+# <from>, which the worker writes before its `will move:` line: from its `What changed from ` line up
+# to its `Release pages: ` line. It prints nothing when there is none.
+upgrade_detach_whats_new() {
+  tail -c "+$(($2 + 1))" "$1" 2>/dev/null | awk '/^will move:/ { exit } /^What changed from / { p = 1 } p { print } /^Release pages: / { p = 0 }'
 }
 
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
@@ -6418,10 +6423,15 @@ upgrade_unlock() {
   [[ "${pid}" != "$$" ]] || rm -f "${UPGRADE_PID}"
 }
 
-# upgrade_status — status's lines while an upgrade runs here: its scope, pid and log, and the agents
-# in its scope not yet on the version it moves them to.
+# upgrade_status — status's lines on agents' versions. First, under the Agents rows, one line per
+# running agent on an older plugin than this one: the binary's _old-version entry
+# (cmd/swarm/old_version.go) over status_report's `agents` and `sessions`, herdr's agent list and
+# Claude Code's as it read them, which this reads as its caller's locals. Then, while an upgrade runs
+# here, its scope, pid and log, and the agents in its scope not yet on the version it moves them to.
 upgrade_status() {
   local h s v old
+  # In a subshell, so with no binary binary_run's die ends only it, and status goes on.
+  ( binary_run _old-version "${STATE_DIR}" "${EVENTS_LOG}" "${agents:-}" "${AGENTS_LOG}" "${sessions:-}" ) || true
   h="$(upgrade_holder)" || return 0
   s="${h%% *}"; [[ "${s}" != - ]] || s=""
   v="${h##*/upgrade-}"; v="${v%.log}"   # the running upgrade's version, from its log's name
@@ -6515,7 +6525,7 @@ upgrade_reread() {
   fi
   prev=""; [[ ! -f "${d}/list" ]] || prev="$(upgrade_open < "${d}/list")"
   upgrade_list "$1" "$2" > "${d}/list"
-  if [[ -e "${d}/checked" ]]; then upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
+  if [[ -e "${d}/checked" ]]; then upgrade_whats_new_once "$2"; upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && ( "${cur}" == old || -e "${d}/hand-${name}" ) ]] || continue
     ! grep -q "^${name}"$'\t' "${d}/list" || continue   # loose-match: ok agent names are [a-z0-9_-], anchored by ^ and a tab
@@ -6529,10 +6539,35 @@ upgrade_reread() {
 # upgrade_will_move <version> — print the run's `will move:` line, once, before any agent is touched:
 # the agents in the run's list (list) not on <version>, less those skipped as closed (upgrade_open),
 # or none, saying why. upgrade_detach prints it for a detached run, as merge --release --upgrade does.
+# Before it, upgrade_whats_new_once prints what changed since the oldest version among those agents.
 upgrade_will_move() {
   local names
+  upgrade_whats_new_once "$1"
   names="$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')"
   echo "will move:${names:- none (no agent in its scope is on a version older than $1, closed ones left out)}"
+}
+
+# upgrade_whats_new_once <version> — upgrade_whats_new for the agents in the run's list (list) not on
+# <version>, less those skipped as closed, once a run (its mark whatsnew): from the first round whose
+# herdr read worked, before any agent of it is touched, so a run whose first read failed prints it too.
+upgrade_whats_new_once() {
+  [[ ! -e "${UPGRADE_DIR}/whatsnew" ]] || return 0
+  : > "${UPGRADE_DIR}/whatsnew"
+  upgrade_whats_new "$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')" "$1"
+}
+
+# upgrade_whats_new <names> <version> — when the oldest version the agents in <names> run
+# (agent_version, unknown ones left out) is older than <version>, print what each release since it
+# changed: the binary's _whats-new block, read from this plugin's repo (plugin_repo). It prints
+# nothing when no agent is on an older version or the repo is unknown, and never fails the upgrade.
+# The port-upgrade epic carries this call into Go.
+upgrade_whats_new() {
+  local n old repo
+  # shellcheck disable=SC2086 # <names> is a space-separated list
+  old="$({ for n in $1; do agent_version "${n}"; done; echo "$2"; } | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
+  [[ -n "${old}" && "${old}" != "$2" ]] || return 0
+  repo="$(plugin_repo)" || return 0
+  binary_run _whats-new "${repo}" "${old}" "$2" </dev/null || true
 }
 
 # upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round

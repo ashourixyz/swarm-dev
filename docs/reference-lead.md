@@ -926,6 +926,18 @@ list, it says it did not check. It says so too when a started story is left to c
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
 
+**`status` names each agent still on an older plugin.**
+herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
+Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
+An agent's version is the one on the last line written from its pane.
+A line the lead or a conductor wrote about the agent is not the agent's own, so it does not count.
+For each agent herdr lists in a pane this project opened, whose version is lower than the installed one (`swarm.sh version`), `status` prints one line under its Agents rows, sorted by agent name: `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`.
+An agent with no line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
+A retired agent (`<name>-done`) is left out too, since `swarm.sh upgrade` does not move it.
+So is an agent whose Claude session has ended, which `status` shows as gone and `swarm.sh upgrade` skips as closed.
+When the installed version or `events.tsv` cannot be read, it prints `old version: not checked, <why>` in place of those lines.
+On 2026-12-08 the backlog conductor was still on 0.39.0 a day after the update to 0.40.0, and nothing said so until its old code hung.
+
 **The lead's Stop hook reuses a step it read in the last minute.**
 When a turn of the lead's ends, `hooks/lead-stop.sh` reads `next`'s step with `swarm.sh _step`, and blocks the turn's end while that step has not started.
 On a busy board that read takes 30 to 60 seconds.
@@ -933,6 +945,7 @@ So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read st
 A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
 A kept `collect` step is read again too, since collecting it changes no story or epic.
 The board and the panes the hook checks to tell whether the step has started are read on every stop.
+The hook makes that decision in the swarm binary (`_lead-stop`), so a plugin copy with no binary yet lets every turn end.
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
 That suits a lead that `/loop` drives, which wakes on its own schedule.
 
@@ -968,7 +981,13 @@ The lead runs it for each board edit.
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
 Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
-On a board outside the repo it deletes the file where it is.
+On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
+The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
+A second record of the slug goes to `<slug>.2.md`, so none is written over.
+When the board folder is a git checkout and git has not committed the file's edits, the `moved:` line says so.
+A move that fails stops the command and leaves the file where it was.
+A file that is a symlink is refused the same way, since moving the link would not keep the record.
+`reconcile` takes a merged item's file off such a board the same way.
 
 **`swarm.sh hold <slug> <why>`**
 Log that a conductor held a ready story back this wave, and why: what it clashes with (a story or PR) and the shared files, or the other reason.
@@ -1012,13 +1031,47 @@ The kinds:
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
   `queue_minutes` is checked against the median CI time of PR heads, and `stall_minutes` against the builders' test runs at p90.
+  `tidy_minutes` is checked against the median time between conductor collects over 14 days, rounded to 15 minutes and kept within 15 to 240.
+  A collect is an ok `swarm.sh close` of a `conduct-` agent, and the check needs 5 gaps between collects.
+  It prints a line only when the setting and the suggestion differ by more than half the smaller of the two.
+  While `stack_on_clash` is off, optimise suggests `on` when a story waited more than 60 minutes on a clash with one open PR in the last 30 days, timed from that `hold` line to the story's build.
+  A later `hold` line with another reason, such as a load hold, stops the clock until the next clash hold, as the setting would not have started the story then.
+  The line gives how many such holds there were, the longest wait and the median.
+  A hold counts when its reason names one PR, by URL or `#<n>`, or calls the story it clashes with open or in review.
+  A reason that names a build, a load hold or a reason the conductor brief skips a story for (the give-up rule, closed this wave, `not held:`) outside its shared files, a second story or a second clash does not count, as that hold waits with the setting on too.
+  The reasons are free text, so a reason these rules cannot read as one clash, such as one whose part has " on " in it, is left out too, and the count can only err low.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+- `test cap`: a value for `~/.swarm/test-cap`, with `echo <n> > ~/.swarm/test-cap` as its fix (after `mkdir -p ~/.swarm` when there is no cap), from the readings since the file last changed, 7 days back at most.
+  It suggests a cap half as high again when at least a quarter of the runs under the cap waited 60 s or more for a slot (`.swarm/test-waits.tsv`), and the median load per core in `.swarm/test-runs.tsv` stayed at or under 2.5. It needs 5 such runs.
+  It suggests a lower cap, the core count divided by the median `JOBS` and rounded, when that median load per core reached 3.5 and the cap is unset or above that number.
+  Each needs 5 load readings, and a cap file optimise cannot read, one that is no regular file, or one `scripts/test.sh` refuses, gives none.
+- `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
+  It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
+  Events with no ok `tidy` line say nothing of when the last tidy ran, so they are not overdue.
+  Only then does optimise run `swarm.sh tidy`, the list form that changes nothing, and count the panes it would close and the worktrees it marks `remove`.
+  A worktree `tidy` keeps, such as one with uncommitted work, does not count, and a `tidy` that fails prints a `skipped:` line.
 
 It reads each record once and writes nothing; the gh shim logs its gh calls in `.swarm/gh-calls.tsv`.
 It never changes a setting.
 With `--file <n>,...`, it writes the findings of those numbers as `later` stories in one board PR, `optimise-<YYYYMMDD>-<HHMMSS>` (UTC), through `swarm.sh board-pr start` and `open`.
 It prints each slug and the PR's URL.
 It never sets a story `ready`: the lead reads each one and does that.
+
+**`swarm.sh reconcile`**
+Finish each story whose PRs merged, and act on each one in review whose PR closed unmerged ([reference-merging.md § Merging](reference-merging.md#merging)).
+Before it reopens a story, it reads who closed each closed PR and that PR's comments: two gh reads per closed PR.
+A comment counts only when the login that closed the PR wrote it.
+Only the first such comment that says `combined into #<n>` counts (case-sensitive, `<n>` a whole number).
+The outcomes:
+
+- combined: the closer said `combined into #<n>`.
+  The story stays in review, its `prs:` names #<n> in place of the closed PR, and reconcile logs `reconcile <slug> ok (combined into #<n>)`.
+  Once #<n> merges, reconcile retires the story as it would for its own PR.
+- no marker: no comment of the closer's says so.
+  reconcile reopens the story: it sets it `ready` and logs `reconcile <slug> ok (reopened)`.
+- unread: a gh read failed for one of the story's closed PRs, even if another closed PR has no marker.
+  The story keeps its status and `prs:`, reconcile logs `reconcile <slug> skipped (combined read failed)`, and the next reconcile reads again.
+  Until then reconcile pulls nothing, as it does for a PR it cannot read, since the PR this one was combined into may have merged and deleted the story.
 
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
@@ -1058,12 +1111,18 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
 - `idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>`: an active epic with an ok `conduct` line in `events.tsv`, no story on the board whose `epic:` names it, and no child epic. A `kind: lead` story waiting on it with `after:` still names it, so that epic gets no line. The `conduct` line shows it was planned, since an epic nobody planned has no stories either. The age runs from its newest `conduct` or `report` line, since `events.tsv` does not say which epic a story was in.
 - `unmerged: <slug> <PR URL>, for <age>, exit: <exit>`: a ready story whose open PR's head passed review `queue_minutes` or more ago, which nobody merged or handed over with `swarm.sh review`. The exit is `swarm.sh review <slug> --head <sha> <PR URL>`, then with `merge = agent` `swarm.sh merge --head <sha> <PR URL>`, since merge takes only a story in review. It starts with a triage of the findings file when that lists findings.
 - `idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>`: a running conductor that herdr shows idle, in place of the ready lines of its stories. herdr cuts names at 32 characters, so the name is matched to its epic by that cut.
+- `idle: <slug>'s step-up failed to start, for <age>, exit: swarm.sh step-up --resume <slug>`: a ready story an agent builds, not held, whose step-up closed its builder and could not start the next.
+  Its `.swarm/briefs/<slug>.step-up` marker is there, and its last step-up line in `events.tsv` is `step-up:failed`.
+  No step-up of it runs: the pid on the marker is gone, or the marker is older than that failure.
+  herdr lists no builder of it in this project's panes.
+  The age runs from the first failure since its last step-up or build started.
 
 It prints nothing when nothing stalls, and exits 0.
 It writes nothing and takes no lock.
 It reads gh only for a ready story with a findings file, one `gh pr list` per repo (1000 open PRs at most).
 It reads no more once `.swarm/gh-rate` says the GraphQL or the REST budget is under 2% before its reset, which it checks before each repo.
-It reads herdr's agent list only when a ready line names a running conductor.
+It reads herdr's agent list only when a ready line names a running conductor, or a story's step-up failed and left its marker.
+When herdr cannot be read, it prints no failed step-up line.
 A read that fails prints a `warning: stalls:` line on stderr and leaves out the stalls it would have shown.
 
 **`swarm.sh stalls --ready`**
@@ -1096,6 +1155,7 @@ It never reads herdr.
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.
 With `--yes`, close those panes and remove those worktrees.
 The panes are the empty ones, where a start failed, and those of retired agents.
+It also closes a builder's, review agent's or epic conductor's pane once herdr has the agent done or idle and its story or epic is off origin's board (as the clone last fetched it), listing it as `close <name> (done; its story left the board)`, but keeps and names one whose worktree holds uncommitted or unpushed work.
 The worktrees are the project repo's, under `<repo>-wt/`.
 A worktree is removed only when all of these hold:
 
@@ -1159,6 +1219,11 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
+- once its poll runs the drive (`swarm.sh _drive tick`, which nothing runs yet), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
+- once its poll runs the drive, a failed step-up that `swarm.sh stalls` lists, resumed one story a tick (`drive: step-up --resume <slug>`).
+  It logs `drive step-up started on=<slug>` before each resume, so a tick killed in one still counts it.
+  After three resumes since the first failure it stops, and says `need: step-up: <slug>'s step-up failed to start, and the drive's 3 resumes did not start it, exit: swarm.sh step-up --resume <slug> once the cause is fixed`.
+  While load is over `max_load` it resumes nothing and says `need: load: over max_load, so <slug>'s failed step-up is not resumed`.
 - any other line [§ The lead](reference-lead.md#the-lead) lists
 
 A PR `swarm.sh merge` held for a protected path is `merge: <slug> <PR URL> (held: changes <path>; exit: the user merges it)`.

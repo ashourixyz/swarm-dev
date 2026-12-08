@@ -19,6 +19,8 @@ const (
 	KindHold     = "holds"
 	KindLocal    = "local tests"
 	KindSettings = "settings"
+	KindTestCap  = "test cap"
+	KindTidy     = "tidy"
 )
 
 // WindowDays is how far back optimise reads the swarm's own records (holds and test runs), as flow's
@@ -42,8 +44,12 @@ type Finding struct {
 // Input is everything the rules read: the records and gh's answers, read by cmd/swarm.
 type Input struct {
 	Now      time.Time
-	Events   []byte            // .swarm/events.tsv
-	TestRuns []byte            // .swarm/test-runs.tsv
+	Events   []byte // .swarm/events.tsv
+	TestRuns []byte // .swarm/test-runs.tsv
+	// TestWaits is .swarm/test-waits.tsv: how long each make test run waited for a slot under the cap.
+	TestWaits []byte
+	// TestCap is ~/.swarm/test-cap as it stands.
+	TestCap  TestCap
 	Settings map[string]string // the project's settings, as swarm.sh config shows them
 	CI       CI
 	// RootFiles is the names of the files in the project's root, which tell a bare file name in a hold
@@ -52,6 +58,9 @@ type Input struct {
 	// LastCommits is the time of the last commit of each PR HoldCases names, by URL; a PR gh could not
 	// read is missing.
 	LastCommits map[string]time.Time
+	// TidyCandidates is how many panes and worktrees swarm.sh tidy lists to tidy (TidyCandidates), read
+	// only when TidyDue says a tidy is overdue; 0 when it was not read.
+	TidyCandidates int
 }
 
 // Findings returns every finding the input shows, worst first: by cost, then by kind and text so the
@@ -70,6 +79,10 @@ func Findings(in Input) []Finding {
 	out = append(out, holdFindings(ev, since, in.LastCommits)...)
 	out = append(out, localFindings(runs, in.CI)...)
 	out = append(out, settingFindings(in.Settings, runs, in.CI)...)
+	out = append(out, stackFindings(in.Settings, ev, since)...)
+	out = append(out, testCapFindings(in.TestCap, in.TestWaits, in.TestRuns, in.Now)...)
+	out = append(out, tidyMinutesFinding(in.Settings["tidy_minutes"], ev, in.Now)...)
+	out = append(out, tidyFindings(ev, in)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Cost != out[j].Cost {
 			return out[i].Cost > out[j].Cost

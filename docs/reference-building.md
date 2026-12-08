@@ -379,8 +379,8 @@ read, and the next write to the item drops the old line. A write holds the item'
 `<slug>.lock` directory beside its state file, so two commands writing one item at once keep both
 changes; a command that finds the lock still there after 10 seconds stops and names it, as one
 does when a state file cannot be read or written. The
-escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Deleting an item's file
-where it is (`reconcile`, `finish` or `drop`, on a board outside the repo) deletes its state file
+escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Taking an item's file
+off a board outside the repo (`reconcile`, `finish` or `drop`, which move it to `done/`) deletes its state file
 and escalated block too. `reconcile` also deletes them when an item's PR marked it `done`, and, on
 a board in the repo, for each story or epic a commit deleted (its PR or a board PR), whether
 reconcile pulled that commit or you did: the file is in neither `HEAD` nor the main checkout. A story
@@ -488,6 +488,9 @@ instruction as the child's Stacked line, and the conductor acts on that line alo
 passes clears `held_by:`, and so does clearing the build (a counted, impossible, paused or
 cleared-on-error close), which also drops the `prs:` line the hold kept. `story` refuses any story
 whose worktree or branch already exists, and points a held one at its Stacked line.
+A held `review --head <sha>` of one PR also writes `.swarm/review-held/<slug>`, which names the PR, the full reviewed head and the parents.
+A held review with no `--head` writes no record.
+The next review of the story that passes removes the record.
 Parents always merge first: you are never handed a child before its parents, and `swarm.sh merge`
 refuses one too, since it merges only an item in review.
 A parent's merge restacks each stacked child once.
@@ -640,6 +643,16 @@ story's new PR has a new head, so it is reported. Watches that run at once share
 lead's rewrite of its waiting lines can drop an `opened` line written at the same moment, so a PR can
 be reported opened twice; `review-agent` refuses a second start while the first is still reviewing.
 The lead's bare `watch` never prints it.
+A conductor's `watch --epic` or `--backlog` also returns `merged: <slug> <PR URL>`, exit 0, when a story PR of its own has merged since a watch of the same epic, or of the backlog, saw it open.
+It prints one such line for each PR that merged, and the binary's `_watch-merged` entry decides which ones did.
+So a conductor whose next story waits on that merge wakes for it.
+The watch records each of its PRs it lists as `open <repo>#<n> <slug> <epic, or - for the backlog>` in `watch-seen`, so it also catches a merge made while no watch ran, even after the merge deleted the story file.
+It reads a recorded PR's state once, with one `gh api` call, when the PR leaves the open list.
+That call is a REST read, so it counts toward the pause after the poll as watch's other REST reads do.
+A merged PR is recorded as `merged <repo>#<n>` and reported once, by whichever watch reads it first.
+A PR closed unmerged is recorded as `closed <repo>#<n>` and never reported or read again, even if it is reopened later.
+A failed read is tried again on the next poll.
+It never reports a fix-main story's PR, which is in every conductor's scope, and the lead's bare `watch` never prints the line.
 A conductor's `watch --epic <slug>`, with no repos named, also returns `epic-done: <slug> has no agent work left`, exit 0, on a poll where the epic has no agent work left and no PR of the epic's stories is open.
 With `wake_action_floor` on, a conductor's watch may hold a `no-checks` line that rarely leads to action, and polls on meanwhile; a later line ends the hold at once ([reference-models.md § Settings](reference-models.md#settings)).
 No agent work left is the rule the `finish:` line on a merge or handover note uses ([reference-merging.md § Merging](reference-merging.md#merging)), so a `kind: lead` story left does not hold it.
@@ -1396,6 +1409,8 @@ At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the sam
 In this repository, `make test-docker` runs `make test` inside a Linux container.
 A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
 `scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.
+`make test` and `scripts/select-tests.sh --run` switch to it on their own when the binary finds a process start takes over 0.5 s and docker answers.
+With no docker they give each file three times its `TEST_FILE_TIMEOUT`.
 It takes the same `TESTS`, `JOBS` and `SHARD`, with `JOBS` 4 when none is given, and the container gets 4 CPUs.
 The image has the Ubuntu and Go that the test-shard job in `.github/workflows/ci.yml` names, so a change there reaches the container.
 The checkout is mounted read-only, and the container copies its tracked files and the untracked ones git does not ignore, so an ignored file such as a `.env` never reaches it.

@@ -9,6 +9,7 @@
 //	idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>
 //	unmerged: <slug> <PR URL>, for <age>, exit: <exit>
 //	idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>
+//	idle: <slug>'s step-up failed to start, for <age>, exit: swarm.sh step-up --resume <slug>
 //
 // With --ready it lists the PRs that wait only on a merge in their place (ready.go).
 package stalls
@@ -64,6 +65,16 @@ type Story struct {
 	PR       *PR                 // its open PR on story/<slug>, or nil when none or not read
 	Review   *Review             // its findings file, or nil when it has none
 	Costs    string              // its file's costs: (CostsValue), read only for --ready
+	StepUp   *StepUp             // its .swarm/briefs/<slug>.step-up marker, or nil when it has none
+}
+
+// StepUp is a story's .step-up marker, which a step-up writes before it closes the builder and removes
+// once the next one starts, as the adapters read it with events.tsv and herdr.
+type StepUp struct {
+	Failed  bool    // events.tsv's last step-up line of the story is step-up:failed (drive.StepUpLogs)
+	Since   float64 // when that run of failures began, epoch seconds
+	Running bool    // the swarm.sh on the marker's pid line still runs: the step-up is under way
+	Listed  bool    // herdr lists a pane this project opened under the story's builder's name, or could not be read
 }
 
 // PR is a story's open pull request.
@@ -105,8 +116,9 @@ type Board struct {
 }
 
 // Lines is every stall on b, one line each: the blocked stories, the epics with no stories left, the
-// passed reviews nobody handed on, then the ready stories with no build, each group by slug, and an
-// idle conductor's line in place of the ready lines of the stories it could start.
+// passed reviews nobody handed on, the failed step-ups, then the ready stories with no build, each
+// group by slug, and an idle conductor's line in place of the ready lines of the stories it could
+// start.
 func Lines(b Board) []string {
 	slugs := make([]string, 0, len(b.Stories))
 	for s := range b.Stories {
@@ -127,7 +139,25 @@ func Lines(b Board) []string {
 			out = append(out, l)
 		}
 	}
+	for _, s := range slugs {
+		if l, ok := stepUpLine(b, s); ok {
+			out = append(out, l)
+		}
+	}
 	return append(out, readyLines(b, slugs)...)
+}
+
+// stepUpLine is the line for a ready story an agent builds, not held, whose step-up closed its builder
+// and failed to start the next: its marker is there, events.tsv's last step-up line of it is
+// step-up:failed, the swarm.sh that wrote the marker no longer runs, and herdr lists no builder of it.
+// The age runs from the first failure of the run. The exit starts the rung from the marker.
+func stepUpLine(b Board, slug string) (string, bool) {
+	st := b.Stories[slug]
+	u := st.StepUp
+	if u == nil || !u.Failed || u.Running || u.Listed || st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["held_by"] != "" {
+		return "", false
+	}
+	return fmt.Sprintf("idle: %s's step-up failed to start, for %s, exit: swarm.sh step-up --resume %s", slug, Age(b.Now-u.Since), slug), true
 }
 
 // blockedLines are the lines for a blocked story whose depends_on lists something and every entry of

@@ -296,6 +296,7 @@ Agents already running stay on the old version until
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
 It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+Before that line, it prints what each release since those agents' version changed, and the release pages.
 A builder with no session to resume starts fresh from a handover brief.
 
 swarm-dev's rules, [rules.md](../rules.md), ship with the plugin, so a project gets new rules with
@@ -357,12 +358,14 @@ claude plugin update swarm-dev@swarm-dev-pre
 
 - `make test` stops a test file that runs past `TEST_FILE_TIMEOUT` seconds (600 unless set, three times that for the files in `SLOW`) and fails it as
   `TIMEOUT <file> after <n>s`, with the file's last 20 lines of output. It also adds a `reap` line naming the file to `.swarm/events.tsv`, beside `test-runs.tsv`; `codex-review` writes one too when it stops a codex that ran past `codex_minutes`.
+- In swarm-dev's own repo, `make test` first times a few process starts. Where the median is over 0.5 s, such as while a virus scanner checks each start, it prints that, then runs the same files through `make test-docker` when docker answers. With no docker it gives each file three times its `TEST_FILE_TIMEOUT`. `SWARM_SLOW_CHECK=off` skips the check.
 - `make test` and `scripts/test.sh` refuse to run under codex, where `CODEX_SANDBOX` or
   `CODEX_THREAD_ID` is set.
 - Each `make test` run adds a start line and an end line to the main checkout's `.swarm/test-runs.tsv`: its times, `JOBS`, filter, branch, load, CPUs, the other runs going (load, CPUs and runs read again at the end) and its exit status. A run killed with KILL writes no end line, so the next run writes one for it: status 137, with `-` for the end time, seconds, load, CPUs and other runs, which nobody measured. `swarm.sh flow` leaves it out, as it does every run with a status of 128 or more. `flow` reads the file in its `test_runs` section: the full runs by how many ran at once, and the median and p90 seconds of builders' runs on `story/*` branches. The section's `timeouts` column counts the test files that ran past `TEST_FILE_TIMEOUT` in the window, from `make test`'s `reap` lines (not `codex-review`'s).
 - Each `swarm.sh status` and `next` run adds a row to `.swarm/run-times.tsv`: when it started, the command, the seconds it took and the load average. `swarm.sh flow` reads it in its `run_times` section: per command, the runs, the median and p90 seconds, and the share that took over a minute, then a by-load block with each command's runs and median seconds per load band (under 10, 10-20, 20 and over, or `-` with no load).
 - `make test` runs each test file from its own `TMPDIR` with `SWARM_PROJECT` naming a stand-in project, and fails a file whose `swarm.sh` reaches it: one that does not source `tests/test_helpers.sh` first, and run on its own from a pane would reach the lead's real project. `swarm.sh` also refuses to act on the checkout the tests run from, or a worktree of it, while `SWARM_FORBID_PROJECT` names it, which the runner and the prelude set.
 - To cap how many `make test` runs go at once on your machine, across all projects, write a whole number to `~/.swarm/test-cap`. There is no cap by default: no file, an empty file and 0 all mean none. Each run holds a slot in `~/.swarm/test-slots/` while it goes. A run past the cap prints that it is waiting, with the PID and slot of each run ahead of it, and starts when one of them ends. The wait has no time limit: a run that is stopped (Ctrl-Z) or hung keeps its slot. To free a slot by hand, `rm -r` the slot path the message names. A `make test` that a test starts inside another run takes no slot.
+  A run that takes a slot logs how long it waited in `.swarm/test-waits.tsv`, beside `test-runs.tsv`, and `swarm.sh optimise` reads it to suggest a cap.
 - `scripts/select-tests.sh` prints the test files that cover this branch's changes against `origin/main`,
   using `scripts/test-map.tsv`. When a changed file has no row in the map, or its row finds no test, it
   prints every test file. A change under `bin/` selects by function: the tests that name a changed

@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
-# ci_gate_cases_test.sh — each mode of bin/lib/ci_gate.py over recorded gh answers: every case runs on
-# python3, and a case file marked go also runs on the binary's `_ci-gate` entry ($SWARMDEV_BIN, which
-# make test builds), so the Go port must print what the Python prints. A case passes on a side when its
-# stdout, stderr, exit code and gh calls, in order, are its wants.
+# ci_gate_cases_test.sh — each mode of ci_gate over recorded gh answers, on the binary's `_ci-gate`
+# entry ($SWARMDEV_BIN, which make test builds). A case passes when its stdout, stderr, exit code and gh
+# calls, in order, are its wants. tests/diff_fixtures_ci_gate.sh's ci_gate_cases_<i>_body fixtures run
+# this file on a tree's binary, so the differential run and tests/nopy_test.sh run every case too.
 #
-# One file per mode, tests/ci_gate_cases/<mode>.cases. Blank lines and # lines are skipped. The file's
-# first other line is `sides: python`, or `sides: python go` once the file is marked go. Then each case:
+# With --share <i>/<N>, it runs only the case files at positions i, i+N, i+2N, ... of the sorted list,
+# so N runs of i = 1..N run each file once: tests/diff_fixtures_ci_gate.sh's six ci_gate_cases_<i>_body
+# fixtures run it so, each inside the differential run's time limit. The self-check runs every time.
+#
+# One file per mode, tests/ci_gate_cases/<mode>.cases, and one for each mode in MODES: a mode with no
+# case file, and a case file for no mode in MODES, fail. queue-main, which internal/merge's own tests
+# cover, has none. Blank lines and # lines are skipped. Then each case:
 #   case <name>
 #   args <argv>             ci_gate's arguments (`args` alone: none)
-#   env <NAME>=<value>      one variable; a side runs with only PATH, HOME, TMPDIR and these
-#   again                   the side runs the case a second time, right after the first
+#   env <NAME>=<value>      one variable; a run gets only PATH, HOME, TMPDIR and these
+#   file {dir}/<path> <text>
+#                           a line of <text> in that file under the run's {dir}, written before its
+#                           first run, such as another wait's record in main's records folder
+#   again                   the case runs a second time, right after the first
 #   gh <argv>               an answer to the gh call with exactly this argv; under it, indented:
 #     exit <n>              its exit code (0 when left out)
 #     out <text>            a line it prints on stdout (`out` alone: an empty line)
@@ -17,37 +25,47 @@
 #   want exit <n>           the run's exit code (required); with again, one line for each run, in order
 #   want out <text>         a line the run prints on stdout, and `want err <text>` one on stderr
 #   want call <argv>        the next gh call, as its argv
-#   want <side> out|err ci_gate.py:<line> <text>
-#                           a want for one side alone, only for a line that embeds Python's own
-#                           exception text; it names the ci_gate.py line the text comes from
 # An <argv> is its words split at each space, with `\ ` for a space inside a word. In a gh or want call
 # line, `\n` is a newline inside a word, as in a GraphQL query. The answers for one argv are used in
 # order, and the last again once all are used. gh is a stub that fails any argv with no answer.
 # {now-<n>} or {now+<n>} in an answer is that many seconds from the run's clock, as %Y-%m-%dT%H:%M:%SZ
 # in UTC.
-# {dir} in an args or env line is a directory of the side's own, made empty for each case, such as a
-# memo file's or the poll cache's. With again, the second run gets the same {dir}, and the answers go on
-# from where the first left them. The wants then hold both runs' stdout, stderr and gh calls, the
+# {dir} in an args, env or file line is a directory of the case's own, made empty for each case, such as
+# a memo file's or the poll cache's. With again, the second run gets the same {dir}, and the answers go
+# on from where the first left them. The wants then hold both runs' stdout, stderr and gh calls, the
 # first's before the second's.
 #
 # First a self-check runs two sample cases on a sample program, which use each part of the format (a
-# stderr line, a time, an argv with a space, one with a newline, an answer used twice, a side's own
-# want, again and {dir}). Then it runs the first case again with its stdout, stderr, exit code or gh
-# calls wanted wrong, and each must fail on that part alone, so a comparison that stops counting a part
-# goes red.
+# stderr line, a time, an argv with a space, one with a newline, an answer used twice, again and
+# {dir}). Then it runs the first case again with its stdout, stderr, exit code or gh calls wanted
+# wrong, and each must fail on that part alone, so a comparison that stops counting a part goes red.
+# The second sample case writes a file line too.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GATE="${REPO}/bin/lib/ci_gate.py"
-ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+# The modes a case file must cover, one file each: every mode the Python ci_gate had, which the binary
+# runs now.
+MODES="admin age base behind files files-status fixed head main merged poll pushed queue queued required stop"
+SHARE_RE='^([1-9][0-9]*)/([1-9][0-9]*)$'
+share=1 shares=1
+if [[ "${1:-}" == --share ]]; then
+  if ! [[ "${2:-}" =~ ${SHARE_RE} ]] || (( BASH_REMATCH[1] > BASH_REMATCH[2] )); then
+    echo "FAIL --share takes <i>/<N>, with 1 <= i <= N, not '${2:-}'"; exit 1
+  fi
+  share="${BASH_REMATCH[1]}" shares="${BASH_REMATCH[2]}"
+elif [[ $# -gt 0 ]]; then
+  echo "FAIL ci_gate_cases_test.sh takes no argument but --share <i>/<N>, not '$1'"; exit 1
+fi
+# Under TMPDIR by a tmp. template, which macOS's bare mktemp -d ignores, and each case's folder numbered,
+# so a path a case prints is the same on every run and platform once diff_run.sh masks the tmp. suffix.
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX")" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test file
-fails=0 cases=0 go_cases=0
+fails=0 cases=0 made=0
 TIME_RE='\{now([+-][0-9]+)\}'
 DIR_MARK='{dir}'
-MARK_RE='^ci_gate\.py:[0-9]+$'
 
 fail() { echo "FAIL $*"; fails=$((fails + 1)); }
 
@@ -108,11 +126,14 @@ placed() {
   PLACED="${PLACED}${s}"
 }
 
-# side_run <side> <case dir> <run dir> — run the case on the side, twice with again, leaving out, err,
-# rc (one line a run) and calls.
+# side_run <side> <case dir> <run dir> — run the case on the side (binary, or the self-check's sample),
+# twice with again, leaving out, err, rc (one line a run) and calls.
 side_run() {
   local side="$1" c="$2" r="$3" now f b l line rc runs=1 n e=() a=()
   mkdir -p "${r}/answers" "${r}/dir"; : > "${r}/calls"; : > "${r}/out"; : > "${r}/err"; : > "${r}/rc"; now="$(date +%s)"
+  while IFS= read -r l; do
+    placed "${l%% *}" "${r}/dir"; mkdir -p "${PLACED%/*}"; printf '%s\n' "${l#* }" >> "${PLACED}"
+  done < "${c}/files"
   for f in "${c}"/answers/*.argv; do
     [[ -f "${f}" ]] || continue
     b="${f%.argv}"; cp "${f}" "${b}.rc" "${r}/answers/"
@@ -124,8 +145,7 @@ side_run() {
   while IFS= read -r l; do placed "${l}" "${r}/dir"; a+=("${PLACED}"); done < "${c}/args"
   [[ ! -e "${c}/again" ]] || runs=2
   case "${side}" in
-    python) set -- python3 "${GATE}" ;;
-    go) set -- "${SWARMDEV_BIN}" _ci-gate ;;
+    binary) set -- "${SWARMDEV_BIN}" _ci-gate ;;
     sample) set -- bash "${ROOT}/sample.sh" ;;
   esac
   for (( n = 0; n < runs; n++ )); do
@@ -136,50 +156,38 @@ side_run() {
   done
 }
 
-# run_case <file's name> <case dir> <sides...> — run a parsed case on each side and compare.
+# run_case <file's name> <case dir> <side> — run a parsed case on the side and compare.
 run_case() {
-  local name="$1" c="$2" side r what part want l
-  shift 2
+  local name="$1" c="$2" side="$3" r what part want l
   [[ -s "${c}/want.exit" ]] || { fail "${name}: $(cat "${c}/name"): has no want exit"; return 0; }
   cases=$((cases + 1))
-  for side in "$@"; do
-    r="${c}/run-${side}"; side_run "${side}" "${c}" "${r}"; what=""
-    [[ "${side}" == go ]] && go_cases=$((go_cases + 1))
-    for part in out:stdout err:stderr rc:exit\ code calls:gh\ calls; do
-      case "${part%%:*}" in
-        out|err) want="${c}/want.${side}.${part%%:*}" ;;
-        rc) want="${c}/want.exit" ;;
-        *) want="${c}/want.calls" ;;
-      esac
-      cmp -s "${want}" "${r}/${part%%:*}" && continue
-      what="${what:+${what}, }${part#*:}"
-      diff "${want}" "${r}/${part%%:*}" | while IFS= read -r l; do echo "     ${l}"; done || true
-    done
-    if [[ -z "${what}" ]]; then echo "ok   ${side} ${name}: $(cat "${c}/name")"
-    else fail "${side} ${name}: $(cat "${c}/name"): ${what} not as wanted (< want, > got)"; fi
+  r="${c}/run"; side_run "${side}" "${c}" "${r}"; what=""
+  for part in out:stdout err:stderr rc:exit\ code calls:gh\ calls; do
+    case "${part%%:*}" in
+      out|err) want="${c}/want.${part%%:*}" ;;
+      rc) want="${c}/want.exit" ;;
+      *) want="${c}/want.calls" ;;
+    esac
+    cmp -s "${want}" "${r}/${part%%:*}" && continue
+    what="${what:+${what}, }${part#*:}"
+    diff "${want}" "${r}/${part%%:*}" | while IFS= read -r l; do echo "     ${l}"; done || true
   done
+  if [[ -z "${what}" ]]; then echo "ok   ${side} ${name}: $(cat "${c}/name")"
+  else fail "${side} ${name}: $(cat "${c}/name"): ${what} not as wanted (< want, > got)"; fi
 }
 
-# run_file <path> <name> [<sides>] — parse the case file and run each case on its sides: the file's
-# sides: line, or <sides> for the self-check.
+# run_file <path> <name> <side> — parse the case file and run each case on the side.
 run_file() {
-  local path="$1" name="$2" sides="${3:-}" line ln=0 c="" ans="" k=0 s rest m side
+  local path="$1" name="$2" side="$3" line ln=0 c="" ans="" k=0 s rest m
   while IFS= read -r line || [[ -n "${line}" ]]; do
     ln=$((ln + 1))
     [[ -z "${line}" || "${line}" == "#"* ]] && continue
-    if [[ -z "${sides}" ]]; then
-      case "${line}" in
-        "sides: python"|"sides: python go") sides="${line#sides: }"; continue ;;
-        *) fail "${name}:${ln}: the first line must be 'sides: python' or 'sides: python go'"; return 0 ;;
-      esac
-    fi
     if [[ "${line}" == "case "* ]]; then
-      # shellcheck disable=SC2086 # sides is a list of words
-      [[ -z "${c}" ]] || run_case "${name}" "${c}" ${sides}
-      c="$(mktemp -d "${ROOT}/case.XXXXXX")"; ans=""; k=0
-      mkdir -p "${c}/answers"; printf '%s\n' "${line#case }" > "${c}/name"; : > "${c}/env"; : > "${c}/args"
-      : > "${c}/want.exit"; : > "${c}/want.calls"
-      for s in ${sides}; do : > "${c}/want.${s}.out"; : > "${c}/want.${s}.err"; done
+      [[ -z "${c}" ]] || run_case "${name}" "${c}" "${side}"
+      # A number the self-check's $( ) runs took again is cleared first: their count does not come back.
+      made=$((made + 1)); c="${ROOT}/case.${made}"; rm -rf "${c}"; mkdir "${c}"; ans=""; k=0
+      mkdir -p "${c}/answers"; printf '%s\n' "${line#case }" > "${c}/name"; : > "${c}/env"; : > "${c}/args"; : > "${c}/files"
+      : > "${c}/want.exit"; : > "${c}/want.calls"; : > "${c}/want.out"; : > "${c}/want.err"
       continue
     fi
     [[ -n "${c}" ]] || { fail "${name}:${ln}: a line before the first case: ${line}"; continue; }
@@ -188,6 +196,8 @@ run_file() {
       "args "*) words "${line#args }" > "${c}/args" ;;
       again) : > "${c}/again" ;;
       "env "*=*) printf '%s\n' "${line#env }" >> "${c}/env" ;;
+      "file {dir}/"?*" "*) printf '%s\n' "${line#file }" >> "${c}/files" ;;
+      "file "*) fail "${name}:${ln}: a file line is 'file {dir}/<path> <text>', under the side's own {dir}: ${line}" ;;
       gh|"gh "*)
         k=$((k + 1)); ans="${c}/answers/$(printf %03d "${k}")"; rest=""; [[ "${line}" == gh ]] || rest="${line#gh }"
         printf '%s\n' "${rest}" > "${ans}.argv"; echo 0 > "${ans}.rc"; : > "${ans}.out"; : > "${ans}.err" ;;
@@ -202,25 +212,19 @@ run_file() {
       "want call "*) printf '%s\n' "${line#want call }" >> "${c}/want.calls" ;;
       "want out"|"want out "*|"want err"|"want err "*)
         rest="${line#want }"; s="${rest%% *}"; m="${rest#"${s}"}"
-        for side in ${sides}; do printf '%s\n' "${m# }" >> "${c}/want.${side}.${s}"; done ;;
-      "want python "*|"want go "*|"want sample "*)
-        rest="${line#want }"; side="${rest%% *}"; rest="${rest#* }"; s="${rest%% *}"; rest="${rest#"${s}"}"; rest="${rest# }"
-        m="${rest%% *}"; rest="${rest#"${m}"}"; rest="${rest# }"
-        [[ "${s}" == out || "${s}" == err ]] && [[ "${m}" =~ ${MARK_RE} ]] \
-          || { fail "${name}:${ln}: a side's want is 'want <side> out|err ci_gate.py:<line> <text>', naming the line its text comes from: ${line}"; continue; }
-        printf '%s\n' "${rest}" >> "${c}/want.${side}.${s}" ;;
+        printf '%s\n' "${m# }" >> "${c}/want.${s}" ;;
       *) fail "${name}:${ln}: a line this test does not read: ${line}" ;;
     esac
   done < "${path}"
   [[ -n "${c}" ]] || { fail "${name}: has no case"; return 0; }
-  # shellcheck disable=SC2086 # sides is a list of words
-  run_case "${name}" "${c}" ${sides}
+  run_case "${name}" "${c}" "${side}"
 }
 
 # The self-check: a sample program and its two cases, every want of which must count.
 cat > "${ROOT}/sample.sh" <<'SAMPLE'
 if [[ -n "${SAMPLE_DIR-}" ]]; then
   [[ "$1" == "${SAMPLE_DIR}/seen" && -d "${SAMPLE_DIR}" ]] || { echo "{dir} is not one directory in args and env"; exit 1; }
+  cat "${SAMPLE_DIR}/given/note"
   gh api repos/o/r/again
   if [[ -e "$1" ]]; then echo "second run"; exit 6; fi
   : > "$1"; echo "first run"; exit 4
@@ -261,8 +265,7 @@ want out query ok
 want out none failed
 want err HTTP 502
 want err gh stub: no answer recorded for: api repos/o/r/none
-want sample err ci_gate.py:25 sample err
-want python err ci_gate.py:25 a want for a side the sample does not run
+want err sample err
 want exit 5
 want call api -H Accept:\ x repos/o/r/time
 want call api repos/o/r/flaky
@@ -274,13 +277,16 @@ want call api repos/o/r/none
 case again runs the side a second time, in the same {dir}
 args {dir}/seen
 env SAMPLE_DIR={dir}
+file {dir}/given/note a line the case wrote
 again
 gh api repos/o/r/again
   out first answer
 gh api repos/o/r/again
   out second answer
+want out a line the case wrote
 want out first answer
 want out first run
+want out a line the case wrote
 want out second answer
 want out second run
 want exit 4
@@ -302,14 +308,21 @@ done
 (( fails == 0 )) || { echo "the self-check failed, so no case file ran"; exit 1; }
 cases=0
 
+[[ -x "${SWARMDEV_BIN:-}" ]] \
+  || { echo "FAIL SWARMDEV_BIN names no binary: run this through make test, which builds one"; exit 1; }
+for mode in ${MODES}; do
+  [[ -f "${REPO}/tests/ci_gate_cases/${mode}.cases" ]] || fail "the ${mode} mode has no case file, tests/ci_gate_cases/${mode}.cases"
+done
+at=0
 for f in "${REPO}"/tests/ci_gate_cases/*.cases; do
   [[ -f "${f}" ]] || continue
-  if grep -qx 'sides: python go' "${f}" && [[ ! -x "${SWARMDEV_BIN:-}" ]]; then
-    fail "${f#"${REPO}/"} is marked go, and SWARMDEV_BIN names no binary: run it through make test, which builds one"
-    continue
-  fi
-  run_file "${f}" "${f#"${REPO}/"}"
+  at=$((at + 1))
+  (( (at - 1) % shares == share - 1 )) || continue
+  mode="${f##*/}"; mode="${mode%.cases}"
+  [[ " ${MODES} " == *" ${mode} "* ]] || { fail "${f#"${REPO}/"} is for no mode in MODES"; continue; }
+  run_file "${f}" "${f#"${REPO}/"}" binary
 done
 (( cases > 0 )) || fail "tests/ci_gate_cases/ has no case"
-echo "${cases} case(s) on python, ${go_cases} on go, ${fails} failure(s)"
-(( fails == 0 ))
+echo "${cases} case(s) on the binary, ${fails} failure(s)"
+(( fails == 0 )) || exit 1
+echo "every case passed on the binary"

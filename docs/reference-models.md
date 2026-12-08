@@ -110,7 +110,7 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   `drop-<slug>` (titled `Drop <slug>: <reason>`) and prints the `swarm.sh merge --board <url>` that
   lands it; a second run pushes to the same PR. A file that is not on origin's base yet (an unmerged
   board PR adds it) is refused, and the worktree and branch the failed run started are removed. On a
-  board outside the repo they delete the file where it is. A story is reset at most once: `reset`
+  board outside the repo they move the file to `done/<slug>.md` in its folder, as `finish` does. A story is reset at most once: `reset`
   refuses a slug that events.tsv already shows reset, and names when, and a story that escalates
   again after its reset is offered only drop, in its block and in `next`. An
   escalated story is the lead's, so it is not listed under waiting on you (`status`,
@@ -268,7 +268,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
 - `tidy_minutes` (default `60`): a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy` (empty and retired panes, and worktrees whose story left the board with nothing to lose), and the interval `swarm.sh optimise` is to check the last tidy against.
-  Nothing reads it yet.
+  `swarm.sh optimise` reads it; the lead's drive does not yet.
   `swarm.sh config tidy_minutes` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
 - `wake_action_floor` (default `off`): a whole number from 1 to 100, the percent of wakes that must lead to action for a conductor's `watch` line to wake it at once.
@@ -297,7 +297,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `PYTHONDONTWRITEBYTECODE` is `1` for the file, so a `python3` a test runs writes no `__pycache__` into the checkout, where another test's copy of the checkout could meet a half-written file.
   A `python3 -I` ignores that variable, so `test.sh` also puts a `python3` first on the file's `PATH` that runs the real one with `-B`.
   `SWARM_FORBID_PROJECT` (set by `test.sh` and by `tests/test_helpers.sh` to the checkout the tests run from, its main checkout from a worktree) names a project `swarm.sh` refuses to act on, named directly or through a worktree of it, with `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`, so such a `swarm.sh` call stops before it writes.
-  The hooks that write event lines (`hooks/merge-guard.sh` `record`, `hooks/lead-stop.sh` `log`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
+  The hooks that write event lines (`hooks/merge-guard.sh` `record`, and `hooks/lead-stop.sh` through the binary's `_lead-stop`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
 
 ## Cleanup, escalation and session logs
 

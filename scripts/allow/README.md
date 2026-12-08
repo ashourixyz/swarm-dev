@@ -42,9 +42,6 @@ Free text says what changed and why.
 
 - `story` is the story's slug, which is also the file's name.
 - `pr` is the story's PR number.
-- `pr` is optional: with none, the entry's PR is the one on the branch `story/<slug>`, which `--base` matches by the file's name.
-  So an entry can be written before its PR exists.
-  A `pr` that is given must be a number, and two entries cannot give the same one.
 - `kind` is `fix` for a `fix: true` story, or `stage` for a change the stage makes on purpose.
 
 Each `## <fixture> <stream>` heading has one or more fenced hunks under it.
@@ -95,7 +92,6 @@ The entries apply to the old tree's output, the first tree named, in the order t
 That order comes from git: the commit on HEAD's first-parent history that added each entry file.
 On `main` that is the order the PRs merged.
 Entries that tie, because one commit added them all, go by stage and then by PR number.
-An entry with no `pr` comes after those of its stage that give one, by its story's slug.
 An entry no commit has added yet, such as a branch's own, comes after the rest.
 In a tree with no git, every entry goes by stage and then by PR number.
 Each hunk applies to what the hunks before it left.
@@ -149,6 +145,9 @@ A PR on branch `story/<slug>` names its own story, so only its own entry applies
 Every other entry, on the base or added by the PR, is left to `--stage`, and is never applied, so it is never red either.
 A branch that is not `story/<slug>` names no story, and then every difference is red.
 A merge queue's group holds several PRs, so the job passes one `--branch` per PR in the group, as `scripts/diff-run-branches.sh` reads them.
-That script leaves out a story whose entry the base already has, with the same bytes at the same path, and says so on stderr.
-Its PR has merged into the base, so the base's output already has the entry's changes, and applying them again would fail.
+That script skips the entry of a story whose PR has already merged into the base, since the base's output already has the entry's changes and applying them again would fail.
 The queue can still list a PR for a short while after it merges.
+It takes a story's PR as merged when the base has the story's entry at the same path with the same bytes.
+It also takes it as merged when the story has left the board: the base has no `board/stories/<slug>.md`, though the base's history once had one.
+A story the board never held, such as a fix-main build's, has not left it, so its entry still applies.
+Each skip prints one line on stderr naming the entry and the reason.

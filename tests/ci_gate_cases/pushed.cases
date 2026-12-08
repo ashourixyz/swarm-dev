@@ -1,10 +1,9 @@
-# pushed.cases — ci_gate's pushed mode, `pushed <owner/repo> <base> <commit> <wait>` (bin/lib/ci_gate.py, the
+# pushed.cases — ci_gate's pushed mode, `pushed <owner/repo> <base> <commit> <wait>` (internal/merge/queue.go; in the Python ci_gate, the
 # "pushed" arm and pushed): the base's head once it holds <commit>, the commit a merge queue's batch was pushed at,
 # where the base's push-only workflows run. That is the head when it is <commit>, or when the compare of <commit> with
 # it is ahead or identical. When three reads, <wait> seconds apart, never show that, it is <commit>, and a read that
 # fails counts as one of the three. It exits 0 unless the arguments cannot be read. tests/ci_gate_cases_test.sh says
 # how to read this file.
-sides: python go
 
 case the head is the commit: no compare
 args pushed o/r main 0123456789abcdef0123456789abcdef01234567 0

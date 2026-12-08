@@ -60,7 +60,7 @@ type CodeHost interface {
 	// Run runs gh from PATH with args, stdin closed, and gives what it wrote and how it ended. It reads
 	// gh's output to its end, which a process gh started can hold open after gh exits. When ctx ends
 	// before that, gh is killed, the reading stops and the result is cut short. The context is the
-	// caller's bound: one with a deadline bounds the run, and one with none, as ci_gate.py's calls have,
+	// caller's bound: one with a deadline bounds the run, and one with none, as the Python ci_gate's calls have,
 	// leaves gh to end on its own unless the caller cancels it.
 	Run(ctx context.Context, args ...string) GhResult
 }
@@ -86,8 +86,8 @@ type GhResult struct {
 // Repo reads and changes the git repository and its worktrees, and runs the signer programs git
 // names. git is its one implementation (internal/adapter/git).
 type Repo interface {
-	// Run runs git -C call.Dir with call.Args, with no stdin and call.Env added to the process's own
-	// environment, and kills it once call.Bound passes. The error is only for a git that could not
+	// Run runs git -C call.Dir with call.Args, with call.Stdin on its stdin (none when it is empty) and
+	// call.Env added to the process's own environment, and kills it once call.Bound passes. The error is only for a git that could not
 	// start, or a Bound that is not positive.
 	Run(call GitCall) (GitResult, error)
 	// RunSigner is only for git and the signer programs git names (gpg, gpg-connect-agent, ssh-add,
@@ -124,6 +124,7 @@ type GitCall struct {
 	Env   []string      // KEY=value pairs added to the process's own environment; a later one wins
 	Bound time.Duration // how long git may run before it is killed; must be positive
 	Args  []string      // the arguments after -C <Dir>
+	Stdin string        // the bytes git reads on its stdin; empty gives git no stdin, as /dev/null does
 }
 
 // GitResult is what one git run gave.

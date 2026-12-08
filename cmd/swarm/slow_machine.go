@@ -31,8 +31,8 @@ const slowMachineTimeoutFlag = "--timeout"
 const slowMachineUsage = "usage: swarm.sh _slow-machine [--timeout <seconds>] [test files...]"
 
 func init() {
-	// Nothing runs it yet: the slow-machine-tests story has make test run it before a local run.
-	register("_slow-machine", entry{needsFrame: true, run: func(c *call) int { return slowMachine(c, git.Repo{}) }})
+	// scripts/test.sh runs it from SWARMDEV_BIN, with no frame, before a local run's first file.
+	register("_slow-machine", entry{run: func(c *call) int { return slowMachine(c, git.Repo{}) }})
 }
 
 // slowMachine is the _slow-machine entry: `_slow-machine [--timeout <s>] [files...]` times
