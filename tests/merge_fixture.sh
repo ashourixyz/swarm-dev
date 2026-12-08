@@ -177,6 +177,10 @@ case "$1 $2" in
       */commits/*/status*) serve "${sha}.status" ;;
       *event=merge_group*) serve mgruns ;;
       */actions/runs*) sha="${path#*head_sha=}"; serve "${sha%%&*}.runs" ;;
+      # One workflow's own runs (queue-main's read of a push-only workflow's push runs): wfruns.<file>.
+      */actions/workflows/*/runs\?*) w="${path#*/actions/workflows/}"; serve "wfruns.${w%%/*}" ;;
+      # The base's activity (queue-main's read of the push that put a commit on it): activity.
+      */activity\?*) serve activity ;;
       # --slurp (merge_gone's read) wraps the one page in a list of pages.
       */pulls/*/files*) case " $* " in *" --slurp "*) out="$(serve files)" || exit 1; echo "[${out}]" ;; *) serve files ;; esac ;;
       */rules/branches/*) serve rules ;;

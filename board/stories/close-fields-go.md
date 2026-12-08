@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: port-close
 port: true
-depends_on: [agent-field-go, frame-report-fields, readers-exit, port-agent-starts]
-needs: agent-field-go: internal/agentnames, which this adds files to; frame-report-fields: AGENT_NAME_MAX; the epics this one waits on (readers-exit, port-agent-starts): this epic is planned ahead of them, so every story waits until they land
+depends_on: [agent-name-cut-go, agent-field-go, frame-report-fields, readers-exit, port-agent-starts]
+needs: agent-name-cut-go: this story waits on it, as both edit the same part (v041-fixes-speed). agent-field-go: internal/agentnames, which this adds files to; frame-report-fields: AGENT_NAME_MAX; the epics this one waits on (readers-exit, port-agent-starts): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/agentnames/cut.go, internal/agentnames/cut_test.go, internal/agentnames/fields.go, internal/agentnames/fields_test.go, internal/closepanes/closed.go, internal/closepanes/closed_test.go]
 estimate_lines: 260
 easy: false
