@@ -1,0 +1,3 @@
+{"type":"user","cwd":"/w/repo-wt/docs-story","timestamp":"2026-10-02T08:00:00Z"}
+{"cwd":"/w/repo-wt/docs-story","message":{"id":"m-s2","model":"claude-sonnet-5-5","usage":{"input_tokens":0,"output_tokens":1000000}}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"https://github.com/o/r/pull/8\n"}]}}

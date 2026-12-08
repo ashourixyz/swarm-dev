@@ -45,9 +45,9 @@ func init() {
 }
 
 // optimiseCmd is swarm.sh optimise: it reads what the swarm records (events.tsv, test-runs.tsv, the
-// settings and the repo's workflow files) and what gh says of the repo's CI, and prints each finding
-// optimise.Findings gives, numbered, worst first, then a skipped: line for each read that failed. It
-// writes nothing. With --file <n>[,<n>...] it also writes the findings of those numbers as later
+// settings and the repo's workflow files), what gh says of the repo's CI and, when a tidy is overdue,
+// what swarm.sh tidy lists, and prints each finding optimise.Findings gives, numbered, worst first,
+// then a skipped: line for each read that failed. It writes nothing. With --file <n>[,<n>...] it also writes the findings of those numbers as later
 // stories in one board PR, through swarm.sh board-pr.
 func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	picks, err := optPicks(c.args)
@@ -66,6 +66,9 @@ func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	in.CI = r.ci(c, repo)
 	in.LastCommits = r.lastCommits(optimise.HoldCases(in.Events, now))
 	in.RootFiles = optRootFiles(c)
+	if optimise.TidyDue(in) {
+		in.TidyCandidates = r.tidy(c)
+	}
 	found := optimise.Findings(in)
 	if len(found) == 0 {
 		_, _ = fmt.Fprintln(c.stdout, "no finding: the records read show nothing that slows the swarm")
@@ -80,6 +83,18 @@ func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 		return 0
 	}
 	return optFile(c, found, picks, now)
+}
+
+// tidy counts what swarm.sh tidy would tidy, from its list form, which changes nothing, run through
+// the bridge so optimise and tidy share one rule for what is safe to tidy. A run that fails is
+// skipped, and counts nothing. The tidy-switch story (port-close) makes this call in-process.
+func (r *optReader) tidy(c *call) int {
+	var out bytes.Buffer
+	if code := c.swarm(&out, "tidy"); code != 0 {
+		r.skip("tidy", "swarm.sh tidy exited "+strconv.Itoa(code)+", so whether the overdue tidy has anything to tidy is unknown")
+		return 0
+	}
+	return optimise.TidyCandidates(out.Bytes())
 }
 
 // optPicks reads optimise's arguments: none, or --file and a comma-separated list of finding numbers.

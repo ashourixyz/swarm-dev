@@ -17,6 +17,7 @@
 # masks nothing nor passes for another file, nor moves where one ends, a symbolic link is compared by
 # its target, a run-times.tsv row keeps a missing newline, a tree path with a space is replaced in a
 # logged call, the run's own paths in a written file compare clean, and masked names set no order.
+# (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -246,6 +247,45 @@ mv "${B}/plugin.json.aside" "${B}/.claude-plugin/plugin.json"
 if run 1 --timeout 1 "${A}" "${B}" probe_slow > "${ROOT}/why" && grep -qE '^TIMEOUT probe_slow \(a\): still running after 1s; killed; it ran: .*sleep 20' "${ROOT}/out"; then
   ok "a command past --timeout is killed and named"
 else bad "a command past --timeout is killed and named" "$(cat "${ROOT}/why")"; fi
+
+# (7) SHARD=i/N: 1/3, 2/3 and 3/3 together run each fixture exactly once, SHARD unset runs all, and a
+# bad SHARD or a shard with no fixture is refused.
+sh_fx=(probe_gh probe_stub probe_env probe_reenter)
+ran_in() { grep -E '^same ' "${ROOT}/out" | sed 's/^same //' | LC_ALL=C sort | paste -sd' ' -; }
+want="$(printf '%s\n' "${sh_fx[@]}" | LC_ALL=C sort | paste -sd' ' -)"
+got=""
+for i in 1 2 3; do
+  SHARD="${i}/3" run 0 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" || { bad "SHARD=${i}/3 runs" "$(cat "${ROOT}/why")"; continue; }
+  got+="$(ran_in) "
+done
+got="$(tr ' ' '\n' <<< "${got}" | grep . | LC_ALL=C sort | paste -sd' ' -)"
+if [[ "${got}" == "${want}" ]]; then ok "SHARD=1/3, 2/3 and 3/3 together run each fixture exactly once"
+else bad "SHARD=1/3, 2/3 and 3/3 together run each fixture exactly once" "ran '${got}', not '${want}'"; fi
+SHARD="" run 0 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" || true
+if [[ "$(ran_in)" == "${want}" ]]; then ok "SHARD unset runs every fixture"; else bad "SHARD unset runs every fixture" "ran '$(ran_in)'"; fi
+SHARD=2/3 run 0 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" || true
+if [[ "$(ran_in)" == "probe_stub" ]]; then ok "shard 2/3 keeps the fixture at position 2, in the order given"; else bad "shard 2/3 keeps the fixture at position 2, in the order given" "ran '$(ran_in)'"; fi
+if SHARD=4/3 run 2 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" && SHARD=9/9 run 2 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" \
+  && grep -qF 'shard 9/9 keeps no fixture' "${ROOT}/out"; then ok "a bad SHARD, or a shard with no fixture, is refused"
+else bad "a bad SHARD, or a shard with no fixture, is refused" "$(cat "${ROOT}/why")"; fi
+
+# The workflow's shard list is 1 to N, each once, N being the one its SHARD names.
+wf="${REPO}/.github/workflows/diff-run.yml"
+list="$(sed -nE 's/^ +shard: \[(.*)\]$/\1/p' "${wf}")"
+n="$(sed -nE 's|^ +SHARD: \$\{\{ matrix.shard \}\}/([0-9]+)$|\1|p' "${wf}")"
+if [[ -n "${n}" && "${list// /}" == "$(seq 1 "${n}" | paste -sd, -)" ]]; then ok "diff-run.yml's shard list is 1 to N, each once"
+else echo "FAIL diff-run.yml's shard list is 1 to N, each once: '${list}' for N '${n}'"; fails=$((fails + 1)); fi
+
+# The diff-run job's check: red when any needed job did not succeed, green when all did, red on no context.
+res="${REPO}/scripts/diff-run-result.sh"
+if NEEDS='{"a":{"result":"success"},"b":{"result":"success"}}' bash "${res}" > "${ROOT}/why" 2>&1; then ok "diff-run-result.sh passes when every job succeeded"
+else bad "diff-run-result.sh passes when every job succeeded" "$(cat "${ROOT}/why")"; fi
+for r in failure cancelled skipped; do
+  if NEEDS='{"a":{"result":"success"},"b":{"result":"'"${r}"'"}}' bash "${res}" > "${ROOT}/why" 2>&1; then bad "diff-run-result.sh fails when a job is ${r}" "exited 0"
+  elif grep -qF 'b: '"${r}" "${ROOT}/why"; then ok "diff-run-result.sh fails when a job is ${r}, and names it"
+  else bad "diff-run-result.sh fails when a job is ${r}, and names it" "$(cat "${ROOT}/why")"; fi
+done
+if NEEDS='{}' bash "${res}" > "${ROOT}/why" 2>&1; then bad "diff-run-result.sh fails on an empty needs context" "exited 0"; else ok "diff-run-result.sh fails on an empty needs context"; fi
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

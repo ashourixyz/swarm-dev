@@ -1,0 +1,609 @@
+{
+ "cases": [
+  {
+   "name": "origin/HEAD, epics, kinds and a merge that deleted a story",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "repo/docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "repo/docs/stories/README.md",
+     "text": "stories\n"
+    },
+    {
+     "write": "repo/docs/stories/ready-code.md",
+     "text": "---\nstatus: ready\nkind: code\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/ready-nokind.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/lead-kind.md",
+     "text": "---\nstatus: ready\nkind: lead\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/draft-epic.md",
+     "text": "---\nstatus: ready\nkind: code\nepic: e-draft\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/active-epic.md",
+     "text": "---\nstatus: ready\nkind: docs\nepic: e-active\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/state-epic.md",
+     "text": "---\nstatus: ready\nepic: e-state\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/missing-epic.md",
+     "text": "---\nstatus: ready\nepic: e-none\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/blocked-now.md",
+     "text": "---\nstatus: blocked\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/x.y.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/gone.md",
+     "text": "---\nstatus: ready  \nkind:   code \t\nepic: \n---\n"
+    },
+    {
+     "write": "repo/docs/epics/e-draft.md",
+     "text": "---\nstatus: draft\n---\n"
+    },
+    {
+     "write": "repo/docs/epics/e-active.md",
+     "text": "---\nstatus: active\n---\n"
+    },
+    {
+     "write": "repo/docs/epics/e-state.md",
+     "text": "---\nstatus: draft\n---\n"
+    },
+    {
+     "write": "swarm/board-state/epics/e-state",
+     "text": "status: active\n"
+    },
+    {
+     "write": "swarm/board-state/stories/blocked-now",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "swarm/briefs/brief-only.md",
+     "text": "brief\n"
+    },
+    {
+     "write": "swarm/briefs/a.b.md",
+     "text": "brief\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-01-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "-b",
+      "story/gone"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/gone.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "delete gone"
+     ],
+     "date": "2026-01-02T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "merge",
+      "-q",
+      "--no-ff",
+      "-m",
+      "merge story/gone",
+      "story/gone"
+     ],
+     "date": "2026-01-03T12:00:00+0000"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/remotes/origin/main",
+      "HEAD"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "symbolic-ref",
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/origin/main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    }
+   ],
+   "board": "docs",
+   "kinds": " code\tdocs ",
+   "events": [
+    "2026-01-04T00:00:00Z\tconduct\te-active\t-\tok",
+    "2026-01-04T00:00:01Z\tconduct\t--backlog\t-\tok",
+    "2026-01-04T00:00:02Z\tunblock\tev-target\t-\tok",
+    "2026-01-04T00:00:03Z\treset:held\theld-one\t-\tok",
+    "2026-01-04T00:00:04Z\treview\t-\t-\tok",
+    "2026-01-04T00:00:05Z\tclose\tgone\t-\tok",
+    "2026-01-04T00:00:06Z\tclose:drop\tclosed-only\t-\tok",
+    "2026-01-04T00:00:07Z\tbuild\tbuilt-only\t-\tok"
+   ],
+   "rows": [
+    {
+     "slug": "Upper_Case",
+     "started": "2026-01-04T00:00:00"
+    },
+    {
+     "slug": "Not_Started",
+     "started": ""
+    },
+    {
+     "slug": "ready-code",
+     "started": "2026-01-04T00:00:00"
+    }
+   ],
+   "stories": [
+    "ready-code",
+    "ready-nokind",
+    "lead-kind",
+    "draft-epic",
+    "active-epic",
+    "state-epic",
+    "missing-epic",
+    "blocked-now",
+    "gone",
+    "never"
+   ],
+   "full": [
+    "gone",
+    "upper_case",
+    "brief-only",
+    "conduct-e-active",
+    "nothing"
+   ],
+   "want": {
+    "ref": "origin/HEAD",
+    "stories": [
+     {
+      "status": "ready",
+      "kind": "code"
+     },
+     {
+      "status": "ready"
+     },
+     {
+      "status": "ready",
+      "kind": "lead"
+     },
+     {
+      "status": "ready",
+      "kind": "code",
+      "epic": "e-draft"
+     },
+     {
+      "status": "ready",
+      "kind": "docs",
+      "epic": "e-active"
+     },
+     {
+      "status": "ready",
+      "epic": "e-state"
+     },
+     {
+      "status": "ready",
+      "epic": "e-none"
+     },
+     {
+      "status": "ready"
+     },
+     {
+      "status": "ready",
+      "kind": "code",
+      "epic": ""
+     },
+     {}
+    ],
+    "buildable": [
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     true,
+     true,
+     false
+    ],
+    "names": [
+     "Upper_Case",
+     "active-epic",
+     "blocked-now",
+     "brief-only",
+     "conduct-e-active",
+     "draft-epic",
+     "ev-target",
+     "held-one",
+     "lead-kind",
+     "missing-epic",
+     "ready-code",
+     "ready-nokind",
+     "state-epic"
+    ],
+    "under": {
+     "active-epic": [
+      "active-epic"
+     ],
+     "blocked-now": [
+      "blocked-now"
+     ],
+     "brief-only": [
+      "brief-only"
+     ],
+     "conduct-e-active": [
+      "conduct-e-active"
+     ],
+     "draft-epic": [
+      "draft-epic"
+     ],
+     "ev-target": [
+      "ev-target"
+     ],
+     "held-one": [
+      "held-one"
+     ],
+     "lead-kind": [
+      "lead-kind"
+     ],
+     "missing-epic": [
+      "missing-epic"
+     ],
+     "ready-code": [
+      "ready-code"
+     ],
+     "ready-nokind": [
+      "ready-nokind"
+     ],
+     "state-epic": [
+      "state-epic"
+     ],
+     "upper_case": [
+      "Upper_Case"
+     ]
+    },
+    "full": [
+     "gone",
+     "Upper_Case",
+     "brief-only",
+     "conduct-e-active",
+     "nothing"
+    ],
+    "warning": ""
+   }
+  },
+  {
+   "name": "no origin/HEAD reads HEAD",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "repo/docs/stories/only.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-01-01T12:00:00+0000"
+    }
+   ],
+   "board": "docs",
+   "kinds": "",
+   "events": [],
+   "rows": [],
+   "stories": [
+    "only",
+    "never"
+   ],
+   "full": [
+    "only"
+   ],
+   "want": {
+    "ref": "HEAD",
+    "stories": [
+     {
+      "status": "ready"
+     },
+     {}
+    ],
+    "buildable": [
+     true,
+     false
+    ],
+    "names": [
+     "only"
+    ],
+    "under": {
+     "only": [
+      "only"
+     ]
+    },
+    "full": [
+     "only"
+    ],
+    "warning": ""
+   }
+  },
+  {
+   "name": "no git repo warns once",
+   "steps": [
+    {
+     "write": "repo/docs/stories/here.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "swarm/briefs/brief.md",
+     "text": "brief\n"
+    }
+   ],
+   "board": "docs",
+   "kinds": "code",
+   "events": [
+    "2026-01-04T00:00:00Z\tclose\ts0day-fix\t-\tok"
+   ],
+   "rows": [],
+   "stories": [
+    "gone",
+    "here",
+    "also-gone"
+   ],
+   "full": [
+    "s0day-fix"
+   ],
+   "want": {
+    "ref": null,
+    "stories": [
+     {},
+     {
+      "status": "ready"
+     },
+     {}
+    ],
+    "buildable": [
+     false,
+     true,
+     false
+    ],
+    "names": [
+     "brief",
+     "here"
+    ],
+    "under": {
+     "brief": [
+      "brief"
+     ],
+     "here": [
+      "here"
+     ]
+    },
+    "full": [
+     "s0day-fix"
+    ],
+    "warning": "warning: idle_slots: git rev-parse in <board> failed (fatal: not a git repository (or any of the parent directories): .git): what it reads is left out\n"
+   }
+  },
+  {
+   "name": "cut names, an added s and two slugs sharing their first 32 characters",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "repo/docs/stories/README.md",
+     "text": "stories\n"
+    },
+    {
+     "write": "repo/docs/stories/a-very-long-story-slug-that-goes-past-the-limit.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/9-lives-of-a-story-slug-that-runs-long.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/0day-fix.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/short-gone.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/shared-prefix-story-name-of-32-c-one.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "write": "repo/docs/stories/shared-prefix-story-name-of-32-c-two.md",
+     "text": "---\nstatus: ready\n---\n\n# x\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-01-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/a-very-long-story-slug-that-goes-past-the-limit.md",
+      "docs/stories/9-lives-of-a-story-slug-that-runs-long.md",
+      "docs/stories/0day-fix.md",
+      "docs/stories/short-gone.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge them"
+     ],
+     "date": "2026-01-02T12:00:00+0000"
+    }
+   ],
+   "board": "docs",
+   "kinds": "",
+   "events": [
+    "2026-01-04T00:00:00Z\tclose\ts0day-fix\t-\tok",
+    "2026-01-04T00:00:01Z\tclose\ts9-lives-of-a-story-slug-that-ru\t-\tok",
+    "2026-01-04T00:00:02Z\tclose\tshort-gone\t-\tok"
+   ],
+   "rows": [
+    {
+     "slug": "a-very-long-story-slug-that-goes",
+     "started": ""
+    },
+    {
+     "slug": "shared-prefix-story-name-of-32-c",
+     "started": ""
+    }
+   ],
+   "stories": [
+    "a-very-long-story-slug-that-goes-past-the-limit",
+    "0day-fix"
+   ],
+   "full": [
+    "a-very-long-story-slug-that-goes",
+    "s0day-fix",
+    "s9-lives-of-a-story-slug-that-ru",
+    "shared-prefix-story-name-of-32-c",
+    "short-gone"
+   ],
+   "want": {
+    "ref": "HEAD",
+    "stories": [
+     {
+      "status": "ready"
+     },
+     {
+      "status": "ready"
+     }
+    ],
+    "buildable": [
+     true,
+     true
+    ],
+    "names": [
+     "0day-fix",
+     "9-lives-of-a-story-slug-that-runs-long",
+     "a-very-long-story-slug-that-goes-past-the-limit",
+     "shared-prefix-story-name-of-32-c-one",
+     "shared-prefix-story-name-of-32-c-two"
+    ],
+    "under": {
+     "a-very-long-story-slug-that-goes": [
+      "a-very-long-story-slug-that-goes-past-the-limit"
+     ],
+     "s0day-fix": [
+      "0day-fix"
+     ],
+     "s9-lives-of-a-story-slug-that-ru": [
+      "9-lives-of-a-story-slug-that-runs-long"
+     ],
+     "shared-prefix-story-name-of-32-c": [
+      "shared-prefix-story-name-of-32-c-one",
+      "shared-prefix-story-name-of-32-c-two"
+     ]
+    },
+    "full": [
+     "a-very-long-story-slug-that-goes-past-the-limit",
+     "0day-fix",
+     "9-lives-of-a-story-slug-that-runs-long",
+     "shared-prefix-story-name-of-32-c",
+     "short-gone"
+    ],
+    "warning": ""
+   }
+  }
+ ]
+}

@@ -11,7 +11,8 @@
 # under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, the Go fixture section with a 3 in <memory>/fixture-exit
 # prints its error and fails the run while every section still runs, in name order, and a .py section imports
 # bin/lib's report.py, not the project's. A full run makes no gh call. In the copy,
-# with no marker (its own set aside) a missing binary (SWARMDEV_BIN naming no file) changes nothing; given the fixture's
+# a missing binary (SWARMDEV_BIN naming no file) changes only the sections with a marker in bin/sections/retro/
+# (findings and memories), each printing the binary's line as its error; given the fixture's
 # marker bin/sections/retro/fixture, the Go fixture section runs through the binary (SWARMDEV_BIN,
 # which make test sets) in name order and prints the context, the findings_open lines and
 # SWARM_FINDING_REVIEWERS a .py section gets; a 3 in <memory>/fixture-exit is its error, and with a
@@ -68,8 +69,8 @@ printf '%s\n' $'2026-02-13T09:00:00Z\tincident\tconduct-e\t-\tstalled: no output
   $'2026-02-13T10:00:00Z\treap\ttests/slow_test.sh\t-\tTIMEOUT after 600s' >> "${P}/.swarm/events.tsv"
 
 # The memory folders: three swarm-dev notes (tagged under metadata:, past a blank and a comment line, named swarm-lead-decides, Swarm in
-# the description) and one about something else with swarm only in its body, the index and a session
-# log beside them; an empty one; the default one, its note tagged at the top level with a trailing comment.
+# the description) and one about something else with swarm only in its body, the index, a session
+# log and a subfolder with a tagged note beside them; an empty one; the default one, its note tagged at the top level with a trailing comment.
 M="${ROOT}/memory"; E="${ROOT}/empty"; mkdir -p "${M}" "${E}"
 printf -- '---\nname: wait-on-ci\ndescription: wait on CI with wait-pr, never a loop\nmetadata:\n  type: feedback\n\n# tags\n  project: swarm-dev\n---\n\nbody\n' > "${M}/wait-on-ci.md"
 printf -- '---\nname: swarm-lead-decides\ndescription: make routine calls without asking\n---\n' > "${M}/swarm-lead-decides.md"
@@ -77,6 +78,7 @@ printf -- '---\nname: board-dir\ndescription: the Swarm board lives in board/\n-
 printf -- '---\nname: co-kanban-board\ndescription: where the work backlog lives\nmetadata:\n  type: reference\n---\n\nits pipeline is the swarm-dev plugin\n' > "${M}/co-kanban-board.md"
 printf -- '- [Wait on CI](wait-on-ci.md) — index line\n' > "${M}/MEMORY.md"
 echo '{"secret":"session text"}' > "${M}/s1.jsonl"
+mkdir -p "${M}/old"; printf -- '---\nname: old-note\ndescription: in a subfolder\nproject: swarm-dev\n---\n' > "${M}/old/old-note.md"
 D="${CLAUDE_PROJECTS_DIR}/${P//[^A-Za-z0-9]/-}/memory"; mkdir -p "${D}"
 printf -- '---\nname: default-note\ndescription: read from the default folder\nproject: swarm-dev # tagged by hand\n---\n' > "${D}/default-note.md"
 
@@ -147,14 +149,16 @@ check "a section imports bin/lib's report.py" "$(sed -n '/^## zz_lib$/{n;p;}' <<
 retro_c() { (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "${C}/bin/swarm.sh" retro --since v0.1.0 --memory "${M}" 2>&1); }
 block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
 missing="${ROOT}/no-such-binary"
-# The copy's own markers (the ported sections') go aside for the two runs with no marker.
-mkdir -p "${ROOT}/markers"; mv "${C}/bin/sections/retro/"* "${ROOT}/markers/"
-nomarker="$(retro_c)" && rc=0 || rc=$?
-check "with no marker and every section passing, retro exits 0" "${rc}" 0
+withbin="$(retro_c)" && rc=0 || rc=$?
+check "with no fixture marker and every section passing, retro exits 0" "${rc}" 0
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
-check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
-check "with no marker, a missing binary still exits 0" "${rc}" 0
-mv "${ROOT}/markers/"* "${C}/bin/sections/retro/"
+# withbin with each marked section's lines replaced by the binary's line, as the missing binary should leave it.
+want="$(awk -v dir="${C}/bin/sections/retro" -v err="binary: SWARMDEV_BIN names '${missing}', which is not a file" '
+  /^## / { name = substr($0, 4); go = (system("test -e \"" dir "/" name "\"") == 0); print; if (go) print "error: " name ": " err; next }
+  /^$/ { go = 0 } !go' <<< "${withbin}")"
+check "a missing binary changes only the marked sections, each printing the binary's line as its error" "${nobin}" "${want}"
+check "and findings is one of them" "$(grep -c "^error: findings: binary: " <<< "${nobin}")" 1
+check "a missing binary fails the run" "${rc}" 1
 
 cat > "${C}/bin/lib/retro_zz_ctx.py" <<'SECTION'
 import os

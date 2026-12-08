@@ -2251,7 +2251,10 @@ tidy_panes() {
   [[ "${yes}" != --yes || -n "${HERDR_PANE_ID:-}" ]] || die "tidy --yes: HERDR_PANE_ID is not set, so this pane could not be kept open"
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
-  closable=$(SWARM_OWN="$(own_panes)" python3 "${SWARM_HOME}/bin/lib/tidy_panes.py" "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
+  # The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go) picks them, one <pane>\t<name>\t<reason>\t<tab>
+  # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
+  # die ends only the $(...): either way tidy closes nothing and dies with its own line.
+  closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
   if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
@@ -4162,15 +4165,13 @@ stuck_seen() {
 }
 
 # stuck_test_run <pane> — succeed when a test suite runs under <pane>'s shell, however long ago it started
-# (panes.py's test_running, as agents.sh's test_running reads it), with herdr's process info read within
-# STUCK_READ_WAIT seconds: a read that fails or hangs sees no run.
+# (the binary's _test-running entry, as agents.sh's test_running runs it), with herdr's process info read
+# within STUCK_READ_WAIT seconds: a read that fails or hangs sees no run. As in test_running, binary_run
+# runs in a subshell of its own, so a binary that cannot run sees no run and leaves the poll going.
 stuck_test_run() {
   local info
   info="$(within "${STUCK_READ_WAIT}" herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || info=""
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import test_running
-sys.exit(0 if test_running(sys.argv[1]) else 1)' "${info}"
+  ( binary_run _test-running "${info}" )
 }
 
 # main_red_lines — `main-red: <short sha> <owner/repo> <base> (<red checks>), exit: <exit>`, one line per red base:
@@ -4537,8 +4538,8 @@ unpushed_lines() {
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
 # (own_panes) that the poll's herdr list (lead_agents) shows blocked, idle or done, and whose pane
-# panes.py's stuck_kind finds stuck: on a prompt or dialog (prompt), an expired login (login), an API
-# error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
+# the binary's _stuck-kinds (screen.LeadKind) finds stuck: on a prompt or dialog (prompt), an expired
+# login (login), an API error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
 # sleep mid-response" is sleep, which it resumes itself (wait_lead_resume). A prompt with the manual-mode footer under it is manual
 # for a ready story's builder (manual_slug), whose restart clears both, and for any other agent a
 # prompt whose exit also turns manual mode off. Skipped: a retired agent (<name>-done), one whose agents.tsv role is in CO_WRITER_ROLES, and
@@ -4548,8 +4549,8 @@ unpushed_lines() {
 # pass's read budget (LEAD_READ_DEADLINE: no read starts past it; RESEND_HERDR_WAIT seconds a read),
 # and takes a pane resend_pass read this poll from LEAD_READS, never reading it twice; a pane
 # resend_pass failed to read is not read again. LEAD_STUCK keeps each agent's key (herdr's status and
-# the time of the newest own-work entry in its Claude session log, found by report.py's session_log and
-# read by session_mtime.py's last_work, - with no log or no such entry; a write to the log that is no
+# the time of the newest own-work entry in its Claude session log, found by report.Logs.SessionLog and
+# read by sessiontail.LastWork, - with no log or no such entry; a write to the log that is no
 # work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
 # and, for a prompt, when this stop was first found on it (a sixth field no other kind has). A prompt stop found
 # question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
@@ -4638,27 +4639,28 @@ manual_marked() {
 # whose LEAD_STUCK record, as wait --lead last wrote it, has it on a prompt first found question_minutes
 # or more ago, while <herdr agent list> still shows it blocked, idle or done in that pane and its newest
 # own work (prompt_lines' key, past the status) is still the record's: an agent that did work since was
-# answered. N is the whole minutes since. <exit> is the one its prompt: line in LEAD_SEEN names (a prompt
-# over the manual-mode footer adds turning manual mode off), else the user answers it in its pane.
-# status lists these under Waiting on you. Nothing when there is no record, or a read does not parse.
+# answered. Both come from prompt_lines' own rows (the binary's _stuck-rows entry) over <herdr agent
+# list>: the agents it would read this poll, each with its key. N is the whole minutes since. <exit> is
+# the one its prompt: line in LEAD_SEEN names (a prompt over the manual-mode footer adds turning manual
+# mode off), else the user answers it in its pane. status lists these under Waiting on you. Nothing when
+# there is no record, or a read does not parse.
 question_waits() {
+  local rows
   [[ -s "${LEAD_STUCK}" && -n "$1" ]] || return 0
+  # With no binary, binary_run's die ends only the $(...): no rows, so no question.
+  rows="$(binary_run _stuck-rows "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" "$(own_panes)" "${CO_WRITER_ROLES}" \
+    <<< "$1" 2>/dev/null)" || return 0
   # shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from report import session_log; from session_mtime import last_work
-stuck, agents_log, projects, seen = sys.argv[1:5]
-now, limit = int(sys.argv[5]), int(sys.argv[6]) * 60
-live = {(a.get("name"), a.get("pane_id")) for a in json.loads(sys.stdin.read())["result"]["agents"]
-        if a.get("agent_status") in ("blocked", "idle", "done")}
-sessions, exits = {}, {}
-try:
-    for l in open(agents_log, encoding="utf-8", errors="replace"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) == 7:
-            sessions[f[2]] = f[6]
-except OSError:
-    pass
+  python3 -I -c '
+import sys
+stuck, seen, rows = sys.argv[1:4]
+now, limit = int(sys.argv[4]), int(sys.argv[5]) * 60
+# Each agent _stuck-rows keys by its stop (not a carry), and its newest own work: the key past the status.
+work, exits = {}, {}
+for l in rows.split("\n"):
+    f = l.split("\t")
+    if len(f) == 3 and ":" in f[2]:
+        work[(f[0], f[1])] = f[2].split(":", 1)[1]
 try:
     for l in open(seen, encoding="utf-8", errors="replace"):
         l = l.rstrip("\n")
@@ -4668,16 +4670,13 @@ except OSError:
     pass
 for l in open(stuck, encoding="utf-8", errors="replace"):
     f = l.rstrip("\n").split("\t")
-    if len(f) != 6 or f[3] != "prompt" or not f[5].isdigit() or now - int(f[5]) < limit or (f[0], f[1]) not in live:
+    if len(f) != 6 or f[3] != "prompt" or not f[5].isdigit() or now - int(f[5]) < limit or (f[0], f[1]) not in work:
         continue
-    work, path = "-", session_log(projects, sessions.get(f[0], ""))
-    if path:
-        work = str(last_work(path) or "-")
-    if work != f[2].split(":", 1)[-1]:
+    if work[(f[0], f[1])] != f[2].split(":", 1)[-1]:
         continue
     print("  question: %s waiting %d min, exit: %s" % (f[0], (now - int(f[5])) // 60,
           exits.get(f[0], "the user answers it in pane " + f[1])))
-' "${LEAD_STUCK}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_SEEN}" "$(date +%s)" "${CFG_question_minutes}" <<< "$1" 2>/dev/null || true
+' "${LEAD_STUCK}" "${LEAD_SEEN}" "${rows}" "$(date +%s)" "${CFG_question_minutes}" 2>/dev/null || true
 }
 # prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
 # stop already seen stays seen.
@@ -4690,54 +4689,11 @@ prompt_lines() {
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
-  # The candidates, oldest read first (LEAD_STUCK's time; never read, 0), then in herdr's order.
-  rows="$(SWARM_PANES="$(own_panes)" SWARM_ROLES="${CO_WRITER_ROLES}" SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from report import session_log; from session_mtime import last_work
-own, skip = set(os.environ["SWARM_PANES"].split()), set(os.environ["SWARM_ROLES"].split())
-agents = {}
-try:
-    for l in open(sys.argv[1], encoding="utf-8", errors="replace"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) == 7:
-            agents[f[2]] = (f[1], f[6])
-except OSError:
-    pass
-read = {}
-try:
-    for l in open(sys.argv[3], encoding="utf-8", errors="replace"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) in (5, 6) and f[4].isdigit():
-            read[(f[0], f[1])] = (int(f[4]), f[3])
-except OSError:
-    pass
-rows = []
-for a in json.loads(sys.stdin.read())["result"]["agents"]:
-    n, p, st = a.get("name") or "", a.get("pane_id"), a.get("agent_status")
-    if p not in own or not re.fullmatch("[a-z][a-z0-9_-]*", n) \
-            or not re.fullmatch("[A-Za-z0-9]+:[A-Za-z0-9]+", p) or re.search(r"-done\d*$", n):
-        continue
-    # Manual mode outlasts a turn: an agent at work whose pane last showed it keeps its record and line
-    # (key carry, never read), so its next stop in manual mode is the same one.
-    if st not in ("blocked", "idle", "done"):
-        if read.get((n, p), (0, ""))[1] == "manual":
-            rows.append((read[(n, p)][0], n, p, "carry"))
-        continue
-    role, sid = agents.get(n, ("", ""))
-    if role in skip:
-        continue
-    # The newest own-work entry in the log, not its mtime: a write to it that is no work of the agent (a
-    # resume prompt, a compaction, an API error) is the same stop. Its Task subagents logs are left out,
-    # since a subagent still at work would move the key on every poll while the agent sits at one stop.
-    at, path = "-", session_log(sys.argv[2], sid)
-    if path:
-        try:
-            at = str(last_work(path) or "-")
-        except OSError:
-            pass
-    rows.append((read.get((n, p), (0, ""))[0], n, p, st + ":" + at))
-for _, n, p, k in sorted(rows, key=lambda r: r[0]):
-    print("\t".join((n, p, k)))' "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
+  # The candidates, oldest read first (LEAD_STUCK's time; never read, 0), then in herdr's order: the
+  # binary's _stuck-rows entry (cmd/swarm/stuck_rows.go, internal/stuckrows). With no binary, binary_run's
+  # die ends only the $(...), and the poll keeps the prompt: lines it had.
+  rows="$(binary_run _stuck-rows "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" "$(own_panes)" "${CO_WRITER_ROLES}" \
+    <<< "${LEAD_AGENTS}" 2>/dev/null)" \
     || { prompt_seen; return 0; }
   [[ -n "${rows}" ]] || { rm -f "${LEAD_STUCK}"; return 0; }
   # With no process list, a delivery or a wait under way cannot be ruled out.
@@ -4764,28 +4720,13 @@ for _, n, p, k in sorted(rows, key=lambda r: r[0]):
     if [[ -n "${text}" ]]; then n=$((n + 1)); printf '%s' "${text}" > "${dir}/@${n}"; files+=("${dir}/@${n}"); kind="@${n}"; fi
     state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\t'"${lsince:--}"$'\n'
   done <<< "${rows}"
-  # One python classifies every pane read: its stuck_kind, manual for a prompt over the manual-mode
-  # footer (a builder in manual mode is nearly always on a permission prompt), - for none; with :m
-  # after it when the manual-mode footer shows below the last reply, whatever the kind (a command
-  # running, a login or an API error stop come first), so a manual mark goes only once it is gone.
+  # The binary's _stuck-kinds classifies every pane read (screen.LeadKind): its stuck kind, manual-prompt
+  # for a prompt over the manual-mode footer (a builder in manual mode is nearly always on a permission
+  # prompt), sleep for an API error stop that is the machine's sleep, - for none; with :m after it when
+  # the manual-mode footer shows below the last reply, whatever the kind (a command running, a login or
+  # an API error stop come first), so a manual mark goes only once it is gone.
   if [[ ${n} -gt 0 ]]; then
-    while IFS= read -r i; do kinds+=("${i}"); done < <(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE, STOP_LINE, turn_lines
-for f in sys.argv[1:]:
-    t = open(f, encoding="utf-8", errors="replace").read()
-    k = stuck_kind(t) or "-"
-    # An API error stop that is Claude Code saying "Your computer went to sleep mid-response": wait --lead resumes it.
-    if k == "api-error" and "Your computer went to sleep mid-response" in ([""] + [l for l in turn_lines(t.splitlines()) if STOP_LINE.match(l)])[-1]:
-        k = "sleep"
-    if k == "prompt":
-        lines = t.splitlines()
-        reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-        if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]):
-            k = "manual-prompt"
-    lines = t.splitlines()
-    reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-    print(k + (":m" if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]) else ""))' "${files[@]}" 2>/dev/null)
+    while IFS= read -r i; do kinds+=("${i}"); done < <(binary_run _stuck-kinds "${files[@]}" 2>/dev/null)
   fi
   # The new record: what each read found and when; an agent left unread keeps its last kind and key, so
   # its next poll reads it again, with its read time moved on only when a read was tried.
@@ -5579,8 +5520,8 @@ resend_busy() {
 # LEAD_READ_DEADLINE, RESEND_PASS_WAIT seconds after lead_wake set it (the rest wait for the next poll),
 # so a hung herdr cannot hold the poll. Each read's text, or its failure, goes in LEAD_READS for
 # prompt_lines, which reads no pane twice in a poll. When
-# the box holds a collapsed paste (panes.py's unsent_brief) and no turn started since the prompt went
-# out (turn_since: for a start, which opens its own session, any turn in it; for a tell, one later than
+# the box holds a collapsed paste (the binary's _resend-box) and no turn started since the prompt went
+# out (in the session log: for a start, which opens its own session, any turn in it; for a tell, one later than
 # RESEND_SLACK before the line), it sends the pane Enter and logs `resend <agent>`. A turn that started
 # and ended in those seconds before a tell reads as the tell taken up: the log cannot tell them apart,
 # so that tell is left alone, never submitted on a guess. The line goes in LEAD_RESENT once the pane is
@@ -5631,16 +5572,11 @@ resend_pass() {
     # prompt_lines reads the pane from here, not from herdr again.
     [[ -z "${LEAD_READS}" ]] || printf '%s' "${text}" > "${LEAD_READS}/${pane}"
     since="${at}"; [[ "${cmd}" == tell* ]] || since=-
+    # The binary's _resend-box entry (cmd/swarm/resend_box.go) checks the box and the session log.
     # 10: a paste in the box and no turn since the prompt went out; 11: a clear box; 13: a paste, but a turn
-    # since. Anything else (12, a paste with no session log to say whether a turn ran, or python's own error
-    # exit) is tried again next poll.
-    rc=0; printf '%s' "${text}" | SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import unsent_brief, turn_since
-if not unsent_brief(sys.stdin.read()):
-    sys.exit(11)
-t = turn_since(*sys.argv[1:6])
-sys.exit(12 if t is None else 13 if t else 10)' \
+    # since. Anything else (12, a paste with no session log to say whether a turn ran, or the binary's own
+    # error exit) is tried again next poll.
+    rc=0; printf '%s' "${text}" | binary_run _resend-box \
       "${AGENTS_LOG}" "${name}" "${CLAUDE_PROJECTS}" "${since}" "${RESEND_SLACK}" 2>/dev/null || rc=$?
     # A clear box, or a turn since the brief went out, takes the agent's .unsent marker down.
     [[ ( ${rc} -ne 11 && ${rc} -ne 13 ) || "${marked}" == - ]] || rm -f "${PROJECT_DIR}/.swarm/briefs/${marked}.unsent"
