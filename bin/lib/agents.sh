@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes, shared by status and tidy (each python
-# imports it), so the two views agree.
+# bin/lib/panes.py: the one reader of this project's panes, shared by status (its python imports it) and
+# tidy (through its Go copy, internal/panes, in the binary's _tidy-panes entry), so the two views agree.
 #   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
 #     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
 #   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
