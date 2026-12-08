@@ -108,6 +108,23 @@ the name and `ok` or the refusal. The name may be a story's slug, so these lines
 of life for that story's builder.
 
 
+**`next` prints its front lines first.**
+Before its step, and before any read of herdr or gh, `swarm.sh next` reads the board, its board state and the tab records in `.swarm/state`, and prints these lines, so no time limit on a later read can cut them:
+
+- `conduct <epic>`: an active epic with a ready story an agent builds, whose `depends_on`, less its `parent:`, has nothing open (as `unblock` reads it).
+  It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
+  Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
+- `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
+
+While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
+A record left by a conductor whose pane has closed still counts, since these lines read no herdr.
+After them, `next` prints what it printed before, in the same order.
+A front read that fails is a `warning:` line on stderr, and `next` goes on without its front lines.
+With no swarm binary to run, `next` prints no front lines and no warning, as `unblock` goes on without `_unblock-scan`.
+The front lines are worked out before `next` starts conductors for ready work, so a `conduct <epic>` line can name a conductor the same run's `started:` line then starts.
+The v0.40.0 retro (2026-12-07) found an epic with every dependency done and no conductor that had sat unseen for two weeks.
+In that time `next` named another epic's conductor, and its slow reads were cut at 30 seconds.
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
