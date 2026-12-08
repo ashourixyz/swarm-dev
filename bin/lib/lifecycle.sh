@@ -4165,15 +4165,13 @@ stuck_seen() {
 }
 
 # stuck_test_run <pane> — succeed when a test suite runs under <pane>'s shell, however long ago it started
-# (panes.py's test_running, as agents.sh's test_running reads it), with herdr's process info read within
-# STUCK_READ_WAIT seconds: a read that fails or hangs sees no run.
+# (the binary's _test-running entry, as agents.sh's test_running runs it), with herdr's process info read
+# within STUCK_READ_WAIT seconds: a read that fails or hangs sees no run. As in test_running, binary_run
+# runs in a subshell of its own, so a binary that cannot run sees no run and leaves the poll going.
 stuck_test_run() {
   local info
   info="$(within "${STUCK_READ_WAIT}" herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || info=""
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import test_running
-sys.exit(0 if test_running(sys.argv[1]) else 1)' "${info}"
+  ( binary_run _test-running "${info}" )
 }
 
 # main_red_lines — `main-red: <short sha> <owner/repo> <base> (<red checks>), exit: <exit>`, one line per red base:
@@ -5582,8 +5580,8 @@ resend_busy() {
 # LEAD_READ_DEADLINE, RESEND_PASS_WAIT seconds after lead_wake set it (the rest wait for the next poll),
 # so a hung herdr cannot hold the poll. Each read's text, or its failure, goes in LEAD_READS for
 # prompt_lines, which reads no pane twice in a poll. When
-# the box holds a collapsed paste (panes.py's unsent_brief) and no turn started since the prompt went
-# out (turn_since: for a start, which opens its own session, any turn in it; for a tell, one later than
+# the box holds a collapsed paste (the binary's _resend-box) and no turn started since the prompt went
+# out (in the session log: for a start, which opens its own session, any turn in it; for a tell, one later than
 # RESEND_SLACK before the line), it sends the pane Enter and logs `resend <agent>`. A turn that started
 # and ended in those seconds before a tell reads as the tell taken up: the log cannot tell them apart,
 # so that tell is left alone, never submitted on a guess. The line goes in LEAD_RESENT once the pane is
@@ -5634,16 +5632,11 @@ resend_pass() {
     # prompt_lines reads the pane from here, not from herdr again.
     [[ -z "${LEAD_READS}" ]] || printf '%s' "${text}" > "${LEAD_READS}/${pane}"
     since="${at}"; [[ "${cmd}" == tell* ]] || since=-
+    # The binary's _resend-box entry (cmd/swarm/resend_box.go) checks the box and the session log.
     # 10: a paste in the box and no turn since the prompt went out; 11: a clear box; 13: a paste, but a turn
-    # since. Anything else (12, a paste with no session log to say whether a turn ran, or python's own error
-    # exit) is tried again next poll.
-    rc=0; printf '%s' "${text}" | SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import unsent_brief, turn_since
-if not unsent_brief(sys.stdin.read()):
-    sys.exit(11)
-t = turn_since(*sys.argv[1:6])
-sys.exit(12 if t is None else 13 if t else 10)' \
+    # since. Anything else (12, a paste with no session log to say whether a turn ran, or the binary's own
+    # error exit) is tried again next poll.
+    rc=0; printf '%s' "${text}" | binary_run _resend-box \
       "${AGENTS_LOG}" "${name}" "${CLAUDE_PROJECTS}" "${since}" "${RESEND_SLACK}" 2>/dev/null || rc=$?
     # A clear box, or a turn since the brief went out, takes the agent's .unsent marker down.
     [[ ( ${rc} -ne 11 && ${rc} -ne 13 ) || "${marked}" == - ]] || rm -f "${PROJECT_DIR}/.swarm/briefs/${marked}.unsent"

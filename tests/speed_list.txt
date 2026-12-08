@@ -7,14 +7,17 @@ config
 dropped_entry_scan
 flow_sections
 gate_next_cached
+hook_idle
 next
 outcomes
+resend_box
 resend_delivery
 retro_lists
 retro_sections
 session_state_waiting
 session_took_log
 status
+test_running_pane
 tidy
 trusted_git
 turn_over_ended
