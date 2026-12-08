@@ -1183,6 +1183,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
+- once its poll runs the drive (`swarm.sh _drive tick`, which nothing runs yet), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
 - any other line [§ The lead](reference-lead.md#the-lead) lists
 
 A PR `swarm.sh merge` held for a protected path is `merge: <slug> <PR URL> (held: changes <path>; exit: the user merges it)`.
