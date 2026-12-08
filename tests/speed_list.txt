@@ -10,7 +10,9 @@ gate_next_cached
 next
 outcomes
 resend_delivery
+retro_lists
 retro_sections
+session_took_log
 status
 test_running_pane
 trusted_git
