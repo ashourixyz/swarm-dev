@@ -353,11 +353,12 @@ history_ref() {
 # the deleted file's last status was done or review (reconcile finishes only items in review) or it
 # listed prs. A re-scope (a board/ PR, or a commit that edits only the board and root notes such as
 # STATUS.md) has none of these, so it counts as nothing. An after: story (waits_on_epic, on the deleted
-# version's front matter) never counts in its epic.
+# version's front matter) never counts in its epic. The binary's _finished entry (cmd/swarm/finished.go)
+# reads the history; a git that fails, or runs past 60 s, counts nothing.
 stories_finished() {
   local prefix tag epic kind after
   prefix="$(git -C "${BOARD}" rev-parse --show-prefix 2>/dev/null)" || return 0
-  { python3 "${SWARM_HOME}/bin/lib/finished.py" "${BOARD}" "${prefix}" "$(history_ref "${BOARD}")" "${EVENTS_LOG}" 2>/dev/null || true; } \
+  { binary_run _finished "${BOARD}" "${prefix}" "$(history_ref "${BOARD}")" "${EVENTS_LOG}" 2>/dev/null || true; } \
     | while IFS=$'\t' read -r tag epic kind after; do
         if [[ "${tag}" == story ]] && ! waits_on_epic "${kind}" "${after}" "${epic}"; then printf '%s\n' "${epic}"; fi
       done | sort | uniq -c | awk '{ print "finished\t" $2 "\t" $1 }'

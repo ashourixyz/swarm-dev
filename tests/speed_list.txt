@@ -35,3 +35,4 @@ turn_over_ended
 unblock_scan
 usage
 where
+finished_story_merge
