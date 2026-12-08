@@ -795,3 +795,123 @@ func TestWalkFilesFailsAMissingDir(t *testing.T) {
 		t.Errorf("WalkFiles(%s) = %v, %v; want nil and an error wrapping fs.ErrNotExist", missing, got, err)
 	}
 }
+
+// If ReadDir followed a symlink, handover's copy would take a link to a folder for a folder of its own
+// and copy what it names; if it skipped dot names or lost the order, it would leave files out or copy
+// them in another order than os.walk: this goes red.
+func TestReadDirListsDotNamesAndSymlinksSortedByName(t *testing.T) {
+	root := t.TempDir()
+	folder := filepath.Join(root, "b")
+	if err := os.Mkdir(folder, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".hidden", "c"} {
+		if err := os.WriteFile(filepath.Join(root, name), nil, fileMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(folder, filepath.Join(root, "a-link")); err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		name string
+		kind fs.FileMode
+	}{{".hidden", 0}, {"a-link", fs.ModeSymlink}, {"b", fs.ModeDir}, {"c", 0}}
+	got, err := (Files{}).ReadDir(root)
+	if err != nil || len(got) != len(want) {
+		t.Fatalf("ReadDir(%s) = %v, %v; want %d entries and nil", root, got, err, len(want))
+	}
+	for i, w := range want {
+		if got[i].Name() != w.name || got[i].Type() != w.kind {
+			t.Errorf("ReadDir(%s)[%d] = %s of type %v; want %s of type %v", root, i, got[i].Name(), got[i].Type(), w.name, w.kind)
+		}
+	}
+}
+
+// If ReadDir lost the os error's type or errno, handover could not say why a folder was not read, as
+// os.walk's onerror does with its strerror; if it gave entries with the error, a caller could copy a
+// part listing: this goes red.
+func TestReadDirFailsAMissingFolderAndAFileWithTheirErrno(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "file")
+	if err := os.WriteFile(file, nil, fileMode); err != nil {
+		t.Fatal(err)
+	}
+	for path, errno := range map[string]syscall.Errno{filepath.Join(root, "none"): syscall.ENOENT, file: syscall.ENOTDIR} {
+		got, err := (Files{}).ReadDir(path)
+		var pathErr *fs.PathError
+		if got != nil || !errors.As(err, &pathErr) || !errors.Is(err, errno) {
+			t.Errorf("ReadDir(%s) = %v, %v; want nil and an *fs.PathError carrying %v", path, got, err, errno)
+		}
+	}
+}
+
+// If KeepMeta lost the mode or either time, or cut the times to the second, a restored conductor
+// report would read as staler or fresher than the epic's last merge, and a 0640 file would come back
+// open to all; if it lost a missing source's error, the copy would keep the write's own times
+// quietly: this goes red.
+func TestKeepMetaCopiesTheModeAndBothTimesToTheNanosecond(t *testing.T) {
+	dir := t.TempDir()
+	src, dest := filepath.Join(dir, "src"), filepath.Join(dir, "dest")
+	for _, path := range []string{src, dest} {
+		if err := os.WriteFile(path, []byte("x"), fileMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const srcMode = 0o640
+	atime := time.Date(2001, 2, 3, 4, 5, 6, 123456789, time.UTC)
+	mtime := time.Date(2002, 3, 4, 5, 6, 7, 987654321, time.UTC)
+	if err := os.Chmod(src, srcMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(src, atime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	srcInfo, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What the file system kept of the times set, which may be less than the nanosecond.
+	keptA, err := accessTime(srcInfo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keptM := srcInfo.ModTime()
+	if keptA.Equal(keptM) || keptA.Sub(atime).Abs() >= time.Second || keptM.Sub(mtime).Abs() >= time.Second {
+		t.Fatalf("%s's times read back as %v and %v; want about %v and %v", src, keptA, keptM, atime, mtime)
+	}
+	if err := (Files{}).KeepMeta(src, dest); err != nil {
+		t.Fatalf("KeepMeta(%s, %s) = %v, want nil", src, dest, err)
+	}
+	info, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	destA, err := accessTime(info)
+	if err != nil || info.Mode().Perm() != srcMode || !destA.Equal(keptA) || !info.ModTime().Equal(keptM) {
+		t.Errorf("after KeepMeta %s has mode %v, atime %v (%v), mtime %v; want %v, %v, %v",
+			dest, info.Mode().Perm(), destA, err, info.ModTime(), fs.FileMode(srcMode), keptA, keptM)
+	}
+	missing := filepath.Join(dir, "none")
+	if err := (Files{}).KeepMeta(missing, dest); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("KeepMeta(%s, %s) = %v, want an error wrapping fs.ErrNotExist", missing, dest, err)
+	}
+}
+
+// noSys is a file info whose Sys holds no stat, as a FileInfo from no real stat gives.
+type noSys struct{ fs.FileInfo }
+
+func (noSys) Sys() any { return nil }
+
+// If accessTime gave a stand-in time, such as the mtime or the zero time, for a stat it cannot read,
+// KeepMeta would set dest's access time to a value src never had, or leave it as the write left it,
+// and say nothing: this goes red.
+func TestAccessTimeFailsAStatWithNoAccessTime(t *testing.T) {
+	info, err := os.Stat(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := accessTime(noSys{info}); !errors.Is(err, errNoAccessTime) || !got.IsZero() {
+		t.Errorf("accessTime of a stat with no Sys = %v, %v; want the zero time and errNoAccessTime", got, err)
+	}
+}

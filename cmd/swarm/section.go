@@ -25,7 +25,7 @@ func runSection(c *call) int {
 	runner, name := c.args[0], c.args[1]
 	s, ok := sections.Lookup(runner, name)
 	if !ok {
-		return c.die(exitUsage, "_section: the runner '"+runner+"' has no section '"+name+"'")
+		return c.die(exitUsage, sections.NoSection(runner, name))
 	}
 	return s.Run(sections.Input{Args: c.args[2:], Getenv: os.Getenv, Stdout: c.stdout, Stderr: c.stderr,
 		Host: gh.Host{}, Store: c.store, Repo: git.Repo{}})
