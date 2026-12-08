@@ -1016,6 +1016,12 @@ The kinds:
   `tidy_minutes` is checked against the median time between conductor collects over 14 days, rounded to 15 minutes and kept within 15 to 240.
   A collect is an ok `swarm.sh close` of a `conduct-` agent, and the check needs 5 gaps between collects.
   It prints a line only when the setting and the suggestion differ by more than half the smaller of the two.
+  While `stack_on_clash` is off, optimise suggests `on` when a story waited more than 60 minutes on a clash with one open PR in the last 30 days, timed from that `hold` line to the story's build.
+  A later `hold` line with another reason, such as a load hold, stops the clock until the next clash hold, as the setting would not have started the story then.
+  The line gives how many such holds there were, the longest wait and the median.
+  A hold counts when its reason names one PR, by URL or `#<n>`, or calls the story it clashes with open or in review.
+  A reason that names a build, a load hold or a reason the conductor brief skips a story for (the give-up rule, closed this wave, `not held:`) outside its shared files, a second story or a second clash does not count, as that hold waits with the setting on too.
+  The reasons are free text, so a reason these rules cannot read as one clash, such as one whose part has " on " in it, is left out too, and the count can only err low.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
 - `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
   It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
