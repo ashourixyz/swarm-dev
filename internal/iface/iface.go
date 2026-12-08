@@ -101,7 +101,22 @@ type Repo interface {
 	// PATH unset or empty, every name is an error, where shutil.which falls back to the system's
 	// default path.
 	LookPath(name string) (string, error)
+	// Probe runs the one fixed command probe names from PATH, with no stdin and its output dropped,
+	// and kills it once bound passes. It reports whether the command exited 0 within bound. The error
+	// is only for a program that could not start, a probe it does not know, or a bound that is not
+	// positive.
+	Probe(probe Probe, bound time.Duration) (bool, error)
 }
+
+// Probe is one of the fixed commands Repo.Probe runs, each a start whose time or exit says something
+// about the machine.
+type Probe int
+
+// The commands Repo.Probe runs.
+const (
+	ProbeGitVersion Probe = iota + 1 // git --version: a start that does next to nothing, to time
+	ProbeDockerInfo                  // docker info: exits 0 only when a docker daemon answers
+)
 
 // GitCall is one run of git through Repo.Run.
 type GitCall struct {
@@ -156,6 +171,10 @@ type Store interface {
 	// does not start with a dot matches no dot name. Its one error is filepath.ErrBadPattern, which a
 	// pattern with an empty, . or .. level gets too.
 	Glob(dir, pattern string) ([]string, error)
+	// ReadDir returns path's entries sorted by name, dot names included, each with its type and a
+	// symlink not followed, as os.listdir and os.walk list a folder. Its error is the *fs.PathError the
+	// os gave, so a caller can read its errno, such as ENOENT or ENOTDIR.
+	ReadDir(path string) ([]fs.DirEntry, error)
 	// IsFile reports whether path, its symlinks followed, is a regular file, as os.path.isfile does.
 	IsFile(path string) bool
 	// MkdirAll makes path and each missing folder above it, as mkdir -p does, returning the os error.
@@ -166,6 +185,10 @@ type Store interface {
 	// WriteFile makes path hold data and nothing else, as Python's open(path, "w") and one write do,
 	// returning the os error.
 	WriteFile(path string, data []byte) error
+	// KeepMeta sets dest's permission bits to src's mode & 0o777 and its access and modification times
+	// to src's, to the nanosecond, as os.chmod and os.utime(ns=...) do, following symlinks, returning
+	// the os error.
+	KeepMeta(src, dest string) error
 	// Rename moves the file oldpath to newpath, over any file there, as Python's os.replace does,
 	// returning the os error.
 	Rename(oldpath, newpath string) error

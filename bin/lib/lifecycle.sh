@@ -2251,7 +2251,10 @@ tidy_panes() {
   [[ "${yes}" != --yes || -n "${HERDR_PANE_ID:-}" ]] || die "tidy --yes: HERDR_PANE_ID is not set, so this pane could not be kept open"
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
-  closable=$(SWARM_OWN="$(own_panes)" python3 "${SWARM_HOME}/bin/lib/tidy_panes.py" "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
+  # The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go) picks them, one <pane>\t<name>\t<reason>\t<tab>
+  # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
+  # die ends only the $(...): either way tidy closes nothing and dies with its own line.
+  closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
   if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
@@ -7283,8 +7286,10 @@ print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("
 }
 
 # turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
-# (log_turn_over.py); fails with no session or log.
-turn_over() { [[ -n "$1" ]] && python3 "${SWARM_HOME}/bin/lib/log_turn_over.py" "${CLAUDE_PROJECTS}" "$1"; }
+# (the binary's _turn-over entry, cmd/swarm/turn_over.go, over internal/sessiontail's Ended); fails
+# with no session or log. In a subshell, so a die in binary_run (no binary) ends only it, and fails:
+# busy.
+turn_over() { [[ -n "$1" ]] && ( binary_run _turn-over "${CLAUDE_PROJECTS}" "$1" ); }
 
 # upgrade_idle <name> <pane> <end-ms> — succeed once <name> is idle (upgrade_state; herdr's wait is
 # only the wake-up, as for settle); a busy one is waited on at least once, and fails when it is
