@@ -7,8 +7,10 @@ config
 dropped_entry_scan
 flow_sections
 gate_next_cached
+hook_idle
 next
 outcomes
+resend_box
 resend_delivery
 restart_took
 retro_lists
