@@ -5,7 +5,8 @@
 # lists the agents in ${ROOT}/agents ("<name> <pane> [status]" lines, idle by default, a name of - for
 # none; agent list fails while ${ROOT}/agentfail exists) and the panes in ${ROOT}/panes ("<pane> <tab>"
 # lines, and tab list adds ${ROOT}/tabs-extra's ,{...} entries; pane list fails while ${ROOT}/panefail exists, tab list while ${ROOT}/tablistfail does, tab
-# close while ${ROOT}/tabclosefail does and pane close while ${ROOT}/paneclosefail does); gh fails while ${ROOT}/ghfail exists,
+# close while ${ROOT}/tabclosefail does and pane close while ${ROOT}/paneclosefail does, or as herdr does for a pane it
+# has no more, pane_not_found on stderr, while ${ROOT}/panegone does); gh fails while ${ROOT}/ghfail exists,
 # except for a Finish PR's list (board/finish-<epic>), and answers pr list from ${ROOT}/prs.json, with
 # --state open the heads of its open PRs that name one, as close_heads' --jq asks, and pr view <url>
 # from ${ROOT}/pr-states ("<url> <state>" lines).
@@ -41,6 +42,7 @@ case "$1 $2" in
                     { printf "%s{\"pane_id\":\"%s\",\"tab_id\":\"%s\"}", (NR > 1 ? "," : ""), $1, $2 }
                     END { print "]}}" }' "$H/panes" ;;
   "pane close") [ -e "$H/paneclosefail" ] && exit 1
+                [ -e "$H/panegone" ] && { echo "{\"error\":{\"code\":\"pane_not_found\",\"message\":\"pane $3 not found\"},\"id\":\"cli:pane:close\"}" >&2; exit 1; }
                 echo "$3" >> "$H/panes-closed" ;;
 esac
 STUB
@@ -976,6 +978,19 @@ mkdir "${ROOT}/proj-wt/un10/src"; touch "${ROOT}/proj-wt/un10/src/a" "${ROOT}/pr
 close un10
 is "close un10, pushed with only two new files not added, keeps its build and names them, counts nothing" "worktree branch origin|1|" \
   "$(left un10)|$(kept_line un10 '0 commit(s) origin does not have, 0 tracked file(s) changed and not committed, 2 new file(s) not added')|$(attempts un10)"
+
+# A recorded pane herdr has no more (closed by hand: pane_not_found) is closed already: close drops
+# its tab record, says so, and main logs the close ok. A pane herdr still lists that fails to close
+# keeps its record, and close says so, as before.
+echo "w:p3S pg-x" > "${P}/.swarm/state/pg-x"; : > "${ROOT}/agents"; : > "${ROOT}/panes"
+touch "${ROOT}/panegone"; close pg-x; rm "${ROOT}/panegone"
+is "close pg-x, its pane w:p3S gone from herdr: the record goes, it says so, main logs ok" "gone|1|1" \
+  "$([[ -e "${P}/.swarm/state/pg-x" ]] && echo kept || echo gone)|$(grep -c '^pane pg-x (w:p3S) was closed already: herdr has no such pane' "${ROOT}/close.out")|$(no_version < "${P}/.swarm/events.tsv" | grep -c $'\tclose\tpg-x\tw:me\tok$')"
+echo "w:p3T pk-x" > "${P}/.swarm/state/pk-x"; echo "pk-x w:p3T" > "${ROOT}/agents"; echo "w:p3T w:t99" > "${ROOT}/panes"
+touch "${ROOT}/paneclosefail"; close pk-x; rm "${ROOT}/paneclosefail"
+is "close pk-x, its pane w:p3T still listed and failing to close: the record stays and it says so" "w:p3T pk-x|1" \
+  "$(cat "${P}/.swarm/state/pk-x" 2>/dev/null)|$(grep -c 'could not close pane pk-x (w:p3T): it is still open' "${ROOT}/close.out")"
+rm -f "${P}/.swarm/state/pk-x"; : > "${ROOT}/agents"; : > "${ROOT}/panes"
 
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

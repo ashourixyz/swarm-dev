@@ -2016,10 +2016,12 @@ own_pane() {
 # closes alone. Fails when no tab record has it. When herdr could not list that tab or close the pane,
 # the pane and its record are kept, that is said, CLOSE_PANE_KEPT is set for the caller to act on,
 # and it succeeds: under errexit a failure here would stop reconcile's loop over merged stories. A
+# pane herdr answers pane_not_found for is closed already: it is dropped from its
+# record, that is said, and it gets no pane-closed line, since this script did not close it. A
 # pane it closes by itself gets its pane-closed line in events.tsv (pane_closed), with the name its tab
 # record held; one it closes with its tab gets it from close_tab.
 close_pane() {
-  local state="${3:-}" id rec
+  local state="${3:-}" id rec out gone=""
   if [[ -z "${state}" ]]; then
     for state in "${STATE_DIR}"/*; do
       [[ -f "${state}" ]] && record_has "${state}" "$1" && break
@@ -2038,11 +2040,20 @@ close_pane() {
   [[ -f "${state}" ]] || return 0
   rec="$(awk -v p="$1" 'NF == 2 && $1 == p { print $2; exit }' "${state}")"
   # Checked, not left to errexit: a caller's `|| true` turns that off here.
-  if ! herdr pane close "$1" >/dev/null 2>&1; then
-    echo "swarm: could not close pane $2 ($1): it is still open, and its tab record keeps it" >&2
-    CLOSE_PANE_KEPT=1; return 0
+  if ! out="$(herdr pane close "$1" 2>&1)"; then
+    # herdr's error (its last JSON line) pane_not_found: the pane is closed already, by hand or with
+    # its tab. Small and in bash until port-close moves close to Go.
+    if [[ "$(last_json "${out}")" != :pane_not_found ]]; then
+      echo "swarm: could not close pane $2 ($1): it is still open, and its tab record keeps it" >&2
+      CLOSE_PANE_KEPT=1; return 0
+    fi
+    gone=1
   fi
   record_drop "${state}" "$1"
+  if [[ -n "${gone}" ]]; then
+    echo "pane $2 ($1) was closed already: herdr has no such pane, so its tab record dropped it"
+    return 0
+  fi
   pane_closed "$1" "$2" "${rec}"
   echo "closed pane $2"
 }

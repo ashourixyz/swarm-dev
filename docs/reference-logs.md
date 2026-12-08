@@ -90,6 +90,7 @@ The stall rule skips those lines, because none is a sign of life.
   A tab record's `conductor` line is logged under its conductor's name.
   `tidy --yes` writes one line for each pane it closes.
   A pane herdr could not close gets no line.
+  Nor does a recorded pane herdr has no more (`pane_not_found`, as for a pane closed by hand), since `swarm.sh` did not close it.
   Nor does a pane in a closed tab that no tab record holds, or a pane closed after a failed `restart` or a failed start of any agent but a review agent.
   The stall rule does not count a `pane-closed` line as a sign of life.
   `unblock --startable`, `hold` and a conductor's check for work left skip it when they read a story's last line for a reopen.

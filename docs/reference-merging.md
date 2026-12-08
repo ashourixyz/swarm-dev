@@ -1221,6 +1221,8 @@ closing nothing, while the conductor is in any state but idle or done, and, with
 while its epic's Finish PR (`board/finish-<epic>`) is open or gh cannot list that PR, since the PR's
 `swarm.sh merge --board` may run in the conductor's pane ([reference-building.md](reference-building.md)).
 `swarm.sh close <name> [cause] [--drop] --all` closes the kept tabs as well.
+When herdr answers `pane_not_found` for the recorded pane, close counts that pane as closed already: it drops the pane from its tab record, says so, and goes on.
+A pane herdr cannot close for any other reason stays in its record, and close counts and clears nothing.
 close takes the full recorded name, or its cut as below. It closes only what `.swarm/state` records under exactly the
 name you give it: its pane, its tabs, and for a conductor the tabs of its epic, which its brief or
 its full name gives. herdr and `swarm.sh` print agent names cut at 32 characters, so two long names
