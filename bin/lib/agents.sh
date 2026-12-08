@@ -1317,47 +1317,23 @@ prompt_settle() {
 }
 
 # session_mark <name> — the byte size of <name>'s own Claude session log (its agents.tsv session id,
-# report.py's session_log), 0 when it has none yet, for session_took to read past.
+# report.SessionLog's main log), 0 when it has none yet, for session_took to read past. The binary's
+# _session-mark entry (cmd/swarm/session_took.go) reads it; it fails, printing nothing on stdout, when
+# it finds a log it cannot stat, or when there is no binary (binary_run's die line, on stderr).
 session_mark() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *; from report import session_log
-sid = session_id(sys.argv[1], sys.argv[2]); path = session_log(sys.argv[3], sid) if sid else ""
-print(os.path.getsize(path) if path else 0)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
+  binary_run _session-mark "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
 }
 
 # session_took <name> <mark> <line> [logonly] — succeed when <name>'s Claude session shows it took a
 # prompt: Claude Code reads it busy or waiting (one claude_agents call; not with logonly, for a session
 # that was not idle before the prompt, which makes no call), or its main log has, past byte
-# <mark>, a user prompt (panes.py's is_prompt, not a Task subagent's entry) whose text holds <line>
+# <mark>, a user prompt (sessions.IsPrompt, not a Task subagent's entry) whose text holds <line>
 # (whitespace aside). Not a tool result, an automated prompt or another tell's: a turn the prompt did
-# not start writes those too.
+# not start writes those too. The binary's _session-took entry (cmd/swarm/session_took.go) decides,
+# the listing on its stdin; with no binary, binary_run's die fails it, read as not taken.
 session_took() {
-  { [[ -n "${4:-}" ]] || claude_agents || true; } | SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *; from report import session_log
-log, name, projects, mark, line, logonly = sys.argv[1:7]
-if not logonly and (session_state(log, name, sys.stdin.read() or None) or ("",))[0] in ("busy", "waiting"):
-    sys.exit(0)
-want, sid = " ".join(line.split()), session_id(log, name)
-path = session_log(projects, sid) if sid else ""
-if not want or not path:
-    sys.exit(1)
-with open(path, "rb") as f:
-    f.seek(int(mark))
-    for l in f:
-        try:
-            d = json.loads(l)
-        except ValueError:
-            continue
-        if not isinstance(d, dict) or d.get("type") != "user" or d.get("isSidechain") or not is_prompt(d):
-            continue
-        c = (d.get("message") or {}).get("content")
-        if isinstance(c, list):
-            c = " ".join(str(x.get("text") or "") for x in c if isinstance(x, dict) and x.get("type") == "text")
-        if want in " ".join(str(c or "").split()):
-            sys.exit(0)
-sys.exit(1)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
+  { [[ -n "${4:-}" ]] || claude_agents || true; } \
+    | binary_run _session-took "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
 }
 
 # IDLE_NUDGES: how many times one `wait` re-prompts a builder that went idle before its story has a
