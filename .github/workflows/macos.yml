@@ -57,7 +57,12 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: false
+          # The module has no go.sum (standard library only), so the cache key hashes go.mod. The cache holds
+          # Go's build cache, mostly the compiled standard library, which a cold macOS runner rebuilds in
+          # every go test and make test. A PR's run never reaches this step, so only main and the merge
+          # queue write it, and a cache hit changes no result: Go checks each cached package by content.
+          cache: true
+          cache-dependency-path: go.mod
       - name: Gate a board-only or version-only PR
         if: github.event_name != 'pull_request'
         id: gate
