@@ -18,9 +18,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pytext"
 )
 
-// GitSeconds bounds each of the two git runs (FINISHED_GIT_SECONDS). finished.py's had no bound; a run
+// GitBound bounds each of the two git runs (FINISHED_GIT_SECONDS). finished.py's had no bound; a run
 // it cuts fails as a git that failed does, and stories_finished counts nothing then.
-const GitSeconds = 60 * time.Second
+const GitBound = 60 * time.Second
 
 // noValue is what a row holds for an empty kind or after.
 const noValue = "-"
@@ -95,7 +95,7 @@ type deletion struct {
 // while its file is on the board (an unpulled checkout, or a slug added again). It counts when one of
 // its deletions closed the story (named its story branch, was the story's own work, or events.tsv
 // finished it), or when the deleted file's last status was done or review or it listed prs, and only
-// with an epic. The error is for a git that failed, was cut at GitSeconds or gave output Rows cannot
+// with an epic. The error is for a git that failed, was cut at GitBound or gave output Rows cannot
 // read; the rows read before the cat-file output stopped making sense come with it.
 func Rows(repo iface.Repo, store iface.Store, in Input) ([]Row, error) {
 	log, err := gitRun(repo, in.Board, "", logArgs(in.Ref))
@@ -132,14 +132,14 @@ func logArgs(ref string) []string {
 // stdout. A git that fails or is cut short is an error, as finished.py's check=True made it.
 func gitRun(repo iface.Repo, board, stdin string, args []string) (string, error) {
 	res, err := repo.Run(iface.GitCall{
-		Dir: board, Bound: GitSeconds, Stdin: stdin,
+		Dir: board, Bound: GitBound, Stdin: stdin,
 		Args: append([]string{"-c", "core.quotePath=false"}, args...),
 	})
 	if err != nil {
 		return "", err
 	}
 	if res.TimedOut {
-		return "", errors.New("git " + args[0] + " did not end within " + GitSeconds.String())
+		return "", errors.New("git " + args[0] + " did not end within " + GitBound.String())
 	}
 	if res.Code != 0 {
 		return "", errors.New("git " + args[0] + " exited " + strconv.Itoa(res.Code))

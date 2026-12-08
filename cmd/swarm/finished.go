@@ -12,7 +12,7 @@ import (
 // finishedArgs is how many arguments _finished takes: <board> <prefix> <ref> <events>.
 const finishedArgs = 4
 
-// finishedFail is _finished's exit when git fails, is cut at finished.GitSeconds or gives output the
+// finishedFail is _finished's exit when git fails, is cut at finished.GitBound or gives output the
 // read cannot follow: 1, the exit of finished.py's traceback. stories_finished drops it with stderr.
 const finishedFail = 1
 
