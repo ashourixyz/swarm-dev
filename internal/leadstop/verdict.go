@@ -19,10 +19,14 @@ const minWindow = time.Second
 
 // Deadline is when lead-stop gives up and allows the stop: now plus stopSeconds times
 // SWARM_SLEEP_SCALE, through clock.Scaled, and minWindow at least. A scale that fails bin/swarm.sh's
-// startup check is clock.Scale's error. The hook's perl reads such a scale as 0 and takes minWindow,
-// but its next swarm.sh call then fails that same check, so the stop is allowed with the verdict
-// logged for step -. A caller that gets the error does the same.
+// startup check (clock.Scale's error) gives minWindow, as the hook's perl read such a scale: as 0, or
+// as the number it starts with. The swarm.sh call after it then fails that same check, so the stop is
+// allowed with the verdict logged for step -; a swarm.sh that checks no scale, as a test's stub, gets
+// its second. The error is for a scale too large to count, which Scaled refuses.
 func Deadline(now time.Time) (time.Time, error) {
+	if _, err := clock.Scale(); err != nil {
+		return now.Add(minWindow), nil
+	}
 	d, err := clock.Scaled(stopSeconds)
 	if err != nil {
 		return time.Time{}, err

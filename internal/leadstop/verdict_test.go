@@ -75,13 +75,17 @@ func TestDeadline(t *testing.T) {
 	}
 }
 
-// A scale bin/swarm.sh refuses at startup is an error naming the variable, never a deadline: if
-// Deadline quietly took the floor, the caller could not log the verdict for step -.
+// A scale bin/swarm.sh refuses at startup gives the 1 s floor, as the hook's perl read it, so a
+// swarm.sh that checks no scale still gets its second: tests/lead_stop_test.sh's SWARM_SLEEP_SCALE=0
+// case blocks on its stub's step. If Deadline fails on such a scale, the caller allows at once and
+// these go red.
 func TestDeadlineBadScale(t *testing.T) {
+	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	for _, v := range []string{"abc", "0"} {
 		t.Setenv(scaleEnv, v)
-		if _, err := Deadline(time.Now()); err == nil || !strings.Contains(err.Error(), scaleEnv) {
-			t.Errorf("scale %q: err %v, want one naming %s", v, err, scaleEnv)
+		got, err := Deadline(now)
+		if err != nil || got.Sub(now) != time.Second {
+			t.Errorf("scale %q: deadline now+%v, err %v; want now+1s and no error", v, got.Sub(now), err)
 		}
 	}
 }
