@@ -28,7 +28,8 @@ func goalEntry(c *call) int {
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	kind, err := goalentry.Entry(c.store, goalentry.Goal{
-		AgentsLog: c.args[0], Name: c.args[1], Projects: c.args[2], Since: c.args[3], GoalFile: c.args[4],
+		AgentsLog: c.args[0], Name: c.args[1], Projects: c.args[2], Since: c.args[3],
+		GoalFile: c.args[4], // outcome-scan: ok _goal-entry's command line, no file's columns
 	})
 	if err != nil {
 		return c.die(1, "_goal-entry: "+err.Error())
