@@ -50,8 +50,9 @@ func statusAgentsCmd(c *call, runner iface.AgentRunner, lookup lookupEnv) int {
 	}
 	in := statusagents.Input{
 		State: c.args[0], Agents: c.args[1], Panes: c.args[2], All: c.args[3] == statusagents.AllFlag,
-		Log: c.args[4], Projects: c.args[5],
-		Tabs: tabList(lookup),
+		Log:      c.args[4], // outcome-scan: ok the fifth argument is agents.tsv's path, not a field of events.tsv
+		Projects: c.args[5],
+		Tabs:     tabList(lookup),
 	}
 	in.Sessions, in.HasList = sessionList(lookup)
 	in.Workspaces, _ = lookup(envWorkspaces)
