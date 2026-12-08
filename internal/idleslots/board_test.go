@@ -47,7 +47,7 @@ type boardFile struct {
 	Cases []boardCase `json:"cases"`
 }
 
-// boardCase is one fixture: its steps, the board folder under repo/, SWARM_AGENT_KINDS, the ok
+// boardCase is one fixture: its steps, the board folder under repo/, the agent kinds, the ok
 // events.tsv lines, agents.tsv's rows, the slugs story is asked for, the names full is asked for,
 // and what the Python gave.
 type boardCase struct {

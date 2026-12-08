@@ -58,9 +58,9 @@ var boardSPrefixed = regexp.MustCompile(`^s[0-9][a-z0-9_-]*$`)
 // boardAgentForm is the form agent_name gives every name: a letter, then letters, digits, _ and -.
 var boardAgentForm = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 
-// Board is the board idle_slots reads. Dir is SWARM_BOARD's value, "" when it is unset; State is
-// the board-state folder swarm.sh writes beside events.tsv, with the stories' state files under its
-// stories/ and the epics' under its epics/. Warner is idle_slots' one warning, which the caller also
+// Board is the board idle_slots reads. Dir is the board folder the caller reads from the
+// environment, "" when none is set. State is the board-state folder swarm.sh writes beside
+// events.tsv, with the stories' state files under its stories/ and the epics' under its epics/. Warner is idle_slots' one warning, which the caller also
 // hands BoardLogAt's failures, so the warning prints once across all of idle_slots' git calls; it
 // must not be nil.
 type Board struct {
@@ -112,8 +112,8 @@ func (b *Board) Ref() (string, error) {
 }
 
 // Buildable is idle_slots' buildable, as board.sh's buildable_story: fm's status is ready, its kind
-// is none or one of kinds (SWARM_AGENT_KINDS's value, split on whitespace as Python's str.split
-// splits it), and it has no epic, or one whose epic file is on the board with status active under
+// is none or one of kinds (the agent kinds the caller reads from the environment, split on
+// whitespace as Python's str.split splits it), and it has no epic, or one whose epic file is on the board with status active under
 // the epics' state files, as touchesrows.Front reads them. The error is Front's, for an epic file
 // that is there but cannot be read.
 func (b *Board) Buildable(fm map[string]string, kinds string) (bool, error) {
