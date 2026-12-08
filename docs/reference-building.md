@@ -641,9 +641,11 @@ lead's rewrite of its waiting lines can drop an `opened` line written at the sam
 be reported opened twice; `review-agent` refuses a second start while the first is still reviewing.
 The lead's bare `watch` never prints it.
 A conductor's `watch --epic` or `--backlog` also returns `merged: <slug> <PR URL>`, exit 0, when a story PR of its own has merged since a watch of the same epic, or of the backlog, saw it open.
+It prints one such line for each PR that merged, and the binary's `_watch-merged` entry decides which ones did.
 So a conductor whose next story waits on that merge wakes for it.
 The watch records each of its PRs it lists as `open <repo>#<n> <slug> <epic, or - for the backlog>` in `watch-seen`, so it also catches a merge made while no watch ran, even after the merge deleted the story file.
 It reads a recorded PR's state once, with one `gh api` call, when the PR leaves the open list.
+That call is a REST read, so it counts toward the pause after the poll as watch's other REST reads do.
 A merged PR is recorded as `merged <repo>#<n>` and reported once, by whichever watch reads it first.
 A PR closed unmerged is recorded as `closed <repo>#<n>` and never reported or read again, even if it is reopened later.
 A failed read is tried again on the next poll.
