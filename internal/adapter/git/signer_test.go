@@ -84,10 +84,22 @@ func runHelper(t *testing.T, dir string, args ...string) (iface.SignerResult, ma
 }
 
 // stubSigner writes a program that runs script under sh into a new folder, and gives its path.
+//
+// It holds syscall.ForkLock for reading while the file is open for writing, which guards an
+// ETXTBSY race (golang/go#22315). The signer tests run in parallel. A test that forks while the
+// stub is open hands its child the write descriptor, and the child holds it until its own exec.
+// Linux then refuses to exec the stub: "text file busy". Every fork in the syscall package takes
+// ForkLock for writing, so no fork can start while the stub is open. Writing to a temporary name
+// and renaming it into place would not help: the renamed file is the same file the child holds.
 func stubSigner(t *testing.T, script string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "signer")
-	writeExecutable(t, path, "#!/bin/sh\n"+script)
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		t.Fatal(err)
+	}
 	return path
 }
 
@@ -240,7 +252,9 @@ func TestRunSignerNoProgram(t *testing.T) {
 // stubOnPath writes an executable named name into dir.
 func stubOnPath(t *testing.T, dir, name string) {
 	t.Helper()
-	writeExecutable(t, filepath.Join(dir, name), "#!/bin/sh\nexit 0\n")
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // If LookPath stopped searching PATH, or found a name PATH does not hold, gpg_blocked's bare-name
