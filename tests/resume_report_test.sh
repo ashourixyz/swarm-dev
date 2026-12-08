@@ -61,6 +61,10 @@ started() (
     export FAKE_SECRET=lead-secret
     # shellcheck source=bin/lib/agents.sh
     source "${REPO}/bin/lib/agents.sh"
+    # shellcheck source=/dev/null # not followed: binary.sh unsets SWARMDEV_BIN in its own subshells
+    source "${REPO}/bin/lib/binary.sh"   # binary_run, which a codex start's flags (codex_web_search) need
+    # shellcheck disable=SC2034 # binary_run reads them
+    local BOARD="${PROJECT_DIR}/docs" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""
     die() { echo "swarm: $*" >&2; exit 1; }
     policy() { echo "${POLICY:-claude opus high}"; }
     agent_name() { printf '%s' "$1"; }
