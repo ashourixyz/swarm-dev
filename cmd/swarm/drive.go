@@ -4,7 +4,7 @@ package main
 // mechanical steps on a timer. internal/drive decides whether a tick is due, the lock, the tick's
 // plan and which need lines are new; this file reads what those rules take, runs each planned form
 // through bin/swarm.sh (call.swarm) and prints one line per thing it did and per thing that needs a
-// person. wait --lead runs it once a poll (lead_drive in bin/lib/lifecycle.sh).
+// person. Nothing calls it yet: wait --lead's poll will.
 
 import (
 	"bytes"

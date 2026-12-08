@@ -74,10 +74,14 @@ for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' >
 for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
 for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
+echo 'echo floor' > "${G}/tests/review_held_test.sh"
 # login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
 for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
 for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.
+echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
 # The drive's row (internal/drive/** cmd/swarm/drive*.go) names this one.
 echo 'echo floor' > "${G}/tests/wait_lead_drive_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
