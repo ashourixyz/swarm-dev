@@ -2,7 +2,6 @@ package leadstop
 
 import (
 	"bytes"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -17,14 +16,33 @@ const CacheSeconds = 60
 // subject does not match, as the bash's "collect "* does not.
 const collectPrefix = "collect "
 
-// StepPath gives the file a project's step is kept in, .swarm/lead/stop-step, lead-stop.sh's STOP_STEP.
+// cacheSuffix is what lead-stop.sh's STOP_STEP adds to the project.
+const cacheSuffix = "/.swarm/lead/stop-step"
+
+// StepPath gives the file a project's step is kept in, lead-stop.sh's STOP_STEP: the project as it
+// is given, then /.swarm/lead/stop-step. It takes no . or .. out of the project, as the bash takes
+// none. So for a project named through a symlink and .., the file is in the folder the file system
+// gives for that name, where filepath.Join would name another.
 func StepPath(project string) string {
-	return filepath.Join(project, ".swarm", "lead", "stop-step")
+	return project + cacheSuffix
 }
 
-// BoardNewer reports whether a story or epic on the board is newer than file. Its error says the
+// cacheFolder is path up to its last separator, as dirname gives for a path that ends in a name,
+// with no . or .. taken out: "." for a bare name and the root for a name just under it.
+func cacheFolder(path string) string {
+	i := strings.LastIndexByte(path, '/')
+	switch {
+	case i < 0:
+		return "."
+	case i == 0:
+		return "/"
+	}
+	return path[:i]
+}
+
+// BoardCheck reports whether a story or epic on the board is newer than file. Its error says the
 // lookup failed, such as a board folder that cannot be read.
-type BoardNewer func(file string) (bool, error)
+type BoardCheck func(file string) (bool, error)
 
 // Cache is one project's kept step, hooks/lead-stop.sh's fresh_step and keep_step.
 type Cache struct {
@@ -45,7 +63,7 @@ type Cache struct {
 //   - newer, called last and only once the rest hold, says no story or epic is newer than Path.
 //
 // It gives "" and false otherwise, and at once for the forbidden checkout.
-func (c Cache) Fresh(now time.Time, newer BoardNewer) (string, bool) {
+func (c Cache) Fresh(now time.Time, newer BoardCheck) (string, bool) {
 	if c.Forbidden || !c.Store.IsFile(c.Path) {
 		return "", false
 	}
@@ -77,10 +95,14 @@ func (c Cache) Fresh(now time.Time, newer BoardNewer) (string, bool) {
 // Keep writes line to Path, as hooks/lead-stop.sh's keep_step does. It makes Path's folder,
 // writes line and a newline to a temp file beside Path, dates that file to start's whole second and
 // renames it over Path. So a story or epic written while the read ran is newer than the kept step,
-// and the next stop reads again.
+// and the next stop reads again. The folder is Path up to its last separator, with no . or ..
+// taken out, as the bash's dirname gives and as the store's CreateTemp takes it.
 //
 // It is best effort: the caller ignores the error, as the bash does. When a step fails it removes the
 // temp file. For the forbidden checkout it writes nothing and returns nil, as the bash returns 0.
+//
+// One case differs from the bash. Where Path is a folder, the rename fails and Keep leaves nothing
+// behind; the bash's mv moves its temp file into that folder. Nothing makes a folder there.
 //
 // The temp file is the store's CreateTemp, a new file of its own for each call, as the bash's
 // mktemp gives, so no other Keep writes to the file this one dates and renames.
@@ -88,7 +110,7 @@ func (c Cache) Keep(line string, start time.Time) error {
 	if c.Forbidden {
 		return nil
 	}
-	if err := c.Store.MkdirAll(filepath.Dir(c.Path)); err != nil {
+	if err := c.Store.MkdirAll(cacheFolder(c.Path)); err != nil {
 		return err
 	}
 	tmp, err := c.Store.CreateTemp(c.Path, []byte(line+"\n"))

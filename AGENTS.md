@@ -225,6 +225,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also makes a file only where none is, removes an empty folder and checks a pid
                       the store also writes a file whole and renames a file over another
                       the store also lists a folder, and copies a file's mode and times to another
+                      stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file

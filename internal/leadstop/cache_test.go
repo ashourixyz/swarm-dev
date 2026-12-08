@@ -153,6 +153,47 @@ func TestForbiddenReadsAndWritesNothing(t *testing.T) {
 	}
 }
 
+// Recorded on 2026-12-08 from hooks/lead-stop.sh's keep_step and fresh_step, run by GNU bash 3.2.57
+// on macOS, with project <root>/x/link/.. and link a symlink to <root>/y/deep. keep_step left the
+// step in <root>/y/.swarm/lead/stop-step, the folder the file system gives for that name, and nothing
+// else under <root>/x; fresh_step then gave the line. If StepPath or Keep's folder took the .. out
+// by its text, the step would be kept in <root>/x/.swarm, another project's: this goes red.
+func TestStepPathKeepsAProjectNamedThroughALink(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"x", filepath.Join("y", "deep")} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "y", "deep"), filepath.Join(root, "x", "link")); err != nil {
+		t.Fatal(err)
+	}
+	project := root + "/x/link/.."
+	path := StepPath(project)
+	if want := root + "/x/link/../.swarm/lead/stop-step"; path != want {
+		t.Errorf("StepPath(%s) = %s, want %s, as STOP_STEP has it", project, path, want)
+	}
+	c := Cache{Store: store.Files{}, Path: path}
+	start := cacheTestNow.Add(-5 * time.Second)
+	if err := c.Keep("story k", start); err != nil {
+		t.Errorf("Keep() = %v, want nil", err)
+	}
+	kept := filepath.Join(root, "y", ".swarm", "lead", "stop-step")
+	if data, err := os.ReadFile(kept); err != nil || string(data) != "story k\n" {
+		t.Errorf("%s holds %q, %v; want %q", kept, data, err, "story k\n")
+	}
+	if got := keepTestEntries(t, filepath.Join(root, "x")); !slices.Equal(got, []string{"link"}) {
+		t.Errorf("Keep left %q in %s, want only link", got, filepath.Join(root, "x"))
+	}
+	board := cacheTestBoard{}
+	if got, fresh := c.Fresh(cacheTestNow, board.check); got != "story k" || !fresh {
+		t.Errorf("Fresh() = %q, %v; fresh_step gave %q, true", got, fresh, "story k")
+	}
+}
+
 // keepTestEntries lists dir's names.
 func keepTestEntries(t *testing.T, dir string) []string {
 	t.Helper()
