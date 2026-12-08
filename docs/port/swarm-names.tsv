@@ -75,7 +75,7 @@ SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh
 SWARM_NOTE_WAKE_SECS	setting	bin/lib/agents.sh
 SWARM_NO_AGENT_STARTS	handoff	bin/lib/flow_lead_queue.py bin/lib/reports.sh
 SWARM_ORIGIN_ASK_SECONDS	seam	bin/lib/lifecycle.sh
-SWARM_OWN	handoff	bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/status_report.py bin/lib/tidy_panes.py cmd/swarm/panes_env.go
+SWARM_OWN	handoff	bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/status_report.py cmd/swarm/panes_env.go
 SWARM_PANE	handoff	bin/lib/merge.sh
 SWARM_PANES	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/build.sh bin/lib/lifecycle.sh
 SWARM_POLL_CACHE	handoff	bin/lib/ci_gate.py bin/lib/merge.sh bin/lib/poll_cache.py internal/merge/pollcache_lock.go

@@ -2,6 +2,8 @@
 // herdr_labels, pane_ids, pane_where and agent_state. It reads the tab records swarm-dev keeps for
 // the panes it opened, herdr's workspace and tab labels, where a pane sits, and what state its agent
 // is in. The binary's _agent-where entry, which swarm.sh where runs, is its first caller.
+// The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go), which tidy runs, reads the records and
+// agent state through it too.
 //
 // It reads herdr's lists as internal/pyjson decodes them, which is how json.loads reads them, and a
 // record file's bad UTF-8 as internal/pytext decodes it, which is how errors="replace" reads it. Both
