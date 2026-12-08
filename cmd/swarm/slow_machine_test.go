@@ -59,11 +59,12 @@ func slowMachineTook(line string) bool {
 	return ok && err == nil && took >= slowmachine.SlowStart.Seconds()
 }
 
-// If the entry timed fewer or more than three starts, called a git that starts at once slow, or ran
-// docker info on a fast machine, this goes red.
+// If the entry timed fewer or more than three starts, called a git that starts at once slow, ran
+// docker info on a fast machine, or needed the frame bin/swarm.sh sets up (scripts/test.sh runs it
+// with none), this goes red.
 func TestSlowMachineFast(t *testing.T) {
 	gitLog, dockerLog := slowMachineStubs(t, "", "0")
-	got := runFixture(t, handoff("", ""), "", "_slow-machine", "tests/a_test.sh")
+	got := runFixture(t, nil, "", "_slow-machine", "tests/a_test.sh")
 	if got.code != 0 || got.stdout != "fast\n" {
 		t.Errorf("_slow-machine: code %d, stdout %q, stderr %q; want 0 and fast", got.code, got.stdout, got.stderr)
 	}
