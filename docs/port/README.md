@@ -93,6 +93,8 @@ In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` 
 It builds into a file of its own beside `swarm` and renames it, so two calls at once never run half a file.
 With no go on PATH it stops in one line, and a failed build stops with Go's error and leaves the old binary unrun.
 `binary_find` itself never builds, so a hook that sources `bin/lib/binary.sh` and calls it starts no build.
+`hooks/agent-state.sh` is sh, so it cannot source that bash file: it carries `binary_find`'s rule written in sh, and a change to the rule changes both.
+With no binary there, or one that prints no `end` line, the hook takes its own sh path.
 tests/binary_build_test.sh drives the build in a git checkout of a copy of the tree.
 `is_command` counts a marked name as a command, so `main` logs it as it logs a bash arm.
 A name with no marker runs its bash arm, and the check for its marker starts no process.
@@ -118,6 +120,7 @@ It passes `SWARM_GH_VIA` on as the binary got it, so the nested call logs its gh
 stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
 `signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
+`internal/sections` is the one package that may import `runtime/debug`, which its section runner needs to print a recovered panic's stack, and `internal/layers` names it too.
 The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
 `binary_run` is a subshell that execs the binary with the frame handed over, and it starts no nested `swarm.sh`.

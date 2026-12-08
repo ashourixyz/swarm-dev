@@ -1404,6 +1404,8 @@ At planning time, each `risk: high` story's skeptic in `/plan-epic` asks the sam
 In this repository, `make test-docker` runs `make test` inside a Linux container.
 A builder uses it in place of `make test` when its machine runs the tests many times slower than CI does, such as a Mac where a virus scanner slows every process start.
 `scripts/select-tests.sh --run --docker` does the same for the tests mapped to the change.
+`make test` and `scripts/select-tests.sh --run` switch to it on their own when the binary finds a process start takes over 0.5 s and docker answers.
+With no docker they give each file three times its `TEST_FILE_TIMEOUT`.
 It takes the same `TESTS`, `JOBS` and `SHARD`, with `JOBS` 4 when none is given, and the container gets 4 CPUs.
 The image has the Ubuntu and Go that the test-shard job in `.github/workflows/ci.yml` names, so a change there reaches the container.
 The checkout is mounted read-only, and the container copies its tracked files and the untracked ones git does not ignore, so an ignored file such as a `.env` never reaches it.
