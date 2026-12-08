@@ -285,9 +285,11 @@ total = sum(len(n) for n in GATED.values())
 check("the %d gate steps run the same commands" % total, len(runs) == total and len(set(runs)) == 1)
 def shellchecked(run):
     """The repo paths a shellcheck step's command covers, its globs expanded from the repo root as bash would."""
-    words = (run or "").split()
-    if words[:1] != ["shellcheck"]:
+    # The step lists its glob in all=(...) and checks a selection of it, so the glob is what the step covers.
+    m = re.search(r"^all=\((.*)\)$", run or "", re.M)
+    if not m or not re.search(r"^\s*shellcheck \"\$\{files\[@\]\}\"$", run, re.M):
         return set()
+    words = ["shellcheck"] + m.group(1).split()
     return {os.path.relpath(f, repo) for w in words[1:] for f in glob.glob(os.path.join(repo, w))}
 check("ci.yml shellcheck: the shellcheck step covers scripts/board-only.sh",
       any("scripts/board-only.sh" in shellchecked(field(s, "run")) for s in jobs.get("shellcheck", {}).get("steps", [])))

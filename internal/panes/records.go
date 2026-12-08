@@ -2,6 +2,8 @@
 // herdr_labels, pane_ids, pane_where and agent_state. It reads the tab records swarm-dev keeps for
 // the panes it opened, herdr's workspace and tab labels, where a pane sits, and what state its agent
 // is in. The binary's _agent-where entry, which swarm.sh where runs, is its first caller.
+// The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go), which tidy runs, reads the records and
+// agent state through it too.
 //
 // It reads herdr's lists as internal/pyjson decodes them, which is how json.loads reads them, and a
 // record file's bad UTF-8 as internal/pytext decodes it, which is how errors="replace" reads it. Both
@@ -296,7 +298,9 @@ func AgentState(a pyjson.Object, name string, s *Session) (state string, look bo
 }
 
 // herdrState is herdr's agent_status for the agent a, as herdr gave it, and whether a has one. It is
-// the one place internal/panes reads it, so a Claude agent's state comes from its session.
+// the one place internal/panes reads it, so a Claude agent's state comes from its session. It folds
+// nothing: AgentState folds a falsy status into Unknown, and Listed skips only a missing, null or
+// "unknown" one.
 func herdrState(a pyjson.Object) (any, bool) {
 	return a.Get("agent_status")
 }

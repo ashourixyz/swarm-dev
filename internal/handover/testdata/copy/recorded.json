@@ -1,0 +1,1407 @@
+{
+ "recorded_with": "Python 3.14.7",
+ "constants": {
+  "SLUG": "<slug>",
+  "GH_REPO": "<owner>--<repo>",
+  "GH_REPO_NAME": "[a-z0-9._-]+--[a-z0-9._-]+",
+  "NOT_KEPT": "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+ },
+ "keep": [
+  {
+   "folder": [],
+   "pattern": "(agents|events|findings|gh-calls|run-times|test-runs|outcomes-prs|red-heads|retired)\\.tsv"
+  },
+  {
+   "folder": [],
+   "pattern": "gh-rate|usage-reading|release-memo|origin-repo|pull-failed"
+  },
+  {
+   "folder": [],
+   "pattern": "conduct-[a-z0-9][a-z0-9_-]*\\.report\\.md"
+  },
+  {
+   "folder": [],
+   "pattern": "handover-[a-z0-9][a-z0-9_-]*-\\d{4}-\\d{2}-\\d{2}(-\\d+)?\\.md"
+  },
+  {
+   "folder": [],
+   "pattern": "upgrade-\\d[0-9A-Za-z.+-]*\\.log"
+  },
+  {
+   "folder": [
+    "board-state",
+    "stories"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*"
+  },
+  {
+   "folder": [
+    "board-state",
+    "epics"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*"
+  },
+  {
+   "folder": [
+    "briefs"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*(\\.md|\\.goal\\.md|\\.findings\\.md|\\.held-findings\\.md|\\.step-up|\\.unsent)"
+  },
+  {
+   "folder": [
+    "briefs",
+    "fallback"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*\\.md"
+  },
+  {
+   "folder": [
+    "briefs",
+    "<slug>"
+   ],
+   "pattern": "(survey(-(lands|constraints|overlaps|code))?|lead|hld-lead|skeptic-[a-z0-9][a-z0-9_-]*|codex|critic|split-critic)\\.md"
+  },
+  {
+   "folder": [
+    "reviews"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*(\\.md|\\.md\\.prev|\\.head|\\.round\\.md|\\.stop\\.md|\\.stop\\.md\\.prev|\\.stop\\.told|\\.nudge\\.md)"
+  },
+  {
+   "folder": [
+    "reviews",
+    "fallback"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*\\.md"
+  },
+  {
+   "folder": [
+    "lead"
+   ],
+   "pattern": "seen|next-seen|green|heads|events-at|merges|held|prs|bases|fixes|pr-heads|stuck|resend|usage-pending|usage-warned|stop-step|fix-main-[0-9a-f]+\\.log|review-[a-z0-9][a-z0-9_-]*\\.restart"
+  },
+  {
+   "folder": [
+    "lead",
+    "manual"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*"
+  },
+  {
+   "folder": [
+    "lead",
+    "resume"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*\\.(md|out)"
+  },
+  {
+   "folder": [
+    "panes"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*"
+  },
+  {
+   "folder": [
+    "tells"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*\\.(findings|nudge|resume)(\\.sent|\\.undelivered|\\.undelivered\\.md)?"
+  },
+  {
+   "folder": [
+    "inbox"
+   ],
+   "pattern": "conduct-[a-z0-9][a-z0-9_-]*(\\.md|\\.reading\\.md|\\.woke|\\.upgrade)"
+  },
+  {
+   "folder": [
+    "closing"
+   ],
+   "pattern": "(review|conduct)-[a-z0-9][a-z0-9_-]*\\.log"
+  },
+  {
+   "folder": [
+    "codex"
+   ],
+   "pattern": "[A-Za-z0-9.-]+\\.tail"
+  },
+  {
+   "folder": [
+    "escalated"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*"
+  },
+  {
+   "folder": [
+    "restack"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*(\\.nudge\\.md|\\.tell\\.out)?"
+  },
+  {
+   "folder": [
+    "versions"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*"
+  },
+  {
+   "folder": [
+    "optimise"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*\\.md"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>"
+   ],
+   "pattern": "(merged|runs)\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "pulls"
+   ],
+   "pattern": "\\d+\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "created"
+   ],
+   "pattern": "\\d+\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "head"
+   ],
+   "pattern": "\\d+\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "commits"
+   ],
+   "pattern": "\\d+(-(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)?)?\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "runs"
+   ],
+   "pattern": "\\d+(-(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)?)?\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "attempts"
+   ],
+   "pattern": "\\d+-\\d+\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "jobs"
+   ],
+   "pattern": "\\d+-\\d+\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "logs"
+   ],
+   "pattern": "\\d+-\\d+\\.json"
+  },
+  {
+   "folder": [
+    "gh-cache",
+    "<owner>--<repo>",
+    "non-fix"
+   ],
+   "pattern": "rule\\d+-[a-z0-9._%A-F-]*-[0-9a-f]+-[0-9a-f]+\\.json"
+  },
+  {
+   "folder": [
+    "poll-cache"
+   ],
+   "pattern": "[0-9a-f]+\\.json"
+  },
+  {
+   "folder": [
+    "gh-etag"
+   ],
+   "pattern": "\\d+-\\d+\\.etag"
+  },
+  {
+   "folder": [
+    "<slug>"
+   ],
+   "pattern": "(survey(-(lands|constraints|overlaps|code))?|lead|hld-lead|skeptic-[a-z0-9][a-z0-9_-]*|codex|critic|split-critic)\\.json(\\.partial)?|base-rev|split-pr|writing-epics"
+  },
+  {
+   "folder": [
+    "<slug>",
+    "started"
+   ],
+   "pattern": "[a-z0-9][a-z0-9_-]*"
+  },
+  {
+   "folder": [
+    "hld-<slug>"
+   ],
+   "pattern": "ready|agreed|review\\.md|review-stale\\.md"
+  },
+  {
+   "folder": [
+    "epic-<slug>"
+   ],
+   "pattern": "ready|agreed|review\\.md|review-stale\\.md"
+  }
+ ],
+ "keep_memory": [
+  {
+   "folder": null,
+   "pattern": ".+\\.md"
+  }
+ ],
+ "strerror": {
+  "EACCES": "Permission denied",
+  "EPERM": "Operation not permitted",
+  "ENOENT": "No such file or directory",
+  "ENOTDIR": "Not a directory",
+  "ELOOP": "Too many levels of symbolic links",
+  "EMFILE": "Too many open files",
+  "ENAMETOOLONG": "File name too long",
+  "EIO": "Input/output error"
+ },
+ "kept": [
+  {
+   "keep": "swarm",
+   "parts": [],
+   "name": "agents.tsv",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [],
+   "name": "agents.tsvx",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [],
+   "name": "xagents.tsv",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [],
+   "name": "agents.tsv\n",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "lead"
+   ],
+   "name": "agents.tsv",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner--repo",
+    "pulls"
+   ],
+   "name": "12.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner--repo",
+    "pulls"
+   ],
+   "name": "١٢.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner--repo",
+    "pulls"
+   ],
+   "name": "１２.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner--repo",
+    "pulls"
+   ],
+   "name": "12.json\n",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "Owner--repo",
+    "pulls"
+   ],
+   "name": "12.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner-repo",
+    "pulls"
+   ],
+   "name": "12.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner--repo",
+    "commits"
+   ],
+   "name": "5-2026-01-02T03:04:05Z.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner--repo",
+    "commits"
+   ],
+   "name": "5-.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "gh-cache",
+    "owner--repo",
+    "non-fix"
+   ],
+   "name": "rule3-docs%2Fx-ab12-cd34.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "briefs",
+    "big"
+   ],
+   "name": "skeptic-s1.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "briefs",
+    "bigx"
+   ],
+   "name": "codex.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "briefs"
+   ],
+   "name": "S1.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "briefs"
+   ],
+   "name": "s1.held-findings.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "hld-big"
+   ],
+   "name": "agreed",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "hld-"
+   ],
+   "name": "agreed",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "epic-s1"
+   ],
+   "name": "review-stale.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "big"
+   ],
+   "name": "lead.json.partial",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "big"
+   ],
+   "name": "survey-code.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "big",
+    "started"
+   ],
+   "name": "s1",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "<slug>"
+   ],
+   "name": "lead.json",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "lead"
+   ],
+   "name": "review-s1.restart",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "lead"
+   ],
+   "name": "fix-main-abc.log",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "lead"
+   ],
+   "name": "seenx",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "swarm",
+   "parts": [],
+   "name": "upgrade-0.40.0.log",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [],
+   "name": "upgrade-٣.log",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [],
+   "name": "handover-s1-2026-01-02-12.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "codex"
+   ],
+   "name": "main.tail",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "swarm",
+   "parts": [
+    "a",
+    "b"
+   ],
+   "name": "x.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "memory",
+   "parts": [
+    "a",
+    "b"
+   ],
+   "name": "x.md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": true
+  },
+  {
+   "keep": "memory",
+   "parts": [],
+   "name": ".md",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "memory",
+   "parts": [],
+   "name": "x.MD",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  },
+  {
+   "keep": "memory",
+   "parts": [],
+   "name": "x.md\n",
+   "slugs": [
+    "big",
+    "s1"
+   ],
+   "want": false
+  }
+ ],
+ "cases": [
+  {
+   "name": "epic: session logs, session ids and credential names",
+   "logs": 6,
+   "skipped": [
+    [
+     "swarm/secrets/",
+     "its name looks like a credential, so nothing in it was read"
+    ],
+    [
+     "swarm/api-token",
+     "its name looks like a credential, so it was not read"
+    ],
+    [
+     "swarm/cert.pem",
+     "its name looks like a credential, so it was not read"
+    ],
+    [
+     "swarm/id_ed25519",
+     "its name looks like a credential, so it was not read"
+    ]
+   ],
+   "copied": [
+    {
+     "path": "agents.tsv",
+     "kind": "file",
+     "data": "2026-01-01T00:00:00Z\tstart\ts1\tw1:p1\tclaude\topus\t-\tmore\n2026-01-01T00:01:00Z\tstart\ts2\tw1:p2\tclaude\topus\t-\n2026-01-01T00:02:00Z\tshort\trow\n",
+     "mode": "644",
+     "mtime": 1767229200001111111
+    },
+    {
+     "path": "briefs",
+     "kind": "dir"
+    },
+    {
+     "path": "briefs/s1.md",
+     "kind": "file",
+     "data": "brief",
+     "mode": "600",
+     "mtime": 1767279600016666665
+    },
+    {
+     "path": "events.tsv",
+     "kind": "file",
+     "data": "2026-01-01T00:03:00Z\tresume\ts1\tresumed session - here\n",
+     "mode": "600",
+     "mtime": 1767232800002222222
+    },
+    {
+     "path": "findings.tsv",
+     "kind": "file",
+     "data": "1\tbug\tsee -\n",
+     "mode": "640",
+     "mtime": 1767236400003333333
+    }
+   ],
+   "error": null
+  },
+  {
+   "name": "machine: what belongs to this machine, at the top and at depth",
+   "logs": 0,
+   "skipped": [
+    [
+     "swarm/launch/",
+     "agent launch wrappers, which hold the environment values an agent started with, credentials among them"
+    ],
+    [
+     "swarm/locks/",
+     "this machine's locks"
+    ],
+    [
+     "swarm/state/",
+     "this machine's herdr pane records, which would claim panes of the same id on another"
+    ],
+    [
+     "swarm/auto-mode-done",
+     "this machine's word that auto mode's setup ran: run /auto-mode-setup on the new one, then swarm.sh init --auto-mode-done"
+    ],
+    [
+     "swarm/merge.lock",
+     "this machine's lock"
+    ],
+    [
+     "swarm/lead/agents-workspace",
+     "this machine's herdr workspace id for the lead's agents"
+    ],
+    [
+     "swarm/lead/pid",
+     "a process id on this machine"
+    ],
+    [
+     "swarm/lead/stop.lock",
+     "this machine's lock"
+    ],
+    [
+     "swarm/lead/workspace",
+     "this machine's herdr workspace id for the lead"
+    ],
+    [
+     "swarm/reviews/conduct.pid",
+     "a process id on this machine"
+    ],
+    [
+     "swarm/reviews/s1.lock",
+     "this machine's lock"
+    ],
+    [
+     "swarm/reviews/old/state/x",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ]
+   ],
+   "copied": [
+    {
+     "path": "events.tsv",
+     "kind": "file",
+     "data": "e\n",
+     "mode": "644",
+     "mtime": 1767283200017777776
+    },
+    {
+     "path": "lead",
+     "kind": "dir"
+    },
+    {
+     "path": "lead/seen",
+     "kind": "file",
+     "data": "seen\n",
+     "mode": "644",
+     "mtime": 1767312000026666664
+    },
+    {
+     "path": "reviews",
+     "kind": "dir"
+    },
+    {
+     "path": "reviews/s1.md",
+     "kind": "file",
+     "data": "review\n",
+     "mode": "644",
+     "mtime": 1767322800029999997
+    }
+   ],
+   "error": null
+  },
+  {
+   "name": "symlinks: to a file, to a folder, dangling, a loop, and a symlinked sessions folder",
+   "logs": 5,
+   "skipped": [
+    [
+     "swarm/link-dir/",
+     "a symlink, not a folder of its own"
+    ],
+    [
+     "swarm/outside-link/",
+     "a symlink, not a folder of its own"
+    ],
+    [
+     "swarm/dangling",
+     "not a regular file"
+    ],
+    [
+     "swarm/link-file",
+     "not a regular file"
+    ],
+    [
+     "swarm/loop",
+     "not a regular file"
+    ]
+   ],
+   "copied": [
+    {
+     "path": "board-state",
+     "kind": "dir"
+    },
+    {
+     "path": "board-state/stories",
+     "kind": "dir"
+    },
+    {
+     "path": "board-state/stories/s9",
+     "kind": "file",
+     "data": "s9\n",
+     "mode": "644",
+     "mtime": 1767351600038888885
+    },
+    {
+     "path": "events.tsv",
+     "kind": "file",
+     "data": "e\n",
+     "mode": "644",
+     "mtime": 1767348000037777774
+    },
+    {
+     "path": "lead",
+     "kind": "dir"
+    },
+    {
+     "path": "lead/seen",
+     "kind": "file",
+     "data": "seen\n",
+     "mode": "644",
+     "mtime": 1767355200039999996
+    }
+   ],
+   "error": null
+  },
+  {
+   "name": "keep: slugs, unknown files and folders whose files are all skipped",
+   "logs": 0,
+   "skipped": [
+    [
+     "swarm/rotate-key",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/unknown.txt",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/board-state/stories/rotate-key-token",
+     "its name looks like a credential, so it was not read"
+    ],
+    [
+     "swarm/briefs/notes.txt",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/briefs/nope/codex.md",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/codex/notes.txt",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/codex/x.tmp",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/gh-cache/Other--Repo/merged.json",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/hld-nope/agreed",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/tells/s1.nudge.sending.1",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "swarm/versions/old/stale",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ]
+   ],
+   "copied": [
+    {
+     "path": "big",
+     "kind": "dir"
+    },
+    {
+     "path": "big/lead.json",
+     "kind": "file",
+     "data": "{}\n",
+     "mode": "644",
+     "mtime": 1767409200056666661
+    },
+    {
+     "path": "big/lead.json.partial",
+     "kind": "file",
+     "data": "{\n",
+     "mode": "644",
+     "mtime": 1767412800057777772
+    },
+    {
+     "path": "big/started",
+     "kind": "dir"
+    },
+    {
+     "path": "big/started/s1",
+     "kind": "file",
+     "data": "",
+     "mode": "644",
+     "mtime": 1767416400058888883
+    },
+    {
+     "path": "board-state",
+     "kind": "dir"
+    },
+    {
+     "path": "board-state/stories",
+     "kind": "dir"
+    },
+    {
+     "path": "board-state/stories/rotate-key",
+     "kind": "file",
+     "data": "ready\n",
+     "mode": "644",
+     "mtime": 1767384000048888884
+    },
+    {
+     "path": "briefs",
+     "kind": "dir"
+    },
+    {
+     "path": "briefs/big",
+     "kind": "dir"
+    },
+    {
+     "path": "briefs/big/codex.md",
+     "kind": "file",
+     "data": "c\n",
+     "mode": "644",
+     "mtime": 1767398400053333328
+    },
+    {
+     "path": "briefs/big/skeptic-s1.md",
+     "kind": "file",
+     "data": "s\n",
+     "mode": "644",
+     "mtime": 1767402000054444439
+    },
+    {
+     "path": "briefs/rotate-key.md",
+     "kind": "file",
+     "data": "brief\n",
+     "mode": "644",
+     "mtime": 1767391200051111106
+    },
+    {
+     "path": "conduct-big.report.md",
+     "kind": "file",
+     "data": "report\n",
+     "mode": "600",
+     "mtime": 1767373200045555551
+    },
+    {
+     "path": "gh-cache",
+     "kind": "dir"
+    },
+    {
+     "path": "gh-cache/owner--repo",
+     "kind": "dir"
+    },
+    {
+     "path": "gh-cache/owner--repo/commits",
+     "kind": "dir"
+    },
+    {
+     "path": "gh-cache/owner--repo/commits/5-2026-01-02T03:04:05Z.json",
+     "kind": "file",
+     "data": "{}\n",
+     "mode": "644",
+     "mtime": 1767438000065555549
+    },
+    {
+     "path": "gh-cache/owner--repo/merged.json",
+     "kind": "file",
+     "data": "[]\n",
+     "mode": "644",
+     "mtime": 1767430800063333327
+    },
+    {
+     "path": "gh-cache/owner--repo/non-fix",
+     "kind": "dir"
+    },
+    {
+     "path": "gh-cache/owner--repo/non-fix/rule3-docs-ab12-cd34.json",
+     "kind": "file",
+     "data": "{}\n",
+     "mode": "644",
+     "mtime": 1767441600066666660
+    },
+    {
+     "path": "gh-cache/owner--repo/pulls",
+     "kind": "dir"
+    },
+    {
+     "path": "gh-cache/owner--repo/pulls/12.json",
+     "kind": "file",
+     "data": "{}\n",
+     "mode": "644",
+     "mtime": 1767434400064444438
+    },
+    {
+     "path": "gh-rate",
+     "kind": "file",
+     "data": "4999\n",
+     "mode": "644",
+     "mtime": 1767369600044444440
+    },
+    {
+     "path": "handover-s1-2026-01-02-3.md",
+     "kind": "file",
+     "data": "h\n",
+     "mode": "644",
+     "mtime": 1767380400047777773
+    },
+    {
+     "path": "handover-s1-2026-01-02.md",
+     "kind": "file",
+     "data": "h\n",
+     "mode": "644",
+     "mtime": 1767376800046666662
+    },
+    {
+     "path": "hld-2026-01-02-big",
+     "kind": "dir"
+    },
+    {
+     "path": "hld-2026-01-02-big/review.md",
+     "kind": "file",
+     "data": "r\n",
+     "mode": "644",
+     "mtime": 1767423600061111105
+    },
+    {
+     "path": "hld-big",
+     "kind": "dir"
+    },
+    {
+     "path": "hld-big/agreed",
+     "kind": "file",
+     "data": "",
+     "mode": "644",
+     "mtime": 1767420000059999994
+    },
+    {
+     "path": "tells",
+     "kind": "dir"
+    },
+    {
+     "path": "tells/s1.nudge",
+     "kind": "file",
+     "data": "n\n",
+     "mode": "644",
+     "mtime": 1767459600072222215
+    }
+   ],
+   "error": null
+  },
+  {
+   "name": "a folder with no read permission, and a sessions folder with none",
+   "logs": 0,
+   "skipped": [
+    [
+     "swarm/briefs/",
+     "could not be read (Permission denied), so nothing in it was copied"
+    ],
+    [
+     "swarm/reviews/odd.txt",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ]
+   ],
+   "copied": [
+    {
+     "path": "board-state",
+     "kind": "dir"
+    },
+    {
+     "path": "board-state/stories",
+     "kind": "dir"
+    },
+    {
+     "path": "board-state/stories/s1",
+     "kind": "file",
+     "data": "ready\n",
+     "mode": "644",
+     "mtime": 1767466800074444437
+    },
+    {
+     "path": "lead",
+     "kind": "dir"
+    },
+    {
+     "path": "lead/seen",
+     "kind": "file",
+     "data": "seen\n",
+     "mode": "644",
+     "mtime": 1767477600077777770
+    }
+   ],
+   "error": null
+  },
+  {
+   "name": "a file that cannot be read",
+   "logs": null,
+   "skipped": [],
+   "copied": [
+    {
+     "path": "agents.tsv",
+     "kind": "file",
+     "data": "2026-01-01T00:00:00Z\tstart\ts1\tw1:p1\tclaude\topus\t-\tmore\n2026-01-01T00:01:00Z\tstart\ts2\tw1:p2\tclaude\topus\t-\n2026-01-01T00:02:00Z\tshort\trow\n",
+     "mode": "644",
+     "mtime": 1767484800079999992
+    },
+    {
+     "path": "findings.tsv",
+     "kind": "file",
+     "data": "f\n",
+     "mode": "644",
+     "mtime": 1767488400081111103
+    },
+    {
+     "path": "lead",
+     "kind": "dir"
+    }
+   ],
+   "error": {
+    "errno": "EACCES",
+    "path": "swarm/lead/seen"
+   }
+  },
+  {
+   "name": "memory: machine off, and only notes kept",
+   "logs": 2,
+   "skipped": [
+    [
+     "memory/secret-notes/",
+     "its name looks like a credential, so nothing in it was read"
+    ],
+    [
+     "memory/agents.tsv",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "memory/auto-mode-done",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "memory/merge.lock",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "memory/pid",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "memory/rotate-key.md",
+     "its name looks like a credential, so it was not read"
+    ],
+    [
+     "memory/lead/workspace",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ],
+    [
+     "memory/state/x",
+     "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+    ]
+   ],
+   "copied": [
+    {
+     "path": "MEMORY.md",
+     "kind": "file",
+     "data": "- [a](a.md)\n",
+     "mode": "644",
+     "mtime": 1767502800085555547
+    },
+    {
+     "path": "launch",
+     "kind": "dir"
+    },
+    {
+     "path": "launch/run.md",
+     "kind": "file",
+     "data": "run\n",
+     "mode": "644",
+     "mtime": 1767517200089999991
+    },
+    {
+     "path": "locks",
+     "kind": "dir"
+    },
+    {
+     "path": "locks/held.md",
+     "kind": "file",
+     "data": "held\n",
+     "mode": "644",
+     "mtime": 1767520800091111102
+    },
+    {
+     "path": "notes",
+     "kind": "dir"
+    },
+    {
+     "path": "notes/deep",
+     "kind": "dir"
+    },
+    {
+     "path": "notes/deep/a.md",
+     "kind": "file",
+     "data": "deep\n",
+     "mode": "600",
+     "mtime": 1767506400086666658
+    },
+    {
+     "path": "state",
+     "kind": "dir"
+    },
+    {
+     "path": "state/pane.md",
+     "kind": "file",
+     "data": "pane\n",
+     "mode": "644",
+     "mtime": 1767510000087777769
+    }
+   ],
+   "error": null
+  },
+  {
+   "name": "memory: the folder is missing",
+   "logs": 0,
+   "skipped": [
+    [
+     "memory/",
+     "could not be read (No such file or directory), so nothing in it was copied"
+    ]
+   ],
+   "copied": [],
+   "error": null
+  },
+  {
+   "name": "agents.tsv: only the one at the top of swarm/ loses its session column",
+   "logs": 0,
+   "skipped": [],
+   "copied": [
+    {
+     "path": "agents.tsv",
+     "kind": "file",
+     "data": "2026-01-01T00:00:00Z\tstart\ts1\tw1:p1\tclaude\topus\t-\tmore\n2026-01-01T00:01:00Z\tstart\ts2\tw1:p2\tclaude\topus\t-\n2026-01-01T00:02:00Z\tshort\trow\n",
+     "mode": "644",
+     "mtime": 1767556800102222212
+    },
+    {
+     "path": "briefs",
+     "kind": "dir"
+    },
+    {
+     "path": "briefs/agents.tsv",
+     "kind": "file",
+     "data": "2026-01-01T00:00:00Z\tstart\ts1\tw1:p1\tclaude\topus\tsess-local-1\tmore\n2026-01-01T00:01:00Z\tstart\ts2\tw1:p2\tclaude\topus\t-\n2026-01-01T00:02:00Z\tshort\trow\n",
+     "mode": "644",
+     "mtime": 1767564000104444434
+    },
+    {
+     "path": "lead",
+     "kind": "dir"
+    },
+    {
+     "path": "lead/agents.tsv",
+     "kind": "file",
+     "data": "2026-01-01T00:00:00Z\tstart\ts1\tw1:p1\tclaude\topus\tsess-local-1\tmore\n2026-01-01T00:01:00Z\tstart\ts2\tw1:p2\tclaude\topus\t-\n2026-01-01T00:02:00Z\tshort\trow\n",
+     "mode": "644",
+     "mtime": 1767560400103333323
+    }
+   ],
+   "error": null
+  },
+  {
+   "name": "agents.tsv: the memory folder's keeps its session column",
+   "logs": 0,
+   "skipped": [],
+   "copied": [
+    {
+     "path": "agents.tsv",
+     "kind": "file",
+     "data": "2026-01-01T00:00:00Z\tstart\ts1\tw1:p1\tclaude\topus\tsess-local-1\tmore\n2026-01-01T00:01:00Z\tstart\ts2\tw1:p2\tclaude\topus\t-\n2026-01-01T00:02:00Z\tshort\trow\n",
+     "mode": "644",
+     "mtime": 1767567600105555545
+    }
+   ],
+   "error": null
+  }
+ ]
+}
