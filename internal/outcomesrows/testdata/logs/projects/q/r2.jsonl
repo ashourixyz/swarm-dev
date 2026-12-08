@@ -1,0 +1,4 @@
+{"type":"user","cwd":"/w/repo-wt/retried"}
+{"cwd":"/w/repo-wt/retried","message":{"id":"m-r2","model":"claude-fable-5-1","usage":{"input_tokens":1000000,"output_tokens":0}}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"https://github.com/o/r/pull/1\n"}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","content":"https://github.com/o/r/pull/2/files\n"}]}}
