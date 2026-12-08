@@ -1,0 +1,269 @@
+# main.cases — ci_gate's main mode, `main <owner/repo> <sha> <base> <pr> <changed> <seconds> <poll>
+# <grace> [<cap> [<waits dir>]]` (internal/merge/mainwait.go; in the Python ci_gate, the last arm, main_ci and main_wait): after a
+# merge, it reads CI on the merge commit every <poll> seconds, twice as long while nothing changes, up
+# to <cap>. It ends ok (0), with a warning line for each red check the base does not require and a
+# flaky line for each run whose rerun went green; red (1), with a note when a rerun failed too, was
+# refused or is under way; timeout (2); error (3), three failed reads in a row among them; or covered
+# (4), once a newer merge's live wait in <waits dir> holds this commit. Base rules it cannot read are a
+# warning on stderr, and every check counts. Every case polls at 0 seconds with no grace, so none
+# sleeps. tests/ci_gate_cases_test.sh says how to read this file.
+
+case ok: the expected workflow's push run and every check passed, with a record kept while it waits (0)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0 {dir}/waits
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=1234567890abcdef1234567890abcdef12345678
+  out on:
+  out   push:
+  out     branches: [main]
+gh api --paginate repos/o/r/pulls/7/files?per_page=100
+  out [{"filename":"src/a.go"}]
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":101,"name":"CI","path":".github/workflows/ci.yml","head_sha":"1234567890abcdef1234567890abcdef12345678","event":"push","status":"completed","conclusion":"success","run_attempt":1,"html_url":"https://github.com/o/r/actions/runs/101"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"https://github.com/o/r/actions/runs/101/job/1","completed_at":"2026-12-08T10:00:00Z"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out ok
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/pulls/7/files?per_page=100
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+
+case ok with a warning and a flaky line: the required test went red, its rerun went green, and lint, which main does not require, is red (0)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":555,"name":"CI","path":".github/workflows/ci.yml","head_sha":"1234567890abcdef1234567890abcdef12345678","event":"push","status":"completed","conclusion":"failure","run_attempt":1,"html_url":"https://github.com/o/r/actions/runs/555"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":555,"name":"CI","path":".github/workflows/ci.yml","head_sha":"1234567890abcdef1234567890abcdef12345678","event":"push","status":"completed","conclusion":"success","run_attempt":2,"html_url":"https://github.com/o/r/actions/runs/555"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/555/job/1","completed_at":"2026-12-08T10:00:00Z"},{"name":"lint","status":"completed","conclusion":"failure","html_url":"https://ci.example/lint/1","completed_at":"2026-12-08T10:00:00Z"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"https://github.com/o/r/actions/runs/555/job/2","completed_at":"2026-12-08T10:05:00Z"},{"name":"lint","status":"completed","conclusion":"failure","html_url":"https://ci.example/lint/1","completed_at":"2026-12-08T10:00:00Z"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh run rerun 555 --failed --repo o/r
+want out ok
+want out warning: lint (failure) https://ci.example/lint/1 is red on main, which does not require it
+want out flaky 555 1 test
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+want call run rerun 555 --failed --repo o/r
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+
+case red with its note: with no check required, run 555 and its test went red, and its rerun went red too (1)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":555,"name":"CI","path":".github/workflows/ci.yml","head_sha":"1234567890abcdef1234567890abcdef12345678","event":"push","status":"completed","conclusion":"failure","run_attempt":1,"html_url":"https://github.com/o/r/actions/runs/555"}]}
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":555,"name":"CI","path":".github/workflows/ci.yml","head_sha":"1234567890abcdef1234567890abcdef12345678","event":"push","status":"completed","conclusion":"failure","run_attempt":2,"html_url":"https://github.com/o/r/actions/runs/555"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/555/job/1","completed_at":"2026-12-08T10:00:00Z"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/555/job/2","completed_at":"2026-12-08T10:05:00Z"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh run rerun 555 --failed --repo o/r
+want out red test (failure) https://github.com/o/r/actions/runs/555/job/2; CI (failure) https://github.com/o/r/actions/runs/555
+want out note: Run 555's failed jobs were rerun once, and the rerun failed too
+want exit 1
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+want call run rerun 555 --failed --repo o/r
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+
+case timeout: a wait of 0 seconds reads once, with the expected workflow not run, a check going and the required e2e with no run (2)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 0 0 0
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"e2e"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  out [{"type":"file","name":"ci.yml","path":".github/workflows/ci.yml"}]
+gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=1234567890abcdef1234567890abcdef12345678
+  out on:
+  out   push:
+  out     branches: [main]
+gh api --paginate repos/o/r/pulls/7/files?per_page=100
+  out [{"filename":"src/a.go"}]
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":0,"workflow_runs":[]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"in_progress","conclusion":null,"html_url":"https://ci.example/test/1","completed_at":null}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out timeout (test (in_progress); .github/workflows/ci.yml (no run on 1234567); e2e (required, no run on 1234567))
+want exit 2
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/pulls/7/files?per_page=100
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+
+# The other wait's record names pid 1, which always runs, so it reads as a live wait.
+case covered: once its expected workflows are read, a newer merge's live wait, whose commit holds this one, ends it (4)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0 {dir}/waits
+file {dir}/waits/fedcba9876543210fedcba9876543210fedcba98-1.json {"repo": "o/r", "base": "main", "sha": "fedcba9876543210fedcba9876543210fedcba98", "pr": "8", "pid": 1, "want": [".github/workflows/ci.yml"]}
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":0,"workflow_runs":[]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"in_progress","conclusion":null,"html_url":"https://ci.example/test/1","completed_at":null}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/compare/1234567890abcdef1234567890abcdef12345678...fedcba9876543210fedcba9876543210fedcba98
+  out {"status":"ahead","ahead_by":1,"behind_by":0}
+want out covered fedcba9876543210fedcba9876543210fedcba98 8
+want exit 4
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+want call api repos/o/r/compare/1234567890abcdef1234567890abcdef12345678...fedcba9876543210fedcba9876543210fedcba98
+
+case three failed reads in a row are an error (3)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/actions/runs)
+want out error gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100: HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/actions/runs) (3 reads in a row failed)
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+
+case the base's rules cannot be read: a warning on stderr, and every check counts (0)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 600 0 0 0
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  exit 1
+  err HTTP 502: Bad Gateway
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":0,"workflow_runs":[]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"https://ci.example/test/1","completed_at":"2026-12-08T10:00:00Z"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out ok
+want err warning: could not read main's required checks (gh api --paginate repos/o/r/rules/branches/main?per_page=100: HTTP 502: Bad Gateway), so every check counts
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+
+case a red held while its run finishes is red once the time is up, with no rerun asked for (1)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 0 0 0
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  out {"total_count":1,"workflow_runs":[{"id":555,"name":"CI","path":".github/workflows/ci.yml","head_sha":"1234567890abcdef1234567890abcdef12345678","event":"push","status":"in_progress","conclusion":null,"run_attempt":1,"html_url":"https://github.com/o/r/actions/runs/555"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/555/job/1","completed_at":"2026-12-08T10:00:00Z"}]}
+gh api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out red test (failure) https://github.com/o/r/actions/runs/555/job/1
+want exit 1
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/1234567890abcdef1234567890abcdef12345678/status?per_page=100
+
+case a failed read is a missed one, and the timeout names it (2)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 1 0 0 0
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+  exit 1
+  err HTTP 502: Bad Gateway
+want out timeout (a read failed: gh api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100: HTTP 502: Bad Gateway)
+want exit 2
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api repos/o/r/contents/.github/workflows?ref=1234567890abcdef1234567890abcdef12345678
+want call api --paginate repos/o/r/actions/runs?head_sha=1234567890abcdef1234567890abcdef12345678&per_page=100
+
+case a <changed> that int() refuses is an error before any gh call (3)
+args main o/r 1234567890abcdef1234567890abcdef12345678 main 7 x 600 0 0
+want out error invalid literal for int() with base 10: 'x'
+want exit 3

@@ -19,7 +19,6 @@ clock	bin/lib/flow_features.py	py
 clock	bin/lib/flow_merge_ins.py	py
 clock	bin/lib/flow_panes.py	py
 clock	bin/lib/gh_cache.py	py
-clock	bin/lib/handover.py	py
 clock	bin/lib/outcomes_join.py	py
 clock	bin/lib/report.py	py
 clock	bin/lib/retro_recurring.py	py
@@ -84,19 +83,13 @@ report	bin/lib/flow_tell_refusals.py	py
 report	bin/lib/flow_test_runs.py	py
 report	bin/lib/flow_throughput.py	py
 report	bin/lib/flow_time_in_state.py	py
-report	bin/lib/goal_entry.py	py
-report	bin/lib/log_turn_over.py	py
 report	bin/lib/outcomes_join.py	py
 report	bin/lib/outcomes_rows.py	py
 report	bin/lib/recurring.py	py
 report	bin/lib/retro_incidents.py	py
 report	bin/lib/retro_reaped.py	py
-report	bin/lib/session_mtime.py	py
 report	bin/lib/touches_rows.py	py
 report	bin/lib/usage_estimate.py	py
-report	bin/lib/lifecycle.sh:prompt_lines	site
-report	bin/lib/lifecycle.sh:question_waits	site
-report	bin/lib/lifecycle.sh:restart_took	site
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
 report	tests/model_fit_test.sh	test

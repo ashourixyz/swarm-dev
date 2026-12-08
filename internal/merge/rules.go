@@ -1,9 +1,9 @@
 package merge
 
-// ci_gate.py's rules of a base and the runs of a commit: ADMIN_RULES, ADMIN_CLASSIC, base_rules,
-// required, sha_runs and ci_items (bin/lib/ci_gate.py:102-146, :666-669, :796-818), and its base,
+// The Python ci_gate's rules of a base and the runs of a commit: ADMIN_RULES, ADMIN_CLASSIC, base_rules,
+// required, sha_runs and ci_items (the Python ci_gate's lines 102-146, :666-669, :796-818), and its base,
 // required and age modes (the three arms at :1109-1135). is_req, by_rule and run_path are
-// mainpoll.go's. Nothing runs them yet: until the switch, ci_gate.py's copy decides.
+// mainpoll.go's. The binary's _ci-gate entry runs them.
 //
 // base_rules reads values that Python's subscript, .get, loop, in, join and + can fail on. Each such
 // failure is a *pyFault here, the TypeError, KeyError, AttributeError or ValueError Python raises, so
@@ -169,7 +169,7 @@ type baseRuleSet struct {
 	skip   []string
 }
 
-// baseRules is ci_gate.py's base_rules: what base's rulesets and classic branch protection require.
+// baseRules is the Python ci_gate's base_rules: what base's rulesets and classic branch protection require.
 // The rules are each page of the branch's rules, which must be a list (else the Err "unreadable rules
 // for <base>"). A required_status_checks rule adds its checks, each bound to its integration_id, and
 // its strict policy. A pull_request rule's thread resolution is a skip, and so are its merge methods
@@ -361,7 +361,7 @@ func listOr(rsc any, key string) ([]any, error) {
 	return pyLoop(v)
 }
 
-// required is ci_gate.py's required: the checks base requires, as baseRules reads them, and why they
+// required is the Python ci_gate's required: the checks base requires, as baseRules reads them, and why they
 // could not be read, "" when they were. Any part not read leaves none, so every check counts. Python's
 // except takes Err, ValueError, KeyError, TypeError and AttributeError, so an Err, gh output that is
 // not UTF-8, protection that is not JSON and a pyFault are each a why. Any other error is returned, as
@@ -381,7 +381,7 @@ func (h hostCalls) required(ctx context.Context, repo, base string) ([]requiredC
 	return nil, "", err
 }
 
-// shaRuns is ci_gate.py's sha_runs: the workflow runs on sha, those whose head_sha is sha among the
+// shaRuns is the Python ci_gate's sha_runs: the workflow runs on sha, those whose head_sha is sha among the
 // pages Actions lists for it.
 func (h hostCalls) shaRuns(ctx context.Context, repo, sha string) ([]*Object, error) {
 	runs, err := h.pages(ctx, "repos/"+repo+"/actions/runs?head_sha="+sha+"&per_page=100", "workflow_runs")
@@ -391,7 +391,7 @@ func (h hostCalls) shaRuns(ctx context.Context, repo, sha string) ([]*Object, er
 	return slices.DeleteFunc(runs, func(r *Object) bool { return !isStr(pyGet(r, "head_sha"), sha) }), nil
 }
 
-// ciItems is ci_gate.py's ci_items: sha's workflow runs, then its check runs and commit statuses, each
+// ciItems is the Python ci_gate's ci_items: sha's workflow runs, then its check runs and commit statuses, each
 // status as a check run. A status's context is its name, its state its conclusion, its target_url its
 // html_url and its updated_at its completed_at, and it is pending while its state is "pending", else
 // completed. It reads the workflow runs, the check runs, then the statuses, and stops at the first
@@ -430,7 +430,7 @@ func printLine(d Deps, s string) {
 	_, _ = fmt.Fprintln(d.Stdout, s)
 }
 
-// baseMode is ci_gate.py's base arm, `base <owner/repo> <sha>`: head's rule for a base's head. A
+// baseMode is the Python ci_gate's base arm, `base <owner/repo> <sha>`: head's rule for a base's head. A
 // commit status alone counts, as on main, but with no check run and no status nothing has concluded,
 // which waits. A red head prints its red checks alone, and exits 1; one still waiting prints its
 // waits and exits 2; a green one prints its passes.
@@ -457,7 +457,7 @@ func baseMode(d Deps, repo string, args []string) (int, error) {
 	return 0, nil
 }
 
-// requiredMode is ci_gate.py's required arm, `required <owner/repo> <base>`: the checks base requires,
+// requiredMode is the Python ci_gate's required arm, `required <owner/repo> <base>`: the checks base requires,
 // one name a line in Python's sorted order, each once, and an empty line for a base that requires
 // none. A why from required is the Err it names. A name that is not a string is an error that is not
 // an Err, as Python's set, sorted or join raises a TypeError outside required's except.
@@ -486,7 +486,7 @@ func requiredMode(d Deps, repo string, args []string) (int, error) {
 	return 0, nil
 }
 
-// ageMode is ci_gate.py's age arm, `age <owner/repo> <sha>`: head's rule, and once green the whole
+// ageMode is the Python ci_gate's age arm, `age <owner/repo> <sha>`: head's rule, and once green the whole
 // minutes since its last run or status finished. A red or waiting head prints its red and waiting
 // lines together, and exits 1 when any is red, else 2. A finish time that is not one strptime takes
 // (ghEpoch), or none at all, is the Err "unreadable finish time on <sha>". The minutes are

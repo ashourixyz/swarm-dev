@@ -37,7 +37,7 @@ func isErr(err error) bool {
 	return errors.As(err, &e)
 }
 
-// The wants are python3's: ci_gate.py's gh("api", "x y") on a stub gh that writes these bytes and
+// The wants are python3's: the Python ci_gate's gh("api", "x y") on a stub gh that writes these bytes and
 // ends this way (the PR shows the runs). If gh names the first stderr line, or the exit code when
 // gh wrote a line, or a signal's death as anything but Python's negative returncode, or strips and
 // splits lines other than Python's way, this goes red.
@@ -82,7 +82,7 @@ func TestGhReadsStdoutAsTextMode(t *testing.T) {
 	}
 }
 
-// ci_gate.py's gh raises UnicodeDecodeError, FileNotFoundError or the signal handler's exception for
+// The Python ci_gate's gh raises UnicodeDecodeError, FileNotFoundError or the signal handler's exception for
 // these, never Err, so no caller reads again. If gh makes one of them an Err, a caller retries what
 // cannot pass: this goes red.
 func TestGhFailuresThatAreNotErr(t *testing.T) {
@@ -111,7 +111,7 @@ func TestGhFailuresThatAreNotErr(t *testing.T) {
 	}
 }
 
-// python3's ci_gate.py graphql("q", o="own", n=5, b=True) runs gh api graphql -f o=own -F n=5 -F
+// On python3, the Python ci_gate's graphql("q", o="own", n=5, b=True) runs gh api graphql -f o=own -F n=5 -F
 // b=True -f query=q. If graphql sends an int or a bool as -f, or reorders the variables, this goes
 // red.
 func TestGraphqlTypesIntsAndBools(t *testing.T) {
@@ -165,7 +165,7 @@ func TestGraphqlUnreadableAnswers(t *testing.T) {
 	}
 }
 
-// ci_gate.py's graphql lets gh's own Err through untouched. If graphql words it over, the caller's
+// The Python ci_gate's graphql lets gh's own Err through untouched. If graphql words it over, the caller's
 // TRANSIENT match reads other words: this goes red.
 func TestGraphqlPassesGhsErrOn(t *testing.T) {
 	_, err := hostCalls{&fakeHost{result: failed(1, "HTTP 502: Bad Gateway\n")}}.graphql(context.Background(), "q", intVar("n", 7))
@@ -174,9 +174,9 @@ func TestGraphqlPassesGhsErrOn(t *testing.T) {
 	}
 }
 
-// The wants are python3's: ci_gate.py's own values and RUN_ID's group on these URLs (the PR shows the
+// The wants are python3's: the Python ci_gate's own values and RUN_ID's group on these URLs (the PR shows the
 // run). merge.sh reads ci_gate's exits by number (MAIN_CI_*, BEHIND_UNLISTED), so once the switch
-// lands, a value that drifts from ci_gate.py's misreads a verdict: this goes red.
+// lands, a value that drifts from the Python ci_gate's misreads a verdict: this goes red.
 func TestConstantsAreCiGatePys(t *testing.T) {
 	for _, c := range []struct {
 		name      string
@@ -186,11 +186,11 @@ func TestConstantsAreCiGatePys(t *testing.T) {
 		{"CI_ERROR", ciError, 3}, {"CI_COVERED", ciCovered, 4}, {"UNLISTED", unlistedExit, 4}, {"COMPARE_FILES", compareFiles, 300},
 	} {
 		if c.got != c.want {
-			t.Errorf("%s = %d, want ci_gate.py's %d", c.name, c.got, c.want)
+			t.Errorf("%s = %d, want the Python ci_gate's %d", c.name, c.got, c.want)
 		}
 	}
 	if want := []string{"success", "skipped", "neutral"}; !slices.Equal(okConclusions, want) {
-		t.Errorf("OK = %q, want ci_gate.py's %q", okConclusions, want)
+		t.Errorf("OK = %q, want the Python ci_gate's %q", okConclusions, want)
 	}
 	for url, want := range map[string]string{
 		"https://github.com/o/r/actions/runs/45531168111/job/138926552045":         "45531168111",

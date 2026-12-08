@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The wants are python3 3.14's: ci_gate.py's main_ci on the same runs and checks, with gh answering
+// The wants are python3 3.14's: the Python ci_gate's main_ci on the same runs and checks, with gh answering
 // from a table and time.time and time.sleep on a fake clock (the PR shows the harness and its output).
 // Each case is the read that ends the wait, or for the waits, the read the clock runs out on.
 
@@ -75,7 +75,7 @@ func mainPrinted(p *mainPoll, r *mainRead, end mainEnd) string {
 	return "timeout (" + strings.Join(slices.Concat(end.wait, absent), "; ") + ")"
 }
 
-// mainRedLine is ci_gate.py's red_line, with no refusal: red <checks>, then a note for each rerun that
+// mainRedLine is the Python ci_gate's red_line, with no refusal: red <checks>, then a note for each rerun that
 // failed too and each one under way.
 func mainRedLine(red, failed, under []string) string {
 	var notes []string

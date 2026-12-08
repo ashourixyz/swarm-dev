@@ -13,13 +13,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The poll cache's entries, as bin/lib/poll_cache.py keeps them in one folder
+// The poll cache's entries, as the Python poll cache keeps them in one folder
 // (<project>/.swarm/poll-cache): one JSON file per read's form, named by the form's key, holding the
-// form, when its read started and gh's output. Nothing runs this Go yet; poll_cache.py still reads
-// and writes the folder.
+// form, when its read started and gh's output. The binary's _poll-cache and _ci-gate entries read and write the folder.
 
 const (
-	// pollPrune is poll_cache.py's PRUNE_SECONDS: writing an entry deletes any file in the folder
+	// pollPrune is the Python poll cache's PRUNE_SECONDS: writing an entry deletes any file in the folder
 	// older than this.
 	pollPrune = 600 * time.Second
 	// pollAgeVar names the file a reader that took an entry writes its age to. wait-pr empties that
@@ -31,7 +30,7 @@ const (
 )
 
 // pollCache is one process's poll cache: the folder, and the oldest age it took, which
-// poll_cache.py keeps as its module's oldest.
+// the Python poll cache keeps as its module's oldest.
 type pollCache struct {
 	st  iface.Store
 	dir string
@@ -55,7 +54,7 @@ func pollForm(argv []string, filt string) string {
 	return Dumps([]any{argv, filt})
 }
 
-// pollKey is form's key: the sha256 of its text, in hex, as poll_cache.py's through names it.
+// pollKey is form's key: the sha256 of its text, in hex, as the Python poll cache's through names it.
 func pollKey(form string) string {
 	sum := sha256.Sum256([]byte(form))
 	return hex.EncodeToString(sum[:])
@@ -71,7 +70,7 @@ func (c *pollCache) path(form, ext string) string {
 	return c.dir + sep + name
 }
 
-// entry returns the output form's entry keeps, as poll_cache.py's entry does, when the entry was
+// entry returns the output form's entry keeps, as the Python poll cache's entry does, when the entry was
 // written under maxAge seconds ago: a file that reads as JSON, holding an object whose "form" is
 // form, whose "out" is a string and whose "at" is a number of epoch seconds. A bool counts as a
 // number, as Python's isinstance takes it for an int. It notes the entry's age through took. A file
@@ -137,7 +136,7 @@ func epochSeconds(t time.Time) float64 {
 	return float64(t.UnixNano()) / float64(time.Second)
 }
 
-// took notes an entry secs old taken in place of a read, as poll_cache.py's took does: the oldest
+// took notes an entry secs old taken in place of a read, as the Python poll cache's took does: the oldest
 // such age in whole seconds goes to the age file, if any, as one line, best effort.
 func (c *pollCache) took(secs float64) {
 	c.oldest = max(c.oldest, int(secs))
@@ -146,7 +145,7 @@ func (c *pollCache) took(secs float64) {
 	}
 }
 
-// put keeps out for form as read at at (epoch seconds), as poll_cache.py's put does: the entry as
+// put keeps out for form as read at at (epoch seconds), as the Python poll cache's put does: the entry as
 // json.dump writes {"form": form, "at": at, "out": out}, through a temp file renamed over the old
 // one, so no reader sees half of one. Then it prunes the folder. A write that fails costs only a
 // later read, so put drops its error.
@@ -156,7 +155,7 @@ func (c *pollCache) put(form, out string, at float64) {
 	c.prune()
 }
 
-// prune deletes each file in the folder older than pollPrune, as poll_cache.py's prune does: entries
+// prune deletes each file in the folder older than pollPrune, as the Python poll cache's prune does: entries
 // no reader takes, and locks and temp files a killed reader left. Python's os.listdir lists dot
 // names too, which a * level skips, so it lists .* as well. A file whose stat or delete fails, a
 // folder among them, is left.
@@ -172,7 +171,7 @@ func (c *pollCache) prune() {
 	}
 }
 
-// remove deletes the file at path, as poll_cache.py's remove does, best effort.
+// remove deletes the file at path, as the Python poll cache's remove does, best effort.
 func (c *pollCache) remove(path string) {
 	_ = c.st.Remove(path)
 }

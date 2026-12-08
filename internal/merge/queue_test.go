@@ -11,7 +11,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The wants of the queue, pushed and urlQuote tests are python3 3.14's: ci_gate.py's own queue and
+// The wants of the queue, pushed and urlQuote tests are python3 3.14's: the Python ci_gate's own queue and
 // pushed arms on the same gh answers, with gh answering from a table (the last answer again once all
 // are used) and time.sleep recording its length, and urllib.parse.quote(s, safe="") on each s, read
 // from argv (the PR shows the harness and its output).

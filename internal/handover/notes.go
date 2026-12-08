@@ -1,6 +1,6 @@
-// Package handover holds the rules bin/lib/handover.py writes a handover by, ported to Go. Nothing
-// runs them yet: handover.py still writes it, until the story that switches swarm.sh handover to the
-// binary.
+// This file holds the two notes a handover holds, snapshot.md and RESTORE.md, as bin/lib/handover.py
+// wrote them.
+
 package handover
 
 import (
@@ -34,8 +34,8 @@ type Facts struct {
 	Skipped   []Skip
 }
 
-// ErrRaises is a value handover.py raises on, so it stops with a traceback and writes no handover.
-var ErrRaises = errors.New("handover.py raises on this")
+// ErrRaises is a value handover stops on, writing no note from it, where handover.py raised.
+var ErrRaises = errors.New("handover cannot write a note from this")
 
 // The lines a read prints when it has nothing to show.
 const (
@@ -78,7 +78,8 @@ func truthy(v any) bool {
 
 // objects is the items of a for loop over v that calls .get on each: a list's items, each an
 // object, or nothing for an empty object or string. A loop over a non-empty object or string calls
-// .get on a str, and a loop over anything else cannot start, so Python raises on both.
+// .get on a str, and a loop over anything else cannot start, so Python raises on both. The error
+// names no part of v, which may hold fields a note leaves out, such as an agent's session id.
 func objects(v any) ([]*merge.Object, error) {
 	if !truthy(v) {
 		switch v.(type) {
@@ -88,12 +89,12 @@ func objects(v any) ([]*merge.Object, error) {
 	}
 	items, ok := v.([]any)
 	if !ok {
-		return nil, fmt.Errorf("%w: a loop over %s", ErrRaises, merge.Repr(v))
+		return nil, fmt.Errorf("%w: a loop over a value that is no list", ErrRaises)
 	}
 	out := make([]*merge.Object, len(items))
 	for i, item := range items {
 		if out[i], ok = item.(*merge.Object); !ok {
-			return nil, fmt.Errorf("%w: .get on %s", ErrRaises, merge.Repr(item))
+			return nil, fmt.Errorf("%w: .get on an item that is no object", ErrRaises)
 		}
 	}
 	return out, nil
