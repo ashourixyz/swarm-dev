@@ -8,7 +8,7 @@ import (
 )
 
 // reSpecial is every character Python's re.escape puts a backslash before (3.7 and later). glob
-// escapes the same ones, so its regex is the string ci_gate.py's glob builds: regexp.QuoteMeta
+// escapes the same ones, so its regex is the string the Python ci_gate's glob builds: regexp.QuoteMeta
 // leaves - bare, which a class the pattern leaves open reads as a range.
 const reSpecial = "\t\n\v\f\r #$&()*+-.?[\\]^{|}~"
 
@@ -17,7 +17,7 @@ const reSpecial = "\t\n\v\f\r #$&()*+-.?[\\]^{|}~"
 const classEscapes = "afnrtv"
 
 // badPattern is a filter pattern glob does not read: RE2 cannot compile its regex, or would read
-// it apart from Python's re. It is apart from ci_gate.py's Unread, a workflow's YAML that is not
+// it apart from Python's re. It is apart from the Python ci_gate's Unread, a workflow's YAML that is not
 // read. pr_expected takes both as triggers not read. In expected and main both end the run, and
 // expected puts the workflow's path before Unread's text only.
 type badPattern struct {
@@ -29,7 +29,7 @@ func (e *badPattern) Error() string {
 	return fmt.Sprintf("bad filter pattern %q: %s", e.pattern, e.why)
 }
 
-// glob is a GitHub filter pattern as ci_gate.py's glob has it: * stops at /, ** does not, **/ is
+// glob is a GitHub filter pattern as the Python ci_gate's glob has it: * stops at /, ** does not, **/ is
 // zero or more folders, ? and + repeat what precedes, and a [..] class is the regex's own.
 //
 // The regex is the string Python builds. Where RE2 and Python's re would read it apart, glob
@@ -51,14 +51,14 @@ func glob(p string) (*regexp.Regexp, error) {
 	if why := classWhy(src); why != "" {
 		return nil, &badPattern{p, why}
 	}
-	re, err := regexp.Compile(`\A(?:` + src + `)\z`) // loose-match: ok the pattern is a workflow's filter, translated as ci_gate.py's glob does
+	re, err := regexp.Compile(`\A(?:` + src + `)\z`) // loose-match: ok the pattern is a workflow's filter, translated as the Python ci_gate's glob does
 	if err != nil {
 		return nil, &badPattern{p, strings.TrimPrefix(err.Error(), "error parsing regexp: ")}
 	}
 	return re, nil
 }
 
-// globRegex is the regex ci_gate.py's glob builds from p, without its \Z, token by token as its
+// globRegex is the regex the Python ci_gate's glob builds from p, without its \Z, token by token as its
 // re.findall has them.
 func globRegex(p string) (string, error) {
 	var out strings.Builder
@@ -166,7 +166,7 @@ func isHex(c byte) bool {
 	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
 }
 
-// match reports whether s matches the filter list pats, as ci_gate.py's match has it: the last
+// match reports whether s matches the filter list pats, as the Python ci_gate's match has it: the last
 // pattern s matches decides, and one starting with ! negates. It reads every pattern, in order, and
 // the first one glob refuses is its error.
 func match(s string, pats []string) (bool, error) {
@@ -184,7 +184,7 @@ func match(s string, pats []string) (bool, error) {
 	return hit, nil
 }
 
-// fileList is the paths a push or a PR changes, as ci_gate.py's pr_files gives them. known false is
+// fileList is the paths a push or a PR changes, as the Python ci_gate's pr_files gives them. known false is
 // pr_files' None, a list it could not read in full; a list it read with no path is known and empty.
 type fileList struct {
 	paths []string
@@ -192,7 +192,7 @@ type fileList struct {
 }
 
 // covers reports whether pushing files to base runs a workflow whose filters for the event are f,
-// as ci_gate.py's covers has it. f nil is on_filters' None, no such trigger, which covers nothing;
+// as the Python ci_gate's covers has it. f nil is on_filters' None, no such trigger, which covers nothing;
 // an empty f is {}, the trigger with no filters. A file list not known covers any path filter, so
 // the wait fails closed. A pattern glob refuses is the error, once covers reads it.
 func covers(f map[string][]string, base string, files fileList) (bool, error) {
@@ -254,7 +254,7 @@ func allMatch(paths, pats []string) (bool, error) {
 }
 
 // onBoard reports whether path p is on the board's paths, board being merge.sh's board_paths, one
-// entry each, as ci_gate.py's on_board has them. An entry ending in / is a folder; one whose last
+// entry each, as the Python ci_gate's on_board has them. An entry ending in / is a folder; one whose last
 // part holds a * is a glob, whose last * is any run of characters, slashes too, with its text either
 // side taken as it is, so a board folder named with a * stays literal; any other entry is a file.
 // So Board.base is not Board.base.py, and retros/*.md takes retros/v1.0.0.md, not retros/x.sh.

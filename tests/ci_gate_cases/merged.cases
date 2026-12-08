@@ -1,0 +1,115 @@
+# merged.cases — ci_gate's merged mode, `merged <owner/repo> <head> <new> <second>` (internal/merge/behind.go; in the Python ci_gate,
+# the "merged" arm and merged): three compares, <head>...<new>, <head>...<second> and <second>...<head>.
+# It exits 0 when every file <new> changes is <second>'s own version of a file the PR left alone. Else
+# it prints those paths, the first five and how many more, and exits 1. A read that fails, or a compare
+# of 300 files or more, exits 3. tests/ci_gate_cases_test.sh says how to read this file.
+
+case the merge takes each file whole from the base: nothing printed (0)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {"files":[{"filename":"a.go","status":"modified","sha":"1a"},{"filename":"b.go","status":"renamed","previous_filename":"old.go","sha":"2b"}]}
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+  out {"files":[{"filename":"a.go","status":"modified","sha":"1a"},{"filename":"b.go","status":"renamed","previous_filename":"old.go","sha":"2b"}]}
+gh api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"c.go","status":"modified","sha":"3c"}]}
+want exit 0
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+want call api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+case a conflict resolved by hand: the blob is not the base's (1)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {"files":[{"filename":"a.go","status":"modified","sha":"9z"}]}
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+  out {"files":[{"filename":"a.go","status":"modified","sha":"1a"}]}
+gh api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[]}
+want out a.go
+want exit 1
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+want call api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+case a file both sides changed, and a rename whose old path the PR changed (1)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {"files":[{"filename":"a.go","status":"modified","sha":"1a"},{"filename":"b.go","status":"renamed","previous_filename":"old.go","sha":"2b"}]}
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+  out {"files":[{"filename":"a.go","status":"modified","sha":"1a"},{"filename":"b.go","status":"renamed","previous_filename":"old.go","sha":"2b"}]}
+gh api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[{"filename":"a.go","status":"modified","sha":"4d"},{"filename":"old.go"}]}
+want out a.go, b.go
+want exit 1
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+want call api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+case seven files the base does not change: five, sorted, and how many more (1)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {"files":[{"filename":"g.go"},{"filename":"f.go"},{"filename":"e.go"},{"filename":"d.go"},{"filename":"c.go"},{"filename":"b.go"},{"filename":"a.go"}]}
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+  out {"files":[]}
+gh api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[]}
+want out a.go, b.go, c.go, d.go, e.go and 2 more
+want exit 1
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+want call api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+case five files: no more to count (1)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {"files":[{"filename":"e.go"},{"filename":"d.go"},{"filename":"c.go"},{"filename":"b.go"},{"filename":"a.go"}]}
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+  out {"files":[]}
+gh api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  out {"files":[]}
+want out a.go, b.go, c.go, d.go, e.go
+want exit 1
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+want call api repos/o/r/compare/3333333ccccccccccccccccccccccccccccccccc...1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+case a compare of 300 files may be cut short (3)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {"files":[{"filename":"f0"},{"filename":"f1"},{"filename":"f2"},{"filename":"f3"},{"filename":"f4"},{"filename":"f5"},{"filename":"f6"},{"filename":"f7"},{"filename":"f8"},{"filename":"f9"},{"filename":"f10"},{"filename":"f11"},{"filename":"f12"},{"filename":"f13"},{"filename":"f14"},{"filename":"f15"},{"filename":"f16"},{"filename":"f17"},{"filename":"f18"},{"filename":"f19"},{"filename":"f20"},{"filename":"f21"},{"filename":"f22"},{"filename":"f23"},{"filename":"f24"},{"filename":"f25"},{"filename":"f26"},{"filename":"f27"},{"filename":"f28"},{"filename":"f29"},{"filename":"f30"},{"filename":"f31"},{"filename":"f32"},{"filename":"f33"},{"filename":"f34"},{"filename":"f35"},{"filename":"f36"},{"filename":"f37"},{"filename":"f38"},{"filename":"f39"},{"filename":"f40"},{"filename":"f41"},{"filename":"f42"},{"filename":"f43"},{"filename":"f44"},{"filename":"f45"},{"filename":"f46"},{"filename":"f47"},{"filename":"f48"},{"filename":"f49"},{"filename":"f50"},{"filename":"f51"},{"filename":"f52"},{"filename":"f53"},{"filename":"f54"},{"filename":"f55"},{"filename":"f56"},{"filename":"f57"},{"filename":"f58"},{"filename":"f59"},{"filename":"f60"},{"filename":"f61"},{"filename":"f62"},{"filename":"f63"},{"filename":"f64"},{"filename":"f65"},{"filename":"f66"},{"filename":"f67"},{"filename":"f68"},{"filename":"f69"},{"filename":"f70"},{"filename":"f71"},{"filename":"f72"},{"filename":"f73"},{"filename":"f74"},{"filename":"f75"},{"filename":"f76"},{"filename":"f77"},{"filename":"f78"},{"filename":"f79"},{"filename":"f80"},{"filename":"f81"},{"filename":"f82"},{"filename":"f83"},{"filename":"f84"},{"filename":"f85"},{"filename":"f86"},{"filename":"f87"},{"filename":"f88"},{"filename":"f89"},{"filename":"f90"},{"filename":"f91"},{"filename":"f92"},{"filename":"f93"},{"filename":"f94"},{"filename":"f95"},{"filename":"f96"},{"filename":"f97"},{"filename":"f98"},{"filename":"f99"},{"filename":"f100"},{"filename":"f101"},{"filename":"f102"},{"filename":"f103"},{"filename":"f104"},{"filename":"f105"},{"filename":"f106"},{"filename":"f107"},{"filename":"f108"},{"filename":"f109"},{"filename":"f110"},{"filename":"f111"},{"filename":"f112"},{"filename":"f113"},{"filename":"f114"},{"filename":"f115"},{"filename":"f116"},{"filename":"f117"},{"filename":"f118"},{"filename":"f119"},{"filename":"f120"},{"filename":"f121"},{"filename":"f122"},{"filename":"f123"},{"filename":"f124"},{"filename":"f125"},{"filename":"f126"},{"filename":"f127"},{"filename":"f128"},{"filename":"f129"},{"filename":"f130"},{"filename":"f131"},{"filename":"f132"},{"filename":"f133"},{"filename":"f134"},{"filename":"f135"},{"filename":"f136"},{"filename":"f137"},{"filename":"f138"},{"filename":"f139"},{"filename":"f140"},{"filename":"f141"},{"filename":"f142"},{"filename":"f143"},{"filename":"f144"},{"filename":"f145"},{"filename":"f146"},{"filename":"f147"},{"filename":"f148"},{"filename":"f149"},{"filename":"f150"},{"filename":"f151"},{"filename":"f152"},{"filename":"f153"},{"filename":"f154"},{"filename":"f155"},{"filename":"f156"},{"filename":"f157"},{"filename":"f158"},{"filename":"f159"},{"filename":"f160"},{"filename":"f161"},{"filename":"f162"},{"filename":"f163"},{"filename":"f164"},{"filename":"f165"},{"filename":"f166"},{"filename":"f167"},{"filename":"f168"},{"filename":"f169"},{"filename":"f170"},{"filename":"f171"},{"filename":"f172"},{"filename":"f173"},{"filename":"f174"},{"filename":"f175"},{"filename":"f176"},{"filename":"f177"},{"filename":"f178"},{"filename":"f179"},{"filename":"f180"},{"filename":"f181"},{"filename":"f182"},{"filename":"f183"},{"filename":"f184"},{"filename":"f185"},{"filename":"f186"},{"filename":"f187"},{"filename":"f188"},{"filename":"f189"},{"filename":"f190"},{"filename":"f191"},{"filename":"f192"},{"filename":"f193"},{"filename":"f194"},{"filename":"f195"},{"filename":"f196"},{"filename":"f197"},{"filename":"f198"},{"filename":"f199"},{"filename":"f200"},{"filename":"f201"},{"filename":"f202"},{"filename":"f203"},{"filename":"f204"},{"filename":"f205"},{"filename":"f206"},{"filename":"f207"},{"filename":"f208"},{"filename":"f209"},{"filename":"f210"},{"filename":"f211"},{"filename":"f212"},{"filename":"f213"},{"filename":"f214"},{"filename":"f215"},{"filename":"f216"},{"filename":"f217"},{"filename":"f218"},{"filename":"f219"},{"filename":"f220"},{"filename":"f221"},{"filename":"f222"},{"filename":"f223"},{"filename":"f224"},{"filename":"f225"},{"filename":"f226"},{"filename":"f227"},{"filename":"f228"},{"filename":"f229"},{"filename":"f230"},{"filename":"f231"},{"filename":"f232"},{"filename":"f233"},{"filename":"f234"},{"filename":"f235"},{"filename":"f236"},{"filename":"f237"},{"filename":"f238"},{"filename":"f239"},{"filename":"f240"},{"filename":"f241"},{"filename":"f242"},{"filename":"f243"},{"filename":"f244"},{"filename":"f245"},{"filename":"f246"},{"filename":"f247"},{"filename":"f248"},{"filename":"f249"},{"filename":"f250"},{"filename":"f251"},{"filename":"f252"},{"filename":"f253"},{"filename":"f254"},{"filename":"f255"},{"filename":"f256"},{"filename":"f257"},{"filename":"f258"},{"filename":"f259"},{"filename":"f260"},{"filename":"f261"},{"filename":"f262"},{"filename":"f263"},{"filename":"f264"},{"filename":"f265"},{"filename":"f266"},{"filename":"f267"},{"filename":"f268"},{"filename":"f269"},{"filename":"f270"},{"filename":"f271"},{"filename":"f272"},{"filename":"f273"},{"filename":"f274"},{"filename":"f275"},{"filename":"f276"},{"filename":"f277"},{"filename":"f278"},{"filename":"f279"},{"filename":"f280"},{"filename":"f281"},{"filename":"f282"},{"filename":"f283"},{"filename":"f284"},{"filename":"f285"},{"filename":"f286"},{"filename":"f287"},{"filename":"f288"},{"filename":"f289"},{"filename":"f290"},{"filename":"f291"},{"filename":"f292"},{"filename":"f293"},{"filename":"f294"},{"filename":"f295"},{"filename":"f296"},{"filename":"f297"},{"filename":"f298"},{"filename":"f299"}]}
+want out error the compare of 1111111 with 2222222 lists 300 files, so it may be cut short
+want exit 3
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+case a read that fails ends the check (3)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {"files":[{"filename":"a.go","status":"modified","sha":"1a"}]}
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+  exit 1
+  err HTTP 502: Bad Gateway
+want out error gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc: HTTP 502: Bad Gateway
+want exit 3
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...3333333ccccccccccccccccccccccccccccccccc
+
+case a compare with no files is unreadable, with Python's KeyError (3)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out {}
+want out error unreadable compare of 1111111 with 2222222: KeyError('files')
+want exit 3
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+case an answer that is not an object is unreadable, each side with its own reason (3)
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
+gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  out null
+want out error unreadable compare of 1111111 with 2222222: the answer is not an object
+want exit 3
+want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+case no second is an error, before any gh call
+args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+want out error list index out of range
+want exit 3

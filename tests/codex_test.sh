@@ -490,5 +490,68 @@ check "builder_codex = maybe is refused, naming file and line" "yes" \
   "$(has "${BP}/.claude/swarm/config:1: builder_codex" "$(bsw "builder_codex = maybe" config || true)")"
 left "the builder_codex cases"
 
+# --- The pane start: `swarm.sh agent <tab> <name> <dir> codex <brief>`, with a herdr stub that logs its
+# arguments. Every pane codex starts with approvals never, beside the -s sandbox it already had, so a
+# command that sandbox refuses fails back to codex instead of blocking the pane on a prompt
+# (https://github.com/ashourixyz/swarm-dev/issues/1388).
+# codex_web sets its web search: live, unless codex's own model_provider is Bedrock, whose turns fail
+# with search on; then disabled, with one line saying so. off: disabled, and no line.
+HBIN="${ROOT}/hbin"; HP="${ROOT}/hproj"; CH="${ROOT}/codexhome"
+mkdir -p "${HBIN}" "${HP}/.claude/swarm" "${CH}"; echo brief > "${ROOT}/pane-brief.md"
+cat > "${HBIN}/herdr" <<STUB
+#!/bin/sh
+echo "\$*" >> "${ROOT}/herdr.log"
+STUB
+cat >> "${HBIN}/herdr" <<'STUB'
+case "$1 $2" in
+  "--version ") echo "herdr 0.9.5" ;;
+  "tab create") echo '{"result":{"root_pane":{"pane_id":"w:1"}}}' ;;
+  "pane split") echo '{"result":{"pane":{"pane_id":"w:2"}}}' ;;
+  "agent prompt") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "agent list") echo '{"result":{"agents":[]}}' ;;
+  "workspace list") echo '{"result":{"workspaces":[]}}' ;;
+  "workspace create") echo '{"result":{"workspace":{"workspace_id":"w"},"tab":{"tab_id":"t0"}}}' ;;
+esac
+STUB
+chmod +x "${HBIN}/herdr"
+# pane <tab> <name> <config> [codex config.toml] — start a codex in <tab> with <config> as the project's
+# config and codex's config.toml as given (none when omitted): sets started (herdr's agent start line)
+# and said (swarm's own output).
+pane() {
+  printf '%s\n' "$3" > "${HP}/.claude/swarm/config"
+  rm -f "${CH}/config.toml"; [[ $# -lt 4 ]] || printf '%s\n' "$4" > "${CH}/config.toml"
+  : > "${ROOT}/herdr.log"
+  said="$(cd "${HP}" && env -u SWARM_PROJECT CODEX_HOME="${CH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${HBIN}:${PATH}" \
+    bash "${SWARM}" agent "$1" "$2" "${HP}" codex "${ROOT}/pane-brief.md" 2>&1)" || true
+  started="$(grep "^agent start $2 " "${ROOT}/herdr.log" || true)"
+}
+OFFLINE="web search off, as its provider"
+pane t cxr "" 'model_provider = "openai"'
+check "a read-only pane codex starts with approvals never beside its -s read-only sandbox" "yes|yes" \
+  "$(has '-- -s read-only -c' "${started}")|$(has "-c approval_policy=\"never\"" "${started}")"
+pane scope-ep cxw "" 'model_provider = "openai"'
+check "a planning pane codex starts with approvals never beside its workspace-write sandbox on its output folder" "yes|yes" \
+  "$(has "-- -s workspace-write -C ${HP}/.swarm/ep -c" "${started}")|$(has "-c approval_policy=\"never\"" "${started}")"
+check "with codex_web unset and a provider that is not Bedrock, the pane codex searches the web, and nothing is said" "yes|0" \
+  "$(has '-c web_search="live"' "${started}")|$(grep -c "${OFFLINE}" <<< "${said}" || true)"
+pane t cxl "codex_web = live" 'model_provider = "openai"'
+check "with codex_web = live and a provider that is not Bedrock, the pane codex searches the web" "yes" "$(has '-c web_search="live"' "${started}")"
+pane t cxn "codex_web = live"
+check "with no codex config at all, the pane codex searches the web" "yes" "$(has '-c web_search="live"' "${started}")"
+for prov in '"bedrock"' "'amazon-bedrock'" '"bedrock"  # the lead'"'"'s Mac'; do
+  pane scope-ep cxb "" "$(printf '%s\n' '# a comment' "model_provider = ${prov}" '[model_providers.bedrock]' 'name = "x"')"
+  check "with codex_web unset and model_provider = ${prov}, the pane codex starts with search off, said once by name" "yes|1|yes" \
+    "$(has '-c web_search="disabled"' "${started}")|$(grep -c "${OFFLINE}" <<< "${said}" || true)|$(has "swarm: cxb: codex starts with ${OFFLINE} (" "${said}")"
+done
+pane t cxp "" "$(printf '%s\n' 'model = "o3"' '[profiles.aws]' 'model_provider = "bedrock"')"
+check "a model_provider under a table header is not codex's own provider: search stays on" "yes" "$(has '-c web_search="live"' "${started}")"
+pane t cxo "codex_web = off" 'model_provider = "bedrock"'
+check "with codex_web = off, the pane codex starts with search off, and nothing is said" "yes|0" \
+  "$(has '-c web_search="disabled"' "${started}")|$(grep -c "${OFFLINE}" <<< "${said}" || true)"
+pane t cxq "codex_web = off" 'model_provider = "openai"'
+check "codex_web = off turns search off on a provider that could search too" "yes" "$(has '-c web_search="disabled"' "${started}")"
+check "codex_web = maybe is refused, naming file and line" "yes" \
+  "$(printf 'codex_web = maybe\n' > "${HP}/.claude/swarm/config"; has "${HP}/.claude/swarm/config:1: codex_web" "$(cd "${HP}" && env -u SWARM_PROJECT bash "${SWARM}" config 2>&1 || true)")"
+
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

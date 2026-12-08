@@ -1,8 +1,8 @@
 // Package events is bin/lib/agents.sh's append_event, rule for rule: one line on
 // PROJECT_DIR/.swarm/events.tsv for each command that changes state. It holds append_event's
 // constants, EVENTS_LOG (LogFile), EVENT_SEP (Sep) and EVENT_VERSION (the version an Appender reads
-// once). It also refuses the project SWARM_FORBID_PROJECT names, as hooks/lead-stop.sh's forbidden
-// does; the worktree half of bin/swarm.sh's refusal stays the frame's.
+// once). It also refuses the project SWARM_FORBID_PROJECT names, as v0.40.0's hooks/lead-stop.sh's forbidden
+// did; the worktree half of bin/swarm.sh's refusal stays the frame's.
 package events
 
 import (
@@ -85,7 +85,7 @@ func New(store iface.Store, project, root string, stderr io.Writer) *Appender {
 // stderr, and takes no lock, as bash takes none. When forbidVar names the project, by physical path,
 // it writes nothing, makes no folder and returns an error naming forbidVar.
 func (a *Appender) Append(now time.Time, command, target, outcome string, fields ...string) error {
-	if a.forbidden() {
+	if a.Forbidden() {
 		return errors.New(forbidVar + ": " + a.project + " is the checkout the tests run from; append_event writes nothing there")
 	}
 	if !a.read {
@@ -118,9 +118,11 @@ func (a *Appender) Append(now time.Time, command, target, outcome string, fields
 	return a.store.AppendLine(a.project+"/"+LogFile, strings.Join(cols, "\t"))
 }
 
-// forbidden is lead-stop.sh's forbidden: forbidVar is set, and its physical path and the project's
-// both resolve and are the same.
-func (a *Appender) forbidden() bool {
+// Forbidden is v0.40.0's lead-stop.sh's forbidden: forbidVar is set, and its physical path and the project's
+// both resolve and are the same. A worktree of that checkout is another folder, so it is not
+// forbidden and logs to its own .swarm. Append refuses on its answer; a caller that must skip other
+// writes for the same checkout asks it too, so both act on one copy of the check.
+func (a *Appender) Forbidden() bool {
 	dir := os.Getenv(forbidVar)
 	if dir == "" {
 		return false

@@ -1,0 +1,173 @@
+# files-status.cases — ci_gate's files-status mode, `files-status <owner/repo> <pr> <changed> [<base>
+# <sha> [<hold>]]` (internal/merge/files.go; in the Python ci_gate, the files arm and pr_files): files' list, each line
+# "<status> <path>", the status as GitHub gives it and empty when it gives none. With <base> <sha>
+# (grants' read at the pin), the compare of base...sha lists the files, the base quoted whole. With
+# <hold> too (merge's pinned_files), a transient gh error is read again after <hold> seconds, three
+# reads in all, and a list the compare cannot give fails saying why. Where Python prints an
+# exception's own text, each side wants its own line. tests/ci_gate_cases_test.sh says how to read
+# this file.
+
+case the status column: each path after its status, a rename's old path with the same status
+args files-status o/r 12 2
+gh api --paginate repos/o/r/pulls/12/files?per_page=100
+  out [{"filename":"new.txt","status":"renamed","previous_filename":"old.txt"},{"filename":"a.txt","status":"added"}]
+want out renamed new.txt
+want out renamed old.txt
+want out added a.txt
+want exit 0
+want call api --paginate repos/o/r/pulls/12/files?per_page=100
+
+case a status left out, empty or null is empty, before the space
+args files-status o/r 12 3
+gh api --paginate repos/o/r/pulls/12/files?per_page=100
+  out [{"filename":"a.txt"},{"filename":"b.txt","status":""},{"filename":"c.txt","status":null}]
+want out  a.txt
+want out  b.txt
+want out  c.txt
+want exit 0
+want call api --paginate repos/o/r/pulls/12/files?per_page=100
+
+case a status or path that is not a string prints as Python's %s prints it
+args files-status o/r 12 2
+gh api --paginate repos/o/r/pulls/12/files?per_page=100
+  out [{"filename":5,"status":true},{"filename":"x.txt","status":["a", 1.0]}]
+want out True 5
+want out ['a', 1.0] x.txt
+want exit 0
+want call api --paginate repos/o/r/pulls/12/files?per_page=100
+
+case a short list: gh listed no files, or fewer than the PR changes
+args files-status o/r 12 2
+gh api --paginate repos/o/r/pulls/12/files?per_page=100
+  out [{"filename":"a.txt","status":"added"}]
+want out error gh listed no files, or fewer than the PR changes
+want exit 3
+want call api --paginate repos/o/r/pulls/12/files?per_page=100
+
+case the compare form: the files of base...sha, the base quoted whole
+args files-status o/r 12 2 release/1.0+x\ ~_.- abc1234def5678abc1234def5678abc1234def56
+gh api repos/o/r/compare/release%2F1.0%2Bx%20~_.-...abc1234def5678abc1234def5678abc1234def56
+  out {"status":"ahead","files":[{"filename":"a.txt","status":"modified"},{"filename":"new.txt","status":"renamed","previous_filename":"old.txt"}]}
+want out modified a.txt
+want out renamed new.txt
+want out renamed old.txt
+want exit 0
+want call api repos/o/r/compare/release%2F1.0%2Bx%20~_.-...abc1234def5678abc1234def5678abc1234def56
+
+case without a hold, a short compare list is the same error
+args files-status o/r 12 3 main abc1234def5678abc1234def5678abc1234def56
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out error gh listed no files, or fewer than the PR changes
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case without a hold, a transient failure is the error, read once
+args files-status o/r 12 1 main abc1234def5678abc1234def5678abc1234def56
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case a compare with no files list is unreadable, naming the base as given
+args files-status o/r 12 1 release/1.0 abc1234def5678abc1234def5678abc1234def56
+gh api repos/o/r/compare/release%2F1.0...abc1234def5678abc1234def5678abc1234def56
+  out {"status":"diverged"}
+want out error unreadable files for release/1.0...abc1234
+want exit 3
+want call api repos/o/r/compare/release%2F1.0...abc1234def5678abc1234def5678abc1234def56
+
+case with a hold, a transient failure is read again after it
+args files-status o/r 12 1 main abc1234def5678abc1234def5678abc1234def56 0
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out added a.txt
+want exit 0
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case with a hold, three transient failures in a row end the read with the last one's error
+args files-status o/r 12 1 main abc1234def5678abc1234def5678abc1234def56 0
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  exit 1
+  err error connecting to api.github.com: connection reset by peer
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  exit 1
+  err HTTP 504: Gateway Timeout (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: HTTP 504: Gateway Timeout (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case with a hold, an error that is not transient is not read again
+args files-status o/r 12 1 main abc1234def5678abc1234def5678abc1234def56 0
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  exit 1
+  err HTTP 404: Not Found (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: HTTP 404: Not Found (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case with a hold, a short list says how many of the files the compare listed
+args files-status o/r 12 3 main abc1234def5678abc1234def5678abc1234def56 0
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"},{"filename":"b.txt","status":"added"}]}
+want out error the compare of main with abc1234 lists 2 of the 3 files the PR changes
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case with a hold, over 300 files cannot be listed, and nothing is read
+args files-status o/r 12 301 main abc1234def5678abc1234def5678abc1234def56 0
+want out error the compare of main with abc1234 lists at most 300 files, and the PR changes 301, so it cannot list them all
+want exit 3
+
+case with a hold, a PR of no file cannot be listed, and nothing is read
+args files-status o/r 12 0 main abc1234def5678abc1234def5678abc1234def56 0
+want out error the PR changes no file
+want exit 3
+
+case with a hold, a compare answer json.loads refuses is an error, not read again
+args files-status o/r 12 1 main abc1234def5678abc1234def5678abc1234def56 0
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out <html>
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: not JSON as python3's json.loads reads it: expecting value at byte 0
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case with a hold, a compare answer that is not an object is an error, not read again
+args files-status o/r 12 1 main abc1234def5678abc1234def5678abc1234def56 0
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out [{"filename":"a.txt","status":"added"}]
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out error gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56: its answer, of type list, is not an object
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+
+case with a hold time.sleep refuses, a transient failure ends the read with the sleep's error
+args files-status o/r 12 1 main abc1234def5678abc1234def5678abc1234def56 -1
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56)
+gh api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56
+  out {"files":[{"filename":"a.txt","status":"added"}]}
+want out error sleep length must be non-negative
+want exit 3
+want call api repos/o/r/compare/main...abc1234def5678abc1234def5678abc1234def56

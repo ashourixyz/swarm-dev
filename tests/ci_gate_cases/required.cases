@@ -1,0 +1,157 @@
+# required.cases — ci_gate's required mode, `required <owner/repo> <base>` (internal/merge/rules.go; in the Python ci_gate, the
+# "required" arm, required and base_rules): the checks <base> requires, from its rulesets and its
+# classic branch protection, one name a line, sorted, each once. A base that requires none prints an
+# empty line. Any part of its rules that cannot be read is an error (exit 3). The base is one path
+# segment, every byte but letters, digits and _.-~ encoded. tests/ci_gate_cases_test.sh says how to
+# read this file.
+
+case rulesets and classic protection: each check once, sorted
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"test","integration_id":15368},{"context":"lint"}]}},{"type":"pull_request","parameters":{"required_review_thread_resolution":true}},{"type":"merge_queue"}]
+gh api repos/o/r/branches/main/protection
+  out {"url":"https://api.github.com/repos/o/r/branches/main/protection","required_status_checks":{"strict":false,"contexts":["docs","test"],"checks":[{"context":"build","app_id":null}]},"enforce_admins":{"enabled":true}}
+want out build
+want out docs
+want out lint
+want out test
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case the rulesets come on two pages
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"zeta"}]}}]
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"alpha"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+want out alpha
+want out zeta
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case classic protection alone, its contexts bound to no app and its checks to theirs
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  out {"required_status_checks":{"contexts":["ci/build"],"checks":[{"context":"test","app_id":15368}]},"required_pull_request_reviews":{"required_approving_review_count":1}}
+want out ci/build
+want out test
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case a base that requires none prints an empty line
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+want out
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case a base named release/1.0+x is one encoded path segment
+args required o/r release/1.0+x
+gh api --paginate repos/o/r/rules/branches/release%2F1.0%2Bx?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/release%2F1.0%2Bx/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+want out test
+want exit 0
+want call api --paginate repos/o/r/rules/branches/release%2F1.0%2Bx?per_page=100
+want call api repos/o/r/branches/release%2F1.0%2Bx/protection
+
+case protection a token cannot read is an error, not unprotected
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Not Found (HTTP 404)
+want out error gh api repos/o/r/branches/main/protection: gh: Not Found (HTTP 404)
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case a rules read that fails is an error, and protection is not read
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/rules/branches/main?per_page=100)
+want out error gh api --paginate repos/o/r/rules/branches/main?per_page=100: HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/rules/branches/main?per_page=100)
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+
+case a rules page that is not a list is an error naming the base
+args required o/r release/1.0+x
+gh api --paginate repos/o/r/rules/branches/release%2F1.0%2Bx?per_page=100
+  out {"message":"Not Found"}
+want out error unreadable rules for release/1.0+x
+want exit 3
+want call api --paginate repos/o/r/rules/branches/release%2F1.0%2Bx?per_page=100
+
+case a rule with no parameters is an error naming the key
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks"}]
+want out error 'parameters'
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+
+case a required check with no context is an error naming the key
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  out {"required_status_checks":{"checks":[{"app_id":15368}]}}
+want out error 'context'
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case protection that is not JSON is an error in Python's words
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  out <html>rate limited</html>
+want out error not JSON as python3's json.loads reads it: expecting value at byte 0
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case protection's contexts that are not a list are an error in Python's words
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  out {"required_status_checks":{"contexts":null}}
+want out error 'NoneType' object is not iterable
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case a required check named by a number is an error
+args required o/r main
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":5}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+want out error the required check 5 is not a string, so Python cannot sort or print it
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case no base is an error
+args required o/r
+want out error list index out of range
+want exit 3

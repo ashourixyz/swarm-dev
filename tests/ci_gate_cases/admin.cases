@@ -1,0 +1,215 @@
+# admin.cases — ci_gate's admin mode, `admin <owner/repo> <base> <sha> <method>` (internal/merge/fixed.go; in the Python ci_gate, the
+# "admin" arm, admin and base_rules): why --admin may not merge <sha> into <base> with <method>, since it
+# must stand in for the review only. Each rule of the base --admin would skip is a why, then each red and
+# each waiting check of <sha>, then, on a strict base, how far <sha> is behind it. It prints the whys on one
+# line, joined by "; " (exit 1), or nothing (exit 0); any failure is an error (exit 3). The base is one
+# path segment, every byte but letters, digits and _.-~ encoded. tests/ci_gate_cases_test.sh says how to
+# read this file.
+
+case nothing in the way: no output
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+
+case admin's skipped rules: rulesets', then classic protection's, each a why
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"pull_request","parameters":{"required_review_thread_resolution":true,"allowed_merge_methods":["merge","rebase"]}},{"type":"merge_queue"},{"type":"deletion"},{"type":"non_fast_forward"}]
+gh api repos/o/r/branches/main/protection
+  out {"url":"u","enforce_admins":{"enabled":true},"required_signatures":{"enabled":true},"required_linear_history":{"enabled":false},"allow_force_pushes":{"enabled":true}}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out ruleset rule pull_request's required_review_thread_resolution, which --admin would skip; ruleset rule pull_request's allowed_merge_methods (merge, rebase, not squash), which --admin would skip; ruleset rule merge_queue, which --admin would skip; branch protection required_signatures, which --admin would skip
+want exit 1
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+
+case a merge method the base allows skips nothing
+args admin o/r main 4444444444444444444444444444444444444444 merge
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"pull_request","parameters":{"allowed_merge_methods":["merge"]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+
+case red and waiting checks: red first, then waiting, then each required check with no run
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test","integration_id":15368},{"context":"docs"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":3,"check_runs":[{"name":"lint","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/8"},{"name":"build","status":"in_progress"},{"name":"test","status":"completed","conclusion":"success","app":{"id":99}}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":2,"statuses":[{"context":"ci/x","state":"pending"},{"context":"ci/y","state":"error","target_url":"https://ci.example/2"}]}
+want out lint (failure) https://github.com/o/r/actions/runs/7/job/8; ci/y (error) https://ci.example/2; build (in_progress); ci/x (pending); test (required, absent); docs (required, absent)
+want exit 1
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+
+case no check run at all waits
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":0,"check_runs":[]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/x","state":"success"}]}
+want out no check runs
+want exit 1
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+
+case a strict base the head is behind: the skips, the red checks, then how far behind
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"merge_queue"},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/7/job/8"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/compare/main...4444444444444444444444444444444444444444
+  out {"status":"diverged","ahead_by":1,"behind_by":2}
+want out ruleset rule merge_queue, which --admin would skip; test (failure) https://github.com/o/r/actions/runs/7/job/8; main requires the head up to date, and it is 2 commit(s) behind main
+want exit 1
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+want call api repos/o/r/compare/main...4444444444444444444444444444444444444444
+
+case a strict base the head is up to date with: no output
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/compare/main...4444444444444444444444444444444444444444
+  out {"status":"ahead","ahead_by":1,"behind_by":0}
+want exit 0
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+want call api repos/o/r/compare/main...4444444444444444444444444444444444444444
+
+case a base name holding '/' is one encoded path segment, strict from classic protection
+args admin o/r release/1.0 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/release%2F1.0?per_page=100
+  out []
+gh api repos/o/r/branches/release%2F1.0/protection
+  out {"required_status_checks":{"strict":true,"contexts":["test"]}}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/compare/release%2F1.0...4444444444444444444444444444444444444444
+  out {"behind_by":1}
+want out release/1.0 requires the head up to date, and it is 1 commit(s) behind release/1.0
+want exit 1
+want call api --paginate repos/o/r/rules/branches/release%2F1.0?per_page=100
+want call api repos/o/r/branches/release%2F1.0/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+want call api repos/o/r/compare/release%2F1.0...4444444444444444444444444444444444444444
+
+case a strict base's compare with no behind_by fails as Python's ['behind_by'] does (3)
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/compare/main...4444444444444444444444444444444444444444
+  out {"status":"ahead","ahead_by":1}
+want out error 'behind_by'
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+want call api repos/o/r/compare/main...4444444444444444444444444444444444444444
+
+case a strict base's compare gh fails on is an error (3)
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out [{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":true,"required_status_checks":[{"context":"test"}]}}]
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Branch not protected (HTTP 404)
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success"},{"name":"lint","status":"completed","conclusion":"skipped"}]}
+gh api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+gh api repos/o/r/compare/main...4444444444444444444444444444444444444444
+  exit 1
+  err HTTP 502: Bad Gateway
+want out error gh api repos/o/r/compare/main...4444444444444444444444444444444444444444: HTTP 502: Bad Gateway
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/4444444444444444444444444444444444444444/status?per_page=100
+want call api repos/o/r/compare/main...4444444444444444444444444444444444444444
+
+case protection a token cannot read is an error, read before any check (3)
+args admin o/r main 4444444444444444444444444444444444444444 squash
+gh api --paginate repos/o/r/rules/branches/main?per_page=100
+  out []
+gh api repos/o/r/branches/main/protection
+  exit 1
+  err gh: Not Found (HTTP 404)
+want out error gh api repos/o/r/branches/main/protection: gh: Not Found (HTTP 404)
+want exit 3
+want call api --paginate repos/o/r/rules/branches/main?per_page=100
+want call api repos/o/r/branches/main/protection
+
+case a missing argument fails before any gh call (3)
+args admin o/r main 4444444444444444444444444444444444444444
+want out error list index out of range
+want exit 3

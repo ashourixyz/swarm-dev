@@ -52,7 +52,8 @@ func init() {
 // stallsCmd is swarm.sh stalls: it reads the board, its state, events.tsv, the findings files, the
 // open story PRs and herdr's conductors, and prints stalls.Lines, one stall a line. It writes no file
 // and takes no lock. gh is read only for a story with a findings file, and not at all while the saved
-// API budget is spent; herdr only when a ready story's conductor runs. A read that fails is said on
+// API budget is spent; herdr only when a ready story's conductor runs, or a story's step-up failed
+// with its .step-up marker left (stepUps). A read that fails is said on
 // stderr and leaves its stalls out. With --ready it prints stalls.ReadyLines in their place: it also
 // reads the findings files of stories in review, each story's costs: and the board's HLDs, and never
 // herdr. It exits 0, or 1 when the board cannot be read.
@@ -71,6 +72,9 @@ func stallsCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 		return c.die(1, "stalls: "+err.Error())
 	}
 	r.prs(&b)
+	if !ready {
+		r.stepUps(&b, runner)
+	}
 	lines := stalls.Lines(b)
 	if ready {
 		lines = stalls.ReadyLines(b)

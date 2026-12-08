@@ -27,6 +27,9 @@
 #                      --branch names (from any stage), so a PR passes with its own entry and no other's
 #   --branch <ref>     with --base, a head branch; story/<slug> names story <slug>, whose entry applies
 #                      when it has one, and any other ref names none (a merge group gives one per PR)
+#   SHARD=i/N          (an environment variable, as scripts/test.sh has it) run only the fixtures at
+#                      positions i, i+N, i+2N, ... of the list, in its load order, so N runs of i = 1..N
+#                      together run each fixture once; with none left for i, the run is refused
 #   --draft            print each difference as the hunks that would cover it, to edit into an entry
 #
 # A fixture is a function fx_<name> in a tests/diff_fixtures_<area>.sh file. Every such file in this
@@ -135,6 +138,8 @@
 # (1.234) <seconds> and the load column (0.52, or -) <load>. A value of another shape is left as it is.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
+# In a herdr call, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh)
+# becomes <pid>, as that pid is the run's own swarm.sh.
 # A step's label line ("@@ [<argv>] <first call>") gets the same mask, in its argv and its call.
 #
 # With --stage, --only or --draft, tests/diff_allow.py compares the streams once every fixture has
@@ -175,7 +180,7 @@ PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJ
 PASS_BIN=SWARMDEV_BIN
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-usage() { sed -n '6,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 bad() { echo "diff_run: $*" >&2; usage >&2; exit 2; }
 
 while [[ $# -gt 0 ]]; do
@@ -216,6 +221,20 @@ if [[ ${#names[@]} -eq 0 ]]; then
 fi
 [[ ${#names[@]} -gt 0 ]] || bad "no fixture: no fx_<name> in ${HERE}/diff_fixtures_*.sh"
 for n in "${names[@]}"; do declare -F "fx_${n}" > /dev/null || bad "no fixture fx_${n} in ${HERE}/diff_fixtures_*.sh"; done
+
+# SHARD=i/N: this run's fixtures are every Nth of the list, from the i-th, in the order they were given
+# or loaded. A shard with none is refused, as scripts/test.sh refuses one.
+if [[ -n "${SHARD:-}" ]]; then
+  if ! [[ "${SHARD}" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || ((BASH_REMATCH[1] > BASH_REMATCH[2])); then
+    bad "SHARD=${SHARD} is not i/N with 1 <= i <= N"
+  fi
+  shard_i="${BASH_REMATCH[1]}" shard_n="${BASH_REMATCH[2]}"
+  kept=()
+  for ((k = 0; k < ${#names[@]}; k++)); do ((k % shard_n == shard_i - 1)) && kept+=("${names[k]}"); done
+  names=(${kept[@]+"${kept[@]}"})
+  echo "shard ${SHARD}: ${#names[@]} fixtures"
+  [[ ${#names[@]} -gt 0 ]] || bad "shard ${SHARD} keeps no fixture"
+fi
 
 # The allow lists are this checkout's, as the fixtures are. A malformed entry stops the run here,
 # before any fixture runs.
@@ -340,6 +359,7 @@ normalize() {
     s/\b(tmp|swarm-[a-z]+(?:-[a-z]+)*)\.[A-Za-z0-9]{6,}\b/$1.<tmp>/g;
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
+    if ($f =~ /^calls:/ && /^herdr /) { s/(?<=environment\\ ready\\ )\d+(?=\.\d+(?:\s|$))/<pid>/g }
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
     if ($f =~ m{/\.swarm/run-times\.tsv$}) {
       $nl = chomp; @c = split /\t/, $_, -1;
@@ -397,8 +417,8 @@ place="$("${PERL}" -e '
     close $e;
     return $hit;
   }
-  # Both, as bash and sh start each `&` job; trap "" INT, or Python ignoring SIGINT in a cleanup
-  # (bin/lib/ci_gate.py), leaves SIGQUIT as it was.
+  # Both, as bash and sh start each `&` job; trap "" INT, or a program ignoring SIGINT in a cleanup
+  # (the _ci-gate stop of the binary), leaves SIGQUIT as it was.
   my $flag = ($SIG{INT} // "") eq "IGNORE" && ($SIG{QUIT} // "") eq "IGNORE" ? "bg" : "fg";
   my $g = "";
   if (open(my $f, "<", $gf)) { $g = <$f> // ""; chomp $g; close $f }

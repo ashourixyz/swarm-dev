@@ -1,5 +1,6 @@
 // Package git is the one implementation of iface.Repo. It runs the git program found on PATH, so the
-// tests' stub git keeps working.
+// tests' stub git keeps working. It also runs the signer programs git names, such as gpg and
+// ssh-keygen, and finds a program on PATH.
 package git
 
 import (
@@ -9,23 +10,28 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// errBound is Run's error for a bound that is not positive.
+// errBound is Run's and RunSigner's error for a bound that is not positive.
 var errBound = errors.New("git: the bound must be positive")
+
+// errProbe is Probe's error for a probe it does not know.
+var errProbe = errors.New("git: no such probe")
 
 // Repo reads and changes the repository through git.
 type Repo struct{}
 
 var _ iface.Repo = Repo{}
 
-// Run runs git -C call.Dir with call.Args from PATH, with no stdin and call.Env added to the
-// process's own environment, and kills git once call.Bound passes. It gives the exit code (minus the
-// signal for a git a signal killed) and the bytes git wrote. As report.py's subprocess.run does, it
-// reads git's output to its end, even after git exits while a program git started (an ssh, say)
-// still holds it, and stops reading at the bound. TimedOut is set when the bound passed before git
+// Run runs git -C call.Dir with call.Args from PATH, with call.Stdin on its stdin (none when it is
+// empty) and call.Env added to the process's own environment, and kills git once call.Bound passes.
+// It gives the exit code (minus the signal for a git a signal killed) and the bytes git wrote. As
+// report.py's subprocess.run does, it reads git's output to its end, even after git exits while a
+// program git started (an ssh, say) still holds it, and stops reading at the bound. TimedOut is set
+// when the bound passed before git
 // and its output were done. The error is only for a git that could not start, or a bound that is
 // not positive.
 func (Repo) Run(call iface.GitCall) (iface.GitResult, error) {
@@ -48,19 +54,31 @@ func (Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 		return iface.GitResult{}, err
 	}
 	cmd.Stdout, cmd.Stderr = outW, errW
-	err = cmd.Start()
-	closeAll(outW, errW) // git has its own copies; Run's would keep the pipes from ending
+	inR, inW, err := stdinPipe(call.Stdin)
 	if err != nil {
-		closeAll(outR, errR)
+		closeAll(outR, outW, errR, errW)
 		return iface.GitResult{}, err
 	}
+	if inR != nil {
+		cmd.Stdin = inR
+	}
+	err = cmd.Start()
+	closeAll(outW, errW, inR) // git has its own copies; Run's would keep the pipes from ending
+	if err != nil {
+		closeAll(outR, errR, inW)
+		return iface.GitResult{}, err
+	}
+	inDone := writeAll(inW, call.Stdin)
 	var stdout, stderr bytes.Buffer
 	outDone, errDone := readAll(&stdout, outR), readAll(&stderr, errR)
 	waitErr := cmd.Wait()
 	timedOut := ctx.Err() != nil || !ended(ctx, outDone, errDone)
-	closeAll(outR, errR) // ends a read a program git left holding the output past the bound
+	// Ends a read a program git left holding the output past the bound, and a write to a stdin that
+	// such a program holds unread.
+	closeAll(outR, errR, inW)
 	<-outDone
 	<-errDone
+	<-inDone
 	if cmd.ProcessState == nil {
 		return iface.GitResult{}, waitErr
 	}
@@ -70,6 +88,32 @@ func (Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 		Stderr:   stderr.String(),
 		TimedOut: timedOut,
 	}, nil
+}
+
+// stdinPipe gives the pipe that carries data to git's stdin, or two nils for empty data, which leaves
+// git no stdin: exec then gives it /dev/null. A pipe of Run's own, not exec's, as for the output, so
+// Run can end a write that git leaves unread by closing its end.
+func stdinPipe(data string) (r, w *os.File, err error) {
+	if data == "" {
+		return nil, nil, nil
+	}
+	return os.Pipe()
+}
+
+// writeAll writes data to w, then closes w so git reads an end, and closes the channel it gives. A
+// nil w writes nothing. A git that exits unread, or a close at the bound, ends the write with an
+// error Run does not need: Go gives EPIPE as an error, not a signal, for a pipe that is not stdout.
+func writeAll(w *os.File, data string) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if w == nil {
+			return
+		}
+		_, _ = w.WriteString(data)
+		_ = w.Close()
+	}()
+	return done
 }
 
 // readAll reads r into buf until r ends or is closed, then closes the channel it gives.
@@ -94,7 +138,8 @@ func ended(ctx context.Context, dones ...<-chan struct{}) bool {
 	return true
 }
 
-// closeAll closes each file, ignoring the errors: each is a pipe end Run no longer needs.
+// closeAll closes each file, ignoring the errors: each is a pipe end Run no longer needs, or nil for
+// no stdin, whose Close gives an error and does nothing.
 func closeAll(files ...*os.File) {
 	for _, f := range files {
 		_ = f.Close()
@@ -108,4 +153,31 @@ func exitCode(state *os.ProcessState) int {
 		return -int(status.Signal())
 	}
 	return state.ExitCode()
+}
+
+// Probe runs the command probe names (git --version, or docker info) from PATH, with stdin, stdout
+// and stderr on the null device, and kills it once bound passes. With no pipes of its own, it returns
+// once the command exits, even while a program the command started lives on. It reports whether the
+// command exited 0 before bound passed. The error is only for a program that could not start, a probe
+// it does not know, or a bound that is not positive.
+func (Repo) Probe(probe iface.Probe, bound time.Duration) (bool, error) {
+	if bound <= 0 {
+		return false, errBound
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	var cmd *exec.Cmd
+	switch probe {
+	case iface.ProbeGitVersion:
+		cmd = exec.CommandContext(ctx, "git", "--version")
+	case iface.ProbeDockerInfo:
+		cmd = exec.CommandContext(ctx, "docker", "info")
+	default:
+		return false, errProbe
+	}
+	err := cmd.Run()
+	if cmd.ProcessState == nil {
+		return false, err
+	}
+	return err == nil && ctx.Err() == nil, nil
 }

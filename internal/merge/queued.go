@@ -1,8 +1,8 @@
 package merge
 
-// ci_gate.py's queued mode, `queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll>`
-// (bin/lib/ci_gate.py:366-443, and its arm), over hostCalls' graphql and stop.go's stop, stopPR,
-// dequeued and removals. Nothing runs it yet: until the switch, ci_gate.py's copy decides.
+// The Python ci_gate's queued mode, `queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll>`
+// (the Python ci_gate's lines 366-443, and its arm), over hostCalls' graphql and stop.go's stop, stopPR,
+// dequeued and removals. The binary's _ci-gate entry runs it.
 //
 // Python's Stopped can land anywhere in queued's try, until queued returns. Here the first TERM, HUP or
 // INT cancels the context the wait runs under (Deps.StopContext), which cuts a gh call short and ends
@@ -27,7 +27,7 @@ func init() { registerMode("queued", queuedMode) }
 // enqueue it.
 const turns = 6
 
-// queued's exits but the error, ciError (3), as ci_gate.py's queued numbers them.
+// queued's exits but the error, ciError (3), as the Python ci_gate's queued numbers them.
 const (
 	queuedMerged    = 0 // merged, with its merge commit when GitHub names one
 	queuedOut       = 1 // a dequeue, or closed
@@ -62,7 +62,7 @@ type queuedWait struct {
 	last                string // what the last read showed, for a timeout's line
 }
 
-// queuedMode is ci_gate.py's queued arm: queued's code and line. Python reads <pr>, <head> and
+// queuedMode is the Python ci_gate's queued arm: queued's code and line. Python reads <pr>, <head> and
 // <base>, then each float in turn, so a missing argument or a float() refuses is the error of the
 // first one that fails.
 func queuedMode(d Deps, repo string, args []string) (int, error) {
