@@ -3,10 +3,15 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/drive"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
@@ -31,17 +36,22 @@ const (
 	tidyKeyPanes  = "panes"
 	tidyKeyPane   = "pane_id"
 	tidyKeyName   = "name"
+	tidyKeyCwd    = "cwd"
 )
+
+// tidyKeep is the last field of a line for a pane tidy keeps and names, where a pane it closes has none.
+const tidyKeep = "keep"
 
 func init() {
 	// bash's tidy_panes (bin/lib/lifecycle.sh) runs it in place of bin/lib/tidy_panes.py.
 	register("_tidy-panes", entry{needsFrame: true, run: tidyPanesEntry})
 }
 
-// tidyPane is one pane tidy may close: its id, its agent's name, why it may go, and the tab record
-// file that names it.
+// tidyPane is one pane tidy may close, or keeps and names (Keep): its id, its agent's name, why it may
+// go or stays, and the tab record file that names it.
 type tidyPane struct {
 	Pane, Name, Reason, Tab string
+	Keep                    bool
 }
 
 // tidyInput is what tidyPanes reads: the tab records' folder, herdr's two lists as read, the pane
@@ -51,12 +61,14 @@ type tidyInput struct {
 	Agents, Panes string          // the text of `herdr agent list` and `herdr pane list`
 	Me            string          // HERDR_PANE_ID, never closed; "" when unset
 	Own           map[string]bool // own_panes' ids (ownPanes)
+	Origin        *tidyOrigin     // reads origin's board and a worktree's state, for a done agent
 }
 
 // tidyPanesEntry is the _tidy-panes entry, which bash's tidy_panes runs as
 // `binary_run _tidy-panes <state> <agents> <panes> <me>`, with own_panes' ids in the variable
 // ownPanes reads. It prints tidyPanes' panes one per line, as tidy_panes.py printed them:
-// <pane>\t<name>\t<reason>\t<tab>. It writes nothing. Where tidyPanes fails, or the ids were not
+// <pane>\t<name>\t<reason>\t<tab>, and a pane it keeps and names with a fifth field, keep. It writes
+// nothing. Where tidyPanes fails, or the ids were not
 // handed over, it prints no pane and exits 1 with one line, so tidy_panes dies with its own line.
 // With any other number of arguments it exits exitUsage.
 func tidyPanesEntry(c *call) int {
@@ -67,14 +79,20 @@ func tidyPanesEntry(c *call) int {
 	if !ok {
 		return c.die(1, "_tidy-panes: "+envOwn+" is not set, so this project's panes are not known")
 	}
-	in := tidyInput{State: c.args[0], Agents: c.args[1], Panes: c.args[2], Me: c.args[3], Own: own}
+	origin := &tidyOrigin{repo: git.Repo{}, store: c.store, project: c.frame.project, board: c.frame.board,
+		bases: c.frame.setting(tidyBasesKey)}
+	in := tidyInput{State: c.args[0], Agents: c.args[1], Panes: c.args[2], Me: c.args[3], Own: own, Origin: origin}
 	closable, err := tidyPanes(c.store, in)
 	if err != nil {
 		return c.die(1, "_tidy-panes: "+err.Error())
 	}
 	var b strings.Builder
 	for _, p := range closable {
-		b.WriteString(strings.Join([]string{p.Pane, p.Name, p.Reason, p.Tab}, "\t") + "\n")
+		f := []string{p.Pane, p.Name, p.Reason, p.Tab}
+		if p.Keep {
+			f = append(f, tidyKeep)
+		}
+		b.WriteString(strings.Join(f, "\t") + "\n")
 	}
 	if _, err := c.stdout.Write([]byte(b.String())); err != nil {
 		return c.die(1, "_tidy-panes: writing the panes: "+err.Error())
@@ -86,10 +104,14 @@ func tidyPanesEntry(c *call) int {
 // pane tidy runs in aside, whose agent is gone (panes.Empty: a start that failed) or retired
 // (panes.Retired: retire_agent's <name>-done, in no turn and on no prompt). It is in the order of
 // panes.PaneRecords. A pane's name is herdr's name for its agent, or the tab record's when herdr
-// gives none. Working, waiting and idle agents, and herdr's done, are never listed.
+// gives none. Working and waiting agents are never listed. An agent herdr has done or idle is listed
+// only as drive.Tidy's DoneOffBoard decides, once its story or epic has left origin's board (in.Origin reads
+// it, and the worktree, only for such an agent): closed when its worktree holds nothing to lose, and
+// kept, with what it holds, when it does.
 //
 // herdr's state comes from panes.AgentState with no session: retired is a rename in herdr, which no
-// session reports, so this is the one caller that reads herdr's word for a Claude agent.
+// session reports, so this is the one caller that reads herdr's word for a Claude agent. Its done or
+// idle closes nothing alone: the item must be off the board and the worktree must hold nothing.
 //
 // The error is a list tidy_panes.py raised on, so tidy closes nothing: either list not JSON as
 // json.loads reads it, with no result.agents or result.panes, or with no list there (an empty
@@ -130,15 +152,23 @@ func tidyPanes(st iface.Store, in tidyInput) ([]tidyPane, error) {
 		if state != panes.Retired && panes.UnhashableStatus(a) {
 			return nil, fmt.Errorf("herdr's agent in pane %s has a status that is a list or an object", r.Pane)
 		}
-		reason := ""
+		reason, keep := "", false
 		switch state {
 		case panes.Empty:
 			reason = tidyReasonEmpty
 		case panes.Retired:
 			reason = tidyReasonRetired
+		default:
+			cwd, _ := a.Get(tidyKeyCwd)
+			dir, _ := cwd.(string)
+			done := drive.DoneAgent{Record: r.Name, Tab: r.Tab, Cwd: dir, State: state}
+			var closes bool
+			rule := drive.Tidy{Project: in.Origin.project, Board: in.Origin.read, Lost: in.Origin.lost}
+			reason, closes = rule.DoneOffBoard(done)
+			keep = !closes
 		}
 		if reason != "" {
-			out = append(out, tidyPane{Pane: r.Pane, Name: name, Reason: reason, Tab: r.Tab})
+			out = append(out, tidyPane{Pane: r.Pane, Name: name, Reason: reason, Tab: r.Tab, Keep: keep})
 		}
 	}
 	return out, nil
@@ -257,4 +287,164 @@ func tidyAgentName(a pyjson.Object, recorded string) (name string, ok bool) {
 		return "", false // a BigInt is never 0, so it is truthy too
 	}
 	return recorded, true
+}
+
+// tidyBasesKey is the setting that names the base branches, as base_for reads it.
+const tidyBasesKey = "base_branches"
+
+// tidyGitBound is how long one of tidy's git runs may take.
+const tidyGitBound = 30 * time.Second
+
+// Where tidy reads origin's board: the clone's refs for origin, and the board's two folders.
+const (
+	tidyOriginRefs   = "refs/remotes/origin/"
+	tidyOriginHead   = tidyOriginRefs + "HEAD"
+	tidyOriginPrefix = "origin/"
+	tidyStories      = "stories/"
+	tidyEpics        = "epics/"
+	tidyBoardExt     = ".md"
+)
+
+// What a worktree holds that closing its agent's pane could leave behind.
+const (
+	tidyLostStatus  = "git status fails in its worktree"
+	tidyLostWork    = "its worktree has uncommitted work"
+	tidyLostHead    = "git could not read its worktree's HEAD"
+	tidyLostCommits = "its worktree has commits not on origin"
+	tidyLostBase    = "origin's base branch could not be told, so whether its worktree's HEAD is on origin is unknown"
+)
+
+// tidyOrigin reads, for drive.Tidy's DoneOffBoard, origin's board and what a worktree holds. It reads the
+// board once, on the first call, so a tidy with no done agent off the board runs no git.
+type tidyOrigin struct {
+	repo                  iface.Repo
+	store                 iface.Store
+	project, board, bases string // the frame's project and board, and the base_branches setting
+	read1                 bool
+	got                   drive.OriginBoard
+}
+
+// read is origin's board as this clone last fetched it: the files under the board's stories/ and
+// epics/ on refs/remotes/origin/<base>. The base is the first base_branches entry the clone has a
+// ref for, or origin's default branch (refs/remotes/origin/HEAD) when the list is empty, as base_for
+// picks it but with no fetch: a clone behind origin still lists a story that has left it, which keeps
+// its agent until a later tidy. A board outside the project's repo, a base it cannot tell, or a git
+// that fails gives a board that is not Known.
+func (o *tidyOrigin) read() drive.OriginBoard {
+	if o.read1 {
+		return o.got
+	}
+	o.read1 = true
+	base := o.baseBranch(o.project)
+	rel, ok := o.boardRel()
+	if base == "" || !ok {
+		return o.got
+	}
+	res, ok := o.git(o.project, "ls-tree", "-z", "--name-only", tidyOriginRefs+base, "--", rel+tidyStories, rel+tidyEpics)
+	if !ok {
+		return o.got
+	}
+	b := drive.OriginBoard{Stories: map[string]bool{}, Epics: map[string]bool{}, Known: true}
+	for _, p := range strings.Split(res, "\x00") {
+		if slug, ok := tidyItem(p, rel+tidyStories); ok {
+			b.Stories[slug] = true
+		} else if slug, ok := tidyItem(p, rel+tidyEpics); ok {
+			b.Epics[slug] = true
+		}
+	}
+	o.got = b
+	return b
+}
+
+// tidyItem is the slug of the board file p names right under dir, <dir><slug>.md.
+func tidyItem(p, dir string) (string, bool) {
+	file, ok := strings.CutPrefix(p, dir)
+	if !ok || strings.Contains(file, "/") {
+		return "", false
+	}
+	slug, ok := strings.CutSuffix(file, tidyBoardExt)
+	return slug, ok && slug != ""
+}
+
+// boardRel is the board's folder inside the project, "" or ending in /, as board_rel gives it, and
+// false when the board is outside the project, so origin's copy of it is not the project's to read.
+func (o *tidyOrigin) boardRel() (string, bool) {
+	project, err := o.store.RealPath(o.project)
+	if err != nil {
+		return "", false
+	}
+	board, err := o.store.RealPath(o.board)
+	if err != nil {
+		return "", false
+	}
+	rel, err := filepath.Rel(project, board)
+	switch {
+	case err != nil || rel == ".." || strings.HasPrefix(rel, "../"):
+		return "", false
+	case rel == ".":
+		return "", true
+	}
+	return filepath.ToSlash(rel) + "/", true
+}
+
+// baseBranch is origin's base branch as the clone at dir has it, or "" when it cannot tell. Each repo
+// has its own, as base_for <repo> reads it: a story with repo: works in a repo whose default branch
+// may differ from the project's.
+func (o *tidyOrigin) baseBranch(dir string) string {
+	if bases := strings.Fields(o.bases); len(bases) > 0 {
+		for _, b := range bases {
+			if _, ok := o.git(dir, "rev-parse", "-q", "--verify", tidyOriginRefs+b); ok {
+				return b
+			}
+		}
+		return ""
+	}
+	head, ok := o.git(dir, "symbolic-ref", "-q", "--short", tidyOriginHead)
+	if !ok {
+		return ""
+	}
+	return strings.TrimPrefix(strings.TrimSpace(head), tidyOriginPrefix)
+}
+
+// lost is what the worktree at dir holds that closing its agent's pane would leave behind, checked
+// as tidy_worktrees checks a worktree it removes: nothing uncommitted, and its HEAD on
+// origin/<its branch> or on origin's base branch in the worktree's own repo. A folder that is gone
+// holds nothing.
+func (o *tidyOrigin) lost(dir string) string {
+	if _, err := o.store.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	st, ok := o.git(dir, "status", "--porcelain", "--untracked-files=normal")
+	switch {
+	case !ok:
+		return tidyLostStatus
+	case st != "":
+		return tidyLostWork
+	}
+	head, ok := o.git(dir, "rev-parse", "--verify", "HEAD")
+	if head = strings.TrimSpace(head); !ok || head == "" {
+		return tidyLostHead
+	}
+	if branch, ok := o.git(dir, "symbolic-ref", "-q", "--short", "HEAD"); ok {
+		if _, on := o.git(dir, "merge-base", "--is-ancestor", head, tidyOriginRefs+strings.TrimSpace(branch)); on {
+			return ""
+		}
+	}
+	base := o.baseBranch(dir)
+	if base == "" {
+		return tidyLostBase
+	}
+	if _, on := o.git(dir, "merge-base", "--is-ancestor", head, tidyOriginRefs+base); on {
+		return ""
+	}
+	return tidyLostCommits
+}
+
+// git runs git in dir and gives its stdout, and whether it exited 0 in time.
+func (o *tidyOrigin) git(dir string, args ...string) (string, bool) {
+	res, err := o.repo.Run(iface.GitCall{Dir: dir, Bound: tidyGitBound, Args: args})
+	if err != nil || res.TimedOut || res.Code != 0 {
+		return "", false
+	}
+	return res.Stdout, true
 }
