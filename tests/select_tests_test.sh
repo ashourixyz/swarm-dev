@@ -76,6 +76,8 @@ for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' 
 echo 'echo floor' > "${G}/tests/watch_test.sh"
 # where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
 for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.
+for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
 echo 'echo floor' > "${G}/tests/review_held_test.sh"
 # login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
