@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes, shared by status and tidy (each python
-# imports it), so the two views agree.
+# bin/lib/panes.py: the one reader of this project's panes, shared by status (its python imports it) and
+# tidy (through its Go copy, internal/panes, in the binary's _tidy-panes entry), so the two views agree.
 #   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
 #     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
 #   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
@@ -56,12 +56,6 @@
 #     (never opened; nor is the one beside a .pub, only checked to exist), an agent ssh-add cannot reach,
 #     anything else it cannot read, and a call past SIGN_SECONDS (killed).
 #     It never signs or prompts, never runs gpg.ssh.program, and prints no key.
-#   test_running(info) -> True when, in one `ps -A -o pid=,ppid=,etime=,command=` read, a process
-#     under the pane's shell (herdr pane process-info's shell_pid in <info>; a ppid walk) runs a test
-#     suite (TEST_RUN: make with a test or check argument, a shell running scripts/test.sh, or the
-#     script itself): the agent is working, however quiet, and however long ago the run started (no
-#     TEST_RUN_STALLS limit: a builder's own full suite can run for hours). Never prints a command.
-#     Info or ps that cannot be read is no run.
 #   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
 #     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
 #     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
@@ -980,14 +974,11 @@ read_state() {
 # "a prompt" when its state does not say.
 waiting_for() { local w="${1#waiting: }"; [[ "${w}" != "$1" ]] || w="a prompt"; echo "${w}"; }
 
-# login_expired <name> — succeed when <name>'s Claude session stopped on an expired login (panes.py's
-# login_expired): only the user's /login clears it, so nudging or waiting on it is wasted.
-login_expired() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-sys.exit(0 if login_expired(*sys.argv[1:4]) else 1)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
-}
+# login_expired <name> — succeed when <name>'s Claude session stopped on an expired login: only the
+# user's /login clears it, so nudging or waiting on it is wasted. The binary's _login-expired entry
+# (cmd/swarm/login_expired.go) reads it by internal/sessions' LoginExpired, the last assistant entry or
+# prompt in the session's log, sidechain entries left out, with CLAUDE_PROJECTS taken as a glob pattern.
+login_expired() { binary_run _login-expired "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"; }
 
 # record_agent <role> <name> <kind> <model> <effort> <session> — append the agent's line; session is
 # '-' for codex.
@@ -1511,12 +1502,15 @@ s = sign_blocked(sys.argv[1]); print(s); sys.exit(0 if s == "blocked" else 1)' "
 }
 
 # test_running <target> — succeed when a process under pane <target>'s shell runs a test suite, however
-# long ago it started (panes.py's test_running, over herdr's process info for the pane and one ps read).
+# long ago it started: the agent is working, however quiet (no TEST_RUN_STALLS limit: a builder's own full
+# suite can run for hours). The binary's _test-running entry (cmd/swarm/test_running.go, internal/testrun)
+# answers, over herdr's process info for the pane and one `ps -A -o pid=,ppid=,etime=,command=` read: a
+# test suite is make with a test or check argument, a shell running scripts/test.sh, or the script itself,
+# and a ppid walk goes up from it to herdr's shell_pid. Info or ps that cannot be read is no run. Never
+# prints a command. binary_run runs in a subshell of its own: with no binary, or a build that fails, it
+# dies, and that ends the subshell alone, so the pane reads as running no test suite.
 test_running() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import test_running
-sys.exit(0 if test_running(sys.argv[1]) else 1)' "$(herdr pane process-info --pane "$1" 2>/dev/null || true)"
+  ( binary_run _test-running "$(herdr pane process-info --pane "$1" 2>/dev/null || true)" )
 }
 
 # usage_state <target> — print `dialog <option>` or `waiting` and succeed when the agent's pane is on
@@ -1611,9 +1605,10 @@ stall_py() {
 # tool result, in the log or its Task subagents' logs (<session>/subagents/*.jsonl). A compaction,
 # summary or background-task notice, which a hung session still writes, is no sign of life. Empty when
 # it has none. Never close's copy (SESSIONS_DIR): an archive says nothing
-# about a live agent.
+# about a live agent. The binary's _session-mtime entry (cmd/swarm/session_mtime.go) reads it. With no
+# binary, binary_run's die ends the $(...) a caller runs this in, which then reads no sign.
 session_mtime() {
-  python3 "${SWARM_HOME}/bin/lib/session_mtime.py" "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
+  binary_run _session-mtime "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
 }
 
 # longest_child <name> <target> — what a builder's foreground Bash tool call runs, from

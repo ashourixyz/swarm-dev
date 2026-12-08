@@ -1,8 +1,12 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 // If optimise starts taking an argument it does not know, or --file a number list it cannot use, so
@@ -28,5 +32,65 @@ func TestOptimiseArguments(t *testing.T) {
 func TestOptSegment(t *testing.T) {
 	if got := optSegment("release/v1.2_x~#"); got != "release%2Fv1.2_x~%23" {
 		t.Errorf("optSegment: %q", got)
+	}
+}
+
+// optTidyStub is a bin/swarm.sh whose tidy prints the file tidy-list beside it, after it records its
+// arguments in the file tidy-args; any other command fails.
+const optTidyStub = `#!/usr/bin/env bash
+d="$(dirname "$0")"
+[[ "$1" == tidy ]] || exit 9
+printf '%s\n' "$*" > "$d/tidy-args"
+cat "$d/tidy-list"
+`
+
+// optTidyRun runs the public optimise over a fixture project whose last tidy --yes was ago, with
+// tidy_minutes = 60 and a stub tidy whose list is list. It returns optimise's stdout and the stub's
+// arguments ("" when tidy never ran).
+func optTidyRun(t *testing.T, ago time.Duration, list string) (string, string) {
+	t.Helper()
+	home, project := t.TempDir(), t.TempDir()
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(project)) // no repo above it, so no gh read
+	for path, body := range map[string]string{
+		filepath.Join(home, "bin", "swarm.sh"):         optTidyStub,
+		filepath.Join(home, "bin", "tidy-list"):        list,
+		filepath.Join(project, ".swarm", "events.tsv"): time.Now().Add(-ago).UTC().Format(time.RFC3339) + "\ttidy\t-\tp\tok ~~ version=1\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := append(withHome(home), "SWARMDEV_PROJECT="+project, "SWARMDEV_BOARD="+filepath.Join(project, "docs"),
+		"SWARMDEV_CFG_tidy_minutes=60", "SWARMDEV_SRC_tidy_minutes=default")
+	r := runFixture(t, env, "", "optimise")
+	if r.code != 0 {
+		t.Fatalf("optimise: code %d, stderr %q", r.code, r.stderr)
+	}
+	args, _ := os.ReadFile(filepath.Join(home, "bin", "tidy-args"))
+	return r.stdout, string(args)
+}
+
+// If optimise stops flagging an overdue tidy that tidy's list says has a pane to close, counts a
+// worktree tidy keeps (one with uncommitted work), runs tidy with --yes, or runs it when the last tidy
+// is recent, this goes red.
+func TestOptimiseOverdueTidy(t *testing.T) {
+	item := "1. tidy: the last swarm.sh tidy --yes was 180 min ago, more than 2 times tidy_minutes (60 min), " +
+		"and swarm.sh tidy lists 1 pane or worktree it would tidy. Fix: swarm.sh tidy --yes.\n"
+	pane := "  review-a-done  retired  [tabs-1 w1:p2]\n(swarm.sh tidy --yes closes them)\nworktrees: none under /p-wt\n"
+	out, args := optTidyRun(t, 3*time.Hour, pane)
+	if !strings.HasPrefix(out, item) || args != "tidy\n" {
+		t.Errorf("an overdue tidy with a closable pane: stdout %q, tidy ran with %q; want it to start %q, and tidy alone", out, args, item)
+	}
+	kept := "no pane to close\nworktrees under /p-wt:\n  keep    wip  it has uncommitted work\nno worktree to remove\n"
+	out, args = optTidyRun(t, 3*time.Hour, kept)
+	if strings.Contains(out, "tidy --yes") || args != "tidy\n" {
+		t.Errorf("an overdue tidy whose only worktree has uncommitted work: stdout %q, tidy ran with %q; want no tidy item, tidy alone", out, args)
+	}
+	out, args = optTidyRun(t, 30*time.Minute, pane)
+	if strings.Contains(out, "tidy --yes") || args != "" {
+		t.Errorf("a recent tidy: stdout %q, tidy ran with %q; want no tidy item, and no tidy run", out, args)
 	}
 }

@@ -5,7 +5,9 @@
 # it starts, ok or FAIL with its seconds as it ends, and once a phase is over, the log of each file in
 # it that failed. A file passes only on its job's ok result. Under a cap in ~/.swarm/test-cap (below)
 # a run may first wait for a slot. Before any file runs, it builds ./cmd/swarm once and hands it to
-# every test in SWARMDEV_BIN (The binary, below). Exits 1 when any file failed, or when xargs stopped
+# every test in SWARMDEV_BIN (The binary, below), then asks it whether this machine starts processes too
+# slowly for a local run, and may run the files in docker or with a longer timeout (The slow-machine
+# check, below). Exits 1 when any file failed, or when xargs stopped
 # before every file had run, or before any file runs when the cap file holds no whole number, a slot
 # cannot be used, or the binary cannot be built (no go on PATH, or a failed build); an interrupt
 # (INT, HUP, TERM, PIPE) stops every job and its test at once, before the run exits, as the cleanup
@@ -61,6 +63,9 @@ stop_group() {
 # PYTHONDONTWRITEBYTECODE=1 for every file, and a python3 first on PATH that adds -B (The python3,
 # below): a python3 a test runs writes no __pycache__ into the checkout, where another test's cp of
 # the checkout could meet its half-written .pyc.<pid> file.
+# The two settings of the slow-machine check (below), read before the unset drops them.
+slow_check=on
+[[ -z "${SWARM_IN_DOCKER:-}" && "${SWARM_SLOW_CHECK:-}" != off ]] || slow_check=off
 for v in $(compgen -e); do case ${v} in SWARM_SLEEP_SCALE) ;; SWARM_*) unset "${v}" ;; esac; done
 export SWARM_SLEEP_SCALE="${SWARM_SLEEP_SCALE:-0.01}"
 export PYTHONDONTWRITEBYTECODE=1
@@ -404,6 +409,8 @@ log_run() {
 # shellcheck disable=SC2317,SC2329 # invoked by the EXIT trap
 cleanup() {
   local rc=$? j i g left
+  # A run in docker (the slow-machine check): TERM its runner, which stops and removes the container.
+  [[ -z "${docker_pid}" ]] || { kill -TERM "${docker_pid}"; wait "${docker_pid}"; } 2>/dev/null
   if [[ -n "${run}" ]]; then
     if [[ -n "${phase}" ]]; then
       kill -TERM -- "-${phase}" 2>/dev/null
@@ -430,7 +437,7 @@ cleanup() {
   free_slot
 }
 # Set before the start line, so every exit after it, a trapped signal's too, writes the end line.
-run="" phase=""
+run="" phase="" docker_pid=""
 trap cleanup EXIT
 log_run "" "" ""
 
@@ -527,6 +534,47 @@ if real_py="$(python3 -c 'import sys; print(sys.executable)' 2> /dev/null)" && [
   printf "#!/bin/sh\nexec '%s' -B \"\$@\"\n" "${q}" > "${run}/py/python3" && chmod +x "${run}/py/python3" || exit 1
   export PATH="${run}/py:${PATH}"
 fi
+# The slow-machine check. Where every process start is slow (a virus scanner that checks each one), a
+# local run times out, or outlives the session that started it. So once the binary is built, and before
+# any file runs, a run asks it: `_slow-machine --timeout <limit> <files>` times a few process starts and
+# prints its lines, which the run prints, the verdict first. The decision is the binary's.
+#  - docker: the run frees its slot and runs scripts/test-docker.sh, what make test-docker runs, with
+#    the files it picked (SHARD applied) in TESTS and its JOBS, then exits with its status. The
+#    container's runs-log lines go where this run's do, beside this run's own two lines. An interrupt
+#    TERMs that runner, which stops and removes the container (cleanup, above).
+#  - timeout <n>: each file's watchdog gets n seconds in place of TEST_FILE_TIMEOUT, and the run goes on.
+#  - fast, or a check that fails or gives a line this runner does not know: the run goes on as it would.
+# A nested run skips it, and so does any run started under a run's tests, nested or not: the run exports
+# TEST_SH_SLOW_CHECK to its jobs, so a test's make test is never sent to docker. A run inside the
+# container (SWARM_IN_DOCKER, which test-docker.sh sets there), a run with SWARM_SLOW_CHECK=off and a run
+# with no binary skip it too. So nothing redirects twice.
+if [[ "${slow_check}" == on && -z "${nested}" && -z "${TEST_SH_SLOW_CHECK:-}" && -n "${SWARMDEV_BIN:-}" ]]; then
+  # A phase, so an interrupt stops a probe that hangs at once, as it stops the build.
+  slow_rc=0
+  start_phase /dev/null "${SWARMDEV_BIN}" _slow-machine --timeout "${limit}" "$@" > "${run}/slow" || slow_rc=$?
+  slow_out="$(cat "${run}/slow")"
+  [[ -z "${slow_out}" ]] || printf '%s\n' "${slow_out}"
+  verdict="${slow_out%%$'\n'*}"
+  if ((slow_rc != 0)); then
+    echo "test.sh: the slow-machine check failed (exit ${slow_rc}), so this run goes on here as on a fast machine" >&2
+  elif [[ "${verdict}" == docker ]]; then
+    free_slot   # the container takes no slot under the cap, as make test-docker takes none
+    # TESTS is the files this run picked, SHARD already applied, so the container's own SLOW and SERIAL
+    # cannot pick others; JOBS reaches it from this run's environment, as make gave it.
+    env -u SHARD TEST_RUNS_LOG="${runs_log}" TESTS="$*" bash "${bin_tree}/scripts/test-docker.sh" < /dev/null &
+    docker_pid=$!
+    rc=0
+    wait "${docker_pid}" || rc=$?
+    docker_pid=""
+    exit "${rc}"
+  elif [[ "${verdict}" =~ ^timeout\ ([1-9][0-9]*)$ ]]; then
+    limit="${BASH_REMATCH[1]}"
+    export TEST_FILE_TIMEOUT="${limit}"
+  elif [[ "${verdict}" != fast ]]; then
+    echo "test.sh: the slow-machine check gave '${verdict}', which this runner does not know, so this run goes on here as on a fast machine" >&2
+  fi
+fi
+export TEST_SH_SLOW_CHECK=1
 if [[ ${#par[@]} -gt 0 ]]; then
   printf '%s\0' "${par[@]}" > "${run}/files"
   start_phase "${run}/files" xargs -0 -P "${JOBS:-4}" -n 1 bash "$0" --one "${run}"

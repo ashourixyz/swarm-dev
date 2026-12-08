@@ -24,6 +24,8 @@
 # make test status otherwise. When it ends, an interrupt or a TERM to its PID included, it stops the
 # container (TERM, so its make test writes its end line, then KILL after STOP_SECONDS) and removes it by
 # name, since a killed docker run client leaves its container running.
+# scripts/test.sh runs this too, in place of its own run, when the slow-machine check says docker; the
+# container's scripts/test.sh sees SWARM_IN_DOCKER and skips that check.
 # The container runs on this machine's own CPU type (arm64 on an Apple Silicon Mac), where CI's runner
 # is amd64: an emulated amd64 run would lose the speed this is for.
 set -euo pipefail
@@ -161,8 +163,10 @@ make_args=(test "JOBS=${JOBS:-${CPUS}}")
 
 # Go's build cache lives in a docker volume of its own, kept between runs, so a run's go build of
 # ./cmd/swarm compiles only what changed; the volume is docker's, not the checkout's.
+# SWARM_IN_DOCKER tells the container's scripts/test.sh it runs inside: it skips the slow-machine check, so
+# a run sent here is never sent to docker again.
 run_args=(run --rm --init --name "${name}" --label "${IMAGE_REPO}=1" --cpus "${CPUS}" --volume "${tree}:/src:ro"
-  --volume "${IMAGE_REPO}-gocache:/home/runner/.cache/go-build")
+  --volume "${IMAGE_REPO}-gocache:/home/runner/.cache/go-build" --env SWARM_IN_DOCKER=1)
 # The git the copy needs, from the checkout's common dir: the commit and branch checked out here, every
 # origin branch and tag, and origin's URL, so a test that reads git (origin/main, the branch) sees what it
 # would see here. The copy borrows the objects through git's alternates, reading them in place.

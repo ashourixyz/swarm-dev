@@ -86,8 +86,8 @@ internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cas
 # next_release_test.sh run the gate through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/doctor/** cmd/swarm/doctor*.go	tests/doctor_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The slow-machine check and its entry, run by nothing yet: go test covers its rules; these are the Go floor.
-internal/slowmachine/** cmd/swarm/slow_machine*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The slow-machine check and its entry: go test covers its rules; scripts/test.sh runs it before a local run, which select_tests_test.sh drives; the rest are the Go floor.
+internal/slowmachine/** cmd/swarm/slow_machine*.go	tests/select_tests_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/stalls/** cmd/swarm/stalls*.go	tests/stalls_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/next_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The clash check's rows and their entry (touches_rows' Go): story --strict reads them, which
@@ -110,6 +110,10 @@ internal/sections/** cmd/swarm/section*.go bin/sections/**	tests/conductor_wakes
 # wake_action_floor's _wake-delay entry: conductor_wakes_test.sh drives the conductor's watch through it.
 # The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# tidy's pick of the panes to close and its _tidy-panes entry: agent_state_test.sh runs tidy --yes through
+# it, and nopy_test.sh runs fx_tidy and fx_tidy_panes_body with python3 stubbed. The Go row's tests are its
+# floor, since a path takes this row and not that one.
+cmd/swarm/tidy_panes*.go	tests/agent_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it beside the fallback, and
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.
@@ -118,6 +122,10 @@ internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh te
 # nopy_test.sh runs fx_where and fx_agent_where_body with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 cmd/swarm/agent_where*.go	tests/where_test.sh tests/agent_labels_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and
+# next on a conductor, review_agent_test.sh an unclear review-agent start, and nopy_test.sh runs
+# fx_login_expired_body with python3 stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/login_expired*.go	tests/epic_wait_test.sh tests/next_agents_test.sh tests/review_agent_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
