@@ -184,7 +184,7 @@ Records:
 - `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
-- `swarm.sh handover <dir>`: what another machine needs that git does not carry.
+- `swarm.sh handover <dir>`: what another machine needs that git does not carry, copying from `.swarm/` only the records it lists.
 - `swarm.sh dataset`: one JSON line per merged story, its plan beside what the build took.
 
 Never run `flow`, `outcomes`, `retro` or `dataset` against the real repo in a loop: see [Working on this repository](#working-on-this-repository).
