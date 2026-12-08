@@ -6345,16 +6345,27 @@ upgrade_detach() {
 UPGRADE_LIST_TENTHS=300
 
 # upgrade_detach_list <log> <from> <pid> — print the `will move:` line the detached worker <pid> writes
-# to <log> past byte <from>, once it is there; when the worker ends or UPGRADE_LIST_TENTHS passes
-# first, say that its log names them.
+# to <log> past byte <from>, once it is there, after the block of what changed the worker wrote before
+# it (upgrade_detach_whats_new); when the worker ends or UPGRADE_LIST_TENTHS passes first, say that its
+# log names them.
 upgrade_detach_list() {
   local i line
   for ((i = 0; i < UPGRADE_LIST_TENTHS; i++)); do
-    line="$(tail -c "+$(($2 + 1))" "$1" 2>/dev/null | grep -m1 '^will move:')" && { printf '%s\n' "${line}"; return 0; }
+    if line="$(tail -c "+$(($2 + 1))" "$1" 2>/dev/null | grep -m1 '^will move:')"; then
+      upgrade_detach_whats_new "$1" "$2"
+      printf '%s\n' "${line}"; return 0
+    fi
     kill -0 "$3" 2>/dev/null || break
     sleep 0.1
   done
   echo "will move: not read yet; its log names the agents once it has read herdr's list"
+}
+
+# upgrade_detach_whats_new <log> <from> — print the block upgrade_whats_new wrote to <log> past byte
+# <from>, which the worker writes before its `will move:` line: from its `What changed from ` line up
+# to its `Release pages: ` line. It prints nothing when there is none.
+upgrade_detach_whats_new() {
+  tail -c "+$(($2 + 1))" "$1" 2>/dev/null | awk '/^will move:/ { exit } /^What changed from / { p = 1 } p { print } /^Release pages: / { p = 0 }'
 }
 
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
@@ -6492,7 +6503,7 @@ upgrade_reread() {
   fi
   prev=""; [[ ! -f "${d}/list" ]] || prev="$(upgrade_open < "${d}/list")"
   upgrade_list "$1" "$2" > "${d}/list"
-  if [[ -e "${d}/checked" ]]; then upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
+  if [[ -e "${d}/checked" ]]; then upgrade_whats_new_once "$2"; upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && ( "${cur}" == old || -e "${d}/hand-${name}" ) ]] || continue
     ! grep -q "^${name}"$'\t' "${d}/list" || continue   # loose-match: ok agent names are [a-z0-9_-], anchored by ^ and a tab
@@ -6506,10 +6517,35 @@ upgrade_reread() {
 # upgrade_will_move <version> — print the run's `will move:` line, once, before any agent is touched:
 # the agents in the run's list (list) not on <version>, less those skipped as closed (upgrade_open),
 # or none, saying why. upgrade_detach prints it for a detached run, as merge --release --upgrade does.
+# Before it, upgrade_whats_new_once prints what changed since the oldest version among those agents.
 upgrade_will_move() {
   local names
+  upgrade_whats_new_once "$1"
   names="$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')"
   echo "will move:${names:- none (no agent in its scope is on a version older than $1, closed ones left out)}"
+}
+
+# upgrade_whats_new_once <version> — upgrade_whats_new for the agents in the run's list (list) not on
+# <version>, less those skipped as closed, once a run (its mark whatsnew): from the first round whose
+# herdr read worked, before any agent of it is touched, so a run whose first read failed prints it too.
+upgrade_whats_new_once() {
+  [[ ! -e "${UPGRADE_DIR}/whatsnew" ]] || return 0
+  : > "${UPGRADE_DIR}/whatsnew"
+  upgrade_whats_new "$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')" "$1"
+}
+
+# upgrade_whats_new <names> <version> — when the oldest version the agents in <names> run
+# (agent_version, unknown ones left out) is older than <version>, print what each release since it
+# changed: the binary's _whats-new block, read from this plugin's repo (plugin_repo). It prints
+# nothing when no agent is on an older version or the repo is unknown, and never fails the upgrade.
+# The port-upgrade epic carries this call into Go.
+upgrade_whats_new() {
+  local n old repo
+  # shellcheck disable=SC2086 # <names> is a space-separated list
+  old="$({ for n in $1; do agent_version "${n}"; done; echo "$2"; } | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
+  [[ -n "${old}" && "${old}" != "$2" ]] || return 0
+  repo="$(plugin_repo)" || return 0
+  binary_run _whats-new "${repo}" "${old}" "$2" </dev/null || true
 }
 
 # upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round
