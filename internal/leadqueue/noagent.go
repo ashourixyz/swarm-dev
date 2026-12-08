@@ -27,9 +27,9 @@ type NoAgentBoard interface {
 // a Unix time. Name is agent_name with its limit, report.AgentNameCut.
 type NoAgentInput struct {
 	Rows         [][]string
-	Starts       []string // SWARM_NO_AGENT_STARTS, split on whitespace
-	NameMax      string   // SWARM_AGENT_NAME_MAX's raw value, "" when it is unset
-	Kinds        []string // SWARM_AGENT_KINDS, split on whitespace
+	Starts       []string // the commands whose ok line starts an agent (bash's NO_AGENT_STARTS)
+	NameMax      string   // the agent name limit's raw value from the environment, "" when unset
+	Kinds        []string // the story kinds an agent builds (bash's AGENT_KINDS)
 	Since, Until string   // the window's local days, YYYY-MM-DD
 	Stop         float64
 	Board        NoAgentBoard
