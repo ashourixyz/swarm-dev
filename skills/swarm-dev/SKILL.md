@@ -43,6 +43,12 @@ builder, 60 minutes by default), `conflict:`, `unmerged:`, `no-review:`, `main-r
 false statements; the rest is logged as deferred. Each time a person steps in, log it with
 `swarm.sh intervene lead-hand|user-caught <cause> "<line>"`. The lead makes routine calls (restarts, reviews, conductors, load, a `--force-with-lease` push to a story branch after its same-diff and signed checks) without asking, and logs each the same way.
 
+## Combining story PRs
+
+Close each folded PR with the comment `combined into #<n>` (exact text, case-sensitive).
+Comment from the same login that closes it, or the story reopens and is rebuilt.
+What reconcile does next: `${CLAUDE_PLUGIN_ROOT}/docs/reference-lead.md`, § Commands, `swarm.sh reconcile`.
+
 ## Commands
 
 | Command | Use |
