@@ -1,0 +1,658 @@
+{
+ "cases": [
+  {
+   "name": "a fresh cache, then the relist from RELIST_DAYS before the newest cached day",
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+     "out": "[{\"total_count\": 5, \"workflow_runs\": [{\"id\": 3, \"name\": \"CI\", \"head_sha\": \"s3\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 2, \"created_at\": \"2026-11-28T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 2, \"name\": \"CI\", \"head_sha\": \"s2\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"failure\", \"run_attempt\": 1, \"created_at\": \"2026-11-26T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 1, \"name\": \"CI\", \"head_sha\": \"s1\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-21T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 4, \"name\": \"CI\", \"head_sha\": \"s4\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"created_at\": \"2026-11-22T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": \"x\", \"name\": \"CI\", \"head_sha\": \"sx\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-23T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-25&per_page=100"],
+     "out": "[{\"total_count\": 2, \"workflow_runs\": [{\"id\": 5, \"name\": \"CI\", \"head_sha\": \"s5\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-29T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 3, \"name\": \"CI\", \"head_sha\": \"s3\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"failure\", \"run_attempt\": 3, \"created_at\": \"2026-11-28T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=2026-11-20..2026-11-30&per_page=100"],
+     "out": "[{\"total_count\": 1, \"workflow_runs\": [{\"id\": 7, \"name\": \"CI\", \"head_sha\": \"s7\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-24T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=2026-11-21..2026-11-30&per_page=100"],
+     "out": "[{\"total_count\": 0, \"workflow_runs\": []}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "window_runs", "repo": "o/r", "created": ">=2026-11-20"},
+    {"do": "window_runs", "repo": "o/q", "created": "2026-11-20..2026-11-30"}
+   ],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": [
+      "[[[{\"databaseId\": 3, \"headSha\": \"s3\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-28T10:00:00Z\"}, {\"databaseId\": 2, \"headSha\": \"s2\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-26T10:00:00Z\"}, {\"databaseId\": 1, \"headSha\": \"s1\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}], true], []]",
+      "[[[{\"databaseId\": 7, \"headSha\": \"s7\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-24T10:00:00Z\"}], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=2026-11-20..2026-11-30&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--q/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-24\", \"items\": {\"7\": {\"databaseId\": 7, \"headSha\": \"s7\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-24T10:00:00Z\"}}}",
+      "o--r/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-28\", \"items\": {\"3\": {\"databaseId\": 3, \"headSha\": \"s3\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-28T10:00:00Z\"}, \"2\": {\"databaseId\": 2, \"headSha\": \"s2\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-26T10:00:00Z\"}, \"1\": {\"databaseId\": 1, \"headSha\": \"s1\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/q/actions/runs?created=2026-11-20..2026-11-30&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    },
+    {
+     "results": [
+      "[[[{\"databaseId\": 3, \"headSha\": \"s3\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 3, \"createdAt\": \"2026-11-28T10:00:00Z\"}, {\"databaseId\": 2, \"headSha\": \"s2\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-26T10:00:00Z\"}, {\"databaseId\": 1, \"headSha\": \"s1\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}, {\"databaseId\": 5, \"headSha\": \"s5\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}], true], []]",
+      "[[[{\"databaseId\": 7, \"headSha\": \"s7\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-24T10:00:00Z\"}], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-25&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=2026-11-21..2026-11-30&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--q/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-24\", \"items\": {\"7\": {\"databaseId\": 7, \"headSha\": \"s7\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-24T10:00:00Z\"}}}",
+      "o--r/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-29\", \"items\": {\"3\": {\"databaseId\": 3, \"headSha\": \"s3\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 3, \"createdAt\": \"2026-11-28T10:00:00Z\"}, \"2\": {\"databaseId\": 2, \"headSha\": \"s2\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-26T10:00:00Z\"}, \"1\": {\"databaseId\": 1, \"headSha\": \"s1\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}, \"5\": {\"databaseId\": 5, \"headSha\": \"s5\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/q/actions/runs?created=2026-11-21..2026-11-30&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "a cached listing with a hole, listed again first, and one the window does not reach",
+   "seed": {
+    "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-24\", \"items\": {\"10\": {\"databaseId\": 10, \"headSha\": \"s10\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-05T10:00:00Z\"}, \"11\": {\"databaseId\": 11, \"headSha\": \"s11\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}}, \"hole\": [\"2026-11-10\", \"2026-11-12\"]}",
+    "o--q/runs.json": "{\"from\": \"2026-09-20\", \"next\": \"2026-11-28\", \"items\": {\"15\": {\"databaseId\": 15, \"headSha\": \"s15\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}}, \"hole\": [\"2026-10-01\", \"2026-10-02\"]}"
+   },
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-10..2026-11-12&per_page=100"],
+     "out": "[{\"total_count\": 2, \"workflow_runs\": [{\"id\": 13, \"name\": \"CI\", \"head_sha\": \"s13\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-12T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 12, \"name\": \"CI\", \"head_sha\": \"s12\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-11T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-21..2026-11-30&per_page=100"],
+     "out": "[{\"total_count\": 1, \"workflow_runs\": [{\"id\": 14, \"name\": \"CI\", \"head_sha\": \"s14\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-29T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-26..2026-11-30&per_page=100"],
+     "out": "[{\"total_count\": 0, \"workflow_runs\": []}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=2026-11-25..2026-11-30&per_page=100"],
+     "out": "[{\"total_count\": 0, \"workflow_runs\": []}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [
+    {"do": "window_runs", "repo": "o/r", "created": "2026-11-08..2026-11-30"},
+    {"do": "window_runs", "repo": "o/q", "created": "2026-11-20..2026-11-30"}
+   ],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": [
+      "[[[{\"databaseId\": 11, \"headSha\": \"s11\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}, {\"databaseId\": 13, \"headSha\": \"s13\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-12T10:00:00Z\"}, {\"databaseId\": 12, \"headSha\": \"s12\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-11T10:00:00Z\"}, {\"databaseId\": 14, \"headSha\": \"s14\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}], true], []]",
+      "[[[{\"databaseId\": 15, \"headSha\": \"s15\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-10..2026-11-12&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-21..2026-11-30&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=2026-11-25..2026-11-30&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--q/runs.json": "{\"from\": \"2026-09-20\", \"next\": \"2026-11-28\", \"items\": {\"15\": {\"databaseId\": 15, \"headSha\": \"s15\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}}, \"hole\": [\"2026-10-01\", \"2026-10-02\"]}",
+      "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-29\", \"items\": {\"10\": {\"databaseId\": 10, \"headSha\": \"s10\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-05T10:00:00Z\"}, \"11\": {\"databaseId\": 11, \"headSha\": \"s11\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}, \"13\": {\"databaseId\": 13, \"headSha\": \"s13\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-12T10:00:00Z\"}, \"12\": {\"databaseId\": 12, \"headSha\": \"s12\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-11T10:00:00Z\"}, \"14\": {\"databaseId\": 14, \"headSha\": \"s14\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/q/actions/runs?created=2026-11-25..2026-11-30&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 3
+    },
+    {
+     "results": [
+      "[[[{\"databaseId\": 11, \"headSha\": \"s11\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}, {\"databaseId\": 13, \"headSha\": \"s13\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-12T10:00:00Z\"}, {\"databaseId\": 12, \"headSha\": \"s12\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-11T10:00:00Z\"}, {\"databaseId\": 14, \"headSha\": \"s14\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}], true], []]",
+      "[[[{\"databaseId\": 15, \"headSha\": \"s15\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-26..2026-11-30&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=2026-11-25..2026-11-30&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--q/runs.json": "{\"from\": \"2026-09-20\", \"next\": \"2026-11-28\", \"items\": {\"15\": {\"databaseId\": 15, \"headSha\": \"s15\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}}, \"hole\": [\"2026-10-01\", \"2026-10-02\"]}",
+      "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-29\", \"items\": {\"10\": {\"databaseId\": 10, \"headSha\": \"s10\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-05T10:00:00Z\"}, \"11\": {\"databaseId\": 11, \"headSha\": \"s11\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}, \"13\": {\"databaseId\": 13, \"headSha\": \"s13\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-12T10:00:00Z\"}, \"12\": {\"databaseId\": 12, \"headSha\": \"s12\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-11T10:00:00Z\"}, \"14\": {\"databaseId\": 14, \"headSha\": \"s14\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/q/actions/runs?created=2026-11-25..2026-11-30&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "a range cut at its limit, listed again to the oldest day it reached, then cut with no way on",
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+     "out": "[{\"total_count\": 5, \"workflow_runs\": [{\"id\": 21, \"name\": \"CI\", \"head_sha\": \"s21\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-28T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 20, \"name\": \"CI\", \"head_sha\": \"s20\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-27T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-27&per_page=100"],
+     "out": "[{\"total_count\": 4, \"workflow_runs\": [{\"id\": 20, \"name\": \"CI\", \"head_sha\": \"s20\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-27T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 23, \"name\": \"CI\", \"head_sha\": \"s23\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-25T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-25&per_page=100"],
+     "out": "[{\"total_count\": 3, \"workflow_runs\": [{\"id\": 23, \"name\": \"CI\", \"head_sha\": \"s23\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-25T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-25&per_page=100"],
+     "out": "[{\"total_count\": 3, \"workflow_runs\": [{\"id\": 24, \"name\": \"CI\", \"head_sha\": \"s24\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-20T23:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-25&per_page=100"],
+     "out": "[{\"total_count\": 0, \"workflow_runs\": []}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [{"do": "window_runs", "repo": "o/r", "created": ">=2026-11-20"}],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": [
+      "[[[{\"databaseId\": 21, \"headSha\": \"s21\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-28T10:00:00Z\"}, {\"databaseId\": 20, \"headSha\": \"s20\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}, {\"databaseId\": 23, \"headSha\": \"s23\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-25T10:00:00Z\"}], false], [\"flaky tests: gh listed 1 of the 3 runs of o/r created 2026-11-20..2026-11-25, the newest; the rest are left out\"]]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-27&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-25&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-28\", \"items\": {\"21\": {\"databaseId\": 21, \"headSha\": \"s21\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-28T10:00:00Z\"}, \"20\": {\"databaseId\": 20, \"headSha\": \"s20\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}, \"23\": {\"databaseId\": 23, \"headSha\": \"s23\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-25T10:00:00Z\"}}, \"hole\": [\"2026-11-20\", \"2026-11-25\"]}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=2026-11-20..2026-11-25&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 3
+    },
+    {
+     "results": [
+      "[[[{\"databaseId\": 21, \"headSha\": \"s21\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-28T10:00:00Z\"}, {\"databaseId\": 20, \"headSha\": \"s20\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}, {\"databaseId\": 23, \"headSha\": \"s23\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-25T10:00:00Z\"}, {\"databaseId\": 24, \"headSha\": \"s24\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-20T23:00:00Z\"}], false], [\"flaky tests: gh listed 1 of the 3 runs of o/r created 2026-11-20..2026-11-25, the newest; the rest are left out\"]]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-25&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-25&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-28\", \"items\": {\"21\": {\"databaseId\": 21, \"headSha\": \"s21\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-28T10:00:00Z\"}, \"20\": {\"databaseId\": 20, \"headSha\": \"s20\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}, \"23\": {\"databaseId\": 23, \"headSha\": \"s23\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-25T10:00:00Z\"}, \"24\": {\"databaseId\": 24, \"headSha\": \"s24\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-20T23:00:00Z\"}}, \"hole\": [\"2026-11-20\", \"2026-11-20\"]}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-11-25&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "the cap reached mid-range",
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+     "out": "[{\"total_count\": 5, \"workflow_runs\": [{\"id\": 30, \"name\": \"CI\", \"head_sha\": \"s30\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-27T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [{"do": "spend", "times": 99}, {"do": "window_runs", "repo": "o/r", "created": ">=2026-11-20"}],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": ["null", "[{\"stop\": \"its cap of 100 gh invocations\"}, []]"],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-20\", \"items\": {\"30\": {\"databaseId\": 30, \"headSha\": \"s30\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 100
+    },
+    {
+     "results": ["null", "[{\"stop\": \"its cap of 100 gh invocations\"}, []]"],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-20\", \"items\": {\"30\": {\"databaseId\": 30, \"headSha\": \"s30\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 100
+    }
+   ]
+  },
+  {
+   "name": "the rate limit spent by a listing",
+   "seed": {
+    "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-24\", \"items\": {\"31\": {\"databaseId\": 31, \"headSha\": \"s31\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}}}"
+   },
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-21&per_page=100"],
+     "out": "",
+     "err": "API rate limit exceeded for user ID 1.\n",
+     "exit": 1,
+     "times": 1
+    }
+   ],
+   "steps": [{"do": "window_runs", "repo": "o/r", "created": ">=2026-11-20"}],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": ["[{\"stop\": \"gh's rate limit (API rate limit exceeded for user ID 1.)\"}, []]"],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-21&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-24\", \"items\": {\"31\": {\"databaseId\": 31, \"headSha\": \"s31\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-11-21&per_page=100: API rate limit exceeded for user ID 1.",
+     "limit": "API rate limit exceeded for user ID 1.",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "a day past RUN_DAYS dropped with a hole that ends before it, and a window that starts before them",
+   "seed": {
+    "o--r/runs.json": "{\"from\": \"2026-08-01\", \"next\": \"2026-11-28\", \"items\": {\"40\": {\"databaseId\": 40, \"headSha\": \"s40\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-08-15T10:00:00Z\"}, \"41\": {\"databaseId\": 41, \"headSha\": \"s41\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-09-01T10:00:00Z\"}, \"42\": {\"databaseId\": 42, \"headSha\": \"s42\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-09-02T10:00:00Z\"}, \"43\": {\"databaseId\": 43, \"headSha\": \"s43\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}}, \"hole\": [\"2026-08-10\", \"2026-08-20\"]}"
+   },
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-25&per_page=100"],
+     "out": "[{\"total_count\": 0, \"workflow_runs\": []}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=%3E%3D2026-08-01&per_page=100"],
+     "out": "[{\"total_count\": 3, \"workflow_runs\": [{\"id\": 46, \"name\": \"CI\", \"head_sha\": \"s46\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-01T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 45, \"name\": \"CI\", \"head_sha\": \"s45\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-08-01T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 44, \"name\": \"CI\", \"head_sha\": \"s44\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-07-31T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "window_runs", "repo": "o/r", "created": ">=2026-11-01"},
+    {"do": "window_runs", "repo": "o/q", "created": ">=2026-08-01"}
+   ],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": [
+      "[[[{\"databaseId\": 43, \"headSha\": \"s43\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}], true], []]",
+      "[[[{\"databaseId\": 46, \"headSha\": \"s46\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\"}, {\"databaseId\": 45, \"headSha\": \"s45\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-08-01T10:00:00Z\"}], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-25&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=%3E%3D2026-08-01&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--q/runs.json": "{\"from\": \"2026-08-01\", \"next\": \"2026-11-01\", \"items\": {\"46\": {\"databaseId\": 46, \"headSha\": \"s46\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-01T10:00:00Z\"}, \"45\": {\"databaseId\": 45, \"headSha\": \"s45\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-08-01T10:00:00Z\"}}}",
+      "o--r/runs.json": "{\"from\": \"2026-09-02\", \"next\": \"2026-11-28\", \"items\": {\"42\": {\"databaseId\": 42, \"headSha\": \"s42\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-09-02T10:00:00Z\"}, \"43\": {\"databaseId\": 43, \"headSha\": \"s43\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-27T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/q/actions/runs?created=%3E%3D2026-08-01&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "a run still in progress, a rerun of a cached run, and a queued run a runner never came for",
+   "seed": {
+    "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-25\", \"items\": {\"50\": {\"databaseId\": 50, \"headSha\": \"s50\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-24T10:00:00Z\"}, \"51\": {\"databaseId\": 51, \"headSha\": \"s51\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-23T10:00:00Z\"}}}"
+   },
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-22&per_page=100"],
+     "out": "[{\"total_count\": 5, \"workflow_runs\": [{\"id\": 55, \"name\": \"CI\", \"head_sha\": \"s55\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-30T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 53, \"name\": \"CI\", \"head_sha\": \"s53\", \"event\": \"push\", \"status\": \"queued\", \"conclusion\": null, \"run_attempt\": 1, \"created_at\": \"2026-11-30T13:00:00Z\", \"html_url\": \"u\"}, {\"id\": 54, \"name\": \"CI\", \"head_sha\": \"s54\", \"event\": \"push\", \"status\": \"in_progress\", \"conclusion\": null, \"run_attempt\": 1, \"created_at\": \"2026-11-29T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 52, \"name\": \"CI\", \"head_sha\": \"s52\", \"event\": \"push\", \"status\": \"queued\", \"conclusion\": null, \"run_attempt\": 1, \"created_at\": \"2026-11-23T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 50, \"name\": \"CI\", \"head_sha\": \"s50\", \"event\": \"push\", \"status\": \"in_progress\", \"conclusion\": null, \"run_attempt\": 2, \"created_at\": \"2026-11-24T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-21&per_page=100"],
+     "out": "[{\"total_count\": 3, \"workflow_runs\": [{\"id\": 53, \"name\": \"CI\", \"head_sha\": \"s53\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-30T13:00:00Z\", \"html_url\": \"u\"}, {\"id\": 54, \"name\": \"CI\", \"head_sha\": \"s54\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"failure\", \"run_attempt\": 1, \"created_at\": \"2026-11-29T10:00:00Z\", \"html_url\": \"u\"}, {\"id\": 50, \"name\": \"CI\", \"head_sha\": \"s50\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 2, \"created_at\": \"2026-11-24T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [{"do": "window_runs", "repo": "o/r", "created": ">=2026-11-20"}],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": [
+      "[[[{\"databaseId\": 51, \"headSha\": \"s51\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-23T10:00:00Z\"}, {\"databaseId\": 55, \"headSha\": \"s55\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-30T10:00:00Z\"}], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-22&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-24\", \"items\": {\"51\": {\"databaseId\": 51, \"headSha\": \"s51\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-23T10:00:00Z\"}, \"55\": {\"databaseId\": 55, \"headSha\": \"s55\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-30T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-11-22&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 1
+    },
+    {
+     "results": [
+      "[[[{\"databaseId\": 51, \"headSha\": \"s51\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-23T10:00:00Z\"}, {\"databaseId\": 55, \"headSha\": \"s55\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-30T10:00:00Z\"}, {\"databaseId\": 53, \"headSha\": \"s53\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-30T13:00:00Z\"}, {\"databaseId\": 54, \"headSha\": \"s54\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}, {\"databaseId\": 50, \"headSha\": \"s50\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-24T10:00:00Z\"}], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-21&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-30\", \"items\": {\"51\": {\"databaseId\": 51, \"headSha\": \"s51\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-23T10:00:00Z\"}, \"55\": {\"databaseId\": 55, \"headSha\": \"s55\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-30T10:00:00Z\"}, \"53\": {\"databaseId\": 53, \"headSha\": \"s53\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-30T13:00:00Z\"}, \"54\": {\"databaseId\": 54, \"headSha\": \"s54\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-29T10:00:00Z\"}, \"50\": {\"databaseId\": 50, \"headSha\": \"s50\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 2, \"createdAt\": \"2026-11-24T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-11-21&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 1
+    }
+   ]
+  },
+  {
+   "name": "gh cannot list the runs",
+   "seed": {
+    "o--q/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-24\", \"items\": {\"61\": {\"databaseId\": 61, \"headSha\": \"s61\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}}}"
+   },
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+     "out": "",
+     "err": "HTTP 404: Not Found (https://api.github.com/repos/o/r/actions/runs)\n",
+     "exit": 1,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=%3E%3D2026-11-21&per_page=100"],
+     "out": "{}",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "window_runs", "repo": "o/r", "created": ">=2026-11-20"},
+    {"do": "window_runs", "repo": "o/q", "created": ">=2026-11-20"}
+   ],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": [
+      "[[null, false], [\"flaky tests: left out the runs of o/r created >=2026-11-20: gh api --paginate --slurp repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100: HTTP 404: Not Found (https://api.github.com/repos/o/r/actions/runs)\"]]",
+      "[[null, false], [\"flaky tests: left out the runs of o/q created >=2026-11-21: gh api --paginate --slurp repos/o/q/actions/runs?created=%3E%3D2026-11-21&per_page=100: an answer it could not read\"]]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/q/actions/runs?created=%3E%3D2026-11-21&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--q/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-24\", \"items\": {\"61\": {\"databaseId\": 61, \"headSha\": \"s61\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/q/actions/runs?created=%3E%3D2026-11-21&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "a hole the same days as the relist",
+   "seed": {
+    "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-23\", \"items\": {\"60\": {\"databaseId\": 60, \"headSha\": \"s60\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}}, \"hole\": [\"2026-11-20\", \"2026-11-30\"]}"
+   },
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-30&per_page=100"],
+     "out": "[{\"total_count\": 1, \"workflow_runs\": [{\"id\": 63, \"name\": \"CI\", \"head_sha\": \"s63\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-25T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 2
+    }
+   ],
+   "steps": [{"do": "window_runs", "repo": "o/r", "created": "2026-11-15..2026-11-30"}],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": ["[{\"raise\": \"'hole'\"}, []]"],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-30&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-30&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--r/runs.json": "{\"from\": \"2026-11-01\", \"next\": \"2026-11-23\", \"items\": {\"60\": {\"databaseId\": 60, \"headSha\": \"s60\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-21T10:00:00Z\"}, \"63\": {\"databaseId\": 63, \"headSha\": \"s63\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-25T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/r/actions/runs?created=2026-11-20..2026-11-30&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 2
+    }
+   ]
+  },
+  {
+   "name": "list_runs over pages Python reads loosely, and a created time past ASCII",
+   "seed": {},
+   "answers": [
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-30&per_page=100"],
+     "out": "[\"not a page\", {\"total_count\": true, \"workflow_runs\": []}, {\"workflow_runs\": \"abc\"}, {\"workflow_runs\": {\"k\": 1}}, {\"workflow_runs\": 0}, {\"total_count\": 1, \"workflow_runs\": [{\"id\": 1, \"created_at\": 5}, \"x\", {\"id\": 2, \"created_at\": \"2026-11-21T00:00:00Z\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+     "out": "[{\"total_count\": 100000000000000000000, \"workflow_runs\": [{\"id\": 70, \"name\": \"CI\", \"head_sha\": \"s70\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-21T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%E2%89%A5%C3%A9%201&per_page=100"],
+     "out": "[{\"total_count\": 2, \"workflow_runs\": []}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=bad&per_page=100"],
+     "out": "[{\"total_count\": 1, \"workflow_runs\": []}, {\"workflow_runs\": 5}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/t/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+     "out": "[{\"total_count\": true, \"workflow_runs\": []}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    },
+    {
+     "args": ["api", "--paginate", "--slurp", "repos/o/u/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+     "out": "[{\"total_count\": 1, \"workflow_runs\": [{\"id\": 80, \"name\": \"CI\", \"head_sha\": \"s80\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"\\uff12\\uff10\\uff12\\uff16-11-21T10:00:00Z\", \"html_url\": \"u\"}]}]",
+     "err": "",
+     "exit": 0,
+     "times": 1
+    }
+   ],
+   "steps": [
+    {"do": "list_runs", "repo": "o/r", "ask": "2026-11-20..2026-11-30"},
+    {"do": "list_runs", "repo": "o/r", "ask": ">=2026-11-20"},
+    {"do": "list_runs", "repo": "o/r", "ask": "\u2265\u00e9 1"},
+    {"do": "list_runs", "repo": "o/r", "ask": "bad"},
+    {"do": "window_runs", "repo": "o/t", "created": ">=2026-11-20"},
+    {"do": "window_runs", "repo": "o/u", "created": ">=2026-11-20"}
+   ],
+   "now": 1796126400,
+   "want": [
+    {
+     "results": [
+      "[[[{\"id\": 2, \"created_at\": \"2026-11-21T00:00:00Z\"}], true], []]",
+      "[[[{\"id\": 70, \"name\": \"CI\", \"head_sha\": \"s70\", \"event\": \"push\", \"status\": \"completed\", \"conclusion\": \"success\", \"run_attempt\": 1, \"created_at\": \"2026-11-21T10:00:00Z\", \"html_url\": \"u\"}], 100000000000000000000], []]",
+      "[[[], 2], []]",
+      "[{\"raise\": \"'int' object is not iterable\"}, []]",
+      "[[[], false], [\"flaky tests: gh listed 0 of the True runs of o/t created >=2026-11-20, the newest; the rest are left out\"]]",
+      "[[[], true], []]"
+     ],
+     "calls": [
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=2026-11-20..2026-11-30&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=%E2%89%A5%C3%A9%201&per_page=100"],
+       "seconds": 60
+      },
+      {"args": ["api", "--paginate", "--slurp", "repos/o/r/actions/runs?created=bad&per_page=100"], "seconds": 60},
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/t/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      },
+      {
+       "args": ["api", "--paginate", "--slurp", "repos/o/u/actions/runs?created=%3E%3D2026-11-20&per_page=100"],
+       "seconds": 60
+      }
+     ],
+     "tree": {
+      "o--t/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"2026-11-20\", \"items\": {}, \"hole\": [\"2026-11-20\", \"2026-11-20\"]}",
+      "o--u/runs.json": "{\"from\": \"2026-11-20\", \"next\": \"\\uff12\\uff10\\uff12\\uff16-11-21\", \"items\": {\"80\": {\"databaseId\": 80, \"headSha\": \"s80\", \"workflowName\": \"CI\", \"event\": \"push\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"\\uff12\\uff10\\uff12\\uff16-11-21T10:00:00Z\"}}}"
+     },
+     "error": "gh api --paginate --slurp repos/o/u/actions/runs?created=%3E%3D2026-11-20&per_page=100: an answer it could not read",
+     "limit": "",
+     "spent": 6
+    }
+   ]
+  }
+ ],
+ "python": "3.14.7"
+}

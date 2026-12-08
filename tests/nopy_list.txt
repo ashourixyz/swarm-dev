@@ -8,6 +8,8 @@
 # programs the port removes, and adds awk, sed, perl or curl to a line once the port drops it. A
 # fixture appears on one line only.
 # Blank lines and lines that start with # are skipped.
+# A fixture may set FX_EXPECT, a line its command's stdout must hold, and then it is red unless its
+# command exits 0 and prints that line: tests/nopy_test.sh's header says how.
 #
 # next and status are not listed yet: each starts python3, for now_ms (bin/lib/agents.sh) and for
 # bin/lib/touches_rows.py's idle check (bin/lib/board.sh).
@@ -29,3 +31,17 @@ archive_no_session python3
 dropped_entry_scan python3 sed perl curl
 merge_rule_body python3 awk sed perl curl
 touches_rows_body python3
+session_state_body python3
+session_id_body python3
+agent_where_body python3
+where python3
+session_took_body python3
+session_mark_body python3
+turn_over_body python3
+mtime python3
+stuck_rows_body python3
+tidy python3
+tidy_panes_body python3 awk sed perl curl
+resend_box_body python3
+hook_idle python3 sed
+test_running_body python3

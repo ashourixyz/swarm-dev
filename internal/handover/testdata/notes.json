@@ -1,0 +1,1001 @@
+{
+ "python": "3.14.7",
+ "cases": [
+  {
+   "name": "no PRs, no agents in this project's panes",
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": []}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "none running in this project's panes"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- none running in this project's panes\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "gh's error and herdr's error",
+   "env": {
+    "HANDOVER_PRS_ERR": "gh pr list failed: HTTP 502",
+    "HANDOVER_AGENTS_ERR": "herdr is not running"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: gh pr list failed: HTTP 502"
+   ],
+   "agents": [
+    "not read: herdr is not running"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: gh pr list failed: HTTP 502\n\n## Agents\n\n- not read: herdr is not running\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "nothing set: no reason given",
+   "env": {},
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "set but empty: an empty reason",
+   "env": {
+    "HANDOVER_PRS": "",
+    "HANDOVER_PRS_ERR": "",
+    "HANDOVER_AGENTS": "",
+    "HANDOVER_AGENTS_ERR": ""
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: "
+   ],
+   "agents": [
+    "not read: "
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: \n\n## Agents\n\n- not read: \n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "not JSON",
+   "env": {
+    "HANDOVER_PRS": "nope",
+    "HANDOVER_AGENTS": "{\"result\": "
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: gh pr list gave no JSON"
+   ],
+   "agents": [
+    "not read: herdr agent list gave no agent list"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: gh pr list gave no JSON\n\n## Agents\n\n- not read: herdr agent list gave no agent list\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a UTF-8 BOM is not JSON",
+   "env": {
+    "HANDOVER_PRS": "\ufeff[]",
+    "HANDOVER_AGENTS": "\ufeff{}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: gh pr list gave no JSON"
+   ],
+   "agents": [
+    "not read: herdr agent list gave no agent list"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: gh pr list gave no JSON\n\n## Agents\n\n- not read: herdr agent list gave no agent list\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "JSON that is no list: a number",
+   "env": {
+    "HANDOVER_PRS": "5",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": 5}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": {
+    "raises": "TypeError"
+   },
+   "agents": {
+    "raises": "TypeError"
+   },
+   "snapshot": {
+    "raises": "TypeError"
+   },
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "JSON that is no list: null",
+   "env": {
+    "HANDOVER_PRS": "null",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": null}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": {
+    "raises": "TypeError"
+   },
+   "agents": {
+    "raises": "TypeError"
+   },
+   "snapshot": {
+    "raises": "TypeError"
+   },
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "JSON that is no list: an object",
+   "env": {
+    "HANDOVER_PRS": "{\"number\": 1}",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": {\"name\": \"a\"}}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": {
+    "raises": "AttributeError"
+   },
+   "agents": {
+    "raises": "AttributeError"
+   },
+   "snapshot": {
+    "raises": "AttributeError"
+   },
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "JSON that is no list: a string",
+   "env": {
+    "HANDOVER_PRS": "\"x\"",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": \"x\"}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": {
+    "raises": "AttributeError"
+   },
+   "agents": {
+    "raises": "AttributeError"
+   },
+   "snapshot": {
+    "raises": "AttributeError"
+   },
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "JSON that is no list: an empty object and string loop over nothing",
+   "env": {
+    "HANDOVER_PRS": "{}",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": \"\"}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "none running in this project's panes"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- none running in this project's panes\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "an empty object of agents",
+   "env": {
+    "HANDOVER_PRS": "\"\"",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": {}}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "none running in this project's panes"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- none running in this project's panes\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a list item that is no object",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 1}, 2]",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": [[\"w:1\"]]}}"
+   },
+   "own": [
+    "w:1"
+   ],
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": {
+    "raises": "AttributeError"
+   },
+   "agents": {
+    "raises": "AttributeError"
+   },
+   "snapshot": {
+    "raises": "AttributeError"
+   },
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "herdr's list with no result",
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"agents\": []}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "not read: herdr agent list gave no agent list"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- not read: herdr agent list gave no agent list\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "herdr's result with no agents",
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"result\": {}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "not read: herdr agent list gave no agent list"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- not read: herdr agent list gave no agent list\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "herdr's list a list",
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "[{\"result\": {\"agents\": []}}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "not read: herdr agent list gave no agent list"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- not read: herdr agent list gave no agent list\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "herdr's result a list",
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"result\": [\"agents\"]}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "not read: herdr agent list gave no agent list"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- not read: herdr agent list gave no agent list\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "herdr's result a string",
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"result\": \"agents\"}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "not read: herdr agent list gave no agent list"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- not read: herdr agent list gave no agent list\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "an open PR and a draft",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 12, \"title\": \"Fix the guard\", \"headRefName\": \"story/fix-guard\", \"isDraft\": false, \"url\": \"https://github.com/o/r/pull/12\", \"body\": \"not printed\"}, {\"number\": 13, \"title\": \"Draft one\", \"headRefName\": \"story/draft\", \"isDraft\": true, \"url\": \"https://github.com/o/r/pull/13\"}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#12 Fix the guard (story/fix-guard, open) https://github.com/o/r/pull/12",
+    "#13 Draft one (story/draft, draft) https://github.com/o/r/pull/13"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- #12 Fix the guard (story/fix-guard, open) https://github.com/o/r/pull/12\n- #13 Draft one (story/draft, draft) https://github.com/o/r/pull/13\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "isDraft as Python reads truth",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 1, \"isDraft\": 0}, {\"number\": 2, \"isDraft\": \"\"}, {\"number\": 3, \"isDraft\": []}, {\"number\": 4, \"isDraft\": {}}, {\"number\": 5, \"isDraft\": \"no\"}, {\"number\": 6, \"isDraft\": 0.0}, {\"number\": 7, \"isDraft\": NaN}, {\"number\": 8, \"isDraft\": [0]}, {\"number\": 9, \"isDraft\": {\"a\": 0}}, {\"number\": 10, \"isDraft\": null}, {\"number\": 11, \"isDraft\": -0.0}, {\"number\": 12, \"isDraft\": 2}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#1 None (None, open) None",
+    "#2 None (None, open) None",
+    "#3 None (None, open) None",
+    "#4 None (None, open) None",
+    "#5 None (None, draft) None",
+    "#6 None (None, open) None",
+    "#7 None (None, draft) None",
+    "#8 None (None, draft) None",
+    "#9 None (None, draft) None",
+    "#10 None (None, open) None",
+    "#11 None (None, open) None",
+    "#12 None (None, draft) None"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- #1 None (None, open) None\n- #2 None (None, open) None\n- #3 None (None, open) None\n- #4 None (None, open) None\n- #5 None (None, draft) None\n- #6 None (None, open) None\n- #7 None (None, draft) None\n- #8 None (None, draft) None\n- #9 None (None, draft) None\n- #10 None (None, open) None\n- #11 None (None, open) None\n- #12 None (None, draft) None\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a null title, and no fields at all",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 3, \"title\": null, \"headRefName\": \"b\", \"isDraft\": false, \"url\": \"u\"}, {}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#3 None (b, open) u",
+    "#None None (None, open) None"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- #3 None (b, open) u\n- #None None (None, open) None\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a title that is a list and one that is an object",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 4, \"title\": [\"a\", 1, null, true, 1.5, \"it's\"], \"url\": \"u\"}, {\"number\": 5, \"title\": {\"k\": \"v\", \"n\": [false]}, \"url\": \"u\"}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#4 ['a', 1, None, True, 1.5, \"it's\"] (None, open) u",
+    "#5 {'k': 'v', 'n': [False]} (None, open) u"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- #4 ['a', 1, None, True, 1.5, \"it's\"] (None, open) u\n- #5 {'k': 'v', 'n': [False]} (None, open) u\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a number written as a float",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 7.0, \"title\": \"t\"}, {\"number\": 1e20, \"title\": \"t\"}, {\"number\": -0.0}, {\"number\": 1e400}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#7.0 t (None, open) None",
+    "#1e+20 t (None, open) None",
+    "#-0.0 None (None, open) None",
+    "#inf None (None, open) None"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- #7.0 t (None, open) None\n- #1e+20 t (None, open) None\n- #-0.0 None (None, open) None\n- #inf None (None, open) None\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a title past ASCII",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 8, \"title\": \"caf\u00e9 \\u2713 \\ud83d\\ude00\"}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#8 caf\u00e9 \u2713 \ud83d\ude00 (None, open) None"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- #8 caf\u00e9 \u2713 \ud83d\ude00 (None, open) None\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a lone surrogate title: the lines read, the write raises",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 9, \"title\": \"\\ud800\"}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#9 \ud800 (None, open) None"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": {
+    "raises": "UnicodeEncodeError"
+   },
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a lone surrogate inside a list title is escaped by repr",
+   "env": {
+    "HANDOVER_PRS": "[{\"number\": 10, \"title\": [\"\\ud800\"]}]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "#10 ['\\ud800'] (None, open) None"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- #10 ['\\ud800'] (None, open) None\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "herdr's list with panes in and out of this project's",
+   "own": [
+    "w1:p1",
+    "w1:p2"
+   ],
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": [{\"name\": \"build-a\", \"pane_id\": \"w1:p1\", \"state\": \"working\"}, {\"name\": \"elsewhere\", \"pane_id\": \"w2:p9\"}, {\"name\": \"build-b\", \"pane_id\": \"w1:p2\", \"session\": \"not printed\"}]}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "build-a, pane w1:p1",
+    "build-b, pane w1:p2"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- build-a, pane w1:p1\n- build-b, pane w1:p2\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "no agent in this project's panes",
+   "own": [
+    "w1:p1"
+   ],
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": [{\"name\": \"elsewhere\", \"pane_id\": \"w2:p9\"}]}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "none running in this project's panes"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- none running in this project's panes\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a pane id matched by str()",
+   "own": [
+    "5",
+    "None"
+   ],
+   "env": {
+    "HANDOVER_PRS": "[]",
+    "HANDOVER_AGENTS": "{\"result\": {\"agents\": [{\"name\": \"numbered\", \"pane_id\": 5}, {\"name\": \"no pane\"}, {\"pane_id\": \"None\"}, {\"name\": \"float\", \"pane_id\": 5.0}]}}"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "numbered, pane 5",
+    "no pane, pane None",
+    "None, pane None"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- numbered, pane 5\n- no pane, pane None\n- None, pane None\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a board in its own repo, with a non-empty patch",
+   "env": {
+    "HANDOVER_BOARD": "/w/board/docs"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/board",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "/w/board",
+    "patch_size": 120,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/board, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project. Its board is in a repo of its own (/w/board): clone that too and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's board_dir in .claude/swarm/config names /w/board/docs on the old machine. If the board's clone\nsits anywhere else, set board_dir to the same folder in it, or swarm.sh reads no board.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the board repo's clone's root, not the project's:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a board in its own repo, HANDOVER_BOARD unset",
+   "env": {},
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/board",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "/w/board",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/board, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project. Its board is in a repo of its own (/w/board): clone that too and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's board_dir in .claude/swarm/config names the board's folder on the old machine. If the board's clone\nsits anywhere else, set board_dir to the same folder in it, or swarm.sh reads no board.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "a board in its own repo, HANDOVER_BOARD empty",
+   "env": {
+    "HANDOVER_BOARD": ""
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "/w/board",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project. Its board is in a repo of its own (/w/board): clone that too and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's board_dir in .claude/swarm/config names  on the old machine. If the board's clone\nsits anywhere else, set board_dir to the same folder in it, or swarm.sh reads no board.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "HANDOVER_BOARD set, board in the project",
+   "env": {
+    "HANDOVER_BOARD": "/w/proj/docs"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 1,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the clone's root:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "an empty patch with a memory folder",
+   "env": {},
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "/home/u/.claude/projects/x/memory",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere, as memory/ holds the lead's own notes.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nThe lead's memory folder, into the one Claude Code reads for this clone:\n\n```sh\ndest=\"${CLAUDE_PROJECTS_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects}/$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')/memory\"\nmkdir -p \"$dest\"\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/memory/. \"$dest/\"\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "1 session log",
+   "env": {},
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 1,
+    "skipped": []
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 1 session log: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n"
+  },
+  {
+   "name": "2 session logs and the skipped paths",
+   "env": {},
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "main",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 2,
+    "skipped": [
+     [
+      "swarm/state/",
+      "this machine's herdr pane records"
+     ],
+     [
+      "memory/api-token.md",
+      "its name looks like a credential, so it was not read"
+     ]
+    ]
+   },
+   "prs": [
+    "not read: no reason given"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": "# Snapshot\n\nTaken 2026-12-07 10:00 UTC from /w/proj, at commit abc1234 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n",
+   "restore": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-12-07 10:00 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc1234 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 2 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n- swarm/state/: this machine's herdr pane records\n- memory/api-token.md: its name looks like a credential, so it was not read\n"
+  },
+  {
+   "name": "an argument that is not UTF-8",
+   "env": {
+    "HANDOVER_PRS": "[]"
+   },
+   "facts": {
+    "when": "2026-12-07 10:00 UTC",
+    "checkout": "/w/proj",
+    "commit": "abc1234",
+    "branch": "b\udcff",
+    "memory": "",
+    "board_repo": "",
+    "patch_size": 0,
+    "logs": 0,
+    "skipped": []
+   },
+   "prs": [
+    "none open"
+   ],
+   "agents": [
+    "not read: no reason given"
+   ],
+   "snapshot": {
+    "raises": "UnicodeEncodeError"
+   },
+   "restore": {
+    "raises": "UnicodeEncodeError"
+   }
+  }
+ ]
+}

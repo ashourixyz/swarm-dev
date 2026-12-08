@@ -42,7 +42,7 @@ trap 'rm -rf "${dir}"' EXIT
 export CLAUDE_CONFIG_DIR="${dir}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 P="${dir}/repo"; ENV_SECRET="planted-env-value-4242"; TRANSCRIPT="planted transcript line 9137"
 S="${P}/docs/stories"
-mkdir -p "${P}/.swarm" "${S}" "${P}/docs/epics" "${P}/src" "${dir}/projects/p" "${dir}/bin" "${dir}/nobin" "${dir}/badpy"
+mkdir -p "${P}/.swarm" "${S}" "${P}/docs/epics" "${P}/src" "${dir}/projects/p" "${dir}/bin" "${dir}/nobin"
 git -C "${P}" init -q
 commit() { # <ISO time> <subject> — commit everything at that time
   git -C "${P}" add -A
@@ -188,10 +188,7 @@ case "\$1 \$2 \$3 \$4 \$5 \$6" in
 esac
 EOF
 printf '#!/bin/sh\nexit 1\n' > "${dir}/nobin/gh"
-# A python3 that fails outcomes' row reader and runs everything else.
-# shellcheck disable=SC2016 # the stub's own shell expands these
-printf '#!/bin/sh\ncase "$1" in *outcomes_rows.py) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v python3)" > "${dir}/badpy/python3"
-chmod +x "${dir}/bin/gh" "${dir}/nobin/gh" "${dir}/badpy/python3"
+chmod +x "${dir}/bin/gh" "${dir}/nobin/gh"
 
 fails=0
 check() { # <name> <output> <exact expected output>
@@ -258,9 +255,16 @@ same() { [[ "$(cat "${OUT}")" == "${written}" ]] && echo same || echo changed; }
 check "a failing gh dies and leaves the file as it was" \
   "$(run "${dir}/nobin" | grep -c -e '^swarm: dataset: gh is not answering (see gh auth status)' -e '^exit 1$'; same)" "2
 same"
-check "a failing outcomes dies and leaves the file as it was" \
-  "$(run "${dir}/badpy:${dir}/bin" | grep -c -e 'outcomes: reading the logs failed' -e '^exit 1$'; same)" "2
+# outcomes fails from outside: agents.tsv exists but cannot be read. Root reads it anyway, so the case is skipped there.
+if [[ "$(id -u)" -eq 0 ]]; then
+  echo "skip a failing outcomes dies and leaves the file as it was (running as root: mode 000 does not stop a read)"
+else
+  cp "${P}/.swarm/agents.tsv" "${dir}/agents.tsv"; chmod 000 "${P}/.swarm/agents.tsv"
+  check "a failing outcomes dies and leaves the file as it was" \
+    "$(run "${dir}/bin" | grep -c -e 'outcomes: reading the logs failed' -e '^exit 1$'; same)" "2
 same"
+  chmod 600 "${P}/.swarm/agents.tsv"
+fi
 cp "${P}/.swarm/agents.tsv" "${dir}/agents.tsv"; head -2 "${dir}/agents.tsv" > "${P}/.swarm/agents.tsv"
 check "a run that finds no finished story keeps every line" "$(run "${dir}/bin" | tail -1; same)" "exit 0
 same"

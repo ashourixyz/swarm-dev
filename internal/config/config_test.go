@@ -224,6 +224,26 @@ func TestLineRules(t *testing.T) {
 	}
 }
 
+// If tidy_minutes loses its file, its default or its whole-number check, a project with no line gets
+// no 60, or a 0 or a word loads, and this goes red. Each refusal names the file and the line.
+func TestTidyMinutes(t *testing.T) {
+	if s, ok := Defaults().Get("tidy_minutes"); !ok || s != (Setting{Name: "tidy_minutes", Value: "60", Source: "default"}) {
+		t.Errorf("default: got %+v, %v; want 60 from default", s, ok)
+	}
+	for value, want := range map[string]string{
+		"0":    path + ":2: tidy_minutes must be a positive whole number, not '0'",
+		"soon": path + ":2: tidy_minutes must be a positive whole number, not 'soon'",
+	} {
+		if _, _, err := Parse(path, []byte("# a comment\ntidy_minutes = "+value+"\n"), "/home/u"); err == nil || err.Error() != want {
+			t.Errorf("%q: got %v\nwant %s", value, err, want)
+		}
+	}
+	cfg, _, err := Parse(path, []byte("tidy_minutes = 1\n"), "/home/u")
+	if got, _ := cfg.Get("tidy_minutes"); err != nil || got.Value != "1" || got.Source != path+":1" {
+		t.Errorf("1: got %+v, %v; want 1 from %s:1", got, err, path)
+	}
+}
+
 // If demote_kinds or agent_env split their lists differently from bash's read, the word the error
 // names changes.
 func TestListSplits(t *testing.T) {
@@ -251,6 +271,7 @@ func TestDefaults(t *testing.T) {
 		"step_up_findings": "3", "top_rung_rounds": "2", "goal": "off", "codex": "on", "codex_minutes": "10",
 		"lead": "off", "merge_admin": "off", "merge_protected": "off", "merge_costs": "off",
 		"review_verify": "ci", "lead_epics": "off", "lead_stop": "on", "plan_parallel": "3",
+		"tidy_minutes": "60",
 	}
 	empty := []string{"repos_dir", "base_branches", "escalate_ladder", "builder_subagent_model", "fallback_reviewer",
 		"demote_kinds", "commit_trailers", "agent_env", "usage_warn_percent"}

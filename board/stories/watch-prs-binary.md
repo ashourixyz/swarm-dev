@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: helpers-panes
 port: true
-depends_on: [panes-records-go, sessions-go, ci-gate-switch, helpers-shared-base, helpers-shared-report, codex-declines-binary]
-needs: codex-declines-binary (it edits the same docs/port/swarm-names.tsv SWARM_LIB row first); panes-records-go: internal/panes.AgentState and cmd/swarm/panes_env.go. sessions-go: internal/sessions.SessionState. ci-gate-switch: no package; the shared touches part bin/lib/merge.sh:watch_prs.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
+depends_on: [watch-merged-line, panes-records-go, sessions-go, ci-gate-switch, helpers-shared-base, helpers-shared-report, codex-declines-binary]
+needs: watch-merged-line: this story waits on it, as both edit the same part (v041-fixes-speed). codex-declines-binary (it edits the same docs/port/swarm-names.tsv SWARM_LIB row first); panes-records-go: internal/panes.AgentState and cmd/swarm/panes_env.go. sessions-go: internal/sessions.SessionState. ci-gate-switch: no package; the shared touches part bin/lib/merge.sh:watch_prs.; helpers-shared-base (the store file methods, go-store-files) and helpers-shared-report (report.session_log in Go, go-report-logs): this epic is planned ahead of them, so every story waits until both land
 touches: [internal/panes/waiting.go, internal/panes/waiting_test.go, cmd/swarm/waiting_agents.go, bin/ported/_waiting-agents, bin/lib/merge.sh:watch_prs, bin/lib/merge.sh:watch_prs comment, docs/port/sites.tsv:watch_prs row, docs/port/swarm-names.tsv:SWARM_LIB row, bin/swarm.sh:_waiting-agents in READ_ONLY_COMMANDS, tests/events_test.sh:_waiting-agents in RO_EXPECTED, tests/diff_fixtures_watch_waiting.sh, tests/nopy_list.txt:fx_waiting_agents_body line, tests/speed_list.txt:watch_waiting line]
 estimate_lines: 170
 easy: false

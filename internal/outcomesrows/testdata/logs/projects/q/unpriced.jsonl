@@ -1,0 +1,5 @@
+{"cwd":"/w/repo-wt/unpriced"}
+{"message":{"id":"u1","model":"gpt-x","usage":{"input_tokens":1000000}}}
+{"message":{"id":"u2","model":"claude-opus-5-5","usage":{"input_tokens":1000.5,"cache_read_input_tokens":true,"output_tokens":2.0}}}
+{"isSidechain":1,"message":{"id":"u3","model":"mystery","usage":{"input_tokens":1e+16}}}
+{"parent_tool_use_id":"t","message":{"id":"u4","model":"claude-haiku-4-5","usage":{"output_tokens":0.25}}}

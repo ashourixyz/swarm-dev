@@ -1,0 +1,3 @@
+default: live
+check: one of live off
+row: | `codex_web` | `live` | `off`: a codex agent started in a pane (a planning pass's reviewer) gets no web search. `live` lets it search, except where codex's own `model_provider` is Bedrock, which cannot: there the start turns search off and says so. `swarm.sh codex-review` never searches, whatever this says (reference-models.md § Settings) |

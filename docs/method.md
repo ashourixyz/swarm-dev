@@ -120,6 +120,12 @@ The conductor then logs a `hold` line for the story with that load, and starts i
 Builds already running go on.
 It is `off` by default (reference-models.md § Settings).
 
+`codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.
+It is `live` by default, so a plan review can look things up, and `off` turns search off.
+Under `live`, a codex whose provider is Bedrock starts with search off, and the start says so, since Bedrock cannot run it.
+Every pane codex starts with `approval_policy="never"`: a command its sandbox refuses fails back to codex, which carries on instead of waiting on a prompt.
+`swarm.sh codex-review` never searches, whatever this says (reference-models.md § Settings).
+
 In swarm-dev's own repo, `merge = agent` also holds for you a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/`, `internal/layers/` (whose Go checks keep those four packages' rules inside them) or `.claude-plugin/` (reference-merging.md § Merging).
 The project is `$SWARM_PROJECT` if set, else the nearest directory up with `.claude/swarm/config`, else the git repo you are in; a worktree resolves to its main checkout. It need not be a git repo: a board in a notes vault works if every story names its `repo:`. When the board is not in the story's repo, the builder leaves the story file alone and the lead runs `swarm.sh finish <slug>` on merge.
 

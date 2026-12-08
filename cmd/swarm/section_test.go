@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
@@ -199,6 +203,90 @@ func TestSectionEntryRefusesAnUnknownSection(t *testing.T) {
 		if code != 2 || stdout != "" || stderr != tc.want {
 			t.Errorf("%q: code %d, stdout %q, stderr %q; want 2, nothing, %q", tc.args, code, stdout, stderr, tc.want)
 		}
+	}
+}
+
+// inputRunner and inputName are the runner and name of inputSection, a test-only section.
+const (
+	inputRunner = "input-test"
+	inputName   = "files"
+)
+
+// inputGitBound bounds inputSection's git call.
+const inputGitBound = 30 * time.Second
+
+func init() {
+	sections.Register(inputRunner, inputName, sections.Section{Fixture: true, Run: inputSection})
+}
+
+// inputSection takes a file and a repository folder. It prints the file's text through in.Store and
+// the repository's HEAD through in.Repo, after "file = " and "head = ". A nil Store or Repo panics.
+func inputSection(in sections.Input) int {
+	text, err := in.Store.ReadFile(in.Args[0])
+	if err != nil {
+		_, _ = fmt.Fprintln(in.Stderr, "read:", err)
+		return 1
+	}
+	got, err := in.Repo.Run(iface.GitCall{Dir: in.Args[1], Bound: inputGitBound, Args: []string{"rev-parse", "HEAD"}})
+	if err != nil || got.Code != 0 || got.TimedOut {
+		_, _ = fmt.Fprintln(in.Stderr, "git:", err, got.Code, got.Stderr)
+		return 1
+	}
+	_, _ = fmt.Fprintf(in.Stdout, "file = %shead = %s", text, got.Stdout)
+	return 0
+}
+
+// If runSection stops handing a section the call's store or git through Input, the section cannot
+// read its file or run git, and this goes red.
+func TestSectionEntryHandsStoreAndRepo(t *testing.T) {
+	dir, head := droppedTestRepo(t)
+	file := filepath.Join(t.TempDir(), "note")
+	if err := os.WriteFile(file, []byte("read through the store\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := runMain(t, nil, "", "_section", inputRunner, inputName, file, dir)
+	want := "file = read through the store\nhead = " + head + "\n"
+	if code != 0 || stdout != want || stderr != "" {
+		t.Errorf("_section %s %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputRunner, inputName, code, stdout, stderr, want)
+	}
+}
+
+// inputGHName is a test-only section of inputRunner that runs gh once through Input's code host.
+const inputGHName = "gh"
+
+// inputGHAnswer is what the stub gh answers.
+const inputGHAnswer = "answered by the stub gh"
+
+func init() {
+	sections.Register(inputRunner, inputGHName, sections.Section{Fixture: true, Run: inputGHSection})
+}
+
+// inputGHSection runs gh api probe through in.Host, bound as report.GH bounds a call, and prints
+// "gh = <its answer>", or "gh error = <why>" and exits 1. A nil Host panics.
+func inputGHSection(in sections.Input) int {
+	g := &report.GH{Host: in.Host}
+	v, ok := g.Call(report.GHSeconds, report.Text, "api", "probe").(string)
+	if !ok {
+		_, _ = fmt.Fprintln(in.Stdout, "gh error = "+g.Error)
+		return 1
+	}
+	_, _ = fmt.Fprint(in.Stdout, "gh = "+v)
+	return 0
+}
+
+// If runSection stops handing a section gh as its code host, the section cannot run gh, and this goes
+// red.
+func TestSectionEntryHandsCodeHost(t *testing.T) {
+	dir := t.TempDir()
+	stub := "#!/bin/sh\n[ \"$*\" = \"api probe\" ] || { echo \"stub gh: unexpected call $*\" >&2; exit 1; }\necho '" + inputGHAnswer + "'\n"
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH")}
+	code, stdout, stderr := runMain(t, env, "", "_section", inputRunner, inputGHName)
+	want := "gh = " + inputGHAnswer + "\n"
+	if code != 0 || stdout != want || stderr != "" {
+		t.Errorf("_section %s %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", inputRunner, inputGHName, code, stdout, stderr, want)
 	}
 }
 

@@ -1,0 +1,140 @@
+# behind.cases — ci_gate's behind mode, `behind <owner/repo> <sha> <base> <board paths> <wait>`
+# (bin/lib/ci_gate.py, the "behind" arm and behind): one compare of <sha> with <base>, read again after
+# a transient gh error, three reads in all, <wait> seconds apart. It prints how many commits <base> has
+# that <sha> lacks, then each path they change that is off the board, one a line (exit 0). A compare
+# that may list too few files exits 4; any other failure 3. A case's <board paths> is one entry, since
+# an args line holds no newline: internal/merge/behind_test.go splits a list of them.
+# tests/ci_gate_cases_test.sh says how to read this file.
+sides: python go
+
+case the count, then each off-board path: a board README.md and both paths of a rename count
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":3,"files":[{"filename":"board/stories/a.md","status":"removed"},{"filename":"board/README.md","status":"modified"},{"filename":"bin/swarm.sh","previous_filename":"bin/old.sh","status":"renamed"},{"filename":"board/epics/b.md","previous_filename":"docs/b.md","status":"renamed"}]}
+want out 3
+want out board/README.md
+want out bin/swarm.sh
+want out bin/old.sh
+want out docs/b.md
+want exit 0
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case a glob entry takes its own files and no other
+args behind o/r abc1234def56789abc1234def56789abc1234def main retros/*.md 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":2,"files":[{"filename":"retros/v1.0.0.md"},{"filename":"retros/x.sh"}]}
+want out 2
+want out retros/x.sh
+want exit 0
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case every path on the board: the count alone
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":1,"files":[{"filename":"board/stories/a.md"}]}
+want out 1
+want exit 0
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case nothing to merge in, from a base quoted whole
+args behind o/r abc1234def56789abc1234def56789abc1234def release/v1 board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...release%2Fv1
+  out {"ahead_by":0,"files":[]}
+want out 0
+want exit 0
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...release%2Fv1
+
+case a compare that lists 300 files may be cut short (4)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":5,"files":[{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"},{"filename":"f"}]}
+want out error the compare of abc1234 with main lists 300 files, so it may be cut short
+want exit 4
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case commits with no file listed (4)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":2,"files":[]}
+want out error the compare of abc1234 with main lists no file for 2 commit(s)
+want exit 4
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case a transient failure is read again after the wait
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0.1
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/compare)
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":1,"files":[{"filename":"a.go"}]}
+want out 1
+want out a.go
+want exit 0
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case three transient failures in a row fail (3)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  exit 1
+  err HTTP 503: Service Unavailable
+want out error gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main: HTTP 503: Service Unavailable
+want exit 3
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case a 404 is not read again (3)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  exit 1
+  err gh: Not Found (HTTP 404)
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":0,"files":[]}
+want out error gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main: gh: Not Found (HTTP 404)
+want exit 3
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case a compare with no files is unreadable, with Python's KeyError (3)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":1}
+want out error unreadable compare of abc1234 with main: KeyError('files')
+want exit 3
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case a count that is not an int is unreadable (3)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out {"ahead_by":"3","files":[]}
+want out error unreadable compare of abc1234 with main: ahead_by '3'
+want exit 3
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case an answer that is not an object is unreadable, each side with its own reason (3)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out null
+want python out ci_gate.py:201 error unreadable compare of abc1234 with main: TypeError("'NoneType' object is not subscriptable")
+want go out ci_gate.py:201 error unreadable compare of abc1234 with main: the answer is not an object
+want exit 3
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case an answer that is not JSON is an error, each side with its own reason (3)
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
+gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+  out not json
+want python out ci_gate.py:191 error Expecting value: line 1 column 1 (char 0)
+want go out ci_gate.py:191 error repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main: not JSON as python3's json.loads reads it: expecting value at byte 0
+want exit 3
+want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
+
+case no wait is an error, before any gh call
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/
+want out error list index out of range
+want exit 3
+
+case a wait float() refuses is an error, before any gh call
+args behind o/r abc1234def56789abc1234def56789abc1234def main board/ soon
+want out error could not convert string to float: 'soon'
+want exit 3

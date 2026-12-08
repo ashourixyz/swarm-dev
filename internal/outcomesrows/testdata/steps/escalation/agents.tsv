@@ -1,0 +1,12 @@
+2026-10-01	code	retried	claude	opus	high	ta1
+2026-10-01	code	retried	claude	opus	high	ta2
+2026-10-01	code	nolog	claude	opus	high	tn1
+2026-10-02	code	esc	claude	opus	high	tc1
+2026-10-02	code	esc	claude	opus	high	tc2
+2026-10-02	escalate	esc	claude	fable	xhigh	te0
+2026-10-02	escalate	esc	claude	fable	xhigh	te1
+2026-10-02	escalate	esc	claude	fable	xhigh	te2
+2026-10-03	code	nolog	claude	opus	high	tn9
+2026-10-04	escalate	lost-log-escalated-twice-with-a-	claude	fable	xhigh	tl1
+2026-10-04	escalate	lost-log-escalated-twice-with-a-	claude	fable	xhigh	tl2
+2026-10-05	code	lost-log-escalated-twice-with-a-	claude	opus	high	tw1

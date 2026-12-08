@@ -1,0 +1,34 @@
+2026-10-04T05:00:00Z	tell:findings	one-day	w:1	ok
+2026-01-05T06:00:00Z	tell:findings	one-month	w:1	ok
+2026-10-06T06:00:00Z	tell:findings	space-day	w:1	ok
+2026-10-07T06:00:00Z	tell:findings	wide-year	w:1	ok
+2026-10-13T06:00:00Z	tell:findings	arabic-day	w:1	ok
+2026-10-13T06:00:00Z	tell:findings	no-such-day	w:1	ok
+2026-10-13T06:00:00Z	tell:findings	left-over	w:1	ok
+2026-10-13T06:00:00Z	tell:findings	trailing	w:1	ok
+2026-10-13T06:00:00Z	tell:findings	bad-day	w:1	ok
+2026-03-08T04:30:00Z	tell:findings	gap-day	w:1	ok
+2026-03-08T05:00:00Z	tell:nudge	gap-day	w:1	ok
+2026-11-01T04:30:00Z	tell:findings	fold-day	w:1	ok
+2026-10-04T06:00:00Z	tell:nudge	one-day	w:1	ok
+2026-10-04T07:00:00Z	tell:resume	one-day	w:1	ok2026-10-04T07:30:00Z	tell:resume	one-day	w:1	ok
+2026-10-04T08:00:00Z	tell:findings	one-day	w:1	oÿk
+2026-10-04T09:00:00Z	tell:findings	one-day	w:1	ok ~~ pr=1
+2026-10-04T09:10:00Z	tell:findings	one-day	w:1	ok (queued)
+2026-10-04T09:20:00Z	tell:findings	one-day	w:1	okay
+2026-10-04T09:30:00Z	close:stalled	one-day	w:1	ok
+2026-10-04T09:40:00Z	close	one-day	w:1	ok
+2026-10-07T10:00:00	tell:nudge	wide-year	w:1	ok
+2026-10-07	tell:resume	wide-year	w:1	ok
+2026-10-04T10:00:00Z	tell:findings	one-day	w:1	ok	extra
+2026-10-04T10:00:00Z	tell:findings	one-day	w:1
+2026-10-01T10:00:00Z	tell:findings	one-day	w:1	ok
+2026-10-08T10:00:00Z	tell:findings	tie	w:1	ok
+2026-10-08T10:00:00Z	escalate	lower	w:1	ok (stalled: sonnet -> opus)
+2026-10-08T10:30:00Z	dialog	lower	w:1	ok (accepted)
+2026-10-08T11:00:00Z	escalate	lower	w:1	ok (stalled: opus -> fable)
+2026-10-08T11:30:00Z	escalated	lower	w:1	ok (attempts 2, 1 PRs)
+2026-10-09T10:00:00Z	escalate	answered	w:1	ok (attempt 2)
+2026-10-09T10:30:00Z	dialog	answered	w:1	ok (accepted) 
+2026-10-09T11:00:00Z	reset	answered	w:1	ok
+2026-10-09T11:30:00Z	dialog	answered	w:1	ok (accepted)

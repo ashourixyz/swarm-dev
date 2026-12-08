@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: port-agent-starts
 port: true
-depends_on: [readers-exit]
-needs: the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: [hook-idle-switch, readers-exit]
+needs: hook-idle-switch: this story waits on it, as both edit the same part (v041-fixes-speed). the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/resume_report_test.sh, docs/port/tests.tsv:tests/resume_report_test.sh row]
 estimate_lines: 200
 easy: false
