@@ -10,6 +10,7 @@ gate_next_cached
 goal_entry
 next
 outcomes
+resend_box
 resend_delivery
 retro_lists
 retro_sections

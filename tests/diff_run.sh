@@ -27,6 +27,9 @@
 #                      --branch names (from any stage), so a PR passes with its own entry and no other's
 #   --branch <ref>     with --base, a head branch; story/<slug> names story <slug>, whose entry applies
 #                      when it has one, and any other ref names none (a merge group gives one per PR)
+#   SHARD=i/N          (an environment variable, as scripts/test.sh has it) run only the fixtures at
+#                      positions i, i+N, i+2N, ... of the list, in its load order, so N runs of i = 1..N
+#                      together run each fixture once; with none left for i, the run is refused
 #   --draft            print each difference as the hunks that would cover it, to edit into an entry
 #
 # A fixture is a function fx_<name> in a tests/diff_fixtures_<area>.sh file. Every such file in this
@@ -176,7 +179,7 @@ PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJ
 PASS_BIN=SWARMDEV_BIN
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-usage() { sed -n '6,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 bad() { echo "diff_run: $*" >&2; usage >&2; exit 2; }
 
 while [[ $# -gt 0 ]]; do
@@ -217,6 +220,20 @@ if [[ ${#names[@]} -eq 0 ]]; then
 fi
 [[ ${#names[@]} -gt 0 ]] || bad "no fixture: no fx_<name> in ${HERE}/diff_fixtures_*.sh"
 for n in "${names[@]}"; do declare -F "fx_${n}" > /dev/null || bad "no fixture fx_${n} in ${HERE}/diff_fixtures_*.sh"; done
+
+# SHARD=i/N: this run's fixtures are every Nth of the list, from the i-th, in the order they were given
+# or loaded. A shard with none is refused, as scripts/test.sh refuses one.
+if [[ -n "${SHARD:-}" ]]; then
+  if ! [[ "${SHARD}" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || ((BASH_REMATCH[1] > BASH_REMATCH[2])); then
+    bad "SHARD=${SHARD} is not i/N with 1 <= i <= N"
+  fi
+  shard_i="${BASH_REMATCH[1]}" shard_n="${BASH_REMATCH[2]}"
+  kept=()
+  for ((k = 0; k < ${#names[@]}; k++)); do ((k % shard_n == shard_i - 1)) && kept+=("${names[k]}"); done
+  names=(${kept[@]+"${kept[@]}"})
+  echo "shard ${SHARD}: ${#names[@]} fixtures"
+  [[ ${#names[@]} -gt 0 ]] || bad "shard ${SHARD} keeps no fixture"
+fi
 
 # The allow lists are this checkout's, as the fixtures are. A malformed entry stops the run here,
 # before any fixture runs.

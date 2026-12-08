@@ -142,6 +142,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs, and nothing reads it yet. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Commands
 
@@ -303,6 +304,7 @@ The `diff-run` job (`.github/workflows/diff-run.yml`) runs `tests/diff_run.sh --
 `--base` applies only the allow-list entry of the head's own story, `scripts/allow/stage-<n>/<slug>.md` for branch `story/<slug>`.
 So a port PR passes only with no difference, and a PR that changes output on purpose adds its story's entry in the same PR, naming each difference by its exact lines.
 `scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
+The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and the workflow runs the `--base` run as four shard jobs, the ten-run step in its own job, and a final job named `diff-run` that fails when any of them did.
 The job has no push trigger, so main's CI after a merge does not wait for it.
 
 Development rules for anyone, agent or person, working in this repository:
