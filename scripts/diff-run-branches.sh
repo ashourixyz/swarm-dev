@@ -6,11 +6,14 @@
 # of BASE_REF's merge queue, by position, up to and including the one whose head commit is HEAD_SHA,
 # each by its PR's head branch (GraphQL's mergeQueue). A merge group whose entry is not in the queue,
 # or a queue that cannot be read, is an error, never an empty list.
-# Either way, a story/<slug> branch is left out, with a line on stderr, when BASE_SHA's tree already
-# holds that story's allow entry at the path this checkout has it, with the same bytes: the story's
-# PR has merged into the base, so the base's output already has its hunks, and applying them again
-# fails. The queue read can still list a PR the base holds, as it did for a group whose base had
-# merged three PRs ahead of it.
+# Either way, a story/<slug> branch whose allow entry this checkout has is left out, with one line on
+# stderr naming the entry and why, when its story's PR has already merged into BASE_SHA: the base's
+# output then has the entry's hunks already, and applying them again fails. The queue read can still
+# list such a PR, as it did for a group whose base had merged three PRs ahead of it. Either of these
+# says the PR has merged:
+# - the base holds the entry at the same path with the same bytes;
+# - the story has left the board: the base has no board/stories/<slug>.md, though its history once had
+#   one. A story the board never held, such as a fix-main build's git-ignored one, has not left it.
 # Env: GITHUB_EVENT_NAME, BASE_SHA, HEAD_REF (pull_request), BASE_REF and HEAD_SHA (merge_group),
 # GITHUB_REPOSITORY; gh reads GH_TOKEN.
 # Exit 0 with the branches printed; 1, with why on stderr, otherwise.
@@ -18,6 +21,8 @@ set -euo pipefail
 
 fail() { echo "diff-run-branches: $*" >&2; exit 1; }
 # The checkout whose scripts/allow/ tests/diff_run.sh reads: this script's own.
+# This repo's board keeps its stories here (board_dir in .claude/swarm/config).
+STORIES=board/stories
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
 case "${GITHUB_EVENT_NAME:-}" in
@@ -59,25 +64,50 @@ esac
 [[ "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || fail "a run needs BASE_SHA, the base commit, to leave out the entries it already holds"
 base_entries="$(git -C "${ROOT}" ls-tree -r --name-only "${BASE_SHA}" -- scripts/allow/)" \
   || fail "git cannot list scripts/allow/ on the base ${BASE_SHA}"
+base_stories="$(git -C "${ROOT}" ls-tree --name-only "${BASE_SHA}" -- "${STORIES}/")" \
+  || fail "git cannot list ${STORIES}/ on the base ${BASE_SHA}"
+
+# entry_of <slug> — this checkout's allow entry of story <slug>, scripts/allow/stage-<n>/<slug>.md, or
+# nothing when it has none.
+entry_of() {
+  local f rel
+  for f in "${ROOT}"/scripts/allow/stage-*/"$1.md"; do
+    rel="${f#"${ROOT}"/}"
+    [[ -f "${f}" && "${rel}" =~ ^scripts/allow/stage-[1-9][0-9]*/[^/]+$ ]] && { printf '%s\n' "${rel}"; return 0; }
+  done
+  return 0
+}
+
+# merged_why <slug> <entry> — why story <slug>'s PR has merged into the base, or nothing when it has not.
+merged_why() {
+  local rc=0 gone
+  if grep -qxF -- "$2" <<< "${base_entries}"; then
+    # Exit 0: the same bytes; 1: they differ; anything else: an error.
+    git -C "${ROOT}" diff --quiet "${BASE_SHA}" -- "$2" || rc=$?
+    case "${rc}" in
+      0) echo "the base ${BASE_SHA} already holds it with the same bytes"; return 0 ;;
+      1) ;;
+      *) fail "git cannot compare $2 on the base ${BASE_SHA} with this checkout's" ;;
+    esac
+  fi
+  grep -qxF -- "${STORIES}/$1.md" <<< "${base_stories}" && return 0
+  # The commit that last touched the story file: with the file gone, the one that removed it.
+  gone="$(git -C "${ROOT}" log -1 --format=%H "${BASE_SHA}" -- "${STORIES}/$1.md")" \
+    || fail "git cannot read the history of ${STORIES}/$1.md on the base ${BASE_SHA}"
+  [[ -z "${gone}" ]] || echo "story $1 has left the board: the base ${BASE_SHA} has no ${STORIES}/$1.md, which ${gone} removed"
+}
+
 while IFS= read -r b; do
   [[ -n "${b}" ]] || continue
-  held=""
+  why="" entry=""
   if [[ "${b}" =~ ^story/([a-z0-9][a-z0-9-]*)$ ]]; then
     slug="${BASH_REMATCH[1]}"
-    while IFS= read -r p; do
-      rest="${p#scripts/allow/stage-}"
-      [[ "${rest}" =~ ^[1-9][0-9]*/([^/]+)\.md$ && "${BASH_REMATCH[1]}" == "${slug}" ]] || continue
-      # Exit 0: the same bytes; 1: they differ or this checkout lacks the file; anything else: an error.
-      rc=0; git -C "${ROOT}" diff --quiet "${BASE_SHA}" -- "${p}" || rc=$?
-      case "${rc}" in
-        0) held="${p}" ;;
-        1) ;;
-        *) fail "git cannot compare ${p} on the base ${BASE_SHA} with this checkout's" ;;
-      esac
-    done <<< "${base_entries}"
+    entry="$(entry_of "${slug}")"
+    # With no entry there is nothing to skip: tests/diff_run.sh names the story as having none.
+    if [[ -n "${entry}" ]]; then why="$(merged_why "${slug}" "${entry}")" || exit 1; fi
   fi
-  if [[ -n "${held}" ]]; then
-    echo "diff-run-branches: ${b} left out: the base ${BASE_SHA} already holds its entry ${held} as this checkout has it, so its PR has merged" >&2
+  if [[ -n "${why}" ]]; then
+    echo "diff-run-branches: skips ${entry} (${b}): ${why}, so its PR has merged" >&2
   else
     printf '%s\n' "${b}"
   fi

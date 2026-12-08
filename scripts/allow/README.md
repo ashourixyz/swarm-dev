@@ -145,6 +145,9 @@ A PR on branch `story/<slug>` names its own story, so only its own entry applies
 Every other entry, on the base or added by the PR, is left to `--stage`, and is never applied, so it is never red either.
 A branch that is not `story/<slug>` names no story, and then every difference is red.
 A merge queue's group holds several PRs, so the job passes one `--branch` per PR in the group, as `scripts/diff-run-branches.sh` reads them.
-That script leaves out a story whose entry the base already has, with the same bytes at the same path, and says so on stderr.
-Its PR has merged into the base, so the base's output already has the entry's changes, and applying them again would fail.
+That script skips the entry of a story whose PR has already merged into the base, since the base's output already has the entry's changes and applying them again would fail.
 The queue can still list a PR for a short while after it merges.
+It takes a story's PR as merged when the base has the story's entry at the same path with the same bytes.
+It also takes it as merged when the story has left the board: the base has no `board/stories/<slug>.md`, though the base's history once had one.
+A story the board never held, such as a fix-main build's, has not left it, so its entry still applies.
+Each skip prints one line on stderr naming the entry and the reason.

@@ -9,10 +9,12 @@
 # run, and --base with --stage, or --branch without --base, is a bad argument. (3) A merge group:
 # diff-run-branches.sh names the head branch of each queue entry up to the group's head commit and
 # no later one, so the group's two story PRs, each with an entry for its own change, pass; with one
-# entry removed the run is red, naming that PR's change. A story whose entry the base already holds as
-# the head has it is left out with a line saying so, so a group whose base merged a PR the queue still
-# lists passes; an entry the head changed from the base's is kept. A pull_request run names its own
-# head branch; a group whose head is in no entry, no BASE_SHA and a base git cannot read are errors. (4) In .github/workflows/diff-run.yml the gate
+# entry removed the run is red, naming that PR's change. A story whose PR the base has merged is left
+# out, with one line naming its entry and why: one whose entry the base holds with the same bytes, so a
+# group whose base merged a PR the queue still lists passes, and one that has left the board. A story
+# whose entry the head changed from the base's, one still on the board and one the board never held
+# are kept. A pull_request run names its own head branch; a group whose head is in no entry, no
+# BASE_SHA and a base git cannot read are errors. (4) In .github/workflows/diff-run.yml the gate
 # step runs the base's copy of scripts/board-only.sh, and every step after it runs only when the gate
 # says the PR is not board-only, so a board-only PR skips them. (5) A background step's calls are a
 # stream of their own under --base, as without it: a call changed within a step is red by the step's
@@ -157,7 +159,7 @@ MERGED="$(git -C "${HEAD}" rev-parse HEAD)"
 entry b 12 one ONE
 if ! branches 0 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main BASE_SHA="${MERGED}" > "${ROOT}/why"; then bad "a story whose entry the base holds is left out" "$(cat "${ROOT}/why")"
 elif [[ "$(cat "${ROOT}/out")" != "story/b" ]]; then bad "a story whose entry the base holds is left out" "not story/b alone"
-elif [[ "$(cat "${ROOT}/err")" != "diff-run-branches: story/a left out: the base ${MERGED} already holds its entry scripts/allow/stage-1/a.md as this checkout has it, so its PR has merged" ]]; then
+elif [[ "$(cat "${ROOT}/err")" != "diff-run-branches: skips scripts/allow/stage-1/a.md (story/a): the base ${MERGED} already holds it with the same bytes, so its PR has merged" ]]; then
   bad "a story whose entry the base holds is left out" "no line saying story/a was left out: $(cat "${ROOT}/err")"
 else ok "a story whose entry the base holds is left out, with a line saying so"; fi
 group=(); while IFS= read -r b; do group+=(--branch "${b}"); done < "${ROOT}/out"
@@ -169,6 +171,26 @@ if ! branches 0 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main BASE_SHA="
 elif [[ "$(cat "${ROOT}/out")" != "story/a"$'\n'"story/b" ]]; then bad "an entry the head changed from the base's is kept" "not story/a then story/b"
 else ok "an entry the head changed from the base's is kept"; fi
 entry a 11 two TWO
+# c (#13) has left the board: the base once had board/stories/c.md, and c's merge removed it, while b's
+# story is still there. The base does not hold c's entry, so only the board says c has merged.
+mkdir -p "${HEAD}/board/stories"
+printf 'b\n' > "${HEAD}/board/stories/b.md"; printf 'c\n' > "${HEAD}/board/stories/c.md"
+git -C "${HEAD}" add board/stories
+git -C "${HEAD}" -c user.name=t -c user.email=t@t commit -q -m "b and c on the board"
+git -C "${HEAD}" rm -q board/stories/c.md
+git -C "${HEAD}" -c user.name=t -c user.email=t@t commit -q -m "c merged"
+LEFT="$(git -C "${HEAD}" rev-parse HEAD)"
+entry c 13 one ONE
+if ! branches 0 merge_group HEAD_SHA="${G3}" BASE_REF=refs/heads/main BASE_SHA="${LEFT}" > "${ROOT}/why"; then bad "a story that has left the board is left out" "$(cat "${ROOT}/why")"
+elif [[ "$(cat "${ROOT}/out")" != "story/b" ]]; then bad "a story that has left the board is left out" "not story/b alone"
+elif [[ "$(sed -n 2p "${ROOT}/err")" != "diff-run-branches: skips scripts/allow/stage-1/c.md (story/c): story c has left the board: the base ${LEFT} has no board/stories/c.md, which ${LEFT} removed, so its PR has merged" ]]; then
+  bad "a story that has left the board is left out" "no line naming c's entry and why: $(cat "${ROOT}/err")"
+else ok "a story that has left the board is left out, and one still on it is kept, each with a line"; fi
+# On a base from before c's story was on the board, the board never held it, as for a fix-main build.
+if ! branches 0 merge_group HEAD_SHA="${G3}" BASE_REF=refs/heads/main BASE_SHA="${MERGED}" > "${ROOT}/why"; then bad "a story the board never held is kept" "$(cat "${ROOT}/why")"
+elif [[ "$(cat "${ROOT}/out")" != "story/b"$'\n'"story/c" ]]; then bad "a story the board never held is kept" "not story/b then story/c"
+else ok "a story the board never held is kept"; fi
+drop c
 if ! branches 1 pull_request HEAD_REF=story/a > "${ROOT}/why"; then bad "a run with no BASE_SHA is an error" "$(cat "${ROOT}/why")"
 elif ! grep -qF "a run needs BASE_SHA" "${ROOT}/err"; then bad "a run with no BASE_SHA is an error" "no line naming BASE_SHA"
 else ok "a run with no BASE_SHA is an error"; fi
