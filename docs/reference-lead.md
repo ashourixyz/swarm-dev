@@ -1121,6 +1121,7 @@ It never reads herdr.
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.
 With `--yes`, close those panes and remove those worktrees.
 The panes are the empty ones, where a start failed, and those of retired agents.
+It also closes a builder's, review agent's or epic conductor's pane once herdr has the agent done or idle and its story or epic is off origin's board (as the clone last fetched it), listing it as `close <name> (done; its story left the board)`, but keeps and names one whose worktree holds uncommitted or unpushed work.
 The worktrees are the project repo's, under `<repo>-wt/`.
 A worktree is removed only when all of these hold:
 
