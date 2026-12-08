@@ -16,3 +16,4 @@ escalate_ladder = sonnet,opus,fable
 # (2026-10-26): at the default 30, green PRs sat up to 30 minutes before anyone noticed.
 queue_minutes = 10
 merge_protected = on
+stack_on_clash = on

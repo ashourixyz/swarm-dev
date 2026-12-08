@@ -6,9 +6,8 @@
 # story/<slug>, or is the story's own work (it also changes a file that is not the board's own nor a
 # repo-root *.md, under a subject that names no board/, close/ or epic/ branch), or events.tsv
 # finished it (finish ok, reconcile finished), or its deleted file's status was done or review or it
-# listed prs. A re-scope counts as nothing, a slug added again is open, a slug counts once, in its
-# newest deletion's epic, and an after: story never counts. Every case shares one project, read by
-# the next runs of finished_epics.
+# listed prs. A re-scope counts as nothing, a slug added again is open, and an after: story never
+# counts. A slug counts once, in its newest deletion's epic. Every case shares one project, read by the next runs of finished_epics.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -60,7 +59,7 @@ case_story() { # <c> [<front-matter line>...]
     printf -- '---\n\n# s-%s\n' "${c}"
   } > "${B}/stories/s-${c}.md"
 }
-for c in named code beside bak hld obs root rescope bookcode fin rec failed again twice; do case_story "${c}"; done
+for c in named code beside bak hld obs root rescope bookcode fin rec failed twice again; do case_story "${c}"; done
 case_story wasdone "status: done"; case_story review "status: review"
 case_story prs "prs: [https://github.com/o/r/pull/1]"
 case_story after "kind: lead" "after: e-after" "status: done"
@@ -137,7 +136,7 @@ check "an after: story never counts in its epic" has "open e-after"
 check "a slug finished twice counts in its newest deletion's epic" has "built e-twice2"
 check "a slug finished twice does not count in its older epic" has "open e-twice"
 # Every epic once, and nothing else: a next that failed, or an epic in both lists, fails here.
-want="$(printf 'built e-%s\n' bak beside code fin named prs rec review twice2 wasdone | sort; printf 'open e-%s\n' after again bookcode failed hld obs rescope root twice | sort)"
+want="$(printf 'built e-%s\n' bak beside code fin named prs rec review twice2 wasdone | sort; printf 'open e-%s\n' after again bookcode failed hld obs rescope twice root | sort)"
 check "each epic is built or open, once" [ "$(grep '^built ' <<< "${out}" | sort; grep '^open ' <<< "${out}")" == "${want}" ]
 
 [[ ${fails} -eq 0 ]]
