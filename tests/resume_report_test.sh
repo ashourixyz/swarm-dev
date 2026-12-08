@@ -377,6 +377,19 @@ mkdir -p "${ROOT}/evil"; printf '%s\n' "open('${ROOT}/json-py-ran', 'w').close()
 NOBIN=1 HOOK_CWD="${ROOT}/evil" hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}'
 check "a json.py in the agent's folder never stands in for the stdlib's on the sh path: the hook reports, and it never ran" "$(as idle "${S1}")||0|no" \
   "${got}|$([[ -e "${ROOT}/json-py-ran" ]] && echo yes || echo no)"
+# A binary from before _agent-idle exits without reading its stdin. With SIGPIPE ignored, the hook's
+# printf into that closed pipe gets a write error, which it must not print: the hook prints nothing.
+# An input past the pipe's 64 KB buffer makes the write fail every run, not only when the binary
+# happens to exit first (the race that made diff_run_test.sh's hook_idle_stale fixture flaky).
+printf '#!/bin/sh\nexit 2\n' > "${ROOT}/stale-bin"; chmod +x "${ROOT}/stale-bin"
+: > "${HOOK_LOG}"; cp "${ROOT}/a1.argv.orig" "${ROOT}/a1.argv"
+pad="$(head -c 70000 /dev/zero | tr '\0' x)"
+stale_err="$( (trap '' PIPE; printf '{"hook_event_name":"Stop","session_id":"%s","pad":"%s"}' "${S1}" "${pad}" \
+  | env CLAUDE_PLUGIN_ROOT="${REPO}" HERDR_BIN_PATH="${ROOT}/herdr-bin" HERDR_PANE_ID=w:9 SWARM_AGENT=a1 \
+    SWARM_RESUME="${ROOT}/a1.argv" SWARMDEV_BIN="${ROOT}/stale-bin" sh "${REPO}/hooks/agent-state.sh" idle 2>&1 > /dev/null) )"
+for ((i = 0; i < 10; i++)); do [[ ! -s "${HOOK_LOG}" ]] || break; sleep 0.1; done
+check "a stale binary that reads no stdin, with SIGPIPE ignored: the hook prints nothing on stderr and reports idle on its sh path" \
+  "$(as idle "${S1}")|" "$(sed -E 's/--seq [0-9]+/--seq N/' "${HOOK_LOG}")|${stale_err}"
 hook Stop "" '{"hook_event_name":"Stop"}'
 check "a report with no session id reports nothing: it cannot be told from a nested session's" "||0" "${got}"
 hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}' SWARM_RESUME
