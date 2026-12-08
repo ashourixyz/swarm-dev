@@ -1,0 +1,224 @@
+package drive
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+var t0 = time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
+
+const (
+	finishEmpty   = "idle: epic old-epic has no stories left, for 2h10m, exit: swarm.sh finish old-epic"
+	finishBlocked = "idle: next-story is blocked by its epic's dependency old-epic, for 40m, exit: swarm.sh finish old-epic"
+	idleConductor = "idle: conductor conduct-web is idle with a, b startable, for 1h05m, exit: swarm.sh tell conduct-web note <file>"
+	readyLine     = "idle: c is ready with no build, for 30m, exit: swarm.sh story --strict c"
+	note          = "/tmp/drive/wake.md"
+	prURL         = "https://github.com/o/r/pull/7"
+)
+
+// commands renders each action as the swarm.sh command it runs.
+func commands(acts []Action) []string {
+	var out []string
+	for _, a := range acts {
+		out = append(out, "swarm.sh "+strings.Join(a.Args(), " "))
+	}
+	return out
+}
+
+func sameLines(t *testing.T, what string, got, want []string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("%s:\n got  %q\n want %q", what, got, want)
+	}
+}
+
+// If Due ticked early, or never ticked first, the drive would spin or never start.
+func TestDue(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		last, now time.Time
+		want      bool
+	}{
+		{"just before", t0, t0.Add(TickMinutes*time.Minute - time.Second), false},
+		{"at TickMinutes", t0, t0.Add(TickMinutes * time.Minute), true},
+		{"after", t0, t0.Add(time.Hour), true},
+		{"first tick", time.Time{}, t0, true},
+	} {
+		if got := Due(c.last, c.now); got != c.want {
+			t.Errorf("%s: Due = %v, want %v", c.name, got, c.want)
+		}
+	}
+	if TickMinutes != 10 {
+		t.Errorf("TickMinutes = %d, want 10", TickMinutes)
+	}
+}
+
+// If Take ignored a live holder, two drives would run one board; if it never took over, a dead
+// drive's pid file would stop every later one.
+func TestTake(t *testing.T) {
+	for _, c := range []struct {
+		content string
+		alive   bool
+		want    Lock
+	}{
+		{"", false, LockTake},
+		{"4242", true, LockHeld},
+		{"4242", false, LockTakeOver},
+	} {
+		if got := Take(c.content, c.alive); got != c.want {
+			t.Errorf("Take(%q, %v) = %q, want %q", c.content, c.alive, got, c.want)
+		}
+	}
+}
+
+// If TidyDue dropped the timer, or ignored a collect or release since the last tidy, closed
+// conductors' panes and worktrees would pile up.
+func TestTidyDue(t *testing.T) {
+	const minutes = 30
+	for _, c := range []struct {
+		name string
+		last Times
+		now  time.Time
+		want bool
+	}{
+		{"timer not yet", Times{Tidy: t0}, t0.Add(29 * time.Minute), false},
+		{"timer passed", Times{Tidy: t0}, t0.Add(minutes * time.Minute), true},
+		{"collect after tidy", Times{Tidy: t0, Collect: t0.Add(time.Minute)}, t0.Add(2 * time.Minute), true},
+		{"release after tidy", Times{Tidy: t0, Release: t0.Add(time.Minute)}, t0.Add(2 * time.Minute), true},
+		{"collect and release before tidy", Times{Tidy: t0, Collect: t0.Add(-time.Minute), Release: t0.Add(-time.Minute)}, t0.Add(time.Minute), false},
+	} {
+		if got := TidyDue(c.last, c.now, minutes); got != c.want {
+			t.Errorf("%s: TidyDue = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// busy is a tick with one of each action and each need.
+func busy() Inputs {
+	return Inputs{
+		Now:     t0,
+		Reports: []Report{{Conductor: "conduct-api", Kept: ".swarm/drive/conduct-api.md"}},
+		Stalls: []string{finishEmpty, finishBlocked, idleConductor, readyLine,
+			"idle: conductor conduct-ops is idle with d startable, for 20m, exit: swarm.sh tell conduct-ops note <file>"},
+		Held: []HeldPass{
+			{Slug: "child", URL: prURL, Recorded: "abc123", Current: "abc123", Cleared: true},
+			{Slug: "waiting", URL: prURL, Recorded: "abc123", Current: "abc123", Cleared: false},
+			{Slug: "moved", URL: prURL, Recorded: "abc123", Current: "def456", Cleared: true},
+		},
+		Last:        Times{Tidy: t0.Add(-time.Minute)},
+		TidyMinutes: 30,
+		Woken:       []string{"conduct-ops"},
+		Lead:        []LeadItem{{Slug: "owner-call", Status: "ready"}, {Slug: "later-call", Status: "blocked"}},
+		Note:        note,
+	}
+}
+
+// If any action or need went missing, or took another form, the drive would skip a lead's step or
+// run a command swarm.sh does not take.
+func TestPlanActionsAndNeeds(t *testing.T) {
+	acts, needs := Plan(busy())
+	sameLines(t, "actions", commands(acts), []string{
+		"swarm.sh close conduct-api",
+		"swarm.sh finish old-epic",
+		"swarm.sh review child --head abc123 " + prURL,
+		"swarm.sh tell conduct-web note " + note,
+		"swarm.sh tidy --yes",
+	})
+	if acts[0].File != ".swarm/drive/conduct-api.md" {
+		t.Errorf("collect keeps its report in %q, want .swarm/drive/conduct-api.md", acts[0].File)
+	}
+	sameLines(t, "needs", needs, []string{
+		"lead: owner-call is a ready kind: lead story, an owner's decision",
+		"report: conduct-api reported, kept in .swarm/drive/conduct-api.md",
+		"review: moved's held pass was on abc123, but its head is now def456 (" + prURL + ")",
+		"idle: conductor conduct-ops is still idle after the last tick's wake",
+	})
+}
+
+// If tidy waited for the next tick after a collect, closed conductors' panes would stay a whole
+// tick; if it ran with nothing new and no timer, every tick would tidy.
+func TestPlanTidyFollowsCollect(t *testing.T) {
+	in := Inputs{Now: t0, Last: Times{Tidy: t0.Add(-time.Minute)}, TidyMinutes: 30}
+	if acts, _ := Plan(in); len(acts) != 0 {
+		t.Errorf("a quiet tick plans %q, want nothing", commands(acts))
+	}
+	in.Reports = []Report{{Conductor: "conduct-api", Kept: "k.md"}}
+	acts, _ := Plan(in)
+	sameLines(t, "collect tick", commands(acts), []string{"swarm.sh close conduct-api", "swarm.sh tidy --yes"})
+}
+
+// If the load hold dropped more than the wake, an overloaded machine would stop collecting and
+// finishing too; if it dropped the wake silently, the lead would not know why a conductor sat idle.
+func TestLoadHoldsTheWakeOnly(t *testing.T) {
+	calm, calmNeeds := Plan(busy())
+	in := busy()
+	in.OverLoad = true
+	loaded, needs := Plan(in)
+	var want []Action
+	for _, a := range calm {
+		if a.Kind != KindWake {
+			want = append(want, a)
+		}
+	}
+	sameLines(t, "actions under load", commands(loaded), commands(want))
+	// The hold need takes the wake's place, before conduct-ops's still-idle line.
+	wantNeeds := slices.Insert(slices.Clone(calmNeeds), len(calmNeeds)-1, "load: over max_load, so conductor conduct-web is not woken")
+	sameLines(t, "needs under load", needs, wantNeeds)
+}
+
+// If Plan acted on a kind: lead story or epic, the drive would take an owner's decision for them.
+func TestLeadLeftAlone(t *testing.T) {
+	in := Inputs{
+		Now:         t0,
+		Stalls:      []string{finishEmpty},
+		Held:        []HeldPass{{Slug: "lead-story", URL: prURL, Recorded: "abc", Current: "abc", Cleared: true}},
+		Last:        Times{Tidy: t0},
+		TidyMinutes: 30,
+		Lead:        []LeadItem{{Slug: "lead-story", Status: "blocked"}, {Slug: "old-epic", Status: "active"}},
+	}
+	acts, needs := Plan(in)
+	if len(acts) != 0 || len(needs) != 0 {
+		t.Errorf("Plan acts %q and needs %q on kind: lead items, want neither", commands(acts), needs)
+	}
+}
+
+// If NewNeeds printed a standing need every tick, the lead's list would fill with repeats; if it
+// remembered a need for good, a need that changed or came back would never show.
+func TestNewNeeds(t *testing.T) {
+	a, b, b2 := "report: x reported, kept in x.md", "idle: conductor y is still idle after the last tick's wake", "idle: conductor z is still idle after the last tick's wake"
+	fresh, seen := NewNeeds([]string{a, b, a}, nil)
+	sameLines(t, "first tick", fresh, []string{a, b})
+	fresh, seen = NewNeeds([]string{a, b}, seen)
+	sameLines(t, "same needs", fresh, nil)
+	fresh, seen = NewNeeds([]string{a, b2}, seen)
+	sameLines(t, "a need that changed", fresh, []string{b2})
+	_, seen = NewNeeds([]string{b2}, seen)
+	fresh, _ = NewNeeds([]string{a, b2}, seen)
+	sameLines(t, "a need that came back", fresh, []string{a})
+}
+
+// If a kind were added that merges, releases or edits code, or an action could carry a kind
+// outside the five, the drive could take a step only a person may take.
+func TestKindsAreTheFive(t *testing.T) {
+	var names []string
+	for _, k := range Kinds() {
+		names = append(names, string(k))
+		if (Action{Kind: k}).Args() == nil {
+			t.Errorf("kind %q has no command", k)
+		}
+	}
+	sameLines(t, "kinds", names, []string{"close", "tell", "finish", "review", "tidy"})
+	for _, k := range []Kind{"merge", "release", "edit", ""} {
+		if args := (Action{Kind: k, Target: "x"}).Args(); args != nil {
+			t.Errorf("kind %q gives command %q, want none", k, args)
+		}
+	}
+	acts, _ := Plan(busy())
+	for _, a := range acts {
+		if !slices.Contains(Kinds(), a.Kind) {
+			t.Errorf("Plan gave kind %q, not one of %q", a.Kind, Kinds())
+		}
+	}
+}
