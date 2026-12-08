@@ -418,7 +418,7 @@ place="$("${PERL}" -e '
     return $hit;
   }
   # Both, as bash and sh start each `&` job; trap "" INT, or a program ignoring SIGINT in a cleanup
-  # (the binary's _ci-gate stop), leaves SIGQUIT as it was.
+  # (the _ci-gate stop of the binary), leaves SIGQUIT as it was.
   my $flag = ($SIG{INT} // "") eq "IGNORE" && ($SIG{QUIT} // "") eq "IGNORE" ? "bg" : "fg";
   my $g = "";
   if (open(my $f, "<", $gf)) { $g = <$f> // ""; chomp $g; close $f }
