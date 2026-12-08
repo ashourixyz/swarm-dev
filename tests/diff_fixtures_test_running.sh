@@ -21,7 +21,7 @@ TR_H=1111111111111111111111111111111111111111
 
 # tr_ps <shell> — the stub ps, ${ROOT}/bin/ps, and its two reads: `-A -o pid=,ppid=,etime=,command=`
 # prints a tree with a make test three levels under <shell> (claude, then a bash, then the run), and
-# `-A -o pid=,comm=` the same pids' names, which longest_child.py reads. Any other call runs the real ps.
+# `-A -o pid=,comm=` the same pids' names, which longest_child (internal/longestchild) reads. Any other call runs the real ps.
 tr_ps() {
   mkdir -p "${ROOT}/bin"
   printf '%s\n' "    1     0 10-00:00:00 /sbin/launchd" "${TR_SHELL}     1    02:00:00 -zsh" \
