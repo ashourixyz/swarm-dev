@@ -184,7 +184,7 @@ Records:
 - `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
-- `swarm.sh handover <dir>`: what another machine needs that git does not carry.
+- `swarm.sh handover <dir>`: what another machine needs that git does not carry, copying from `.swarm/` only the records it lists.
 - `swarm.sh dataset`: one JSON line per merged story, its plan beside what the build took.
 
 Never run `flow`, `outcomes`, `retro` or `dataset` against the real repo in a loop: see [Working on this repository](#working-on-this-repository).
@@ -224,6 +224,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
                       the store also writes a file whole and renames a file over another
+                      the store also lists a folder, and copies a file's mode and times to another
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
