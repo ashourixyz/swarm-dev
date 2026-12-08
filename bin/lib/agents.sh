@@ -941,32 +941,28 @@ session_for_pane() {
   herdr agent list 2>/dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" 2>/dev/null || true
 }
 
-# recorded_session <name> — <name>'s Claude session id as agents.tsv recorded it (panes.py's
-# session_id), or nothing: none, or a codex agent.
+# recorded_session <name> — <name>'s Claude session id as agents.tsv recorded it (the binary's
+# _session-id entry, cmd/swarm/session_state.go), or nothing: none, or a codex agent. The subshell holds
+# binary_run's die when there is no binary, so the || true keeps a caller under set -e going with
+# nothing.
 recorded_session() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import session_id
-print(session_id(*sys.argv[1:3]) or "")' "${AGENTS_LOG}" "$1" 2>/dev/null || true
+  ( binary_run _session-id "${AGENTS_LOG}" "$1" ) 2>/dev/null || true
 }
 
 # claude_agents [err-file] — Claude Code's own list of its sessions, as JSON; fails when it cannot be
 # read. Its errors go to <err-file>, else nowhere.
 claude_agents() { claude agents --json 2>"${1:-/dev/null}"; }
 
-# session_state <name> [listing] — the state Claude Code reports for <name>'s session (panes.py's
-# session_state over one claude_agents call, its listing on stdin, or over <listing>, one a caller
-# read once for many agents, empty when that read failed): busy, idle, waiting[:
-# <waitingFor>], unknown or gone; `herdr` when herdr answers for the agent instead (codex, or no
-# session recorded). A reader that fails, or prints nothing, is unknown, never herdr.
+# session_state <name> [listing] — the state Claude Code reports for <name>'s session (the binary's
+# _session-state entry, cmd/swarm/session_state.go, over one claude_agents call, its listing on stdin,
+# or over <listing>, one a caller read once for many agents, empty when that read failed): busy, idle,
+# waiting[: <waitingFor>], unknown or gone; `herdr` when herdr answers for the agent instead (codex, or
+# no session recorded). A reader that fails, or prints nothing, is unknown, never herdr: so is a run
+# with no binary, whose die ends only the pipeline it runs in.
 session_state() {
-  local list ok=1 out
-  if [[ $# -gt 1 ]]; then list="$2"; [[ -n "$2" ]] || ok=""; else list="$(claude_agents)" || ok=""; fi
-  out="$(printf '%s' "${list}" | SWARM_LIST_OK="${ok}" SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-s = session_state(sys.argv[1], sys.argv[2], sys.stdin.read() if os.environ["SWARM_LIST_OK"] else None)
-print("herdr" if s is None else s[0] + (": " + s[1] if s[1] else ""))' "${AGENTS_LOG}" "$1")" || out=""
+  local list read=ok out
+  if [[ $# -gt 1 ]]; then list="$2"; [[ -n "$2" ]] || read=failed; else list="$(claude_agents)" || read=failed; fi
+  out="$(printf '%s' "${list}" | binary_run _session-state "${AGENTS_LOG}" "$1" "${read}")" || out=""
   echo "${out:-unknown}"
 }
 
@@ -1321,47 +1317,23 @@ prompt_settle() {
 }
 
 # session_mark <name> — the byte size of <name>'s own Claude session log (its agents.tsv session id,
-# report.py's session_log), 0 when it has none yet, for session_took to read past.
+# report.SessionLog's main log), 0 when it has none yet, for session_took to read past. The binary's
+# _session-mark entry (cmd/swarm/session_took.go) reads it; it fails, printing nothing on stdout, when
+# it finds a log it cannot stat, or when there is no binary (binary_run's die line, on stderr).
 session_mark() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *; from report import session_log
-sid = session_id(sys.argv[1], sys.argv[2]); path = session_log(sys.argv[3], sid) if sid else ""
-print(os.path.getsize(path) if path else 0)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
+  binary_run _session-mark "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
 }
 
 # session_took <name> <mark> <line> [logonly] — succeed when <name>'s Claude session shows it took a
 # prompt: Claude Code reads it busy or waiting (one claude_agents call; not with logonly, for a session
 # that was not idle before the prompt, which makes no call), or its main log has, past byte
-# <mark>, a user prompt (panes.py's is_prompt, not a Task subagent's entry) whose text holds <line>
+# <mark>, a user prompt (sessions.IsPrompt, not a Task subagent's entry) whose text holds <line>
 # (whitespace aside). Not a tool result, an automated prompt or another tell's: a turn the prompt did
-# not start writes those too.
+# not start writes those too. The binary's _session-took entry (cmd/swarm/session_took.go) decides,
+# the listing on its stdin; with no binary, binary_run's die fails it, read as not taken.
 session_took() {
-  { [[ -n "${4:-}" ]] || claude_agents || true; } | SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *; from report import session_log
-log, name, projects, mark, line, logonly = sys.argv[1:7]
-if not logonly and (session_state(log, name, sys.stdin.read() or None) or ("",))[0] in ("busy", "waiting"):
-    sys.exit(0)
-want, sid = " ".join(line.split()), session_id(log, name)
-path = session_log(projects, sid) if sid else ""
-if not want or not path:
-    sys.exit(1)
-with open(path, "rb") as f:
-    f.seek(int(mark))
-    for l in f:
-        try:
-            d = json.loads(l)
-        except ValueError:
-            continue
-        if not isinstance(d, dict) or d.get("type") != "user" or d.get("isSidechain") or not is_prompt(d):
-            continue
-        c = (d.get("message") or {}).get("content")
-        if isinstance(c, list):
-            c = " ".join(str(x.get("text") or "") for x in c if isinstance(x, dict) and x.get("type") == "text")
-        if want in " ".join(str(c or "").split()):
-            sys.exit(0)
-sys.exit(1)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
+  { [[ -n "${4:-}" ]] || claude_agents || true; } \
+    | binary_run _session-took "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "$2" "$3" "${4:-}" 2>/dev/null
 }
 
 # IDLE_NUDGES: how many times one `wait` re-prompts a builder that went idle before its story has a
@@ -3199,33 +3171,15 @@ swarms_read() {
 # label>\t<tab label>" of this project's agent called <agent> (a slug, review-<slug>, conduct-<epic> or a
 # herdr agent name, cut as agent_name cuts it), from herdr's lists as read already, so a caller that
 # looks up many agents reads each list once. Only an agent in a pane own_panes recorded counts: herdr
-# lists every project's agents, and another project's may hold the name. The labels are panes.py's
-# pane_where over the pane's entries in the pane list and the agent list, as status prints them
-# on each agent's row: a workspace herdr gives no label for, or whose list is empty or not JSON (a failed
-# read), is -; a tab herdr gives no label for is the name swarm-dev gave it, its tab record's, with the
-# tab's id when herdr gave one, `t1 (w1:t3)`. Fails, printing why, when the agent list is not JSON or
-# names no such agent in this project's panes.
+# lists every project's agents, and another project's may hold the name. The binary's _agent-where entry
+# (cmd/swarm/agent_where.go) gives the labels by internal/panes' PaneWhere, over the pane's entries in
+# the pane list and the agent list, as status prints them on each agent's row: a workspace herdr gives
+# no label for, or whose list is empty or not JSON (a failed read), is -; a tab herdr gives no label for
+# is the name swarm-dev gave it, its tab record's, with the tab's id when herdr gave one, `t1 (w1:t3)`.
+# Fails, printing why, when the agent list is not JSON or names no such agent in this project's panes;
+# an agent list whose agents are no list of objects fails it with nothing printed.
 agent_where_in() {
-  SWARM_NAME="$(agent_name "$1")" SWARM_PANES="$(own_panes)" SWARM_STATE="${STATE_DIR}" SWARM_PANE_LIST="$3" SWARM_WS="$4" SWARM_TABS="$5" SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import herdr_labels, pane_records, pane_where
-e = os.environ
-try:
-    agents = json.loads(sys.argv[1])["result"]["agents"]
-except (ValueError, KeyError, TypeError):
-    print("herdr gave an agent list that is not JSON"); sys.exit(1)
-a = next((a for a in agents if a.get("name") == e["SWARM_NAME"] and a.get("pane_id") in e["SWARM_PANES"].split()), None)
-if a is None:
-    print("herdr lists no agent called %s in this project'"'"'s panes" % e["SWARM_NAME"]); sys.exit(1)
-pane = a["pane_id"]
-try:
-    live = next((p for p in json.loads(e["SWARM_PANE_LIST"])["result"]["panes"] if p.get("pane_id") == pane), None)
-except (ValueError, KeyError, TypeError, AttributeError):
-    live = None
-record = next((t for t, _, _ in pane_records(e["SWARM_STATE"], {pane})), "-")
-labels = (herdr_labels(e["SWARM_WS"], "workspaces", "workspace_id"), herdr_labels(e["SWARM_TABS"], "tabs", "tab_id"))
-ws, tab = pane_where(pane, (live, a), labels, record)
-print("%s\t%s\t%s" % (pane, ws, tab))' "$2"
+  SWARM_TABS="$5" binary_run _agent-where "$(agent_name "$1")" "$(own_panes)" "${STATE_DIR}" "$2" "$3" "$4"
 }
 
 # RETIRED_LOG: one line per retirement, "<pane><tab><new name><tab><old name>": the name the pane's
