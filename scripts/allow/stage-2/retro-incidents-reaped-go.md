@@ -13,7 +13,7 @@ The Python raised there: retro_report.py printed `error: incidents: <message>` u
 The Go section prints the path and the os error on stderr, one line, and exits 1, so the runner prints `error: incidents: exit 1` (P14).
 retro still exits 1, and reaped still prints its missing-file line for the folder.
 The fixtures are in tests/diff_fixtures_retro_lists.sh.
-The traceback is that of the diff-run job's python3, 3.14.
+The traceback is the diff-run job's, from Ubuntu's python3 3.14, whose runpy has run_path at line 287 (a macOS 3.14.7 has it at 294).
 
 ## retro_lists_fail stdout
 
@@ -29,7 +29,7 @@ The traceback is that of the diff-run job's python3, 3.14.
 -  File "<tree>/bin/lib/retro_report.py", line 57, in <module>
 -    runpy.run_path(os.path.join(here, f"retro_{name}.py"), init_globals=dict(ctx), run_name="__main__")
 -    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
--  File "<frozen runpy>", line 294, in run_path
+-  File "<frozen runpy>", line 287, in run_path
 -  File "<frozen runpy>", line 98, in _run_module_code
 -  File "<frozen runpy>", line 88, in _run_code
 -  File "<tree>/bin/lib/retro_incidents.py", line 34, in <module>
