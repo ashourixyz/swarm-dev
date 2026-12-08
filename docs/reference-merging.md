@@ -80,7 +80,7 @@ file a pull already took off the board before reconcile saw its PRs merge (you p
 reconcile stopped after its pull) is finished after the pull in the same way: its builder and idle review agent closed (or the review agent retired, when reconcile runs in its pane),
 its build cleared in the repo the deleted file named, and `reconcile <slug> ok (finished)` logged.
 When its builder's pane cannot be closed, its build and state stay, and the next reconcile tries
-again. One whose PRs did not all merge, such as a story a board PR dropped, only loses its state. On a board outside the repo it deletes the file of the item that merged.
+again. One whose PRs did not all merge, such as a story a board PR dropped, only loses its state. On a board outside the repo it moves the file of the item that merged to `done/<slug>.md` in its folder, as `finish` does.
 reconcile finishes three more kinds of story once their PR has merged.
 A story whose review was held for its parents (`blocked`, with its `prs:` line) is finished like one in review once every PR on that line merged, and is otherwise left as it is.
 So is a `ready` story that kept its `prs:` line when `unblock` readied it.
