@@ -156,9 +156,6 @@ internal/sessions/restart*.go cmd/swarm/restart_took*.go	tests/restart_test.sh t
 # port_swarm_names_test.sh, port_locks_test.sh and port_fields_test.sh scan the Go files by a glob, and
 # command_names_test.sh greps them for a bare /swarm. removed_test.sh greps every .go file under cmd/ and
 # internal/ for a removed name. events_fixture_test.sh's redact.py takes its allowed words from the Go source.
-# status's old version lines and the _old-version entry: status_old_version_test.sh drives status through it.
-# The Go row's tests are its floor, since a path takes this row and not that one.
-internal/oldversion/** cmd/swarm/old_version*.go	tests/status_old_version_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The docs: the tests that name the file, always the ones that check or read the real docs, and
 # command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
