@@ -1,0 +1,418 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+)
+
+// leadStopStub is a bin/swarm.sh that logs each call's arguments to calls, one line each, and
+// answers the three forms the entry runs: config lead_stop prints the lead_stop file (on when there
+// is none), config board_dir prints the project's board, and _step sleeps for step_sleep's seconds
+// when that file exists, then prints the step file. Any other call exits 9.
+const leadStopStub = `#!/usr/bin/env bash
+d="$(dirname "$0")"
+printf '%s\n' "$*" >> "$d/calls"
+case "$1 ${2-}" in
+  "config lead_stop") cat "$d/lead_stop" 2>/dev/null || echo on ;;
+  "config board_dir") printf '%s\n' "${SWARM_PROJECT}/board" ;;
+  "_step ") if [ -f "$d/step_sleep" ]; then sleep "$(cat "$d/step_sleep")"; fi; cat "$d/step" ;;
+  *) exit 9 ;;
+esac
+`
+
+// leadStopVersion is the fixture plugin's version, which each verdict line ends with.
+const leadStopVersion = "9.9.9"
+
+// leadStopOld is the time every board file and folder gets, so nothing on the board is newer than a
+// file the test writes now.
+var leadStopOld = time.Unix(1577836800, 0) // 2020-01-01
+
+// leadStopFx is one fixture: a plugin root with the stub swarm.sh, a project with a board, and the git
+// and herdr stubs, which log their calls to lookups.
+type leadStopFx struct {
+	root, project string
+	lookups       []string
+	branch        bool   // git show-ref finds the plan branch
+	past          string // git rev-list's stdout
+	agents        string // herdr agent list's stdout
+	agentsErr     error
+	herdrEnv      string
+}
+
+// leadStopGit is the git stub: show-ref finds the branch when fx.branch, symbolic-ref names
+// origin/main and rev-list prints fx.past.
+type leadStopGit struct{ fx *leadStopFx }
+
+func (g leadStopGit) Run(call iface.GitCall) (iface.GitResult, error) {
+	g.fx.lookups = append(g.fx.lookups, "git "+call.Args[0])
+	switch call.Args[0] {
+	case "show-ref":
+		if g.fx.branch {
+			return iface.GitResult{}, nil
+		}
+		return iface.GitResult{Code: 1}, nil
+	case "symbolic-ref":
+		return iface.GitResult{Stdout: "origin/main\n"}, nil
+	case "rev-list":
+		return iface.GitResult{Stdout: g.fx.past}, nil
+	}
+	return iface.GitResult{Code: 128}, nil
+}
+
+func (leadStopGit) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
+	panic("lead-stop runs no signer")
+}
+func (leadStopGit) LookPath(string) (string, error) { panic("lead-stop looks up no program") }
+func (leadStopGit) Probe(iface.Probe, time.Duration) (bool, error) {
+	panic("lead-stop runs no probe")
+}
+
+// leadStopHerdr is the herdr stub: agent list gives fx.agents or fx.agentsErr.
+type leadStopHerdr struct{ fx *leadStopFx }
+
+func (h leadStopHerdr) Agents(time.Duration) ([]byte, error) {
+	h.fx.lookups = append(h.fx.lookups, "herdr")
+	return []byte(h.fx.agents), h.fx.agentsErr
+}
+func (leadStopHerdr) Version(time.Duration) (string, error) { panic("lead-stop asks no version") }
+func (leadStopHerdr) Processes(string, time.Duration) (string, error) {
+	panic("lead-stop lists no processes")
+}
+func (leadStopHerdr) FileHeld(string, time.Duration) (bool, error) { panic("lead-stop checks no file") }
+func (leadStopHerdr) ReadPane(string, time.Duration) (string, bool, error) {
+	panic("lead-stop reads no pane")
+}
+func (leadStopHerdr) Events(string, time.Time) (iface.EventStream, error) {
+	panic("lead-stop reads no events")
+}
+
+// leadStopWrite writes data to path, making its folder.
+func leadStopWrite(t *testing.T, path, data string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// leadStopAge sets path's times to t.
+func leadStopAge(t *testing.T, path string, when time.Time) {
+	t.Helper()
+	if err := os.Chtimes(path, when, when); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// newLeadStopFx makes a fixture whose _step prints step, inside herdr with an empty agent list.
+func newLeadStopFx(t *testing.T, step string) *leadStopFx {
+	t.Helper()
+	t.Setenv("SWARM_FORBID_PROJECT", "")
+	t.Setenv("HERDR_PANE_ID", "")
+	t.Setenv("SWARM_SLEEP_SCALE", "")
+	fx := &leadStopFx{root: t.TempDir(), project: t.TempDir(), agents: `{"result": {"agents": []}}`, herdrEnv: "1"}
+	leadStopWrite(t, fx.root+"/bin/swarm.sh", leadStopStub)
+	if err := os.Chmod(fx.root+"/bin/swarm.sh", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	leadStopWrite(t, fx.root+"/.claude-plugin/plugin.json", `{"version": "`+leadStopVersion+`"}`)
+	leadStopWrite(t, fx.root+"/bin/step", step+"\n")
+	leadStopWrite(t, fx.project+"/.claude/swarm/config", "")
+	leadStopWrite(t, fx.project+"/board/epics/epic-a.md", "# epic a\n")
+	leadStopWrite(t, fx.project+"/board/stories/story-a.md", "# story a\n")
+	for _, p := range []string{"epics/epic-a.md", "stories/story-a.md", "epics", "stories"} {
+		leadStopAge(t, fx.project+"/board/"+p, leadStopOld)
+	}
+	return fx
+}
+
+// leadStopResult is what one run gave.
+type leadStopResult struct {
+	code           int
+	stdout, stderr string
+}
+
+// run runs the entry on fx with stdin as the hook's JSON.
+func (fx *leadStopFx) run(t *testing.T, stdin string) leadStopResult {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	c := &call{
+		args: []string{fx.root, fx.project}, stdin: strings.NewReader(stdin),
+		stdout: &stdout, stderr: &stderr, store: store.Files{},
+	}
+	env := func(name string) string {
+		if name == leadStopHerdrEnv {
+			return fx.herdrEnv
+		}
+		return ""
+	}
+	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx}, getenv: env})
+	return leadStopResult{code, stdout.String(), stderr.String()}
+}
+
+// swarmCalls are the stub swarm.sh's calls, one line each.
+func (fx *leadStopFx) swarmCalls(t *testing.T) []string {
+	t.Helper()
+	data, err := os.ReadFile(fx.root + "/bin/calls")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+}
+
+// events are the project's events.tsv lines, each without its time.
+func (fx *leadStopFx) events(t *testing.T) []string {
+	t.Helper()
+	data, err := os.ReadFile(fx.project + "/.swarm/events.tsv")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, l := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
+		_, rest, _ := strings.Cut(l, "\t")
+		lines = append(lines, rest)
+	}
+	return lines
+}
+
+// leadStopLine is the verdict line, its time dropped, that the entry logs for step.
+func leadStopLine(step, verdict string) string {
+	return "lead-stop\t" + step + "\t-\t" + verdict + " ~~ role=lead version=" + leadStopVersion
+}
+
+// leadStopBlock is lead-stop.sh's python3 block for line, written out byte for byte.
+func leadStopBlock(line string) string {
+	return `{"decision": "block", "reason": "next says: ` + line + `. Start it now, or tell the user why it cannot start."}` + "\n"
+}
+
+// leadStopStop is the hook's input on a plain stop.
+const leadStopStop = `{"session_id": "s1", "cwd": "/somewhere", "stop_hook_active": false}`
+
+// check asserts r and fx's logs: the swarm.sh calls, the git and herdr lookups, the verdict lines and
+// stdout.
+func (fx *leadStopFx) check(t *testing.T, r leadStopResult, swarm, lookups, events []string, stdout string) {
+	t.Helper()
+	if r.code != 0 || r.stdout != stdout || r.stderr != "" {
+		t.Errorf("code %d, stdout %q, stderr %q; want 0, %q, nothing", r.code, r.stdout, r.stderr, stdout)
+	}
+	if got := fx.swarmCalls(t); !slices.Equal(got, swarm) {
+		t.Errorf("swarm.sh calls %q; want %q", got, swarm)
+	}
+	if !slices.Equal(fx.lookups, lookups) {
+		t.Errorf("git and herdr calls %q; want %q", fx.lookups, lookups)
+	}
+	if got := fx.events(t); !slices.Equal(got, events) {
+		t.Errorf("events.tsv %q; want %q", got, events)
+	}
+}
+
+// If the entry stops reading stop_hook_active, it reads the setting and the step and logs a line,
+// and this goes red.
+func TestLeadStopHookActiveAllows(t *testing.T) {
+	fx := newLeadStopFx(t, "conduct epic-a")
+	r := fx.run(t, `{"stop_hook_active": true, "cwd": "/somewhere"}`)
+	fx.check(t, r, nil, nil, nil, "")
+}
+
+// If lead_stop = off stops allowing at once, the entry reads the step and logs a line, and this goes
+// red.
+func TestLeadStopOffLogsNothing(t *testing.T) {
+	fx := newLeadStopFx(t, "conduct epic-a")
+	leadStopWrite(t, fx.root+"/bin/lead_stop", "off\n")
+	r := fx.run(t, leadStopStop)
+	fx.check(t, r, []string{"config lead_stop"}, nil, nil, "")
+}
+
+// If the entry stops taking a fresh kept step, it runs _step, whose answer (hld) differs from the kept
+// one, and this goes red.
+func TestLeadStopFreshStepRunsNoStep(t *testing.T) {
+	fx := newLeadStopFx(t, "hld big")
+	kept := fx.project + "/.swarm/lead/stop-step"
+	leadStopWrite(t, kept, "conduct epic-a\n")
+	leadStopAge(t, kept, time.Now().Add(-5*time.Second))
+	r := fx.run(t, leadStopStop)
+	fx.check(t, r, []string{"config lead_stop", "config board_dir"}, []string{"herdr"},
+		[]string{leadStopLine("conduct", "blocked")}, leadStopBlock("conduct epic-a"))
+}
+
+// If the entry reuses a stale kept step, or stops keeping the step it read, _step runs on the second
+// stop too (or never), and this goes red.
+func TestLeadStopStaleStepRunsAndKeeps(t *testing.T) {
+	fx := newLeadStopFx(t, "hld big")
+	kept := fx.project + "/.swarm/lead/stop-step"
+	leadStopWrite(t, kept, "conduct epic-a\n")
+	leadStopAge(t, kept, time.Now().Add(-2*time.Minute))
+	before := time.Now().Unix()
+	r := fx.run(t, leadStopStop)
+	fx.check(t, r, []string{"config lead_stop", "_step"}, nil,
+		[]string{leadStopLine("hld", "blocked")}, leadStopBlock("hld big"))
+	data, err := os.ReadFile(kept)
+	if err != nil || string(data) != "hld big\n" {
+		t.Errorf("the kept step is %q (%v); want %q", data, err, "hld big\n")
+	}
+	if info, err := os.Stat(kept); err != nil || info.ModTime().Unix() < before || info.ModTime().After(time.Now()) {
+		t.Errorf("the kept step's time is not when the read started (%v)", err)
+	}
+	r = fx.run(t, leadStopStop)
+	fx.check(t, r, []string{"config lead_stop", "_step", "config lead_stop", "config board_dir"}, nil,
+		[]string{leadStopLine("hld", "blocked"), leadStopLine("hld", "blocked")}, leadStopBlock("hld big"))
+}
+
+// If the entry waits for a _step past the deadline, it blocks on the step the stub prints late, and
+// takes as long as the stub sleeps, and this goes red.
+func TestLeadStopStepPastTheDeadlineAllows(t *testing.T) {
+	fx := newLeadStopFx(t, "hld big")
+	// A deadline of 4.5 s: room for the config call on a slow machine, well short of the stub's sleep.
+	t.Setenv("SWARM_SLEEP_SCALE", "0.1")
+	leadStopWrite(t, fx.root+"/bin/step_sleep", "10\n")
+	start := time.Now()
+	r := fx.run(t, leadStopStop)
+	if took := time.Since(start); took > 8*time.Second {
+		t.Errorf("the run took %v, past the deadline", took)
+	}
+	fx.check(t, r, []string{"config lead_stop", "_step"}, nil, []string{leadStopLine("-", "allowed")}, "")
+}
+
+// leadStopCase is one step and the fixture it runs over.
+type leadStopCase struct {
+	name, step string
+	setup      func(t *testing.T, fx *leadStopFx)
+	swarm      []string // the swarm.sh calls past config lead_stop and _step
+	lookups    []string
+	blocked    bool
+}
+
+// leadStopPane writes a tab record and has herdr list the agent in its pane with a known status.
+func leadStopPane(t *testing.T, fx *leadStopFx, tab, record, agent string) {
+	leadStopWrite(t, fx.project+"/.swarm/state/"+tab, record+"\n")
+	fx.agents = `{"result": {"agents": [` + agent + `]}}`
+}
+
+// leadStopBoardCall is Started's board lookup.
+var leadStopBoardCall = []string{"config board_dir"}
+
+// leadStopCases are each step the hook knows, started and not, with the lookups each reads.
+var leadStopCases = []leadStopCase{
+	{name: "collect blocks with no lookup", step: "collect epic-a", blocked: true},
+	{name: "hld not started", step: "hld big", blocked: true},
+	{name: "hld finishing", step: "hld big", setup: func(t *testing.T, fx *leadStopFx) {
+		if err := os.MkdirAll(filepath.Dir(fx.project)+"/"+filepath.Base(fx.project)+"-wt/_board-finish-big", 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}},
+	{name: "plan-epic drafted by the critic", step: "plan-epic epic-a", swarm: leadStopBoardCall,
+		lookups: []string{"git show-ref"}, setup: func(t *testing.T, fx *leadStopFx) {
+			leadStopWrite(t, fx.project+"/.swarm/epic-a/critic.json", "{}\n")
+		}},
+	{name: "plan-epic drafted on its branch", step: "plan-epic epic-a",
+		lookups: []string{"git show-ref", "git symbolic-ref", "git rev-list"}, setup: func(_ *testing.T, fx *leadStopFx) {
+			fx.branch, fx.past = true, "abc123\n"
+		}},
+	{name: "plan-epic planner in its tab", step: "plan-epic epic-a", swarm: leadStopBoardCall,
+		lookups: []string{"git show-ref", "herdr"}, setup: func(t *testing.T, fx *leadStopFx) {
+			leadStopPane(t, fx, "scope-epic-a-2", "w1:p2", `{"pane_id": "w1:p2", "agent_status": "idle"}`)
+		}},
+	{name: "plan-epic not started", step: "plan-epic epic-a", swarm: leadStopBoardCall,
+		lookups: []string{"git show-ref", "herdr"}, blocked: true},
+	{name: "plan-hld drafted by the critic", step: "plan-hld big", swarm: leadStopBoardCall,
+		lookups: []string{"git show-ref"}, setup: func(t *testing.T, fx *leadStopFx) {
+			leadStopWrite(t, fx.project+"/.swarm/big/critic.json", "{}\n")
+		}},
+	{name: "plan-hld not started", step: "plan-hld big", swarm: leadStopBoardCall,
+		lookups: []string{"git show-ref", "herdr"}, blocked: true},
+	{name: "story after the backlog report", step: "story story-a", swarm: leadStopBoardCall,
+		setup: func(t *testing.T, fx *leadStopFx) {
+			leadStopWrite(t, fx.project+"/.swarm/conduct-backlog.report.md", "# report\n")
+		}},
+	{name: "story builder runs", step: "story story-a", lookups: []string{"herdr"},
+		setup: func(t *testing.T, fx *leadStopFx) {
+			leadStopPane(t, fx, "build", "w1:p3 story-a", `{"pane_id": "w1:p3", "agent_status": "working"}`)
+		}},
+	{name: "story not started", step: "story story-a", lookups: []string{"herdr"}, blocked: true},
+	{name: "resume the report did not start", step: "resume story-a",
+		setup: func(t *testing.T, fx *leadStopFx) {
+			leadStopWrite(t, fx.project+"/.swarm/conduct-backlog.report.md", "not started: story-a (no slot)\n")
+			leadStopAge(t, fx.project+"/.swarm/conduct-backlog.report.md", leadStopOld.Add(-time.Hour))
+		}},
+	{name: "resume not started", step: "resume story-a", lookups: []string{"herdr"}, blocked: true},
+	{name: "conduct conductor runs", step: "conduct epic-a", lookups: []string{"herdr"},
+		setup: func(t *testing.T, fx *leadStopFx) {
+			leadStopPane(t, fx, "epic-a", "w1:p1", `{"pane_id": "w1:p1", "name": "conduct-epic-a", "agent_status": "idle"}`)
+		}},
+	{name: "conduct not started", step: "conduct epic-a", lookups: []string{"herdr"}, blocked: true},
+	{name: "another step has started", step: "release v1.2.3"},
+}
+
+// If a step's branch reads a lookup it does not need (board, git or herdr), drops one it needs, or
+// gives the wrong verdict, its case goes red. A blocked case's stdout is lead-stop.sh's JSON byte
+// for byte, and every case logs exactly one line.
+func TestLeadStopSteps(t *testing.T) {
+	for _, tc := range leadStopCases {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newLeadStopFx(t, tc.step)
+			if tc.setup != nil {
+				tc.setup(t, fx)
+			}
+			r := fx.run(t, leadStopStop)
+			step, _ := leadStopFields(tc.step)
+			verdict, stdout := "allowed", ""
+			if tc.blocked {
+				verdict, stdout = "blocked", leadStopBlock(tc.step)
+			}
+			fx.check(t, r, append([]string{"config lead_stop", "_step"}, tc.swarm...), tc.lookups,
+				[]string{leadStopLine(step, verdict)}, stdout)
+		})
+	}
+}
+
+// If the block stops escaping the line as python3's json.dumps does, this goes red.
+func TestLeadStopBlockIsTheHooksJSON(t *testing.T) {
+	fx := newLeadStopFx(t, `conduct epic-a "quoted"`)
+	r := fx.run(t, leadStopStop)
+	want := `{"decision": "block", "reason": "next says: conduct epic-a \"quoted\". Start it now, or tell the user why it cannot start."}` + "\n"
+	fx.check(t, r, []string{"config lead_stop", "_step"}, []string{"herdr"}, []string{leadStopLine("conduct", "blocked")}, want)
+}
+
+// If a herdr list that fails, or a session outside herdr, stops allowing the stop, the conduct step
+// blocks, and this goes red.
+func TestLeadStopHerdrFailureAllows(t *testing.T) {
+	fx := newLeadStopFx(t, "conduct epic-a")
+	fx.agentsErr = errors.New("herdr: no server")
+	r := fx.run(t, leadStopStop)
+	fx.check(t, r, []string{"config lead_stop", "_step"}, []string{"herdr"}, []string{leadStopLine("conduct", "allowed")}, "")
+
+	fx = newLeadStopFx(t, "conduct epic-a")
+	fx.herdrEnv = ""
+	r = fx.run(t, leadStopStop)
+	fx.check(t, r, []string{"config lead_stop", "_step"}, nil, []string{leadStopLine("conduct", "allowed")}, "")
+}
+
+// If wrong arguments exit 2, which Claude Code reads as a block, or run anything, this goes red.
+func TestLeadStopArguments(t *testing.T) {
+	fx := newLeadStopFx(t, "conduct epic-a")
+	var stdout, stderr bytes.Buffer
+	c := &call{args: []string{fx.root}, stdin: strings.NewReader(leadStopStop), stdout: &stdout, stderr: &stderr, store: store.Files{}}
+	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx}, getenv: os.Getenv})
+	if code != leadStopUsageExit || stdout.Len() != 0 || !strings.Contains(stderr.String(), "_lead-stop takes <plugin root> <project>") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	if fx.swarmCalls(t) != nil {
+		t.Errorf("wrong arguments ran swarm.sh")
+	}
+}
