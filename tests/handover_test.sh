@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# handover_test.sh — `swarm.sh handover <dir> [--memory <dir>]` (bin/lib/handover.sh, bin/lib/handover.py)
+# handover_test.sh — `swarm.sh handover <dir> [--memory <dir>]` (bin/lib/handover.sh, and the binary's _handover
+# entry, cmd/swarm/handover.go, over internal/handover)
 # over a fixture project with uncommitted board edits (a changed, a new and a deleted story), a .swarm/
 # holding a session log under sessions/, a stray *.jsonl, a file named like a token, pane records in
 # state/ (one in a token-named file) and agent session ids in agents.tsv and events.tsv (one only there,
@@ -87,7 +88,8 @@ echo 'status: review' > "${P}/.swarm/board-state/stories/prompt-stop-key"
 echo 'not-a-real-key' > "${P}/.swarm/prompt-stop-key.pem"; echo 'not-a-real-token' > "${P}/.swarm/prompt-stop-key.token"
 echo 'not-a-real-key' > "${P}/.swarm/a.pem"   # a known slug's stem and no credential word: its type alone skips it
 echo 'w2:p2 rotate-api-key' > "${P}/.swarm/state/rotate-api-key"
-printf '2026-11-01\tcode\trotate-api-key\tclaude\topus\thigh\t-\n' >> "${P}/.swarm/agents.tsv"
+# Its session column holds a value that is no UUID, so only the column's own scrub makes it -.
+printf '2026-11-01\tcode\trotate-api-key\tclaude\topus\thigh\tresume-a1\n' >> "${P}/.swarm/agents.tsv"
 echo 'brief for a' > "${P}/.swarm/briefs/a.md"
 echo '{"session":"log"}' | gzip > "${P}/.swarm/sessions/2026-11-01-a-${SID}.jsonl.gz"
 echo 'archive index' > "${P}/.swarm/sessions/index.txt"   # under sessions/, though not named like a log
@@ -275,7 +277,7 @@ sw "${T}" handover "${ROOT}/ht" > "${ROOT}/out" 2>&1 || { echo "FAIL handover of
 check "with a project that is no git repo, RESTORE.md puts the board in a repo of its own" "1" \
   "$(grep -cF "Its board is in a repo of its own (${B})" "${ROOT}/ht/RESTORE.md" 2>/dev/null)"
 
-# --- The keep list (KEEP and KEEP_MEMORY in bin/lib/handover.py), over diff_fixtures_handover.sh's project:
+# --- The keep list (Keep and KeepMemory in internal/handover/copy.go), over diff_fixtures_handover.sh's project:
 # its .swarm/ holds one file of each KEEP kind, an unknown file at the top and one in each kept folder, and
 # credential names in kept folders; its memory folder two notes and a file that is not .md.
 # shellcheck source=tests/diff_fixtures_handover.sh

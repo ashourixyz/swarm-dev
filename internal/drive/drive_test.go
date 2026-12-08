@@ -200,8 +200,8 @@ func TestNewNeeds(t *testing.T) {
 }
 
 // If a kind were added that merges, releases or edits code, or an action could carry a kind
-// outside the five, the drive could take a step only a person may take.
-func TestKindsAreTheFive(t *testing.T) {
+// outside the six, the drive could take a step only a person may take.
+func TestKindsAreTheSix(t *testing.T) {
 	var names []string
 	for _, k := range Kinds() {
 		names = append(names, string(k))
@@ -209,7 +209,7 @@ func TestKindsAreTheFive(t *testing.T) {
 			t.Errorf("kind %q has no command", k)
 		}
 	}
-	sameLines(t, "kinds", names, []string{"close", "tell", "finish", "review", "tidy"})
+	sameLines(t, "kinds", names, []string{"close", "tell", "finish", "review", "tidy", "step-up"})
 	for _, k := range []Kind{"merge", "release", "edit", ""} {
 		if args := (Action{Kind: k, Target: "x"}).Args(); args != nil {
 			t.Errorf("kind %q gives command %q, want none", k, args)

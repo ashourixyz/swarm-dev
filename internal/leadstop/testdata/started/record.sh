@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# record.sh <hook> <fixtures> — run <hook>'s started() (hooks/lead-stop.sh) over each case TestStarted
-# wrote to <fixtures> with -leadstop-fixtures, and print one line per case: the case, its verdict
+# record.sh <hook> <fixtures> — run <hook>'s started() (v0.40.0's hooks/lead-stop.sh, the last that
+# holds it) over each case TestStarted wrote to <fixtures> with -leadstop-fixtures, and print one line
+# per case: the case, its verdict
 # (started, not, or error where the hook allows the stop on a lookup that failed) and the lookups it
 # called in order (board, herdr; - for none). It is how started.tsv was recorded. The hook's own
 # functions run, pulled out of it; board, which runs swarm.sh, and allow, which logs, are stand-ins.
