@@ -101,7 +101,8 @@ func init() {
 // leaves it for the next to take over. Under the lock it reads .swarm/drive/last again, and stops
 // when a tick that held the lock meanwhile has just run. (c) It runs swarm.sh reconcile, then
 // unblock. (d) It reads events.tsv, the board's kind: lead items, the uncollected reports (each kept
-// in .swarm/drive/reports/ before anything closes its conductor), stalls' lines (in-process, through
+// in .swarm/drive/reports/ before anything closes its conductor), the held review records in
+// .swarm/review-held/ (each cleared one's PR head through host), stalls' lines (in-process, through
 // host, repo and runner), tidy_minutes and --load-held. (e) It prints `need: <line>` for each need
 // line the last tick did not print and keeps them in .swarm/drive/seen, before any form runs, so a
 // tick killed in a form has said them. (f) It runs each form drive.Plan names, logging
@@ -342,8 +343,9 @@ func (d driveTick) quiet() *call {
 	return &sub
 }
 
-// inputs reads what drive.Plan takes, keeping each uncollected report (reports), and gives the need
-// lines of the reports it could not keep. The wakes the last tick sent are those logged since it
+// inputs reads what drive.Plan takes, keeping each uncollected report (reports) and reading the held
+// review passes (held, in drive_review.go), and gives the need lines of the reports it could not keep
+// and of the held records it could not use. The wakes the last tick sent are those logged since it
 // began, or in the last drive.TickMinutes when no last tick is on record.
 func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive.Inputs, []string, error) {
 	rows, err := d.rows()
@@ -362,9 +364,10 @@ func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive
 	if since.IsZero() {
 		since = d.now.Add(-drive.TickMinutes * time.Minute)
 	}
-	return drive.Inputs{Now: d.now, Reports: reports, Stalls: d.stalls(src), Last: driveTimes(rows),
+	held, unheld := d.held(src.host)
+	return drive.Inputs{Now: d.now, Reports: reports, Stalls: d.stalls(src), Held: held, Last: driveTimes(rows),
 		TidyMinutes: d.tidyMinutes(), OverLoad: loadHeld, Woken: driveWoken(rows, since), Lead: lead,
-		Note: d.path(driveNoteFile)}, unkept, nil
+		Note: d.path(driveNoteFile)}, append(unkept, unheld...), nil
 }
 
 // rows are events.tsv's rows, each split at its tabs; none when it is missing.
