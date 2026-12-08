@@ -4156,15 +4156,13 @@ stuck_seen() {
 }
 
 # stuck_test_run <pane> — succeed when a test suite runs under <pane>'s shell, however long ago it started
-# (panes.py's test_running, as agents.sh's test_running reads it), with herdr's process info read within
-# STUCK_READ_WAIT seconds: a read that fails or hangs sees no run.
+# (the binary's _test-running entry, as agents.sh's test_running runs it), with herdr's process info read
+# within STUCK_READ_WAIT seconds: a read that fails or hangs sees no run. As in test_running, binary_run
+# runs in a subshell of its own, so a binary that cannot run sees no run and leaves the poll going.
 stuck_test_run() {
   local info
   info="$(within "${STUCK_READ_WAIT}" herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || info=""
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import test_running
-sys.exit(0 if test_running(sys.argv[1]) else 1)' "${info}"
+  ( binary_run _test-running "${info}" )
 }
 
 # main_red_lines — `main-red: <short sha> <owner/repo> <base> (<red checks>), exit: <exit>`, one line per red base:
