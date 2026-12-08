@@ -42,8 +42,8 @@ STUB
 }
 
 # tr_project — a project at ${ROOT}/proj with story tr on the board and its builder tr in pane w:p1,
-# busy in Claude Code's list (the claude stub, first on PATH with the stub ps), and the command's cwd
-# there.
+# busy in Claude Code's list (the claude stub, first on PATH with the stub ps; idle when given), and the
+# command's cwd there.
 tr_project() {
   P="${ROOT}/proj"
   mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/state" "${ROOT}/bin"
@@ -52,13 +52,16 @@ tr_project() {
   printf -- '---\nkind: code\nstatus: ready\n---\n\n# tr\n' > "${P}/docs/stories/tr.md"
   printf 'w:p1 tr\n' > "${P}/.swarm/state/tab"
   printf '2026-12-01\tcode\ttr\tclaude\topus\thigh\t%s\n' "${TR_SESSION}" > "${P}/.swarm/agents.tsv"
-  cp "${BASH_SOURCE[0]%/*}/claude_stub.sh" "${ROOT}/bin/claude"
+  # Its own claude stub, as tests/diff_run_test.sh runs the fixtures on a copy without tests/claude_stub.sh:
+  # `agents --json` prints the session list, and any other call fails.
+  printf '#!/bin/sh\n[ "$*" = "agents --json" ] || exit 1\ncat %q\n' "${ROOT}/claude.json" > "${ROOT}/bin/claude"
+  chmod +x "${ROOT}/bin/claude"
   printf '[{"sessionId":"%s","status":"%s"}]\n' "${TR_SESSION}" "${1:-busy}" > "${ROOT}/claude.json"
   # The tree's binary is built here, where a git checkout builds it, so the command does not spend its
   # time on the build.
   bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
   FX_CWD="${P}"
-  FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_STUB_AGENTS=${ROOT}/claude.json" HERDR_ENV=1 HERDR_PANE_ID=w:lead)
+  FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead)
 }
 
 # tr_herdr <process info> [agent status] — the herdr stub: an agent list with tr in w:p1 (working unless
