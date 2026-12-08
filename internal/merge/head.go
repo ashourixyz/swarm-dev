@@ -1,9 +1,9 @@
 package merge
 
-// ci_gate.py's head mode: its arm (bin/lib/ci_gate.py:1091-1100) and head_expected's judging of the
+// The Python ci_gate's head mode: its arm (the Python ci_gate's lines 1091-1100) and head_expected's judging of the
 // expected workflows' runs (:687-699), over checks (reads.go) and headWant (expected.go). head is the
 // mode most callers use: wait-pr, the review agent, the lead's heads pass and CI's board-only gate.
-// Nothing runs it yet: until the switch, ci_gate.py's copy decides.
+// The binary's _ci-gate entry runs it.
 
 import (
 	"cmp"
@@ -27,7 +27,7 @@ const (
 // notWaited starts head's second line, which names each workflow whose triggers were not read.
 const notWaited = "not waited on: "
 
-// headMode is ci_gate.py's head arm, `head <owner/repo> <sha> [<base> <pr> <changed> [<memo>]]`:
+// headMode is the Python ci_gate's head arm, `head <owner/repo> <sha> [<base> <pr> <changed> [<memo>]]`:
 // sha's check runs and statuses as checks judges them, with a run needed. Given <base> and the rest,
 // and with no check red, it judges the expected workflows' runs too (headExpected). A red head is red
 // whatever has run, so the expected workflows are read only when nothing is red. It prints the red
@@ -52,6 +52,13 @@ func headMode(d Deps, repo string, args []string) (int, error) {
 		}
 		v.red, v.wait = append(v.red, red...), append(v.wait, wait...)
 	}
+	return headVerdict(d, v, unread), nil
+}
+
+// headVerdict prints head's lines for v, the red and waiting lines or else the passes, joined by
+// "; ", and, when unread names a workflow, the second line. It returns head's exit for them: headRed
+// when a line is red, headWaiting when one waits, else 0. head and poll print their verdicts by it.
+func headVerdict(d Deps, v verdict, unread []string) int {
 	lines := slices.Concat(v.red, v.wait)
 	if len(lines) == 0 {
 		lines = v.ok
@@ -62,25 +69,27 @@ func headMode(d Deps, repo string, args []string) (int, error) {
 	}
 	switch {
 	case len(v.red) > 0:
-		return headRed, nil
+		return headRed
 	case len(v.wait) > 0:
-		return headWaiting, nil
+		return headWaiting
 	}
-	return 0, nil
+	return 0
 }
 
-// headExpected is ci_gate.py's head_expected: head's red and waiting lines for the workflows headWant
+// headExpected is the Python ci_gate's head_expected: head's red and waiting lines for the workflows headWant
 // expects, and the lines headWant gives for those whose triggers were not read. With none expected,
-// it reads no runs. Else it reads sha's workflow runs (shaRuns) and judges each expected workflow by
-// its newest pull_request run (expectedRuns).
+// it reads no runs. Else it reads sha's workflow runs (shaRuns), or takes c.runs when c.runsRead is
+// set, and judges each expected workflow by its newest pull_request run (expectedRuns).
 func (h hostCalls) headExpected(ctx context.Context, st iface.Store, c headCall) (red, wait, unread []string, err error) {
 	want, unread, err := h.headWant(ctx, st, c)
 	if err != nil || len(want) == 0 {
 		return nil, nil, unread, err
 	}
-	runs, err := h.shaRuns(ctx, c.repo, c.sha)
-	if err != nil {
-		return nil, nil, nil, err
+	runs := c.runs
+	if !c.runsRead {
+		if runs, err = h.shaRuns(ctx, c.repo, c.sha); err != nil {
+			return nil, nil, nil, err
+		}
 	}
 	red, wait, err = expectedRuns(want, c.sha, runs)
 	return red, wait, unread, err

@@ -59,7 +59,9 @@ type Report struct {
 }
 
 // HeldPass is a review pass that swarm.sh review held until a parent story finished: the head it
-// passed (Recorded), the PR's head now (Current), and whether the hold has cleared.
+// passed (Recorded), the PR's head now (Current, "" when it was not read), and whether the hold has
+// cleared. Plan acts on a cleared one only: on the recorded head when the PR is still there, and with
+// a need line when the head moved, as the review agent must look at the new head.
 type HeldPass struct {
 	Slug, URL         string
 	Recorded, Current string
@@ -117,10 +119,13 @@ func Plan(in Inputs) ([]Action, []string) {
 	}
 	acts = append(acts, finishes(in.Stalls, lead)...)
 	for _, h := range in.Held {
-		if h.Recorded != h.Current {
+		switch {
+		case !h.Cleared || h.Current == "":
+			// The hold stands, or the head was not read: nothing until it clears.
+		case h.Recorded != h.Current:
 			needs = append(needs, "review: "+h.Slug+"'s held pass was on "+h.Recorded+", but its head is now "+h.Current+" ("+h.URL+")")
-		} else if h.Cleared && h.Current != "" && !lead[h.Slug] {
-			acts = append(acts, Action{Kind: KindReview, Target: h.Slug, Head: h.Current, URL: h.URL})
+		case !lead[h.Slug]:
+			acts = append(acts, Action{Kind: KindReview, Target: h.Slug, Head: h.Recorded, URL: h.URL})
 		}
 	}
 	for _, c := range idleConductors(in.Stalls) {

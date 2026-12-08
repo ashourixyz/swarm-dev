@@ -113,6 +113,8 @@ The stall rule skips those lines, because none is a sign of life.
   `reconcile` writes one, target `-` and outcome `pull-failed: <files>`, when changed tracked files stop its pull (§ Merging), once while the same stop lasts, and one with outcome `key-dropped: <file> <key>: <yours> -> <theirs>` for each uncommitted `status` or `prs` its pull replaced.
   `pull-failed` and `key-dropped` have target `-` and no `role=`.
   They get `slug=` only when the line names one story file.
+  For a story whose PR closed unmerged, it writes `ok (combined into #<n>)` when the closer marked the PR combined ([reference-lead.md § Commands](reference-lead.md#commands)).
+  It writes `skipped (combined read failed)` when it could not read whether the closer did, and that line moves nothing.
 - `review`: Review lines carry the round in their tail (below).
   A `review` has `verdict=pass` when it succeeds and `verdict=held` when it is refused `held:`; a story's also has `round=`.
   A `review --head` that succeeds can write a line before its own: `decline-only <slug> ok (round N)`.
@@ -383,7 +385,7 @@ answers over it, so it also shows a rerun the cache missed. Setting `SWARM_GH_CA
 cache off (the tests whose `gh` stub changes between runs do).
 
 `swarm.sh wait-pr` and `swarm.sh watch` keep their CI reads in `.swarm/poll-cache/`
-(`bin/lib/poll_cache.py`) for under one poll. Waits on one head share them, and so do watches on one
+(the swarm binary's `_poll-cache` and `_ci-gate` entries) for under one poll. Waits on one head share them, and so do watches on one
 repo (the open-PR list and the check-run and status reads), and `swarm.sh next`'s `queued:` lines
 share the check-run and status reads with them. Each file is one read's output, named by a
 hash of the gh command and its output filter, and holding both and when the read started. A different

@@ -1,8 +1,8 @@
 package merge
 
-// ci_gate.py's files and files-status modes, with pr_files, and workflows, which expected and
-// pr_expected read (bin/lib/ci_gate.py:546-604, and the files arm), over hostCalls' gh and docs.
-// Nothing runs them yet: until the switch, ci_gate.py's copy decides.
+// The Python ci_gate's files and files-status modes, with pr_files, and workflows, which expected and
+// pr_expected read (the Python ci_gate's lines 546-604, and the files arm), over hostCalls' gh and docs.
+// The binary's _ci-gate entry runs them.
 //
 // Where Python prints an exception's own text (json.loads' error, a KeyError's or TypeError's repr
 // after "unreadable files for #<n>: ", str.join's TypeError), the Go prints its own words: the case
@@ -51,7 +51,7 @@ type filesCall struct {
 	sleep     func(time.Duration)
 }
 
-// filesMode is ci_gate.py's files arm, `files|files-status <owner/repo> <pr> <changed> [<base>
+// filesMode is the Python ci_gate's files arm, `files|files-status <owner/repo> <pr> <changed> [<base>
 // <sha> [<hold>]]`: the paths prFiles gives, one a line, exit 0. Python reads <pr>, then <changed>
 // with int(), then <hold> with float(), so a missing argument or a number refused is the error of the
 // first one that fails. No path, or None, is the Err filesNone.
@@ -98,7 +98,7 @@ func filesMode(status bool) Mode {
 	}
 }
 
-// prFiles is ci_gate.py's pr_files: every path PR n changes, a renamed file's old one too, as
+// prFiles is the Python ci_gate's pr_files: every path PR n changes, a renamed file's old one too, as
 // json.loads gave each, or known false (Python's None) when the list does not hold changed files.
 // The PR files API lists them all, page by page. With c.sha, the compare of base...sha lists them
 // instead (filesCompare). With c.status, each is the string "<status> <path>", the status empty when
@@ -250,7 +250,7 @@ type workflowFile struct {
 	text string
 }
 
-// workflows is ci_gate.py's workflows: each .yml or .yaml file in .github/workflows at sha, read raw,
+// workflows is the Python ci_gate's workflows: each .yml or .yaml file in .github/workflows at sha, read raw,
 // in the listing's order, and none when a 404 says there is no such folder. A listing that cannot be
 // read is the Err "unreadable .github/workflows listing at <sha>: <why>"; any other failed read is
 // passed on as it is.

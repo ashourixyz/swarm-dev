@@ -1,9 +1,8 @@
-# merged.cases — ci_gate's merged mode, `merged <owner/repo> <head> <new> <second>` (bin/lib/ci_gate.py,
+# merged.cases — ci_gate's merged mode, `merged <owner/repo> <head> <new> <second>` (internal/merge/behind.go; in the Python ci_gate,
 # the "merged" arm and merged): three compares, <head>...<new>, <head>...<second> and <second>...<head>.
 # It exits 0 when every file <new> changes is <second>'s own version of a file the PR left alone. Else
 # it prints those paths, the first five and how many more, and exits 1. A read that fails, or a compare
 # of 300 files or more, exits 3. tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case the merge takes each file whole from the base: nothing printed (0)
 args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
@@ -106,8 +105,7 @@ case an answer that is not an object is unreadable, each side with its own reaso
 args merged o/r 1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3333333ccccccccccccccccccccccccccccccccc
 gh api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
   out null
-want python out ci_gate.py:226 error unreadable compare of 1111111 with 2222222: TypeError("'NoneType' object is not subscriptable")
-want go out ci_gate.py:226 error unreadable compare of 1111111 with 2222222: the answer is not an object
+want out error unreadable compare of 1111111 with 2222222: the answer is not an object
 want exit 3
 want call api repos/o/r/compare/1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 

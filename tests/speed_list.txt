@@ -11,12 +11,14 @@ goal_entry
 handover
 hook_idle
 login_expired
+longest_child
 mtime
 next
 outcomes
 prompt_lines
 resend_box
 resend_delivery
+restart_took
 retro_lists
 retro_sections
 session_state_waiting

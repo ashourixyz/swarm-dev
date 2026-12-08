@@ -120,7 +120,7 @@ func TestDumpsMatchesPython(t *testing.T) {
 }
 
 // TestLoadsRefuses goes red when the decoder takes a text python3's json.loads raised ValueError on
-// (the generator checked each), which ci_gate.py reads as an unreadable answer.
+// (the generator checked each), which the Python ci_gate reads as an unreadable answer.
 func TestLoadsRefuses(t *testing.T) {
 	texts := []string{
 		"[1,]", `{"a": 1,}`, "tru", "True", "nul", "01", "1.", ".5", "-", "+1", "-NaN", "1 2", "", " ",

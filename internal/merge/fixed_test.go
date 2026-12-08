@@ -226,7 +226,7 @@ func TestFixedPassedSetAsPython(t *testing.T) {
 	}
 }
 
-// Each want is python3's ci_gate.py command line in the fixed arm (the PR shows the run of its split
+// Each want is what the Python ci_gate's command line printed in the fixed arm, on python3 (the PR shows the run of its split
 // and fixed): <board paths> is one entry a line, blank lines dropped. A head whose files are each on
 // one of two entries walks back to its board-only root parent; "\n" is no board path, so a head is
 // judged as it is, and the history compare, which has no answer, ends the run in error. If fixedMode

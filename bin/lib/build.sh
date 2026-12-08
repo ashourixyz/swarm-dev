@@ -1286,7 +1286,7 @@ review_recheck() {
   read -r base changed <<< "${why}"
   [[ "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] \
     || die "review-agent --recheck: could not read ${pr}'s base branch and changed file count (gh pr view --json baseRefName,changedFiles) within ${secs}s, so the workflows its pull_request runs are unknown; nothing was written: ${REVIEW_AGAIN}"
-  rc=0; why="$(within "${secs}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${REVIEW_HEAD}" "${base}" "${pr##*/}" "${changed}" </dev/null 2>&1)" || rc=$?
+  rc=0; why="$(within "${secs}" "$(gate_bin)" _ci-gate head "${repo}" "${REVIEW_HEAD}" "${base}" "${pr##*/}" "${changed}" </dev/null 2>&1)" || rc=$?
   why="${why//$'\n'/; }"   # ci_gate's "not waited on:" line joins the first
   case "${rc}" in
     0) ;;

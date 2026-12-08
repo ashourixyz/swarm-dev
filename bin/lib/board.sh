@@ -1039,15 +1039,15 @@ next_reads() {
   }
 }
 
-# next_queued — conductors_queued with ci_gate run through report_read too: its gh calls are python's,
-# which next_reads' gh never sees. WATCH_SHARE set as watch sets it, so queued_line's ci_gate age reads
+# next_queued — conductors_queued with ci_gate run through report_read too: its gh calls are the
+# binary's, which next_reads' gh never sees. WATCH_SHARE set as watch sets it, so queued_line's ci_gate age reads
 # take a running watch's check-run and status reads from the poll cache, and keep their own for it. In a
 # subshell, so that ci_gate and WATCH_SHARE end with it.
 # shellcheck disable=SC2329 # queued_line calls it
 next_queued() (
   # shellcheck disable=SC2034 # queued_line reads it
   WATCH_SHARE="$(watch_share)"
-  ci_gate() { report_read "ci_gate $1" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" "$@" </dev/null; }
+  ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
   conductors_queued
 )
 
@@ -3695,7 +3695,7 @@ review_heads() {
       # The review waited for green on <sha> only: a merge of the base can still break a check. With the
       # base, number and file count, as wait-pr passes them, a workflow that has not started yet is not
       # finished, so one green check alone does not take the head.
-      rc=0; why="$(within "${secs}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" "${base}" "${n}" "${changed}" < /dev/null 2>&1)" || rc=$?
+      rc=0; why="$(within "${secs}" "$(gate_bin)" _ci-gate head "${repo}" "${head}" "${base}" "${n}" "${changed}" < /dev/null 2>&1)" || rc=$?
       if [[ ${rc} -eq 0 ]]; then REVIEW_ACCEPTED+="${url} ${head} ${base} ${merges}"$'\n'; continue; fi
       case ${rc} in 1) ci="red" ;; 2) ci="not finished" ;; *) ci="unread" ;; esac
       why="$(tr -d '\000-\037\177' <<< "${why%%$'\n'*}")"
@@ -3973,7 +3973,9 @@ pr_state() {
 }
 
 # reconcile — for each item in review: finish it once every PR it lists has merged; send it back to
-# ready, saying which, if any closed without merging; otherwise leave it waiting. A story review held
+# ready, saying which, if any closed without merging; otherwise leave it waiting. Before that send-back,
+# a closed PR whose closer commented `combined into #<n>` moves the item's prs: to #<n> and keeps it in
+# review, and a failed read of that leaves the item as it is and holds the pull (_combined-into). A story review held
 # (blocked), or ready, with a prs: line is finished the same way once every PR on it merged, and
 # otherwise left as it is. A story with its build in place and no prs: line, in review or ready, is finished when the PR on
 # story/<slug> that holds its worktree's HEAD merged (branch_merged); a branch gh cannot read holds the pull,
@@ -3997,6 +3999,7 @@ pr_state() {
 # merged story's PR is restacked, once per merge (restack_children).
 reconcile_board() {
   local f slug url state closed waiting urls st was why rc unread="" kept="" merged=() merged_files=() merged_prs=() i
+  local combined closed_urls into out new pair nums
   pr_batch "$(reconcile_reads)"
   while IFS= read -r f; do
     st="$(fm "${f}" status)"
@@ -4031,6 +4034,50 @@ reconcile_board() {
     if [[ -n "${closed}" ]]; then
       # A held review's closed PR is the lead's: swarm.sh status lists the story as blocked.
       [[ "${st}" == review ]] || continue
+      # Before a reopen, the binary's _combined-into (cmd/swarm/combined_into.go) reads each closed PR's
+      # closer and comments. A read that failed for any of them leaves the story as it is and holds the
+      # pull, for the next pass to read again. Otherwise one closed PR with no marker reopens the story as
+      # before. Otherwise every closed PR was
+      # combined into another: prs: names those PRs in their place and the story stays in review, so
+      # their merge retires it as its own PR's would. The reconcile-switch story deletes this bash.
+      combined=(); into=0
+      read -r -a closed_urls <<< "${closed}"
+      # A failed read outweighs a closed PR with no marker, which outweighs a combined one. A URL that is
+      # no GitHub PR's has no marker gh can read, so it reopens the story as before.
+      for url in "${closed_urls[@]}"; do
+        if ! pr_key "${url}" >/dev/null; then
+          [[ ${into} == 2 ]] || into=1; continue
+        fi
+        rc=0; out="$(binary_run _combined-into "${url}" </dev/null)" || rc=$?
+        if [[ ${rc} == 0 && "${out}" =~ ^combined\ ([0-9]+)$ ]]; then
+          combined+=("${url} ${url%/*}/${BASH_REMATCH[1]}")
+        elif [[ ${rc} == 1 && "${out}" == none ]]; then
+          [[ ${into} == 2 ]] || into=1
+        else
+          into=2
+        fi
+      done
+      if [[ ${into} == 2 ]]; then
+        # It holds the pull, as an unread PR does: a PR this one was combined into may have merged and
+        # deleted the story, and the pull would then drop its state before the next pass reads again.
+        record_event reconcile "${slug}" "skipped (combined read failed)"
+        echo "cannot read whether${closed} was combined into another PR; ${slug} stays in review, and the next reconcile reads again"
+        unread+="${unread:+, }whether${closed} was combined (${slug})"
+        continue
+      fi
+      if [[ ${into} == 0 ]]; then
+        new=""; nums=""
+        for url in "${urls[@]}"; do
+          for pair in ${combined[@]+"${combined[@]}"}; do
+            [[ "${pair%% *}" != "${url}" ]] || { url="${pair#* }"; nums+="${nums:+ }#${url##*/}"; }
+          done
+          [[ " ${new} " == *" ${url} "* ]] || new+="${new:+ }${url}"
+        done
+        state_set "${f}" prs "${new}"
+        record_event reconcile "${slug}" "ok (combined into ${nums})"
+        echo "combined: ${slug}'s PR${closed} closed, combined into ${nums}; ${slug} stays in review with prs: ${new}"
+        continue
+      fi
       if [[ "${f}" == "${BOARD}/stories/"* ]]; then
         case "$(builder_state "${slug}")" in
           none) clear_build "${slug}" "the PR of ${slug} closed unmerged" "[]" </dev/null ;;

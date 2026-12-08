@@ -12,7 +12,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The wants of the behind and merged tests are python3 3.14's: ci_gate.py's behind and merged on the
+// The wants of the behind and merged tests are python3 3.14's: the Python ci_gate's behind and merged on the
 // same answers, with subprocess.run answering gh from a table and time.sleep recording each wait (the
 // PR shows the harness and its output). Where Python's text ends with the repr of a TypeError, a want
 // marked "own" is the Go's reason after the same prefix, as behind.go's comment says.
@@ -257,7 +257,7 @@ func TestMergedListsWhatTheMergeDoesNotTakeWhole(t *testing.T) {
 // The modes through the registry, as the _ci-gate entry runs them. If behind or merged were not
 // registered, main would run in their place; if behind split its board at anything but a newline, or
 // read its arguments after its gh call, or merged's line named other than the
-// first five and how many more, or either exited other than as ci_gate.py's arms do, a case goes red.
+// first five and how many more, or either exited other than as the Python ci_gate's arms do, a case goes red.
 func TestBehindAndMergedModes(t *testing.T) {
 	more := behindFiles(`{"filename": "a"}`, `{"filename": "b"}`, `{"filename": "c"}`, `{"filename": "d"}`,
 		`{"filename": "e"}`, `{"filename": "f"}`, `{"filename": "g"}`)
