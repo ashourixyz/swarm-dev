@@ -68,7 +68,7 @@ func sessionTook(c *call) int {
 		return c.die(exitUsage, "_session-took takes <agents.tsv> <name> <projects> <mark> <line> <logonly>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	agents, name, projects, mark, line, logonly := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5]
+	agents, name, projects, mark, line, logonly := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5] // outcome-scan: ok c.args[4] is the <line> argument; this line reads no file's column
 	sid := sessions.Sessions{Store: c.store}.SessionID(agents, name)
 	if logonly == "" {
 		listing, err := io.ReadAll(c.stdin)
