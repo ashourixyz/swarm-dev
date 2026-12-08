@@ -488,6 +488,9 @@ instruction as the child's Stacked line, and the conductor acts on that line alo
 passes clears `held_by:`, and so does clearing the build (a counted, impossible, paused or
 cleared-on-error close), which also drops the `prs:` line the hold kept. `story` refuses any story
 whose worktree or branch already exists, and points a held one at its Stacked line.
+A held `review --head <sha>` of one PR also writes `.swarm/review-held/<slug>`, which names the PR, the full reviewed head and the parents.
+A held review with no `--head` writes no record.
+The next review of the story that passes removes the record.
 Parents always merge first: you are never handed a child before its parents, and `swarm.sh merge`
 refuses one too, since it merges only an item in review.
 A parent's merge restacks each stacked child once.
