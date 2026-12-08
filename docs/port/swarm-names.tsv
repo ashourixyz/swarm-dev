@@ -75,7 +75,7 @@ SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh
 SWARM_NOTE_WAKE_SECS	setting	bin/lib/agents.sh
 SWARM_NO_AGENT_STARTS	handoff	bin/lib/flow_lead_queue.py bin/lib/reports.sh
 SWARM_ORIGIN_ASK_SECONDS	seam	bin/lib/lifecycle.sh
-SWARM_OWN	handoff	bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/status_report.py bin/lib/tidy_panes.py cmd/swarm/panes_env.go
+SWARM_OWN	handoff	bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/status_report.py cmd/swarm/panes_env.go
 SWARM_PANE	handoff	bin/lib/merge.sh
 SWARM_PANES	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/build.sh bin/lib/lifecycle.sh
 SWARM_POLL_CACHE	handoff	bin/lib/ci_gate.py bin/lib/merge.sh bin/lib/poll_cache.py internal/merge/pollcache_lock.go
@@ -99,7 +99,6 @@ SWARM_REPO_DIRS	handoff	bin/lib/flow_merge_ins.py bin/lib/reports.sh
 SWARM_RESTART_READ_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_RESUME	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh hooks/agent-state.sh
 SWARM_REWORK_SINCE	handoff	bin/lib/outcomes_join.py bin/lib/reports.sh
-SWARM_ROLES	handoff	bin/lib/lifecycle.sh
 SWARM_ROWS	handoff	bin/lib/dataset.py bin/lib/flow_report.py bin/lib/outcomes_join.py bin/lib/outcomes_rows.py bin/lib/reports.sh internal/sections/flow.go
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh
 SWARM_SECTION_BIN	handoff	bin/lib/flow_report.py bin/lib/reports.sh bin/lib/retro_report.py

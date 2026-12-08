@@ -1,9 +1,9 @@
 package merge
 
 // ci_gate.py's reads that every mode shares: docs, pages, judge and checks (bin/lib/ci_gate.py:28-96),
-// over hostCalls' gh. Nothing runs them yet: until the switch, ci_gate.py's copy decides. pages always
-// reads gh: ci_gate.py's reads through the poll cache when the call sets it up. The Go read through the
-// cache is pagesThrough (pages.go), and pages does not call it yet.
+// over hostCalls' gh. Nothing runs them yet: until the switch, ci_gate.py's copy decides. pages reads
+// through the poll cache when its host is a pollHost (pages.go), as ci_gate.py's does when the call
+// sets the cache up; docs always reads gh, as Python's does.
 
 import (
 	"context"
@@ -58,13 +58,14 @@ func splitDocs(path, s string) ([]any, error) {
 	return out, nil
 }
 
-// pages gives every page's items under key, as ci_gate.py's pages does (see pageItems).
+// pages gives every page's items under key, as ci_gate.py's pages does (see pageItems). When h's host
+// is a pollHost, the read goes through its poll cache (pagesThrough), and else to gh.
 func (h hostCalls) pages(ctx context.Context, path, key string) ([]*Object, error) {
-	s, err := h.gh(ctx, "api", "--paginate", path)
-	if err != nil {
-		return nil, err
+	src := pageSource{gh: func(args ...string) (string, error) { return h.gh(ctx, args...) }}
+	if p, ok := h.host.(pollHost); ok {
+		src.on = p.on
 	}
-	return pageItems(path, key, s)
+	return pagesThrough(src, path, func(s string) ([]*Object, error) { return pageItems(path, key, s) })
 }
 
 // pageItems is ci_gate.py's accept: the items under key on each page of s, what gh printed for path.

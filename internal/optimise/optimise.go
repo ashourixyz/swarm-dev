@@ -19,6 +19,7 @@ const (
 	KindHold     = "holds"
 	KindLocal    = "local tests"
 	KindSettings = "settings"
+	KindTidy     = "tidy"
 )
 
 // WindowDays is how far back optimise reads the swarm's own records (holds and test runs), as flow's
@@ -52,6 +53,9 @@ type Input struct {
 	// LastCommits is the time of the last commit of each PR HoldCases names, by URL; a PR gh could not
 	// read is missing.
 	LastCommits map[string]time.Time
+	// TidyCandidates is how many panes and worktrees swarm.sh tidy lists to tidy (TidyCandidates), read
+	// only when TidyDue says a tidy is overdue; 0 when it was not read.
+	TidyCandidates int
 }
 
 // Findings returns every finding the input shows, worst first: by cost, then by kind and text so the
@@ -70,6 +74,8 @@ func Findings(in Input) []Finding {
 	out = append(out, holdFindings(ev, since, in.LastCommits)...)
 	out = append(out, localFindings(runs, in.CI)...)
 	out = append(out, settingFindings(in.Settings, runs, in.CI)...)
+	out = append(out, tidyMinutesFinding(in.Settings["tidy_minutes"], ev, in.Now)...)
+	out = append(out, tidyFindings(ev, in)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Cost != out[j].Cost {
 			return out[i].Cost > out[j].Cost
