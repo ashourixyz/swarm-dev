@@ -926,6 +926,18 @@ list, it says it did not check. It says so too when a started story is left to c
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
 
+**`status` names each agent still on an older plugin.**
+herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
+Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
+An agent's version is the one on the last line written from its pane.
+A line the lead or a conductor wrote about the agent is not the agent's own, so it does not count.
+For each agent herdr lists in a pane this project opened, whose version is lower than the installed one (`swarm.sh version`), `status` prints one line under its Agents rows, sorted by agent name: `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`.
+An agent with no line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
+A retired agent (`<name>-done`) is left out too, since `swarm.sh upgrade` does not move it.
+So is an agent whose Claude session has ended, which `status` shows as gone and `swarm.sh upgrade` skips as closed.
+When the installed version or `events.tsv` cannot be read, it prints `old version: not checked, <why>` in place of those lines.
+On 2026-12-08 the backlog conductor was still on 0.39.0 a day after the update to 0.40.0, and nothing said so until its old code hung.
+
 **The lead's Stop hook reuses a step it read in the last minute.**
 When a turn of the lead's ends, `hooks/lead-stop.sh` reads `next`'s step with `swarm.sh _step`, and blocks the turn's end while that step has not started.
 On a busy board that read takes 30 to 60 seconds.

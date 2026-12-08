@@ -6395,10 +6395,15 @@ upgrade_unlock() {
   [[ "${pid}" != "$$" ]] || rm -f "${UPGRADE_PID}"
 }
 
-# upgrade_status — status's lines while an upgrade runs here: its scope, pid and log, and the agents
-# in its scope not yet on the version it moves them to.
+# upgrade_status — status's lines on agents' versions. First, under the Agents rows, one line per
+# running agent on an older plugin than this one: the binary's _old-version entry
+# (cmd/swarm/old_version.go) over status_report's `agents` and `sessions`, herdr's agent list and
+# Claude Code's as it read them, which this reads as its caller's locals. Then, while an upgrade runs
+# here, its scope, pid and log, and the agents in its scope not yet on the version it moves them to.
 upgrade_status() {
   local h s v old
+  # In a subshell, so with no binary binary_run's die ends only it, and status goes on.
+  ( binary_run _old-version "${STATE_DIR}" "${EVENTS_LOG}" "${agents:-}" "${AGENTS_LOG}" "${sessions:-}" ) || true
   h="$(upgrade_holder)" || return 0
   s="${h%% *}"; [[ "${s}" != - ]] || s=""
   v="${h##*/upgrade-}"; v="${v%.log}"   # the running upgrade's version, from its log's name
