@@ -14,6 +14,7 @@ The Go section prints the note's path and the error on stderr, in one line, and 
 So retro_report.py prints `error: memories: exit 1` under the heading, as it does for every Go section that fails.
 The cause still shows, on stderr, and the Python traceback is gone.
 The incidents section's lines on the same fixture are not this story's.
+The traceback's lines are those of the python3 the diff-run job runs (Ubuntu 26.04's 3.14), whose frozen runpy differs by line number from other 3.14 releases.
 
 ## retro_lists_fail stdout
 
@@ -29,7 +30,7 @@ The incidents section's lines on the same fixture are not this story's.
 -  File "<tree>/bin/lib/retro_report.py", line 57, in <module>
 -    runpy.run_path(os.path.join(here, f"retro_{name}.py"), init_globals=dict(ctx), run_name="__main__")
 -    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
--  File "<frozen runpy>", line 294, in run_path
+-  File "<frozen runpy>", line 287, in run_path
 -  File "<frozen runpy>", line 98, in _run_module_code
 -  File "<frozen runpy>", line 88, in _run_code
 -  File "<tree>/bin/lib/retro_memories.py", line 63, in <module>
