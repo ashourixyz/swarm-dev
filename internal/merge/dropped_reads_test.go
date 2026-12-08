@@ -100,7 +100,11 @@ func (r *droppedRepo) reads(m string) *droppedReads {
 	return droppedReadsOf(droppedGit{repo: git.Repo{}, dir: r.dir}, m)
 }
 
-// droppedRecorder is an iface.Repo that records each call, then hands it to the adapter.
+// doubleRanSigner is the panic of a Repo double's RunSigner and LookPath: no double runs a signer
+// program or reads PATH, so a call fails its test.
+const doubleRanSigner = "a test double ran a signer program or read PATH"
+
+// droppedRecorder is an iface.Repo that records each git call, then hands it to the adapter.
 type droppedRecorder struct {
 	calls []iface.GitCall
 }
@@ -110,13 +114,22 @@ func (d *droppedRecorder) Run(call iface.GitCall) (iface.GitResult, error) {
 	return git.Repo{}.Run(call)
 }
 
+func (*droppedRecorder) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
+	panic(doubleRanSigner)
+}
+func (*droppedRecorder) LookPath(string) (string, error)                { panic(doubleRanSigner) }
+func (*droppedRecorder) Probe(iface.Probe, time.Duration) (bool, error) { panic(doubleRanSigner) }
+
 // droppedFake is an iface.Repo that gives every call the same result and error.
 type droppedFake struct {
 	result iface.GitResult
 	err    error
 }
 
-func (d droppedFake) Run(iface.GitCall) (iface.GitResult, error) { return d.result, d.err }
+func (d droppedFake) Run(iface.GitCall) (iface.GitResult, error)           { return d.result, d.err }
+func (droppedFake) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
+func (droppedFake) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (droppedFake) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // droppedCopies is an iface.Repo that adds --find-copies-harder to each git diff, so real git
 // writes the C entry of a copy, which git diff -M alone never writes, whatever diff.renames says.
@@ -128,6 +141,10 @@ func (droppedCopies) Run(call iface.GitCall) (iface.GitResult, error) {
 	}
 	return git.Repo{}.Run(call)
 }
+
+func (droppedCopies) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
+func (droppedCopies) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (droppedCopies) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // droppedScript is an iface.Repo that answers each call by its arguments after the -c prefix, joined
 // by spaces. A call it has no answer for ends the test.
@@ -147,6 +164,24 @@ func (d droppedScript) Run(call iface.GitCall) (iface.GitResult, error) {
 		d.t.Fatalf("no answer for git %s", key)
 	}
 	return got, nil
+}
+
+func (d droppedScript) RunSigner(call iface.SignerCall) (iface.SignerResult, error) {
+	d.t.Helper()
+	d.t.Fatalf("%s: %q", doubleRanSigner, call.Argv)
+	return iface.SignerResult{}, nil
+}
+
+func (d droppedScript) LookPath(name string) (string, error) {
+	d.t.Helper()
+	d.t.Fatalf("%s: %q", doubleRanSigner, name)
+	return "", nil
+}
+
+func (d droppedScript) Probe(probe iface.Probe, _ time.Duration) (bool, error) {
+	d.t.Helper()
+	d.t.Fatalf("%s: probe %d", doubleRanSigner, probe)
+	return false, nil
 }
 
 // droppedFatal is a git that failed and wrote line.

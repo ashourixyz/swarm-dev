@@ -1,0 +1,23 @@
+2026-10-01T11:00:00Z	tell:findings	retried	w:1	ok
+2026-10-01T12:00:00Z	close:stalled	retried	w:1	ok
+2026-10-01T15:00:00Z	tell:findings	retried	w:1	ok
+not-a-time	tell:findings	retried	w:1	ok
+2026-10-02T09:59:00Z	escalate	esc	w:1	ok (attempt 3)
+2026-10-02T10:01:00Z	dialog	esc	w:1	ok (dismissed)
+2026-10-02T12:00:00Z	escalated	esc	w:1	ok (attempts 3, 2 PRs)
+2026-10-02T17:00:00Z	drop	esc	w:1	failed (exit 1)
+2026-10-02T18:00:00Z	dialog	esc	w:1	ok (accepted)
+2026-10-02T18:30:00Z	reset	esc	w:1	ok (SENTINEL-REASON)
+2026-10-02T19:59:00Z	escalate	esc	w:1	ok (attempt 3)
+2026-10-02T20:01:00Z	dialog	esc	w:1	ok (anything else)
+2026-10-02T21:00:00Z	escalated	esc	w:1	ok (attempts 3, 2 PRs)
+not-a-time	escalated	esc	w:1	ok (attempts 3, 2 PRs)
+2026-10-02T22:00:00Z	drop	esc	w:1	ok (SENTINEL-REASON)
+2026-10-03T03:00:00Z	tell:nudge	nolog	w:1	ok
+2026-10-03T09:00:00Z	tell:findings	nolog	w:1	ok
+2026-10-04T10:00:00Z	escalate	lost-log-escalated-twice-with-a-slug-longer-than-32	w:1	ok (attempt 2)
+2026-10-04T11:00:00Z	escalated	lost-log-escalated-twice-with-a-slug-longer-than-32	w:1	ok (attempts 2, 1 PRs)
+2026-10-04T12:00:00Z	reset	lost-log-escalated-twice-with-a-slug-longer-than-32	w:1	ok (SENTINEL-REASON)
+2026-10-04T13:59:30Z	escalate	lost-log-escalated-twice-with-a-slug-longer-than-32	w:1	ok (attempt 2)
+2026-10-04T15:00:00Z	escalated	lost-log-escalated-twice-with-a-slug-longer-than-32	w:1	ok (attempts 2, 1 PRs)
+2026-10-05T11:00:00Z	tell:findings	lost-log-escalated-twice-with-a-slug-longer-than-32	w:1	ok

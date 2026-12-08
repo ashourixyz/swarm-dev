@@ -770,6 +770,7 @@ merges with `--admin`, which would skip a queue. `ci_gate admin` refuses a base 
 `merge_queue` rule for that reason. So a base with a queue cannot also use `merge_admin = on`: leave `merge_admin` off there.
 In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on `merge_group` and on a push to `main`.
 On a PR, macos.yml runs it as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
+The merge queue's run skips `TestBashCompare`, which takes about 4 minutes on macOS, and the run on `main` keeps it.
 
 It reads the PR back after `gh pr merge`, whether gh succeeded or not, since an error can follow a
 merge GitHub made. A PR that does not read as merged is read again a few times, then logged as
@@ -1221,12 +1222,18 @@ closing nothing, while the conductor is in any state but idle or done, and, with
 while its epic's Finish PR (`board/finish-<epic>`) is open or gh cannot list that PR, since the PR's
 `swarm.sh merge --board` may run in the conductor's pane ([reference-building.md](reference-building.md)).
 `swarm.sh close <name> [cause] [--drop] --all` closes the kept tabs as well.
-close takes the full recorded name. It closes only what `.swarm/state` records under exactly the
+close takes the full recorded name, or its cut as below. It closes only what `.swarm/state` records under exactly the
 name you give it: its pane, its tabs, and for a conductor the tabs of its epic, which its brief or
 its full name gives. herdr and `swarm.sh` print agent names cut at 32 characters, so two long names
 can look the same. A cut stands for a full name only when it is the one name the project's records
 hold under it, counting the pane names in `.swarm/state`, the briefs in `.swarm/briefs` and the
-stories together. When two names share the cut, it stands for neither: a conductor closed by such a
+stories together.
+Closing by such a cut, such as a plan skeptic's name as `swarm.sh wait` prints it, closes that full name.
+close logs the close under the full name and says on stderr which name it took.
+Closing by a cut that two or more recorded names share is refused before anything closes, and the refusal names each of them.
+A cut that starts with `conduct-` may be a conductor's, so it is mapped or refused this way only when `.swarm/state` has a pane line under one of its names, as for a builder whose slug starts with `conduct-`.
+Otherwise it is never refused as shared, and it closes the epic's tabs, as below.
+When two names share the cut, it stands for neither: a conductor closed by such a
 cut closes no epic's tabs, and close says so. An old brief whose name
 shares a live slug's first 32 characters keeps that cut ambiguous while it stays, and close errs
 that way on purpose: the pane is kept, or the close refused. A conductor named by its cut closes

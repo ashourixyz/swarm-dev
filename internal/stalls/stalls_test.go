@@ -29,7 +29,87 @@ func story(fm ...string) Story {
 // board is a board at now with queue_minutes 30 and the stories given.
 func board(stories map[string]Story) Board {
 	return Board{Now: now, QueueMinutes: 30, Stories: stories, Epics: map[string]string{},
-		Events: map[touchesrows.EventKey][]float64{}, Reports: map[string]bool{}}
+		EpicFM: map[string]map[string]string{}, Events: map[touchesrows.EventKey][]float64{}, Reports: map[string]bool{}}
+}
+
+// epic puts an epic of this front matter on b.
+func epic(b Board, slug string, fm ...string) {
+	b.EpicFM[slug] = story(fm...).FM
+	b.Epics[slug] = b.EpicFM[slug]["status"]
+}
+
+// conducted logs an ok conduct line for epic at t.
+func conducted(b Board, epic string, t float64) {
+	b.Events[touchesrows.EventKey{Command: "conduct", Target: epic}] = []float64{t}
+}
+
+// If blockedLines reads only the story's own depends_on, a story whose epic still waits on an emptied
+// epic gets the unblock line that unblock ignores, and this goes red; so it does if the line stops
+// naming the epic to finish, or stays once that epic is done.
+func TestBlockedByItsEpicsDependency(t *testing.T) {
+	b := board(map[string]Story{"s": story("status=blocked", "depends_on=[gone]", "epic=e")})
+	epic(b, "e", "status=active", "depends_on=[dep, p]", "parent=p")
+	epic(b, "p", "status=split") // its parent, open while e is: never what e waits on
+	epic(b, "dep", "status=active")
+	conducted(b, "dep", now-50*60)
+	want := []string{
+		"idle: s is blocked by its epic's dependency dep, for 3h05m, exit: swarm.sh finish dep",
+		"idle: epic dep has no stories left, for 50m, exit: swarm.sh finish dep",
+	}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("an emptied epic dependency:\n got %q\nwant %q", got, want)
+	}
+	epic(b, "dep", "status=done")
+	want = []string{"idle: s is blocked but every story it depends on has merged, for 3h05m, exit: swarm.sh unblock"}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("once the dependency is done:\n got %q\nwant %q", got, want)
+	}
+}
+
+// If epicOpen reads a split epic as open whatever its children, a story that depends on one whose
+// children are all done never gets its unblock line; if it reads it closed, one with an open child
+// does. Either way this goes red.
+func TestSplitEpicIsOpenWhileAChildIs(t *testing.T) {
+	b := board(map[string]Story{
+		"s":  story("status=blocked", "depends_on=[sp]"),
+		"c1": story("status=ready", "kind=lead", "epic=child"), // kind lead: no ready line of its own
+	})
+	epic(b, "sp", "status=split")
+	epic(b, "child", "status=active", "parent=sp")
+	epic(b, "loop", "status=split", "parent=sp") // a parent: cycle with sp must end
+	b.EpicFM["sp"]["parent"] = "loop"
+	if got := Lines(b); len(got) != 0 {
+		t.Fatalf("a split epic with an open child left %q", got)
+	}
+	epic(b, "child", "status=done", "parent=sp")
+	want := []string{"idle: s is blocked but every story it depends on has merged, for 3h05m, exit: swarm.sh unblock"}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("a split epic whose child is done:\n got %q\nwant %q", got, want)
+	}
+}
+
+// If emptyEpic stops flagging an active epic a conductor emptied, or flags one whose only story is
+// an after: lead story waiting on it, one nobody planned yet, or one split into a child, this goes
+// red. An after:-only epic also reads as done to a story that depends on it, as open_item has it.
+func TestEmptyEpicHasAFinishLine(t *testing.T) {
+	b := board(map[string]Story{})
+	epic(b, "e", "status=active")
+	conducted(b, "e", now-90*60)
+	b.Events[touchesrows.EventKey{Command: "report", Target: "e"}] = []float64{now - 20*60}
+	epic(b, "unplanned", "status=active")
+	epic(b, "parted", "status=active")
+	conducted(b, "parted", old)
+	epic(b, "part", "status=draft", "parent=parted")
+	want := []string{"idle: epic e has no stories left, for 20m, exit: swarm.sh finish e"}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("an emptied epic:\n got %q\nwant %q", got, want)
+	}
+	b.Stories["after"] = story("status=ready", "kind=lead", "epic=e", "after=e")
+	b.Stories["s"] = story("status=blocked", "depends_on=[e]")
+	want = []string{"idle: s is blocked but every story it depends on has merged, for 3h05m, exit: swarm.sh unblock"}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("an epic whose only story waits on it with after::\n got %q\nwant %q", got, want)
+	}
 }
 
 func TestEachKindHasItsLine(t *testing.T) {

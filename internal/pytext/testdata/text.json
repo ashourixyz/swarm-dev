@@ -1,0 +1,187 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "tz": "America/New_York"
+ },
+ "cases": [
+  {
+   "name": "\\r\\n",
+   "hex": "610d0a620d0a",
+   "ignore": "a\nb\n",
+   "ignore_lines": [
+    "a\n",
+    "b\n"
+   ],
+   "replace": "a\nb\n",
+   "replace_lines": [
+    "a\n",
+    "b\n"
+   ],
+   "strict": "a\nb\n"
+  },
+  {
+   "name": "lone \\r",
+   "hex": "610d620a",
+   "ignore": "a\nb\n",
+   "ignore_lines": [
+    "a\n",
+    "b\n"
+   ],
+   "replace": "a\nb\n",
+   "replace_lines": [
+    "a\n",
+    "b\n"
+   ],
+   "strict": "a\nb\n"
+  },
+  {
+   "name": "\\r at the end",
+   "hex": "610d",
+   "ignore": "a\n",
+   "ignore_lines": [
+    "a\n"
+   ],
+   "replace": "a\n",
+   "replace_lines": [
+    "a\n"
+   ],
+   "strict": "a\n"
+  },
+  {
+   "name": "\\r\\r\\n",
+   "hex": "610d0d0a62",
+   "ignore": "a\n\nb",
+   "ignore_lines": [
+    "a\n",
+    "\n",
+    "b"
+   ],
+   "replace": "a\n\nb",
+   "replace_lines": [
+    "a\n",
+    "\n",
+    "b"
+   ],
+   "strict": "a\n\nb"
+  },
+  {
+   "name": "bad UTF-8",
+   "hex": "61ff620a",
+   "ignore": "ab\n",
+   "ignore_lines": [
+    "ab\n"
+   ],
+   "replace": "a�b\n",
+   "replace_lines": [
+    "a�b\n"
+   ],
+   "strict_error": "'utf-8' codec can't decode byte 0xff in position 1: invalid start byte"
+  },
+  {
+   "name": "bad byte between \\r and \\n",
+   "hex": "610dff0a62",
+   "ignore": "a\nb",
+   "ignore_lines": [
+    "a\n",
+    "b"
+   ],
+   "replace": "a\n�\nb",
+   "replace_lines": [
+    "a\n",
+    "�\n",
+    "b"
+   ],
+   "strict_error": "'utf-8' codec can't decode byte 0xff in position 2: invalid start byte"
+  },
+  {
+   "name": "truncated at the end",
+   "hex": "6f6b0ae282",
+   "ignore": "ok\n",
+   "ignore_lines": [
+    "ok\n"
+   ],
+   "replace": "ok\n�",
+   "replace_lines": [
+    "ok\n",
+    "�"
+   ],
+   "strict_error": "'utf-8' codec can't decode bytes in position 3-4: unexpected end of data"
+  },
+  {
+   "name": "bad continuation",
+   "hex": "e282410a",
+   "ignore": "A\n",
+   "ignore_lines": [
+    "A\n"
+   ],
+   "replace": "�A\n",
+   "replace_lines": [
+    "�A\n"
+   ],
+   "strict_error": "'utf-8' codec can't decode bytes in position 0-1: invalid continuation byte"
+  },
+  {
+   "name": "bad start byte",
+   "hex": "788079",
+   "ignore": "xy",
+   "ignore_lines": [
+    "xy"
+   ],
+   "replace": "x�y",
+   "replace_lines": [
+    "x�y"
+   ],
+   "strict_error": "'utf-8' codec can't decode byte 0x80 in position 1: invalid start byte"
+  },
+  {
+   "name": "no final newline",
+   "hex": "6f6e650a74776f",
+   "ignore": "one\ntwo",
+   "ignore_lines": [
+    "one\n",
+    "two"
+   ],
+   "replace": "one\ntwo",
+   "replace_lines": [
+    "one\n",
+    "two"
+   ],
+   "strict": "one\ntwo"
+  },
+  {
+   "name": "empty",
+   "hex": "",
+   "ignore": "",
+   "ignore_lines": [],
+   "replace": "",
+   "replace_lines": [],
+   "strict": ""
+  },
+  {
+   "name": "only a newline",
+   "hex": "0a",
+   "ignore": "\n",
+   "ignore_lines": [
+    "\n"
+   ],
+   "replace": "\n",
+   "replace_lines": [
+    "\n"
+   ],
+   "strict": "\n"
+  },
+  {
+   "name": "valid multibyte",
+   "hex": "c3a9e282acf09f98800a",
+   "ignore": "é€😀\n",
+   "ignore_lines": [
+    "é€😀\n"
+   ],
+   "replace": "é€😀\n",
+   "replace_lines": [
+    "é€😀\n"
+   ],
+   "strict": "é€😀\n"
+  }
+ ]
+}

@@ -233,8 +233,26 @@ add_events "${D}12:25:00Z"$'\treview-agent:next\ttis\tw:1\tok (round 2)'
 check "a run with no conclusion is never green" "$(g2r)" "[]"
 cp "${dir}/events.full" "${E}"
 
-flow() { # [epic [since]] — the time_in_state section alone, as flow runs it, over the outcomes rows
-  SWARM_ROWS="${out}" python3 "${ROOT}/bin/lib/flow_report.py" "${2:-0000-00-00}" 9999-12-30 "${1:-}" x x x x x x x "" x time_in_state
+# flow's time_in_state section, as `swarm.sh flow` runs it: flow builds its rows from the scene with outcomes,
+# so each check below gets its rows from the logs and the gh stub's PRs. The board commits above leave the
+# scene first (the branch's ref goes, as before the first), so held and ready_wait read the unblock alone.
+git -C "${P}" update-ref -d HEAD
+A="${P}/.swarm/agents.tsv"; cp "${A}" "${dir}/agents.full"
+flow() { # [epic [since]] — the time_in_state section alone, with the gh stub first on PATH
+  (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/bin:${PATH}" \
+    SWARM_FLOW_SECTIONS=time_in_state bash "${ROOT}/bin/swarm.sh" flow ${1:+--epic "$1"} ${2:+--since "$2"})
+}
+builds() { cp "${dir}/agents.full" "${A}"; printf '%s\n' "$@" >> "${A}"; } # <agents.tsv line>... after tis's three
+story() { printf -- '---\nkind: code\nepic: e1\nstatus: review\n---\n' > "${P}/docs/stories/$1.md"; } # <slug>, of e1
+build_session() { # <session id> <slug> <start, YYYY-MM-DDTHH:MM> <PR> — its log, in the slug's worktree, naming the PR
+  printf '{"type":"user","cwd":"%s/repo-wt/%s","timestamp":"%s:00Z"}\n' "${dir}" "$2" "$3" > "${dir}/projects/p/$1.jsonl"
+  printf '{"type":"user","message":{"content":[{"type":"tool_result","content":"%s\\n"}]}}\n' "$4" >> "${dir}/projects/p/$1.jsonl"
+}
+pr() { # <n> <state> <created> <closed> <run>... — PR #<n>, merged when it closed if MERGED; times are YYYY-MM-DDTHH:MM
+  local IFS=, merged=null
+  [[ "$2" != MERGED ]] || merged="\"$4:00Z\""
+  printf '{"url":"%s/%s","state":"%s","mergedAt":%s,"createdAt":"%s:00Z","closedAt":"%s:00Z","baseRefName":"main","commits":[],"statusCheckRollup":[%s]}' \
+    "${U}" "$1" "$2" "${merged}" "$3" "$4" "${*:5}"
 }
 check "flow's epic line counts the PR once and the story's held time, in hours and shares, largest first, a tie in column order" "$(flow)" "$(printf '%s\n' \
   "## time_in_state" $'epic\tprs\thours\tlargest_first\tready_wait_median\tready_wait_p90\tgreen_to_review_median\tgreen_to_review_p90\treview_wait_median\treview_wait_p90' $'e1\t1\t4.7\theld:3h/64% review_wait:0.6h/12% fixing:0.4h/9% ci:0.2h/5% merge_wait:0.2h/5% building:0.2h/4%\t240\t240\t\t\t35\t35' $'all\t1\t4.7\theld:3h/64% review_wait:0.6h/12% fixing:0.4h/9% ci:0.2h/5% merge_wait:0.2h/5% building:0.2h/4%\t240\t240\t\t\t35\t35')"
@@ -243,24 +261,58 @@ check "flow's epic line counts the PR once and the story's held time, in hours a
 # That all row has no merged PR, so its review_wait median and p90 are empty, as green_to_review's are.
 check "a PR counts by its first build, in the window only when that build is, and a row with no review_wait_min leaves review_wait empty" "$(flow "" 2026-10-02 | tail -1)" \
   $'all\t0\t0\tbuilding:0h/0% ci:0h/0% review_wait:0h/0% fixing:0h/0% merge_wait:0h/0% held:0h/0%\t\t\t\t\t\t'
-# Another story of e1 that waited 3 h too but whose PR never merged: its held is not the merged PRs'.
-other="$(awk -F'\t' -v OFS='\t' 'NR == 1 { for (i = 1; i <= NF; i++) at[$i] = i; next } $at["started"] ~ /T09:00/ { $at["slug"] = "other"; print }' <<< "${out}")"
-check "held counts only the stories of the PRs the phases count" "$(out="${out}"$'\n'"${other}" flow e1 | tail -1)" $'e1\t1\t4.7\theld:3h/64% review_wait:0.6h/12% fixing:0.4h/9% ci:0.2h/5% merge_wait:0.2h/5% building:0.2h/4%\t240\t240\t\t\t35\t35'
-# A step-up rung of tis at 13:00 keeps attempts 1 and its own held_min (60) and ready_wait_min (480):
-# held and ready_wait both still come from tis's earliest build.
-rung="$(awk -F'\t' -v OFS='\t' 'NR == 1 { for (i = 1; i <= NF; i++) at[$i] = i; next } $at["started"] ~ /T09:00/ { $at["started"] = "'"${D}"'13:00:00Z"; $at["held_min"] = 60; $at["ready_wait_min"] = 480; print }' <<< "${out}")"
-check "held and ready_wait count a stepped-up story by its earliest build, not its rung" "$(out="${out}"$'\n'"${rung}" flow e1 | tail -1)" $'e1\t1\t4.7\theld:3h/64% review_wait:0.6h/12% fixing:0.4h/9% ci:0.2h/5% merge_wait:0.2h/5% building:0.2h/4%\t240\t240\t\t\t35\t35'
+
+# The stories, sessions, PRs and events the checks below add builds over: each check's builds() line names
+# the ones it uses, and an event or PR no build names changes no row.
+D3=2026-10-03T
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])) + [json.loads(p) for p in sys.argv[3:]]; json.dump(d, open(sys.argv[2], "w"))' \
+  "${dir}/prs.full" "${dir}/prs.json" "$(pr 8 CLOSED "${D}09:10" "${D}10:45")" \
+  "$(pr 21 MERGED "${D}13:10" "${D}14:00" "$(crun SUCCESS 13:15 13:20)")" \
+  "$(pr 22 MERGED "${D}13:10" "${D}14:00" "$(crun SUCCESS 13:15 13:20)")" \
+  "$(pr 23 MERGED "${D}13:10" "${D}14:00" "$(crun SUCCESS 13:15 13:20)")" \
+  "$(pr 31 MERGED "${D3}09:10" "${D3}09:20")" "$(pr 32 MERGED "${D3}09:10" "${D3}09:30")" "$(pr 33 MERGED "${D3}09:10" "${D3}09:40")" \
+  "$(pr 34 MERGED "${D3}09:10" "${D3}09:50")" "$(pr 35 MERGED "${D3}09:10" "${D3}12:30")"
+for s in other g1 g2 g3 r1 r2 r3 r4 r5; do story "${s}"; done
+{ cat "${dir}/events.full"
+  printf '%s\n' "${D}05:00:00Z"$'\tunblock\tother\tw:1\tok' "${D}13:00:00Z"$'\tescalate\ttis\tw:1\tok (stalled: opus -> fable)' \
+    "${D}13:22:00Z"$'\treview-agent\tg1\tw:1\tok' "${D}13:32:00Z"$'\treview-agent\tg2\tw:1\tok' "${D}13:50:00Z"$'\treview-agent\tg3\tw:1\tok'; } > "${E}"
+
+# Another story of e1, unblocked at 05:00 as tis was, that waited 3 h too but whose PR #8 never merged: its
+# held is not the merged PRs'.
+build_session s3 other "${D}09:00" "${U}/8"
+builds $'2026-10-01\tcode\tother\tclaude\topus\txhigh\ts3'
+check "held counts only the stories of the PRs the phases count" "$(flow e1 | tail -1)" $'e1\t1\t4.7\theld:3h/64% review_wait:0.6h/12% fixing:0.4h/9% ci:0.2h/5% merge_wait:0.2h/5% building:0.2h/4%\t240\t240\t\t\t35\t35'
+# A step-up of tis at 13:00 from its first build (opus) to a rung on fable: the rung keeps attempts 1, so it
+# has its own held_min (420, from the 06:00 conductor run) and ready_wait_min (480, from the 05:00 unblock).
+# held and ready_wait both still come from tis's earliest build. The rung's line follows the first build's,
+# as a step-up pairs a build with the next one of its slug.
+build_session s4 tis "${D}13:00" "${U}/9"
+{ sed -n 1p "${dir}/agents.full"; printf '%s\n' $'2026-10-01\tcode\ttis\tclaude\tfable\txhigh\ts4'; sed 1d "${dir}/agents.full"; } > "${A}"
+check "the rung has its own held and ready_wait" \
+  "$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/bin:${PATH}" bash "${ROOT}/bin/swarm.sh" outcomes \
+    | awk -F'\t' 'NR == 1 { for (i = 1; i <= NF; i++) at[$i] = i; next } $at["started"] ~ /T13:00/ { print $at["attempts"], $at["held_min"], $at["ready_wait_min"] }')" "1 420 480"
+check "held and ready_wait count a stepped-up story by its earliest build, not its rung" "$(flow e1 | tail -1)" $'e1\t1\t4.7\theld:3h/64% review_wait:0.6h/12% fixing:0.4h/9% ci:0.2h/5% merge_wait:0.2h/5% building:0.2h/4%\t240\t240\t\t\t35\t35'
+builds
 check "--epic prints that epic's line alone" "$(flow e1 | tail -1)" $'e1\t1\t4.7\theld:3h/64% review_wait:0.6h/12% fixing:0.4h/9% ci:0.2h/5% merge_wait:0.2h/5% building:0.2h/4%\t240\t240\t\t\t35\t35'
 
-# Three merged PRs of e1, 2, 12 and 30 minutes from green to their review: median 12, p90 (nearest rank) 30.
-g2r_rows="$(awk -F'\t' -v OFS='\t' 'NR == 1 { for (i = 1; i <= NF; i++) at[$i] = i; next }
-  $at["started"] ~ /T10:50/ { split("2 12 30", m, " "); for (i = 1; i <= 3; i++) { $at["pr"] = "https://github.com/o/r/pull/2" i; $at["green_to_review_min"] = m[i]; print } }' <<< "${out}")"
-check "time_in_state gives each epic's green_to_review median and p90 over its PRs" "$(out="${out}"$'\n'"${g2r_rows}" flow e1 | tail -1 | cut -f2,7,8)" $'4\t12\t30'
+# Three merged PRs of e1, #21 to #23, green at 13:20, whose review agents start 2, 12 and 30 minutes later:
+# median 12, p90 (nearest rank) 30. g3's retry on its PR at 13:30 is no first build, so its own 30 is not
+# counted again.
+for i in 1 2 3; do build_session "g${i}" "g${i}" "${D}13:00" "${U}/2${i}"; done
+build_session g3r g3 "${D}13:30" "${U}/23"
+builds $'2026-10-01\tcode\tg1\tclaude\topus\txhigh\tg1' $'2026-10-01\tcode\tg2\tclaude\topus\txhigh\tg2' \
+  $'2026-10-01\tcode\tg3\tclaude\topus\txhigh\tg3' $'2026-10-01\tcode\tg3\tclaude\topus\txhigh\tg3r'
+check "time_in_state gives each epic's green_to_review median and p90 over its PRs" "$(flow e1 | tail -1 | cut -f2,7,8)" $'4\t12\t30'
 
-# Five merged PRs of e1, with review_wait_min 10, 20, 30, 40 and 200 (tis's own rows left out): median 30,
-# p90 (nearest rank, the 5th of 5) 200.
-rw_rows="$(awk -F'\t' -v OFS='\t' 'NR == 1 { print; for (i = 1; i <= NF; i++) at[$i] = i; next }
-  $at["started"] ~ /T10:50/ { split("10 20 30 40 200", m, " "); for (i = 1; i <= 5; i++) { $at["pr"] = "https://github.com/o/r/pull/3" i; $at["review_wait_min"] = m[i]; print } }' <<< "${out}")"
-check "time_in_state gives the all row's review_wait median and p90 over its merged PRs" "$(out="${rw_rows}" flow | tail -1 | cut -f1,2,9,10)" $'all\t5\t30\t200'
+# Five merged PRs, #31 to #35, built on 10-03 with no checks and no review event, so review wait runs from
+# their creation to their merge: 10, 20, 30, 40 and 200 minutes. --since 2026-10-03 leaves tis's PR out of
+# the window, though its rows (review_wait_min 35 and the retry's 5) are still flow's, and r5's retry on its
+# PR at 09:15 (195) is no first build: median 30, p90 (nearest rank, the 5th of 5) 200. Those three rows
+# counted would move the median to 32.5.
+for i in 1 2 3 4 5; do build_session "r${i}" "r${i}" "${D3}09:00" "${U}/3${i}"; done
+build_session r5r r5 "${D3}09:15" "${U}/35"
+builds $'2026-10-03\tcode\tr1\tclaude\topus\txhigh\tr1' $'2026-10-03\tcode\tr2\tclaude\topus\txhigh\tr2' $'2026-10-03\tcode\tr3\tclaude\topus\txhigh\tr3' \
+  $'2026-10-03\tcode\tr4\tclaude\topus\txhigh\tr4' $'2026-10-03\tcode\tr5\tclaude\topus\txhigh\tr5' $'2026-10-03\tcode\tr5\tclaude\topus\txhigh\tr5r'
+check "time_in_state gives the all row's review_wait median and p90 over its merged PRs" "$(flow "" 2026-10-03 | tail -1 | cut -f1,2,9,10)" $'all\t5\t30\t200'
 
 if [[ "${fails}" -eq 0 ]]; then echo "all passed"; else echo "${fails} failed"; exit 1; fi

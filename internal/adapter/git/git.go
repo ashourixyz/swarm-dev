@@ -1,5 +1,6 @@
 // Package git is the one implementation of iface.Repo. It runs the git program found on PATH, so the
-// tests' stub git keeps working.
+// tests' stub git keeps working. It also runs the signer programs git names, such as gpg and
+// ssh-keygen, and finds a program on PATH.
 package git
 
 import (
@@ -9,12 +10,16 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// errBound is Run's error for a bound that is not positive.
+// errBound is Run's and RunSigner's error for a bound that is not positive.
 var errBound = errors.New("git: the bound must be positive")
+
+// errProbe is Probe's error for a probe it does not know.
+var errProbe = errors.New("git: no such probe")
 
 // Repo reads and changes the repository through git.
 type Repo struct{}
@@ -108,4 +113,31 @@ func exitCode(state *os.ProcessState) int {
 		return -int(status.Signal())
 	}
 	return state.ExitCode()
+}
+
+// Probe runs the command probe names (git --version, or docker info) from PATH, with stdin, stdout
+// and stderr on the null device, and kills it once bound passes. With no pipes of its own, it returns
+// once the command exits, even while a program the command started lives on. It reports whether the
+// command exited 0 before bound passed. The error is only for a program that could not start, a probe
+// it does not know, or a bound that is not positive.
+func (Repo) Probe(probe iface.Probe, bound time.Duration) (bool, error) {
+	if bound <= 0 {
+		return false, errBound
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	var cmd *exec.Cmd
+	switch probe {
+	case iface.ProbeGitVersion:
+		cmd = exec.CommandContext(ctx, "git", "--version")
+	case iface.ProbeDockerInfo:
+		cmd = exec.CommandContext(ctx, "docker", "info")
+	default:
+		return false, errProbe
+	}
+	err := cmd.Run()
+	if cmd.ProcessState == nil {
+		return false, err
+	}
+	return err == nil && ctx.Err() == nil, nil
 }

@@ -1,0 +1,14 @@
+{
+  "all": {
+    "exit": 1,
+    "stdout": "## a-prints\na got v0.2.0 2026-02-10 /p /p/board /p/.swarm/events.tsv /p/.swarm/findings.tsv /p/memory /p/open\n\n## b-exits\nb ran\nerror: b-exits: exit 3\n\n## c-unknown\nerror: c-unknown: exit 2\n\n## d-panics\nd ran\nerror: d-panics: exit 2\n\n## e-prints\ne ran\n",
+    "stderr": "a: a line on stderr\nb: failing\nswarm: _section: the runner 'retro' has no section 'c-unknown'\n",
+    "panic": true
+  },
+  "pass": {
+    "exit": 0,
+    "stdout": "## a-prints\na got v0.2.0 2026-02-10 /p /p/board /p/.swarm/events.tsv /p/.swarm/findings.tsv /p/memory /p/open\n\n## e-prints\ne ran\n",
+    "stderr": "a: a line on stderr\n",
+    "panic": false
+  }
+}

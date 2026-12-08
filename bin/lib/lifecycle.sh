@@ -153,6 +153,15 @@ board_pr() {
       # Committed and uncommitted changes since the base, new files too: each changed path, a rename's
       # old path included (a copy's source is unchanged, so not that).
       changes="$(board_changes "$(git -C "${wt}" merge-base HEAD "origin/${base}")")" || die "board-pr: cannot list the changes in ${wt}"
+      # A story here named fix-main-* is a planner's (swarm.sh writes its own in the main checkout), and
+      # git ignores the name, so neither the list above nor the add below would see it. One the base
+      # already tracks is left alone. Checked before the empty check, which it would otherwise read as
+      # a PR that changes nothing.
+      for f in "${wt}/${rel}stories/"fix-main-*.md; do
+        [[ -e "${f}" ]] || continue
+        ! git -C "${wt}" cat-file -e "origin/${base}:${rel}stories/${f##*/}" 2>/dev/null || continue
+        die "board-pr: $(fix_main_slug_why "$(basename "${f}" .md)")"
+      done
       files="$(awk -F'\t' '{ print ($1 ~ /^C/ ? $3 : $2) } $1 ~ /^R/ { print $3 }' <<< "${changes}")"
       [[ -n "${files}" ]] || die "board-pr: ${wt} changes nothing"
       where="${rel}"; [[ -n "${rel}" ]] || where="the board's paths ($(board_paths | paste -sd' ' - | sed 's/ /, /g'))"
@@ -680,6 +689,51 @@ unpushed_count() {
 missing_heads() {
   awk 'NR == FNR { if ($2 == "missing") m[$1]; next } ($1 in m) { print $2 }' \
     <(awk 'NF { print $1 }' <<< "$2" | git -C "$1" cat-file --batch-check) - <<< "$2"
+}
+
+# close_cut <name> — the name a close acts on (CLOSE_NAME), as given or the full name its cut stands
+# for, and the names a cut shares (CLOSE_SHARED, space-separated, empty unless two or more). herdr,
+# wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A name that long,
+# and not itself a name this project's records hold (cut_names, as cut_record reads them), is a cut:
+# with one recorded name under it, it stands for that name, and stderr says so; with two or more, it
+# stands for none, and the close arm refuses it. A cut that starts with conduct- may be a conductor's,
+# whose cut close_epic maps to its epic, and whose tab record names its pane `conductor`, never its
+# name: such a cut is mapped or refused as above only when a tab record has a pane line under one of
+# its names (a builder whose slug starts with conduct-), and is otherwise left to close_epic as
+# given, refused for none. Any other name is itself: a full name and a cut no recorded
+# name has. Never in a subshell, or its two answers are lost.
+CLOSE_NAME=""; CLOSE_SHARED=""
+close_cut() {
+  local n c s line hits=()
+  CLOSE_NAME="$1"; CLOSE_SHARED=""
+  [[ ${#1} -eq ${AGENT_NAME_MAX} ]] || return 0
+  while IFS= read -r n; do
+    [[ -n "${n}" ]] || continue
+    [[ "${n}" != "$1" ]] || return 0   # a recorded name in its own right: a full name, as given
+    # As cut_record: a slug, the usual name, is its own agent name up to the cut.
+    if [[ "${n}" =~ ^[a-z][a-z0-9_-]*$ ]]; then c="${n:0:${AGENT_NAME_MAX}}"; else c="$(agent_name "${n}")"; fi
+    [[ "${c}" != "$1" ]] || hits+=("${n}")
+  done < <(cut_names | sort -u)
+  if [[ "$1" == conduct-* ]]; then
+    # Any name under the cut on a pane line of its own, in the tab records cut_names reads (no dot in
+    # the file's name), makes the cut a builder's: mapped for one name, refused for two or more.
+    line=""
+    for n in "${hits[@]+"${hits[@]}"}"; do
+      for s in "${STATE_DIR}"/*; do
+        [[ -f "${s}" && "${s##*/}" != *.* ]] || continue
+        if awk -v n="${n}" 'NF == 2 && $2 == n { f = 1 } END { exit !f }' "${s}"; then line=1; break 2; fi
+      done
+    done
+    [[ -n "${line}" ]] || return 0
+  fi
+  if [[ ${#hits[@]} -eq 1 ]]; then
+    CLOSE_NAME="${hits[0]}"
+    echo "swarm: close: $1 is herdr's cut of ${CLOSE_NAME}, the one recorded name under it, so ${CLOSE_NAME} is closed" >&2
+  elif [[ ${#hits[@]} -gt 1 ]]; then
+    # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
+    CLOSE_SHARED="${hits[*]}"
+  fi
+  return 0
 }
 
 # close_agent <name> [cause] — close what was opened for <name> (shut_agent).
@@ -7229,8 +7283,10 @@ print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("
 }
 
 # turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
-# (log_turn_over.py); fails with no session or log.
-turn_over() { [[ -n "$1" ]] && python3 "${SWARM_HOME}/bin/lib/log_turn_over.py" "${CLAUDE_PROJECTS}" "$1"; }
+# (the binary's _turn-over entry, cmd/swarm/turn_over.go, over internal/sessiontail's Ended); fails
+# with no session or log. In a subshell, so a die in binary_run (no binary) ends only it, and fails:
+# busy.
+turn_over() { [[ -n "$1" ]] && ( binary_run _turn-over "${CLAUDE_PROJECTS}" "$1" ); }
 
 # upgrade_idle <name> <pane> <end-ms> — succeed once <name> is idle (upgrade_state; herdr's wait is
 # only the wake-up, as for settle); a busy one is waited on at least once, and fails when it is
