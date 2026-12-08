@@ -522,7 +522,7 @@ TEST_RUN = re.compile(r"(\S*/)?g?make(\s+\S+)*?\s+(test|check)(\s|$)"
 # A test run (test_running) has no such limit: it is work for as long as it runs.
 TEST_RUN_STALLS = 3
 # test_running(info): agents.sh's header notes say what it reads. A run's age (ps etime, still in the read so
-# the line has the shape longest_child.py's read has) is not asked: a builder's own full suite can run for hours.
+# the line has the shape internal/longestchild's tree read has) is not asked: a builder's own full suite can run for hours.
 def test_running(info):
     try:
         shell = int(json.loads(info)["result"]["process_info"]["shell_pid"])

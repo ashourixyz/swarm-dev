@@ -1644,18 +1644,20 @@ session_mtime() {
   python3 "${SWARM_HOME}/bin/lib/session_mtime.py" "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
 }
 
-# longest_child <name> <target> — what a builder's foreground Bash tool call runs, from
-# longest_child.py over ps, herdr's process info for pane <target> and its last own work
-# (session_mtime): `longest-running: pid <PID>, <N> min: <program> (under <its parents>)`, program
-# names only, or `longest-running: none named (<why>)`: a codex builder (agents.tsv), whose commands
-# are not traced, no Bash tool call running a command, none started since its last own work, or a
-# process list that could not be read.
+# longest_child <name> <target> — what a builder's foreground Bash tool call runs, from the binary's
+# _longest-child entry (cmd/swarm/longest_child.go, its rules in internal/longestchild) over ps,
+# herdr's process info for pane <target> and its last own work (session_mtime):
+# `longest-running: pid <PID>, <N> min: <program> (under <its parents>)`, program names only, or
+# `longest-running: none named (<why>)`: a codex builder (agents.tsv), whose commands are not traced,
+# no Bash tool call running a command, none started since its last own work, or a process list that
+# could not be read. With no binary, binary_run's die ends only the $(...), and the fallback line
+# names none.
 longest_child() {
   local out
   if [[ "$(awk -F'\t' -v n="$1" '$3 == n { h = $4 } END { print h }' "${AGENTS_LOG}" 2>/dev/null)" == codex ]]; then
     echo "longest-running: none named (a codex builder)"; return
   fi
-  out="$(python3 "${SWARM_HOME}/bin/lib/longest_child.py" "$(herdr pane process-info --pane "$2" 2>/dev/null)" "$(session_mtime "$1")")" || true
+  out="$(binary_run _longest-child "$(herdr pane process-info --pane "$2" 2>/dev/null)" "$(session_mtime "$1")")" || true
   echo "${out:-longest-running: none named (its processes could not be read)}"
 }
 
