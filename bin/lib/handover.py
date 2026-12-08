@@ -11,8 +11,10 @@ It writes into <out>:
                auto-mode-done, and every lock and pid file. No agent
                session id comes with it: agents.tsv's session column (its 7th) is "-" on every line, the
                value the readers take as no session, and every UUID in every file copied is "-" too, as
-               events.tsv names sessions in free text ("resumed session <id>").
-  memory/      <memory dir>, only when it is named, under the same rules.
+               events.tsv names sessions in free text ("resumed session <id>"). Of what is left, it
+               copies only the records swarm.sh writes, each named in KEEP.
+  memory/      <memory dir>, only when it is named, under the same rules; of its files, only the notes
+               (KEEP_MEMORY).
   snapshot.md  the open PRs (HANDOVER_PRS, gh pr list's JSON, else HANDOVER_PRS_ERR says why not) and
                this project's agents (HANDOVER_AGENTS, herdr agent list's JSON, kept to the panes the
                pane records in state/ name, else HANDOVER_AGENTS_ERR); each with only the fields it names.
@@ -22,7 +24,9 @@ A file or folder whose name looks like a credential (token, key, secret, passwor
 not even to read a pane record: it is listed in RESTORE.md as skipped. In .swarm/, a name that is a slug
 swarm.sh knows (known_slugs), alone or with .md, is its own record, whatever words the slug holds; a
 credential file's type (.pem, .key, .env ...) is skipped whatever its name. So is anything that is not a
-regular file or folder (a symlink could lead out of the folder to anything).
+regular file or folder (a symlink could lead out of the folder to anything). A regular file that passes
+those checks is copied only when a KEEP entry names it (an allowlist): any other file is never opened,
+and RESTORE.md lists it as skipped, so the user can copy it by hand.
 """
 import json
 import os
@@ -67,6 +71,123 @@ def local_why(rel, name):
     if PID_FILE.search(name):
         return "a process id on this machine"
     return None
+
+
+# What copy_tree copies, an allowlist: a file passes the checks above, then must match an entry here.
+# Each entry is (its folder's parts under the copied root, its file name's pattern), matched part by
+# part: a folder name equal to the part, and the file name by the pattern's fullmatch. Two parts are
+# not names: SLUG takes a slug in folder_slugs' set in its place (hld-<slug> is "hld-" and a slug), and
+# GH_REPO a gh-cache repo folder. ANY_DEPTH matches a file in any folder. Left out, with no entry: what
+# a write leaves for a moment (*.tmp, *.new, *.drop, mktemp's .XXXXXX, a .$$ suffix); the work of a
+# process on this machine (tells/<agent>.<kind>.{sending,claimed,direct}.*, .tries, .listfail and
+# <agent>.later; inbox/<conductor>.later; main-waits/, whose records name a merge wait's pid;
+# test-runs.d/, a test run's pid; lead/reads/, this poll's reads of this machine's panes); zdotdir/, each
+# agent's shell files, made again at its start; first-green/, whose markers are empty folders.
+SLUG = "<slug>"
+GH_REPO = "<owner>--<repo>"
+GH_REPO_NAME = re.compile(r"[a-z0-9._-]+--[a-z0-9._-]+")   # gh_cache.path's folder: owner/repo, lower case
+ANY_DEPTH = None
+NAME = r"[a-z0-9][a-z0-9_-]*"   # a story, epic or agent slug: board slugs are a-z, 0-9 and -, agent_name (swarm.sh) adds _
+# gh-cache's records, by kind, as gh_cache.py and internal/ghcache name them: a PR's number, as_of's
+# <n>-<updated_at> (or <n>), a run's <id>-<attempt>, and NonFix.Key's rule<rule>-<board>-<from>-<to>.
+GH_AS_OF = r"\d+(-(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)?)?\.json"
+GH_KINDS = (("pulls", r"\d+\.json"), ("created", r"\d+\.json"), ("head", r"\d+\.json"), ("commits", GH_AS_OF),
+            ("runs", GH_AS_OF), ("attempts", r"\d+-\d+\.json"), ("jobs", r"\d+-\d+\.json"), ("logs", r"\d+-\d+\.json"),
+            ("non-fix", r"rule\d+-[a-z0-9._%A-F-]*-[0-9a-f]+-[0-9a-f]+\.json"))
+# The planners' agents: each has its brief, briefs/<plan>/<name>.md, and writes <plan>/<name>.json
+# (commands/plan-epic.md, plan-hld.md).
+PLANNERS = r"survey(-(lands|constraints|overlaps|code))?|lead|hld-lead|skeptic-%s|codex|critic|split-critic" % NAME
+KEEP = tuple((tuple(folder), re.compile(pattern)) for folder, pattern in [
+    # The logs and records at the top: agent_log (agents.sh), append_event (agents.sh, hooks/), log-finding,
+    # bin/gh-shim/gh, RUN_TIMES_LOG (swarm.sh), scripts/test.sh, OUTCOMES_PRS_CACHE (reports.sh), RED_HEADS
+    # (merge.sh), RETIRED_LOG (agents.sh), GH_RATE (merge.sh, gh-shim), USAGE_READING and PULL_STOP
+    # (lifecycle.sh), release_memo and origin_repo (board.sh).
+    ([], r"(agents|events|findings|gh-calls|run-times|test-runs|outcomes-prs|red-heads|retired)\.tsv"),
+    ([], r"gh-rate|usage-reading|release-memo|origin-repo|pull-failed"),
+    ([], r"conduct-%s\.report\.md" % NAME),                       # conduct (build.sh)
+    ([], r"handover-%s-\d{4}-\d{2}-\d{2}(-\d+)?\.md" % NAME),     # a conductor's handover for upgrade (lifecycle.sh)
+    ([], r"upgrade-\d[0-9A-Za-z.+-]*\.log"),                      # upgrade's detached run (lifecycle.sh)
+    (["board-state", "stories"], NAME),                          # set_state (board.sh)
+    (["board-state", "epics"], NAME),
+    (["briefs"], r"%s(\.md|\.goal\.md|\.findings\.md|\.held-findings\.md|\.step-up|\.unsent)" % NAME),   # build.sh, lifecycle.sh
+    (["briefs", "fallback"], r"%s\.md" % NAME),                  # codex_fallback (swarm.sh)
+    (["briefs", SLUG], r"(%s)\.md" % PLANNERS),                  # the planners' briefs (commands/plan-epic.md, plan-hld.md)
+    (["reviews"], r"%s(\.md|\.md\.prev|\.head|\.round\.md|\.stop\.md|\.stop\.md\.prev|\.stop\.told|\.nudge\.md)" % NAME),   # build.sh, agents.sh
+    (["reviews", "fallback"], r"%s\.md" % NAME),                 # codex_fallback (swarm.sh)
+    (["lead"], r"seen|next-seen|green|heads|events-at|merges|held|prs|bases|fixes|pr-heads|stuck|resend|"
+               r"usage-pending|usage-warned|stop-step|fix-main-[0-9a-f]+\.log|review-%s\.restart" % NAME),   # lifecycle.sh, hooks/lead-stop.sh
+    (["lead", "manual"], NAME),                                  # LEAD_MANUAL (lifecycle.sh)
+    (["lead", "resume"], r"%s\.(md|out)" % NAME),                # wait_lead_resume (lifecycle.sh)
+    (["panes"], NAME),                                           # PANE_DIR (agents.sh)
+    (["tells"], r"%s\.(findings|nudge|resume)(\.sent|\.undelivered|\.undelivered\.md)?" % NAME),   # TELL_QUEUE (agents.sh, build.sh)
+    (["inbox"], r"conduct-%s(\.md|\.reading\.md|\.woke|\.upgrade)" % NAME),   # conductor_inbox (build.sh, agents.sh)
+    (["closing"], r"(review|conduct)-%s\.log" % NAME),           # close_when_idle (lifecycle.sh): a review pane or a conductor
+    (["codex"], r"[A-Za-z0-9.-]+\.tail"),                         # codex_keep_tail (swarm.sh): a slug, or the base it names
+    (["escalated"], NAME),                                       # escalated_file (lifecycle.sh)
+    (["restack"], r"%s(\.nudge\.md|\.tell\.out)?" % NAME),       # RESTACK_DIR (lifecycle.sh)
+    (["versions"], NAME),                                        # VERSIONS_DIR (agents.sh, lifecycle.sh)
+    (["optimise"], r"%s\.md" % NAME),                            # optimise --file (cmd/swarm/optimise.go)
+    (["gh-cache", GH_REPO], r"(merged|runs)\.json"),             # a listing's state (gh_cache.py, internal/ghcache)
+] + [(["gh-cache", GH_REPO, kind], record) for kind, record in GH_KINDS] + [
+    (["poll-cache"], r"[0-9a-f]+\.json"),                        # poll_cache.py
+    (["gh-etag"], r"\d+-\d+\.etag"),                             # bin/gh-shim/gh
+    # A plan's folder, by its epic's or HLD's slug: the planners' answers and their .partial
+    # (commands/plan-epic.md, plan-hld.md), board-pr's split-pr (lifecycle.sh), base-rev
+    # (commands/plan-hld.md), HLD_MARKER (board.sh), and plan_mark's start marks (agents.sh).
+    ([SLUG], r"(%s)\.json(\.partial)?|base-rev|split-pr|writing-epics" % PLANNERS),
+    ([SLUG, "started"], NAME),
+    # An HLD's or epic's co-author folder (commands/hld.md, commands/epic.md).
+    (["hld-" + SLUG], r"ready|agreed|review\.md|review-stale\.md"),
+    (["epic-" + SLUG], r"ready|agreed|review\.md|review-stale\.md"),
+])
+# What the memory folder holds that copy_tree copies: Claude Code's notes, at any depth.
+KEEP_MEMORY = ((ANY_DEPTH, re.compile(r".+\.md")),)
+NOT_KEPT = "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
+HLD_DATE = re.compile(r"\A\d{4}-\d{2}-\d{2}-")   # the date /hld puts before an HLD's slug in its file name
+
+
+def folder_slugs(known, board, checkout):
+    """The names a SLUG part takes: <known> (known_slugs); the name, without .md, of every HLD file the
+    board has held, from its history in <checkout> (a finished HLD is deleted) and its folder now (a
+    plan's folder); and each of those less its date (the slug /hld names its co-author folder by)."""
+    names, hlds = set(known), set()
+    folder = os.path.normpath(os.path.join(os.path.relpath(board, checkout), "hld"))
+    try:
+        log = subprocess.run(["git", "-C", checkout, "log", "--format=", "--name-only", "--", folder],
+                             capture_output=True, text=True, check=True).stdout
+        hlds.update(os.path.basename(p)[:-3] for p in log.split("\n") if p.endswith(".md"))
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    try:
+        hlds.update(n[:-3] for n in os.listdir(os.path.join(board, "hld")) if n.endswith(".md"))
+    except OSError:
+        pass
+    for n in hlds:
+        names.update((n, HLD_DATE.sub("", n, count=1)))
+    names.discard("README")
+    return names
+
+
+def part_is(want, got, slugs):
+    """True when folder name <got> is KEEP's part <want>: equal to it, or with SLUG in it, a slug in
+    <slugs> in that place; GH_REPO, a gh-cache repo folder."""
+    if want == GH_REPO:
+        return bool(GH_REPO_NAME.fullmatch(got))
+    if SLUG in want:
+        head = want[:want.index(SLUG)]
+        return got.startswith(head) and got[len(head):] in slugs
+    return want == got
+
+
+def kept(keep, parts, name):
+    """True when an entry of <keep> (entries, slugs) names file <name> in folder <parts> (its names under
+    the copied root, () at the root)."""
+    entries, slugs = keep
+    for folder, pattern in entries:
+        if folder is ANY_DEPTH or (len(folder) == len(parts) and all(part_is(w, g, slugs) for w, g in zip(folder, parts))):
+            if pattern.fullmatch(name):
+                return True
+    return False
 # A pane record's line, as own_panes (bin/lib/agents.sh) reads it: "<pane> [name]".
 PANE_RECORD = re.compile(r"^([A-Za-z0-9]+:[A-Za-z0-9]+)(?:\s+\S+)?\s*$")
 UUID = re.compile(rb"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -133,10 +254,11 @@ def readable(path, name, known):
     return None
 
 
-def copy_tree(src, dest, label, skipped, machine=False, known=frozenset()):
+def copy_tree(src, dest, label, skipped, keep, machine=False, known=frozenset()):
     """Copy <src> into <dest> under the rules above; return how many session logs it left out. Each
     skipped path goes in <skipped> as (label/path, why). With <machine> (.swarm/), what local_why
-    names is left out too. A name in <known> is a slug, never taken for a credential's."""
+    names is left out too. A name in <known> is a slug, never taken for a credential's. A file that
+    passes those checks is copied only when <keep> (kept's) names it, and is otherwise never opened."""
     logs = 0
     os.makedirs(dest, exist_ok=True)
     def unread(err):   # a folder os.walk cannot list: said in RESTORE.md, never dropped quietly
@@ -145,7 +267,8 @@ def copy_tree(src, dest, label, skipped, machine=False, known=frozenset()):
 
     for root, dirs, files in os.walk(src, onerror=unread):
         rel = os.path.relpath(root, src)
-        keep = []
+        parts = () if rel == "." else tuple(rel.split(os.sep))
+        keep_dirs = []
         for d in sorted(dirs):
             path = os.path.join(root, d)
             shown = os.path.normpath(os.path.join(label, rel, d)) + "/"
@@ -158,15 +281,16 @@ def copy_tree(src, dest, label, skipped, machine=False, known=frozenset()):
             elif os.path.islink(path):
                 skipped.append((shown, "a symlink, not a folder of its own"))
             else:
-                keep.append(d)
-        dirs[:] = keep
+                keep_dirs.append(d)
+        dirs[:] = keep_dirs
         for name in sorted(files):
             path = os.path.join(root, name)
             why = None if not SESSION_LOG.search(name) else "session log"
             if why:
                 logs += 1
                 continue
-            why = readable(path, name, known) or (machine and local_why(rel, name))
+            why = readable(path, name, known) or (machine and local_why(rel, name)) \
+                or (not kept(keep, parts, name) and NOT_KEPT)
             if why:
                 skipped.append((os.path.normpath(os.path.join(label, rel, name)), why))
                 continue
@@ -280,13 +404,15 @@ def main():
     when = clock.utc_now().strftime("%Y-%m-%d %H:%M UTC")
     skipped, logs, own = [], 0, set()
     if os.path.isdir(swarm):
-        known = known_slugs(swarm, os.environ.get("HANDOVER_BOARD", checkout), checkout)
-        logs = copy_tree(swarm, os.path.join(out, "swarm"), "swarm", skipped, machine=True, known=known)
+        board = os.environ.get("HANDOVER_BOARD", checkout)
+        known = known_slugs(swarm, board, checkout)
+        logs = copy_tree(swarm, os.path.join(out, "swarm"), "swarm", skipped, (KEEP, folder_slugs(known, board, checkout)),
+                         machine=True, known=known)
         own = own_panes(swarm, known)
     else:
         os.makedirs(os.path.join(out, "swarm"))   # a project with no .swarm/ yet: RESTORE.md's copy still runs
     if memory:
-        copy_tree(memory, os.path.join(out, "memory"), "memory", skipped)
+        copy_tree(memory, os.path.join(out, "memory"), "memory", skipped, (KEEP_MEMORY, frozenset()))
     write_snapshot(out, checkout, commit, branch, when, own)
     write_restore(out, commit, branch, when, memory, logs, skipped, checkout if checkout != project else "")
     print("handover: wrote %s (swarm/, board.patch, snapshot.md, RESTORE.md%s); %d session logs left out, %d paths skipped"
