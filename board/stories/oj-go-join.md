@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: helpers-reports
 port: true
 depends_on: [oj-go-phases, oj-go-waits, oj-go-rework, recurring-go-rules, recurring-go-git, outcomes-diff-fixtures, nopy-expect, go-report-findings, helpers-shared-base, helpers-shared-sections]
