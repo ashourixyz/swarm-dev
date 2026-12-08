@@ -1605,9 +1605,10 @@ stall_py() {
 # tool result, in the log or its Task subagents' logs (<session>/subagents/*.jsonl). A compaction,
 # summary or background-task notice, which a hung session still writes, is no sign of life. Empty when
 # it has none. Never close's copy (SESSIONS_DIR): an archive says nothing
-# about a live agent.
+# about a live agent. The binary's _session-mtime entry (cmd/swarm/session_mtime.go) reads it. With no
+# binary, binary_run's die ends the $(...) a caller runs this in, which then reads no sign.
 session_mtime() {
-  python3 "${SWARM_HOME}/bin/lib/session_mtime.py" "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
+  binary_run _session-mtime "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" || true
 }
 
 # longest_child <name> <target> — what a builder's foreground Bash tool call runs, from
