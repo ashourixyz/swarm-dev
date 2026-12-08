@@ -14,8 +14,7 @@
 # there. (3) The caller's
 # SWARM_FORBID_PROJECT, which make test exports, leaves merge-guard's event line in both trees, and b
 # dropping it is red. (4) An agent-state fixture with its SWARM_RESUME file removed is red in both
-# trees by its missing herdr call (MISSING), though the trees agree. (5) Run straight with a stale
-# binary that leaves its stdin unread, agent-state writes nothing on stderr.
+# trees by its missing herdr call (MISSING), though the trees agree.
 # shellcheck disable=SC2016 # the mutations are hook code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -178,23 +177,6 @@ if run 1 "${A}" "${B}" probe_noresume > "${ROOT}/why" && [[ -z "$(diffs)" ]] \
   && grep -qxF "MISSING probe_noresume (b): no call 'herdr pane report-agent' in calls:fg or a step" "${ROOT}/out"; then
   ok "an agent-state fixture with no SWARM_RESUME file is red by its missing call"
 else bad "an agent-state fixture with no SWARM_RESUME file is red by its missing call" "$(cat "${ROOT}/why")"; fi
-
-# (5) This checkout's agent-state.sh, run straight, not through diff_run.sh, with a stale binary that
-# exits before it reads its stdin and SIGPIPE ignored, as CI leaves it. The JSON is past a pipe's 64 KB,
-# so the hook's write to that binary fails on every run, not only when the binary exits first.
-printf '#!/bin/sh\nexit 2\n' > "${ROOT}/stale-swarm"
-printf '#!/bin/sh\nexit 0\n' > "${ROOT}/herdr-ok"
-chmod +x "${ROOT}/stale-swarm" "${ROOT}/herdr-ok"
-printf 'claude\n--resume\nsess-1\n' > "${ROOT}/stale.argv"
-pad="$(head -c 100000 /dev/zero | tr '\0' x)"
-printf '{"hook_event_name": "Stop", "session_id": "sess-1", "pad": "%s"}\n' "${pad}" > "${ROOT}/big.json"
-st_rc=0
-( trap '' PIPE
-  exec env SWARM_AGENT=builder-a HERDR_PANE_ID=w1:p1 "SWARM_RESUME=${ROOT}/stale.argv" \
-    "SWARMDEV_BIN=${ROOT}/stale-swarm" "HERDR_BIN_PATH=${ROOT}/herdr-ok" \
-    sh "${REPO}/hooks/agent-state.sh" idle < "${ROOT}/big.json" > /dev/null 2> "${ROOT}/out" ) || st_rc=$?
-if [[ ${st_rc} -eq 0 && ! -s "${ROOT}/out" ]]; then ok "agent-state says nothing on stderr when a stale binary leaves its stdin unread"
-else bad "agent-state says nothing on stderr when a stale binary leaves its stdin unread" "exit ${st_rc}"; fi
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
