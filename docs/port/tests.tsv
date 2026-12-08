@@ -135,6 +135,7 @@ tests/port_tests_list_test.sh	text	rewrite-from-outside	retired-with: bash-retir
 tests/pr_contents_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/pr_removes_story_test.sh	text	rewrite-from-outside	a Go test checks the conductor brief's board-pr and epic-end lines, which the test now reads out of bin/lib/build.sh	port-conduct
 tests/protected_hold_queue_test.sh	lib	rewrite-from-outside		port-status
+tests/reconcile_combined_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/reconcile_pull_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/removed_test.sh	text	rewrite-from-outside	the removed-name grep also reads every Go file under cmd/ and internal/	first-port
 tests/report_deadline_test.sh	lib	rewrite-from-outside		port-next
