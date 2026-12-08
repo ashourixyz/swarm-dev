@@ -4120,7 +4120,9 @@ queued_sent() {
 # needs the lead, print one line saying which and why, and exit 0. With --epic or --backlog, a story PR
 # first seen open is said once (`<repo> #<n> <branch> opened`, watch-seen's opened <repo>#<n>, and an
 # events.tsv line `pr-opened <slug>`, outcome ok and the field url=<the PR's URL>), before anything else about it, unless opened_due leaves it out (a lead story's, a fix-main story's, or one
-# whose head already has a review). Watches that run at once share watch-seen, and the lead's rewrite
+# whose head already has a review). With --epic or --backlog, a story PR of its own that merged since a
+# watch of that scope saw it open is said once too, `merged: <slug> <PR URL>` (watch_merged), so a
+# conductor whose next story waits on that merge wakes. Watches that run at once share watch-seen, and the lead's rewrite
 # of its waiting lines can drop an opened line written meanwhile, so a PR can be said opened twice, as
 # a done or conflict line can be said twice (review-agent refuses a second start while the first still
 # reviews). A PR needs the lead when its checks on a new head have all finished, unless merge made
@@ -4167,6 +4169,9 @@ watch_prs() {
   local WATCH_ETAG="${PROJECT_DIR}/.swarm/gh-etag"
   local -x SWARM_GH_RATE="${GH_RATE}"
   [[ "${1:-}" != --epic || $# -ne 2 ]] || epic="$2"
+  # scope: the epic a scoped watch is for, or - for the backlog, which its merged lines are keyed by.
+  local scope=""
+  case "${1:-}" in --epic) scope="${2:-}" ;; --backlog) scope=- ;; esac
   watch_scope "$@"; watch_repos die
   WATCH_SHARE="$(watch_share)"
   local heads="${WATCH_HEADS}" repos=("${WATCH_REPOS[@]}") seen="${STATE_DIR}/watch-seen" stall="${WATCH_STALL_SECS:-600}" n sha br mergeable age total pending q
@@ -4204,6 +4209,8 @@ watch_prs() {
         continue
       fi
       unlisted="${unlisted// ${repo} / }"
+      # A conductor's watch says once that a story PR of its own merged, ahead of the rest of the repo.
+      if [[ -n "${heads}" ]] && watch_merged "${repo}" "${scope}"; then return 0; fi
       while read -r n sha br age row_merge row_total row_pending; do
         [[ -n "${n}" ]] || continue
         [[ -z "${epic}" ]] || ! epic_pr "${epic}" "${heads}" "${br}" || epic_open=1
@@ -4319,6 +4326,24 @@ for a in json.load(sys.stdin)["result"]["agents"]:
     fi
     if (( RATE_WAIT > 0 )); then sleep "${RATE_WAIT}"; else nap "$((WATCH_POLL * RATE_TIMES))"; fi
   done
+}
+
+# watch_merged <owner/repo> <scope> — a scoped watch's (watch_prs, its heads set) `merged: <slug> <PR URL>`
+# lines for <repo>: true, with each line printed, when a story PR of its own in <repo> that a watch of
+# <scope> (the epic's slug, or - for the backlog) saw open has merged since. The binary's _watch-merged
+# decides (internal/watch's Merged), from watch_prs's rows on stdin and watch-seen, where it records each
+# listed PR of the heads as `open <repo>#<n> <slug> <scope>`, and each recorded PR that left the list as
+# merged or closed once one gh api read says so. That read is REST, so when the binary made one (its
+# last line, rest) the poll counts toward the pause as a REST read (watch_prs's used). A binary that fails
+# says nothing, and the next poll asks again. The watch-switch story moves the rest of watch_prs to Go.
+watch_merged() {
+  local lines
+  lines="$(binary_run _watch-merged "${seen}" "$1" "$2" "${heads}" <<< "${rows}" 2>/dev/null)" || lines=""
+  if [[ "${lines}" == rest || "${lines}" == *$'\n'rest ]]; then
+    used+="rest "; lines="${lines%rest}"; lines="${lines%$'\n'}"
+  fi
+  [[ -n "${lines}" ]] || return 1
+  printf '%s\n' "${lines}"
 }
 
 # epic_pr <epic> <heads> <branch> — true when <branch> is a PR of <epic>'s stories: story/<slug> for a
