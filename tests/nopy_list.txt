@@ -34,3 +34,5 @@ touches_rows_body python3
 agent_where_body python3
 where python3
 outcomes_join_body python3
+session_took_body python3
+session_mark_body python3
