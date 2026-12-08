@@ -128,6 +128,9 @@ case "$1 $2" in
       else get h "${FX}/head"; out="[{\"sha\":\"${h}\",\"parents\":[{\"sha\":\"0000000000000000000000000000000000000000\"}]}]"; fi
       printf '%s\n' "${out}" | jq -r "${q}"; exit ;;
     esac
+    # reconcile's read of who closed a PR (_combined-into, repos/<o>/<r>/issues/<n> --hostname github.com):
+    # no one named, so reconcile reopens a story whose PR closed unmerged, as before that read.
+    case "$2" in repos/*/issues/*) echo '{"closed_by":null}'; exit 0 ;; esac
     for a in "$@"; do [ "${a}" = -i ] || path="${a}"; done   # the gh shim appends -i to a conditional read
     sha="${path#*/commits/}"; sha="${sha%%/*}"
     case "${path}" in

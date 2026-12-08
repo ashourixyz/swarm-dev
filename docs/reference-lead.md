@@ -1020,6 +1020,22 @@ With `--file <n>,...`, it writes the findings of those numbers as `later` storie
 It prints each slug and the PR's URL.
 It never sets a story `ready`: the lead reads each one and does that.
 
+**`swarm.sh reconcile`**
+Finish each story whose PRs merged, and act on each one in review whose PR closed unmerged ([reference-merging.md § Merging](reference-merging.md#merging)).
+Before it reopens a story, it reads who closed each closed PR and that PR's comments: two gh reads per closed PR.
+A comment counts only when the login that closed the PR wrote it.
+Only the first such comment that says `combined into #<n>` counts (case-sensitive, `<n>` a whole number).
+The outcomes:
+
+- combined: the closer said `combined into #<n>`.
+  The story stays in review, its `prs:` names #<n> in place of the closed PR, and reconcile logs `reconcile <slug> ok (combined into #<n>)`.
+  Once #<n> merges, reconcile retires the story as it would for its own PR.
+- no marker: no comment of the closer's says so.
+  reconcile reopens the story: it sets it `ready` and logs `reconcile <slug> ok (reopened)`.
+- unread: a gh read failed for one of the story's closed PRs, even if another closed PR has no marker.
+  The story keeps its status and `prs:`, reconcile logs `reconcile <slug> skipped (combined read failed)`, and the next reconcile reads again.
+  Until then reconcile pulls nothing, as it does for a PR it cannot read, since the PR this one was combined into may have merged and deleted the story.
+
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
 It runs on a ready story that has a worktree and whose builder herdr no longer lists, and it uses the same worktree, branch and tab.

@@ -124,12 +124,13 @@ EOF
 chmod +x "${ROOT}/bin/herdr"
 log() { cat "${ROOT}/herdr.log"; }
 # gh: logs every call; pr list prints ${ROOT}/prs.json, or no PRs; pr view <url> gives the state on
-# <url>'s line in ${ROOT}/pr-states.
+# <url>'s line in ${ROOT}/pr-states; reconcile's read of who closed a PR (_combined-into) names no one.
 gh_stub() {
   printf '#!/bin/sh\nH="%s"\n' "${ROOT}" > "${ROOT}/bin/gh"
   # shellcheck disable=SC2016 # the stub's own shell expands these
   printf '%s\n' 'echo "$*" >> "$H/gh.log"' 'case "$1 $2" in "pr list") cat "$H/prs.json" 2>/dev/null || echo "[]" ;;' \
-    '  "pr view") echo "{\"state\":\"$(awk -v u="$3" '\''$1 == u { print $2 }'\'' "$H/pr-states")\"}" ;; esac' >> "${ROOT}/bin/gh"
+    '  "pr view") echo "{\"state\":\"$(awk -v u="$3" '\''$1 == u { print $2 }'\'' "$H/pr-states")\"}" ;;' \
+    '  "api repos/"*/issues/*) echo '\''{"closed_by":null}'\'' ;; esac' >> "${ROOT}/bin/gh"
   chmod +x "${ROOT}/bin/gh"
 }
 gh_stub

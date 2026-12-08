@@ -45,6 +45,8 @@ echo "$*" >> "${R}/gh.log"
 case "$1 $2" in
   "pr view") n="${3##*/}"; printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","changedFiles":1}\n' "$(cat "${R}/pr-${n}" 2>/dev/null || echo OPEN)" "${H}" ;;
   "pr list") echo '[]' ;;
+  # reconcile's read of who closed a PR (_combined-into): no one named, so no comment counts.
+  "api repos/"*/issues/*) echo '{"closed_by":null}' ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
 esac
 STUB
