@@ -4348,34 +4348,21 @@ for a in json.load(sys.stdin)["result"]["agents"]:
 }
 
 # watch_merged <owner/repo> <scope> — a scoped watch's (watch_prs, its heads set) `merged: <slug> <PR URL>`
-# line: true, with the line printed, when a story PR of its own in <repo> that a watch of <scope> (the
-# epic's slug, or - for the backlog) saw open has merged since. It records each of watch_prs's rows in its
-# heads as `open <repo>#<n> <slug> <scope>` in watch-seen, so a merge between two watch runs is said too:
-# the story file a merge deletes leaves the heads of a watch started after it, and the scope does not.
-# Each recorded PR the list no longer shows is read once (gh api, a plain read): merged, it is
-# `merged <repo>#<n>` and said; closed unmerged, `closed <repo>#<n>`, and never read again; a failed
-# read is tried on the next poll, and a closed PR reopened and then merged is not said. Once per PR, whatever watch says it. A fix-main story's PR is in every
-# conductor's heads, so, as with the opened line, it is no one watch's to say.
+# lines for <repo>: true, with each line printed, when a story PR of its own in <repo> that a watch of
+# <scope> (the epic's slug, or - for the backlog) saw open has merged since. The binary's _watch-merged
+# decides (internal/watch's Merged), from watch_prs's rows on stdin and watch-seen, where it records each
+# listed PR of the heads as `open <repo>#<n> <slug> <scope>`, and each recorded PR that left the list as
+# merged or closed once one gh api read says so. That read is REST, so when the binary made one (its
+# last line, rest) the poll counts toward the pause as a REST read (watch_prs's used). A binary that fails
+# says nothing, and the next poll asks again. The watch-switch story moves the rest of watch_prs to Go.
 watch_merged() {
-  local repo="$1" scope="$2" n sha br num slug state now=" "
-  while read -r n sha br _; do
-    [[ -n "${n}" && " ${heads} " == *" ${br} "* && "${br}" != story/fix-main-* ]] || continue
-    now+="${n} "
-    grep -qxF "open ${repo}#${n} ${br#story/} ${scope}" "${seen}" || echo "open ${repo}#${n} ${br#story/} ${scope}" >> "${seen}"
-  done <<< "${rows}"
-  # The recorded PRs of <repo> and <scope> with no merged or closed line, as `<n> <slug>`.
-  while read -r num slug; do
-    [[ -n "${num}" && "${now}" != *" ${num} "* ]] || continue
-    state="$(gh api "repos/${repo}/pulls/${num}" -q 'if .merged_at then "merged" else .state end' 2>/dev/null)" || continue
-    case "${state}" in
-      merged) echo "merged ${repo}#${num}" >> "${seen}"; echo "merged: ${slug} https://github.com/${repo}/pull/${num}"; return 0 ;;
-      closed) echo "closed ${repo}#${num}" >> "${seen}" ;;
-    esac
-  done < <(awk -v p="${repo}#" -v s="${scope}" '
-    ($1 == "merged" || $1 == "closed") && index($2, p) == 1 { ended[$2] = 1; next }
-    $1 == "open" && NF == 4 && $4 == s && index($2, p) == 1 && substr($2, length(p) + 1) ~ /^[0-9]+$/ { rec[$2] = $3; order[++k] = $2 }
-    END { for (i = 1; i <= k; i++) if (!(order[i] in ended) && !(order[i] in said)) { said[order[i]] = 1; print substr(order[i], length(p) + 1), rec[order[i]] } }' "${seen}")
-  return 1
+  local lines
+  lines="$(binary_run _watch-merged "${seen}" "$1" "$2" "${heads}" <<< "${rows}" 2>/dev/null)" || lines=""
+  if [[ "${lines}" == rest || "${lines}" == *$'\n'rest ]]; then
+    used+="rest "; lines="${lines%rest}"; lines="${lines%$'\n'}"
+  fi
+  [[ -n "${lines}" ]] || return 1
+  printf '%s\n' "${lines}"
 }
 
 # epic_pr <epic> <heads> <branch> — true when <branch> is a PR of <epic>'s stories: story/<slug> for a

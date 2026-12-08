@@ -488,6 +488,9 @@ instruction as the child's Stacked line, and the conductor acts on that line alo
 passes clears `held_by:`, and so does clearing the build (a counted, impossible, paused or
 cleared-on-error close), which also drops the `prs:` line the hold kept. `story` refuses any story
 whose worktree or branch already exists, and points a held one at its Stacked line.
+A held `review --head <sha>` of one PR also writes `.swarm/review-held/<slug>`, which names the PR, the full reviewed head and the parents.
+A held review with no `--head` writes no record.
+The next review of the story that passes removes the record.
 Parents always merge first: you are never handed a child before its parents, and `swarm.sh merge`
 refuses one too, since it merges only an item in review.
 A parent's merge restacks each stacked child once.
@@ -641,9 +644,11 @@ lead's rewrite of its waiting lines can drop an `opened` line written at the sam
 be reported opened twice; `review-agent` refuses a second start while the first is still reviewing.
 The lead's bare `watch` never prints it.
 A conductor's `watch --epic` or `--backlog` also returns `merged: <slug> <PR URL>`, exit 0, when a story PR of its own has merged since a watch of the same epic, or of the backlog, saw it open.
+It prints one such line for each PR that merged, and the binary's `_watch-merged` entry decides which ones did.
 So a conductor whose next story waits on that merge wakes for it.
 The watch records each of its PRs it lists as `open <repo>#<n> <slug> <epic, or - for the backlog>` in `watch-seen`, so it also catches a merge made while no watch ran, even after the merge deleted the story file.
 It reads a recorded PR's state once, with one `gh api` call, when the PR leaves the open list.
+That call is a REST read, so it counts toward the pause after the poll as watch's other REST reads do.
 A merged PR is recorded as `merged <repo>#<n>` and reported once, by whichever watch reads it first.
 A PR closed unmerged is recorded as `closed <repo>#<n>` and never reported or read again, even if it is reopened later.
 A failed read is tried again on the next poll.

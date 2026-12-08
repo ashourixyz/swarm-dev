@@ -3466,7 +3466,8 @@ get_fm_or_gone() {
 # when it is held, else pass. A --head pass of a findings round whose builder pushed nothing
 # (decline_only_round, read once) is a decline-only end instead: it writes decline-only <slug> ok (round N)
 # with round=N and verdict=decline-only, and its review line has the same. A --head that passes writes
-# review-finished <slug> ok with the review line's fields; a review held writes none. A failed read of
+# review-finished <slug> ok with the review line's fields; a review held writes none. A --head review held
+# writes .swarm/review-held/<slug> (review_held_record), and a later pass removes it. A failed read of
 # decline_only_round is a pass, never a failed review. A story put in review under merge = human with no
 # HLD merge grant, from review-<slug>'s own pane, has that pane closed once this command has exited
 # and the agent is idle (handed_review).
@@ -3492,11 +3493,15 @@ mark_review() {
   slug="$(basename "${f}" .md)"
   [[ "${f}" != "${BOARD}/stories/"* ]] || round="$(review_round "${slug}")"
   if [[ -n "${held}" ]]; then
+    # The record of a --head review's PR, head and parents (review_held_record), before the suffix below.
+    [[ -z "${want}" ]] || review_held_record "${slug}" "${want}" "${held}" "$@"
     # A parent that costs money waits on the user's merge (money_walk), maybe for days.
     [[ -z "$(money_walk "${held}")" ]] || held+=" (costs money)"
     event_fields ${round:+"round=${round}"} verdict=held
     die "held: ${slug} waits for ${held} to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again"
   fi
+  # A pass ends the hold: its record goes (review_held_record). No process starts while there is none.
+  [[ ! -e "${PROJECT_DIR}/.swarm/review-held/${slug}" ]] || review_held_drop "${slug}"
   # A head past <sha> that adds only clean merges of the base, or only merges of it that leave the PR's
   # own diff as it was (carried), carries the pass on <sha> (review_pass).
   while read -r url head base merges; do
@@ -3520,6 +3525,23 @@ mark_review() {
     handed_review "${slug}"
   fi
 }
+
+# review_held_record <slug> <head> <parents> <pr-url>... — mark_review's record of a --head review a
+# parent's merge holds: the binary's _review-held (cmd/swarm/review_held.go) writes
+# .swarm/review-held/<slug>, naming the PR, the full reviewed head and the parents, so a later step
+# can record the pass on that head without guessing it. The record names one PR, so a review that
+# names several writes none. It runs in a subshell and never fails: a record that cannot be written
+# says why on stderr, and the hold's own refusal still follows. events.tsv's verdict=held lines carry
+# no head, and nothing reads one as a record. review-switch (port-reconcile) moves mark_review to Go.
+review_held_record() {
+  [[ $# -eq 4 ]] || return 0
+  ( binary_run _review-held "$1" "$2" "$3" "$4" ) || true
+}
+
+# review_held_drop <slug> — mark_review's pass removes the slug's held record through _review-held's
+# --drop form. Like review_held_record it never fails the review: a record it cannot remove says why on
+# stderr and stays.
+review_held_drop() { ( binary_run _review-held --drop "$1" ) || true; }
 
 # handed_review <slug> — mark_review's handover under merge = human with no HLD merge grant over the
 # story (no_agent_granted): review-<slug> merges nothing after this, so when this command runs in its
