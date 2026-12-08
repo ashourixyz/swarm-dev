@@ -96,12 +96,12 @@ type Deps struct {
 	Now    func() time.Time
 }
 
-// ErrNoOwn is lists that read with no pane ids handed over, where status_report.py's
-// os.environ["SWARM_OWN"] raised.
+// ErrNoOwn is lists that read with no pane ids handed over, where status_report.py's lookup of
+// own_panes' ids raised KeyError.
 var ErrNoOwn = errors.New("this project's panes were not handed over")
 
-// ErrNoSessions is a row to draw with no session list handed over, where status_report.py's
-// os.environ["SWARM_SESSIONS"] raised.
+// ErrNoSessions is a row to draw with no session list handed over, where status_report.py's lookup
+// of the session list raised KeyError.
 var ErrNoSessions = errors.New("the session list was not handed over")
 
 // row is one agent's line: its name, what it is doing and where its pane is.
