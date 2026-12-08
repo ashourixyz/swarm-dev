@@ -1,0 +1,27 @@
+merged-story-whose-name-is-longer-than-32	4.00	1000000	https://github.com/o/r/pull/7	2026-10-01T09:00:00Z	1000000	0	0	0	0.00		0
+docs-story	10.00	1000000	https://github.com/o/r/pull/8	2026-10-02T08:00:00Z	0	0	0	1000000	0.00		0
+merged-story-whose-name-is-longer-than-32	10.00	1000000	https://github.com/o/r/pull/7	2026-10-04T09:00:00Z	1000000	0	0	0	0.00		0
+retried	10.00	1000000	https://github.com/o/r/pull/1 https://github.com/o/r/pull/2		1000000	0	0	0	0.00		0
+shared	4.00	1000000	https://github.com/o/r/pull/3		1000000	0	0	0	0.00		0
+late	4.00	1000000			1000000	0	0	0	0.00		0
+docs-story	0.00	0	-		0	0	0	0	0.00		0
+merged-story-whose-name-is-longe	0.00	0	-		0	0	0	0	0.00		0
+order	0.00	20	https://github.com/o/r/pull/2 https://github.com/o/r/pull/1		10	0	0	10	0.00		0
+not-wt	0.00	0		2026-10-06T01:02:03Z	0	0	0	0	0.00		0
+first-slug	0.00	0			0	0	0	0	0.00		0
+no-cwd	0.00	0		2026-10-06T02:00:00Z	0	0	0	0	0.00		0
+slash	0.00	0			0	0	0	0	0.00		0
+no-log			-								
+gone			-								
+started	0.00	0		2026-10-07T03:04:05Z	0	0	0	0	0.00		0
+digits	0.00	0		２０２６-10-07T0١:00:00Z	0	0	0	0	0.00		0
+unicode	0.00	0	https://github.com/o/r/pull/１２ https://github.com/o/r/pull/13 https://github.com/o/r/pull/14		0	0	0	0	0.00		0
+inline-story	6.00	1100000		2026-10-01T09:00:00Z	1000000	0	0	100000	4.00	haiku:2.00,opus:2.00,other:0.00	2501000
+side-story	8.00	2000000		2026-10-02T09:00:00Z	2000000	0	0	0	4.00	haiku:1.00,opus:3.00	550000
+archived-story	4.00	1000000		2026-10-04T09:00:00Z	1000000	0	0	0	1.00	haiku:1.00	1000000
+gz-side	0.00	100			100	0	0	0	1.50	haiku:1.50	300000
+bracket	1.20	150000		2026-10-08T09:00:00Z	100000	0	0	50000	0.20	fable:0.00,sonnet:0.20	1000007
+unpriced	0.00	1001003.5			1001000.5	0	1	2.0	0.00	haiku:0.00,other:0.00	1e+16
+damaged	0.07	6000	https://github.com/o/r/pull/21	2026-10-09T09:00:00Z	3000	0	0	3000	0.00		0
+cut-gz	0.36	54650	https://github.com/o/r/pull/102 https://github.com/o/r/pull/103 https://github.com/o/r/pull/104 https://github.com/o/r/pull/105 https://github.com/o/r/pull/106 https://github.com/o/r/pull/100 https://github.com/o/r/pull/101	2026-10-09T10:00:00Z	46095	0	0	8555	0.00		0
+nonfinite	inf	inf			inf	0	0	0	nan	haiku:nan,sonnet:-inf	nan
