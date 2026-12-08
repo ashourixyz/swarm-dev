@@ -1,0 +1,239 @@
+{
+ "recorded_with": "Python 3.14.7",
+ "git_env": {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "swarm", "GIT_AUTHOR_EMAIL": "swarm@example.com", "GIT_AUTHOR_DATE": "2026-01-01T12:00:00+0000", "GIT_COMMITTER_NAME": "swarm", "GIT_COMMITTER_EMAIL": "swarm@example.com", "GIT_COMMITTER_DATE": "2026-01-01T12:00:00+0000"},
+ "known_slugs": [
+  {
+   "name": "git history: README.md, a quoted non-ASCII path, a .txt path and a nested story",
+   "steps": [
+    {"git": ["init", "-q", "-b", "main", "--object-format=sha1", "proj"], "in": ""},
+    {"write": "proj/board/stories/alpha.md", "text": "a\n"},
+    {"write": "proj/board/stories/README.md", "text": "readme\n"},
+    {"write": "proj/board/stories/notes.txt", "text": "n\n"},
+    {"write": "proj/board/stories/sub/nested.md", "text": "n\n"},
+    {"write": "proj/board/stories/caf\u00c3\u00a9.md", "text": "c\n"},
+    {"write": "proj/board/epics/first-epic.md", "text": "e\n"},
+    {"write": "proj/board/epics/README.md", "text": "readme\n"},
+    {"write": "proj/board/hld/design.md", "text": "d\n"},
+    {"write": "proj/other/outside.md", "text": "o\n"},
+    {"git": ["add", "-A"], "in": "proj"},
+    {"git": ["commit", "-qm", "one"], "in": "proj"},
+    {"git": ["rm", "-rq", "board/stories/alpha.md", "board/stories/caf\u00c3\u00a9.md", "board/stories/notes.txt", "board/stories/sub"], "in": "proj"},
+    {"git": ["commit", "-qm", "two"], "in": "proj"}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "real",
+   "want": ["alpha", "first-epic", "nested"]
+  },
+  {
+   "name": "a failed git: the checkout is no git repo, and agents.tsv is a folder",
+   "steps": [
+    {"write": "proj/board/stories/beta.md", "text": ""},
+    {"write": "proj/board/stories/README.md", "text": ""},
+    {"mkdir": "proj/.swarm/agents.tsv"}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "real",
+   "want": ["beta"]
+  },
+  {
+   "name": "git killed at its bound, with partial output",
+   "steps": [
+    {"write": "proj/board/stories/gamma.md", "text": ""}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "cut",
+   "result": {"code": -9, "stdout": "\nboard/stories/cut-partial.md\nboard/epics/cut-epic.md\n", "stderr": ""},
+   "want": ["gamma"]
+  },
+  {
+   "name": "git cut at its bound after it exited 0, as a process it started held its output open",
+   "steps": [
+    {"write": "proj/board/stories/theta.md", "text": ""}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "cut",
+   "result": {"code": 0, "stdout": "board/stories/held-partial.md\n", "stderr": ""},
+   "want": ["theta"]
+  },
+  {
+   "name": "git that could not start",
+   "steps": [
+    {"write": "proj/board/epics/delta.md", "text": ""}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "nostart",
+   "want": ["delta"]
+  },
+  {
+   "name": "git that fails after printing a name",
+   "steps": [
+    {"write": "proj/board/stories/eta.md", "text": ""}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "fake",
+   "result": {"code": 128, "stdout": "board/stories/failed-partial.md\n", "stderr": "fatal: bad object\n"},
+   "want": ["eta"]
+  },
+  {
+   "name": "git's stdout is not UTF-8",
+   "steps": [
+    {"git": ["init", "-q", "-b", "main", "--object-format=sha1", "proj"], "in": ""},
+    {"git": ["config", "core.quotePath", "false"], "in": "proj"},
+    {"git": ["hash-object", "-w", "--stdin"], "in": "proj"},
+    {"git": ["update-index", "--add", "--cacheinfo", "100644,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391,board/stories/caf\u00e9.md"], "in": "proj"},
+    {"git": ["commit", "-qm", "latin-1 name"], "in": "proj"},
+    {"write": "proj/board/stories/eps.md", "text": ""}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "real",
+   "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 17: invalid continuation byte"
+  },
+  {
+   "name": "git's stderr is not UTF-8",
+   "steps": [
+    {"write": "proj/board/stories/zeta.md", "text": ""}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "fake",
+   "result": {"code": 128, "stdout": "", "stderr": "fatal: caf\u00e9\n"},
+   "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 10: invalid continuation byte"
+  },
+  {
+   "name": "the board in a repo of its own, at its root",
+   "steps": [
+    {"mkdir": "proj"},
+    {"git": ["init", "-q", "-b", "main", "--object-format=sha1", "boardrepo"], "in": ""},
+    {"write": "boardrepo/stories/own-one.md", "text": ""},
+    {"write": "boardrepo/epics/own-epic.md", "text": ""},
+    {"write": "boardrepo/notes/elsewhere.md", "text": ""},
+    {"git": ["add", "-A"], "in": "boardrepo"},
+    {"git": ["commit", "-qm", "one"], "in": "boardrepo"},
+    {"git": ["rm", "-q", "stories/own-one.md"], "in": "boardrepo"},
+    {"git": ["commit", "-qm", "two"], "in": "boardrepo"}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "boardrepo",
+   "checkout": "boardrepo",
+   "git": "real",
+   "want": ["own-epic", "own-one"]
+  },
+  {
+   "name": "untracked story files, a file named token, a folder named x.md, a dot name and a symlink",
+   "steps": [
+    {"git": ["init", "-q", "-b", "main", "--object-format=sha1", "proj"], "in": ""},
+    {"write": "proj/board/stories/tracked.md", "text": ""},
+    {"git": ["add", "-A"], "in": "proj"},
+    {"git": ["commit", "-qm", "one"], "in": "proj"},
+    {"write": "proj/board/stories/untracked.md", "text": ""},
+    {"write": "proj/board/epics/new-epic.md", "text": ""},
+    {"write": "proj/board/stories/token", "text": ""},
+    {"mkdir": "proj/board/stories/x.md"},
+    {"write": "proj/board/stories/.draft.md", "text": ""},
+    {"symlink": "proj/board/stories/link.md", "to": "tracked.md"}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "real",
+   "want": [".draft", "link", "new-epic", "tracked", "untracked", "x"]
+  },
+  {
+   "name": "agents.tsv: short rows, an empty 3rd column, \\r and \\r\\n lines and invalid UTF-8",
+   "steps": [
+    {"write": "proj/.swarm/agents.tsv", "text": "2026-12-01\tbuilder\tagent-one\tw1:p1\nshort\trow\nonly\n2026-12-01\tbuilder\t\tw1:p2\n2026-12-01\tbuilder\tcrlf-agent\tw1:p3\r\n2026-12-01\tbuilder\tcr-agent\rnext\tx\tcr-two\na\tb\tbad\u00ffname\tc\na\tb\tcut\u00e2\u0082\na\tb\tREADME\na\tb\tlast-agent"}
+   ],
+   "swarm": "proj/.swarm",
+   "board": "proj/board",
+   "checkout": "proj",
+   "git": "real",
+   "want": ["agent-one", "bad\ufffdname", "cr-agent", "cr-two", "crlf-agent", "cut\ufffd", "last-agent"]
+  }
+ ],
+ "own_panes": [
+  {
+   "name": "pane records: CRLF, a lone \\r, \\xa0, credential names and what is not a regular file",
+   "steps": [
+    {"write": "proj/.swarm/state/agent-one", "text": "w1:p1 agent-one\r\nw1:p2\ngarbage line\nw1:p3 two words\n"},
+    {"write": "proj/.swarm/state/cr-split", "text": "w2:p1\rw2:p2 helper\r"},
+    {"write": "proj/.swarm/state/nbsp", "text": "w3:p1\u00c2\u00a0helper\nw3:p2\u00a0raw\n"},
+    {"write": "proj/.swarm/state/rotate-key", "text": "w4:p1 rotate-key\n"},
+    {"write": "proj/.swarm/state/token", "text": "w9:p1\n"},
+    {"write": "proj/.swarm/state/rotate-key-token", "text": "w9:p2\n"},
+    {"write": "proj/.swarm/state/x.pem", "text": "w9:p3\n"},
+    {"write": "proj/.swarm/state/secrets/rec", "text": "w9:p4\n"},
+    {"write": "proj/.swarm/elsewhere/rec", "text": "w9:p5\n"},
+    {"symlink": "proj/.swarm/state/linked", "to": "../elsewhere/rec"},
+    {"mkdir": "proj/.swarm/state/folder"}
+   ],
+   "swarm": "proj/.swarm",
+   "known": ["rotate-key"],
+   "want": ["w1:p1", "w1:p2", "w2:p1", "w2:p2", "w3:p1", "w4:p1"]
+  },
+  {
+   "name": "state/ is a symlink",
+   "steps": [
+    {"write": "proj/other-state/rec", "text": "w9:p6\n"},
+    {"write": "proj/other-state/token", "text": "w9:p7\n"},
+    {"mkdir": "proj/.swarm"},
+    {"symlink": "proj/.swarm/state", "to": "../other-state"}
+   ],
+   "swarm": "proj/.swarm",
+   "known": [],
+   "want": []
+  },
+  {
+   "name": "no state/",
+   "steps": [
+    {"mkdir": "proj/.swarm"}
+   ],
+   "swarm": "proj/.swarm",
+   "known": [],
+   "want": []
+  },
+  {
+   "name": "state/ is a file",
+   "steps": [
+    {"write": "proj/.swarm/state", "text": "w9:p8\n"}
+   ],
+   "swarm": "proj/.swarm",
+   "known": [],
+   "want": []
+  },
+  {
+   "name": "state/ cannot be listed",
+   "steps": [
+    {"write": "proj/.swarm/state/rec", "text": "w1:p1\n"},
+    {"chmod": "proj/.swarm/state", "mode": 0}
+   ],
+   "swarm": "proj/.swarm",
+   "known": [],
+   "error": "PermissionError: [Errno 13] Permission denied: '<root>/proj/.swarm/state'"
+  },
+  {
+   "name": "a pane record cannot be read",
+   "steps": [
+    {"write": "proj/.swarm/state/rec", "text": "w1:p1\n"},
+    {"chmod": "proj/.swarm/state/rec", "mode": 0}
+   ],
+   "swarm": "proj/.swarm",
+   "known": [],
+   "error": "PermissionError: [Errno 13] Permission denied: '<root>/proj/.swarm/state/rec'"
+  }
+ ]
+}

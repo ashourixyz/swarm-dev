@@ -12,10 +12,13 @@
 # holds SWARM_ROWS, SWARM_DEPS and SWARM_STORIES (internal/sections/flow.go reads them as this file
 # does). SWARM_SECTION_BIN is bin/lib/reports.sh's section_bin: the binary, or ! and why there is none,
 # which each Go section then prints as its error. A section that needs gh
-# calls it itself. So a new section is a new file, and this one never changes. A section that raises
-# prints `error: <name>: <message>` under its heading, the others still run, and flow exits 1; so does
-# one that calls sys.exit with a failing code (sys.exit() or sys.exit(0) only ends that section), and a
-# Go section that exits non-zero.
+# calls it itself: a Go section through its Input's code host. So a new section is a new file, and this
+# one never changes. A section that raises prints `error: <name>: <message>` under its heading, the
+# others still run, and flow exits 1; so does one that calls sys.exit with a failing code (sys.exit() or
+# sys.exit(0) only ends that section), printing `error: <name>: exit <code>`. A Go section that fails
+# through its Input's Fail prints `error: <name>: <message>` itself and exits EXIT_REPORTED, and flow
+# exits 1 with no line of its own; one that exits any other non-zero code prints `error: <name>: exit
+# <code>`.
 import glob, os, runpy, subprocess, sys, traceback
 KEYS = "since until epic agents events findings features roles projects archive lead own".split()
 ctx = dict(zip(KEYS, sys.argv[1:len(KEYS) + 1]))
@@ -32,15 +35,21 @@ if both:
     sys.exit(f"flow: {', '.join(both)}: both bin/lib/flow_<name>.py and a Go section's marker bin/sections/flow/<name>; a section is one or the other")
 names = sys.argv[len(KEYS) + 1:] or sorted(pys | gos)
 section_bin = os.environ.get("SWARM_SECTION_BIN", "")
+# EXIT_REPORTED is internal/sections' ExitReported: the code of a Go section that printed its own error
+# line through Input.Fail. The run fails, and flow prints no line for it.
+EXIT_REPORTED = 100
 
 
 def run_go(name):
-    """Run Go section <name> through the binary; return its error line, or None."""
+    """Run Go section <name> through the binary; return its error line, "" when it printed its own
+    (EXIT_REPORTED), or None when it passed."""
     if not section_bin:
         return "SWARM_SECTION_BIN names no swarm binary to run it"
     if section_bin.startswith("!"):
         return section_bin[1:]
     rc = subprocess.run([section_bin, "_section", "flow", name, *sys.argv[1:len(KEYS) + 1]], stdin=subprocess.DEVNULL).returncode
+    if rc == EXIT_REPORTED:
+        return ""
     return f"exit {rc}" if rc else None
 
 
@@ -52,8 +61,9 @@ for i, name in enumerate(n for n in names if n != "report"):
             why = run_go(name)
         except OSError as e:
             why = str(e)
-        if why:
-            print(f"error: {name}: {why}")
+        if why is not None:
+            if why:
+                print(f"error: {name}: {why}")
             failed = True
         sys.stdout.flush()
         continue
