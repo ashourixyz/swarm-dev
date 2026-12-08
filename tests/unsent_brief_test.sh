@@ -6,8 +6,9 @@
 # line until its agent works, goes, or shows a clear box. Each poll is one `swarm.sh wait
 # --lead 0`. herdr is a stub: its agent list is ${FX}/agents, `agent read <pane>` prints ${FX}/<pane>.txt
 # (failing once while ${FX}/read.fail exists, hanging while ${FX}/read.hang does), `pane send-keys` fails
-# once while ${FX}/keys.fail exists, and it logs every call to ${ROOT}/herdr.log. python3 is the real one,
-# but the resend check exits 1 once while ${FX}/py.crash exists, as an uncaught exception would.
+# once while ${FX}/keys.fail exists, and it logs every call to ${ROOT}/herdr.log. The binary is make
+# test's (SWARMDEV_BIN) behind a wrapper, whose _resend-box (the resend check) exits 1 once while
+# ${FX}/box.crash exists, as the binary's own error exit would.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -42,12 +43,14 @@ case "$1 $2" in
 esac
 STUB
 chmod +x "${ROOT}/bin/herdr"
-printf '#!/bin/sh\nFX="%s"\n' "${FX}" > "${ROOT}/bin/python3"
-cat >> "${ROOT}/bin/python3" <<'STUB'
-case "$*" in *unsent_brief*) if [ -e "${FX}/py.crash" ]; then rm -f "${FX}/py.crash"; exit 1; fi ;; esac
+[[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
+printf '#!/bin/sh\nFX=%q; BIN=%q\n' "${FX}" "${SWARMDEV_BIN}" > "${ROOT}/swarm-bin"
+cat >> "${ROOT}/swarm-bin" <<'STUB'
+if [ "$1" = _resend-box ] && [ -e "${FX}/box.crash" ]; then rm -f "${FX}/box.crash"; exit 1; fi
+exec "${BIN}" "$@"
 STUB
-printf 'exec %s "$@"\n' "$(command -v python3)" >> "${ROOT}/bin/python3"
-chmod +x "${ROOT}/bin/python3"
+chmod +x "${ROOT}/swarm-bin"
+export SWARMDEV_BIN="${ROOT}/swarm-bin"
 # The fake swarm.sh a delivery under way runs: ps shows `bash .../swarm.sh <args>` while it sleeps.
 mkdir -p "${ROOT}/fake"; printf 'while :; do sleep 0.2; done\n' > "${ROOT}/fake/swarm.sh"
 # busy <args>... — a process running `swarm.sh <args>` until unbusy.
@@ -265,7 +268,7 @@ check "an Enter herdr fails to send logs the failure as the resend's outcome" \
 poll
 check "the next poll sends it again" test "$(enters)|$(count $'\tresend\tubr-s1\tw:lead\tok$' <(no_version < "${P}/.swarm/events.tsv"))" == "2|1"
 
-fresh; listed ubr-s1:idle; pane w:p1 unsent; ev story ubr-s1; session ubr-s1; touch "${FX}/py.crash"
+fresh; listed ubr-s1:idle; pane w:p1 unsent; ev story ubr-s1; session ubr-s1; touch "${FX}/box.crash"
 poll
 check "a resend check that crashes sends nothing" test "$(enters)|$(resends)" == "0|0"
 poll

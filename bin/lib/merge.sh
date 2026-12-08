@@ -19,7 +19,8 @@ WATCH_POLL=60           # seconds between watch's polls, scaled (nap); its poll-
 MAIN_CI_OK=0            # ci_gate main's exit codes, as ci_gate.py names them (CI_OK, CI_RED, CI_COVERED)
 MAIN_CI_RED=1
 MAIN_CI_COVERED=4
-FIX_MAIN_LINES=20       # FAIL lines fix-main prints and puts in its story
+QUEUE_MAIN_FULL=5       # the binary's _ci-gate queue-main exit when the merge queue's run does not stand for CI on the base (queue_main)
+FIX_MAIN_LINES=20      # FAIL lines fix-main prints and puts in its story
 FIX_MAIN_LINE_CHARS=300 # the most of each of those lines, and of its red checks, that it keeps (ci_data)
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
 # in ci_gate's lines, " (<conclusion>)". A name may hold parentheses of its own ("test (linux)").
@@ -154,6 +155,24 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # what it did: for a signal that lands before ci_gate queued can do it.
 ci_gate() {
   python3 "${SWARM_HOME}/bin/lib/ci_gate.py" "$@"
+}
+
+# queue_main <owner/repo> <commit> <base> — after a merge through the merge queue, succeed when the
+# queue's run on <commit>, the commit it pushed to <base>, stands for CI on <base>: the binary's
+# `_ci-gate queue-main` (internal/merge/queue_main.go) prints `ok queue <sha7>` and exits 0. It waits
+# only for the push runs of the workflows the queue did not run, for up to MERGE_CI_SECONDS. Its full
+# answer (QUEUE_MAIN_FULL) fails with no line, so merge_pr waits for CI on <base> as with no queue.
+# Any other end fails too, with a warning naming it. A fix to bash not yet ported: merge-switch
+# (port-merge) carries it into Go.
+queue_main() {
+  local out rc=0 last
+  out="$(binary_run _ci-gate queue-main "$1" "$2" "$3" "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" \
+    "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" < /dev/null 2>&1)" || rc=$?
+  [[ ${rc} -ne 0 || "${out}" != "ok queue ${2:0:7}" ]] || return 0
+  last="${out##*$'\n'}"
+  [[ ${rc} -eq ${QUEUE_MAIN_FULL} && "${out}" == "full "* ]] \
+    || echo "warning: could not tell whether the merge queue's run on ${2:0:7} stands for CI on $3 (exit ${rc}${last:+: $(ci_data <<< "${last}")}), so merge waits for CI there itself"
+  return 1
 }
 
 # net_error <text> — succeed when <text>, gh's error line or ci_gate's line naming one, is a failure on
@@ -1617,6 +1636,8 @@ short_shas() {
 # then fix_main's main-red, an ok one main-green when it clears a red main), then reconcile's own.
 # A story's merge leaves its wait for CI on the base to a newer story merge's that covers it (covered by:
 # ci_gate main's <waits dir>). Fails on anything but a green main or one left to that newer merge.
+# Through the merge queue, main-ci ok (queue run on <sha7>) when the queue's run on the pushed commit
+# stands for CI on the base (queue_main), with no ci_gate main wait; a green main all the same.
 # With merge = agent and merge_costs = on, a story's costs: and a --board PR's costs: line hold nothing:
 # merge_hold and the --board check say so (costs_note), and merge goes on to its other checks.
 merge_pr() {
@@ -1872,7 +1893,11 @@ merge_pr() {
     # so several merges at once read CI on the base once, at its newest merge. A --board or --release
     # merge waits itself: what it does next needs its own commit green.
     waits=""; [[ -n "${only}" ]] || waits="${PROJECT_DIR}/.swarm/main-waits"
-    if why="$(ci_gate main "${repo}" "${oid}" "${base}" "${n}" "${changed}" "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" \
+    # Through the queue, its run on this very commit may stand for CI on the base (queue_main): then
+    # main is green, with no ci_gate main and so no record in <waits dir>, and an older merge waits itself.
+    if [[ "${queue}" == yes ]] && queue_main "${repo}" "${oid}" "${base}"; then
+      rc=${MAIN_CI_OK}; why="ok (queue run on ${oid:0:7})"
+    elif why="$(ci_gate main "${repo}" "${oid}" "${base}" "${n}" "${changed}" "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" \
         "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" "${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" \
         "${SWARM_MERGE_POLL_MAX:-$(scaled "${MERGE_POLL_MAX}")}" "${waits}")"; then
       main_notes "${repo}" "${why}"; why=ok

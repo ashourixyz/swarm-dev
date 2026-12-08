@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # merge_main_ci_test.sh — merge_test.sh's cases on the wait for main's CI after the merge: a red required
 # check's failed jobs rerun once, each run's own rerun, workflows that have no run yet or that path filters
-# keep off the merge commit, and reads of main's CI that fail or come back cut short. On merge_fixture.sh,
-# as merge_test.sh is.
+# keep off the merge commit, and reads of main's CI that fail or come back cut short; through a merge
+# queue, the queue's run on the pushed commit standing for CI on main. On merge_fixture.sh, as
+# merge_test.sh is.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -160,5 +161,96 @@ fresh; workflows ci alias; printf 'on:\n  push:\n    branches:\n      - *b\n' > 
 check "an alias in a block list is not read as a glob: main-ci error naming it" logged '^main-ci s error .github/workflows/alias.yml'
 fresh; workflows ci star; printf "on:\n  push:\n    branches: ['*']\n" > "${FX}/wf.star.yml"; merge SWARM_MERGE_CI_SECONDS=0.5 "${URL}"
 check "a quoted '*' is a glob, not an alias: the workflow is waited for" logged '^main-ci s timeout (.github/workflows/star.yml (no run'
+
+# --- Through a merge queue, the queue's run on the commit it pushed (${M}) may stand for CI on main:
+# the binary's _ci-gate queue-main says so, and merge waits on no ci_gate main.
+B40=dddddddddddddddddddddddddddddddddddddddd   # main before the queue's push of ${M}
+# gjob <name> <status> <conclusion> — a check run on ${M} in the merge queue's check suite (501).
+gjob() { printf '{"name":"%s","status":"%s","conclusion":"%s","html_url":"https://github.com/o/r/runs/%s","check_suite":{"id":501},"app":{"id":15368}}' "$@" "$1"; }
+# qcover_fx — on top of fresh: a merge queue on main (its entries empty, for --release) that requires
+# test; the queue's run of ci.yml green on ${M}, test with it; its push of ${M} onto ${B40}, changing
+# the PR's file. The PR reads in the queue once, then merged at ${M}.
+qcover_fx() {
+  echo '{"data":{"repository":{"mergeQueue":{"id":"MQ_1","entries":{"totalCount":0,"nodes":[]}}}}}' > "${FX}/mq"
+  echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]' > "${FX}/rules"
+  checks "${FX}/${G}.checks" "$(run test completed success)"; statuses "${FX}/${G}.status"
+  checks "${FX}/${M}.checks" "$(gjob test completed success)"
+  wfruns "${FX}/mgruns" "{\"id\":601,\"name\":\"ci\",\"path\":\".github/workflows/ci.yml\",\"head_sha\":\"${M}\",\"event\":\"merge_group\",\"status\":\"completed\",\"conclusion\":\"success\",\"check_suite_id\":501}"
+  printf '[{"before":"%s","after":"%s","activity_type":"merge_queue_merge"}]\n' "${B40}" "${M}" > "${FX}/activity"
+  echo "{\"files\":$(cat "${FX}/files")}" > "${FX}/compare.${B40}...${M}"
+  qread "${FX}/queue.1" OPEN true null "${G}" -; qread "${FX}/queue.2" MERGED false null - "${M}"
+}
+qcover() { fresh; qcover_fx; }
+# pushonly — release.yml on main too, run on a push to main alone: the queue never runs it.
+pushonly() { workflows ci release; printf 'name: release\non:\n  push:\n    branches: [main]\n' > "${FX}/wf.release.yml"; }
+# prun <file> <status> [conclusion] — <file> holds one push run of release.yml on ${M}, pushed to main.
+prun() {
+  local c=null; [[ -z "${3:-}" ]] || c="\"$3\""
+  wfruns "$1" "{\"id\":700,\"name\":\"release\",\"path\":\".github/workflows/release.yml\",\"head_sha\":\"${M}\",\"head_branch\":\"main\",\"event\":\"push\",\"status\":\"$2\",\"conclusion\":${c},\"html_url\":\"https://github.com/o/r/actions/runs/700\"}"
+}
+asked_queue() { grep -qF "event=merge_group" "${ROOT}/gh.log"; }   # the merge ran queue-main
+main_waited() { grep -qF "actions/runs?head_sha=${M}&per_page=100" "${ROOT}/gh.log"; }   # ci_gate main read CI on ${M}
+QOK='main-ci: ok (queue run on aaaaaaa)'
+
+qcover; pushonly; prun "${FX}/wfruns.release.yml.1" in_progress; prun "${FX}/wfruns.release.yml" completed success
+merge "${URL}"
+is "queue run covers main: exits 0" 0 "${rc}"
+check "queue run covers main: prints ${QOK}" grep -qxF "${QOK}" "${ROOT}/out"
+is "queue run covers main: logs it" "merge s ok|main-ci s ok (queue run on aaaaaaa)|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+check "queue run covers main: polls the push-only release.yml until green, and no workflow the queue ran" \
+  bash -c "[ \"\$(grep -cF 'actions/workflows/release.yml/runs?head_sha=${M}&event=push' '${ROOT}/gh.log')\" = 2 ] \
+    && ! grep -qF 'actions/workflows/ci.yml/runs' '${ROOT}/gh.log' && ! grep -qF 'actions/runs?head_sha=${M}&per_page=100' '${ROOT}/gh.log'"
+qcover; rm "${S}"; merge --board "${URL}"
+check "a covered --board merge: ${QOK}, then its ready_tell step" \
+  bash -c "[ ${rc} = 0 ] && grep -qxF '${QOK}' '${ROOT}/out' && grep -qF 'no conductor started for ${URL}: the board' '${ROOT}/out'"
+qcover; printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${H2}" >> "${P}/.swarm/events.tsv"
+item "fix-main-${H2:0:7}" "status: ready" "kind: code"; merge "${URL}"
+check "a covered merge after a red main: main-green, and its unstarted fix-main story retired" \
+  and_logged "^main-green ${M} o/r main ${H2}\$" bash -c "grep -qxF '${QOK}' '${ROOT}/out' && [ ! -e '${P}/docs/stories/fix-main-${H2:0:7}.md' ]"
+# A queue that does not stand for main, or a push-only run that goes red, waits as a direct merge does:
+# the same CI lines and exit as the same merge with no queue.
+ci_lines() { grep -E '^(main-ci|warning|fix-main):' "$1" | paste -sd'|' - || true; }
+QOUT="${ROOT}/queued.out"; QLOG="${ROOT}/queued.gh.log"; QRC=0   # as_direct's queued merge: its output, gh calls and exit
+as_direct() { # <case> <setup> — the queued merge, after <setup>, waits for CI on main as the direct one does
+  qcover; "$2"; merge "${URL}"; QRC="${rc}"; cp "${ROOT}/out" "${QOUT}"; cp "${ROOT}/gh.log" "${QLOG}"
+  check "$1: asked the queue, then waited for CI on main itself, with no warning about the queue" \
+    bash -c "grep -qF 'event=merge_group' '${QLOG}' && grep -qF 'actions/runs?head_sha=${M}&per_page=100' '${QLOG}' && ! grep -qF 'could not tell' '${QOUT}'"
+  qcover; "$2"; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"; merge "${URL}"
+  is "$1: the CI lines and exit of a direct merge" "${rc}|$(ci_lines "${ROOT}/out")" "${QRC}|$(ci_lines "${QOUT}")"
+}
+no_group_red() { wfruns "${FX}/mgruns"; checks "${FX}/${M}.checks" "$(gjob test completed failure)"; }
+as_direct "no merge_group run on the commit, test red there" no_group_red
+check "no merge_group run on the commit, test red there: red and fix-main, as today" \
+  bash -c "[ ${QRC} = 1 ] && grep -q '^main-ci: red test (failure)' '${QOUT}' && grep -qxF 'fix-main: test (failure) on aaaaaaa' '${QOUT}'"
+push_red() {
+  pushonly; prun "${FX}/wfruns.release.yml.1" in_progress; prun "${FX}/wfruns.release.yml" completed failure
+  checks "${FX}/${M}.checks" "$(gjob test completed success)" "$(run release completed failure)"
+  wfruns "${FX}/${M}.runs" "$(run ci completed success)" "$(run release completed failure)"
+}
+as_direct "a push-only run pending, then red" push_red
+check "a push-only run pending, then red: polled it twice, then main-ci ok with its warning, as today" \
+  bash -c "[ \"\$(grep -cF 'actions/workflows/release.yml/runs' '${QLOG}')\" = 2 ] && grep -qxF 'main-ci: ok' '${QOUT}' \
+    && grep -q '^warning: release (failure) .* is red on main, which does not require it' '${QOUT}'"
+# A queue-main that fails (the binary's entry exits 2): merge says so, then waits for CI on main itself.
+# shellcheck disable=SC2016 # $1 and $2 are the stub's, expanded when it runs
+printf '#!/bin/sh\n[ "$1 $2" != "_ci-gate queue-main" ] || { echo "queue-main broke" >&2; exit 2; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN:?}" > "${ROOT}/broken-swarm"
+chmod +x "${ROOT}/broken-swarm"; qcover; merge SWARMDEV_BIN="${ROOT}/broken-swarm" "${URL}"
+check "queue-main failing: a warning naming its exit and line, then CI on main as before" \
+  bash -c "[ ${rc} = 0 ] && grep -qx 'main-ci: ok' '${ROOT}/out' \
+    && grep -qxF \"warning: could not tell whether the merge queue's run on aaaaaaa stands for CI on main (exit 2: queue-main broke), so merge waits for CI there itself\" '${ROOT}/out'"
+qcover; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"; merge "${URL}"
+check "a direct merge, with a queue run on its commit that would cover main: never asks, waits for CI on main" \
+  bash -c "[ ${rc} = 0 ] && grep -qx 'main-ci: ok' '${ROOT}/out' && ! grep -qE 'event=merge_group|/activity\\?' '${ROOT}/gh.log'"
+# --release through a covered queue, in the plugin's own repo: its tag v1.3.0 on ${M}, the five files
+# uploaded and prerelease there. release_upgrade sees a green main and updates the plugin.
+release_origin
+release_pr; qcover_fx; echo "{\"nameWithOwner\":\"${OWN_REPO}\"}" > "${FX}/origin"
+printf '{"object":{"sha":"%s"}}' "${M}" > "${FX}/tagref"; printf '{"object":{"sha":"%s"}}' "${M}" > "${FX}/preref"
+l=""; for a in SHA256SUMS swarm-darwin-amd64 swarm-darwin-arm64 swarm-linux-amd64 swarm-linux-arm64; do l+="${l:+,}{\"name\":\"${a}\",\"state\":\"uploaded\"}"; done
+echo "{\"assets\":[${l}],\"draft\":false}" > "${FX}/release"; rm -f "${ROOT}/claude.log"
+merge --release "${OWN}" < /dev/null
+is "a covered --release merge: ${QOK}, then release_upgrade updates the plugin" \
+  "0|yes|plugin marketplace update swarm-dev|plugin update swarm-dev@swarm-dev" \
+  "${rc}|$(grep -qxF "${QOK}" "${ROOT}/out" && echo yes)|$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null)"
 
 finish "merge main CI"

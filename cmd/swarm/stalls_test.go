@@ -33,6 +33,7 @@ func (stallsRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 
 func (stallsRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (stallsRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (stallsRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // stallsRunner is a herdr that must not be read. The methods it does not write out panic through the
 // nil AgentRunner it embeds, which fails the test as a read would.
@@ -117,6 +118,7 @@ func (slowRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 
 func (slowRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
 func (slowRepo) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (slowRepo) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
 // If a git read that runs past its bound in one checkout stops stalls reading the others, as next's
 // shared 5-second wait does, a ready story in a healthy repo loses its line and this goes red.
