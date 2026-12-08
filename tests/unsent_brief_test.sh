@@ -11,9 +11,10 @@
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+# shellcheck source=tests/stall_age_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/stall_age_helpers.sh"
 
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
-LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/lib"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -306,10 +307,9 @@ poll
 check "a findings tell left in the box is resent, though the last turn ended just before it" test "$(enters)|$(resends)" == "1|1"
 check "events.tsv still has one tell:findings line for ubr-s1" test "$(count $'\ttell:findings\tubr-s1\t' "${P}/.swarm/events.tsv")" == 1
 line="$(grep $'\tresend\tubr-s1\t' "${P}/.swarm/events.tsv")"
-check "the stall rule's sign_time skips the resend line" test "$(SWARM_LIB="${LIB}" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from stall import sign_time
-print(sign_time(sys.argv[1].split("\t")))' "${line}")" == None
+# Logged 40 minutes ago in a project of its own, it leaves wait --stall's age at the wait's start.
+check "the stall rule skips the resend line: wait --stall's age is the wait's, not the line's" \
+  test "$(stall_age_after "${ROOT}/stall-resend" "${line}")" == "${STALL_WAIT_AGO}"
 
 # Two tells to one agent in the same second are two deliveries.
 fresh; listed ubr-s1:idle; pane w:p1 submitted; t="$(ago 120)"; ev tell:findings ubr-s1 "${t}"; session ubr-s1 "$(ago 3600)"
