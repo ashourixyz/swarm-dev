@@ -1,0 +1,18 @@
+---
+kind: code
+status: blocked
+epic: v041-fixes-speed
+fix: true
+depends_on: []
+needs: the epics this one waits on (): this epic is planned ahead of them, so every story waits until they land
+touches: [internal/reconcile/combined.go, internal/reconcile/combined_test.go, cmd/swarm/combined_into.go, bin/ported/_combined-into, bin/lib/board.sh:reconcile_board reopen, tests/reconcile_combined_test.sh, docs/reference-lead.md:reconcile combined line, scripts/test-map.tsv:internal/reconcile combined row]
+estimate_lines: 230
+easy: false
+---
+
+# reconcile follows a story whose PR its closer marked combined into another, and never reopens it on a failed read
+
+https://github.com/ashourixyz/swarm-dev/issues/1530, step 6, and the epic's last sentence. reconcile reopens a story whose PR closed unmerged (bin/lib/board.sh:4020, `reconcile <slug> ok (reopened)`), including one the lead closed after combining it into another PR. New file internal/reconcile/combined.go (the port-reconcile stories add the rest of internal/reconcile): Combined(closer, comments) gives one of three outcomes: combined into #<n>, read with no marker, or unreadable. A comment counts only when its author is the login that closed the PR, so another commenter cannot repoint a story. It counts when it says `combined into #<n>` (case-sensitive, the first such comment, n a whole number). Entry `_combined-into <pr-url>` in cmd/swarm/combined_into.go reads the PR's closed_by and its comments through the code host, each read under a context.WithTimeout deadline. It prints `combined <n>`, `none` or `unread`, with exit 0, 1 or 2; marker bin/ported/_combined-into. reconcile_board runs it before it reopens a story. On combined it records `reconcile <slug> ok (combined into #<n>)`, sets the story's prs: to that PR and leaves its status, so when #<n> merges the merged path retires the story as for its own PR. On none it reopens as today. On unread it leaves the story as it is, records `reconcile <slug> skipped (combined read failed)`, and the next reconcile pass reads again: it fails closed. Two extra gh reads per closed-unmerged PR. It names reconcile-switch as the story that deletes reconcile_board's bash. The PR body says Closes #1530 when the other two #1530 stories (drive-wire and drive-review-pass) show merged on gh, else Refs #1530. A PR that says Closes posts one comment on https://github.com/ashourixyz/swarm-dev/issues/1530 saying that step 7 (close superseded do-not-merge PRs) is left out by the user's call of 2026-12-08, and quotes that comment's URL in its body. cmd/swarm gains files from many stories of this epic at once: name every helper after its file, so two siblings never redeclare a name in the merge queue.
+
+**Done when:**
+- (1) go test ./internal/reconcile/ passes with Combined cases: the closer's `combined into #123`; one in a longer sentence; the same comment from another login (none); no comment; `combined into` with no number; two comments (the first counts); an unreadable read (unread). (2) New tests/reconcile_combined_test.sh, with a gh stub: a story whose PR its closer marked combined is not reopened, its prs: names the combined PR and the event is logged; when the combined PR later reads merged, the next reconcile retires the story; one with no marker is reopened as before; a comment read that fails leaves the story's status and prs: as they were, logs the skipped line and readies nothing. (3) docs/reference-lead.md's reconcile entry gives the three outcomes, each its own item. (4) The PR body follows the #1530 rule in the scope. Each case fails when its part is removed, proved on a worktree copy without .git (AGENTS.md).
