@@ -40,10 +40,11 @@ bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1));
 # plugin manifest and the harness with its fixtures. A copy of the whole tree takes a minute on a Mac
 # that scans each new file.
 # Each copy also gets tests/merge_fixture.sh, whose project and stubs the merge fixtures build on.
+# The screen fixtures read tests/claude_stub.sh and the pane screens in tests/fixtures/panes.
 A="${ROOT}/a" B="${ROOT}/copies/b"
 for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh tests/claude_stub.sh tests/fixtures/panes) | tar -C "${t}" -xf -
   cp "${REPO}/tests/merge_fixture.sh" "${t}/tests/"
 done
 
