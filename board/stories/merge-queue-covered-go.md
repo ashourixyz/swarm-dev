@@ -1,6 +1,6 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: v041-fixes-speed
 risk: high
 fix: true
