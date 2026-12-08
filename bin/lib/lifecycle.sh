@@ -4541,8 +4541,8 @@ unpushed_lines() {
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
 # (own_panes) that the poll's herdr list (lead_agents) shows blocked, idle or done, and whose pane
-# panes.py's stuck_kind finds stuck: on a prompt or dialog (prompt), an expired login (login), an API
-# error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
+# the binary's _stuck-kinds (screen.LeadKind) finds stuck: on a prompt or dialog (prompt), an expired
+# login (login), an API error (api-error) or manual mode (manual). An API error that is Claude Code's "Your computer went to
 # sleep mid-response" is sleep, which it resumes itself (wait_lead_resume). A prompt with the manual-mode footer under it is manual
 # for a ready story's builder (manual_slug), whose restart clears both, and for any other agent a
 # prompt whose exit also turns manual mode off. Skipped: a retired agent (<name>-done), one whose agents.tsv role is in CO_WRITER_ROLES, and
@@ -4723,28 +4723,13 @@ prompt_lines() {
     if [[ -n "${text}" ]]; then n=$((n + 1)); printf '%s' "${text}" > "${dir}/@${n}"; files+=("${dir}/@${n}"); kind="@${n}"; fi
     state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\t'"${lsince:--}"$'\n'
   done <<< "${rows}"
-  # One python classifies every pane read: its stuck_kind, manual for a prompt over the manual-mode
-  # footer (a builder in manual mode is nearly always on a permission prompt), - for none; with :m
-  # after it when the manual-mode footer shows below the last reply, whatever the kind (a command
-  # running, a login or an API error stop come first), so a manual mark goes only once it is gone.
+  # The binary's _stuck-kinds classifies every pane read (screen.LeadKind): its stuck kind, manual-prompt
+  # for a prompt over the manual-mode footer (a builder in manual mode is nearly always on a permission
+  # prompt), sleep for an API error stop that is the machine's sleep, - for none; with :m after it when
+  # the manual-mode footer shows below the last reply, whatever the kind (a command running, a login or
+  # an API error stop come first), so a manual mark goes only once it is gone.
   if [[ ${n} -gt 0 ]]; then
-    while IFS= read -r i; do kinds+=("${i}"); done < <(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import stuck_kind, MANUAL_MODE, STOP_LINE, turn_lines
-for f in sys.argv[1:]:
-    t = open(f, encoding="utf-8", errors="replace").read()
-    k = stuck_kind(t) or "-"
-    # An API error stop that is Claude Code saying "Your computer went to sleep mid-response": wait --lead resumes it.
-    if k == "api-error" and "Your computer went to sleep mid-response" in ([""] + [l for l in turn_lines(t.splitlines()) if STOP_LINE.match(l)])[-1]:
-        k = "sleep"
-    if k == "prompt":
-        lines = t.splitlines()
-        reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-        if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]):
-            k = "manual-prompt"
-    lines = t.splitlines()
-    reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-    print(k + (":m" if any(MANUAL_MODE.match(l) for l in lines[reply + 1:]) else ""))' "${files[@]}" 2>/dev/null)
+    while IFS= read -r i; do kinds+=("${i}"); done < <(binary_run _stuck-kinds "${files[@]}" 2>/dev/null)
   fi
   # The new record: what each read found and when; an agent left unread keeps its last kind and key, so
   # its next poll reads it again, with its read time moved on only when a read was tried.
