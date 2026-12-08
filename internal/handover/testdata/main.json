@@ -1,0 +1,651 @@
+{
+ "recorded_with": "Python 3.14.7",
+ "when": "2026-01-02 03:04 UTC",
+ "git_env": {
+  "GIT_CONFIG_GLOBAL": "/dev/null",
+  "GIT_CONFIG_NOSYSTEM": "1",
+  "GIT_AUTHOR_NAME": "swarm",
+  "GIT_AUTHOR_EMAIL": "swarm@example.com",
+  "GIT_AUTHOR_DATE": "2026-01-01T12:00:00+0000",
+  "GIT_COMMITTER_NAME": "swarm",
+  "GIT_COMMITTER_EMAIL": "swarm@example.com",
+  "GIT_COMMITTER_DATE": "2026-01-01T12:00:00+0000"
+ },
+ "folder_slugs": [
+  {
+   "name": "HLDs from git history, one since deleted, and from the folder now, dated and not; README and a .txt dropped",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main",
+      "--object-format=sha1",
+      "proj"
+     ],
+     "in": ""
+    },
+    {
+     "write": "proj/docs/hld/2026-01-02-big.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/2025-12-01-old.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/README.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/notes.txt",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/other/hld/outside.md",
+     "text": "x\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/hld/2025-12-01-old.md"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "two"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/docs/hld/plain.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/2026-03-04-new.md",
+     "text": "x\n"
+    }
+   ],
+   "board": "proj/docs",
+   "checkout": "proj",
+   "git": "real",
+   "known": [
+    "s1",
+    "README"
+   ],
+   "want": [
+    "2025-12-01-old",
+    "2026-01-02-big",
+    "2026-03-04-new",
+    "big",
+    "new",
+    "old",
+    "plain",
+    "s1"
+   ]
+  },
+  {
+   "name": "a date of non-ASCII digits is cut; a short date, a date not at the start, and a bare date and .md give their names",
+   "steps": [
+    {
+     "write": "proj/docs/hld/\u00d9\u00a2\u00d9\u00a0\u00d9\u00a2\u00d9\u00a6-\u00d9\u00a0\u00d9\u00a1-\u00d9\u00a0\u00d9\u00a2-arabic.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/2026-1-02-short.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/x-2026-01-02-mid.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/2026-01-02-.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/docs/hld/2026-01-02-2026-01-03-twice.md",
+     "text": "x\n"
+    }
+   ],
+   "board": "proj/docs",
+   "checkout": "proj",
+   "git": "real",
+   "known": [],
+   "want": [
+    "",
+    "2026-01-02-",
+    "2026-01-02-2026-01-03-twice",
+    "2026-01-03-twice",
+    "2026-1-02-short",
+    "arabic",
+    "x-2026-01-02-mid",
+    "\u00d9\u00a2\u00d9\u00a0\u00d9\u00a2\u00d9\u00a6-\u00d9\u00a0\u00d9\u00a1-\u00d9\u00a0\u00d9\u00a2-arabic"
+   ]
+  },
+  {
+   "name": "the board at the root of a repo of its own",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main",
+      "--object-format=sha1",
+      "b"
+     ],
+     "in": ""
+    },
+    {
+     "write": "b/hld/2026-02-02-root.md",
+     "text": "x\n"
+    },
+    {
+     "write": "b/stories/s.md",
+     "text": "x\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "b"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "one"
+     ],
+     "in": "b"
+    }
+   ],
+   "board": "b",
+   "checkout": "b",
+   "git": "real",
+   "known": [
+    "k"
+   ],
+   "want": [
+    "2026-02-02-root",
+    "k",
+    "root"
+   ]
+  },
+  {
+   "name": "no hld/ folder and a git that cannot start",
+   "steps": [
+    {
+     "write": "proj/docs/stories/s.md",
+     "text": "x\n"
+    }
+   ],
+   "board": "proj/docs",
+   "checkout": "proj",
+   "git": "nostart",
+   "known": [
+    "s",
+    "t"
+   ],
+   "want": [
+    "s",
+    "t"
+   ]
+  },
+  {
+   "name": "hld/ a symlink to a folder, which is listed",
+   "steps": [
+    {
+     "write": "elsewhere/2026-04-04-linked.md",
+     "text": "x\n"
+    },
+    {
+     "mkdir": "proj/docs"
+    },
+    {
+     "symlink": "proj/docs/hld",
+     "to": "../../elsewhere"
+    }
+   ],
+   "board": "proj/docs",
+   "checkout": "proj",
+   "git": "real",
+   "known": [],
+   "want": [
+    "2026-04-04-linked",
+    "linked"
+   ]
+  },
+  {
+   "name": "hld a file, which lists nothing",
+   "steps": [
+    {
+     "write": "proj/docs/hld",
+     "text": "not a folder\n"
+    }
+   ],
+   "board": "proj/docs",
+   "checkout": "proj",
+   "git": "real",
+   "known": [
+    "a"
+   ],
+   "want": [
+    "a"
+   ]
+  },
+  {
+   "name": "a git that fails after printing a name",
+   "steps": [
+    {
+     "mkdir": "proj/docs"
+    }
+   ],
+   "board": "proj/docs",
+   "checkout": "proj",
+   "git": "fake",
+   "result": {
+    "code": 1,
+    "stdout": "docs/hld/ghost.md\n",
+    "stderr": "fatal: x\n"
+   },
+   "known": [],
+   "want": []
+  },
+  {
+   "name": "git's stdout is not UTF-8",
+   "steps": [
+    {
+     "mkdir": "proj/docs"
+    }
+   ],
+   "board": "proj/docs",
+   "checkout": "proj",
+   "git": "fake",
+   "result": {
+    "code": 0,
+    "stdout": "docs/hld/a\u00ff.md\n",
+    "stderr": ""
+   },
+   "known": [],
+   "error": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 10: invalid start byte"
+  }
+ ],
+ "main": [
+  {
+   "name": "no .swarm/, no memory folder, the board in the project's repo, no reasons given",
+   "steps": [
+    {
+     "mkdir": "proj"
+    },
+    {
+     "write": "out/board.patch",
+     "text": ""
+    }
+   ],
+   "args": [
+    "out",
+    "proj/.swarm",
+    "",
+    "proj",
+    "abc123",
+    "main",
+    "proj"
+   ],
+   "env": {},
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 0 paths skipped\n",
+    "code": 0,
+    "error": "",
+    "files": {
+     "board.patch": "",
+     "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit abc123 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+     "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj, at commit abc123 on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n"
+    },
+    "dirs": [
+     "swarm"
+    ]
+   }
+  },
+  {
+   "name": ".swarm/ with records, a memory folder with a session log, the board in a repo of its own",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main",
+      "--object-format=sha1",
+      "b"
+     ],
+     "in": ""
+    },
+    {
+     "write": "b/docs/stories/s1.md",
+     "text": "x\n"
+    },
+    {
+     "write": "b/docs/hld/2026-01-02-big.md",
+     "text": "x\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "b"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "one"
+     ],
+     "in": "b"
+    },
+    {
+     "write": "proj/.swarm/agents.tsv",
+     "text": "2026-01-01\tcode\ts1\tclaude\topus\thigh\t0c2d6b3b-5b21-4cde-9237-f3b84d4ed5ca\n"
+    },
+    {
+     "write": "proj/.swarm/events.tsv",
+     "text": "2026-01-01T10:00:00Z\trestart\ts1\tw1:p1\tok (resumed session 0c2d6b3b-5b21-4cde-9237-f3b84d4ed5ca)\n"
+    },
+    {
+     "write": "proj/.swarm/board-state/stories/s1",
+     "text": "status: review\n"
+    },
+    {
+     "write": "proj/.swarm/2026-01-02-big/base-rev",
+     "text": "abc\n"
+    },
+    {
+     "write": "proj/.swarm/hld-big/ready",
+     "text": ""
+    },
+    {
+     "write": "proj/.swarm/hld-gone/ready",
+     "text": ""
+    },
+    {
+     "write": "proj/.swarm/aws-export",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/.swarm/gh-token.txt",
+     "text": "t\n"
+    },
+    {
+     "write": "proj/.swarm/state/build",
+     "text": "w1:p1 s1\n"
+    },
+    {
+     "write": "proj/.swarm/run.jsonl",
+     "text": "{}\n"
+    },
+    {
+     "write": "proj/.swarm/sessions/a.jsonl.gz",
+     "text": "{}\n"
+    },
+    {
+     "write": "mem/lead.md",
+     "text": "note\n"
+    },
+    {
+     "write": "mem/x.json",
+     "text": "{}\n"
+    },
+    {
+     "write": "mem/m.jsonl",
+     "text": "{}\n"
+    },
+    {
+     "write": "out/board.patch",
+     "text": "diff --git a/x b/x\n"
+    }
+   ],
+   "args": [
+    "out",
+    "proj/.swarm",
+    "mem",
+    "b",
+    "def456",
+    "main",
+    "proj"
+   ],
+   "env": {
+    "HANDOVER_PRS": "[{\"number\":7,\"title\":\"Add s1\",\"headRefName\":\"story/s1\",\"isDraft\":false,\"url\":\"https://github.com/o/r/pull/7\"}]",
+    "HANDOVER_AGENTS": "{\"result\":{\"agents\":[{\"name\":\"s1\",\"pane_id\":\"w1:p1\"},{\"name\":\"other\",\"pane_id\":\"w9:p9\"}]}}",
+    "HANDOVER_BOARD": "<root>/b/docs"
+   },
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 2 session logs left out, 5 paths skipped\n",
+    "code": 0,
+    "error": "",
+    "files": {
+     "board.patch": "diff --git a/x b/x\n",
+     "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere, as memory/ holds the lead's own notes.\n\n## Restore\n\nClone the project. Its board is in a repo of its own (<root>/b): clone that too and check out main at commit def456 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's board_dir in .claude/swarm/config names <root>/b/docs on the old machine. If the board's clone\nsits anywhere else, set board_dir to the same folder in it, or swarm.sh reads no board.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the board repo's clone's root, not the project's:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nThe lead's memory folder, into the one Claude Code reads for this clone:\n\n```sh\ndest=\"${CLAUDE_PROJECTS_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects}/$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')/memory\"\nmkdir -p \"$dest\"\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/memory/. \"$dest/\"\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 2 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n- swarm/state/: this machine's herdr pane records, which would claim panes of the same id on another\n- swarm/aws-export: not a record handover copies, so it was not read; copy it by hand if the new machine needs it\n- swarm/gh-token.txt: its name looks like a credential, so it was not read\n- swarm/hld-gone/ready: not a record handover copies, so it was not read; copy it by hand if the new machine needs it\n- memory/x.json: not a record handover copies, so it was not read; copy it by hand if the new machine needs it\n",
+     "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/b, at commit def456 on main.\n\n## Open PRs\n\n- #7 Add s1 (story/s1, open) https://github.com/o/r/pull/7\n\n## Agents\n\n- s1, pane w1:p1\n",
+     "swarm/events.tsv": "2026-01-01T10:00:00Z\trestart\ts1\tw1:p1\tok (resumed session -)\n",
+     "swarm/agents.tsv": "2026-01-01\tcode\ts1\tclaude\topus\thigh\t-\n",
+     "swarm/board-state/stories/s1": "status: review\n",
+     "swarm/hld-big/ready": "",
+     "swarm/2026-01-02-big/base-rev": "abc\n",
+     "memory/lead.md": "note\n"
+    },
+    "dirs": [
+     "memory",
+     "swarm",
+     "swarm/2026-01-02-big",
+     "swarm/board-state",
+     "swarm/board-state/stories",
+     "swarm/hld-big"
+    ]
+   }
+  },
+  {
+   "name": ".swarm/ a symlink to a folder, HANDOVER_BOARD unset so the board is the checkout, gh down",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main",
+      "--object-format=sha1",
+      "proj"
+     ],
+     "in": ""
+    },
+    {
+     "write": "proj/stories/s2.md",
+     "text": "x\n"
+    },
+    {
+     "write": "proj/hld/2026-05-05-x.md",
+     "text": "x\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "real-swarm/events.tsv",
+     "text": "e\n"
+    },
+    {
+     "write": "real-swarm/hld-x/agreed",
+     "text": ""
+    },
+    {
+     "write": "real-swarm/x/base-rev",
+     "text": "r\n"
+    },
+    {
+     "write": "real-swarm/board-state/stories/s2",
+     "text": "s\n"
+    },
+    {
+     "symlink": "proj/.swarm",
+     "to": "../real-swarm"
+    },
+    {
+     "write": "out/board.patch",
+     "text": ""
+    }
+   ],
+   "args": [
+    "out",
+    "proj/.swarm",
+    "",
+    "proj",
+    "0123abc",
+    "dev",
+    "proj"
+   ],
+   "env": {
+    "HANDOVER_PRS_ERR": "gh pr list failed in x",
+    "HANDOVER_AGENTS_ERR": "not inside a herdr pane"
+   },
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 0 paths skipped\n",
+    "code": 0,
+    "error": "",
+    "files": {
+     "board.patch": "",
+     "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out dev at commit 0123abc (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+     "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj, at commit 0123abc on dev.\n\n## Open PRs\n\n- not read: gh pr list failed in x\n\n## Agents\n\n- not read: not inside a herdr pane\n",
+     "swarm/events.tsv": "e\n",
+     "swarm/board-state/stories/s2": "s\n",
+     "swarm/hld-x/agreed": "",
+     "swarm/x/base-rev": "r\n"
+    },
+    "dirs": [
+     "swarm",
+     "swarm/board-state",
+     "swarm/board-state/stories",
+     "swarm/hld-x",
+     "swarm/x"
+    ]
+   }
+  },
+  {
+   "name": "a memory folder that is not there",
+   "steps": [
+    {
+     "mkdir": "proj"
+    },
+    {
+     "write": "out/board.patch",
+     "text": ""
+    }
+   ],
+   "args": [
+    "out",
+    "proj/.swarm",
+    "gone-mem",
+    "proj",
+    "abc",
+    "main",
+    "proj"
+   ],
+   "env": {},
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 0 session logs left out, 1 paths skipped\n",
+    "code": 0,
+    "error": "",
+    "files": {
+     "board.patch": "",
+     "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere, as memory/ holds the lead's own notes.\n\n## Restore\n\nClone the project and check out main at commit abc (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout had no uncommitted board edits, so board.patch is empty.\n\nThe lead's memory folder, into the one Claude Code reads for this clone:\n\n```sh\ndest=\"${CLAUDE_PROJECTS_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects}/$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')/memory\"\nmkdir -p \"$dest\"\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/memory/. \"$dest/\"\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n- memory/: could not be read (No such file or directory), so nothing in it was copied\n",
+     "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj, at commit abc on main.\n\n## Open PRs\n\n- not read: no reason given\n\n## Agents\n\n- not read: no reason given\n"
+    },
+    "dirs": [
+     "memory",
+     "swarm"
+    ]
+   }
+  },
+  {
+   "name": "no board.patch: snapshot.md is written, then main stops before RESTORE.md",
+   "steps": [
+    {
+     "mkdir": "proj"
+    },
+    {
+     "mkdir": "out"
+    }
+   ],
+   "args": [
+    "out",
+    "proj/.swarm",
+    "",
+    "proj",
+    "abc",
+    "main",
+    "proj"
+   ],
+   "env": {
+    "HANDOVER_PRS": "[]"
+   },
+   "want": {
+    "stdout": "",
+    "code": 1,
+    "error": "FileNotFoundError: [Errno 2] No such file or directory: '<root>/out/board.patch'",
+    "files": {
+     "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj, at commit abc on main.\n\n## Open PRs\n\n- none open\n\n## Agents\n\n- not read: no reason given\n"
+    },
+    "dirs": [
+     "swarm"
+    ]
+   }
+  }
+ ]
+}

@@ -426,7 +426,7 @@ func (Files) WriteFile(path string, data []byte) error {
 	return os.WriteFile(path, data, writeMode)
 }
 
-// KeepMeta gives dest src's permission bits and times, as handover.py's copy does after its write:
+// KeepMeta gives dest src's permission bits and times, as handover's copy (internal/handover) does after its write:
 // os.chmod(dest, st.st_mode & 0o777), then os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns)), with
 // st from os.stat(src). All three follow symlinks. The times are kept to the nanosecond where dest's
 // file system keeps them. It stops at the first step that fails and returns its os error, or
