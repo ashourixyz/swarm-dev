@@ -86,8 +86,8 @@ type GhResult struct {
 // Repo reads and changes the git repository and its worktrees, and runs the signer programs git
 // names. git is its one implementation (internal/adapter/git).
 type Repo interface {
-	// Run runs git -C call.Dir with call.Args, with no stdin and call.Env added to the process's own
-	// environment, and kills it once call.Bound passes. The error is only for a git that could not
+	// Run runs git -C call.Dir with call.Args, with call.Stdin on its stdin (none when it is empty) and
+	// call.Env added to the process's own environment, and kills it once call.Bound passes. The error is only for a git that could not
 	// start, or a Bound that is not positive.
 	Run(call GitCall) (GitResult, error)
 	// RunSigner is only for git and the signer programs git names (gpg, gpg-connect-agent, ssh-add,
@@ -124,6 +124,7 @@ type GitCall struct {
 	Env   []string      // KEY=value pairs added to the process's own environment; a later one wins
 	Bound time.Duration // how long git may run before it is killed; must be positive
 	Args  []string      // the arguments after -C <Dir>
+	Stdin string        // the bytes git reads on its stdin; empty gives git no stdin, as /dev/null does
 }
 
 // GitResult is what one git run gave.
