@@ -2232,13 +2232,16 @@ live_line() { LIVE+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\n'; }
 
 # tidy [--yes] — tidy's first half (tidy_worktrees is the second): the panes this script opened that
 # hold nothing to read any more: no agent in them
-# (a start that failed) or a retired agent (<name>-done, left open by retire_agent). Lists them; with
+# (a start that failed) or a retired agent (<name>-done, left open by retire_agent).
+# It also lists a builder, review agent or epic conductor that herdr has done or idle once its story or
+# epic has left origin's board, with nothing uncommitted or unpushed in its worktree, and names one it
+# keeps for such work (internal/drive's DoneOffBoard). Lists them; with
 # --yes, closes them, drops them from the tab records and logs a pane-closed line for each it closed
-# (pane_closed). Working, waiting and idle agents are never
+# (pane_closed). Working and waiting agents are never
 # touched, nor the pane this runs in. Run it when nothing is starting: a pane whose agent is still
 # starting has no agent yet, so it looks empty.
 tidy_panes() {
-  local yes="${1:-}" agents panes closable pane name reason file rec n=0
+  local yes="${1:-}" agents panes closable pane name reason file line close="" kept="" rec n=0
   [[ "${yes}" != --yes || -n "${HERDR_PANE_ID:-}" ]] || die "tidy --yes: HERDR_PANE_ID is not set, so this pane could not be kept open"
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
@@ -2246,8 +2249,22 @@ tidy_panes() {
   # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
   # die ends only the $(...): either way tidy closes nothing and dies with its own line.
   closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
-  if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
-  while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
+  # A line with a fifth field, keep, is a pane tidy keeps and names.
+  while IFS= read -r line; do
+    [[ -n "${line}" ]] || continue
+    if [[ "${line}" == *$'\t'keep ]]; then kept+="${line%$'\t'keep}"$'\n'; else close+="${line}"$'\n'; fi
+  done <<< "${closable}"
+  while IFS=$'\t' read -r pane name reason file; do
+    [[ -n "${pane}" ]] || continue
+    case "${reason}" in
+      done\;*) echo "  close ${name} (${reason})  [${file} ${pane}]" ;;
+      *) echo "  ${name}  ${reason}  [${file} ${pane}]" ;;
+    esac
+  done <<< "${close%$'\n'}"
+  while IFS=$'\t' read -r pane name reason file; do
+    [[ -z "${pane}" ]] || echo "  keep ${name} (${reason})  [${file} ${pane}]"
+  done <<< "${kept%$'\n'}"
+  if [[ -z "${close}" ]]; then echo "no pane to close"; return 0; fi
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do
     herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
@@ -2257,7 +2274,7 @@ tidy_panes() {
     [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
     pane_closed "${pane}" "${name}" "${rec}"
     n=$((n + 1))
-  done <<< "${closable}"
+  done <<< "${close%$'\n'}"
   echo "closed ${n}"
 }
 

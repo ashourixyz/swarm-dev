@@ -36,3 +36,4 @@ unblock_scan
 usage
 watch_waiting
 where
+finished_story_merge

@@ -7,7 +7,7 @@
 # repo-root *.md, under a subject that names no board/, close/ or epic/ branch), or events.tsv
 # finished it (finish ok, reconcile finished), or its deleted file's status was done or review or it
 # listed prs. A re-scope counts as nothing, a slug added again is open, and an after: story never
-# counts. Every case shares one project, read by the next runs of finished_epics.
+# counts. A slug counts once, in its newest deletion's epic. Every case shares one project, read by the next runs of finished_epics.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -59,7 +59,7 @@ case_story() { # <c> [<front-matter line>...]
     printf -- '---\n\n# s-%s\n' "${c}"
   } > "${B}/stories/s-${c}.md"
 }
-for c in named code beside bak hld obs root rescope bookcode fin rec failed again; do case_story "${c}"; done
+for c in named code beside bak hld obs root rescope bookcode fin rec failed twice again; do case_story "${c}"; done
 case_story wasdone "status: done"; case_story review "status: review"
 case_story prs "prs: [https://github.com/o/r/pull/1]"
 case_story after "kind: lead" "after: e-after" "status: done"
@@ -91,6 +91,14 @@ drop review "Drop the story in review"                                  # its la
 drop prs "Drop the story with a PR"                                     # it listed prs
 drop again "Merge pull request #7 from o/story/s-again"                 # named, then added again below
 drop after "Merge pull request #8 from o/story/s-after" src/a 8         # an after: story, named and done
+drop twice "Merge pull request #9 from o/story/s-twice"                 # named, then back in e-twice2 below
+# s-twice comes back in a new epic e-twice2 and its PR merges again: the slug counts once, in e-twice2,
+# so e-twice, whose story finished first, is open.
+mkdir -p "${B}/stories"
+printf -- '---\nstatus: active\n---\n\n# e-twice2\n' > "${B}/epics/e-twice2.md"
+printf -- '---\nepic: e-twice2\nstatus: ready\nkind: code\n---\n\n# s-twice\n' > "${B}/stories/s-twice.md"
+"${GQ[@]}" add -A && "${GQ[@]}" commit -qm "Add s-twice in e-twice2"
+drop twice "Merge pull request #10 from o/story/s-twice"
 # s-again is back on the board, in no epic and done, so it is open and e-again holds no story. The
 # git rm of the last story file took board/stories/ with it.
 mkdir -p "${B}/stories"
@@ -125,8 +133,10 @@ check "a deleted story whose status was review counts" has "built e-review"
 check "a deleted story that listed prs counts" has "built e-prs"
 check "a slug added again is open" has "open e-again"
 check "an after: story never counts in its epic" has "open e-after"
+check "a slug finished twice counts in its newest deletion's epic" has "built e-twice2"
+check "a slug finished twice does not count in its older epic" has "open e-twice"
 # Every epic once, and nothing else: a next that failed, or an epic in both lists, fails here.
-want="$(printf 'built e-%s\n' bak beside code fin named prs rec review wasdone | sort; printf 'open e-%s\n' after again bookcode failed hld obs rescope root | sort)"
+want="$(printf 'built e-%s\n' bak beside code fin named prs rec review twice2 wasdone | sort; printf 'open e-%s\n' after again bookcode failed hld obs rescope twice root | sort)"
 check "each epic is built or open, once" [ "$(grep '^built ' <<< "${out}" | sort; grep '^open ' <<< "${out}")" == "${want}" ]
 
 [[ ${fails} -eq 0 ]]
