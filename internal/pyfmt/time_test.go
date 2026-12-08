@@ -204,3 +204,47 @@ func timeCheckResult(t *testing.T, call, got string, err error, want *string, wa
 		t.Errorf("%s = %s, %v; python3 %s", call, got, err, *want)
 	}
 }
+
+// TestTimeAddDaysAndDate pins AddDays and Date to what python3 3.14.7 printed under
+// TZ=America/New_York, from TZ=America/New_York python3 -c 'import datetime as d; ...' run once:
+// a naive day added across the spring-forward change stays on midnight (a 23-hour day), an aware
+// time keeps its offset, year 9999's last day has no day after it, and datetime.fromtimestamp's
+// date is the day after date.fromtimestamp's just before local midnight.
+func TestTimeAddDaysAndDate(t *testing.T) {
+	timeLoad(t)
+	for _, c := range []struct {
+		in, iso string
+		ts      float64
+		err     string
+	}{
+		{in: "2026-03-08", iso: "2026-03-09T00:00:00", ts: 1773028800.0},
+		{in: "2026-10-31T09:00:00+05:30", iso: "2026-11-01T09:00:00+05:30", ts: 1793503800.0},
+		{in: "9999-12-31", err: "date value out of range"},
+	} {
+		d, ok := FromISO(c.in)
+		if !ok {
+			t.Fatalf("FromISO(%q) refused it", c.in)
+		}
+		got, err := AddDays(d, 1)
+		if c.err != "" {
+			if err == nil || err.Error() != c.err {
+				t.Errorf("AddDays(%s, 1) gave %v, python3 raised %q", c.in, err, c.err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("AddDays(%s, 1): %v", c.in, err)
+		}
+		ts, err := Timestamp(got)
+		if s := timeISOFormat(got); s != c.iso || err != nil || ts != c.ts {
+			t.Errorf("AddDays(%s, 1) is %s at %v (%v), python3 %s at %v", c.in, s, ts, err, c.iso, c.ts)
+		}
+		if day := Date(got); day != c.iso[:len(time.DateOnly)] {
+			t.Errorf("Date of %s is %s, python3 %s", c.iso, day, c.iso[:len(time.DateOnly)])
+		}
+	}
+	d, err := FromTimestamp(1793505599.9999996)
+	if day := Date(d); err != nil || day != "2026-11-01" {
+		t.Errorf("Date(FromTimestamp(1793505599.9999996)) is %s (%v), python3 2026-11-01", day, err)
+	}
+}

@@ -365,6 +365,18 @@ func walkEntries(base string, entries []os.DirEntry, suffix string, files map[st
 	}
 }
 
+// ReadDir returns path's entries sorted by name, dot names included, as Python's os.listdir and
+// os.walk list a folder. Each entry's type is the entry's own, so a symlink to a folder is a symlink,
+// never followed. On an error it returns no entries and the *fs.PathError the os gave, so errors.Is
+// tells syscall.ENOENT (a missing path) and syscall.ENOTDIR (a file) apart.
+func (Files) ReadDir(path string) ([]fs.DirEntry, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
 // IsFile reports whether path, its symlinks followed, is a regular file, as Python's os.path.isfile
 // does: false for a folder, a missing path or one that cannot be stat'ed. A caller that must tell those
 // apart uses Stat, which returns the error.
@@ -412,6 +424,26 @@ func (Files) WriteAtomic(path string, data []byte) (err error) {
 // returns the os error, so errors.Is tells fs.ErrNotExist and fs.ErrPermission apart.
 func (Files) WriteFile(path string, data []byte) error {
 	return os.WriteFile(path, data, writeMode)
+}
+
+// KeepMeta gives dest src's permission bits and times, as handover.py's copy does after its write:
+// os.chmod(dest, st.st_mode & 0o777), then os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns)), with
+// st from os.stat(src). All three follow symlinks. The times are kept to the nanosecond where dest's
+// file system keeps them. It stops at the first step that fails and returns its os error, or
+// errNoAccessTime, before any change, for a stat with no access time it can read.
+func (Files) KeepMeta(src, dest string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	atime, err := accessTime(info)
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(dest, info.Mode().Perm()); err != nil {
+		return err
+	}
+	return os.Chtimes(dest, atime, info.ModTime())
 }
 
 // Rename moves the file oldpath to newpath, as Python's os.replace does: rename(2), which takes the
