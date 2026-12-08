@@ -591,13 +591,6 @@ sset() {
 # one check, and so asks the probe once, then ends: exit 3 stalled, or 1 busy.
 sw() { (cd "${SCENE_PROJ}" || exit 1; env -u HERDR_SOCKET_PATH "${SCENE_ENV[@]}" SWARM_WAIT_STARTED=$(( $(date +%s) - ${WAIT_AGO:-7200} )) \
   PATH="${SCENE_BIN}:${PATH}" bash "${SWARM}" wait --stall s-sign "${1:-1}" 2>&1); }
-sb() { # sign_blocked on the worktree: <exit>|<what it printed>
-  local out rc=0
-  # binary.sh, die and the settings: the frame binary_run needs, should sign_blocked run the binary.
-  out="$(SWARM_HOME="${HERE}/.." PROJECT_DIR="${S}" BOARD="${S}/docs" bash -c 'source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"
-    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; sign_blocked "$2"' _ "${HERE}/.." "${W}")" || rc=$?
-  printf '%s|%s' "${rc}" "${out}"
-}
 calls() { cat "${S}/log/$1" 2>/dev/null || true; }   # stub <name>'s calls, a line each
 none() { [[ -z "$(calls gpg)$(calls gpg-connect-agent)$(calls ssh-add)$(calls ssh-keygen)" ]] && echo none; }
 # signs — the sign-blocked and sign-clear incidents events.tsv holds for s-sign, a line each.
