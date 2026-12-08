@@ -8,6 +8,9 @@ dropped_entry_scan
 flow_sections
 gate_next_cached
 hook_idle
+hook_stop
+hook_stop_agent
+hook_stop_kept
 login_expired
 mtime
 next
