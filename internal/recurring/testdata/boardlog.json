@@ -1,0 +1,731 @@
+{
+ "board": "docs",
+ "cases": [
+  {
+   "name": "no origin/HEAD reads HEAD",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/gone.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "docs/stories/kept.md",
+     "text": "status: ready\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-01-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/gone.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge gone"
+     ],
+     "date": "2026-01-02T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "holds",
+     "slug": "gone",
+     "want": [
+      "08612c80d51e1f3b4daab120553c44165e76c1e2",
+      "2026-01-02T12:00:00+00:00"
+     ]
+    },
+    {
+     "op": "holds",
+     "slug": "kept",
+     "want": [
+      "",
+      null
+     ]
+    },
+    {
+     "op": "slots",
+     "args": [
+      "--format=%h %s",
+      "--diff-filter=D",
+      "--name-status"
+     ],
+     "paths": [
+      "stories/"
+     ],
+     "want": "08612c8 merge gone\n\nD\tdocs/stories/gone.md\n"
+    }
+   ],
+   "ref": "HEAD",
+   "warning": ""
+  },
+  {
+   "name": "a repo with no commit",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    }
+   ],
+   "calls": [
+    {
+     "op": "holds",
+     "slug": "none",
+     "want": [
+      "",
+      null
+     ]
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/none.md"
+     ],
+     "want": ""
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/none.md"
+     ],
+     "ref": "HEAD",
+     "want": ""
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/none.md"
+     ],
+     "ref": "HEAD",
+     "want": ""
+    }
+   ],
+   "ref": null,
+   "warning": "warning: idle_slots: git log in <board> failed (fatal: bad revision 'HEAD'): what it reads is left out\n"
+  },
+  {
+   "name": "no git repo warns once, then never",
+   "steps": [
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    }
+   ],
+   "calls": [
+    {
+     "op": "holds",
+     "slug": "none",
+     "want": [
+      "",
+      null
+     ]
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/none.md"
+     ],
+     "want": ""
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/none.md"
+     ],
+     "ref": "HEAD",
+     "want": ""
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/none.md"
+     ],
+     "ref": "HEAD",
+     "want": ""
+    }
+   ],
+   "ref": null,
+   "warning": "warning: idle_slots: git rev-parse in <board> failed (fatal: not a git repository (or any of the parent directories): .git): what it reads is left out\n"
+  },
+  {
+   "name": "a merge that deleted ./stories/<slug>.md, read on origin/HEAD over HEAD",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/merged.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "docs/stories/local.md",
+     "text": "status: ready\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-02-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "-b",
+      "story/merged"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/merged.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "branch deletes"
+     ],
+     "date": "2026-02-02T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/stories/other.md",
+     "text": "status: ready\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "main moves"
+     ],
+     "date": "2026-02-03T12:00:00+0000"
+    },
+    {
+     "git": [
+      "merge",
+      "-q",
+      "--no-ff",
+      "-m",
+      "merge story/merged",
+      "story/merged"
+     ],
+     "date": "2026-02-04T12:00:00+0000"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/remotes/origin/main",
+      "HEAD"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "symbolic-ref",
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/origin/main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/local.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "local only"
+     ],
+     "date": "2026-02-05T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "holds",
+     "slug": "merged",
+     "want": [
+      "c154f8c1ffc3b4a9de046e3ffdacf3dd85092a79",
+      "2026-02-04T12:00:00+00:00"
+     ]
+    },
+    {
+     "op": "holds",
+     "slug": "local",
+     "want": [
+      "",
+      null
+     ]
+    },
+    {
+     "op": "holds",
+     "slug": "other",
+     "want": [
+      "",
+      null
+     ]
+    },
+    {
+     "op": "slots",
+     "args": [
+      "--format=%s",
+      "--diff-filter=D",
+      "--name-status"
+     ],
+     "paths": [
+      "stories/"
+     ],
+     "want": "merge story/merged\n\nD\tdocs/stories/merged.md\n"
+    },
+    {
+     "op": "slots",
+     "args": [
+      "--format=%s",
+      "--diff-filter=D",
+      "--name-status"
+     ],
+     "paths": [
+      "stories/"
+     ],
+     "ref": "HEAD",
+     "want": "local only\n\nD\tdocs/stories/local.md\nmerge story/merged\n\nD\tdocs/stories/merged.md\n"
+    }
+   ],
+   "ref": "origin/HEAD",
+   "warning": ""
+  },
+  {
+   "name": "-G^status: on a story whose status changed on a branch",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/moved.md",
+     "text": "status: blocked\nkind: code\n"
+    },
+    {
+     "write": "docs/stories/still.md",
+     "text": "status: ready\nkind: code\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-03-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "-b",
+      "story/x"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/stories/moved.md",
+     "text": "status: ready\nkind: code\n"
+    },
+    {
+     "write": "docs/stories/still.md",
+     "text": "status: ready\nkind: docs\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "branch edits"
+     ],
+     "date": "2026-03-02T12:00:00+0000"
+    },
+    {
+     "git": [
+      "checkout",
+      "-q",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "merge",
+      "-q",
+      "--no-ff",
+      "-m",
+      "merge story/x",
+      "story/x"
+     ],
+     "date": "2026-03-03T12:00:00+0000"
+    },
+    {
+     "git": [
+      "update-ref",
+      "refs/remotes/origin/main",
+      "HEAD"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "symbolic-ref",
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/origin/main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/moved.md"
+     ],
+     "want": "1772539200\n"
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/still.md"
+     ],
+     "want": "1772366400\n"
+    },
+    {
+     "op": "slots",
+     "args": [
+      "--format=%s",
+      "-G^status:",
+      "--name-status"
+     ],
+     "paths": [
+      "stories/"
+     ],
+     "want": "merge story/x\n\nM\tdocs/stories/moved.md\nadd\n\nA\tdocs/stories/moved.md\nA\tdocs/stories/still.md\n"
+    }
+   ],
+   "ref": "origin/HEAD",
+   "warning": ""
+  },
+  {
+   "name": "a path with a space",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/a b.md",
+     "text": "status: ready\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-04-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/stories/a b.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "merge"
+     ],
+     "date": "2026-04-02T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "holds",
+     "slug": "a b",
+     "want": [
+      "93467f7f531e869a2984966fb2302e70157fd1e2",
+      "2026-04-02T12:00:00+00:00"
+     ]
+    },
+    {
+     "op": "slots",
+     "args": [
+      "-1",
+      "-s",
+      "--format=%ct",
+      "-G^status:"
+     ],
+     "paths": [
+      "stories/a b.md"
+     ],
+     "want": "1775131200\n"
+    },
+    {
+     "op": "slots",
+     "args": [
+      "--format=%s"
+     ],
+     "paths": [
+      "stories/a b.md",
+      "README.md"
+     ],
+     "want": "merge\nadd\n"
+    }
+   ],
+   "ref": "HEAD",
+   "warning": ""
+  },
+  {
+   "name": "a rename is a deletion and an add",
+   "steps": [
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "write": "docs/README.md",
+     "text": "board\n"
+    },
+    {
+     "write": "docs/stories/renamed.md",
+     "text": "status: ready\nthe same text, so git would call it a rename\n"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "add"
+     ],
+     "date": "2026-05-01T12:00:00+0000"
+    },
+    {
+     "git": [
+      "mv",
+      "docs/stories/renamed.md",
+      "docs/stories/kept.md"
+     ],
+     "date": "2026-01-01T00:00:00+0000"
+    },
+    {
+     "git": [
+      "commit",
+      "-qm",
+      "rename"
+     ],
+     "date": "2026-05-02T12:00:00+0000"
+    }
+   ],
+   "calls": [
+    {
+     "op": "holds",
+     "slug": "renamed",
+     "want": [
+      "6a665aa15ecb15d1ebfed7f340d94057355e9e50",
+      "2026-05-02T12:00:00+00:00"
+     ]
+    },
+    {
+     "op": "slots",
+     "args": [
+      "--format=%s",
+      "--name-status"
+     ],
+     "paths": [
+      "stories/"
+     ],
+     "want": "rename\n\nA\tdocs/stories/kept.md\nD\tdocs/stories/renamed.md\nadd\n\nA\tdocs/stories/renamed.md\n"
+    }
+   ],
+   "ref": "HEAD",
+   "warning": ""
+  }
+ ]
+}

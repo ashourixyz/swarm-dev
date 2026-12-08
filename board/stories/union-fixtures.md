@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: port-merge-base
 port: true
-depends_on: [readers-exit, port-wait-pr]
-needs: the epics this one waits on (readers-exit, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+depends_on: [diff-run-shards, readers-exit, port-wait-pr]
+needs: diff-run-shards: this story waits on it, as both edit the same part (v041-fixes-speed). the epics this one waits on (readers-exit, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/merge_fixture.sh:union rig, tests/merge_base_moved_test.sh:union rig, tests/diff_fixtures_merge_union.sh, .github/workflows/diff-run.yml:ten-run step]
 estimate_lines: 220
 easy: false

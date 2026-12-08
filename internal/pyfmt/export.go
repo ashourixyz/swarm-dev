@@ -2,6 +2,8 @@ package pyfmt
 
 // This file gives the packages outside pyfmt the time rules time.go holds under unexported names.
 
+import "time"
+
 // Datetime is a Python datetime as FromISO reads one: aware, or naive and read in time.Local.
 type Datetime = timeDatetime
 
@@ -12,3 +14,10 @@ func FromISO(s string) (Datetime, bool) { return timeFromISO(s) }
 // Timestamp is t.timestamp(): an aware time's instant, or a naive time's in time.Local. A naive
 // time near years 1 and 9999 fails with Python's ValueError text.
 func Timestamp(t Datetime) (float64, error) { return timeTimestamp(t) }
+
+// FromTimestamp is datetime.datetime.fromtimestamp(ts), a naive time in time.Local, failing with
+// Python's text as timeFromTimestamp says.
+func FromTimestamp(ts float64) (Datetime, error) { return timeFromTimestamp(ts) }
+
+// Date is t.date().isoformat(): the day of t's own clock fields, with no zone change.
+func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }

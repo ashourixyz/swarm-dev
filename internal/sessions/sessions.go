@@ -1,8 +1,10 @@
 // Package sessions holds bin/lib/panes.py's session readers as Go, beside the Python copy that
 // agents.sh, lifecycle.sh and panes.py's other importers still run: session_id, session_state,
 // is_prompt, login_expired and turn_since. compare_test.go runs panes.py and the Go over the same
-// agents.tsv files, listings and logs, and fails when either side alone changes. Nothing calls the
-// Go yet.
+// agents.tsv files, listings and logs, and fails when either side alone changes. The binary's
+// _session-mark and _session-took entries (cmd/swarm/session_took.go), which agents.sh's session_mark
+// and session_took run, call SessionID, SessionState and IsPrompt, through took.go's scan; nothing
+// else calls the Go yet.
 //
 // panes.py looks the session id up from agents.tsv and a name inside each reader. Here SessionID
 // does that once, and SessionState, LoginExpired and TurnSince take the id it gives, "" for none.

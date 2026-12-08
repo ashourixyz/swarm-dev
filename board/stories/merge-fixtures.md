@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: port-merge
 port: true
-depends_on: [lead-pr-merge-route, union-fixtures, base-fixtures, readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr]
-needs: lead-pr-merge-route: the --lead route and its refusals, which fx_merge_lead and fx_merge_lead_human run (https://github.com/ashourixyz/swarm-dev/pull/1416). union-fixtures and base-fixtures: their edits of .github/workflows/diff-run.yml's ten-run step, which this extends.; the epics this one waits on (readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
+depends_on: [diff-run-shards, lead-pr-merge-route, union-fixtures, base-fixtures, readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr]
+needs: diff-run-shards: this story waits on it, as both edit the same part (v041-fixes-speed). lead-pr-merge-route: the --lead route and its refusals, which fx_merge_lead and fx_merge_lead_human run (https://github.com/ashourixyz/swarm-dev/pull/1416). union-fixtures and base-fixtures: their edits of .github/workflows/diff-run.yml's ten-run step, which this extends.; the epics this one waits on (readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/diff_fixtures_merge_routes.sh, .github/workflows/diff-run.yml:ten-run step]
 estimate_lines: 290
 easy: false
