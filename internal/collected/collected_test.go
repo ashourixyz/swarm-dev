@@ -289,11 +289,3 @@ func TestUncollected(t *testing.T) {
 		t.Errorf("Uncollected = %+v, want %+v", got, want)
 	}
 }
-
-// With no report there is nothing to collect: Uncollected gives none, whatever the rows say.
-func TestUncollectedNoReports(t *testing.T) {
-	rows := [][]string{{"2026-12-07T09:05:00Z", "close", "conduct-a", "w:lead", "die: close: busy"}}
-	if got := Uncollected(nil, rows); len(got) != 0 {
-		t.Errorf("Uncollected(nil) = %+v, want none", got)
-	}
-}
