@@ -101,7 +101,22 @@ type Repo interface {
 	// PATH unset or empty, every name is an error, where shutil.which falls back to the system's
 	// default path.
 	LookPath(name string) (string, error)
+	// Probe runs the one fixed command probe names from PATH, with no stdin and its output dropped,
+	// and kills it once bound passes. It reports whether the command exited 0 within bound. The error
+	// is only for a program that could not start, a probe it does not know, or a bound that is not
+	// positive.
+	Probe(probe Probe, bound time.Duration) (bool, error)
 }
+
+// Probe is one of the fixed commands Repo.Probe runs, each a start whose time or exit says something
+// about the machine.
+type Probe int
+
+// The commands Repo.Probe runs.
+const (
+	ProbeGitVersion Probe = iota + 1 // git --version: a start that does next to nothing, to time
+	ProbeDockerInfo                  // docker info: exits 0 only when a docker daemon answers
+)
 
 // GitCall is one run of git through Repo.Run.
 type GitCall struct {
