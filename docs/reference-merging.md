@@ -725,7 +725,7 @@ six times that (3 hours), which starts again when the queue takes its group apar
 queue never merges unreviewed. If the PR has already merged at another head, `merge` logs
 `merge merged at head <sha>, not <sha>, ...`, runs reconcile (main has changed) and exits non-zero,
 so the merged code gets a review. A merged PR logs `merge ok`, and a
-`main-ci` wait follows before reconcile, as for a direct merge: the queue ran the PR's checks on its group, but the
+`main-ci` wait follows before reconcile, which the queue's own run may stand for (below): the queue ran the PR's checks on its group, but the
 workflows that run only on a push to the base (a release, a deploy) run where the base was pushed.
 The queue pushes a batch of PRs at its last commit, so `merge` waits on the base's head once it holds
 the PR's merge commit, not on that commit itself. A PR that reads merged
@@ -816,6 +816,19 @@ How the wait for CI on the merge commit polls:
 - Only the base's newest merge reads CI there.
 - When CI on its commit goes red, that merge alone prints `fix-main:` and writes the story.
 - A `--board` or `--release` merge always waits on its own commit, since what it does next needs that commit green.
+
+How a merge through a merge queue reads CI on the base:
+
+- The queue already ran CI on the commit it pushed, so `merge` first asks the binary's `_ci-gate queue-main` whether that run stands for CI on the base.
+- It does when the base requires checks, each of them passed in a `merge_group` run on that commit, none comes from another app or a commit status, and no run of one is red there.
+- A workflow that a push of that commit starts is covered when the queue ran it on that commit and every such run passed.
+- `merge` then waits only for the push runs of the rest, the push-only workflows (a release, a deploy), for up to 30 minutes.
+- Once they pass, it prints `main-ci: ok (queue run on <sha>)` and goes on as after a green main: it may clear a red main, a `--board` merge tells the conductors what it made ready, and a `--release` merge updates the plugin.
+- It clears a red main only once every run on that commit of a check the base requires has passed, the push's runs included; while one still runs, a later reconcile or `wait --lead` clears it.
+- This wait keeps no record in `.swarm/main-waits/`, so an older merge never leaves its own wait to it.
+- When the queue's run does not stand for the base, a push-only run goes red or is still going after 30 minutes, or a read fails, `merge` waits for CI on the base as above, with the same lines.
+- When `queue-main` itself fails, `merge` first prints `warning: could not tell whether the merge queue's run on <sha> stands for CI on <base> (exit <n>: <its last line>), so merge waits for CI there itself`.
+- A direct merge never asks.
 
 Without
 `--board` or `--release` it then runs `swarm.sh reconcile`, also after a red main, since the PR has merged.
