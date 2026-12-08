@@ -4540,8 +4540,8 @@ unpushed_lines() {
 # pass's read budget (LEAD_READ_DEADLINE: no read starts past it; RESEND_HERDR_WAIT seconds a read),
 # and takes a pane resend_pass read this poll from LEAD_READS, never reading it twice; a pane
 # resend_pass failed to read is not read again. LEAD_STUCK keeps each agent's key (herdr's status and
-# the time of the newest own-work entry in its Claude session log, found by report.py's session_log and
-# read by session_mtime.py's last_work, - with no log or no such entry; a write to the log that is no
+# the time of the newest own-work entry in its Claude session log, found by report.Logs.SessionLog and
+# read by sessiontail.LastWork, - with no log or no such entry; a write to the log that is no
 # work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
 # and, for a prompt, when this stop was first found on it (a sixth field no other kind has). A prompt stop found
 # question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
@@ -4630,27 +4630,28 @@ manual_marked() {
 # whose LEAD_STUCK record, as wait --lead last wrote it, has it on a prompt first found question_minutes
 # or more ago, while <herdr agent list> still shows it blocked, idle or done in that pane and its newest
 # own work (prompt_lines' key, past the status) is still the record's: an agent that did work since was
-# answered. N is the whole minutes since. <exit> is the one its prompt: line in LEAD_SEEN names (a prompt
-# over the manual-mode footer adds turning manual mode off), else the user answers it in its pane.
-# status lists these under Waiting on you. Nothing when there is no record, or a read does not parse.
+# answered. Both come from prompt_lines' own rows (the binary's _stuck-rows entry) over <herdr agent
+# list>: the agents it would read this poll, each with its key. N is the whole minutes since. <exit> is
+# the one its prompt: line in LEAD_SEEN names (a prompt over the manual-mode footer adds turning manual
+# mode off), else the user answers it in its pane. status lists these under Waiting on you. Nothing when
+# there is no record, or a read does not parse.
 question_waits() {
+  local rows
   [[ -s "${LEAD_STUCK}" && -n "$1" ]] || return 0
+  # With no binary, binary_run's die ends only the $(...): no rows, so no question.
+  rows="$(binary_run _stuck-rows "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" "$(own_panes)" "${CO_WRITER_ROLES}" \
+    <<< "$1" 2>/dev/null)" || return 0
   # shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from report import session_log; from session_mtime import last_work
-stuck, agents_log, projects, seen = sys.argv[1:5]
-now, limit = int(sys.argv[5]), int(sys.argv[6]) * 60
-live = {(a.get("name"), a.get("pane_id")) for a in json.loads(sys.stdin.read())["result"]["agents"]
-        if a.get("agent_status") in ("blocked", "idle", "done")}
-sessions, exits = {}, {}
-try:
-    for l in open(agents_log, encoding="utf-8", errors="replace"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) == 7:
-            sessions[f[2]] = f[6]
-except OSError:
-    pass
+  python3 -I -c '
+import sys
+stuck, seen, rows = sys.argv[1:4]
+now, limit = int(sys.argv[4]), int(sys.argv[5]) * 60
+# Each agent _stuck-rows keys by its stop (not a carry), and its newest own work: the key past the status.
+work, exits = {}, {}
+for l in rows.split("\n"):
+    f = l.split("\t")
+    if len(f) == 3 and ":" in f[2]:
+        work[(f[0], f[1])] = f[2].split(":", 1)[1]
 try:
     for l in open(seen, encoding="utf-8", errors="replace"):
         l = l.rstrip("\n")
@@ -4660,16 +4661,13 @@ except OSError:
     pass
 for l in open(stuck, encoding="utf-8", errors="replace"):
     f = l.rstrip("\n").split("\t")
-    if len(f) != 6 or f[3] != "prompt" or not f[5].isdigit() or now - int(f[5]) < limit or (f[0], f[1]) not in live:
+    if len(f) != 6 or f[3] != "prompt" or not f[5].isdigit() or now - int(f[5]) < limit or (f[0], f[1]) not in work:
         continue
-    work, path = "-", session_log(projects, sessions.get(f[0], ""))
-    if path:
-        work = str(last_work(path) or "-")
-    if work != f[2].split(":", 1)[-1]:
+    if work[(f[0], f[1])] != f[2].split(":", 1)[-1]:
         continue
     print("  question: %s waiting %d min, exit: %s" % (f[0], (now - int(f[5])) // 60,
           exits.get(f[0], "the user answers it in pane " + f[1])))
-' "${LEAD_STUCK}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_SEEN}" "$(date +%s)" "${CFG_question_minutes}" <<< "$1" 2>/dev/null || true
+' "${LEAD_STUCK}" "${LEAD_SEEN}" "${rows}" "$(date +%s)" "${CFG_question_minutes}" 2>/dev/null || true
 }
 # prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
 # stop already seen stays seen.
@@ -4682,54 +4680,11 @@ prompt_lines() {
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
-  # The candidates, oldest read first (LEAD_STUCK's time; never read, 0), then in herdr's order.
-  rows="$(SWARM_PANES="$(own_panes)" SWARM_ROLES="${CO_WRITER_ROLES}" SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from report import session_log; from session_mtime import last_work
-own, skip = set(os.environ["SWARM_PANES"].split()), set(os.environ["SWARM_ROLES"].split())
-agents = {}
-try:
-    for l in open(sys.argv[1], encoding="utf-8", errors="replace"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) == 7:
-            agents[f[2]] = (f[1], f[6])
-except OSError:
-    pass
-read = {}
-try:
-    for l in open(sys.argv[3], encoding="utf-8", errors="replace"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) in (5, 6) and f[4].isdigit():
-            read[(f[0], f[1])] = (int(f[4]), f[3])
-except OSError:
-    pass
-rows = []
-for a in json.loads(sys.stdin.read())["result"]["agents"]:
-    n, p, st = a.get("name") or "", a.get("pane_id"), a.get("agent_status")
-    if p not in own or not re.fullmatch("[a-z][a-z0-9_-]*", n) \
-            or not re.fullmatch("[A-Za-z0-9]+:[A-Za-z0-9]+", p) or re.search(r"-done\d*$", n):
-        continue
-    # Manual mode outlasts a turn: an agent at work whose pane last showed it keeps its record and line
-    # (key carry, never read), so its next stop in manual mode is the same one.
-    if st not in ("blocked", "idle", "done"):
-        if read.get((n, p), (0, ""))[1] == "manual":
-            rows.append((read[(n, p)][0], n, p, "carry"))
-        continue
-    role, sid = agents.get(n, ("", ""))
-    if role in skip:
-        continue
-    # The newest own-work entry in the log, not its mtime: a write to it that is no work of the agent (a
-    # resume prompt, a compaction, an API error) is the same stop. Its Task subagents logs are left out,
-    # since a subagent still at work would move the key on every poll while the agent sits at one stop.
-    at, path = "-", session_log(sys.argv[2], sid)
-    if path:
-        try:
-            at = str(last_work(path) or "-")
-        except OSError:
-            pass
-    rows.append((read.get((n, p), (0, ""))[0], n, p, st + ":" + at))
-for _, n, p, k in sorted(rows, key=lambda r: r[0]):
-    print("\t".join((n, p, k)))' "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
+  # The candidates, oldest read first (LEAD_STUCK's time; never read, 0), then in herdr's order: the
+  # binary's _stuck-rows entry (cmd/swarm/stuck_rows.go, internal/stuckrows). With no binary, binary_run's
+  # die ends only the $(...), and the poll keeps the prompt: lines it had.
+  rows="$(binary_run _stuck-rows "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" "$(own_panes)" "${CO_WRITER_ROLES}" \
+    <<< "${LEAD_AGENTS}" 2>/dev/null)" \
     || { prompt_seen; return 0; }
   [[ -n "${rows}" ]] || { rm -f "${LEAD_STUCK}"; return 0; }
   # With no process list, a delivery or a wait under way cannot be ruled out.
