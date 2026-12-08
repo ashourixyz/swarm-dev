@@ -31,8 +31,9 @@ var _ iface.Repo = Repo{}
 // It gives the exit code (minus the signal for a git a signal killed) and the bytes git wrote. As
 // report.py's subprocess.run does, it reads git's output to its end, even after git exits while a
 // program git started (an ssh, say) still holds it, and stops reading at the bound. TimedOut is set
-// when the bound passed before git and its output were done. The error is only for a git that could
-// not start, or a bound that is not positive.
+// when the bound passed before git
+// and its output were done. The error is only for a git that could not start, or a bound that is
+// not positive.
 func (Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 	if call.Bound <= 0 {
 		return iface.GitResult{}, errBound
