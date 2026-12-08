@@ -135,6 +135,8 @@
 # (1.234) <seconds> and the load column (0.52, or -) <load>. A value of another shape is left as it is.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
+# In a calls stream, the swarm.sh pid in clean_env's marker ("agent environment ready <pid>.<try>", as %q
+# quotes it) becomes <pid>, and its try stays.
 # A step's label line ("@@ [<argv>] <first call>") gets the same mask, in its argv and its call.
 #
 # With --stage, --only or --draft, tests/diff_allow.py compares the streams once every fixture has
@@ -341,6 +343,7 @@ normalize() {
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
+    if ($f =~ /^calls:/) { s/(?<=agent\\ environment\\ ready\\ )\d+(?=\.\d+(?:\s|$))/<pid>/g }
     if ($f =~ m{/\.swarm/run-times\.tsv$}) {
       $nl = chomp; @c = split /\t/, $_, -1;
       $c[2] = "<seconds>" if @c > 2 && $c[2] =~ /^\d+\.\d{3}$/;

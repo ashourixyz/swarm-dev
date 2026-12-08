@@ -10,6 +10,7 @@ gate_next_cached
 next
 outcomes
 resend_delivery
+restart_took
 retro_sections
 status
 trusted_git

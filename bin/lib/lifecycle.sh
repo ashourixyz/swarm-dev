@@ -1315,22 +1315,13 @@ recorded_current() {
   echo "${cur}"
 }
 
-# restart_took <session> — succeed when Claude session <session>'s main log (report.py's session_log)
-# holds a user prompt (panes.py's is_prompt, not a Task subagent's entry): its brief, or a later one,
-# landed. Fails with no log.
+# restart_took <session> — succeed when Claude session <session>'s main log (report.Logs.SessionLog)
+# holds a user prompt (sessions.IsPrompt, not a Task subagent's entry): its brief, or a later one,
+# landed. Fails with no log. The binary's _restart-took entry (cmd/swarm/restart_took.go) reads it. It
+# runs in a subshell of its own: with no binary, binary_run's die ends only that subshell, so the
+# restart goes on and starts a fresh builder, as a failed python3 did.
 restart_took() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import is_prompt; from report import session_log
-path = session_log(sys.argv[1], sys.argv[2])
-for l in (open(path, errors="replace") if path else ()):
-    try:
-        d = json.loads(l)
-    except ValueError:
-        continue
-    if isinstance(d, dict) and d.get("type") == "user" and not d.get("isSidechain") and is_prompt(d):
-        sys.exit(0)
-sys.exit(1)' "${CLAUDE_PROJECTS}" "$1" 2>/dev/null
+  ( binary_run _restart-took "${CLAUDE_PROJECTS}" "$1" ) 2>/dev/null
 }
 
 # restart_resume <slug> <tab> <wt> "<session> <resume>" <names> — reopen <slug>'s builder's Claude session
