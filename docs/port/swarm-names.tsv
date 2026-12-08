@@ -53,6 +53,7 @@ SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/board.sh bin/lib/
 SWARM_LABEL	handoff	bin/swarm.sh
 SWARM_LADDER	handoff	bin/lib/flow_review_loops.py bin/lib/reports.sh
 SWARM_LATEST_URL	seam	bin/swarm.sh
+SWARM_LEAD_DRIVE	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_HEADS_EVERY	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_HERDR_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh

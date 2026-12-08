@@ -32,6 +32,10 @@ The stall rule skips those lines, because none is a sign of life.
   A `swarm.sh review` that hands a PR to the user from the review agent's own pane, under `merge = human` with no HLD `merge` grant, retires the agent too, and its waiter writes the same line.
   A `merge --board` that lands an epic's Finish PR starts the same waiter for the epic's conductor, which logs `close-when-idle conduct-<epic>` the same way; its `left open:` also says when the lead had not yet tried collect's close.
 - `codex-review`: When `codex-review` retries codex after a rate limit, it writes a `codex-retry` line, not a second incident: target `codex-<story>` (`codex-<base>` with no `SWARM_STORY`), outcome `rate limit: retrying in <N> s`, and the same tail as its `codex-limit` incident ([§ Building](reference-building.md#building)).
+- `drive`: Each step a tick of the drive runs (each `wait --lead` poll's, [reference-lead.md § The lead](reference-lead.md#the-lead)) writes one line: command `drive`, target the step's form (`close`, `tell`, `finish`, `review` or `tidy`), outcome `ok` or `failed`.
+  It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
+  A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
+  The step's own `swarm.sh` command (`close`, `tell`, `finish`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
 - `incident`: Something that went wrong is an `incident` line, its outcome `<kind>: <detail>`, which `flow`'s `incidents` section counts.
   An incident on an agent (`api-error`, `model-error`, `auto-denied`, `stalled`, `wait-timeout`, `login`, `stale-blocked`, `sign-blocked`, `sign-clear`, `idle-no-pr`, `codex-limit`, `codex-unreachable`) ends in a `slug=<slug> role=<role>` tail.
   `role=` is the agent's role in `.swarm/agents.tsv`, and is absent when the agent has no line there.
@@ -175,6 +179,7 @@ Callers can pass fields of their own, which come before `version=`:
 
 - `codex-review` passes `slug=`, `role=` and `codex=` on its own line.
 - `decline-only` passes `round=` and `verdict=`.
+- `drive` passes `on=` and, when the step's command exited non-zero, `exit=`.
 - `first-green` passes `sha=`.
 - The incident lines above pass `slug=` and `role=`.
 - `intervene` passes `cause=`.

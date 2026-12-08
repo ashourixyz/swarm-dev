@@ -38,6 +38,8 @@ resend_project() {
   resend_poll_script
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("CLAUDE_PROJECTS_DIR=${ROOT}/claude-config/projects" HERDR_ENV=1 HERDR_PANE_ID=w:lead)
+  # The poll's drive tick is off: these fixtures compare resend_pass, and a base from before the drive runs none.
+  FX_ENV+=(SWARM_LEAD_DRIVE=off)
   FX_CMD=(bash "${ROOT}/poll.sh" "${TREE}/bin/swarm.sh" "${RESEND_BACKLOG}")
   FX_CALLS=("herdr agent list")
 }

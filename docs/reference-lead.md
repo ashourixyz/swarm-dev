@@ -172,7 +172,7 @@ on stderr in place of a traceback, so a check that keeps failing warns on every 
 warning when the check fails.
 The PR heads are read with gh only on a run's first read and then at most once every 5 minutes
 (`SWARM_LEAD_HEADS_EVERY`, 300 seconds). Each of those reads writes every review item's result to
-`.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call. A PR in review
+`.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call of their own; a due tick of the drive (below) reads gh in its reconcile and stalls. A PR in review
 therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
@@ -188,6 +188,31 @@ The lead handles each line at once and starts it again. It keeps what it last sa
 `.swarm/lead/seen`, so an item that lands between two runs wakes the next one. A new run stops
 any earlier one, so only one is ever watching. It edits the board only to write the fix-main story of a red
 base, through a run of its own, and to retire that story once the base reads fixed (both below).
+Its tick of the drive (below) makes every other change.
+
+**Each poll runs a tick of the drive, so the lead needs no loop of its own.**
+Before it reads the queue, each poll of `wait --lead` runs the binary's `_drive tick` (`cmd/swarm/drive.go`), unless `SWARM_LEAD_DRIVE` is `off`.
+A tick is due once 10 minutes have passed since the last one began, and at once when none has run; on the polls between, it prints nothing and runs nothing.
+One tick runs at a time: it holds `.swarm/drive/pid`, and a tick that finds a live holder does nothing.
+A newer `wait --lead` that takes over leaves the old run's tick to finish or die, and that lock covers both.
+A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own bash runs neither.
+It then does the steps a lead's `/loop` did by hand:
+- `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
+- `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
+- `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
+- `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
+
+It never acts on a `kind: lead` story or epic, and never merges, releases or edits code.
+While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor.
+Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
+Those lines do not end the wait.
+Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake held for load, or a report it could not keep.
+A need is printed once while it stands, and again only after it goes away and comes back.
+A lock a dead tick left is the exception: its `need: lock: ...` line comes on every poll until the lead removes the lock, as no tick runs until then.
+A poll whose tick printed a `need:` line still reads the queue, then returns 0, as one with a queue item does.
+Neither kind of line goes into `.swarm/lead/seen` or logs a `lead-woken` line.
+The tick logs each step in events.tsv as `drive <form> ok|failed` ([reference-logs.md](reference-logs.md)).
+A tick that fails, such as one with no binary or a board it cannot read, prints a warning on stderr, and the wait goes on.
 
 **A story PR left unmerged, or conflicting with its base, wakes the lead too.** The same heads pass that
 reads the PR heads (on a run's first read, then at most once every `SWARM_LEAD_HEADS_EVERY` seconds) lists
@@ -934,7 +959,7 @@ A story or epic changed since the read started makes the next stop read the step
 A kept `collect` step is read again too, since collecting it changes no story or epic.
 The board and the panes the hook checks to tell whether the step has started are read on every stop.
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
-That suits a lead that `/loop` drives, which wakes on its own schedule.
+That suits a lead that waits on `wait --lead` between turns: each poll's tick of the drive (above) does the steps a `/loop` did.
 
 **The lead's Stop hook reads the project the session started in.**
 The hook looks for the lead from the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`), and from the shell's current folder only when there is none.
@@ -1166,3 +1191,7 @@ One held because its merge of the base dropped base lines is `merge: <slug> <PR 
 One whose check could not run is `merge: <slug> <PR URL> (held: dropped base lines unchecked: <why>; exit: the user checks the merge by hand and merges it, or runs swarm.sh merge again)`.
 Every other exit but a KILL or a failure before the run starts prints one line too: `timeout:` at its timeout (exit 1), `replaced:` when a newer run stopped it (exit 143), and `wait-failed: exit <rc>` on an error, with that exit code ([§ The lead](reference-lead.md#the-lead)).
 `wait --lead 0` prints nothing when nothing is new.
+Each poll first runs a tick of the drive, unless `SWARM_LEAD_DRIVE` is `off` ([§ The lead](reference-lead.md#the-lead)).
+A tick prints `drive: <form>` for each step it ran, which does not end the wait.
+It prints `need: <line>` for each new thing that needs a person, which ends the wait with exit 0 once that poll's queue read is done.
+Each step is logged in events.tsv as `drive <form> ok|failed` ([reference-logs.md](reference-logs.md)).
