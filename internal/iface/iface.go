@@ -22,6 +22,36 @@ type AgentRunner interface {
 	// holds, killing herdr once bound passes. The error is for a herdr that could not start, that
 	// failed, or that bound cut short.
 	Agents(bound time.Duration) ([]byte, error)
+	// Processes runs ps -A -o columns from PATH and gives its stdout, killing ps once bound passes.
+	// The error is for a ps that could not start, that failed, or that bound cut short.
+	Processes(columns string, bound time.Duration) (string, error)
+	// FileHeld reports whether a process holds path, made absolute and its symlinks resolved, open. It
+	// reads /proc/*/fd where /proc/self/fd is a folder, and otherwise runs lsof -t -w -- <path> from
+	// PATH, either stopped once bound passes. Only lsof's exit 1 with nothing on stdout or stderr is not
+	// held, and its exit 0 is held. The error says it is not known: path is no regular file, the scan
+	// or lsof was cut short by bound, or lsof could not start or gave any other exit or output.
+	FileHeld(path string, bound time.Duration) (bool, error)
+	// ReadPane runs herdr agent read <pane> --source recent-unwrapped from PATH and gives its stdout,
+	// killing herdr once bound passes. cut reports that bound passed first, or was not positive so
+	// herdr never started; the text is then empty. The error is for a herdr that could not start, that
+	// failed, or that bound cut short; on a failed exit the text is still what herdr printed.
+	ReadPane(pane string, bound time.Duration) (text string, cut bool, err error)
+	// Events dials herdr's unix socket at socket, giving up at deadline. The error is for a socket that
+	// could not be reached by then.
+	Events(socket string, deadline time.Time) (EventStream, error)
+}
+
+// EventStream is one connection to herdr's socket, which reads and writes one line at a time.
+type EventStream interface {
+	// Send writes line and a newline, giving up at deadline. A line holding a newline is refused.
+	Send(line []byte, deadline time.Time) error
+	// ReadLine gives the next line herdr sent, without its newline, giving up at deadline however
+	// slowly herdr sends it. Part of a line read before the deadline is kept for the next call. Past
+	// the deadline the error wraps os.ErrDeadlineExceeded; once herdr closes the connection it wraps
+	// io.EOF.
+	ReadLine(deadline time.Time) ([]byte, error)
+	// Close closes the connection.
+	Close() error
 }
 
 // CodeHost reads and changes pull requests, checks and merges. gh is its one implementation
@@ -53,13 +83,24 @@ type GhResult struct {
 	CutShort bool
 }
 
-// Repo reads and changes the git repository and its worktrees. git is its one implementation
-// (internal/adapter/git).
+// Repo reads and changes the git repository and its worktrees, and runs the signer programs git
+// names. git is its one implementation (internal/adapter/git).
 type Repo interface {
 	// Run runs git -C call.Dir with call.Args, with no stdin and call.Env added to the process's own
 	// environment, and kills it once call.Bound passes. The error is only for a git that could not
 	// start, or a Bound that is not positive.
 	Run(call GitCall) (GitResult, error)
+	// RunSigner is only for git and the signer programs git names (gpg, gpg-connect-agent, ssh-add,
+	// ssh-keygen). It runs call.Argv with no stdin and stderr dropped, in a session of its own, and
+	// kills that whole process group once call.Bound passes. The error is only for a program that
+	// could not start, an empty Argv, or a Bound that is not positive.
+	RunSigner(call SignerCall) (SignerResult, error)
+	// LookPath gives the path a bare name finds on PATH, as shutil.which does. A name found through a
+	// relative entry of PATH (an empty one, ".", or any other folder that is not absolute) is an
+	// error, so the caller treats it as not found, where shutil.which gives the relative path. With
+	// PATH unset or empty, every name is an error, where shutil.which falls back to the system's
+	// default path.
+	LookPath(name string) (string, error)
 }
 
 // GitCall is one run of git through Repo.Run.
@@ -76,6 +117,20 @@ type GitResult struct {
 	Stdout   string // the bytes git wrote to its stdout, unchanged
 	Stderr   string // the bytes git wrote to its stderr, unchanged
 	TimedOut bool   // the bound passed before git and its output were done; Code and the output are then what it left
+}
+
+// SignerCall is one run of git, or of a signer program git names, through Repo.RunSigner.
+type SignerCall struct {
+	Dir   string        // the folder the program runs in; "" runs it in the caller's own, as sign_call does
+	Bound time.Duration // how long the program's process group may run before it is killed; must be positive
+	Argv  []string      // the program, a path or a bare name found on PATH as LookPath finds it, then its arguments
+}
+
+// SignerResult is what one run through Repo.RunSigner gave.
+type SignerResult struct {
+	Code     int    // the exit status, or minus the signal that killed the program, as Python's returncode
+	Stdout   string // the bytes the program wrote to its stdout, raw; the caller reads them as text
+	TimedOut bool   // the bound passed before the program and its output were done, and its group was killed
 }
 
 // Store reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It
@@ -101,6 +156,10 @@ type Store interface {
 	// does not start with a dot matches no dot name. Its one error is filepath.ErrBadPattern, which a
 	// pattern with an empty, . or .. level gets too.
 	Glob(dir, pattern string) ([]string, error)
+	// ReadDir returns path's entries sorted by name, dot names included, each with its type and a
+	// symlink not followed, as os.listdir and os.walk list a folder. Its error is the *fs.PathError the
+	// os gave, so a caller can read its errno, such as ENOENT or ENOTDIR.
+	ReadDir(path string) ([]fs.DirEntry, error)
 	// IsFile reports whether path, its symlinks followed, is a regular file, as os.path.isfile does.
 	IsFile(path string) bool
 	// MkdirAll makes path and each missing folder above it, as mkdir -p does, returning the os error.
@@ -111,6 +170,10 @@ type Store interface {
 	// WriteFile makes path hold data and nothing else, as Python's open(path, "w") and one write do,
 	// returning the os error.
 	WriteFile(path string, data []byte) error
+	// KeepMeta sets dest's permission bits to src's mode & 0o777 and its access and modification times
+	// to src's, to the nanosecond, as os.chmod and os.utime(ns=...) do, following symlinks, returning
+	// the os error.
+	KeepMeta(src, dest string) error
 	// Rename moves the file oldpath to newpath, over any file there, as Python's os.replace does,
 	// returning the os error.
 	Rename(oldpath, newpath string) error
@@ -128,6 +191,16 @@ type Store interface {
 	WriteLine(path, line string) error
 	// AppendLines adds each line, with a newline, to the end of path, making the file if it is missing.
 	AppendLines(path string, lines []string) error
+	// ReadTail returns path's bytes from n before its end to the end, all of them for a file shorter
+	// than n, and the size the file had. Its error wraps fs.ErrNotExist for a missing path.
+	ReadTail(path string, n int64) (tail []byte, size int64, err error)
+	// ReadFrom returns path's bytes past offset, none for an offset at or past its end. Its error
+	// wraps as ReadTail's does.
+	ReadFrom(path string, offset int64) ([]byte, error)
+	// WalkFiles returns each regular file under dir, at any depth, whose name ends in suffix, mapped
+	// to its mtime. dir is taken literally, and a dot name below it is skipped, as Python's recursive
+	// glob of **/*<suffix> skips it. Its error is the os error for a dir that cannot be listed.
+	WalkFiles(dir, suffix string) (map[string]time.Time, error)
 	// PythonVersion runs python3 --version from PATH and gives what it printed, killing python3 once
 	// bound passes: the one program the store runs, for doctor's check of the Python bin/lib needs. The
 	// error is for a python3 that could not start, that failed, or that bound cut short.

@@ -1,5 +1,6 @@
 // Package git is the one implementation of iface.Repo. It runs the git program found on PATH, so the
-// tests' stub git keeps working.
+// tests' stub git keeps working. It also runs the signer programs git names, such as gpg and
+// ssh-keygen, and finds a program on PATH.
 package git
 
 import (
@@ -13,7 +14,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// errBound is Run's error for a bound that is not positive.
+// errBound is Run's and RunSigner's error for a bound that is not positive.
 var errBound = errors.New("git: the bound must be positive")
 
 // Repo reads and changes the repository through git.

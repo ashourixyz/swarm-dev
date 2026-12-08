@@ -1,0 +1,22 @@
+not json
+[1, 2]
+{"no": "slug"}
+{"slug": 5, "results": {}}
+{"slug": "quarter", "results": {"merged_at": "0000"}}
+{"slug": "old-null", "results": null}
+{"slug": "old-null", "results": {"merged_at": "dup"}}
+{"slug": "old-list", "results": []}
+{"slug": "old-falsey", "results": ""}
+{"slug": "old-zero", "results": 0}
+{"slug": "old-false", "results": false}
+{"slug": "old-empty", "results": {}}
+{"z": 1, "slug": "old-nested", "results": {"merged_at": "2026-01-01T00:00:00Z", "b": {"y": 1.234567, "x": [1e-05, 0.0001, {"k2": 1e16, "k1": 1.2345678901234568e+17}], "n": NaN, "a": -0.0, "i": 123456789012345678901234567890}}, "a": "é\ud800🚀"}
+{"slug": "old-float", "results": {"merged_at": 1.5, "cost_usd": 0.30000000000000004}}
+{"slug": "old-none-at", "results": {"pr": 1}}
+
+   
+{"slug": "old-dup-key", "slug": "old-dup-key-last", "results": {"merged_at": "2026-01-02"}}
+{"slug": "old-bad-utf8-�", "results": {"merged_at": "2026-01-03"}}
+{"slug": "old-cr", "results": null}
+{"slug": "old-unicode-é", "results": {"merged_at": "2026-01-04"}}
+{"slug": "old-last-line", "results": {"merged_at": "2026-01-05"}}

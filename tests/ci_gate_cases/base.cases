@@ -2,7 +2,7 @@
 # head's rule for a base's head. A commit status alone counts, but with no check run and no status
 # nothing has concluded. A red head prints its red checks alone; exit 1 is red, 2 waiting.
 # tests/ci_gate_cases_test.sh says how to read this file.
-sides: python
+sides: python go
 
 case a green check run is green
 args base o/r abc1234
@@ -144,3 +144,8 @@ gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
 want out error unreadable answer for repos/o/r/commits/abc1234/check-runs?per_page=100
 want exit 3
 want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+
+case no sha is an error
+args base o/r
+want out error list index out of range
+want exit 3
