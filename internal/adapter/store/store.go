@@ -281,7 +281,7 @@ func joinRaw(base, name string) string {
 }
 
 // ReadTail returns path's bytes from n before its end to the end, and the size the file had, as
-// session_mtime.py's last_work and log_turn_over.py's ended read a session log from its end: the size
+// session_mtime.py's last_work and internal/sessiontail's Ended read a session log from its end: the size
 // is where a seek to the end lands, and the bytes run from max(size-n, 0) to the end the read finds,
 // so a file that grows between the two gives more than n. A file shorter than n gives all of it, and
 // an n of 0 or less gives none. Its error is the os error, which wraps fs.ErrNotExist for a missing
