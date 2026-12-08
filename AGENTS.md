@@ -121,7 +121,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](#working-on-this-repository).
 - `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
-- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
+- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 
 ### Cost
 
@@ -163,7 +163,7 @@ Watching:
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
 - `swarm.sh stalls`: every stall `next`'s 30-second limit can cut, one line each with its age and exit; read-only.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
-- `swarm.sh tidy [--yes]`: close empty panes and retired agents' panes, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.

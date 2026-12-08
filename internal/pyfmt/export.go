@@ -21,3 +21,6 @@ func FromTimestamp(ts float64) (Datetime, error) { return timeFromTimestamp(ts) 
 
 // Date is t.date().isoformat(): the day of t's own clock fields, with no zone change.
 func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
+
+// Repr is repr(s) of a str, as numRepr writes it.
+func Repr(s string) string { return numRepr(s) }

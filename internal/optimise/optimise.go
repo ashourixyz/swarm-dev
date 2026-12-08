@@ -74,6 +74,7 @@ func Findings(in Input) []Finding {
 	out = append(out, holdFindings(ev, since, in.LastCommits)...)
 	out = append(out, localFindings(runs, in.CI)...)
 	out = append(out, settingFindings(in.Settings, runs, in.CI)...)
+	out = append(out, stackFindings(in.Settings, ev, since)...)
 	out = append(out, tidyMinutesFinding(in.Settings["tidy_minutes"], ev, in.Now)...)
 	out = append(out, tidyFindings(ev, in)...)
 	sort.SliceStable(out, func(i, j int) bool {

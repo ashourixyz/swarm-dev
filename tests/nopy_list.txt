@@ -36,6 +36,7 @@ session_id_body python3
 agent_where_body python3
 restart_took_body python3
 where python3
+outcomes_join_body python3
 session_took_body python3
 session_mark_body python3
 turn_over_body python3
