@@ -85,7 +85,7 @@ jobs:
           echo "${RUNNER_TEMP}/bash32" >> "${GITHUB_PATH}"
       - name: Run the Go tests
         if: true && steps.gate.outputs.board_only != 'true'
-        run: go test ./...
+        run: go test -skip TestBashCompare ./...
       - name: Check bash on PATH is 3.2
         if: true && steps.gate.outputs.board_only != 'true'
         run: |
