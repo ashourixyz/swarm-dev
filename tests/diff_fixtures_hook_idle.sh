@@ -13,9 +13,12 @@
 # every call, and the command: agent-state.sh idle as hooks.json runs it, <json> its stdin. It sets
 # CLAUDE_PLUGIN_ROOT itself, as speed_run.sh sets none. It builds the tree's binary first, as
 # binary_path does for a git checkout, so the hook finds <tree>/swarm. A tree with no .git gets make
-# test's SWARMDEV_BIN from diff_run.sh (PASS_BIN), and binary_path only checks it.
+# test's SWARMDEV_BIN from diff_run.sh (PASS_BIN), and binary_path only checks it. Only a tree with
+# _agent-idle's marker builds: an older one (a base before it, or v0.31.2, the stage run's, which has no
+# bin/lib/binary.sh) has a hook with no Go path. A build that fails fails the fixture.
 idle_agent() {
-  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) > /dev/null
+  [[ ! -f "${TREE}/bin/ported/_agent-idle" ]] \
+    || ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) > /dev/null
   printf 'claude\n--resume\nsess-1\n--name\nbuilder a\n' > "${ROOT}/resume.argv"
   printf '#!/bin/sh\nexit 0\n' > "${ROOT}/herdr-stub"; chmod +x "${ROOT}/herdr-stub"
   printf '%s\n' "$1" > "${ROOT}/hook.json"
