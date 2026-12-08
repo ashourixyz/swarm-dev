@@ -3116,10 +3116,11 @@ heads_green() {
       LEAD_CACHED=1
     else
       [[ "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] || { rc=2; continue; }
-      g=0; within "${LEAD_PRS_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" "${base}" "${n}" "${changed}" \
+      g=0; within "${LEAD_PRS_WAIT}" "$(gate_bin)" _ci-gate head "${repo}" "${head}" "${base}" "${n}" "${changed}" \
         </dev/null >/dev/null 2>&1 || g=$?
-      # A read that failed (3) or was cut off (within's 142) is no answer: unread, never red.
-      [[ ${g} -eq 0 ]] || { [[ ${g} -eq 3 || ${g} -eq 142 ]] || { LEAD_RED="${url} ${head}"; return 1; }; rc=2; continue; }
+      # A read that failed (3), was cut off (within's 142) or never started (within's 127: gate_bin found
+      # no binary, as when a checkout's Go does not build) is no answer: unread, never red.
+      [[ ${g} -eq 0 ]] || { [[ ${g} -eq 3 || ${g} -eq 142 || ${g} -eq 127 ]] || { LEAD_RED="${url} ${head}"; return 1; }; rc=2; continue; }
     fi
     echo "${url} ${head}" >> "${LEAD_GREEN}.new"
   done
@@ -3526,7 +3527,7 @@ lead_bases() {
     if [[ "${v}" == green ]] && (( now - at >= LEAD_BASE_RECHECK )); then
       line="${old}"
     else
-      rc=0; out="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" base "${nwo}" "${head}" </dev/null 2>/dev/null)" || rc=$?
+      rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${nwo}" "${head}" </dev/null 2>/dev/null)" || rc=$?
       case ${rc} in 0) nv=green ;; 1) nv=red ;; 2) nv=pending ;; *) nv=unread ;; esac
       if [[ "${nv}" == unread ]]; then lead_base_failed "${nwo} ${base}" "read CI on ${base} of ${nwo}"; else lead_base_read "${nwo} ${base}"; fi
       # A CI read that fails, on the line's head or a new one, replaces nothing: the line stands as last read. A red
@@ -4318,7 +4319,7 @@ main_red_run() {
   head="$(within "${BASE_HEAD_WAIT}" gh api --jq .sha "repos/${LEAD_NWO}/commits/$2" </dev/null 2>/dev/null)" || head=""
   [[ "${head}" =~ ^[0-9a-f]{40}$ ]] || die "_fix-main: cannot read the head of $2; no fix-main story written"
   [[ "${head}" == "$3" ]] || { echo "stale: $2 is at ${head:0:7} now, not ${3:0:7}; no fix-main story written"; return 0; }
-  rc=0; out="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" base "${LEAD_NWO}" "$3" </dev/null 2>/dev/null)" || rc=$?
+  rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${LEAD_NWO}" "$3" </dev/null 2>/dev/null)" || rc=$?
   case ${rc} in
     1) ;;
     0) echo "stale: CI on $2 at ${3:0:7} reads green now; no fix-main story written"; return 0 ;;
@@ -4328,14 +4329,14 @@ main_red_run() {
   # The red checks' names, as clear_red_main takes them from main-red.
   while IFS= read -r n; do [[ -z "${n}" ]] || names+=("${n}"); done \
     <<< "$(awk '{ n = split($0, c, "; "); for (i = 1; i <= n; i++) { sub(" \\((" r ")\\)( .*)?$", "", c[i]); print c[i] } }' r="${CI_CONCLUSIONS}" <<< "${out%%$'\n'*}")"
-  rc=0; why="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" fixed "${LEAD_NWO}" "$3" "$2" "$3" "$(board_paths)" \
+  rc=0; why="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate fixed "${LEAD_NWO}" "$3" "$2" "$3" "$(board_paths)" \
     ${names[@]+"${names[@]}"} </dev/null 2>/dev/null)" || rc=$?
   if (( rc == 0 )); then
     echo "not required: CI on $2 at ${3:0:7} is red only on checks $2 does not require; no fix-main story written"; return 0
   fi
   # A red check the base requires (ci_gate required) is a red it requires, whatever fixed waits on: with a required
   # check absent, fixed counts every check, so its own red entries cannot tell. A list it cannot read names none.
-  req="$(within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" required "${LEAD_NWO}" "$2" </dev/null 2>/dev/null)" || req=""
+  req="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate required "${LEAD_NWO}" "$2" </dev/null 2>/dev/null)" || req=""
   hard=""; for n in ${names[@]+"${names[@]}"}; do if grep -qxF -- "${n}" <<< "${req}"; then hard=1; fi; done
   why="$(tr ';' '\n' <<< "${why%%$'\n'*}")"
   if (( rc == 1 )) && [[ -z "${hard}" ]]; then

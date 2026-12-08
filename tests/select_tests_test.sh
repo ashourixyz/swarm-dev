@@ -269,7 +269,7 @@ check "a dropped-lines Go file selects the tests that drive its check (dropped_l
 check "a change to ci_gate's Go alone selects ci_gate_cases_test.sh, which runs its case files on the binary, beside the Go floor, and no other" \
   "$(sel "mkdir -p internal/merge && echo 'package merge' > internal/merge/cigate.go; ${commit}")" \
   "$(lines tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
-check "a change to the _poll-cache entry alone selects poll_cache_lock_test.sh, which runs it beside poll_cache.py, with the merge row's tests, and no other" \
+check "a change to the _poll-cache entry alone selects poll_cache_lock_test.sh, which runs its command form and lock, with the merge row's tests, and no other" \
   "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/pollcache.go; ${commit}")" \
   "$(lines tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh)"
 check "a marker under bin/ported/ selects the tests that read the markers, binary_dispatch_test.sh and the port list tests, and no other" \

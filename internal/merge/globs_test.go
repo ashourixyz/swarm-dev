@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestMatch holds glob and match to ci_gate.py's match: each want is what python3 3.14 printed for
+// TestMatch holds glob and match to the Python ci_gate's match: each want is what python3 3.14 printed for
 // the same patterns and path.
 func TestMatch(t *testing.T) {
 	cases := []struct {
@@ -61,7 +61,7 @@ func TestMatch(t *testing.T) {
 }
 
 // TestGlobBadPattern holds what glob refuses: each is a *badPattern naming the pattern, with this
-// text. py is how ci_gate.py reads it, on python3 3.14 and on 3.9 where they differ.
+// text. py is how the Python ci_gate reads it, on python3 3.14 and on 3.9 where they differ.
 func TestGlobBadPattern(t *testing.T) {
 	cases := []struct {
 		pattern string
@@ -116,7 +116,7 @@ func TestMatchReadsEveryPattern(t *testing.T) {
 	}
 }
 
-// TestCovers holds covers to ci_gate.py's covers: each want is what python3 3.14 printed for the
+// TestCovers holds covers to the Python ci_gate's covers: each want is what python3 3.14 printed for the
 // same filters, base and files ("error" where it raised re.error).
 func TestCovers(t *testing.T) {
 	known := func(paths ...string) fileList { return fileList{paths: paths, known: true} }
@@ -165,7 +165,7 @@ func TestCovers(t *testing.T) {
 	}
 }
 
-// TestOnBoard holds onBoard to ci_gate.py's on_board on tests/merge_base_moved_test.sh's paths, over
+// TestOnBoard holds onBoard to the Python ci_gate's on_board on tests/merge_base_moved_test.sh's paths, over
 // board_paths for a board at the root and for one in a folder named notes*.
 func TestOnBoard(t *testing.T) {
 	root := []string{"stories/", "epics/", "hld/", "Board.base", ".obsidian/", "retros/*.md"}

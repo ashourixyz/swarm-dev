@@ -1,9 +1,8 @@
 package merge
 
-// The workflows a commit should start: ci_gate.py's expected, for the push a merge makes, and
+// The workflows a commit should start: the Python ci_gate's expected, for the push a merge makes, and
 // pr_tree, inactive and pr_expected, for a PR head's pull_request, with head_expected's memo of
-// pr_expected's answer (bin/lib/ci_gate.py:606-660, :678-686). Nothing runs them yet: until the
-// switch, ci_gate.py's copy decides.
+// pr_expected's answer (the Python ci_gate's lines 606-660, :678-686). The binary's _ci-gate entry runs them.
 //
 // Where Python's Err embeds its exception's text (pr_tree's %r), the Go prints its own words after
 // the same prefix. inactive reads through pages, so through the poll cache when the call sets one up,
@@ -61,13 +60,16 @@ type expectCall struct {
 }
 
 // headCall is head_expected's call: head sha of repo, and the arguments after it, <base> <pr>
-// <changed> and, optionally, the memo file.
+// <changed> and, optionally, the memo file. With runsRead set, runs are sha's workflow runs, in the
+// shape shaRuns gives them (poll's, from its GraphQL read), and headExpected reads none.
 type headCall struct {
 	repo, sha string
 	args      []string
+	runs      []*Object
+	runsRead  bool
 }
 
-// expected is ci_gate.py's expected: the workflows at the merge commit c.sha whose push filters
+// expected is the Python ci_gate's expected: the workflows at the merge commit c.sha whose push filters
 // cover a push of the PR's files to c.base, in the listing's order. The PR's files are read only when
 // there is a workflow. A workflow the trigger reader does not read is an Unread, its path put before
 // the reader's text, and a pattern glob refuses is its badPattern: either ends the run.
@@ -106,7 +108,7 @@ func pushWant(texts []workflowFile, base string, files fileList) ([]string, erro
 	return want, nil
 }
 
-// prTree is ci_gate.py's pr_tree: the commit GitHub runs PR n's pull_request workflows from, its
+// prTree is the Python ci_gate's pr_tree: the commit GitHub runs PR n's pull_request workflows from, its
 // merge commit once that merges sha, else sha. A merge ref GitHub has not made (a 404 or 422) gives
 // sha, as does a stale one, whose parents past the first do not hold sha. Any other failed read is
 // passed on as it is. An answer that is not text, not JSON or not a commit as Python reads one is the
@@ -179,7 +181,7 @@ func mergeOf(out, sha string) (any, bool, error) {
 	return merge, merges, nil
 }
 
-// inactive is ci_gate.py's inactive: the pyKey of the path of each workflow whose state is not
+// inactive is the Python ci_gate's inactive: the pyKey of the path of each workflow whose state is not
 // active (disabled by hand, for inactivity, on a fork), which Actions runs none of. A path that is a
 // list or an object is Python's TypeError, an error that is not an Err.
 func (h hostCalls) inactive(ctx context.Context, repo string) (map[string]bool, error) {
@@ -201,7 +203,7 @@ func (h hostCalls) inactive(ctx context.Context, repo string) (map[string]bool, 
 	return off, nil
 }
 
-// prExpected is ci_gate.py's pr_expected: the workflows at prTree that a pull_request into c.base,
+// prExpected is the Python ci_gate's pr_expected: the workflows at prTree that a pull_request into c.base,
 // with PR n's files at head c.sha, runs and whose activity types hold both headTypes, and a line
 // "<path> (triggers not read: <why>)" for each the trigger reader or glob does not read, which is
 // not waited on. Only when there is a workflow does it read inactive, leave out each workflow Actions
@@ -286,7 +288,7 @@ func triggered(text, event, base string, files fileList) (bool, error) {
 	return slices.Contains(types, headTypes[0]) && slices.Contains(types, headTypes[1]), nil
 }
 
-// headWant is head_expected's want and unread (ci_gate.py:678-686): pr_expected's answer for c.sha,
+// headWant is head_expected's want and unread (the Python ci_gate's lines 678-686): pr_expected's answer for c.sha,
 // taken from the memo file when one is named and holds it, and else read from GitHub and, for a memo
 // named with a path, kept there as json.dump writes [want, unread]. A memo that cannot be read, or
 // that json.loads refuses (Loads refuses text that is not UTF-8, which Python's read cannot decode),

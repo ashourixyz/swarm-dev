@@ -16,7 +16,7 @@ WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next
 WAIT_PR_POLL_MAX=120    # the most seconds between wait-pr's reads, which double from MERGE_POLL while every pending check stays queued (SWARM_WAIT_PR_POLL_MAX)
 WAIT_PR_EDGE=2          # seconds a longer wait-pr pause leaves before the deadline for one more read: SECONDS counts whole seconds, so one second of room can be gone when the pause ends
 WATCH_POLL=60           # seconds between watch's polls, scaled (nap); its poll-cache max age is one under it
-MAIN_CI_OK=0            # ci_gate main's exit codes, as ci_gate.py names them (CI_OK, CI_RED, CI_COVERED)
+MAIN_CI_OK=0            # ci_gate main's exit codes, as internal/merge names them (ciOK, ciRed, ciCovered)
 MAIN_CI_RED=1
 MAIN_CI_COVERED=4
 QUEUE_MAIN_FULL=5       # the binary's _ci-gate queue-main exit when the merge queue's run does not stand for CI on the base (queue_main)
@@ -49,7 +49,7 @@ DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which the bin
 UNION_GIT_MIN=2.38      # the oldest git with merge-tree --write-tree, which base_union merges with
 UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may wait on a locked key)
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
-BEHIND_UNLISTED=4       # ci_gate behind's exit when the compare cannot list what the base gained (ci_gate.py's UNLISTED)
+BEHIND_UNLISTED=4       # ci_gate behind's exit when the compare cannot list what the base gained (internal/merge's unlistedExit)
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
 # A gh error worth retrying: a dropped or unreachable network, a timeout, a rate limit, a 408 or 5xx. Matched as whole
 # words against the error with every word holding a / (a URL, a repo path) taken out, so a repo
@@ -62,7 +62,7 @@ NET_ERRORS='timeout|timed out|connection reset|connection refused|EOF|TLS handsh
 NET_TRIES=3             # tries of a read net_read retries, when each fails on the network
 NET_WAITS="2 5"         # seconds before the second and the third of those tries, scaled (nap)
 NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
-CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (ci_gate.py's CI_ERROR)
+CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
 
 # ci_gate head <owner/repo> <sha> — succeed when <sha> is green: at least one check run, every
 # run completed as success, skipped or neutral, and every commit status success, printing each check.
@@ -153,8 +153,25 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # queue pushes a batch at its last commit), else <commit>.
 # ci_gate stop <owner/repo> <pr> — turn the PR's auto-merge off and take it out of the queue, saying
 # what it did: for a signal that lands before ci_gate queued can do it.
+# The binary's _ci-gate entry (cmd/swarm/cigate.go, the modes in internal/merge) runs every form. With
+# no binary (gate_bin), ci_gate prints `error <why>` and exits CI_GATE_ERROR, as a read that fails does:
+# binary_run's die would exit 1, which head and main read as red.
 ci_gate() {
-  python3 "${SWARM_HOME}/bin/lib/ci_gate.py" "$@"
+  local bin
+  bin="$(gate_bin 2>&1)" || { echo "error ${bin%%$'\n'*}"; return "${CI_GATE_ERROR}"; }
+  "${bin}" _ci-gate "$@"
+}
+
+# gate_bin — print the swarm binary's path, for a run of its _ci-gate or _poll-cache entry that within
+# execs, or that runs in the background with a PID of its own (queue_merge): binary_path's answer,
+# ./<name> for a bare name, as binary_run runs it. Neither entry reads the frame binary_run hands over.
+# With no binary it prints nothing and fails, with binary_path's line on stderr, so a site that runs
+# "$(gate_bin)" starts no program: within's exec fails with 127.
+gate_bin() {
+  local bin
+  bin="$(binary_path "${SWARM_HOME}")" || return 1
+  [[ "${bin}" == */* ]] || bin="./${bin}"
+  printf '%s\n' "${bin}"
 }
 
 # queue_main <owner/repo> <commit> <base> — after a merge through the merge queue, succeed when the
@@ -340,7 +357,7 @@ merge_grant() {
 # other failure, with gh's error on stderr and nothing on stdout (gh prints the error's JSON body
 # there). With <wait>, the read stops after that many seconds (within) and fails 2, saying so on
 # stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref:
-# merge_read, pr_hld and release_check read through it (ci_gate.py's expected has its own).
+# merge_read, pr_hld and release_check read through it (ci_gate's expected reads in the binary have their own).
 pr_contents() {
   local q out err rc=0 run=()
   [[ -z "${4:-}" ]] || run=(within "$4")
@@ -703,11 +720,11 @@ minor_note() {
 # does. On failure prints why and fails. merge_pr reads it once, for protected_hold and epic_guard.
 pinned_files() {
   local out rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-  out="$(within "${limit}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" files-status "${repo}" "${n}" "${changed}" "${base}" "${head}" \
+  out="$(within "${limit}" "$(gate_bin)" _ci-gate files-status "${repo}" "${n}" "${changed}" "${base}" "${head}" \
     "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" </dev/null)" || rc=$?
   [[ ${rc} -ne 142 ]] || out="error the compare took over ${limit}s"
   out="${out#error }"
-  [[ ${rc} -eq 0 ]] || { echo "${out:-ci_gate.py exited ${rc} and said nothing}"; return 1; }
+  [[ ${rc} -eq 0 ]] || { echo "${out:-ci_gate exited ${rc} and said nothing}"; return 1; }
   echo "${out}"
 }
 
@@ -750,7 +767,7 @@ base_moved() {
   why="cannot tell whether $3 moved past ${2:0:7}'s CI"
   [[ -z "${5:-}" ]] || { fix="pull the branch first (it holds GitHub's merge ${2:0:7}), then ${fix}"; tail="; $(pull_first)"; }
   fix="merge cannot go ahead until the head has $3 in it, and then nothing is left to check: ${fix}"
-  out="$(within "${limit}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" behind "$1" "$2" "$3" "$(board_paths)" \
+  out="$(within "${limit}" "$(gate_bin)" _ci-gate behind "$1" "$2" "$3" "$(board_paths)" \
     "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" </dev/null)" || rc=$?
   case ${rc} in
     0) ;;
@@ -861,7 +878,7 @@ merge_base_update() {
   fi
   # Who made it and its parents say nothing of what it holds: a conflict resolved in GitHub's web
   # editor is a web-flow merge of these two parents too.
-  rc=0; out="$(within "${limit}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" merged "${repo}" "${head}" "${new}" "${p2}" < /dev/null)" || rc=$?
+  rc=0; out="$(within "${limit}" "$(gate_bin)" _ci-gate merged "${repo}" "${head}" "${new}" "${p2}" < /dev/null)" || rc=$?
   case ${rc} in
     0) ;;
     1) merge_fail "${why}, which cannot be shown to bring only ${base}'s ${p2:0:7}: ${out} (a file the PR changes too, or not as ${p2:0:7} has it): review the new head as for any new head" ;;
@@ -2663,7 +2680,7 @@ red_mains() {
 # board_paths — the board's own files in the project's repo, one entry a line, as the board-only CI
 # gate that swarm.sh init writes has them: a folder (ending in /), a file, or retros/*.md, a glob, so a
 # retro file is the board's and a script beside it is not; nothing for a board outside the repo. Each
-# reader matches the glob as a glob: on_board_paths, ci_gate.py's on_board and git's pathspecs.
+# reader matches the glob as a glob: on_board_paths, ci_gate's on board rule (internal/merge) and git's pathspecs.
 board_paths() {
   local rel
   [[ ${BOARD_IN_REPO} == 1 ]] || return 0
@@ -2706,7 +2723,7 @@ clear_red_main() {
   [[ -n "${line}" ]] || return 0
   while IFS= read -r n; do [[ -z "${n}" ]] || names+=("${n}"); done \
     <<< "$(cut -d' ' -f4- <<< "${line}" | awk '{ n = split($0, c, "; "); for (i = 1; i <= n; i++) { sub(" \\((" r ")\\)( .*)?$", "", c[i]); print c[i] } }' r="${CI_CONCLUSIONS}")"
-  within "${BASE_CI_WAIT}" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" fixed "${1%% *}" "$2" "${1#* }" "${line%% *}" "$(board_paths)" \
+  within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate fixed "${1%% *}" "$2" "${1#* }" "${line%% *}" "$(board_paths)" \
     ${names[@]+"${names[@]}"} >/dev/null 2>&1 </dev/null || return 0
   # Under fix_main's lock: a red logged while CI was read is newer, so this green clears nothing. Else
   # main-green names the red it clears, and retires its fix and the older ones.
@@ -2754,12 +2771,14 @@ main_red() {
 # waited on again. A dequeue fails naming the checks red on the merge group's commit. A head that
 # moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
 # out of the queue, so no head merges unwatched (it says what it could not do); so does a TERM, HUP or
-# INT: ci_gate runs in the background, so the trap reaches it at once. Right after the enqueue it frees
+# INT: ci_gate runs in the background, the binary itself as its PID, so the trap reaches it at once.
+# With no binary (gate_bin) it fails before the enqueue, as nothing could watch the queue. Right after the enqueue it frees
 # QUEUE_FREE, the merge lock merge_pr took, when set (a release keeps it). A merge at another
 # head is logged as one, and sets QUEUE_BAD: merge_pr reconciles, since main changed, then fails. A
 # merge with no merge commit, or a PR never read as queued, is unconfirmed.
 queue_merge() {
-  local why err rc=0 ran=1 oid since out pid
+  local why err rc=0 ran=1 oid since out pid bin
+  bin="$(gate_bin 2>&1)" || merge_fail "cannot wait on #$1 in the merge queue, so it was not enqueued: ${bin%%$'\n'*}"
   out="$(mktemp "${TMPDIR:-/tmp}/swarm-queue.XXXXXX")" || merge_fail "cannot make a temp file to wait on #$1"
   # From before the enqueue to the end of the wait, a signal stops the PR: one that lands before
   # ci_gate queued can stop it (QUEUE_SIG, then queue_stopped) is handled here.
@@ -2773,7 +2792,7 @@ queue_merge() {
   # Enqueued, or tried: a merge that is no release frees merge's lock now, so queued merges wait side by side.
   [[ -z "${QUEUE_FREE}" ]] || { rm -rf "${QUEUE_FREE}"; trap - EXIT; }
   [[ -z "${QUEUE_SIG}" ]] || queue_stopped "$1" "$2"
-  python3 "${SWARM_HOME}/bin/lib/ci_gate.py" queued "$2" "$1" "$3" "$4" "${since}" \
+  "${bin}" _ci-gate queued "$2" "$1" "$3" "$4" "${since}" \
     "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" > "${out}" &
   pid=$!
   # A signal ends the wait at once; ci_gate then stops the PR (exit 7), and is waited for.
@@ -2954,7 +2973,7 @@ RATE_SLOWER_TIMES=4
 RATE_STOP_PERCENT=2      # under this share, it waits until the budget resets; GraphQL's, its polls read by REST
 RATE_RESET_SLACK=5       # seconds past the reset that wait lasts, so the next read meets the new budget
 RATE_SAID=""             # the reset rate_backoff last said a wait for, so a loop says each wait once
-POLL_UNJUDGED=4          # ci_gate poll's exits: it judged no checks; its GraphQL read failed (ci_gate.py's POLL_UNJUDGED, POLL_REST)
+POLL_UNJUDGED=4          # ci_gate poll's exits: it judged no checks; its GraphQL read failed (internal/merge's pollUnjudged, pollREST)
 POLL_REST=5
 POLL_SAID=" "            # what pr_poll_graphql has said it reads by REST for: `budget`, and each repo whose read failed
 POLL_SPENT="" POLL_REPLIED="" POLL_RC=""   # set by each pr_poll_graphql call (its header); empty before the first
@@ -3139,9 +3158,9 @@ pr_poll_graphql() {
   poll_graphql_due "${loop}" || { POLL_SPENT=1; return 1; }
   if [[ "${kind}" == pr ]]; then
     # Its REST reads (the expected workflows, read once a wait) are conditional, as ci_gate head's are.
-    out="$(within "${secs}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" python3 "${SWARM_HOME}/bin/lib/ci_gate.py" poll "${repo}" "$@")" || rc=$?
+    out="$(within "${secs}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" "$(gate_bin)" _ci-gate poll "${repo}" "$@")" || rc=$?
     (( rc != 142 )) || return 142
-    # Any exit but head mode's, POLL_UNJUDGED's and POLL_REST's is no answer: a python3 that is missing or died.
+    # Any exit but head mode's, POLL_UNJUDGED's and POLL_REST's is no answer: no binary (127), or one that died.
     (( rc <= POLL_REST )) || { out="ci_gate poll exited ${rc}"; rc=${POLL_REST}; }
   else
     # gh's stderr goes to a file of this shell's, read with builtins and removed, so the reason a failure
@@ -3225,7 +3244,7 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # Concurrent waits on one head share each poll's reads: the ci_gate call alone gets SWARM_POLL_CACHE
 # (.swarm/poll-cache), SWARM_POLL_CACHE_SECONDS, under one poll and one retry pause, and
 # SWARM_POLL_CACHE_AGE, so a read another wait made that recently stands in for this one's
-# (bin/lib/poll_cache.py). A pending read that took one N seconds old (the age note) pauses N seconds less, so the waits poll in step and each sees a change within a
+# (internal/merge's poll cache, through the binary's _ci-gate). A pending read that took one N seconds old (the age note) pauses N seconds less, so the waits poll in step and each sees a change within a
 # poll. Merge's gates, its own wait on a head it made by merging the base in (base_ci sets WAIT_PR_FRESH,
 # which turns the cache off) and review-agent --recheck read GitHub every time.
 # The ci_gate call's REST reads are conditional (SWARM_GH_ETAG, .swarm/gh-etag: bin/gh-shim/gh), so a
@@ -3367,7 +3386,7 @@ wait_pr() {
         [[ -z "${polled}" ]] || via=both
         (( share == 0 )) || : > "${WAIT_PR_TMP}.age"
         why="$(within "${left}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" ${cache[@]+"${cache[@]}"} \
-          python3 "${SWARM_HOME}/bin/lib/ci_gate.py" head "${repo}" "${head}" \
+          "$(gate_bin)" _ci-gate head "${repo}" "${head}" \
           ${expect[@]+"${expect[@]}"})" || rc=$?
         (( share == 0 )) || read -r aged 2>/dev/null < "${WAIT_PR_TMP}.age" || true
         [[ "${aged}" =~ ^[0-9]+$ ]] || aged=0
@@ -4141,7 +4160,7 @@ queued_sent() {
 # read that fails, or a budget under RATE_STOP_PERCENT, sends that repo's poll to the REST reads, said
 # once on stderr. A GraphQL read is never shared or conditional.
 # On the REST reads, concurrent watches share each poll's reads: the open-PR list (watch_rows), each head's check runs and
-# queued_line's ci_gate age reads go through the poll cache (bin/lib/poll_cache.py, .swarm/poll-cache),
+# queued_line's ci_gate age reads go through the poll cache (the binary's _poll-cache and _ci-gate, .swarm/poll-cache),
 # which takes a read another watch, or next's queued: lines (next_queued), made under WATCH_SHARE seconds
 # ago, and keeps a read only when it succeeded. WATCH_SHARE is one second under a poll (WATCH_POLL,
 # scaled as nap: 59 s), so a lone watch never reads its own; 0 (a scaled poll under 2 s) is off. A
@@ -4429,7 +4448,7 @@ watch_share() { awk -v s="$(scaled "${WATCH_POLL}")" 'BEGIN { n = int(s) - 1; pr
 # under watch_prs, which sets WATCH_ETAG.
 watch_gh() {
   if (( ${WATCH_SHARE:-0} > 0 )); then
-    SWARM_GH_ETAG="${WATCH_ETAG:-}" python3 -I "${SWARM_HOME}/bin/lib/poll_cache.py" "${PROJECT_DIR}/.swarm/poll-cache" "${WATCH_SHARE}" -- gh "$@"
+    SWARM_GH_ETAG="${WATCH_ETAG:-}" "$(gate_bin)" _poll-cache "${PROJECT_DIR}/.swarm/poll-cache" "${WATCH_SHARE}" -- gh "$@"
   else SWARM_GH_ETAG="${WATCH_ETAG:-}" gh "$@"; fi
 }
 

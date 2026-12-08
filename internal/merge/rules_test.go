@@ -60,7 +60,7 @@ func checksRepr(req []requiredCheck) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
-// Each want is python3's: ci_gate.py's base_rules("o/r", "main", "squash") on the same answers (the PR
+// Each want is python3's: the Python ci_gate's base_rules("o/r", "main", "squash") on the same answers (the PR
 // shows the run). If baseRules dropped classic protection's contexts or checks, read a check's app from
 // the wrong field, lost a ruleset's or classic's strict, skipped a rule --admin may pass or kept one it
 // may not, read a set protection field other than by its enabled, joined merge methods other than
@@ -119,7 +119,7 @@ func TestBaseRulesReadsAsPython(t *testing.T) {
 	}
 }
 
-// Each want is python3's: ci_gate.py's required("o/r", "main") on the same answers (the PR shows the
+// Each want is python3's: the Python ci_gate's required("o/r", "main") on the same answers (the PR shows the
 // run). required takes what Python's except takes as a why, word for word for an Err and a KeyError,
 // and passes anything else on. If required passed a KeyError, a TypeError, protection that is not JSON
 // or gh output that is not UTF-8 (a ValueError in Python) up as an error, or took an answer nested too
@@ -202,7 +202,7 @@ var itemAnswers = []recorded{
 		{"state": "success"}]}`),
 }
 
-// The want is python3's: ci_gate.py's ci_items("o/r", "abc1234") on the same answers (the PR shows the
+// The want is python3's: the Python ci_gate's ci_items("o/r", "abc1234") on the same answers (the PR shows the
 // run). If shaRuns kept a run on another commit or one with no head_sha, or ciItems read in another
 // order, dropped a status, moved one of its fields, or called a status other than pending completed,
 // this goes red.

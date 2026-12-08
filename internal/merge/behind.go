@@ -1,11 +1,10 @@
 package merge
 
-// ci_gate.py's behind and merged modes, `behind <owner/repo> <sha> <base> <board paths> <wait>` and
-// `merged <owner/repo> <head> <new> <second>`, with Unlisted (bin/lib/ci_gate.py:16-18 and 180-237,
-// and their arms), over hostCalls' gh. Nothing runs them yet: until the switch, ci_gate.py's copy
-// decides.
+// The Python ci_gate's behind and merged modes, `behind <owner/repo> <sha> <base> <board paths> <wait>` and
+// `merged <owner/repo> <head> <new> <second>`, with Unlisted (the Python ci_gate's lines 16-18 and 180-237,
+// and their arms), over hostCalls' gh. The binary's _ci-gate entry runs them.
 //
-// Where ci_gate.py wraps a KeyError or a TypeError in its unreadable-compare Err, its text ends with
+// Where the Python ci_gate wraps a KeyError or a TypeError in its unreadable-compare Err, its text ends with
 // Python's repr of that exception. A KeyError's repr is written word for word. A TypeError's text
 // changes between Python versions, so the Go writes the same prefix and its own reason.
 
@@ -45,7 +44,7 @@ const behindReadme = "README.md"
 // behindQuoteSafe is what Python's urllib.parse.quote leaves as it is beside ASCII letters and digits.
 const behindQuoteSafe = "_.-~"
 
-// Unlisted is ci_gate.py's Unlisted: behind's compare lists no file for its commits, or may have cut
+// Unlisted is the Python ci_gate's Unlisted: behind's compare lists no file for its commits, or may have cut
 // its list short. Merging the base in clears it. behind's arm prints it and exits unlistedExit.
 type Unlisted struct{ msg string }
 
@@ -60,7 +59,7 @@ type behindCall struct {
 	sleep           func(time.Duration)
 }
 
-// behindMode is ci_gate.py's behind arm: the commit count, then each off-board path, one a line; an
+// behindMode is the Python ci_gate's behind arm: the commit count, then each off-board path, one a line; an
 // Unlisted printed as an error with exit unlistedExit. Python reads every argument before behind
 // runs, so a missing one, or a <wait> float() refuses, fails before any gh call.
 func behindMode(d Deps, repo string, args []string) (int, error) {
@@ -92,7 +91,7 @@ func behindMode(d Deps, repo string, args []string) (int, error) {
 	return 0, nil
 }
 
-// behind is ci_gate.py's behind: the commits base has that sha lacks, and each path they change that
+// behind is the Python ci_gate's behind: the commits base has that sha lacks, and each path they change that
 // is off the board (a renamed file's old path too), from compare sha...base. Its ahead_by counts them,
 // as an Int or a bool, which Python's isinstance takes as an int. A path is on the board as onBoard
 // has it, but a README.md there is off it. A gh Err that transient matches in gh's own words is read
@@ -257,7 +256,7 @@ func behindFile(v any) (*Object, any, error) {
 // from second.
 type mergedCall struct{ repo, head, new, second string }
 
-// mergedMode is ci_gate.py's merged arm: nothing and exit 0 when merged lists no path, else the first
+// mergedMode is the Python ci_gate's merged arm: nothing and exit 0 when merged lists no path, else the first
 // mergedShown paths, ", " between them, then " and <n> more" when there are more, and mergedListed.
 func mergedMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) < mergedWords {
@@ -278,7 +277,7 @@ func mergedMode(d Deps, repo string, args []string) (int, error) {
 	return mergedListed, nil
 }
 
-// merged is ci_gate.py's merged: the paths new cannot be shown to take whole from second, sorted.
+// merged is the Python ci_gate's merged: the paths new cannot be shown to take whole from second, sorted.
 // compare head...new, the merge against head, must list the files compare head...second lists, each
 // with the same status, old path and blob, and none of them may be a path compare second...head lists
 // (the PR's own changes), a renamed file's old path too. A compare that lists compareFiles files or

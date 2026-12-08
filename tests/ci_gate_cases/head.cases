@@ -1,12 +1,11 @@
 # head.cases — ci_gate's head mode, `head <owner/repo> <sha> [<base> <pr> <changed> [<memo>]]`
-# (bin/lib/ci_gate.py, the "head" arm and head_expected): the head's check runs and statuses, a check run
+# (internal/merge/head.go; in the Python ci_gate, the "head" arm and head_expected): the head's check runs and statuses, a check run
 # needed. Given <base> and the rest, and with no check red, each workflow a pull_request at the head
 # runs waits until its newest pull_request run on the head finishes, and is red when that run finished
 # other than green. A red head is red whatever has run, so the workflows are read only when nothing is
 # red. A workflow whose triggers are not read is not waited on, and a second line names it. <memo> keeps
 # the workflows read, so a later run reads none. It prints the red and waiting lines, or the passes when
 # there are none; exit 1 is red, 2 waiting. tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case the bare form board-only.sh uses: a green check run and status are green
 args head o/r abc1234def

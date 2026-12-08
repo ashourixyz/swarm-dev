@@ -1,11 +1,10 @@
 # behind.cases — ci_gate's behind mode, `behind <owner/repo> <sha> <base> <board paths> <wait>`
-# (bin/lib/ci_gate.py, the "behind" arm and behind): one compare of <sha> with <base>, read again after
+# (internal/merge/behind.go; in the Python ci_gate, the "behind" arm and behind): one compare of <sha> with <base>, read again after
 # a transient gh error, three reads in all, <wait> seconds apart. It prints how many commits <base> has
 # that <sha> lacks, then each path they change that is off the board, one a line (exit 0). A compare
 # that may list too few files exits 4; any other failure 3. A case's <board paths> is one entry, since
 # an args line holds no newline: internal/merge/behind_test.go splits a list of them.
 # tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case the count, then each off-board path: a board README.md and both paths of a rename count
 args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
@@ -115,8 +114,7 @@ case an answer that is not an object is unreadable, each side with its own reaso
 args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
 gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
   out null
-want python out ci_gate.py:201 error unreadable compare of abc1234 with main: TypeError("'NoneType' object is not subscriptable")
-want go out ci_gate.py:201 error unreadable compare of abc1234 with main: the answer is not an object
+want out error unreadable compare of abc1234 with main: the answer is not an object
 want exit 3
 want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
 
@@ -124,8 +122,7 @@ case an answer that is not JSON is an error, each side with its own reason (3)
 args behind o/r abc1234def56789abc1234def56789abc1234def main board/ 0
 gh api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
   out not json
-want python out ci_gate.py:191 error Expecting value: line 1 column 1 (char 0)
-want go out ci_gate.py:191 error repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main: not JSON as python3's json.loads reads it: expecting value at byte 0
+want out error repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main: not JSON as python3's json.loads reads it: expecting value at byte 0
 want exit 3
 want call api repos/o/r/compare/abc1234def56789abc1234def56789abc1234def...main
 

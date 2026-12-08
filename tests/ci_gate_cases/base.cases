@@ -1,8 +1,7 @@
-# base.cases — ci_gate's base mode, `base <owner/repo> <sha>` (bin/lib/ci_gate.py, the "base" arm):
+# base.cases — ci_gate's base mode, `base <owner/repo> <sha>` (internal/merge/rules.go; in the Python ci_gate, the "base" arm):
 # head's rule for a base's head. A commit status alone counts, but with no check run and no status
 # nothing has concluded. A red head prints its red checks alone; exit 1 is red, 2 waiting.
 # tests/ci_gate_cases_test.sh says how to read this file.
-sides: python go
 
 case a green check run is green
 args base o/r abc1234
