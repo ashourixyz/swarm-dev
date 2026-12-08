@@ -3194,33 +3194,15 @@ swarms_read() {
 # label>\t<tab label>" of this project's agent called <agent> (a slug, review-<slug>, conduct-<epic> or a
 # herdr agent name, cut as agent_name cuts it), from herdr's lists as read already, so a caller that
 # looks up many agents reads each list once. Only an agent in a pane own_panes recorded counts: herdr
-# lists every project's agents, and another project's may hold the name. The labels are panes.py's
-# pane_where over the pane's entries in the pane list and the agent list, as status prints them
-# on each agent's row: a workspace herdr gives no label for, or whose list is empty or not JSON (a failed
-# read), is -; a tab herdr gives no label for is the name swarm-dev gave it, its tab record's, with the
-# tab's id when herdr gave one, `t1 (w1:t3)`. Fails, printing why, when the agent list is not JSON or
-# names no such agent in this project's panes.
+# lists every project's agents, and another project's may hold the name. The binary's _agent-where entry
+# (cmd/swarm/agent_where.go) gives the labels by internal/panes' PaneWhere, over the pane's entries in
+# the pane list and the agent list, as status prints them on each agent's row: a workspace herdr gives
+# no label for, or whose list is empty or not JSON (a failed read), is -; a tab herdr gives no label for
+# is the name swarm-dev gave it, its tab record's, with the tab's id when herdr gave one, `t1 (w1:t3)`.
+# Fails, printing why, when the agent list is not JSON or names no such agent in this project's panes;
+# an agent list whose agents are no list of objects fails it with nothing printed.
 agent_where_in() {
-  SWARM_NAME="$(agent_name "$1")" SWARM_PANES="$(own_panes)" SWARM_STATE="${STATE_DIR}" SWARM_PANE_LIST="$3" SWARM_WS="$4" SWARM_TABS="$5" SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import herdr_labels, pane_records, pane_where
-e = os.environ
-try:
-    agents = json.loads(sys.argv[1])["result"]["agents"]
-except (ValueError, KeyError, TypeError):
-    print("herdr gave an agent list that is not JSON"); sys.exit(1)
-a = next((a for a in agents if a.get("name") == e["SWARM_NAME"] and a.get("pane_id") in e["SWARM_PANES"].split()), None)
-if a is None:
-    print("herdr lists no agent called %s in this project'"'"'s panes" % e["SWARM_NAME"]); sys.exit(1)
-pane = a["pane_id"]
-try:
-    live = next((p for p in json.loads(e["SWARM_PANE_LIST"])["result"]["panes"] if p.get("pane_id") == pane), None)
-except (ValueError, KeyError, TypeError, AttributeError):
-    live = None
-record = next((t for t, _, _ in pane_records(e["SWARM_STATE"], {pane})), "-")
-labels = (herdr_labels(e["SWARM_WS"], "workspaces", "workspace_id"), herdr_labels(e["SWARM_TABS"], "tabs", "tab_id"))
-ws, tab = pane_where(pane, (live, a), labels, record)
-print("%s\t%s\t%s" % (pane, ws, tab))' "$2"
+  SWARM_TABS="$5" binary_run _agent-where "$(agent_name "$1")" "$(own_panes)" "${STATE_DIR}" "$2" "$3" "$4"
 }
 
 # RETIRED_LOG: one line per retirement, "<pane><tab><new name><tab><old name>": the name the pane's

@@ -16,3 +16,4 @@ test_running_pane
 trusted_git
 unblock_scan
 usage
+where
