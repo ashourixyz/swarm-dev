@@ -41,7 +41,7 @@ func page(path, out string) recorded {
 	return recorded{args: []string{"api", "--paginate", path}, result: answered(out)}
 }
 
-// The answers' path, and what python3's ci_gate.py prints for one: the wants below are its lines.
+// The answers' path, and what the Python ci_gate printed for one, on python3: the wants below are its lines.
 const (
 	readsPath  = "repos/o/r/x"
 	unreadable = "Err 'unreadable answer for repos/o/r/x'"
@@ -78,7 +78,7 @@ func asList(items []*Object) []any {
 	return out
 }
 
-// Each want is python3's: ci_gate.py's docs on the same answer (the PR shows the run). If docs skips
+// Each want is python3's: the Python ci_gate's docs on the same answer (the PR shows the run). If docs skips
 // only JSON's whitespace between documents, or skips a character Python does not call space, or takes
 // an unreadable page or an empty answer as one, this goes red.
 func TestDocsSplitsPagesAsPython(t *testing.T) {
@@ -114,7 +114,7 @@ func TestReadsPassGhsErrOn(t *testing.T) {
 	}
 }
 
-// Each want is python3's: ci_gate.py's pages(readsPath, "items") on the same answer (the PR shows the
+// Each want is python3's: the Python ci_gate's pages(readsPath, "items") on the same answer (the PR shows the
 // run). If pages takes a total_count that is not an int as isinstance has it (5.0, null), or refuses
 // true, or counts against a later page's total, or takes a page that is not an object of objects, or
 // misreads a total past int64, this goes red.
@@ -171,7 +171,7 @@ func passed(name, app string) string {
 	return fmt.Sprintf(`{"name": %q, "status": "completed", "conclusion": "success", "app": %s}`, name, app)
 }
 
-// Each want is python3's: ci_gate.py's checks("o/r", "abc", required, need_run, done) on the same
+// Each want is python3's: the Python ci_gate's checks("o/r", "abc", required, need_run, done) on the same
 // answers, printed as ((red, wait, ok), done) (the PR shows the run). If checks misjudges a run or a
 // status, drops or moves "no check runs", prints a missing field other than as "None", drops a run's
 // or a status's time from done, or matches a required check other than by Python's == on its name

@@ -14,7 +14,7 @@ import (
 )
 
 // lockPid is the pid the cache under test writes in a lock it takes; holderPid is another reader's.
-// pyLockPause is poll_cache.py's LOCK_PAUSE, 0.05 s, written out so a change to pollLockPause fails.
+// pyLockPause is the Python poll cache's LOCK_PAUSE, 0.05 s, written out so a change to pollLockPause fails.
 const (
 	lockPid     = 31337
 	holderPid   = 4242

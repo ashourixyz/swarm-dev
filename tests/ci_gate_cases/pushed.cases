@@ -1,0 +1,79 @@
+# pushed.cases — ci_gate's pushed mode, `pushed <owner/repo> <base> <commit> <wait>` (internal/merge/queue.go; in the Python ci_gate, the
+# "pushed" arm and pushed): the base's head once it holds <commit>, the commit a merge queue's batch was pushed at,
+# where the base's push-only workflows run. That is the head when it is <commit>, or when the compare of <commit> with
+# it is ahead or identical. When three reads, <wait> seconds apart, never show that, it is <commit>, and a read that
+# fails counts as one of the three. It exits 0 unless the arguments cannot be read. tests/ci_gate_cases_test.sh says
+# how to read this file.
+
+case the head is the commit: no compare
+args pushed o/r main 0123456789abcdef0123456789abcdef01234567 0
+gh api repos/o/r/branches/main
+  out {"name":"main","commit":{"sha":"0123456789abcdef0123456789abcdef01234567"}}
+want out 0123456789abcdef0123456789abcdef01234567
+want exit 0
+want call api repos/o/r/branches/main
+
+case the base's head once it holds the commit
+args pushed o/r main 0123456789abcdef0123456789abcdef01234567 0
+gh api repos/o/r/branches/main
+  out {"name":"main","commit":{"sha":"fedcba9876543210fedcba9876543210fedcba98"}}
+gh api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+  out {"status":"ahead","ahead_by":1,"behind_by":0}
+want out fedcba9876543210fedcba9876543210fedcba98
+want exit 0
+want call api repos/o/r/branches/main
+want call api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+
+case a head identical to the commit is the head
+args pushed o/r main 0123456789abcdef0123456789abcdef01234567 0
+gh api repos/o/r/branches/main
+  out {"name":"main","commit":{"sha":"fedcba9876543210fedcba9876543210fedcba98"}}
+gh api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+  out {"status":"identical","ahead_by":0,"behind_by":0}
+want out fedcba9876543210fedcba9876543210fedcba98
+want exit 0
+want call api repos/o/r/branches/main
+want call api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+
+case a base that does not yet hold the commit: three reads, then the commit
+args pushed o/r main 0123456789abcdef0123456789abcdef01234567 0
+gh api repos/o/r/branches/main
+  out {"name":"main","commit":{"sha":"fedcba9876543210fedcba9876543210fedcba98"}}
+gh api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+  out {"status":"behind","ahead_by":0,"behind_by":1}
+want out 0123456789abcdef0123456789abcdef01234567
+want exit 0
+want call api repos/o/r/branches/main
+want call api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+want call api repos/o/r/branches/main
+want call api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+want call api repos/o/r/branches/main
+want call api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+
+case a failed read is read again
+args pushed o/r main 0123456789abcdef0123456789abcdef01234567 0
+gh api repos/o/r/branches/main
+  exit 1
+  err HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/branches/main)
+gh api repos/o/r/branches/main
+  out {"name":"main","commit":{"sha":"fedcba9876543210fedcba9876543210fedcba98"}}
+gh api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+  out {"status":"ahead","ahead_by":1,"behind_by":0}
+want out fedcba9876543210fedcba9876543210fedcba98
+want exit 0
+want call api repos/o/r/branches/main
+want call api repos/o/r/branches/main
+want call api repos/o/r/compare/0123456789abcdef0123456789abcdef01234567...fedcba9876543210fedcba9876543210fedcba98
+
+case the base is quoted, a / and a + among it
+args pushed o/r release/1.0+x 0123456789abcdef0123456789abcdef01234567 0
+gh api repos/o/r/branches/release%2F1.0%2Bx
+  out {"name":"main","commit":{"sha":"0123456789abcdef0123456789abcdef01234567"}}
+want out 0123456789abcdef0123456789abcdef01234567
+want exit 0
+want call api repos/o/r/branches/release%2F1.0%2Bx
+
+case a wait float() refuses is an error, before any gh call
+args pushed o/r main 0123456789abcdef0123456789abcdef01234567 1x
+want out error could not convert string to float: '1x'
+want exit 3

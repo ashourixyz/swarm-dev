@@ -1,0 +1,10 @@
+2026-10-01T10:00:00Z	tell	merged-story-whose-name-is-longer-than-32	w:1	ok
+2026-10-01T11:00:00Z	tell:findings	merged-story-whose-name-is-longer-than-32	w:1	ok
+2026-10-01T11:10:00Z	tell:findings	merged-story-whose-name-is-longer-than-32	w:1	swarm: x is still working
+2026-10-01T11:20:00Z	tell:resume	merged-story-whose-name-is-longer-than-32	w:1	ok
+2026-10-02T09:00:00Z	tell:nudge	docs-story	w:1	interrupted
+2026-10-01T12:00:00Z	close	merged-story-whose-name-is-longe	w:1	ok
+2026-10-01T12:30:00Z	close:stalled	merged-story-whose-name-is-longer-than-32	w:1	ok
+2026-10-02T10:00:00Z	tell:nudge	docs-story	w:1	ok
+2026-10-02T10:00:00Z	review	docs-story	w:1	ok
+2026-10-02T10:00:00Z	tell	other	w:1	ok

@@ -121,12 +121,13 @@ Each line says what it changes, what it costs and where its full entry is.
 - `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](#working-on-this-repository).
 - `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
-- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
+- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 
 ### Cost
 
 - `codex`: `off` skips the codex review where a review bot already reviews. It saves tokens and leaves the bot as the only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - `builder_codex`: `off` skips only the builder's codex review, and keeps codex on the plans. It saves tokens on each story and leaves the bot as its only second look. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
+- `codex_web`: `live`, the default, lets a planning pass's codex reviewer search the web, so plan reviews can look things up. It costs more tokens and a call outside the machine, and turns itself off where codex's provider cannot search (Bedrock). [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `min_model`: the lowest model any role runs on, Sonnet by default. `haiku` puts chores back on Haiku, which costs less and makes more mistakes. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
 - `sonnet_share`: builds one in N easy code stories on Sonnet. It is cheaper and may need more review rounds. [Setting](docs/method.md#configuring-a-project), [model and effort](docs/reference-models.md#model-and-effort).
 - The model policy: each role has a model and effort. `swarm.sh policy <role>` prints it. Changing it is a code change. [Model and effort](docs/reference-models.md#model-and-effort).
@@ -141,6 +142,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs, and only `swarm.sh optimise` reads it yet. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Commands
 
@@ -164,7 +166,7 @@ Watching:
 - `swarm.sh tidy [--yes]`: close empty panes and retired agents' panes, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
-- `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens.
+- `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
 - `herdr agent read <name> --source recent-unwrapped`: what an agent is doing.
 
@@ -183,7 +185,7 @@ Records:
 - `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
-- `swarm.sh handover <dir>`: what another machine needs that git does not carry.
+- `swarm.sh handover <dir>`: what another machine needs that git does not carry, copying from `.swarm/` only the records it lists.
 - `swarm.sh dataset`: one JSON line per merged story, its plan beside what the build took.
 
 Never run `flow`, `outcomes`, `retro` or `dataset` against the real repo in a loop: see [Working on this repository](#working-on-this-repository).
@@ -223,6 +225,8 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
                       the store also writes a file whole and renames a file over another
+                      the store also lists a folder, and copies a file's mode and times to another
+                      stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
@@ -279,6 +283,8 @@ Run `scripts/select-tests.sh --run` before a push. It never runs the full suite,
 map does not know. CI's sharded run is the gate: `test` is the required check, and it passes when its
 14 `test-shard` jobs do. The full `make test` is for when you want the whole suite locally.
 `make test` needs Go wherever it runs, and so does `scripts/select-tests.sh --run`, which runs make test.
+On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
+A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
 When a test starts a make test of the same tree while the run that built the binary is still going, that make test reuses the binary and builds nothing.
 
@@ -300,6 +306,7 @@ The `diff-run` job (`.github/workflows/diff-run.yml`) runs `tests/diff_run.sh --
 `--base` applies only the allow-list entry of the head's own story, `scripts/allow/stage-<n>/<slug>.md` for branch `story/<slug>`.
 So a port PR passes only with no difference, and a PR that changes output on purpose adds its story's entry in the same PR, naming each difference by its exact lines.
 `scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
+The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and the workflow runs the `--base` run as four shard jobs, the ten-run step in its own job, and a final job named `diff-run` that fails when any of them did.
 The job has no push trigger, so main's CI after a merge does not wait for it.
 
 Development rules for anyone, agent or person, working in this repository:
@@ -369,8 +376,8 @@ into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a sw
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the
 checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh`
 refuses to act on that project, named directly or through a worktree of it, so such a `swarm.sh` call stops
-before it writes. The hooks' own event lines (`hooks/merge-guard.sh` `record`, `hooks/lead-stop.sh` `log`)
-are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
+before it writes. The hooks' own event lines (`hooks/merge-guard.sh` `record`, and `hooks/lead-stop.sh` through the
+binary's `_lead-stop`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
 `events_test.sh`, whose fixtures once reached the real logs, leaves a copy of the checkout's `findings.tsv`,
 `events.tsv` and `.swarm/lead/pid` as they were under `make test`, that a test naming the copy, or a
 worktree of it, is refused and writes nothing there, and that both hooks, run from a worktree of the copy,
@@ -403,9 +410,12 @@ never `[[wikilinks]]`.
 `bin/swarm.sh` and `bin/lib/*.sh` must run on macOS's bash 3.2: no `mapfile`, no associative arrays. Pin every GitHub
 Action to a commit SHA, with `persist-credentials: false` and read-only permissions; zizmor fails
 the PR otherwise. CI (shellcheck, test, plugin-validate, gitleaks, zizmor) is required on `main`; `test` passes when its 14 `test-shard` jobs do (`SHARD=i/N` runs one locally).
+The `shellcheck` job checks only the changed shell files on a PR, and every shell file in the merge queue and on a push to `main`.
 `go-checks` (`.github/workflows/go.yml`) is required on `main` too: it runs gofmt, go vet, go test and the Go layer checks.
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the four binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs `go test ./...` and a small subset of the bash tests on macOS arm64, under macOS's bash 3.2.
+The merge queue's run skips `TestBashCompare` (the Go against bash over the whole board, about 4 minutes on macOS) to stay under 3 minutes, and the run on `main` keeps it.
+Nothing is cached: a warm Go build cache did not shorten the run.
 It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes

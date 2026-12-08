@@ -8,7 +8,8 @@
 # checks fail with cut_record swapped for a prefix match, which takes the first name under the cut.
 # The rest pin what an exact match leaves open: own_pane never maps a long name to a pane by herdr's
 # cut, and the one name under a cut counts only as a story's in a tab close or a conductor's in
-# close_epic. The backlog conductor's 32-character name (conductor_name backlog, no record under it)
+# close_epic. close by the cut of one recorded name alone, not a conductor's, closes that name and
+# logs its close under it, and by a cut two recorded names share is refused, naming both (close_cut). The backlog conductor's 32-character name (conductor_name backlog, no record under it)
 # still closes the backlog's tab, and a codex brief copy in .swarm/state (brief-<name>.md) is no tab
 # record, so a pane-shaped line in it puts no name under a cut, while a tab record named brief-<x>,
 # with no dot, still is one (cut_names). herdr is a stub on PATH: it lists the tabs in ${ROOT}/tabs ("<id> <label>"), the agents
@@ -170,6 +171,52 @@ is "close conduct-e1, ${A} the one story under ${S} and a brief copy in .swarm/s
 # herdr lists under S is kept, as with two stories.
 fixture "${E1TAB[@]}" brief-e9 "w:p10 ${B}"; story "${A}"
 is "close conduct-e1, ${A} a story and a tab record brief-e9 with a pane line naming ${B}, keeps ${S}'s pane and the tab" "0||w:p30|1" "$(kept_tab)"
+
+# A plan's skeptic runs under a full name past 32 characters, recorded in its scope tab, and herdr,
+# wait and status print its cut. Close by that cut, the one recorded name under it, closes the
+# skeptic's pane alone, says which name it took, and main's close line and the pane-closed line name
+# the full name. If close stops mapping the cut (close_cut), this goes red: the close is refused.
+SK=skeptic-name-cut-a-long-story-slug-epx; SKN="$(name "${SK}")"
+is "${SK} is cut to the 32 characters ${SKN}" "32" "${#SKN}"
+fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "lead-epx w:p40;${SKN} w:p41" scope-epx "w:p40 lead-epx\nw:p41 ${SK}"
+rc=0; close "${SKN}" || rc=$?
+is "close ${SKN}, the cut of ${SK} alone, closes its pane, keeps the lead's, says so and logs the full name" \
+  "0||w:p41|w:p40 lead-epx|1|1|1" \
+  "${rc}|$(closed)|$(cat "${P}/.swarm/state/scope-epx" 2>/dev/null)|$(grep -cF "swarm: close: ${SKN} is herdr's cut of ${SK}, the one recorded name under it, so ${SK} is closed" "${ROOT}/close.out")|$(grep -cF $'\tclose\t'"${SK}"$'\tw:me\tok' "${P}/.swarm/events.tsv")|$(grep -cF $'\tpane-closed\t'"${SK}"$'\t' "${P}/.swarm/events.tsv")"
+# A second recorded name under the cut makes it neither's: the close is refused before anything
+# closes, naming both, and main logs the refusal. Without close_cut's count of the names under the
+# cut, close takes the first or neither, and this goes red.
+fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "lead-epx w:p40;${SKN} w:p41" scope-epx "w:p40 ${SK}-two\nw:p41 ${SK}"
+rc=0; close "${SKN}" || rc=$?
+is "close ${SKN}, the cut of ${SK} and ${SK}-two, is refused naming both, closes nothing and logs the refusal" "1|||w:p40 ${SK}-two w:p41 ${SK}|1|1" \
+  "${rc}|$(closed)|$(paste -sd' ' - < "${P}/.swarm/state/scope-epx")|$(grep -cF "close: ${SKN} is herdr's cut of more than one recorded name (${SK}, ${SK}-two), so nothing was closed: close by the full name" "${ROOT}/close.out")|$(grep -cF $'\tclose\t'"${SKN}"$'\tw:me\tclose: '"${SKN}"" is herdr's cut of more than one" "${P}/.swarm/events.tsv")"
+# A recorded name of exactly 32 characters is a full name in its own right, though it is also the cut
+# of a longer recorded name: close by it closes its own pane, as it always did, and not the longer
+# name's, nor is it refused as shared. If close_cut stops checking for the name as given first, this
+# goes red.
+fixture "w:t4 scope-epx" "w:p40 w:t4;w:p41 w:t4" "${SKN} w:p40;${SKN} w:p41" scope-epx "w:p40 ${SKN}\nw:p41 ${SK}"
+rc=0; close "${SKN}" || rc=$?
+is "close ${SKN}, itself recorded and the cut of ${SK} too, closes its own pane alone" "0||w:p40|w:p41 ${SK}|0" \
+  "${rc}|$(closed)|$(cat "${P}/.swarm/state/scope-epx" 2>/dev/null)|$(grep -c "is herdr's cut of" "${ROOT}/close.out")"
+
+# A builder whose slug starts with conduct- is recorded on its own pane line under that slug, which a
+# conductor never is (its line says conductor): its cut stands for it as any builder's does, while a
+# conductor's cut is still left to close_epic (the conduct-name-cut-story-not-a-conductor case above).
+# If close_cut skips every conduct- cut, this goes red: the close is refused.
+K2=conduct-name-cut-builder-with-its-pane; K2N="$(name "${K2}")"
+fixture "w:t7 e7" "w:p70 w:t7;w:p71 w:t7" "conduct-e7 w:p70;${K2N} w:p71" e7 "w:p70 conductor\nw:p71 ${K2}"; story "${K2}"
+rc=0; close "${K2N}" || rc=$?
+is "close ${K2N}, the cut of builder ${K2} on its own pane line, closes that pane alone" "0||w:p71|w:p70 conductor|1" \
+  "${rc}|$(closed)|$(cat "${P}/.swarm/state/e7" 2>/dev/null)|$(grep -cF "swarm: close: ${K2N} is herdr's cut of ${K2}, the one recorded name under it" "${ROOT}/close.out")"
+
+# Two such builders whose slugs share their first 32 characters, each on its own pane line: their cut
+# is refused, naming both, as any shared cut is, and nothing closes. If close_cut leaves every
+# shared conduct- cut to close_epic, this goes red: close exits 0 and names neither.
+fixture "w:t7 e7" "w:p70 w:t7;w:p71 w:t7;w:p72 w:t7" "conduct-e7 w:p70;${K2N} w:p71;${K2N} w:p72" e7 "w:p70 conductor\nw:p71 ${K2}\nw:p72 ${K2}-two"
+story "${K2}"; story "${K2}-two"
+rc=0; close "${K2N}" || rc=$?
+is "close ${K2N}, the cut of builders ${K2} and ${K2}-two on their own pane lines, is refused naming both" "1|||1" \
+  "${rc}|$(closed)|$(grep -cF "close: ${K2N} is herdr's cut of more than one recorded name (${K2}, ${K2}-two), so nothing was closed" "${ROOT}/close.out")"
 
 if [[ ${fails} -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

@@ -1,0 +1,129 @@
+# age.cases — ci_gate's age mode, `age <owner/repo> <sha>` (internal/merge/rules.go; in the Python ci_gate, the "age" arm): head's
+# rule, and once green the whole minutes since its last check run or commit status finished, floored. A
+# red or waiting head prints its red and waiting lines together; exit 1 is red, 2 waiting. A finish time
+# time.strptime refuses is an error (exit 3). Each time is written relative to the run's clock, so a
+# minute's edge is never within 25 seconds of it. tests/ci_gate_cases_test.sh says how to read this file.
+
+case minutes since the last finish, floored
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success","completed_at":"{now-3600}"},{"name":"lint","status":"completed","conclusion":"skipped","completed_at":"{now-570}"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out 9
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a status that finished last counts by its updated_at
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","completed_at":"{now-7200}"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/build","state":"success","updated_at":"{now-150}"}]}
+want out 2
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a finish ahead of the clock floors below zero
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","completed_at":"{now+90}"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out -2
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case older times strptime takes: lower case, one-digit fields, a leap second
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":3,"check_runs":[{"name":"a","status":"completed","conclusion":"success","completed_at":"2001-02-03t04:05:06z"},{"name":"b","status":"completed","conclusion":"success","completed_at":"2001-2-3T4:5:6Z"},{"name":"c","status":"completed","conclusion":"success","completed_at":"{now-570}"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/build","state":"success","updated_at":"2016-12-31T23:59:60Z"}]}
+want out 9
+want exit 0
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a red head prints its red and waiting lines together
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/1/job/2","completed_at":"{now-60}"},{"name":"lint","status":"in_progress"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out test (failure) https://github.com/o/r/actions/runs/1/job/2; lint (in_progress)
+want exit 1
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a pending head waits
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"queued"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"deploy","state":"pending","updated_at":"{now-30}"}]}
+want out test (queued); deploy (pending)
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a status alone, with no check run, waits for one
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":0,"check_runs":[]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":1,"statuses":[{"context":"ci/build","state":"success","updated_at":"{now-600}"}]}
+want out no check runs
+want exit 2
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a finished run with no finish time is unreadable
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":2,"check_runs":[{"name":"test","status":"completed","conclusion":"success","completed_at":"{now-570}"},{"name":"lint","status":"completed","conclusion":"success","completed_at":null}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out error unreadable finish time on abc1234
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a finish time past its month's end is unreadable
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","completed_at":"2026-02-30T10:00:00Z"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out error unreadable finish time on abc1234
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a finish time with fractional seconds is unreadable
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  out {"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","completed_at":"2026-12-05T10:00:00.5Z"}]}
+gh api --paginate repos/o/r/commits/abc1234/status?per_page=100
+  out {"total_count":0,"statuses":[]}
+want out error unreadable finish time on abc1234
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+want call api --paginate repos/o/r/commits/abc1234/status?per_page=100
+
+case a failed read is an error
+args age o/r abc1234
+gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+  exit 1
+  err HTTP 502: Bad Gateway
+want out error gh api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100: HTTP 502: Bad Gateway
+want exit 3
+want call api --paginate repos/o/r/commits/abc1234/check-runs?per_page=100
+
+case no sha is an error
+args age o/r
+want out error list index out of range
+want exit 3

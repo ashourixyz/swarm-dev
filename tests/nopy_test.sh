@@ -25,6 +25,13 @@
 # (TIMEOUT, RUNAWAY, or STUCK past --bound) is named, since its empty log proves nothing; and a fixture
 # whose command never started (its FX_CWD missing) is not counted as run. When the list is empty, they are
 # all that runs, and the test says so.
+#
+# A fixture may set FX_EXPECT, one line its command's stdout must hold, so a command that exits early under
+# the stubs, before its body, is not taken for one that did its work. The wrapper fixture records it in
+# ${ROOT}/expect/<fixture>, beside the started mark. A listed fixture that set it is red when its kept
+# stdout (on side a) holds no such whole line, or its kept exit is not 0, and the line says which. A fixture
+# that sets no FX_EXPECT is checked only as above. fx_nopy_self_expect meets its line and is green;
+# fx_nopy_self_expect_bad prints another line and exits 1, and both of its reds must be named.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -39,7 +46,7 @@ ROOT="$(cd "${tmp}" && pwd -P)"
 DR_PID=""
 trap '[[ -z "${DR_PID}" ]] || { kill -TERM "${DR_PID}" 2>/dev/null; wait "${DR_PID}" 2>/dev/null; }; stop_test_group; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
-export HOME="${ROOT}/home"; mkdir -p "${HOME}" "${ROOT}/stubs" "${ROOT}/log" "${ROOT}/cmd" "${ROOT}/roots" "${ROOT}/started"
+export HOME="${ROOT}/home"; mkdir -p "${HOME}" "${ROOT}/stubs" "${ROOT}/log" "${ROOT}/cmd" "${ROOT}/roots" "${ROOT}/started" "${ROOT}/expect"
 fails=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1: $2"; fails=$((fails + 1)); }
@@ -87,7 +94,8 @@ STUB
 }
 
 # add <where> <fixture> <program>... — a wrapper fixture, fx_nopy__<fixture>, with a stub for each
-# program, and its name on WRAPPERS. <where> names the line in a failure.
+# program, and its name on WRAPPERS. <where> names the line in a failure. The wrapper writes the
+# fixture's FX_EXPECT, when it set one, to ${ROOT}/expect/<fixture>.
 WRAPPERS=()
 add() {
   local where="$1" fx="$2" p; shift 2
@@ -101,7 +109,9 @@ add() {
   done
   eval "fx_nopy__${fx}() {
     declare -F fx_${fx} > /dev/null || { echo 'nopy: no fixture fx_${fx} in tests/diff_fixtures_*.sh' >&2; return 1; }
+    FX_EXPECT=''
     fx_${fx}
+    [[ -z \"\${FX_EXPECT}\" ]] || printf '%s\\n' \"\${FX_EXPECT}\" > '${ROOT}/expect/${fx}'
     nopy_wrap '${ROOT}/stubs/${fx}' '${ROOT}/cmd/${fx}' '${ROOT}/roots/${fx}' '${ROOT}/started/${fx}'
   }"
   export -f "fx_nopy__${fx}"
@@ -127,13 +137,21 @@ fx_nopy_self_stuck() { FX_CMD=(bash -c 'sleep 300 & echo left'); }
 # A build that ends, then a cwd diff_run.sh cannot cd into, so no command starts.
 # shellcheck disable=SC2034
 fx_nopy_self_nocwd() { FX_CWD="${ROOT}/missing"; FX_CMD=(true); }
+# A command that prints its FX_EXPECT line and exits 0, and one that prints another line and exits 1.
+# shellcheck disable=SC2034
+fx_nopy_self_expect() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo before; echo did its work'); }
+# shellcheck disable=SC2034
+fx_nopy_self_expect_bad() { FX_EXPECT="did its work"; FX_CMD=(bash -c 'echo stopped early; exit 1'); }
 export -f fx_nopy_self_starts fx_nopy_self_quiet fx_nopy_self_other fx_nopy_self_gh fx_nopy_self_stuck fx_nopy_self_nocwd
+export -f fx_nopy_self_expect fx_nopy_self_expect_bad
 add self nopy_self_starts python3
 add self nopy_self_quiet python3
 add self nopy_self_other awk
 add self nopy_self_gh python3
 add self nopy_self_stuck python3
 add self nopy_self_nocwd python3
+add self nopy_self_expect python3
+add self nopy_self_expect_bad python3
 
 listed=()
 n=0
@@ -180,6 +198,16 @@ ran() { [[ -s "${ROOT}/started/$1" ]]; }
 # left a process past --bound, may have stopped before the call its line bars, so its empty log proves
 # nothing.
 cut() { grep -E "^(TIMEOUT|RUNAWAY|STUCK) nopy__$1 " "${ROOT}/out" || true; }
+# unmet <fixture> — one line for each part of its FX_EXPECT its kept run on side a missed: an exit that is
+# not 0, and a stdout with no line that is its FX_EXPECT. Nothing when it set no FX_EXPECT.
+unmet() {
+  local keep="${ROOT}/keep/nopy__$1/a" want rc
+  [[ -s "${ROOT}/expect/$1" ]] || return 0
+  IFS= read -r want < "${ROOT}/expect/$1"
+  rc="$(cat "${keep}/exit" 2>/dev/null || true)"
+  [[ "${rc}" == 0 ]] || echo "its command exited '${rc}', not 0, so it may have stopped before its work"
+  grep -qxF -- "${want}" "${keep}/stdout" 2>/dev/null || echo "its stdout holds no line '${want}', its FX_EXPECT"
+}
 
 # (1) A swallowed python3 call is red, naming the command and the call, as a listed fixture's FAIL
 # line below does.
@@ -213,7 +241,17 @@ if [[ -s "${ROOT}/cmd/nopy_self_nocwd" ]] && ! ran nopy_self_nocwd && ran nopy_s
   ok "a fixture whose build ended but whose command never started is not counted as run"
 else bad "self nocwd" "its build wrote '$(cat "${ROOT}/cmd/nopy_self_nocwd" 2>/dev/null)', and it counts as run"; fi
 
-# Each listed fixture: green when it ran to its end and its stubs logged nothing.
+# A fixture whose command meets its FX_EXPECT is green, and one that misses both parts is named for each.
+got="$(ran nopy_self_expect && unmet nopy_self_expect)" || got="never ran"
+if [[ -s "${ROOT}/expect/nopy_self_expect" && -z "${got}" ]]; then ok "a command that prints its FX_EXPECT line and exits 0 meets it"
+else bad "self expect" "unmet '${got}', recorded '$(cat "${ROOT}/expect/nopy_self_expect" 2>/dev/null)'"; fi
+want="its command exited '1', not 0, so it may have stopped before its work
+its stdout holds no line 'did its work', its FX_EXPECT"
+got="$(ran nopy_self_expect_bad && unmet nopy_self_expect_bad)" || got="never ran"
+if [[ "${got}" == "${want}" ]]; then ok "a command that exits 1 without its FX_EXPECT line is red on both, each named"
+else bad "self expect bad" "got '${got}', not '${want}'"; fi
+
+# Each listed fixture: green when it ran to its end, its stubs logged nothing and it met its FX_EXPECT.
 for fx in ${listed[@]+"${listed[@]}"}; do
   if ! ran "${fx}"; then bad "${fx}" "its command never ran under the stubs"; continue; fi
   got="$(cut "${fx}")"
@@ -221,8 +259,12 @@ for fx in ${listed[@]+"${listed[@]}"}; do
     while IFS= read -r c; do bad "${fx}" "diff_run.sh cut its run short, so its log proves nothing: ${c}"; done <<< "${got}"
     continue
   fi
-  got="$(reds "${fx}")"
-  if [[ -z "${got}" ]]; then ok "${fx} starts no program its line bars"; continue; fi
+  got="$(reds "${fx}"; unmet "${fx}")"
+  if [[ -z "${got}" ]]; then
+    if [[ -s "${ROOT}/expect/${fx}" ]]; then ok "${fx} starts no program its line bars, and meets its FX_EXPECT"
+    else ok "${fx} starts no program its line bars"; fi
+    continue
+  fi
   while IFS= read -r c; do bad "${fx}" "${c}"; done <<< "${got}"
 done
 

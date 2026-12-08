@@ -66,6 +66,8 @@ case "$2 $3" in
 esac
 case "$2" in
   repos/o/svc/pulls/7) echo '{"head":{"sha":"abc1234def"}}' ;;
+  # reconcile's read of who closed a PR (_combined-into): no one named, so no comment counts.
+  repos/o/svc/issues/*) echo '{"closed_by":null}' ;;
   repos/o/svc/pulls/*) n="${2##*/}"; while [ $# -gt 0 ]; do [ "$1" = -q ] && q="$2"; shift; done
              jq ".[] | select(.number == ${n}) | {mergeable: {MERGEABLE: true, CONFLICTING: false}[.mergeable]}" "$F/prlist.json" | jq -r "$q" ;;
   repos/o/svc/commits/abc1234def/check-runs*) cat "$F/runs.json" ;;

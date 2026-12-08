@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # diff_fixtures_ci_gate.sh — tests/diff_run.sh's ci_gate fixtures: each runs a command of the tree under
-# test that reads CI through bin/lib/ci_gate.py, other than merge (tests/diff_fixtures_merge.sh): wait-pr,
-# review-agent --recheck, review --head and next's queued: line. Each runs on the project
+# test that reads CI through the binary's _ci-gate entry, other than merge (tests/diff_fixtures_merge.sh):
+# wait-pr, review-agent --recheck, review --head and next's queued: line. Each runs on the project
 # tests/merge_fixture.sh builds (fresh, its gh, herdr and claude stubs), with every stub answer fixed,
 # and names ci_gate's check-runs read on the head it judges in FX_CALLS, so a run that never reaches
-# ci_gate is red. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
-# its header says what a fixture sets.
+# ci_gate is red. The body fixtures run the tree's binary itself, never through swarm.sh, so
+# tests/nopy_list.txt can bar the programs swarm.sh's own start runs: every case of
+# tests/ci_gate_cases/ on `_ci-gate`, in six parts, and `_poll-cache` on a miss and then a hit.
+# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# what a fixture sets.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, URL and the rest
 
 DIFF_CI_GATE_FIXTURE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/merge_fixture.sh"
@@ -156,4 +159,49 @@ fx_ci_gate_next_queued() {
   FX_ENV+=(HERDR_ENV=1 SWARM_REPORT_SECONDS=240)
   diff_ci_gate_calls "${H1}"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" next)
+}
+
+# diff_ci_gate_bin — the tree's binary, as its swarm.sh finds it under diff_run.sh, which passes make
+# test's SWARMDEV_BIN on only for a tree with no .git (PASS_BIN): that one, else the one binary_path
+# builds from the tree. Run in the fixture's build, which keeps the real programs.
+diff_ci_gate_bin() {
+  local drop=()
+  [[ ! -e "${TREE}/.git" ]] || drop=(-u SWARMDEV_BIN)
+  # shellcheck disable=SC2016 # the inner bash expands $1
+  env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}"
+}
+
+# The body of every ci_gate mode, in six parts: tests/ci_gate_cases_test.sh, this checkout's runner and
+# case files, on the tree's binary as SWARMDEV_BIN, with --share <i>/6, so each part runs a sixth of the
+# case files, well inside diff_run.sh's time limit, and the six run them all. Each case's gh is the
+# runner's own stub, so a run makes no call through diff_run.sh's shims and FX_CALLS names none. A base
+# tree whose binary has no poll mode fails poll.cases, in part 5: scripts/allow/stage-2/ci-gate-switch.md
+# names that difference. The runner runs from this checkout's tests/ by a relative path, so a copy that
+# holds no runner (tests/diff_run_test.sh's) fails the same way, in the same words, on both trees.
+diff_ci_gate_cases() {
+  FX_ENV=("SWARMDEV_BIN=$(diff_ci_gate_bin)")
+  FX_CWD="${HERE}"
+  FX_CMD=(bash ./ci_gate_cases_test.sh --share "$1/6")
+  FX_EXPECT="every case passed on the binary"
+}
+fx_ci_gate_cases_1_body() { diff_ci_gate_cases 1; }
+fx_ci_gate_cases_2_body() { diff_ci_gate_cases 2; }
+fx_ci_gate_cases_3_body() { diff_ci_gate_cases 3; }
+fx_ci_gate_cases_4_body() { diff_ci_gate_cases 4; }
+fx_ci_gate_cases_5_body() { diff_ci_gate_cases 5; }
+fx_ci_gate_cases_6_body() { diff_ci_gate_cases 6; }
+
+# The poll cache's command form: two `_poll-cache` reads of ${H1}'s check runs in one folder, the first a
+# miss that runs gh and keeps the answer, the second a hit that takes it and runs no gh, so the calls
+# hold one read. The folder goes before the command exits: an entry keeps its read's time, which
+# differs on every run.
+fx_ci_gate_poll_cache_body() {
+  local bin
+  diff_ci_gate_project
+  bin="$(diff_ci_gate_bin)"
+  diff_ci_gate_calls "${H1}"
+  # shellcheck disable=SC2016 # the inner bash expands its arguments
+  FX_CMD=(bash -c 'for i in miss hit; do "$1" _poll-cache "$2" 300 -- gh api --paginate "$3" || exit; echo "${i} read"; done; rm -rf "$2"' \
+    _ "${bin}" "${ROOT}/poll-cache" "repos/o/r/commits/${H1}/check-runs?per_page=100")
+  FX_EXPECT="hit read"
 }

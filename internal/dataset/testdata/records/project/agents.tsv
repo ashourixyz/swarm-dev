@@ -1,0 +1,15 @@
+2026-09-01	lead	lead	claude	opus	high	l1
+2026-09-01	lead	lead	claude	sonnet	high	l2
+2026-09-02	code-sonnet	easy-easy	claude	sonnet	medium	s1
+2026-09-02	code	easy-hard	claude	opus	xhigh	s2
+2026-09-03	code-sonnet	escalated	claude	sonnet	medium	s3
+2026-09-04	code	escalated	claude	opus	xhigh	s4
+2026-09-04	escalate	escalated	claude	fable	xhigh	s5
+2026-09-11	code-sonnet	rebased	claude	sonnet	medium	s6
+2026-09-11	code	retried	claude	opus	xhigh	s7
+2026-09-12	code	retried	claude	opus	xhigh	s8
+2026-09-12	code	gone	claude	opus	xhigh	s9
+2026-09-13	code-sonnet	early	claude	sonnet	medium	s10
+2026-09-13	code	moved	claude	opus	xhigh	s11
+2026-09-13	code	archived	claude	opus	xhigh	s12
+2026-09-13	code	phantom	claude	opus	xhigh	s13
