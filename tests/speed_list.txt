@@ -13,6 +13,7 @@ resend_delivery
 restart_took
 retro_lists
 retro_sections
+session_state_waiting
 session_took_log
 status
 trusted_git
