@@ -1,39 +1,18 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes in Python, which the python snippets here and in
-# merge.sh import. status and tidy read them through its Go copy, internal/panes (the binary's _status-agents
-# and _tidy-panes entries), so the two views agree.
-#   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
-#     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
-#   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
-#     for an empty pane) and s is session_state's answer for <name>: EMPTY (a start that failed),
-#     then from the session: working (busy), idle, WAITING (waiting; s[1] says on what), unknown or
-#     gone (both need a look). With no session (s None: codex, none recorded, or a retired
-#     <name>-done, which has no agents.tsv line of its own), herdr's word: WAITING (blocked on a
-#     prompt), working, retired (renamed by retire_agent), or herdr's own status.
-#   session_state(log, name, listing) -> (state, waitingFor) from Claude Code's own list: the newest
-#     agents.tsv (<log>) line for <name>, its session id, then that id's entry in <listing> (the
-#     text of `claude agents --json`, None when the call failed). state is busy, idle, waiting (with
-#     waitingFor, when the entry has it, on one line and cut to WHY_MAX characters), unknown (the
-#     call failed, or a status it does not know) or gone (no entry for the recorded session, or one
-#     with no status: Claude Code lists status only while the process is alive). None for an agent
-#     herdr must answer for: codex, no line, or a session of '-' (session_id's None).
-#   login_expired(log, name, projects) -> True when the last user or assistant entry in <name>'s
-#     transcript (<projects>/*/<session>.jsonl, the file cost finds) is Claude Code's "Login expired ·
-#     Please run /login": an assistant entry whose error field is authentication_failed. A prompt
-#     after it (a resume sent) clears it; Claude Code's own user entries do not (is_prompt: isMeta, a
-#     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
-#     pane and its <local-command-stdout>). A transcript that cannot be read is not
-#     expired. Never the pane.
-#   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
-#     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
-#     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
-#     with no prompt line (an input box) under them, so a prompt quoting the dialog is none;
-#     ("waiting", "") when it waits after that choice ("Usage limit reached" with "Continuing shortly"
-#     or "limit resets"); else None.
-#   status's view has no Python reader of its own: the binary's _status-agents entry (internal/statusagents)
-#     shows an idle Claude agent whose login expired as auth, and an agent whose pane is on the usage-limit
-#     screen as usage-limit. wait reads login_expired itself.
+# The readers of this project's panes and of its agents' sessions are Go, which the binary's entries
+# run (binary_run):
+#   internal/panes: the tab records STATE_DIR keeps for the panes this project opened (PaneRecords,
+#     FirstRecord), where a pane sits (Labels.PaneWhere) and an agent's state (AgentState: its session's
+#     word, else herdr's for codex, no session recorded or a retired <name>-done).
+#   internal/sessions: Claude Code's own list and each agent's transcript, by the session id SessionID
+#     reads from agents.tsv: SessionState, LoginExpired, IsPrompt and TurnSince.
+#   internal/screen: what a pane shows: Claude Code's usage-limit dialog (UsageLimit), its input box and a
+#     brief left unsent in it (InputBox, UnsentBrief), and what a stuck pane waits on (StuckKind).
+#   internal/signing: whether the signer git uses in a worktree can sign its uncommitted work
+#     unprompted (Probe), which sign_blocked runs.
+#   internal/statusagents: status's Agents rows (the binary's _status-agents entry), which show an idle
+#     Claude agent whose login expired as auth, and one whose pane is on the usage-limit screen as usage-limit.
 
 # bin/lib/stall.py: the one stall rule and agent-to-story mapping, shared by `wait --stall` and the readers
 # that import it. herdr gives no time an agent entered its state, so a
