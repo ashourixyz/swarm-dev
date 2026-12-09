@@ -378,8 +378,14 @@ Once the file's value differs from that (a board PR set the epic `later`, say), 
 read, and the next write to the item drops the old line. A write holds the item's lock, a
 `<slug>.lock` directory beside its state file, so two commands writing one item at once keep both
 changes; a command that finds the lock still there after 10 seconds stops and names it, as one
-does when a state file cannot be read or written. The
-escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Taking an item's file
+does when a state file cannot be read or written.
+The lock holds a `holder` file naming the pid that took it, when, and its swarm.sh command and arguments.
+A lock whose holder no longer runs, or one with no `holder` file older than that wait, was left by a writer that died.
+The next write removes it, says so on stderr, logs `board-lock <lock> stale (pid <p>, swarm.sh <command>)` and takes it, so the line names who left it.
+A lock whose holder still runs is never taken, however old.
+A writer killed while it removes a lock left behind can leave `<slug>.lock.clear`, and then no write removes that lock: a write that waits on it names the `.clear` on stderr, for you to remove.
+`agents.tsv`'s lock, `.swarm/reconcile.lock` and fix-main's locks work the same way.
+The escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Taking an item's file
 off a board outside the repo (`reconcile`, `finish` or `drop`, which move it to `done/`) deletes its state file
 and escalated block too. `reconcile` also deletes them when an item's PR marked it `done`, and, on
 a board in the repo, for each story or epic a commit deleted (its PR or a board PR), whether
@@ -1502,7 +1508,7 @@ When CI on the new head is still running it says to wait (`swarm.sh wait-pr`) an
 A bad argument, another pane, a board story named `review-<slug>`, herdr not answering, or a worktree not yet at the PR's head says what to fix first.
 
 **`swarm.sh status`**
-Show started stories with no live agent and PRs whose review agent never started or went (No agent, with each one's exit), agents that need a look (each row ends `[pane <pane>, workspace <label>, tab <label>]`, as `where` prints them, with herdr's workspace and tab lists read once, after pane_check's pane reads and before status_report.py's, with the Stacked, Waiting on you and Next reads after them; a tab with no label shows the name swarm-dev gave it with the tab's id, `tab t1 (w1:t3)`), stacked builds whose parent moved or merged, what waits on you, and what runs next.
+Show started stories with no live agent and PRs whose review agent never started or went (No agent, with each one's exit), agents that need a look (each row ends `[pane <pane>, workspace <label>, tab <label>]`, as `where` prints them, with herdr's workspace and tab lists read once, after pane_check's pane reads and before the binary's own pane reads for the rows, with the Stacked, Waiting on you and Next reads after them; a tab with no label shows the name swarm-dev gave it with the tab's id, `tab t1 (w1:t3)`), stacked builds whose parent moved or merged, what waits on you, and what runs next.
 Its herdr, gh and claude reads, each agent's pane read included, and its git fetch and ls-remote, share a 30-second deadline (`SWARM_REPORT_SECONDS` sets another, for a test).
 One network read is left out on purpose: `git remote set-head origin --auto`, which a stacked build's check runs when `base_branches` is empty.
 It writes `refs/remotes/origin/HEAD`, and cutting it mid-write would leave a stale ref lock.

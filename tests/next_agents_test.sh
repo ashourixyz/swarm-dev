@@ -465,6 +465,7 @@ if [[ "${got}" == "yes|" && "${out}" == *"epic e: could not write its state in "
   echo "FAIL conduct whose state mv fails: got '${got}': ${out}"; fails=$((fails + 1)); fi
 # The same when the epic's lock is held: set_fm dies after SWARM_LOCK_WAIT, and conduct says why.
 rm -rf "${dir}/.swarm/state"; (cd "${dir}" && item epics/e.md "status: later"); rm -rf "${es}"; mkdir -p "${es}/e.lock"
+echo "$$ 2026-12-08T09:08:00Z" > "${es}/e.lock/holder"   # held by this test, which runs
 out="$(SWARM_LOCK_WAIT=1 conduct; echo "exit $?")"
 waits=no; grep -q 'later epic: e' <<< "$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" status)" && waits=yes
 if [[ "${waits}" == yes && "${out}" == *"epic e: could not write its state in "*", so it is still later; set status: active by hand, with agreed: <today> in the same edit (board state: "*"/e.lock is still there after 1s"*"exit 0" ]]; then

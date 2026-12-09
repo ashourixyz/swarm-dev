@@ -1097,7 +1097,7 @@ start_rung() {
       state_lock "${AGENTS_LOG}.lock"
       { awk -F'\t' -v n="${n}" -v a="$(agent_name "${slug}")" 'NR <= n || $3 != a' "${AGENTS_LOG}" > "${AGENTS_LOG}.tmp" \
           && mv "${AGENTS_LOG}.tmp" "${AGENTS_LOG}"; } || echo "step-up: could not take ${slug}'s unstarted ${to} builder off ${AGENTS_LOG}" >&2
-      rm -f "${AGENTS_LOG}.tmp"; rmdir "${AGENTS_LOG}.lock"
+      rm -f "${AGENTS_LOG}.tmp"; state_unlock "${AGENTS_LOG}.lock"
     fi
   fi
   [[ ${rc} -eq 0 ]] \
@@ -5850,7 +5850,7 @@ lead_holder() {
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
 # <pid-file>, so it is never seen half written. Fails while <holder>, a function, prints a live
 # holder, whose file stays. A dead holder's file is removed under <pid-file>.reclaim, made with perl's
-# mkdir (uutils' mkdir lets two racers both through, as state_lock says), and only while it still
+# mkdir (uutils' mkdir lets two racers both through), and only while it still
 # holds what was read before its holder was found dead: another run may have reclaimed it and
 # linked its own in between, and that one is never removed.
 pid_lock() {
