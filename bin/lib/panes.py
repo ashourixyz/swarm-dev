@@ -1,4 +1,4 @@
-import calendar, glob, json, os, re, shlex, subprocess, time
+import calendar, glob, json, os, re, subprocess, time
 WHY_MAX = 60
 def pane_records(state, keep):
     seen = set()
@@ -79,124 +79,6 @@ def login_expired(log, name, projects):
             return False
         break
     return last is not None and last.get("type") == "assistant" and last.get("error") == "authentication_failed"
-def logged_at(d):   # a transcript entry's UTC timestamp as epoch seconds; 0 (long ago) when it has none
-    try:
-        t = d.get("timestamp")
-        return calendar.timegm(time.strptime(t[:19], "%Y-%m-%dT%H:%M:%S")) if t.endswith("Z") else 0
-    except (AttributeError, TypeError, ValueError):
-        return 0
-# SWARM_WAITS: the swarm.sh commands that wait with an end of their own (a timeout, a verdict, a merge's
-# rounds); SWARM_AFTER: the swarm.sh commands a brief runs after one (`wait ... && swarm.sh tell ...`), which
-# end at once; SHELL_GLUE: the words a background command may hold beside them and still be only that wait.
-SWARM_WAITS = ("wait", "watch", "wait-pr", "merge")
-SWARM_AFTER = ("tell",)
-SHELL_GLUE = ("unset", "cd", "export", "echo", "printf", "true", "exit")
-# swarm_wait(cmd): True when a Bash command is only swarm.sh waits: each part (split on ;, &&, ||, |, & and
-# newlines, after 2>&1-style redirections go) is `[VAR=x ...] <path/>swarm.sh <a SWARM_WAITS or SWARM_AFTER
-# word> ...` or starts with a SHELL_GLUE word, and one part at least is the wait. Any other part (#891's `$=x 2>/dev/null`,
-# a script, a loop) or a command that does not parse is no swarm.sh wait.
-def swarm_wait(cmd):
-    if not isinstance(cmd, str):
-        return False
-    waits = 0
-    for part in re.split(r"&&|\|\||[;|&\n]", re.sub(r"\d*>&\d*|&>>?", " ", cmd)):
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            return False
-        while words and re.match(r"^[A-Za-z_]\w*=", words[0]):
-            words = words[1:]
-        if not words or words[0] in SHELL_GLUE:
-            continue
-        if os.path.basename(words[0]) != "swarm.sh" or len(words) < 2 or words[1] not in SWARM_WAITS + SWARM_AFTER:
-            return False
-        waits += words[1] in SWARM_WAITS
-    return waits > 0
-# TASK_SECONDS: how long task_ended's lsof may take; past it the task is not called ended.
-TASK_SECONDS = 10
-def task_text(content):   # a tool_result's content as text: a string, or its text blocks joined
-    if isinstance(content, str):
-        return content
-    return "\n".join(c.get("text") or "" for c in content if isinstance(c, dict)) if isinstance(content, list) else ""
-def task_ended(path):
-    # True when no process holds <path>, a background Bash task's output file, open: the task's shell and
-    # everything it started have exited. Claude Code's launch result names that file, and the task's shell
-    # and its children write their stdout and stderr to it until they end. A file that is gone, or a
-    # process list that cannot be read (/proc on Linux, lsof elsewhere), is no end: the task counts as before.
-    # lsof exits 1 with no PID both when no process holds the file and when it failed (a file deleted since
-    # the check above, say), so only an lsof that also printed no error is an end.
-    real = os.path.realpath(path)
-    if not os.path.isfile(real):
-        return False
-    if os.path.isdir("/proc/self/fd"):
-        for fd in glob.glob("/proc/[0-9]*/fd/*"):
-            try:
-                if os.readlink(fd) == real:
-                    return False
-            except OSError:
-                continue
-        return True
-    try:
-        p = subprocess.run(["lsof", "-t", "-w", "--", real], stdin=subprocess.DEVNULL, capture_output=True,
-                           text=True, timeout=TASK_SECONDS)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return p.returncode == 1 and not p.stdout.strip() and not p.stderr.strip()   # 0 lists the holders
-def bg_running(log, name, projects, stall_minutes="", now=""):
-    sid, live, monitors = session_id(log, name), {}, set()   # live: task id -> when its launch was logged
-    outs = {}   # outs: a background Bash task's id -> the output file its launch result names
-    bash, waits = {}, set()   # bash: a background Bash call's tool_use id -> its command; waits: swarm_wait tasks
-    for path in glob.glob(os.path.join(projects, "*", sid + ".jsonl")) if sid else []:
-        try:
-            for l in open(path, encoding="utf-8", errors="replace"):
-                if not any(k in l for k in ("backgroundTaskId", "async_launched", "taskId", "<task-notification>", '"Monitor"', "run_in_background")):
-                    continue
-                try:
-                    d = json.loads(l)
-                except ValueError:
-                    continue
-                if not isinstance(d, dict) or d.get("isSidechain"):
-                    continue
-                content = (d.get("message") or {}).get("content")
-                items = [c for c in content if isinstance(c, dict)] if isinstance(content, list) else []
-                if d.get("type") == "assistant":   # which tool_use ids are Monitor calls, and background Bash's commands
-                    uses = [c for c in items if c.get("type") == "tool_use"]
-                    monitors.update(c.get("id") for c in uses if c.get("name") == "Monitor")
-                    bash.update((c.get("id"), (c.get("input") or {}).get("command")) for c in uses
-                                if c.get("name") == "Bash" and isinstance(c.get("input"), dict) and c["input"].get("run_in_background"))
-                    continue
-                r = d.get("toolUseResult")
-                if isinstance(r, dict):
-                    if isinstance(r.get("backgroundTaskId"), str):
-                        live[r["backgroundTaskId"]] = logged_at(d)
-                        out = re.search(r"Output is being written to: (/[^\n]*/tasks/%s\.output)" % re.escape(r["backgroundTaskId"]),
-                                        "\n".join(task_text(c.get("content")) for c in items))
-                        if out:
-                            outs[r["backgroundTaskId"]] = out.group(1)
-                        if any(swarm_wait(bash.get(c.get("tool_use_id"))) for c in items):
-                            waits.add(r["backgroundTaskId"])
-                    if r.get("status") == "async_launched" and isinstance(r.get("agentId"), str):
-                        live[r["agentId"]] = logged_at(d)
-                    # A Monitor's taskId only: a task-list tool's (TaskUpdate) gets no notification.
-                    if isinstance(r.get("taskId"), str) and any(c.get("tool_use_id") in monitors for c in items):
-                        live[r["taskId"]] = logged_at(d)
-                    continue
-                text = json.dumps([(d.get("message") or {}).get("content"), (d.get("attachment") or {}).get("prompt")])
-                for n in re.findall(r"<task-notification>.*?</task-notification>", text):
-                    if "<status>" in n:   # an end; a check-in on a running shell carries none
-                        for t in re.findall(r"<task-id>([\w-]+)</task-id>", n):
-                            live.pop(t, None)
-        except OSError:
-            return False
-        break
-    # A task whose output file no process holds has ended, notified or not: on 2026-11-15 three builders sat
-    # idle for 3 hours on background test runs that had finished, their end never delivered. Read last, and
-    # only for a task that would count, so most calls read no process list.
-    gone = lambda k: k in outs and task_ended(outs[k])
-    if not stall_minutes:
-        return any(not gone(k) for k in live)
-    cap, t = TEST_RUN_STALLS * int(stall_minutes) * 60, float(now) if now else time.time()
-    return any((k in waits or t - at < cap) and not gone(k) for k, at in live.items())
 # USAGE_TAIL: how many of the pane's last non-empty lines the live usage-limit dialog's options sit in.
 USAGE_TAIL = 8
 USAGE_OPTION = r"[\s│]*(?:❯\s*)?(\d+)\.\s*"
@@ -337,7 +219,3 @@ def session_state(log, name, listing):
         why = " ".join(str(e.get("waitingFor") or "").split())
         return st, why if len(why) <= WHY_MAX else why[:WHY_MAX - 1] + "…"
     return (st, "") if st in ("busy", "idle") else ("unknown", "")
-# TEST_RUN_STALLS: how many stall_minutes a background task (bg_running; a swarm.sh wait has no limit) counts as work for, and how old a
-# builder's own last sign of life may be for an unsignable worktree to hold its stall (agents.sh's sign_held).
-# A test run (agents.sh's test_running) has no such limit: it is work for as long as it runs.
-TEST_RUN_STALLS = 3
