@@ -1,6 +1,3 @@
-// Package dataset holds the rules of bin/lib/dataset.py, which writes .swarm/dataset.jsonl: one JSON
-// line per finished story, its plan beside what its build took. Nothing runs them yet: dataset.py
-// still writes the file, until the story that switches swarm.sh dataset to the binary.
 package dataset
 
 import (
@@ -32,6 +29,9 @@ const easyRule = 1
 // maxIntDigits is sys.int_info.default_max_str_digits: the most digits Python 3.11 and later's int()
 // reads.
 const maxIntDigits = 4300
+
+// outTmp ends the name of the file Write writes before it renames it over the output.
+const outTmp = ".tmp"
 
 // costPlaces is how many decimal places cost_usd is rounded to.
 const costPlaces = 2
@@ -701,9 +701,11 @@ func (r Records) recLines(path string, decode func([]byte) string) ([]string, er
 // record of, its line kept as json.loads reads it, so the file never shrinks. A line that is no
 // JSON object with a string slug is dropped, and of two lines for one slug the first stays. The
 // stories are sorted by str() of results' merged_at, stably, a falsey results read as {}, and each
-// written as json.dumps(s, sort_keys=True), through Store.WriteAtomic. It returns the line
-// dataset.py prints. A kept line whose results is a truthy non-object fails the write and leaves the
-// file as it was, as Python's .get raises; Python also leaves an empty <out>.tmp, which this does not.
+// written as json.dumps(s, sort_keys=True), to <out>.tmp, which is then renamed over <out>, as
+// dataset.py's open and os.replace do, so the file gets the mode a new file gets (0666 before the
+// umask). It returns the line dataset.py prints. A kept line whose results is a truthy non-object
+// fails the write and leaves the file as it was, as Python's .get raises; Python also leaves an
+// empty <out>.tmp, which this does not. A write or rename that fails leaves <out>.tmp, as Python's does.
 func (r Records) Write(records []*merge.Object) (string, error) {
 	var stories []*merge.Object
 	have := map[string]bool{}
@@ -734,7 +736,11 @@ func (r Records) Write(records []*merge.Object) (string, error) {
 		b.WriteString(merge.Dumps(recSorted(stories[i])))
 		b.WriteByte('\n')
 	}
-	if err := r.Store.WriteAtomic(r.Paths.Out, []byte(b.String())); err != nil {
+	tmp := r.Paths.Out + outTmp
+	if err := r.Store.WriteFile(tmp, []byte(b.String())); err != nil {
+		return "", err
+	}
+	if err := r.Store.Rename(tmp, r.Paths.Out); err != nil {
 		return "", err
 	}
 	line := fmt.Sprintf(wroteLine, len(stories), r.Paths.Out)

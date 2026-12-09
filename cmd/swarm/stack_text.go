@@ -35,7 +35,8 @@ func stackText(c *call) int {
 	case len(c.args) == 1+stackTextRestackArgs && c.args[0] == stackTextRestack:
 		a := c.args[1:]
 		return stackTextPrint(c, stacktext.Restack(stacktext.Nudge{
-			Child: a[0], Parent: a[1], ParentPR: a[2], ChildPR: a[3], Base: a[4],
+			Child: a[0], Parent: a[1], ParentPR: a[2], ChildPR: a[3],
+			Base: a[4], // outcome-scan: ok restack's fifth argument, the base; it reads no file's columns
 		}))
 	case len(c.args) == 0:
 		return c.die(exitUsage, stackTextUsage+", and was given no arguments")
