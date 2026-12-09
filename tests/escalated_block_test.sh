@@ -64,8 +64,8 @@ is "close h paused: kind: lead, the body as committed, and the block in .swarm/e
 # next names h from its board state (kind: lead, escalated_from:, held_for:); the held block itself is
 # for the lead to read, and the only place it is is .swarm/escalated/h.
 # shellcheck disable=SC2016 # the backticks are the block's
-is "next still names h escalated, and .swarm/escalated/h holds its choices: lift the hold or drop" "escalated h|yes|yes" \
-  "$(next | head -1)|$(grep -qF -- '- Lift the hold: run `swarm.sh reset h <reason>`' "${S}/h" && echo yes)|$(grep -qF -- '- Or drop it: run `swarm.sh drop h <reason>`' "${S}/h" && echo yes)"
+is "next still names h escalated, after h's held front line, and .swarm/escalated/h holds its choices: lift the hold or drop" "held h (paused), exit: swarm.sh reset h <reason>|escalated h|yes|yes" \
+  "$(next | sed -n 1,2p | paste -sd '|' -)|$(grep -qF -- '- Lift the hold: run `swarm.sh reset h <reason>`' "${S}/h" && echo yes)|$(grep -qF -- '- Or drop it: run `swarm.sh drop h <reason>`' "${S}/h" && echo yes)"
 sw reset h lifted >/dev/null
 is "reset h deletes .swarm/escalated/h and leaves the story file byte for byte as committed" "gone|identical" \
   "$([[ -e "${S}/h" ]] || echo gone)|$(committed h)"
