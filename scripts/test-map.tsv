@@ -115,6 +115,10 @@ cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh t
 # it, and nopy_test.sh runs fx_tidy and fx_tidy_panes_body with python3 stubbed. The Go row's tests are its
 # floor, since a path takes this row and not that one.
 cmd/swarm/tidy_panes*.go	tests/agent_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# status's Agents rows and its _status-agents entry: status_states_test.sh, status_time_limit_test.sh and
+# status_section_budget_test.sh drive status through it, and nopy_test.sh runs fx_status_agents_body with python3
+# stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/statusagents/** cmd/swarm/status_agents*.go	tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # watch's waiting-agents lines and their _waiting-agents entry: review_test.sh runs watch through it, and
 # nopy_test.sh runs fx_waiting_agents_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
