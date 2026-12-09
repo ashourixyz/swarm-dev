@@ -19,6 +19,15 @@ func Timestamp(t Datetime) (float64, error) { return timeTimestamp(t) }
 // Python's text as timeFromTimestamp says.
 func FromTimestamp(ts float64) (Datetime, error) { return timeFromTimestamp(ts) }
 
+// LocalDate is t.astimezone().date().isoformat(): the day in time.Local, failing with Python's text
+// as timeLocalDate says. OutOfRange is the one failure Python raises as an OverflowError; each other
+// is a ValueError.
+func LocalDate(t Datetime) (string, error) { return timeLocalDate(t) }
+
+// OutOfRange is the OverflowError LocalDate gives when the time in UTC or in time.Local leaves years
+// 1..9999.
+const OutOfRange = timeOutOfRange
+
 // Date is t.date().isoformat(): the day of t's own clock fields, with no zone change.
 func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
 
