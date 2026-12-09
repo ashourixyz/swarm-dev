@@ -1,5 +1,5 @@
-// Package stacktext holds the text a stacked build's builder is given about other stories' branches:
-// the rule every builder's brief carries, and the nudge a stacked child gets once its parent merged.
+// Package stacktext holds the text a builder is given about merging other branches into its own:
+// the rules every builder's brief carries, and the nudge a stacked child gets once its parent merged.
 // It reads nothing and writes nothing: the caller passes every name and URL.
 package stacktext
 
@@ -15,6 +15,16 @@ func ParentRule() string {
 		"holds the dropped-lines check until that parent merges."
 }
 
+// BaseMergePush is the line a builder's brief and every nudge to merge the base in carry. Builders
+// that held a clean merge of the base behind a long local test run saw the base move on and the merge
+// go stale, and held machine test slots for hours: CI's full run tests the merge, so it goes up at once.
+func BaseMergePush(base string) string {
+	return "Once you have merged `origin/" + base + "` into your branch with no change of your own (git merged it clean), " +
+		"push that merge at once and wait on its CI with `swarm.sh wait-pr`, running no local test for it: " +
+		"CI's full run tests the merge, and a local run under load lets the base move on and the merge go stale. " +
+		"Run local tests only for the files you changed yourself, such as a conflict you resolved."
+}
+
 // Nudge names what Restack's text is about.
 type Nudge struct {
 	Child    string // the stacked story's slug
@@ -26,8 +36,8 @@ type Nudge struct {
 
 // Restack is the nudge a stacked child's builder gets once its parent merged: pull its branch, fetch
 // and merge origin/<base>, keep its own changes, build and vet the Go in a repo that has a go.mod (a
-// sibling story's file in the same package can redeclare one of its names), re-run its tests and push.
-// Each line ends in a newline.
+// sibling story's file in the same package can redeclare one of its names), and push as BaseMergePush
+// says. Each line ends in a newline.
 func Restack(n Nudge) string {
 	base := "`origin/" + n.Base + "`"
 	return strings.Join([]string{
@@ -39,7 +49,7 @@ func Restack(n Nudge) string {
 			n.Base + "`, and keep your own changes where it conflicts.",
 		"In a repo with a go.mod, then run `go build ./... && go vet ./...` and fix what they report before the push: " +
 			"a story merged since your branch started can declare a name your files declare too.",
-		"Re-run the tests mapped to your change, and push.",
+		BaseMergePush(n.Base),
 		"If " + base + " is already in your branch, there is nothing to do.",
 		"Reply with your PR URL once you have pushed: your PR's review starts again on the new head.",
 	}, "\n") + "\n"

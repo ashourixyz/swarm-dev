@@ -165,6 +165,12 @@ check "a builder merges the base in only on a conflict or a swarm.sh line, never
 # holds the dropped-lines check until that parent merges: this goes red.
 check "a builder merges no other story's branch unless a Stacked line or a restack nudge names it" "yes" \
   "$(has "Merge no other story's branch into yours, not even a parent's your branch starts on, unless a Stacked line in swarm.sh status or a restack nudge names it" "$(tr -s '[:space:]' ' ' <<< "${brief}")")"
+# PUSH_RULE <base> — the start of the binary's push line (_stack-text push), for <base>.
+PUSH_RULE() { printf '%s' "Once you have merged \`origin/$1\` into your branch with no change of your own (git merged it clean), push that merge at once and wait on its CI with \`swarm.sh wait-pr\`, running no local test for it"; }
+# If the brief drops the push line, or goes back to a blanket re-run of the tests after a conflict, a
+# builder holds a clean merge of the base behind a long local run while the base moves on: this goes red.
+check "a builder pushes a clean merge of the base at once and tests only the files it resolved" "yes|yes" \
+  "$(has "$(PUSH_RULE dev)" "$(tr -s '[:space:]' ' ' <<< "${brief}")")|$(has "resolve it (keep both sides of any list), re-run the tests for the files you resolved and push" "$(tr -s '[:space:]' ' ' <<< "${brief}")")"
 # f1's review brief carries no checklist: its agent reads no diff, so the docs-move-with-behaviour line
 # and its env: example are the fallback reviewer's alone. If review_brief carries the checklist again,
 # this goes red. The gh stub answers the PR's head with the worktree's while ${ROOT}/head exists; it
@@ -264,6 +270,11 @@ clash_brief() {
 }
 check "with merge = human, the conductor builds stories that share a file but no symbol at once, and has a conflicted PR's builder merge the base in" \
   "yes|yes|yes|yes|gone" "$(clash_brief "$(cat "${p}/.swarm/briefs/conduct-f.md")")"
+# If the conductor's conflict nudge or its Stacked-line nudge to merge the base drops the push line, the
+# builder it nudges re-runs its tests before it pushes the merge, and so does the lead's
+# (commands/swarm.md): this goes red.
+check "the conductor's conflict and Stacked-line nudges and the lead's conflict nudge carry the push line" "yes|yes|yes" \
+  "$(has "with this line in it as it stands, the base named in place of <base>: $(PUSH_RULE '<base>')" "$(tr -s '[:space:]' ' ' < "${p}/.swarm/briefs/conduct-f.md")")|$(has "When <ref> is the base, the file carries this line as it stands in place of the re-run, the base named in place of <base>: $(PUSH_RULE '<base>')" "$(tr -s '[:space:]' ' ' < "${p}/.swarm/briefs/conduct-f.md")")|$(has "Put in it the line \`swarm.sh _stack-text push <base>\` prints, which tells the builder to push a clean merge at once and leave its testing to CI." "$(tr -s '[:space:]' ' ' < "$(dirname "${SWARM}")/../commands/swarm.md")")"
 check "the conductor brief's story --strict rule says the same part or the bare file, never the same function or file" "yes|gone" \
   "$(has "touches the same part (or one that starts with it) of a file, or both name the bare file. On a refusal" "$(tr -s '[:space:]' ' ' < "${p}/.swarm/briefs/conduct-f.md")")|$(grep -qF "the same function or file" "${p}/.swarm/briefs/conduct-f.md" && echo old || echo gone)"
 # A could-not-reach tell refusal is final, in the conductor's brief and the lead's /swarm command alike.
