@@ -1,7 +1,6 @@
 // Package next holds the rules of swarm.sh next as they move to Go. front.go is its front lines: the
-// lines next prints before its step, from the board, its board state, .swarm/state's tab records, the
-// conductors' reports and events.tsv alone, so no read of herdr or gh, and no time limit on one, can
-// cut them.
+// lines next prints before its step, from the board, its board state and .swarm/state's tab records
+// alone, so no read of herdr or gh, and no time limit on one, can cut them.
 package next
 
 import (
@@ -10,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
-	"github.com/redscaresu/swarm-dev/internal/collected"
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/stalls"
@@ -49,15 +47,11 @@ var frontPaneRe = regexp.MustCompile(`^[A-Za-z0-9]+:[A-Za-z0-9]+$`)
 // (FrontReportOutstanding).
 // HeldOnly leaves the conduct lines out: next_report sets it while a red main's fix-main is the step,
 // which comes ahead of every other build.
-// Reports are the conductors' reports on disk, with their times, and Events is events.tsv's rows
-// (FrontEventRows): the idle lines read them alone.
 type FrontBoard struct {
 	Opener   *unblockscan.Opener
 	Records  FrontRecords
 	Reported func(epic string) bool
 	HeldOnly bool
-	Reports  []collected.Report
-	Events   [][]string
 }
 
 // FrontRecords is what the tab records say: Tabs, each tab with a line whose name is conductor, and
@@ -73,10 +67,7 @@ type FrontRecords struct {
 //     reads it), and no conductor record: a conductor line in a tab that is its own (frontTabOwner), or a line naming
 //     conduct-<epic>, and no report its conductor left that is not collected yet;
 //   - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>` for each story with held_for:
-//     (get_fm: its board state, else its front matter);
-//   - `idle: conductor <name> has reported (<time>), exit: collect it` for each of Reports that the
-//     lead has not collected (collected.Uncollected over Events), in the order given, its time in UTC
-//     as events.tsv writes it. HeldOnly keeps these: collecting a report starts no build.
+//     (get_fm: its board state, else its front matter).
 //
 // An epic with no story ready to build gets no conduct line: a conductor would start nothing, and
 // next_step names its plan, its report or the gate itself.
@@ -107,25 +98,7 @@ func Front(b FrontBoard) ([]string, error) {
 			lines = append(lines, "held "+slug+" ("+held+"), exit: swarm.sh reset "+slug+" <reason>")
 		}
 	}
-	for _, r := range collected.Uncollected(b.Reports, b.Events) {
-		lines = append(lines, "idle: conductor "+r.Conductor+" has reported ("+r.Time.UTC().Format(frontTimeLayout)+"), exit: collect it")
-	}
 	return lines, nil
-}
-
-// frontTimeLayout is an idle line's report time: events.tsv's time column, UTC to the second, so the
-// lead can match it against the log.
-const frontTimeLayout = "2006-01-02T15:04:05Z"
-
-// FrontEventRows is events (events.tsv's text) as awk -F'\t' reads it: a row per line, split at tabs.
-func FrontEventRows(events []byte) [][]string {
-	var rows [][]string
-	for _, l := range strings.Split(string(events), "\n") {
-		if l != "" {
-			rows = append(rows, strings.Split(l, "\t"))
-		}
-	}
-	return rows
 }
 
 // frontConductless is Front's conduct rule for the epic file e.

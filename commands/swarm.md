@@ -71,12 +71,11 @@ Repeat until a step below says stop:
    what was closed unmerged; an item whose PR left its file on a board in the repo is marked done
    instead, so run the `swarm.sh finish <slug>` it prints), then `swarm.sh unblock` (it readies stories whose blockers have
    merged), then `swarm.sh next`.
-   Its first lines may be front lines, worked out from local files alone, so no
+   Its first lines may be front lines, worked out from the board and `.swarm/state` alone, so no
    time limit cuts them: a `conduct <epic>` line for each active epic with a story ready to build,
    whose dependencies are closed and that has no conductor's record, then a `held <slug> (<held_for>), exit: swarm.sh reset <slug>
    <reason>` line for each held story. No conduct line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
-   After the held lines may come an `idle: conductor <name> has reported (<time>), exit: collect it` front line for each conductor report you have not collected.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
    worked out without them, so it may have missed a working conductor, or one stopped on an expired
@@ -112,11 +111,6 @@ Repeat until a step below says stop:
      `started:` lines) is already running when the line is worked out, so the line names its note.
      When the step is `conduct <epic>` for the story's epic, `next` has not started it, so the line
      still says `swarm.sh story --strict`: run the step instead, and leave the story to that conductor.
-   - `idle: conductor <name> has reported (<time>), exit: collect it`: a front line, before the step, whatever the step is.
-     The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
-     `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.
-     Collect it as the `collect <agent>` arm below says, then handle the step.
-     When no conductor of that name runs any more, read the report, relay it, then delete the file, as `next`'s `no conductor started: <conductor> is gone` line says.
    - `idle: epic <epic> can start, exit: <exit>`: a draft or later epic in the current stage (its
      `stage:` is the lowest an epic on the board has, or it has none) has nothing left to wait on.
      Everything in its `depends_on` has left the board or is done, or one of its stories that an

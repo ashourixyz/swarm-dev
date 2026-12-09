@@ -102,6 +102,8 @@ for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue
 echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
 # restart's _restart-took row (internal/sessions/restart*.go cmd/swarm/restart_took*.go) names this too.
 echo 'echo floor' > "${G}/tests/restart_test.sh"
+# dataset's _dataset row (internal/dataset/** cmd/swarm/dataset*.go) names this too.
+echo 'echo floor' > "${G}/tests/dataset_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
 echo 'echo floor' > "${G}/tests/diff_allow_test.sh"

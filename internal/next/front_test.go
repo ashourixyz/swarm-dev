@@ -6,10 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
-	"github.com/redscaresu/swarm-dev/internal/collected"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/unblockscan"
 )
@@ -228,50 +226,6 @@ func TestFrontReportOutstanding(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := FrontReportOutstanding([]byte(c.events), "conduct-e", at); got != c.want {
 				t.Errorf("FrontReportOutstanding = %v, want %v", got, c.want)
-			}
-		})
-	}
-}
-
-// TestFrontUncollected is the idle line for a conductor's report the lead has not collected. If someone
-// drops the line, prints it for a collected report, or loses the report's time, a case goes red.
-func TestFrontUncollected(t *testing.T) {
-	at := time.Date(2026, 12, 7, 17, 34, 5, 0, time.FixedZone("x", 3600))
-	reports := []collected.Report{{Conductor: "conduct-e", File: "/p/.swarm/conduct-e.report.md", Time: at}}
-	idle := "idle: conductor conduct-e has reported (2026-12-07T16:34:05Z), exit: collect it"
-	held := "held h (paused), exit: swarm.sh reset h <reason>"
-	cases := []struct {
-		name     string
-		events   string
-		heldOnly bool
-		want     []string
-	}{
-		{"a report with no close since gets an idle line with its time, after the held lines", "", false, []string{held, idle}},
-		{"a close before the report does not collect it", "2026-12-07T16:34:04Z\tclose\tconduct-e\t-\tok\n", false, []string{held, idle}},
-		{"an ok close since the report collects it: no idle line", "x\ty\n2026-12-07T16:40:00Z\tclose\tconduct-e\t-\tok ~~ version=0.40.0\n", false, []string{held}},
-		{"HeldOnly keeps the idle line", "", true, []string{held, idle}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			root := t.TempDir()
-			if err := os.MkdirAll(filepath.Join(root, frontSt), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			h := frontItem("status: ready", "kind: lead", "held_for: paused")
-			if err := os.WriteFile(filepath.Join(root, frontSt, "h.md"), []byte(h), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			o, err := unblockscan.NewOpener(unblockscan.Board{Reader: frontmatter.Reader{Store: store.Files{}, Board: root + "/docs", ProjectDir: root}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, err := Front(FrontBoard{Opener: o, Reported: func(string) bool { return false }, HeldOnly: c.heldOnly,
-				Reports: reports, Events: FrontEventRows([]byte(c.events))})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(got, c.want) {
-				t.Errorf("Front = %q, want %q", got, c.want)
 			}
 		})
 	}
