@@ -17,6 +17,9 @@
 # path that would select every test only its row's floor: it names that path on stderr, and why, as
 # one CI's full run covers. A git command that fails leaves every path out. It prints nothing when no
 # test is left; scripts/select-tests.sh --run runs this list.
+# --known prints nothing, and says why on stderr, for a branch whose only commits since origin last had
+# it are merges of origin/main that git made clean, with nothing uncommitted or untracked (merge_only):
+# the merge holds no change of the builder's own, so it goes up at once and CI's full run tests it.
 # select_tests.py --check-map reads paths from stdin (`git ls-files`) and names each one under bin/,
 # scripts/, commands/, hooks/ or docs/, and each Go file, go.mod or go.sum wherever it sits, that no
 # row matches; it exits 1 when there is one.
@@ -221,6 +224,38 @@ def changed(root, base):
     paths = git(root, "diff", "-z", "--name-only", "--no-renames", base).split("\0")
     paths += git(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
     return sorted({p for p in paths if p})
+
+
+# merge_only(root) — why the branch needs no local test, or None. HEAD is on a branch origin has and
+# holds origin's copy of it, the working tree holds no change (tracked or untracked), and every commit HEAD has that neither origin's
+# copy of the branch nor BASE has is a two-parent merge whose second parent BASE has and whose tree is
+# the one git's own merge of its two parents gives (git merge-tree --write-tree): a merge of the base
+# with no change of the builder's own, no conflict it resolved. A git command that fails, a conflict
+# merge-tree reports or a git too old for --write-tree gives None, so the tests run as before.
+def merge_only(root):
+    try:
+        branch = git(root, "symbolic-ref", "-q", "--short", "HEAD").strip()
+        pushed = f"refs/remotes/origin/{branch}"
+        if git(root, "status", "--porcelain", "--untracked-files=all").strip():
+            return None
+        # A branch rewound past what origin has would push away commits rev-list below cannot see.
+        if subprocess.run(("git", "-C", root, "merge-base", "--is-ancestor", pushed, "HEAD"), capture_output=True).returncode != 0:
+            return None
+        new = [line.split() for line in git(root, "rev-list", "--parents", "HEAD", "^" + pushed, "^" + BASE).splitlines()]
+        if not new:
+            return None
+        for commit, *parents in new:
+            if len(parents) != 2:
+                return None
+            if subprocess.run(("git", "-C", root, "merge-base", "--is-ancestor", parents[1], BASE), capture_output=True).returncode != 0:
+                return None
+            clean = git(root, "merge-tree", "--write-tree", parents[0], parents[1]).split("\n")[0].strip()
+            if clean != git(root, "rev-parse", f"{commit}^{{tree}}").strip():
+                return None
+    except subprocess.CalledProcessError:
+        return None
+    return (f"no test to run: every commit since origin/{branch} is a merge of {BASE} that git made clean, "
+            "with no change of your own: push it now and let CI's full run test it")
 
 
 # code_of(line) — a shell line without its comment, which starts at a # that begins a word outside
@@ -748,6 +783,10 @@ def main(argv):
             print(label)
         return 0
     known = argv[1:] == ["--known"]
+    why = merge_only(root) if known else None
+    if why:
+        print(f"select-tests: {why}", file=sys.stderr)
+        return 0
     try:
         base = merge_base(root)
         picked, gaps = select(root, rows, changed(root, base), base, known)

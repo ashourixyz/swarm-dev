@@ -132,6 +132,49 @@ if [[ "${got}" == idle && $((SECONDS - start)) -ge 4 && ! -e "${dir}/prompts" ]]
   echo "ok   an idle conductor with no report is not nudged, and wait returns at the timeout"; else
   echo "FAIL an idle conductor with no report is not nudged, and wait returns at the timeout: got '${got}' after $((SECONDS - start))s, prompts: $(cat "${dir}/prompts" 2>/dev/null)"; fails=$((fails + 1)); fi
 
+# A conductor that stopped (herdr done, an empty prompt, its log's turn over, no background task) writes
+# no report until someone prompts it: wait --idle returns idle at once, where it held for the hour on
+# 2026-12-09. A live background task (one whose launch names no output file stays live) still holds it to
+# its timeout, and so does a plain wait with no --idle.
+stub; session idle; cp "${dir}/projects/p/sess-c1.jsonl" "${dir}/sess-c1.saved"
+turn_end='{"type":"assistant","message":{"content":[{"type":"text","text":"done"}],"stop_reason":"end_turn"}}'
+printf '%s\n' "${turn_end}" > "${dir}/projects/p/sess-c1.jsonl"; start=${SECONDS}
+got="$(SWARM_CONDUCTOR_POLL=5 waitc --idle conduct-e1 20000 2>/dev/null; echo "exit $?")"
+if [[ "${got}" == "idle"$'\n'"exit 0" && $((SECONDS - start)) -lt 5 ]]; then
+  echo "ok   wait --idle on a stopped conductor with no report returns idle at once"; else
+  echo "FAIL wait --idle on a stopped conductor with no report returns idle at once: got '${got}' after $((SECONDS - start))s"; fails=$((fails + 1)); fi
+# Claude Code can read the session busy (a task that ended with no notice) or give no state: the
+# stopped turn ends it all the same, printing herdr's done.
+for st in busy unknown; do
+  if [[ "${st}" == busy ]]; then session busy; else rm -f "${dir}/claude.json"; fi
+  start=${SECONDS}
+  got="$(SWARM_CONDUCTOR_POLL=5 waitc --idle conduct-e1 20000 2>/dev/null; echo "exit $?")"
+  if [[ "${got}" == "done"$'\n'"exit 0" && $((SECONDS - start)) -lt 5 ]]; then
+    echo "ok   wait --idle on a stopped conductor whose session reads ${st} returns done at once"; else
+    echo "FAIL wait --idle on a stopped conductor whose session reads ${st} returns done at once: got '${got}' after $((SECONDS - start))s"; fails=$((fails + 1)); fi
+done
+session idle; start=${SECONDS}
+got="$(SWARM_CONDUCTOR_POLL=1 waitc conduct-e1 3000 2>/dev/null)"
+if [[ "${got}" == idle && $((SECONDS - start)) -ge 3 ]]; then
+  echo "ok   a plain wait on a stopped conductor still holds for its report"; else
+  echo "FAIL a plain wait on a stopped conductor still holds for its report: got '${got}' after $((SECONDS - start))s"; fails=$((fails + 1)); fi
+{
+  echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test","run_in_background":true}}]}}'
+  echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Command running in background with ID: b1"}]},"toolUseResult":{"backgroundTaskId":"b1"}}'
+  echo "${turn_end}"
+} > "${dir}/projects/p/sess-c1.jsonl"; start=${SECONDS}
+got="$(SWARM_CONDUCTOR_POLL=1 waitc --idle conduct-e1 3000 2>/dev/null)"
+if [[ "${got}" == idle && $((SECONDS - start)) -ge 3 ]]; then
+  echo "ok   wait --idle on a conductor with a live background task still waits to its timeout"; else
+  echo "FAIL wait --idle on a conductor with a live background task still waits to its timeout: got '${got}' after $((SECONDS - start))s"; fails=$((fails + 1)); fi
+session busy; start=${SECONDS}
+got="$(SWARM_CONDUCTOR_POLL=1 waitc --idle conduct-e1 3000 2>/dev/null; echo "exit $?")"
+if [[ "${got}" == "busy"$'\n'"exit 1" && $((SECONDS - start)) -ge 3 ]]; then
+  echo "ok   wait --idle on a busy conductor with a live background task still waits to its timeout"; else
+  echo "FAIL wait --idle on a busy conductor with a live background task still waits to its timeout: got '${got}' after $((SECONDS - start))s"; fails=$((fails + 1)); fi
+session idle
+cp "${dir}/sess-c1.saved" "${dir}/projects/p/sess-c1.jsonl"; rm -f "${dir}/sess-c1.saved"
+
 # `wait --until-report` has no deadline: it holds past any timeout until the report lands, and
 # returns at once on waiting or auth. The no-nudge checks are regression guards: wait never prompts a
 # conductor for an earlier API error on its pane (the api-error stub above); only a last turn that

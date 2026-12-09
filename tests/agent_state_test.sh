@@ -43,6 +43,7 @@ close_idle_wait close_when_idle's close of a review pane retired under its own m
 turn_ended      an API-error or auto-denied stop: herdr's done or idle, while open background shells keep the session busy
 tell_state      tell's between-turns check: herdr's done or idle in tell's one list, while background shells keep the session busy; the session log (between_turns) decides
 between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's done or idle, while those background shells keep the session busy; its session log (_bg-running --between) decides
+turn_stopped    a conductor's wait --idle: herdr's done or idle, its session log's turn over and no background task live (_turn-stopped) decide, however Claude Code reads the session
 resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks whose pane to read; the session log (turn_since) decides
 prompt_lines    wait --lead's prompt: lines: herdr's blocked, idle or done in the poll's one list picks whose pane to read; the pane (stuck_kind) decides
 question_waits  status's question: rows: herdr's blocked, idle or done in status's one list says the agent is still stopped in that pane; the session log (prompt_lines' key, from _stuck-rows) decides it did no work since

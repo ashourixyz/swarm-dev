@@ -87,3 +87,38 @@ func TestBetweenScanError(t *testing.T) {
 		t.Fatalf("Between = %v, %v; want false, ErrNoGet", got, err)
 	}
 }
+
+// If Stopped lets a live task through, a conductor's wait --idle returns while the conductor still
+// waits on its own watch or test run; if it stops reading the turn's end or herdr's status, it returns
+// mid-turn; if it counts an ended task as live, a conductor stopped at an empty prompt holds wait
+// --idle for the hour (2026-12-09). One case goes red.
+func TestStopped(t *testing.T) {
+	held := map[string]bool{"/tmp/x/tasks/bw.output": true}
+	tests := []struct {
+		name   string
+		status string
+		held   map[string]bool
+		lines  []string
+		want   bool
+	}{
+		{"a turn that ended with no task live has stopped", "done", nil, betweenLog(), true},
+		{"herdr idle reads the same as done", "idle", nil, betweenLog(), true},
+		{"herdr working has not stopped", "working", nil, betweenLog(), false},
+		{"a live swarm.sh watch, which Between lets through, keeps it waiting", "done", held, betweenLog(betweenWatch...), false},
+		{"a watch whose output file no process holds has ended", "done", map[string]bool{"/tmp/x/tasks/bw.output": false}, betweenLog(betweenWatch...), true},
+		{"a watch notified before the turn ended has ended", "done", held,
+			betweenLog(append(append([]string{}, betweenWatch...), notice("bw", "<status>completed</status>"))...), true},
+		{"a task with no output file named is live", "done", nil, betweenLog(bashCall("m", 5, "make test"), launch("m", "bm", 5, "")), false},
+		{"a prompt after the turn's end is a turn under way", "idle", nil,
+			append(betweenLog(), `{"type":"user","message":{"content":"From the lead: go"}}`), false},
+		{"an empty log shows no turn's end", "done", nil, nil, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Stopped(tc.lines, tc.status, &heldRunner{held: tc.held})
+			if err != nil || got != tc.want {
+				t.Fatalf("Stopped = %v, %v; want %v, nil", got, err, tc.want)
+			}
+		})
+	}
+}

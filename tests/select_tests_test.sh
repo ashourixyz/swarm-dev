@@ -13,7 +13,9 @@
 # each select every test, and say why. --known keeps only the row's floor of each path that would select every
 # test and names it (a bin/ path alone, when the bin/ paths together would), or every path when git fails.
 # --run hands --known's list to a stub make with JOBS=4, naming the paths it leaves to CI, or runs
-# nothing and says so; it never runs every test. On a slow machine (a git whose --version sleeps 0.6 s),
+# nothing and says so; it never runs every test. On a branch whose only new commit is a clean merge of the
+# base it runs nothing and says why; a commit of its own, a resolved conflict, a merge of another branch,
+# an uncommitted file, a branch origin never had or one rewound past origin's copy runs the tests. On a slow machine (a git whose --version sleeps 0.6 s),
 # --run and make test send the file to test-docker.sh when docker answers, or triple its timeout when not;
 # a nested run, one inside docker, one with SWARM_SLOW_CHECK=off and one under a run's tests skip the check.
 # --functions names the bin/ functions and dispatch arms a change reaches,
@@ -76,8 +78,12 @@ for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' >
 for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
 echo 'echo floor' > "${G}/tests/stacked_restack_test.sh"
+# flow's ci_health row (internal/sections/flow_ci_health.go internal/cihealth/**) names this too.
+echo 'echo floor' > "${G}/tests/ci_health_limit_test.sh"
 # The guard's story-branch merge row (internal/guard/** cmd/swarm/stack_allow*.go) names this too.
 echo 'echo floor' > "${G}/tests/merge_guard_test.sh"
+# The stacked PR's parents row (internal/stackparents/** cmd/swarm/stack_parents*.go) names this too.
+echo 'echo floor' > "${G}/tests/fail_lines_test.sh"
 # The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
 for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
@@ -619,6 +625,59 @@ gs_story e internal/y/e_test.go "$(printf 'package y\n\nfunc helperT() {}')"
 check "a name two siblings' _test.go files both declare fails the check too" \
   "$(gs_run d | sed -E 's/(does not build: ).*helperT redeclared.*\|no make/\1helperT redeclared|no make/')" \
   "${TAG}: story/d merged with origin/story/e does not build: helperT redeclared|no make|rc 1"
+# A merge of the base with no change of the builder's own: --run runs no test and says why. Story f,
+# pushed with one file, then merges origin/main once main has moved; the conflict case comes last. If merge_only stops seeing a
+# clean merge, the first case goes red; if it waves through a commit of the builder's own, a resolved
+# conflict, a merge of a branch that is not the base, an uncommitted edit, a branch origin never had or
+# one rewound past origin's copy, the case for it goes red.
+MO_WHY="select-tests: no test to run: every commit since origin/story/f is a merge of origin/main that git made clean, with no change of your own: push it now and let CI's full run test it"
+MO_RAN="TESTS=tests/gs_fx_test.sh"
+# mo_main <file> <text> — origin's main gains a commit putting <text> in <file>, and f fetches it.
+mo_main() {
+  git -C "${P}" fetch -q origin && git -C "${P}" checkout -q --detach origin/main
+  printf '%s\n' "$2" > "${P}/$1"; git -C "${P}" add -A && git -C "${P}" commit -qm "main $1" && git -C "${P}" push -q origin HEAD:main 2>/dev/null
+  git -C "${GS}/wt-f" fetch -q origin
+}
+# mo_run — select-tests.sh --run in f's worktree: its stdout and stderr, what make ran on (or "no make") and its exit status.
+mo_run() {
+  local out rc
+  rm -f "${tmp}/make.args"
+  out="$(cd "${GS}/wt-f" && SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  printf '%s|%s|rc %s' "${out}" "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo "no make")" "${rc}"
+}
+# mo_reset — f back at its pushed head, its worktree clean.
+mo_reset() { git -C "${GS}/wt-f" reset -q --hard origin/story/f && git -C "${GS}/wt-f" clean -qfd; }
+gs_story f f.txt "f's line"
+mo_main m1.txt "main's line"
+git -C "${GS}/wt-f" merge -q --no-edit origin/main
+check "--run on a branch whose only new commit is a clean merge of the base runs no test and says why" "$(mo_run)" \
+  "$(printf '%s\n' "${MO_WHY}" "select-tests: nothing to run")|no make|rc 0"
+echo "f's own" > "${GS}/wt-f/f2.txt"
+check "an uncommitted file beside the clean merge runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
+git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -qm "f's own"
+check "a commit of the builder's own after the clean merge runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
+mo_reset
+git -C "${P}" checkout -q --detach origin/main && echo side > "${P}/side.txt"
+git -C "${P}" add -A && git -C "${P}" commit -qm side && git -C "${P}" push -q origin HEAD:refs/heads/side 2>/dev/null
+git -C "${GS}/wt-f" fetch -q origin && git -C "${GS}/wt-f" merge -q --no-edit origin/side
+check "a clean merge of a branch that is not the base runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
+mo_reset
+git -C "${GS}/wt-f" branch -q -m story/g
+git -C "${GS}/wt-f" merge -q --no-edit origin/main
+check "a clean merge on a branch origin never had runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
+git -C "${GS}/wt-f" branch -q -m story/f
+mo_reset
+# f pushes a second commit, then drops it and merges the base: the branch still differs from main.
+echo "f's second" > "${GS}/wt-f/f3.txt"
+git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -qm "f's second" && git -C "${GS}/wt-f" push -q origin story/f 2>/dev/null
+git -C "${GS}/wt-f" reset -q --hard HEAD~1 && git -C "${GS}/wt-f" merge -q --no-ff --no-edit origin/main
+check "a clean merge on a branch rewound past what origin has runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
+# Last, as main's own f.txt conflicts with f's from here on.
+mo_reset
+mo_main f.txt "main's f line"
+git -C "${GS}/wt-f" merge -q --no-edit origin/main > /dev/null 2>&1 || true
+echo "f's resolved line" > "${GS}/wt-f/f.txt"; git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -q --no-edit
+check "a merge of the base whose conflict the builder resolved runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
 # AGENTS.md's select-tests paragraph has the check as its own sentence: if it goes, this goes red.
 # shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
 check "AGENTS.md says --run builds the branch merged with each _go-siblings ref first" \

@@ -22,7 +22,12 @@ printf '#!/bin/sh\nFX="%s"\n' "${FX}" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'STUB'
 case "$1 $2" in
   "repo view") echo '{"nameWithOwner":"o/r"}' ;;
-  "pr view") cat "${FX}/pr.json" ;;
+  "pr view") case "$3" in
+               # A stacked parent's base branch and head, by its PR URL.
+               https://*) [ -e "${FX}/parent-${3##*/}.view" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+                          cat "${FX}/parent-${3##*/}.view" ;;
+               *) cat "${FX}/pr.json" ;;
+             esac ;;
   "pr diff") [ ! -e "${FX}/diff.fail" ] || { echo "gh: HTTP 406: diff exceeded the maximum number of lines" >&2; exit 1; }
              cat "${FX}/diff" ;;
   api*)
@@ -30,6 +35,14 @@ case "$1 $2" in
     case "${path}" in
       */pulls/7) echo '{"head":{"sha":"1111111111111111111111111111111111111111"}}' ;;
       */check-runs*) echo '{"check_runs":[]}' ;;
+      # The merge base of a parent's head and this PR's head, as --jq gives it: ${FX}/mb-<parent head>.
+      repos/o/r/compare/*...1111111111111111111111111111111111111111)
+        h="${path#repos/o/r/compare/}"; h="${h%%...*}"
+        [ -e "${FX}/mb-${h}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+        cat "${FX}/mb-${h}" ;;
+      # A parent's diff from its base to a commit: ${FX}/rev-<sha>.diff.
+      repos/o/r/compare/main...*) [ -e "${FX}/rev-${path##*...}.diff" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+                                  cat "${FX}/rev-${path##*...}.diff" ;;
       *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
     esac ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
@@ -347,6 +360,103 @@ EOF
 body $'FAIL handles "quoted" input'
 check "a JS it or test call is matched, its escaped quotes as the test prints them" \
   "  rules-unchecked: another has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+
+# A stacked PR's diff holds its parents' commits until it merges the base in: a test a parent's diff
+# adds, in the same file under the same name, is the parent's, and only the PR's own need FAIL lines.
+P5=https://github.com/o/r/pull/5; P6=https://github.com/o/r/pull/6; P8=https://github.com/o/r/pull/8; P9=https://github.com/o/r/pull/9
+# Parent 5 pushed p5556 after this PR's branch took it in at p5555, so only its diff up to p5555 is
+# this PR's. Parent 8, which story left out of the branch, meets it at m0000, a commit main already
+# has. Parent 9's diff cannot be read, and parent 6 cannot be read at all.
+echo "main p5556" > "${FX}/parent-5.view"; echo p5555 > "${FX}/mb-p5556"
+echo "main p8888" > "${FX}/parent-8.view"; echo m0000 > "${FX}/mb-p8888"; : > "${FX}/rev-m0000.diff"
+echo "main p9999" > "${FX}/parent-9.view"; echo p9999 > "${FX}/mb-p9999"
+cat > "${FX}/rev-p5555.diff" <<'EOF'
+diff --git a/foo_test.go b/foo_test.go
+--- a/foo_test.go
++++ b/foo_test.go
+@@ -1,1 +1,3 @@
+ package foo
++func TestParent(t *testing.T) {
++}
+diff --git a/bar/bar_test.go b/bar/bar_test.go
+--- a/bar/bar_test.go
++++ b/bar/bar_test.go
+@@ -1,1 +1,3 @@
+ package bar
++func TestShared(t *testing.T) {
++}
+diff --git a/tests/p_test.sh b/tests/p_test.sh
+new file mode 100755
+--- /dev/null
++++ b/tests/p_test.sh
+@@ -0,0 +1,2 @@
++#!/usr/bin/env bash
++check "a parent check" "yes" "$(x)"
+EOF
+cat > "${FX}/diff" <<'EOF'
+diff --git a/foo_test.go b/foo_test.go
+--- a/foo_test.go
++++ b/foo_test.go
+@@ -1,1 +1,5 @@
+ package foo
++func TestParent(t *testing.T) {
++}
++func TestChild(t *testing.T) {
++}
+diff --git a/bar/bar_test.go b/bar/bar_test.go
+--- a/bar/bar_test.go
++++ b/bar/bar_test.go
+@@ -1,1 +1,3 @@
+ package bar
++func TestShared(t *testing.T) {
++}
+diff --git a/baz/baz_test.go b/baz/baz_test.go
+--- a/baz/baz_test.go
++++ b/baz/baz_test.go
+@@ -1,1 +1,3 @@
+ package baz
++func TestShared(t *testing.T) {
++}
+diff --git a/tests/p_test.sh b/tests/p_test.sh
+new file mode 100755
+--- /dev/null
++++ b/tests/p_test.sh
+@@ -0,0 +1,3 @@
++#!/usr/bin/env bash
++check "a parent check" "yes" "$(x)"
++check "a child check" "yes" "$(x)"
+EOF
+body "Stacked. Merge after \`${P5}\`."
+check "a stacked PR lists only its own new tests: not its parent's, nor its parent's new file, but a check it adds there and a parent's test name in another file" \
+  "  rules-unchecked: TestChild has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: TestShared has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: a child check has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+body "Stacked. Merge after ${P5}, ${P6}."
+out="$(cd "${P}" && PATH="${ROOT}/bin:${PATH}" env -u SWARM_PROJECT bash "${SWARM}" findings proj 7 2>&1)" && st=0 || st=$?
+check "a parent gh cannot read gets a line saying its tests count as the PR's, and the others still count" \
+  "0|yes|3" \
+  "${st}|$(grep -qF "FAIL lines: stacked parent ${P6} not read (gh pr view failed), so its new tests count as this PR's" <<< "${out}" && echo yes || echo "no, got: ${out}")|$(grep -c rules-unchecked <<< "${out}" || true)"
+body "Stacked. Merge after ${P9}."
+out="$(cd "${P}" && PATH="${ROOT}/bin:${PATH}" env -u SWARM_PROJECT bash "${SWARM}" findings proj 7 2>&1)" && st=0 || st=$?
+check "a parent whose diff gh cannot read gets a line, and its tests count as the PR's" \
+  "0|yes|4" \
+  "${st}|$(grep -qF "FAIL lines: stacked parent ${P9} not read (gh api compare failed), so its new tests count as this PR's" <<< "${out}" && echo yes || echo "no, got: ${out}")|$(grep -c rules-unchecked <<< "${out}" || true)"
+body "Stacked. Merge after ${P8}."
+check "a parent story left out of the branch skips nothing: every new test is the PR's own" \
+  "  rules-unchecked: TestParent has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: TestChild has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: TestShared has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: tests/p_test.sh has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
+  "$(unchecked)"
+rm -f "${FX}/rev-p5555.diff"
+body "Stacked. Merge after ${P5}."
+check "with no parent read, every new test is the PR's own" \
+  "  rules-unchecked: TestParent has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: TestChild has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: TestShared has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)
+  rules-unchecked: tests/p_test.sh has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
   "$(unchecked)"
 
 # The brief's text as mutation_rule prints it, and AGENTS.md's mutation paragraph on one line.

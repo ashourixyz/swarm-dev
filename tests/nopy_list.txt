@@ -16,6 +16,7 @@
 
 usage python3
 usage_estimate_body python3
+flow_gh_calls_body python3
 trusted_git python3
 trusted_refused python3
 trusted_ancestor python3
@@ -37,6 +38,7 @@ session_id_body python3
 agent_where_body python3
 restart_took_body python3
 where python3
+flow_tell_refusals_body python3
 outcomes_join_body python3
 outcomes_rows_body python3
 session_took_body python3
@@ -67,6 +69,8 @@ ci_gate_cases_6_body python3 awk sed perl curl
 ci_gate_poll_cache_body python3 awk sed perl curl
 stuck_kinds_body python3
 longest_child_body python3
+flow_incidents_body python3
+flow_start_failures_body python3
 stall_body python3
 goal_entry_body python3
 handover python3
@@ -77,5 +81,10 @@ herdr_events_body python3
 sign_blocked_body python3
 status_agents_body python3
 dataset_body python3
+flow_run_times_body python3
+flow_time_in_state_body python3
+flow_ci_health_body python3
 codex_web_body awk
+flow_holds_body python3
+flow_test_runs_body python3
 flow_panes_body python3

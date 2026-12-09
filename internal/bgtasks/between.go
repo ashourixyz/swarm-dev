@@ -36,6 +36,26 @@ const (
 //
 // Its error is Scan's, where the Python raised.
 func Between(lines []string, status string, runner iface.AgentRunner) (bool, error) {
+	return endedWith(lines, status, func(t *Tasks, id string) bool {
+		return !(t.waits[id] && betweenNoMerge(t.waitCmds[id])) && !t.betweenEnded(id, runner)
+	})
+}
+
+// Stopped reports whether an agent's turn is over with nothing left to wake it, over the lines of its
+// session log and herdr's status for it. It is Between with no task let through: herdr's status is
+// done or idle, the log's turn has ended (betweenTurnOver), and no task is live, a swarm.sh wait
+// included, unless no process holds its output file any more (it has ended, as Between reads it).
+// A conductor's wait --idle ends on it: such a conductor writes no report until someone prompts it.
+// Its error is Scan's, where the Python raised.
+func Stopped(lines []string, status string, runner iface.AgentRunner) (bool, error) {
+	return endedWith(lines, status, func(t *Tasks, id string) bool {
+		return !t.betweenEnded(id, runner)
+	})
+}
+
+// endedWith reports whether herdr's status is done or idle, the log's turn has ended and no live task
+// keeps the agent busy, as keeps reads each.
+func endedWith(lines []string, status string, keeps func(t *Tasks, id string) bool) (bool, error) {
 	if !slices.Contains(betweenStates, status) || !betweenTurnOver(lines) {
 		return false, nil
 	}
@@ -43,9 +63,7 @@ func Between(lines []string, status string, runner iface.AgentRunner) (bool, err
 	if err != nil {
 		return false, err
 	}
-	return !slices.ContainsFunc(t.order, func(id string) bool {
-		return !(t.waits[id] && betweenNoMerge(t.waitCmds[id])) && !t.betweenEnded(id, runner)
-	}), nil
+	return !slices.ContainsFunc(t.order, func(id string) bool { return keeps(t, id) }), nil
 }
 
 // betweenNoMerge reports whether a swarm.sh wait's command has no part that runs swarm.sh merge, split

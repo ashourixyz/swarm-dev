@@ -113,7 +113,8 @@ board_pr_kind_line() {
 # main checkout: start makes <repo>-wt/_board-<name> (a path no story slug makes) on a new
 # board/<name> from origin/<base> and prints its path; open <name> "<title>" <body-file> commits every change (all under the board, or on its own paths for a board at the root) with
 # the brief's trailers, pushes and opens the PR (or pushes to the one open), printing its URL (its
-# kind's line, board_pr_kind_line, goes to stderr), and refuses once the branch's PR has merged or closed; done <name> removes board/<name> on origin, then
+# kind's line, board_pr_kind_line, goes to stderr, after a warning for each new code story no plan
+# wrote, from _planless-stories), and refuses once the branch's PR has merged or closed; done <name> removes board/<name> on origin, then
 # the worktree and board/<name> here, once the PR on the branch's tip has merged or closed, or, with
 # no PR, when the branch has no commit past the base; for a plan PR that closed unmerged, it also
 # removes .swarm/<hld or epic>/critic.json when that is no newer than the branch's tip commit, and
@@ -244,6 +245,9 @@ board_pr() {
       if [[ -n "${split}" ]] && ! grep -qsF "${url}" "${split}/split-pr"; then
         printf '%s\t%s\n' "$(date +%F)" "${url}" > "${split}/split-pr"
       fi
+      # A code story no plan wrote gets a warning, never a refusal (_planless-stories).
+      f=-; [[ "${name}" != scope-?* || "$(board_pr_kind "${name}" "${wt}${rel:+/${rel%/}}")" != plan ]] || f="${name#scope-}"
+      binary_run _planless-stories "${wt}" "${rel}" "${PROJECT_DIR}/.swarm" "${f}" <<< "${changes}" || true
       board_pr_kind_line "${name}" "${wt}${rel:+/${rel%/}}" >&2
       echo "${url}" ;;
     done)
@@ -6455,11 +6459,12 @@ upgrade_detach_list() {
   echo "will move: not read yet; its log names the agents once it has read herdr's list"
 }
 
-# upgrade_detach_whats_new <log> <from> — print the block upgrade_whats_new wrote to <log> past byte
+# upgrade_detach_whats_new <log> <from> — print the blocks upgrade_whats_new wrote to <log> past byte
 # <from>, which the worker writes before its `will move:` line: from its `What changed from ` line up
-# to its `Release pages: ` line. It prints nothing when there is none.
+# to its `Release pages: ` line, then the lead-notes report from its `Lead notes on swarm-dev, ` line
+# up to its `Lead notes: ` line. It prints nothing when there is none.
 upgrade_detach_whats_new() {
-  tail -c "+$(($2 + 1))" "$1" 2>/dev/null | awk '/^will move:/ { exit } /^What changed from / { p = 1 } p { print } /^Release pages: / { p = 0 }'
+  tail -c "+$(($2 + 1))" "$1" 2>/dev/null | awk '/^will move:/ { exit } /^What changed from |^Lead notes on swarm-dev, / { p = 1 } p { print } /^Release pages: |^Lead notes: / { p = 0 }'
 }
 
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
@@ -6637,14 +6642,19 @@ upgrade_whats_new_once() {
 # (agent_version, unknown ones left out) is older than <version>, print what each release since it
 # changed: the binary's _whats-new block, read from this plugin's repo (plugin_repo). It prints
 # nothing when no agent is on an older version or the repo is unknown, and never fails the upgrade.
-# The port-upgrade epic carries this call into Go.
+# After the block, the binary's _scar-review reads the lead's memory notes and CLAUDE.md lines that
+# name swarm-dev against it, on this machine only, and prints its report when there is any.
+# The port-upgrade epic carries these calls into Go.
 upgrade_whats_new() {
-  local n old repo
+  local n old repo block
   # shellcheck disable=SC2086 # <names> is a space-separated list
   old="$({ for n in $1; do agent_version "${n}"; done; echo "$2"; } | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
   [[ -n "${old}" && "${old}" != "$2" ]] || return 0
   repo="$(plugin_repo)" || return 0
-  binary_run _whats-new "${repo}" "${old}" "$2" </dev/null || true
+  block="$(binary_run _whats-new "${repo}" "${old}" "$2" </dev/null)" || true
+  [[ -n "${block}" ]] || return 0
+  printf '%s\n' "${block}"
+  ( printf '%s\n' "${block}" | binary_run _scar-review --notes - --upgrade ) || true
 }
 
 # upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round
@@ -7504,7 +7514,9 @@ watch_lines() {
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
 # lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
 # wait ends 0 on anything but idle or done (auth, waiting, gone, stepped up: or stepping up:), so
-# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. --past <sha>,
+# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. On a conductor,
+# --idle also ends the wait with idle or done, report or not, once its turn is over with no background task live
+# (wait_conductor's idle, turn_stopped). --past <sha>,
 # on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
 # with `pushed <new sha>` and 0 once the builder pushed past <sha> (past_pushed). A wait --lead's traps go on
 # first (lead_traps), so its refusal of --past with --lead ends with the wait-failed: line as well.
@@ -7527,7 +7539,7 @@ wait_command() {
   if [[ -n "${until}" ]]; then
     [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]] || die "wait --until-report waits only on a conductor (conduct-<epic>), not ${n}"
     wait_conductor "${n}" 0
-  elif [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]]; then wait_conductor "${n}" "${2:-3600000}"
+  elif [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]]; then wait_conductor "${n}" "${2:-3600000}" "" "${idle}"
   # A review agent by its recorded role (a builder's slug may start review-), and its findings file by
   # the full slug given here: the agent name may be cut at 32 characters.
   # An idle one whose file never came fails, so a caller never takes a timeout for a finished review.
