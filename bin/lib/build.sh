@@ -1694,7 +1694,9 @@ follow_moved() {
 # review_handoff <slug> <PR URL> <findings file> <head> <swarm.sh> — the review brief's pass step. A round
 # with nothing to fix writes its review file first: a wait on the agent ends on it, and once the PR
 # merges, the merge's reconcile, run from this pane, retires the agent and removes its worktree, so a
-# file written after would never come. Then it puts the story in review pinned to <head>, the head it
+# file written after would never come. It then closes the story's red runs (the binary's _red-runs,
+# cmd/swarm/red_runs.go) before review can tell the conductor the story is done, so a red run left open
+# is recorded before the conductor's report. Then it puts the story in review pinned to <head>, the head it
 # reviewed (swarm.sh review --head, which refuses a moved head), and, under merge = agent or when
 # swarm.sh grants names merge for the PR, merges that head, pinned with swarm.sh merge --head, which
 # checks the PR is still at it; otherwise the review is the handoff to the user. A head review refuses
@@ -1725,8 +1727,13 @@ review_handoff() {
   cat <<EOF
 A round with nothing to fix is a pass, of $4, the head on ${3}'s \`head:\` line. Write the review to
 ${3} first: a wait on you ends on it, and once the PR merges, the merge's reconcile retires you
-and removes this worktree, so a file written after would never come. Then hand the PR on: run
-\`$5 review $1 --head $4 $2\`, which puts the story in review. ${next}
+and removes this worktree, so a file written after would never come. Next, before you hand the PR
+on, run \`$5 _red-runs $1 $2\`. It closes each open red run of the story (a PR from a
+\`story/$1-red\` branch, or one $2's body links on a line that says red run), with a comment naming
+$2. A red run it cannot close, it records for the conductor's report and prints as \`not closed:\`:
+put that line in your reply, and go on whatever it exits. It runs before review, since review can
+tell the conductor its last story is done, and a record made after the conductor's report misses it.
+Then hand the PR on: run \`$5 review $1 --head $4 $2\`, which puts the story in review. ${next}
 When review refuses because the PR's head is no longer $4 (a push since your review), that head has
 had no review, and the story is not in review. First move your pass of $4 aside, with
 \`${aside}\`, so no review file is there while you follow: a wait on you, or a review agent's
