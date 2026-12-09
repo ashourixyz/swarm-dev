@@ -8,7 +8,17 @@
 # below; expect_conductor, nxt, nextc and nextb in the files that source this) and the one-off cases
 # that read its step record it, and next_test.sh's arm check at its end reads it.
 STEPS="${STUB_BIN}/steps"; : > "${STEPS}"
-record_step() { local first="${1%%$'\n'*}"; if [[ -n "${first}" ]]; then echo "${first%% *}" >> "${STEPS}"; fi; }
+record_step() { local first; first="$(past_reported "$1")"; first="${first%%$'\n'*}"; if [[ -n "${first}" ]]; then echo "${first%% *}" >> "${STEPS}"; fi; }
+# past_reported <out> — next's output past its leading `idle: conductor <name> has reported (<time>),
+# exit: collect it` front lines, one for each report the lead has not collected, so a case that reads
+# the step reads the line after them. No step starts with idle:, so this never drops a step.
+past_reported() {
+  local o="$1"
+  while [[ "${o%%$'\n'*}" == "idle: conductor "*" has reported ("*"), exit: collect it" ]]; do
+    if [[ "${o}" == *$'\n'* ]]; then o="${o#*$'\n'}"; else o=""; fi
+  done
+  printf '%s' "${o}"
+}
 
 # item <path> <front-matter line>... — write a board file under docs/. An HLD ends with ## Epics, as
 # the template's does.
@@ -34,7 +44,7 @@ expect() {
   # The whole output, then its first line: `| head -1` can close the pipe while next is still
   # printing a gate's list, and the broken pipe fails the run under pipefail.
   # Its stderr is kept in ${err} too, for the checks that read it.
-  out="$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" next 2> "${dir}.err")"; got="${out%%$'\n'*}"; record_step "${out}"
+  out="$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" next 2> "${dir}.err")"; got="$(past_reported "${out}")"; got="${got%%$'\n'*}"; record_step "${out}"
   err="$(cat "${dir}.err")"; rm -f "${dir}.err"; [[ -z "${err}" ]] || echo "${err}" >&2
   if [[ "${got}" == "${want}" ]]; then
     echo "ok   ${name}"
