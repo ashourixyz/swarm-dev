@@ -305,14 +305,15 @@ func flowTestRunsCount(lines [][]string, since, until string) ([]flowTestRunsRun
 		if err != nil || day < since || day > until {
 			continue // a ValueError, which it does
 		}
-		if strings.HasPrefix(f[flowTestRunsBranch], flowTestRunsBuilder) && !strings.Contains(f[flowTestRunsFilter], flowTestRunsShard) {
+		filter := f[flowTestRunsFilter] // outcome-scan: ok test-runs.tsv's filter, not events.tsv's outcome
+		if strings.HasPrefix(f[flowTestRunsBranch], flowTestRunsBuilder) && !strings.Contains(filter, flowTestRunsShard) {
 			secs, msg := flowTestRunsInt(f[flowTestRunsSeconds])
 			if msg != "" {
 				return nil, nil, msg
 			}
 			builders = append(builders, secs)
 		}
-		if f[flowTestRunsFilter] != flowTestRunsFull { // outcome-scan: ok test-runs.tsv's filter, not events.tsv's outcome
+		if filter != flowTestRunsFull {
 			continue
 		}
 		r, msg := flowTestRunsFullRun(f, starts)
