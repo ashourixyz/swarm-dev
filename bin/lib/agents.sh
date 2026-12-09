@@ -2331,7 +2331,7 @@ tell_agent() {
   fi
   [[ -z "${qpane}" || "${pane}" == "${qpane}" ]] || die "${name}: its queued ${kind} tell was for pane ${qpane}, and ${name} is in ${pane} now; it is not sent to another pane"
   born="$(python3 -c 'import time; print(time.time_ns())')" || born=0
-  state="$(tell_state "${name}" "${pane}")"
+  state="$(tell_state "${name}" "${pane}" "${list}")"
   case "${state}" in
     idle|herdr:idle|herdr:done) ;;
     busy|herdr:working) tell_queue "$1" "${name}" "${kind}" "${f}" "${pane} ${qfrom:-$(tell_from "$1")}" "${born}" "${qpane}"; return ;;
@@ -2430,15 +2430,18 @@ TELL_CHECK_DEAD_SECS=600
 # <name>.listfail, each check's own) before the check hands every tell it holds to the lead.
 TELL_LIST_TRIES=5
 
-# tell_state <name> <pane> — read_state's word for <name>, busy read as idle once its turn is over,
+# tell_state <name> <pane> <list> — read_state's word for <name>, busy read as idle once its turn is over,
 # though open background shells keep its session busy: it stopped on an API error (api_stopped), its
 # session log ends on a reply that ended the turn (turn_over, as upgrade_state reads a conductor for a
 # note's wake), as a builder at its prompt with a test running in the background does, or herdr reads
 # it done or idle with only swarm.sh waits live (between_turns), as a builder on its own wait-pr does.
+# herdr's status comes from <list>, the agent list the caller read, so a busy agent herdr reads working
+# costs no herdr call more.
 tell_state() {
   local s
   s="$(read_state "$1")"
-  [[ "${s}" != busy ]] || ! { api_stopped "$1" "$2" || turn_over "$(recorded_session "$1")" || between_turns "$1"; } || s=idle
+  [[ "${s}" != busy ]] || ! { api_stopped "$1" "$2" || turn_over "$(recorded_session "$1")" \
+    || between_turns "$1" "$(list_field "$1" agent_status <<< "$3")"; } || s=idle
   echo "${s}"
 }
 
@@ -2696,7 +2699,7 @@ tell_queue_pass() {
   fi
   rm -f "${TELL_QUEUE}/$1.listfail"
   pane="$(list_field "$1" pane_id <<< "${list}")"
-  [[ -z "${pane}" ]] || state="$(tell_state "$1" "${pane}")"
+  [[ -z "${pane}" ]] || state="$(tell_state "$1" "${pane}" "${list}")"
   while IFS= read -r f; do
     read -r _ at _ 2>/dev/null < "${f}" || continue
     if [[ -z "${pane}" || "${at}" != "${pane}" ]]; then tell_drop "$1" "${f}" "${at}" "$1 is no longer in pane ${at}"
