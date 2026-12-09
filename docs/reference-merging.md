@@ -790,8 +790,10 @@ workflow that never started holds main until the wait runs out, and the timeout 
 checks with no run). Once every workflow expected on the push has finished, a required check still
 with no run (a `pull_request`-only one, say) will never get one, so every check counts from then
 on. Otherwise, once each required check has a run, a red that is not required prints `warning: <check> is red on <base>, which does not require it` and
-leaves main green. Once every required check has finished green, nothing else is waited on. A
-red whose every check is a GitHub Actions job gets one rerun per run: once those runs have
+leaves main green. Once every required check has finished green, nothing else is waited on.
+A required check that passed in one Actions run (the merge queue's, say) waits while a newer run of the same workflow on that commit (the push run) is still going.
+In that run, a job that needs other jobs, like a `test` job over its shards, gets its check run only once they end.
+A red whose every check is a GitHub Actions job gets one rerun per run: once those runs have
 finished, merge reruns their failed jobs (`gh run rerun --failed`) and waits again, for the full
 time. A red whose run, or rerun, is still going when the wait runs out is red. A transient gh error on the
 rerun (a 5xx, a rate limit, a dropped connection) is a missed poll, and three in a row end the wait
