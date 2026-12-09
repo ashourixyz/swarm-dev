@@ -602,7 +602,7 @@ sign_rule() {
 
 # The brief every story builder gets. The story file is the task; these are the rules.
 story_brief() {
-  local slug="$1" src="$2" base="$3" story_ref cleanup rel epic check rules trailers tree
+  local slug="$1" src="$2" base="$3" story_ref cleanup rel epic check rules trailers tree sibs
   story_ref="$(story_path "${slug}" "${src}")"
   # The builder's worktree, cut from the base, which src's own checkout need not match; src before one exists.
   tree="$(worktree_for "${src}" "${slug}")"; [[ -d "${tree}" ]] || tree="${src}"
@@ -636,6 +636,18 @@ CONFLICTING, merge origin/${base} into your branch, resolve it (keep both sides 
 the tests and push: a conflicted PR runs no checks and waits forever. $(base_merge_rule "${base}") $(wait_pr_rule "on exit 1 fix the red check; on a conflict, do as above. When it exits 2 with \`the PR's head is <X>, not <sha>\`, the PR's branch is past your checkout (a merge GitHub made, or a push that did not land): pull it (\`git pull --ff-only origin story/${slug}\`), merge origin/${base} in if it asks, push, and wait again on the new HEAD." "say so in your reply" "\"\$(git rev-parse HEAD)\"") $(mutation_rule) Record it
 in the PR body. $(load_rule "${slug}") $(reply_sentence)
 EOF
+  # A story whose touches name a .go file: the stories building beside it in the same Go package (the
+  # binary's _go-siblings), which no clash check holds back. Only then, so other briefs start no binary.
+  if [[ "$(fm "${BOARD}/stories/${slug}.md" touches)" == *.go* ]]; then
+    if sibs="$(binary_run _go-siblings "${slug}" 2>&1)"; then
+      [[ -z "${sibs}" ]] || printf '%s\n%s\n' \
+        "These stories build beside you and name a .go file in a Go package where your touches name one, so a name you both declare breaks only once both merge:" "${sibs}"
+      # Every Go story, siblings or none: one may start after this brief, or have merged to main.
+      printf '%s\n' "Name every Go helper after its file, so a story building beside you in the same package never declares the same name. Before you push, build your branch merged with each ref \`swarm.sh _go-siblings ${slug} --refs\` prints then (each sibling's branch on origin, then origin/main), and rename a name you both declare. Where \`scripts/select-tests.sh --run\` has the pre-push check (go-siblings-check), it runs that build for you."
+    else
+      printf '%s\n' "swarm.sh could not list the stories building beside you in the same Go package (${sibs%%$'\n'*}): before you push, run \`swarm.sh _go-siblings ${slug} --refs\` and build your branch merged with each ref it prints."
+    fi
+  fi
   check=""; [[ -n "${epic}" && -f "${BOARD}/epics/${epic}.md" ]] && check="$(fm "${BOARD}/epics/${epic}.md" check)"
   [[ -z "${check}" ]] || printf '%s\n' "Before you open the PR, also run the epic's check from the worktree root, and make it pass: \`${check}\`"
   trailers="$(config_trailers)"

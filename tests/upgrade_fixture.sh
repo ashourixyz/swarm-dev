@@ -5,7 +5,7 @@
 # REPO, SWARM and H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
 # reads each test file for that). claude agents --json is a stub printing ${H}/claude.json; with
 # ${H}/flip ("<n> <sed expression>"), its calls after the n-th print it through the expression, and then
-# through ${H}/flip2's, the same way. herdr is a stub on PATH: agent list reads ${H}/agents ("<name>
+# through ${H}/flip2's, the same way. gh is a stub on PATH (see it below). herdr is a stub on PATH: agent list reads ${H}/agents ("<name>
 # <pane> <session>" lines), agent wait says idle at once, process-info shows ${H}/argv-<pane> (in folder
 # "${H}/wt <pane>") until one send-keys sends ctrl+c twice (then a shell), agent start reads a line of
 # its stdin, brings claude back, runs ${H}/onstart-<name> if there is one (an agent whose session is -
@@ -119,6 +119,23 @@ j="$(cat "$H/claude.json")"
 printf '%s\n' "$j"
 STUB
 chmod +x "${H}/bin/claude"
+# gh is a stub too, so no upgrade reads the real GitHub for what changed: gh api repos/<o>/<r>/tags
+# prints ${H}/gh/tags, and gh api repos/<o>/<r>/commits/<sha>/pulls prints ${H}/gh/pulls-<sha>; with
+# no such file, or any other call, it fails as gh off the network does. Each call is logged in ${H}/gh.log.
+mkdir -p "${H}/gh"
+printf '#!/bin/sh\nH="%s"\n' "${H}" > "${H}/bin/gh"
+cat >> "${H}/bin/gh" <<'STUB'
+echo "gh $*" >> "$H/gh.log"
+for a in "$@"; do
+  case "$a" in
+    repos/*/tags\?*) f="$H/gh/tags" ;;
+    repos/*/commits/*/pulls) f="${a%/pulls}"; f="$H/gh/pulls-${f##*/}" ;;
+  esac
+done
+[ -n "${f:-}" ] && [ -f "$f" ] || { echo "gh stub: no answer for: $*" >&2; exit 1; }
+cat "$f"
+STUB
+chmod +x "${H}/bin/gh"
 claude_list() { printf '[{"sessionId":"sc","status":"%s"},{"sessionId":"s1","status":"%s"},{"sessionId":"s2","status":"%s"},{"sessionId":"s0","status":"idle"}]\n' "$@" > "${H}/claude.json"; rm -f "${H}/flip" "${H}/flip2"; }
 claude_list idle idle idle
 

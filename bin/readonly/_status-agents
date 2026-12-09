@@ -1,0 +1,1 @@
+status's Agents rows: it reads the tab records, the session logs and each pane, and writes only status's own skip file.

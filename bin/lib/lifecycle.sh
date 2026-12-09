@@ -694,45 +694,23 @@ missing_heads() {
 # close_cut <name> — the name a close acts on (CLOSE_NAME), as given or the full name its cut stands
 # for, and the names a cut shares (CLOSE_SHARED, space-separated, empty unless two or more). herdr,
 # wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A name that long,
-# and not itself a name this project's records hold (cut_names, as cut_record reads them), is a cut:
-# with one recorded name under it, it stands for that name, and stderr says so; with two or more, it
-# stands for none, and the close arm refuses it. A cut that starts with conduct- may be a conductor's,
-# whose cut close_epic maps to its epic, and whose tab record names its pane `conductor`, never its
-# name: such a cut is mapped or refused as above only when a tab record has a pane line under one of
-# its names (a builder whose slug starts with conduct-), and is otherwise left to close_epic as
-# given, refused for none. Any other name is itself: a full name and a cut no recorded
-# name has. Never in a subshell, or its two answers are lost.
+# and not itself a name this project's records hold (cut_names), is a cut: with one recorded name
+# under it, it stands for that name, and stderr says so; with two or more, it stands for none, and
+# the close arm refuses it. A cut that starts with conduct- is mapped or refused so only when a tab
+# record has a pane line under one of its names (a builder whose slug starts with conduct-), and is
+# otherwise left to close_epic as given. The binary's _close-cut entry (cmd/swarm/close_cut.go)
+# decides. Never in a subshell, or its two answers are lost.
 CLOSE_NAME=""; CLOSE_SHARED=""
 close_cut() {
-  local n c s line hits=()
+  local out
   CLOSE_NAME="$1"; CLOSE_SHARED=""
-  [[ ${#1} -eq ${AGENT_NAME_MAX} ]] || return 0
-  while IFS= read -r n; do
-    [[ -n "${n}" ]] || continue
-    [[ "${n}" != "$1" ]] || return 0   # a recorded name in its own right: a full name, as given
-    # As cut_record: a slug, the usual name, is its own agent name up to the cut.
-    if [[ "${n}" =~ ^[a-z][a-z0-9_-]*$ ]]; then c="${n:0:${AGENT_NAME_MAX}}"; else c="$(agent_name "${n}")"; fi
-    [[ "${c}" != "$1" ]] || hits+=("${n}")
-  done < <(cut_names | sort -u)
-  if [[ "$1" == conduct-* ]]; then
-    # Any name under the cut on a pane line of its own, in the tab records cut_names reads (no dot in
-    # the file's name), makes the cut a builder's: mapped for one name, refused for two or more.
-    line=""
-    for n in "${hits[@]+"${hits[@]}"}"; do
-      for s in "${STATE_DIR}"/*; do
-        [[ -f "${s}" && "${s##*/}" != *.* ]] || continue
-        if awk -v n="${n}" 'NF == 2 && $2 == n { f = 1 } END { exit !f }' "${s}"; then line=1; break 2; fi
-      done
-    done
-    [[ -n "${line}" ]] || return 0
-  fi
-  if [[ ${#hits[@]} -eq 1 ]]; then
-    CLOSE_NAME="${hits[0]}"
-    echo "swarm: close: $1 is herdr's cut of ${CLOSE_NAME}, the one recorded name under it, so ${CLOSE_NAME} is closed" >&2
-  elif [[ ${#hits[@]} -gt 1 ]]; then
-    # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
-    CLOSE_SHARED="${hits[*]}"
-  fi
+  # Two lines, the name and the shared names; the dot keeps a newline the name ends with.
+  out="$(binary_run _close-cut "$1" && echo .)" || die "close: the names recorded under $1 could not be read"
+  out="${out%$'\n.'}"
+  # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
+  CLOSE_SHARED="${out##*$'\n'}"
+  # shellcheck disable=SC2034 # read by the close arm and the event line in bin/swarm.sh
+  CLOSE_NAME="${out%$'\n'*}"
   return 0
 }
 
@@ -1097,7 +1075,7 @@ start_rung() {
       state_lock "${AGENTS_LOG}.lock"
       { awk -F'\t' -v n="${n}" -v a="$(agent_name "${slug}")" 'NR <= n || $3 != a' "${AGENTS_LOG}" > "${AGENTS_LOG}.tmp" \
           && mv "${AGENTS_LOG}.tmp" "${AGENTS_LOG}"; } || echo "step-up: could not take ${slug}'s unstarted ${to} builder off ${AGENTS_LOG}" >&2
-      rm -f "${AGENTS_LOG}.tmp"; rmdir "${AGENTS_LOG}.lock"
+      rm -f "${AGENTS_LOG}.tmp"; state_unlock "${AGENTS_LOG}.lock"
     fi
   fi
   [[ ${rc} -eq 0 ]] \
@@ -2232,13 +2210,16 @@ live_line() { LIVE+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\n'; }
 
 # tidy [--yes] — tidy's first half (tidy_worktrees is the second): the panes this script opened that
 # hold nothing to read any more: no agent in them
-# (a start that failed) or a retired agent (<name>-done, left open by retire_agent). Lists them; with
+# (a start that failed) or a retired agent (<name>-done, left open by retire_agent).
+# It also lists a builder, review agent or epic conductor that herdr has done or idle once its story or
+# epic has left origin's board, with nothing uncommitted or unpushed in its worktree, and names one it
+# keeps for such work (internal/drive's DoneOffBoard). Lists them; with
 # --yes, closes them, drops them from the tab records and logs a pane-closed line for each it closed
-# (pane_closed). Working, waiting and idle agents are never
+# (pane_closed). Working and waiting agents are never
 # touched, nor the pane this runs in. Run it when nothing is starting: a pane whose agent is still
 # starting has no agent yet, so it looks empty.
 tidy_panes() {
-  local yes="${1:-}" agents panes closable pane name reason file rec n=0
+  local yes="${1:-}" agents panes closable pane name reason file line close="" kept="" rec n=0
   [[ "${yes}" != --yes || -n "${HERDR_PANE_ID:-}" ]] || die "tidy --yes: HERDR_PANE_ID is not set, so this pane could not be kept open"
   agents=$(herdr agent list 2>/dev/null) || die "tidy: herdr gave no agent list"
   panes=$(herdr pane list 2>/dev/null) || die "tidy: herdr gave no pane list"
@@ -2246,8 +2227,22 @@ tidy_panes() {
   # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
   # die ends only the $(...): either way tidy closes nothing and dies with its own line.
   closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
-  if [[ -z "${closable}" ]]; then echo "no pane to close"; return 0; fi
-  while IFS=$'\t' read -r pane name reason file; do echo "  ${name}  ${reason}  [${file} ${pane}]"; done <<< "${closable}"
+  # A line with a fifth field, keep, is a pane tidy keeps and names.
+  while IFS= read -r line; do
+    [[ -n "${line}" ]] || continue
+    if [[ "${line}" == *$'\t'keep ]]; then kept+="${line%$'\t'keep}"$'\n'; else close+="${line}"$'\n'; fi
+  done <<< "${closable}"
+  while IFS=$'\t' read -r pane name reason file; do
+    [[ -n "${pane}" ]] || continue
+    case "${reason}" in
+      done\;*) echo "  close ${name} (${reason})  [${file} ${pane}]" ;;
+      *) echo "  ${name}  ${reason}  [${file} ${pane}]" ;;
+    esac
+  done <<< "${close%$'\n'}"
+  while IFS=$'\t' read -r pane name reason file; do
+    [[ -z "${pane}" ]] || echo "  keep ${name} (${reason})  [${file} ${pane}]"
+  done <<< "${kept%$'\n'}"
+  if [[ -z "${close}" ]]; then echo "no pane to close"; return 0; fi
   if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
   while IFS=$'\t' read -r pane name reason file; do
     herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
@@ -2257,7 +2252,7 @@ tidy_panes() {
     [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
     pane_closed "${pane}" "${name}" "${rec}"
     n=$((n + 1))
-  done <<< "${closable}"
+  done <<< "${close%$'\n'}"
   echo "closed ${n}"
 }
 
@@ -5830,7 +5825,7 @@ lead_holder() {
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
 # <pid-file>, so it is never seen half written. Fails while <holder>, a function, prints a live
 # holder, whose file stays. A dead holder's file is removed under <pid-file>.reclaim, made with perl's
-# mkdir (uutils' mkdir lets two racers both through, as state_lock says), and only while it still
+# mkdir (uutils' mkdir lets two racers both through), and only while it still
 # holds what was read before its holder was found dead: another run may have reclaimed it and
 # linked its own in between, and that one is never removed.
 pid_lock() {
@@ -6345,16 +6340,27 @@ upgrade_detach() {
 UPGRADE_LIST_TENTHS=300
 
 # upgrade_detach_list <log> <from> <pid> — print the `will move:` line the detached worker <pid> writes
-# to <log> past byte <from>, once it is there; when the worker ends or UPGRADE_LIST_TENTHS passes
-# first, say that its log names them.
+# to <log> past byte <from>, once it is there, after the block of what changed the worker wrote before
+# it (upgrade_detach_whats_new); when the worker ends or UPGRADE_LIST_TENTHS passes first, say that its
+# log names them.
 upgrade_detach_list() {
   local i line
   for ((i = 0; i < UPGRADE_LIST_TENTHS; i++)); do
-    line="$(tail -c "+$(($2 + 1))" "$1" 2>/dev/null | grep -m1 '^will move:')" && { printf '%s\n' "${line}"; return 0; }
+    if line="$(tail -c "+$(($2 + 1))" "$1" 2>/dev/null | grep -m1 '^will move:')"; then
+      upgrade_detach_whats_new "$1" "$2"
+      printf '%s\n' "${line}"; return 0
+    fi
     kill -0 "$3" 2>/dev/null || break
     sleep 0.1
   done
   echo "will move: not read yet; its log names the agents once it has read herdr's list"
+}
+
+# upgrade_detach_whats_new <log> <from> — print the block upgrade_whats_new wrote to <log> past byte
+# <from>, which the worker writes before its `will move:` line: from its `What changed from ` line up
+# to its `Release pages: ` line. It prints nothing when there is none.
+upgrade_detach_whats_new() {
+  tail -c "+$(($2 + 1))" "$1" 2>/dev/null | awk '/^will move:/ { exit } /^What changed from / { p = 1 } p { print } /^Release pages: / { p = 0 }'
 }
 
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
@@ -6395,10 +6401,15 @@ upgrade_unlock() {
   [[ "${pid}" != "$$" ]] || rm -f "${UPGRADE_PID}"
 }
 
-# upgrade_status — status's lines while an upgrade runs here: its scope, pid and log, and the agents
-# in its scope not yet on the version it moves them to.
+# upgrade_status — status's lines on agents' versions. First, under the Agents rows, one line per
+# running agent on an older plugin than this one: the binary's _old-version entry
+# (cmd/swarm/old_version.go) over status_report's `agents` and `sessions`, herdr's agent list and
+# Claude Code's as it read them, which this reads as its caller's locals. Then, while an upgrade runs
+# here, its scope, pid and log, and the agents in its scope not yet on the version it moves them to.
 upgrade_status() {
   local h s v old
+  # In a subshell, so with no binary binary_run's die ends only it, and status goes on.
+  ( binary_run _old-version "${STATE_DIR}" "${EVENTS_LOG}" "${agents:-}" "${AGENTS_LOG}" "${sessions:-}" ) || true
   h="$(upgrade_holder)" || return 0
   s="${h%% *}"; [[ "${s}" != - ]] || s=""
   v="${h##*/upgrade-}"; v="${v%.log}"   # the running upgrade's version, from its log's name
@@ -6492,7 +6503,7 @@ upgrade_reread() {
   fi
   prev=""; [[ ! -f "${d}/list" ]] || prev="$(upgrade_open < "${d}/list")"
   upgrade_list "$1" "$2" > "${d}/list"
-  if [[ -e "${d}/checked" ]]; then upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
+  if [[ -e "${d}/checked" ]]; then upgrade_whats_new_once "$2"; upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && ( "${cur}" == old || -e "${d}/hand-${name}" ) ]] || continue
     ! grep -q "^${name}"$'\t' "${d}/list" || continue   # loose-match: ok agent names are [a-z0-9_-], anchored by ^ and a tab
@@ -6506,10 +6517,35 @@ upgrade_reread() {
 # upgrade_will_move <version> — print the run's `will move:` line, once, before any agent is touched:
 # the agents in the run's list (list) not on <version>, less those skipped as closed (upgrade_open),
 # or none, saying why. upgrade_detach prints it for a detached run, as merge --release --upgrade does.
+# Before it, upgrade_whats_new_once prints what changed since the oldest version among those agents.
 upgrade_will_move() {
   local names
+  upgrade_whats_new_once "$1"
   names="$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')"
   echo "will move:${names:- none (no agent in its scope is on a version older than $1, closed ones left out)}"
+}
+
+# upgrade_whats_new_once <version> — upgrade_whats_new for the agents in the run's list (list) not on
+# <version>, less those skipped as closed, once a run (its mark whatsnew): from the first round whose
+# herdr read worked, before any agent of it is touched, so a run whose first read failed prints it too.
+upgrade_whats_new_once() {
+  [[ ! -e "${UPGRADE_DIR}/whatsnew" ]] || return 0
+  : > "${UPGRADE_DIR}/whatsnew"
+  upgrade_whats_new "$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')" "$1"
+}
+
+# upgrade_whats_new <names> <version> — when the oldest version the agents in <names> run
+# (agent_version, unknown ones left out) is older than <version>, print what each release since it
+# changed: the binary's _whats-new block, read from this plugin's repo (plugin_repo). It prints
+# nothing when no agent is on an older version or the repo is unknown, and never fails the upgrade.
+# The port-upgrade epic carries this call into Go.
+upgrade_whats_new() {
+  local n old repo
+  # shellcheck disable=SC2086 # <names> is a space-separated list
+  old="$({ for n in $1; do agent_version "${n}"; done; echo "$2"; } | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
+  [[ -n "${old}" && "${old}" != "$2" ]] || return 0
+  repo="$(plugin_repo)" || return 0
+  binary_run _whats-new "${repo}" "${old}" "$2" </dev/null || true
 }
 
 # upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round

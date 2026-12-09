@@ -12,7 +12,7 @@
 # prints its error and fails the run while every section still runs, in name order, and a .py section imports
 # bin/lib's report.py, not the project's. A full run makes no gh call. In the copy,
 # a missing binary (SWARMDEV_BIN naming no file) changes only the sections with a marker in bin/sections/retro/
-# (findings and memories), each printing the binary's line as its error; given the fixture's
+# (findings, incidents, memories and reaped), each printing the binary's line as its error; given the fixture's
 # marker bin/sections/retro/fixture, the Go fixture section runs through the binary (SWARMDEV_BIN,
 # which make test sets) in name order and prints the context, the findings_open lines and
 # SWARM_FINDING_REVIEWERS a .py section gets; a 3 in <memory>/fixture-exit is its error, and with a
@@ -153,9 +153,11 @@ withbin="$(retro_c)" && rc=0 || rc=$?
 check "with no fixture marker and every section passing, retro exits 0" "${rc}" 0
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
 # withbin with each marked section's lines replaced by the binary's line, as the missing binary should leave it.
+# A marked section's lines run to the next heading, blank ones inside it too (incidents and reaped print one).
 want="$(awk -v dir="${C}/bin/sections/retro" -v err="binary: SWARMDEV_BIN names '${missing}', which is not a file" '
-  /^## / { name = substr($0, 4); go = (system("test -e \"" dir "/" name "\"") == 0); print; if (go) print "error: " name ": " err; next }
-  /^$/ { go = 0 } !go' <<< "${withbin}")"
+  /^## / { if (held) print ""; held = 0; name = substr($0, 4); go = (system("test -e \"" dir "/" name "\"") == 0); print; if (go) print "error: " name ": " err; next }
+  go { held = ($0 == ""); next }
+  { print }' <<< "${withbin}")"
 check "a missing binary changes only the marked sections, each printing the binary's line as its error" "${nobin}" "${want}"
 check "and findings is one of them" "$(grep -c "^error: findings: binary: " <<< "${nobin}")" 1
 check "a missing binary fails the run" "${rc}" 1

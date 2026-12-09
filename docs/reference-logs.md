@@ -25,6 +25,11 @@ The stall rule skips those lines, because none is a sign of life.
   Reading the same stopped pane again, after it scrolls or after a resume it has not shown yet, adds nothing.
   A stop after a new prompt is a new one, even when the resume and the second error both come between two reads.
   A retired agent's record moves to its new name, and a new agent of the name starts with none.
+- `board-lock`: A board state write that breaks a lock its holder left behind writes `board-lock <lock> stale (pid <p>, swarm.sh <command>)`, its target the lock's folder and `<command>` the subcommand and arguments the holder ran.
+  A lock is broken when its holder's pid no longer runs, or when it has no holder file and is older than the write's wait.
+  In the second case the outcome is `stale (no holder)`.
+  A holder file that names no command, as one an older swarm.sh wrote, gives `stale (pid <p>)`.
+  `board-lock` is no command of its own: the write that broke the lock logs its own line too.
 - `close`: A `close` that ends a build with no open or merged PR on `story/<slug>` writes `idle-no-pr`, unless its cause is `stalled`, `paused`, `cleared-on-error` or `impossible`; the waits on that builder write none, so one stuck builder is one incident.
   A `close` with a cause is logged the same way as a `tell` (below), as `close:<cause>`, and one with no cause as plain `close`.
   A close with an unknown cause is refused and logged as plain `close`, and the word that was given never reaches the log.
@@ -1034,6 +1039,11 @@ bar, run it over one release's window. A 0 means `make test` wrote no `reap` lin
 either no file timed out, or the timeouts went unlogged, as in a nested run, which writes none, or a
 run that could not write `events.tsv`.
 `--epic` does not narrow it.
+
+Under a cap in `~/.swarm/test-cap`, each run that takes a slot appends a line to `.swarm/test-waits.tsv`, beside `test-runs.tsv`.
+The line holds when the run took its slot (UTC), the seconds it waited, the cap, the branch and the run's PID.
+A run with no runs log, such as a nested run, writes none, and a write that fails is skipped.
+`swarm.sh optimise` reads it for its `test cap` finding; `flow` does not.
 
 ## The outer loop
 
