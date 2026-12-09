@@ -93,6 +93,10 @@ internal/slowmachine/** cmd/swarm/slow_machine*.go	tests/select_tests_test.sh te
 # A stacked builder's brief rule and its restack nudge (_stack-text): epic_briefs_test.sh finds the rule in a
 # builder's brief, and stacked_restack_test.sh checks the nudge reconcile sends; the rest are the Go floor.
 internal/stacktext/** cmd/swarm/stack_text*.go	tests/epic_briefs_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The guard's rule on an agent's merge of another story's branch, and its record (_stack-allow): merge_guard_test.sh
+# runs the hook as an agent, and stacked_test.sh and stacked_restack_test.sh find the record a stacked start and a
+# restack nudge write; the rest are the Go floor.
+internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/stalls/** cmd/swarm/stalls*.go	tests/stalls_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/next_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The clash check's rows and their entry (touches_rows' Go): story --strict reads them, which

@@ -1,0 +1,119 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+)
+
+// bgRunningHeld answers every FileHeld with held.
+type bgRunningHeld struct {
+	iface.AgentRunner
+	held bool
+}
+
+func (r bgRunningHeld) FileHeld(string, time.Duration) (bool, error) { return r.held, nil }
+
+// bgRunningNow is the clock the entry runs at in these tests.
+var bgRunningNow = time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+
+// bgRunningRun runs the entry with args at bgRunningNow and gives its exit code, stdout and stderr.
+func bgRunningRun(runner iface.AgentRunner, args ...string) (int, string, string) {
+	var out, errs strings.Builder
+	c := &call{args: args, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{}}
+	return bgRunningCmd(c, runner, func() time.Time { return bgRunningNow }), out.String(), errs.String()
+}
+
+// bgRunningProject writes agents.tsv naming agent r's session sess-r and that session's log, the
+// given lines, under <dir>/projects/p. It gives the agents.tsv path and the projects folder.
+func bgRunningProject(t *testing.T, lines ...string) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	agents := filepath.Join(dir, "agents.tsv")
+	if err := os.WriteFile(agents, []byte("2026-12-08\tcode\tr\tclaude\topus\thigh\tsess-r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	projects := filepath.Join(dir, "projects")
+	if err := os.MkdirAll(filepath.Join(projects, "p"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	log := strings.Join(lines, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(projects, "p", "sess-r.jsonl"), []byte(log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return agents, projects
+}
+
+// bgRunningLaunch is a background shell's launch result, minutes before bgRunningNow, naming its output
+// file.
+func bgRunningLaunch(minutes int) string {
+	at := bgRunningNow.Add(-time.Duration(minutes) * time.Minute).Format("2006-01-02T15:04:05.000Z")
+	return `{"type":"user","timestamp":"` + at + `","message":{"content":[{"type":"tool_result","tool_use_id":"t1",` +
+		`"content":"Output is being written to: /w/tasks/b1.output."}]},"toolUseResult":{"backgroundTaskId":"b1"}}`
+}
+
+// bash reads only the exit code: 0 for a task that counts, bgRunningNo for none. If the entry turned
+// the answer round, printed it, ignored the clock, the runner or the <now> argument, or answered for a
+// name agents.tsv does not hold, a row goes red.
+func TestBgRunningExitsOnTheAnswer(t *testing.T) {
+	agents, projects := bgRunningProject(t, bgRunningLaunch(60))
+	for _, tc := range []struct {
+		name string
+		held bool
+		args []string
+		code int
+	}{
+		{"a shell 60 minutes old whose file is held", true, []string{agents, "r", projects, "30", ""}, 0},
+		{"the same with no <now> argument", true, []string{agents, "r", projects, "30"}, 0},
+		{"its file held by none", false, []string{agents, "r", projects, "30", ""}, bgRunningNo},
+		{"stall_minutes 10: past the cap", true, []string{agents, "r", projects, "10", ""}, bgRunningNo},
+		{"a <now> 40 minutes later: past the cap", true, []string{agents, "r", projects, "30", "1796733600"}, bgRunningNo},
+		{"a name agents.tsv does not hold", true, []string{agents, "q", projects, "30", ""}, bgRunningNo},
+	} {
+		code, out, errs := bgRunningRun(bgRunningHeld{held: tc.held}, tc.args...)
+		if code != tc.code || out != "" || errs != "" {
+			t.Errorf("%s: code %d, stdout %q, stderr %q; want %d and nothing", tc.name, code, out, errs, tc.code)
+		}
+	}
+}
+
+// Where the Python raised, the entry exits bgRunningNo with one line on stderr. If it exited 0, or
+// stayed silent, a row goes red.
+func TestBgRunningRaises(t *testing.T) {
+	agents, projects := bgRunningProject(t, `{"type":"user","message":"taskId"}`)
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"a message that is no object", []string{agents, "r", projects, "30", ""}},
+		{"a stall_minutes int() refuses", []string{agents, "q", projects, "x", ""}},
+	} {
+		code, out, errs := bgRunningRun(bgRunningHeld{}, tc.args...)
+		if code != bgRunningNo || out != "" || !strings.HasPrefix(errs, "swarm: _bg-running: ") || strings.Count(errs, "\n") != 1 {
+			t.Errorf("%s: code %d, stdout %q, stderr %q; want %d and one stderr line", tc.name, code, out, errs, bgRunningNo)
+		}
+	}
+}
+
+// --cap prints the cap sign_held reads, and nothing else. If it printed another number, or more, the
+// sign fixture's own cap would move with it, so this row pins the line's form.
+func TestBgRunningCap(t *testing.T) {
+	if code, out, errs := bgRunningRun(bgRunningHeld{}, "--cap"); code != 0 || out != "3\n" || errs != "" {
+		t.Errorf("--cap: code %d, stdout %q, stderr %q; want 0, \"3\\n\", nothing", code, out, errs)
+	}
+}
+
+// With a wrong number of arguments the entry stops in one line with exitUsage.
+func TestBgRunningArgumentCount(t *testing.T) {
+	for _, args := range [][]string{nil, {"a", "b", "c"}, {"a", "b", "c", "d", "e", "f"}, {"--cap", "x"}} {
+		code, out, errs := bgRunningRun(bgRunningHeld{}, args...)
+		if code != exitUsage || out != "" || !strings.Contains(errs, "_bg-running takes") {
+			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d and the usage line", args, code, out, errs, exitUsage)
+		}
+	}
+}

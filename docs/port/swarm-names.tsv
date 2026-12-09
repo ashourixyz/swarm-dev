@@ -9,7 +9,6 @@
 #   internal  no environment sets it: a variable or constant inside the code.
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
-SWARM_AFTER	internal	bin/lib/panes.py
 SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh
 SWARM_AGENTS	handoff	bin/lib/agents.sh
 SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/flow_idle_slots.py bin/lib/flow_lead_queue.py bin/lib/reports.sh bin/lib/touches_rows.py
@@ -60,7 +59,7 @@ SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
-SWARM_LIB	handoff	bin/lib/agents.sh bin/lib/reports.sh bin/lib/retro_report.py
+SWARM_LIB	handoff	bin/lib/reports.sh bin/lib/retro_report.py
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
 SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh
@@ -83,7 +82,7 @@ SWARM_POLL_CACHE	handoff	bin/lib/merge.sh internal/merge/pollcache_lock.go
 SWARM_POLL_CACHE_AGE	handoff	bin/lib/merge.sh internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh internal/merge/pollcache_lock.go
 SWARM_PR	setting	bin/swarm.sh
-SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/reports.sh bin/swarm.sh cmd/swarm/bridge.go hooks/lead-session.sh
+SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/reports.sh bin/swarm.sh cmd/swarm/bridge.go hooks/lead-session.sh hooks/merge-guard.sh
 SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	bin/lib/reports.sh cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_QUEUE_MINUTES	handoff	bin/lib/board.sh bin/lib/touches_rows.py
@@ -127,7 +126,6 @@ SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh
-SWARM_WAITS	internal	bin/lib/panes.py
 SWARM_WAIT_PR_GRACE	setting	bin/lib/merge.sh
 SWARM_WAIT_PR_POLL_MAX	seam	bin/lib/merge.sh
 SWARM_WAIT_PR_RETRY	seam	bin/lib/merge.sh
