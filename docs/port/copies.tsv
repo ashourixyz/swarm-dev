@@ -39,8 +39,6 @@ events_outcome	bin/lib/flow_test_runs.py	py
 events_outcome	bin/lib/flow_throughput.py	py
 events_outcome	bin/lib/outcomes_join.py	py
 events_outcome	bin/lib/outcomes_rows.py	py
-events_outcome	bin/lib/retro_incidents.py	py
-events_outcome	bin/lib/retro_reaped.py	py
 events_outcome	bin/lib/stall.py	py
 events_outcome	bin/lib/touches_rows.py	py
 events_outcome	tests/agent_liveness_test.sh	test
@@ -85,8 +83,6 @@ report	bin/lib/flow_time_in_state.py	py
 report	bin/lib/outcomes_join.py	py
 report	bin/lib/outcomes_rows.py	py
 report	bin/lib/recurring.py	py
-report	bin/lib/retro_incidents.py	py
-report	bin/lib/retro_reaped.py	py
 report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
