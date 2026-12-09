@@ -36,7 +36,7 @@ agent_status    the definition: herdr's status for an agent, used only by the fa
 read_state      the reader's herdr fallback for tell and free_agent_name: codex, or no session recorded
 herdr_wait      wait's herdr fallback: codex, or no session recorded
 herdr_step      herdr_wait's step, its stream or herdr agent wait: codex, or no session recorded
-herdr_events    herdr_wait's event stream (herdr_events.py): codex, or no session recorded
+herdr_events    herdr_wait's event stream (the binary's _herdr-events): codex, or no session recorded
 close_lists     close's guard, read once per close: herdr's word for an agent no session answers for
 merged_review   reconcile's close of a merged story's review agent: herdr's word when its session is gone, as close_lists reads it
 close_idle_wait close_when_idle's close of a review pane retired under its own merge: herdr's word when no session answers for it (none recorded, or gone), as merged_review reads it
