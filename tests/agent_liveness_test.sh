@@ -671,7 +671,7 @@ check "with gpg.program in another directory, the gpg-connect-agent beside it an
 # waits for the call instead takes the whole minute. SIGN_BOUND is those 5 s plus the wait's own reads.
 SIGN_BOUND=30
 preblock; sset commit.gpgsign true; gpgkey "${SG}:-:P"; echo 60 > "${S}/stub/gpg-connect-agent.sleep"
-t0=${SECONDS}; hang="$(is_unknown && echo unknown)"; took=$((SECONDS - t0))
+t0=${SECONDS}; hang="$(is_unknown && echo unknown)" || true; took=$((SECONDS - t0))
 check "a gpg-connect-agent that hangs: unknown, a stall, within SIGN_BOUND (${took} of ${SIGN_BOUND} s)" \
   test "${hang}|$(calls gpg-connect-agent | wc -l | tr -d ' ')" = "unknown|1" -a "${took}" -le "${SIGN_BOUND}"
 # gpg.format=ssh. gpg.ssh.program is a stub of its own that must never run, and ssh-keygen may run only -l.
