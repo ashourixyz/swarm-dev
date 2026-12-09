@@ -43,6 +43,8 @@ STAGE_RE = re.compile(r"^stage-([1-9][0-9]*)$")
 PR_RE = re.compile(r"^[1-9][0-9]*$")
 KINDS = ("fix", "stage")
 KEYS = ("story", "pr", "kind")
+# The keys an entry must give: pr: is optional, since a PR's branch story/<slug> already names its story.
+NEEDED = ("story", "kind")
 NO_NL = b"\\ No newline at end of file"
 FILE_HDR = re.compile(rb"^==> (.*) \((\d+) bytes\) <==\n$")
 LINK_HDR = re.compile(rb"^==> (.*) -> (.*) <==\n$")
@@ -61,8 +63,13 @@ class Hunk:
 class Entry:
     def __init__(self, path, stage, meta, hunks):
         self.path, self.stage, self.hunks = path, stage, hunks
-        self.slug, self.pr, self.kind = meta["story"], int(meta["pr"]), meta["kind"]
+        self.slug, self.kind = meta["story"], meta["kind"]
+        self.pr = int(meta["pr"]) if "pr" in meta else None
         self.applied = self.skipped = self.failed = 0
+
+    def pr_label(self):
+        """The entry's PR as a line shows it: #<n>, or the branch's PR when the entry gives no pr:."""
+        return f"#{self.pr}" if self.pr is not None else f"the PR of story/{self.slug}"
 
 
 def split(data):
@@ -75,9 +82,9 @@ def split(data):
 
 
 def parse_front(path, lines):
-    """The front matter's story, pr and kind, and the index of the line after its closing ---."""
+    """The front matter's story, kind and optional pr, and the index of the line after its closing ---."""
     if not lines or lines[0] != b"---":
-        raise Bad(f"{path}:1: an entry starts with a --- line, then story:, pr: and kind:")
+        raise Bad(f"{path}:1: an entry starts with a --- line, then story:, kind: and an optional pr:")
     meta, i = {}, 1
     while i < len(lines) and lines[i] != b"---":
         m = re.match(rb"^([a-z]+): *(.*?) *$", lines[i])
@@ -90,13 +97,13 @@ def parse_front(path, lines):
         i += 1
     if i >= len(lines):
         raise Bad(f"{path}: the front matter has no closing --- line")
-    for key in KEYS:
+    for key in NEEDED:
         if key not in meta:
             raise Bad(f"{path}: the front matter has no {key}:")
     slug = os.path.basename(path)[:-len(".md")]
     if meta["story"] != slug:
         raise Bad(f"{path}: story: {meta['story']} is not the file's name, {slug}")
-    if not PR_RE.match(meta["pr"]):
+    if "pr" in meta and not PR_RE.match(meta["pr"]):
         raise Bad(f"{path}: pr: {meta['pr']} is not a PR number")
     if meta["kind"] not in KINDS:
         raise Bad(f"{path}: kind: {meta['kind']} is neither fix (a fix: true story) nor stage (a change the stage makes on purpose)")
@@ -244,7 +251,8 @@ def merge_order(allow_dir):
 def load(allow_dir, stage, only):
     """The entries of stage-1 through stage-<stage> (every stage when stage is None), in the order
     their PRs merged (merge_order), then by stage and PR number: one no commit added yet comes after
-    those, and with no git every entry goes by stage and PR number. With only, that slug's entry alone."""
+    those, and with no git every entry goes by stage and PR number. An entry with no pr: comes after
+    those of its stage that give one, by its story's name. With only, that slug's entry alone."""
     entries, slugs, prs = [], {}, {}
     for n, d in check_layout(allow_dir):
         if stage is not None and n > stage:
@@ -252,13 +260,15 @@ def load(allow_dir, stage, only):
         for name in sorted(os.listdir(d)):
             e = parse_entry(os.path.join(d, name), n)
             for seen, key in ((slugs, e.slug), (prs, e.pr)):
+                if key is None:
+                    continue
                 if key in seen:
                     raise Bad(f"{e.path}: {key} is also {seen[key]}'s; one story has one entry, from one PR")
                 seen[key] = e.path
             entries.append(e)
     order = merge_order(allow_dir)
     pos = {e.path: order.get(os.path.realpath(e.path)) for e in entries}
-    entries.sort(key=lambda e: (pos[e.path] is None, pos[e.path] or 0, e.stage, e.pr))
+    entries.sort(key=lambda e: (pos[e.path] is None, pos[e.path] or 0, e.stage, e.pr is None, e.pr or 0, e.slug))
     if only is not None:
         entries = [e for e in entries if e.slug == only]
         if not entries:
@@ -508,7 +518,7 @@ def rel(path):
 
 def summary(entries):
     for e in entries:
-        line = f"allow {e.slug} (#{e.pr}, {e.kind}, stage-{e.stage}): {e.applied} of {len(e.hunks)} hunks applied"
+        line = f"allow {e.slug} ({e.pr_label()}, {e.kind}, stage-{e.stage}): {e.applied} of {len(e.hunks)} hunks applied"
         if e.skipped:
             line += f", {e.skipped} skipped as their fixture did not run"
         if e.failed:
@@ -546,7 +556,7 @@ def main(argv):
         entries = load(allow_dir, args.stage, args.only) if read else []
         if args.mode == "check":
             for e in entries:
-                emit(f"parsed {rel(e.path)} ({e.slug}, #{e.pr}, {e.kind}): {len(e.hunks)} hunks".encode())
+                emit(f"parsed {rel(e.path)} ({e.slug}, {e.pr_label()}, {e.kind}): {len(e.hunks)} hunks".encode())
             if not entries:
                 emit(f"no entry file in {rel(allow_dir)}/stage-*/".encode())
             return 0
