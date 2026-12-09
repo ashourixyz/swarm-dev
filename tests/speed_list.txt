@@ -5,7 +5,9 @@ archive_session
 bg_running_monitor
 codex_declines
 config
+dataset
 dropped_entry_scan
+fix_main_slug_story_planner
 flow_sections
 gate_next_cached
 goal_entry
@@ -31,6 +33,7 @@ session_state_waiting
 session_took_log
 sign_clean
 status
+status_agents
 stuck_rows_blocked
 test_running_pane
 tidy
@@ -38,6 +41,7 @@ trusted_git
 turn_over_ended
 unblock_scan
 usage
+usage_estimate
 watch_waiting
 where
 finished_story_merge

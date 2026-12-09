@@ -329,8 +329,8 @@ binary_build() {
 #     one line of its own, naming SWARMDEV_BIN, before binary_build runs. A failed build stops with
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
-# Only binary_run calls it, for a marked command or a helper entry a command's bash runs (require_trusted
-# runs _require-trusted), and section_bin (bin/lib/reports.sh), for a runner with a Go section's marker
+# Only binary_exe calls it, for binary_run (a marked command, or a helper entry a command's bash runs:
+# require_trusted runs _require-trusted) and for usage_line's _usage-estimate, and section_bin (bin/lib/reports.sh), for a runner with a Go section's marker
 # under bin/sections/ (flow's and retro's run their Go sections in the binary), so no other command starts a find. A
 # hook that needs the binary uses binary_find, which never builds.
 binary_path() {
@@ -359,7 +359,19 @@ PORTED_NAME_RE='^[a-z_][a-z0-9_-]*$'
 # every command, and a command with no marker must start no more processes than before.
 is_ported() { [[ "$1" =~ ${PORTED_NAME_RE} && -f "${SWARM_HOME}/bin/ported/$1" ]]; }   # loose-match: ok PORTED_NAME_RE is a fixed regex
 
-# binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_path
+# binary_exe — the file the binary runs from, for SWARM_HOME: binary_path's answer on stdout, with ./
+# before a bare name (SWARMDEV_BIN=swarm is the file binary_find checked in the cwd, never a PATH
+# lookup), and 0. Or binary_path's why on stderr and 1. binary_run runs it, and so does a caller that
+# needs the file itself: usage_line (bin/lib/lifecycle.sh) hands it to within, which execs a file and
+# so cannot run binary_run, a shell function. Such a run gets no frame.
+binary_exe() {
+  local bin
+  bin="$(binary_path "${SWARM_HOME}")" || return 1
+  [[ "${bin}" == */* ]] || bin="./${bin}"
+  printf '%s\n' "${bin}"
+}
+
+# binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
 # and return its exit code. stdin passes through. It hands over the frame (cmd/swarm/frame.go): SWARMDEV_HOME,
 # SWARMDEV_PROJECT, SWARMDEV_BOARD, and each CONFIG_KEYS key as SWARMDEV_CFG_<key> and SWARMDEV_SRC_<key>,
@@ -371,9 +383,7 @@ is_ported() { [[ "$1" =~ ${PORTED_NAME_RE} && -f "${SWARM_HOME}/bin/ported/$1" ]
 # bin/lib/agents.sh runs _require-trusted). It needs die, CONFIG_KEYS and the settings.
 binary_run() {
   local bin die_file="" fields_file="" key v n
-  bin="$(binary_path "${SWARM_HOME}" 2>&1)" || die "${bin}"
-  # A bare name (SWARMDEV_BIN=swarm) is the file binary_find checked in the cwd, never a PATH lookup.
-  [[ "${bin}" == */* ]] || bin="./${bin}"
+  bin="$(binary_exe 2>&1)" || die "${bin}"
   if [[ -n "${DIE_FILE}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]]; then
     die_file="${DIE_FILE}"
     [[ -z "${EV_FIELDS_FILE}" || "${DIE_FILE}" != "${EV_ERR}" ]] || fields_file="${EV_FIELDS_FILE}"
