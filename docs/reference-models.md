@@ -110,7 +110,7 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   `drop-<slug>` (titled `Drop <slug>: <reason>`) and prints the `swarm.sh merge --board <url>` that
   lands it; a second run pushes to the same PR. A file that is not on origin's base yet (an unmerged
   board PR adds it) is refused, and the worktree and branch the failed run started are removed. On a
-  board outside the repo they delete the file where it is. A story is reset at most once: `reset`
+  board outside the repo they move the file to `done/<slug>.md` in its folder, as `finish` does. A story is reset at most once: `reset`
   refuses a slug that events.tsv already shows reset, and names when, and a story that escalates
   again after its reset is offered only drop, in its block and in `next`. An
   escalated story is the lead's, so it is not listed under waiting on you (`status`,

@@ -108,6 +108,23 @@ the name and `ok` or the refusal. The name may be a story's slug, so these lines
 of life for that story's builder.
 
 
+**`next` prints its front lines first.**
+Before its step, and before any read of herdr or gh, `swarm.sh next` reads the board, its board state and the tab records in `.swarm/state`, and prints these lines, so no time limit on a later read can cut them:
+
+- `conduct <epic>`: an active epic with a ready story an agent builds, whose `depends_on`, less its `parent:`, has nothing open (as `unblock` reads it).
+  It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
+  Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
+- `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
+
+While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
+A record left by a conductor whose pane has closed still counts, since these lines read no herdr.
+After them, `next` prints what it printed before, in the same order.
+A front read that fails is a `warning:` line on stderr, and `next` goes on without its front lines.
+With no swarm binary to run, `next` prints no front lines and no warning, as `unblock` goes on without `_unblock-scan`.
+The front lines are worked out before `next` starts conductors for ready work, so a `conduct <epic>` line can name a conductor the same run's `started:` line then starts.
+The v0.40.0 retro (2026-12-07) found an epic with every dependency done and no conductor that had sat unseen for two weeks.
+In that time `next` named another epic's conductor, and its slow reads were cut at 30 seconds.
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
@@ -953,6 +970,18 @@ list, it says it did not check. It says so too when a started story is left to c
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
 
+**`status` names each agent still on an older plugin.**
+herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
+Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
+An agent's version is the one on the last line written from its pane.
+A line the lead or a conductor wrote about the agent is not the agent's own, so it does not count.
+For each agent herdr lists in a pane this project opened, whose version is lower than the installed one (`swarm.sh version`), `status` prints one line under its Agents rows, sorted by agent name: `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`.
+An agent with no line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
+A retired agent (`<name>-done`) is left out too, since `swarm.sh upgrade` does not move it.
+So is an agent whose Claude session has ended, which `status` shows as gone and `swarm.sh upgrade` skips as closed.
+When the installed version or `events.tsv` cannot be read, it prints `old version: not checked, <why>` in place of those lines.
+On 2026-12-08 the backlog conductor was still on 0.39.0 a day after the update to 0.40.0, and nothing said so until its old code hung.
+
 **The lead's Stop hook reuses a step it read in the last minute.**
 When a turn of the lead's ends, `hooks/lead-stop.sh` reads `next`'s step with `swarm.sh _step`, and blocks the turn's end while that step has not started.
 On a busy board that read takes 30 to 60 seconds.
@@ -996,7 +1025,13 @@ The lead runs it for each board edit.
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
 Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
-On a board outside the repo it deletes the file where it is.
+On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
+The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
+A second record of the slug goes to `<slug>.2.md`, so none is written over.
+When the board folder is a git checkout and git has not committed the file's edits, the `moved:` line says so.
+A move that fails stops the command and leaves the file where it was.
+A file that is a symlink is refused the same way, since moving the link would not keep the record.
+`reconcile` takes a merged item's file off such a board the same way.
 
 **`swarm.sh hold <slug> <why>`**
 Log that a conductor held a ready story back this wave, and why: what it clashes with (a story or PR) and the shared files, or the other reason.
@@ -1050,6 +1085,10 @@ The kinds:
   A reason that names a build, a load hold or a reason the conductor brief skips a story for (the give-up rule, closed this wave, `not held:`) outside its shared files, a second story or a second clash does not count, as that hold waits with the setting on too.
   The reasons are free text, so a reason these rules cannot read as one clash, such as one whose part has " on " in it, is left out too, and the count can only err low.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+- `test cap`: a value for `~/.swarm/test-cap`, with `echo <n> > ~/.swarm/test-cap` as its fix (after `mkdir -p ~/.swarm` when there is no cap), from the readings since the file last changed, 7 days back at most.
+  It suggests a cap half as high again when at least a quarter of the runs under the cap waited 60 s or more for a slot (`.swarm/test-waits.tsv`), and the median load per core in `.swarm/test-runs.tsv` stayed at or under 2.5. It needs 5 such runs.
+  It suggests a lower cap, the core count divided by the median `JOBS` and rounded, when that median load per core reached 3.5 and the cap is unset or above that number.
+  Each needs 5 load readings, and a cap file optimise cannot read, one that is no regular file, or one `scripts/test.sh` refuses, gives none.
 - `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
   It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
   Events with no ok `tidy` line say nothing of when the last tidy ran, so they are not overdue.
@@ -1160,6 +1199,7 @@ It never reads herdr.
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.
 With `--yes`, close those panes and remove those worktrees.
 The panes are the empty ones, where a start failed, and those of retired agents.
+It also closes a builder's, review agent's or epic conductor's pane once herdr has the agent done or idle and its story or epic is off origin's board (as the clone last fetched it), listing it as `close <name> (done; its story left the board)`, but keeps and names one whose worktree holds uncommitted or unpushed work.
 The worktrees are the project repo's, under `<repo>-wt/`.
 A worktree is removed only when all of these hold:
 
@@ -1201,6 +1241,16 @@ An indented line goes on with the item above it, and any other line, a blank one
 Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
+
+**`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
+Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).
+`--startable` then prints a `startable: <slug>` line for each ready story in that scope whose build has not started.
+That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
+An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
+Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.
+It then lets go of any lock it holds and exits 1 with `swarm: unblock: stopped after <N>s at <what it was reading>`: a story's file, or the board read it was in.
+Run it again.
+If it stops at the same place again, the read it names is the one that hangs.
 
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:

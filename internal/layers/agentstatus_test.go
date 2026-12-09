@@ -39,8 +39,10 @@ var statusAllowed = []statusPlace{
 	{"internal/stalls", "type herdrList", "stalls' idle: lines: herdr's idle or done says a story's conductor has ended its turn"},
 }
 
-// The one place that may call panes.AgentState with a nil session: tidyPanes closes only empty
-// panes and retired ones, and retired is retire_agent's rename in herdr, which no session reports.
+// The one place that may call panes.AgentState with a nil session: tidyPanes closes empty panes and
+// retired ones, and retired is retire_agent's rename in herdr, which no session reports. herdr's done
+// or idle there closes a pane only once its story or epic has left the board and its worktree holds
+// nothing to lose.
 const (
 	panesDir        = "internal/panes"
 	agentStateFunc  = "AgentState"

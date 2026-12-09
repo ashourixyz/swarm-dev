@@ -4,11 +4,14 @@
 archive_session
 codex_declines
 config
+dataset
 dropped_entry_scan
+fix_main_slug_story_planner
 flow_sections
 gate_next_cached
 goal_entry
 handover
+herdr_events_idle
 hook_idle
 hook_stop
 hook_stop_agent
@@ -24,9 +27,12 @@ resend_delivery
 restart_took
 retro_lists
 retro_sections
+screen_tell_typed
 session_state_waiting
 session_took_log
+sign_clean
 status
+status_agents
 stuck_rows_blocked
 test_running_pane
 tidy
@@ -34,5 +40,6 @@ trusted_git
 turn_over_ended
 unblock_scan
 usage
+watch_waiting
 where
 finished_story_merge

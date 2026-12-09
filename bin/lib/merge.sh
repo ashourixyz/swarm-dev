@@ -2518,7 +2518,7 @@ that broke with no new commit, does that."
   said="$(mktemp "${PROJECT_DIR}/.swarm/fix-main.XXXXXX")" || said=/dev/null
   ( state_lock "${lock}"
     # shellcheck disable=SC2064 # the path is fixed now
-    trap "rmdir '${lock}' 2>/dev/null || true" EXIT
+    trap "state_unlock '${lock}' 2>/dev/null || true" EXIT
   # Logged while this run read the logs (a merge's fix_main, or wait --lead's run): that one wrote the story.
   ! grep -qxF "${sha}" <<< "$(key_reds "${key}" live)" || { echo "main-red ${sha:0:7} is logged already: no second story or main-red line"; exit 0; }
   [[ -e "${f}" ]] || {
@@ -2730,7 +2730,7 @@ clear_red_main() {
   lock="$(fix_lock "$1")" || return 1
   ( state_lock "${lock}"
     # shellcheck disable=SC2064 # the path is fixed now
-    trap "rmdir '${lock}' 2>/dev/null || true" EXIT
+    trap "state_unlock '${lock}' 2>/dev/null || true" EXIT
     [[ "$(red_mains | awk -v k="$1" '$2 " " $3 == k { s = $1 } END { print s }')" == "${line%% *}" ]] || exit 0
     record_event main-green "$2" "$1 ${line%% *}"
     retire_fixes "$1" - "$3" )
@@ -4297,21 +4297,13 @@ watch_prs() {
     if [[ "${HERDR_ENV:-}" == 1 ]]; then
       local agents sessions now e news="" tmp
       # Only agents in panes this project opened: herdr lists every project's. Each one's state is
-      # panes.py's agent_state: its session's, else herdr's (codex, or no session recorded). One line
-      # per agent waiting, "<name> (<what it waits for>)". A read that fails (herdr's list, Claude
-      # Code's, or the reader) changes nothing: a failed Claude list would read every session unknown.
+      # internal/panes' AgentState, which the binary's _waiting-agents entry (cmd/swarm/waiting_agents.go)
+      # reads: its session's, else herdr's (codex, or no session recorded). One line per agent waiting,
+      # "<name> (<what it waits for>)". A read that fails (herdr's list, Claude Code's, or the entry)
+      # changes nothing: a failed Claude list would read every session unknown.
       if agents="$(herdr agent list 2>/dev/null)" && sessions="$(claude_agents)" \
         && now="$(printf '%s' "${agents}" | SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" \
-        SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-own = set(os.environ["SWARM_OWN"].split())
-for a in json.load(sys.stdin)["result"]["agents"]:
-    name = a.get("name")
-    if name and a.get("pane_id") in own:
-        s = session_state(sys.argv[1], name, os.environ["SWARM_SESSIONS"])
-        if agent_state(a, name, s)[0] == "WAITING":
-            print(name + (f" ({s[1]})" if s and s[1] else ""))' "${AGENTS_LOG}" 2>/dev/null)"; then
+        binary_run _waiting-agents "${AGENTS_LOG}" 2>/dev/null)"; then
         while IFS= read -r e; do
           if [[ -n "${e}" ]] && ! grep -qxF "waiting ${e}" "${seen}"; then news=1; fi
         done <<< "${now}"
@@ -4702,15 +4694,15 @@ stacked_lines() {
 # waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr); idle agents and blocked stories are only counted unless
 # --all. Waiting on you starts with question_waits' lines: agents wait --lead found on a prompt question_minutes
 # or more ago, which herdr's list still shows stopped. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
-# tab lists, each read once, after pane_check's pane reads and before status_report.py's, with the Stacked,
+# tab lists, each read once, after pane_check's pane reads and before the binary's, with the Stacked,
 # Waiting on you and Next reads after them, all under the one deadline; a tab with no label shows the name
 # swarm-dev gave it, as where does). A pane with no agent in it is shown as empty: a start that failed. Panes
 # closed by hand are left out. A Claude agent's state is its session's (one claude_agents call per run); herdr's word
 # only for codex, an agent with no session recorded, and a retired one.
 # Its reads share one REPORT_SECONDS deadline (report_start; SWARM_REPORT_SECONDS sets another, for a
 # test): status_reads routes every herdr, gh and claude call, and git's fetch and ls-remote, through
-# report_read, its own and those of the functions it calls; status_report.py's pane reads (one herdr
-# agent read per agent, panes.pane_text) take the deadline and the skip file from the environment and keep
+# report_read, its own and those of the functions it calls; the pane reads of the binary's _status-agents
+# entry (one herdr agent read per agent) take the deadline and the skip file from the environment and keep
 # to them the same way. A read cut there, or due after it, fails as it would on an error, and
 # report_skipped's line, printed last, names it. The Stacked, Waiting on you and Next (with its idle:
 # lines) sections each start only before the deadline (report_due): one due at or past it is not run,
@@ -4771,14 +4763,15 @@ status_report() {
     while read -r pane name; do
       [[ "${own}" != *" ${pane} "* ]] || pane_check "${name}" "${pane}" > /dev/null
     done < <(json '"\n".join(str(a.get("pane_id")) + " " + str(a.get("name") or "") for a in d["result"]["agents"])' <<< "${agents}" 2>/dev/null || true)
-    # Read here, after pane_check and before status_report.py's pane reads, as they only label
-    # (status_report.py's pane_where); the Stacked, Waiting on you and Next reads below share the deadline
+    # Read here, after pane_check and before the binary's pane reads, as they only label its rows
+    # (internal/panes' PaneWhere); the Stacked, Waiting on you and Next reads below share the deadline
     # and come after them. One herdr does not give leaves the workspace - and the tab its record's name with its id.
     workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
     tabs="$(herdr tab list 2>/dev/null)" || tabs=""
-    # Its pane reads (panes.pane_text, one per agent) keep to the same deadline and name themselves in the same skip file.
+    # The binary's _status-agents entry (cmd/swarm/status_agents.go) draws the Agents rows. Its pane reads, one per
+    # agent, keep to the same deadline and name themselves in the same skip file.
     SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" SWARM_WORKSPACES="${workspaces}" SWARM_TABS="${tabs}" \
-      SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" python3 "${SWARM_HOME}/bin/lib/status_report.py" "${STATE_DIR}" "${agents}" "${panes}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}"
+      SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" binary_run _status-agents "${STATE_DIR}" "${agents}" "${panes}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}"
     upgrade_status
   fi
   status_time agents

@@ -45,7 +45,7 @@ is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2'
 # ${P}, its board helpers stubbed: a story is started when a file started-<slug> is there. red <repo>
 # <sha> is fix_main's red main on <repo>'s main, its output in ${ROOT}/out-<short sha>. on_board
 # prints the fix-main stories left, retired the retired: lines logged. state_lock waits up to 2 s for
-# the lock, then fails, as board.sh's does after STATE_LOCK_WAIT.
+# the lock, then fails, as board.sh's does after STATE_LOCK_WAIT, and state_unlock removes it.
 # shellcheck disable=SC2034,SC2317,SC2329 # merge.sh's functions read these and call these
 run() {
   (
@@ -61,6 +61,7 @@ run() {
     delete_item() { rm "$1"; }
     record_event() { printf 'T\t%s\t%s\t-\t%s\n' "$1" "$2" "${3:-ok}" >> "${EVENTS_LOG}"; }
     state_lock() { local i; for i in $(seq 20); do mkdir "$1" 2>/dev/null && return 0; sleep 0.1; done; echo "locked: $1"; exit 1; }
+    state_unlock() { rmdir "$1"; }
     json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
     red() { fix_main "$1" "$2" main "test (failure)" > "${ROOT}/out-${2:0:7}" 2>&1; }
     on_board() { find "${BOARD}/stories" -name 'fix-main-*' -exec basename {} .md \; | sort | paste -sd' ' -; }

@@ -438,7 +438,9 @@ for c in paused cleared-on-error; do
   held="$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" next)"; record_step "${held}"
   (cd "${dir}" && bash "${SWARM}" reset s1 lifted >/dev/null 2>&1) || true
   lifted="$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" next | sed -n 1p)"; record_step "${lifted}"
-  if [[ "${held%%$'\n'*}" == "escalated s1" && "$(sed -n 2p <<< "${held}")" =~ paused|cleared && "${held}" != *Fable* && "${lifted}" == "story s1" ]]; then
+  # Its held front line first, then the escalated step and its why.
+  if [[ "${held%%$'\n'*}" == "held s1 (${c}), exit: swarm.sh reset s1 <reason>" && "$(sed -n 2p <<< "${held}")" == "escalated s1" \
+    && "$(sed -n 3p <<< "${held}")" =~ paused|cleared && "${held}" != *Fable* && "${lifted}" == "story s1" ]]; then
     echo "ok   after close s1 ${c}, next prints escalated s1 naming the cause, not Fable; after reset, it offers story s1"
   else echo "FAIL after close s1 ${c}, next prints escalated s1 naming the cause, not Fable; after reset, it offers story s1: got '${held}' then '${lifted}'"; fails=$((fails + 1)); fi
   rm -rf "${dir}"
@@ -1032,6 +1034,48 @@ na_project
 out="$(cd "${dir}" && env -u HERDR_ENV PATH="${dir}/bin:${PATH}" bash "${SWARM}" status 2>&1)" || true
 na_check "status outside herdr says the No agent check needs herdr" "$(is "${out}" "No agent: not checked; it needs herdr's agent list*")"
 rm -rf "${dir}" "${dir}-wt"
+
+# next's front lines (the binary's _next-front) come first, from the board, its state and .swarm/state
+# alone: with herdr's agent list hanging past the report's deadline, the conduct line for nf-e (active,
+# no conductor's record) and the held line for nf-h (held_for: in its board state) are on stdout while
+# that read still hangs, and after them come the lines next printed before them, in that order. If
+# someone drops the front call, or moves it after the herdr read, this goes red.
+nf_dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+(
+  cd "${nf_dir}" && git init -q && mkdir -p docs/stories docs/epics bin .swarm/state .swarm/board-state/stories
+  echo "# Stories" > docs/stories/README.md
+  item epics/nf-e.md 'status: active'
+  item stories/nf-s.md 'status: ready' 'kind: code' 'epic: nf-e'
+  item stories/nf-h.md 'status: ready' 'kind: lead' 'epic: nf-e'
+  printf 'held_for: paused\n' > .swarm/board-state/stories/nf-h
+)
+printf '#!/bin/sh\nD="%s"\n' "${nf_dir}" > "${nf_dir}/bin/herdr"
+cat >> "${nf_dir}/bin/herdr" <<'STUB'
+case "$1 $2" in
+  "agent list") : > "${D}/list.started"; exec sleep 30 ;;
+esac
+exit 1
+STUB
+printf '#!/bin/sh\nexit 1\n' > "${nf_dir}/bin/gh"
+chmod +x "${nf_dir}/bin/herdr" "${nf_dir}/bin/gh"
+(cd "${nf_dir}" && HERDR_ENV=1 SWARM_REPORT_SECONDS=2 PATH="${nf_dir}/bin:${PATH}" bash "${SWARM}" next > "${nf_dir}/out" 2>/dev/null) &
+nf_pid=$!
+nf_n=0; while [[ ! -e "${nf_dir}/list.started" && ${nf_n} -lt 600 ]]; do sleep 0.1; nf_n=$((nf_n + 1)); done
+nf_early="$(cat "${nf_dir}/out")"
+wait "${nf_pid}" || true
+out="$(cat "${nf_dir}/out")"; record_step "${out}"
+NF_FRONT="conduct nf-e"$'\n'"held nf-h (paused), exit: swarm.sh reset nf-h <reason>"
+if [[ -e "${nf_dir}/list.started" && "${nf_early}" == "${NF_FRONT}" ]]; then echo "ok   next prints its front lines before herdr's agent list is cut"
+else echo "FAIL next's front lines while herdr's list hung: want '${NF_FRONT}', got '${nf_early}'"; fails=$((fails + 1)); fi
+nf_want="${NF_FRONT}"$'\n'"conduct nf-e"$'\n'"nf-s is ready in the active epic nf-e"$'\n'"skipped (over 2 s): herdr agent list"
+if [[ "${out}" == "${nf_want}" ]]; then echo "ok   after the front lines, next prints its step, why and skipped line as before"
+else echo "FAIL next after its front lines: want '${nf_want}', got '${out}'"; fails=$((fails + 1)); fi
+# With no epic, the held line alone is next's first line.
+rm -f "${nf_dir}/docs/epics/nf-e.md" "${nf_dir}/list.started"
+out="$(cd "${nf_dir}" && env -u HERDR_ENV bash "${SWARM}" next 2>/dev/null)"; record_step "${out}"
+if [[ "${out%%$'\n'*}" == "held nf-h (paused), exit: swarm.sh reset nf-h <reason>" ]]; then echo "ok   a held story's front line is next's first line"
+else echo "FAIL a held story's front line is not next's first line: ${out}"; fails=$((fails + 1)); fi
+rm -rf "${nf_dir}"
 
 # Every step recorded above has an arm in commands/swarm.md: an arm line that starts
 # '   - `<step>' followed by a space or a backtick. A step with none is one the lead's loop cannot act on.

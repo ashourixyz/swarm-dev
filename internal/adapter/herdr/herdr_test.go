@@ -238,7 +238,7 @@ func TestReadPaneGivesText(t *testing.T) {
 }
 
 // If ReadPane dropped the text of a failed read, or called it cut, a caller could not tell a failed
-// read from a slow one; pane_text keeps what herdr printed.
+// read from a slow one; status's pane read keeps what herdr printed.
 func TestReadPaneFailedExit(t *testing.T) {
 	stub(t, "herdr", `echo "half"; exit 3`)
 	text, cut, err := Runner{}.ReadPane("w1-2", runBound)
