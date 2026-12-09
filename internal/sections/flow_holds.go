@@ -317,11 +317,11 @@ func flowHoldsText(b *flowHoldsBoard, holds []*flowHold, since, until, epic stri
 		cell := h.how
 		switch {
 		case h.ended && h.how == "":
-			us, err := pyfmt.Sub(h.end, h.start)
+			secs, err := pyfmt.SubSeconds(h.end, h.start)
 			if err != nil {
 				return "", err
 			}
-			mins, err := pyfmt.Round(pyfmt.TotalSeconds(us) / 60)
+			mins, err := pyfmt.Round(secs / 60)
 			if err != nil {
 				return "", err
 			}

@@ -43,6 +43,7 @@ The stall rule skips those lines, because none is a sign of life.
   It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
   A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
   A step-up resume writes a `drive step-up started` line before it runs, so a tick killed in one still counts it.
+  The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.
   The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
 - `incident`: Something that went wrong is an `incident` line, its outcome `<kind>: <detail>`, which `flow`'s `incidents` section counts.
   An incident on an agent (`api-error`, `model-error`, `auto-denied`, `stalled`, `wait-timeout`, `login`, `stale-blocked`, `sign-blocked`, `sign-clear`, `idle-no-pr`, `codex-limit`, `codex-unreachable`) ends in a `slug=<slug> role=<role>` tail.
@@ -90,7 +91,7 @@ The stall rule skips those lines, because none is a sign of life.
   A name of 32 characters, which may have been cut, and an `s<digit>…` name, which only the board can settle, get no `slug=`.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
-  Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`).
+  Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
 - `pane-closed`: A `pane-closed` line records a pane `swarm.sh` closed.
   It is not a command of its own.
   Its target is the agent name the pane was closed under, or `-` when its tab record names none, and its outcome is `ok`.
@@ -358,14 +359,14 @@ numbers in sections, one per section in name order, each under a `## <name>` lin
 `--until`, which must be real dates, and `--epic`), the log paths and the `outcomes` rows, and calls
 `gh` itself if it needs to. A new section is a new file, so adding one changes neither `flow` nor
 the others.
-A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, which holds `conductor_wakes`'s.
+A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, which holds one for each section written in Go.
 `flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
 When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
 A Go section that fails prints `error: <name>: <message>` under its heading, as a `.py` section that raises does, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
 Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 A name that is both a `.py` file and a marker fails the run before any section runs.
-So `flow` needs the swarm binary for `conductor_wakes`; without one, that section prints its error and the others still run.
+So `flow` needs the swarm binary for each section written in Go; without one, each such section prints its error and the others still run.
 `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 

@@ -25,16 +25,28 @@ func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
 // Repr is repr(s) of a str, as numRepr writes it.
 func Repr(s string) string { return numRepr(s) }
 
-// Compare is Python's ordering of a and b, -1, 0 or 1, or the TypeError a naive and an aware time
-// raise, with Python's text.
+// Compare is Python's ordering of a and b, -1, 0 or 1. A naive and an aware time fail with the
+// TypeError text Python raises when it compares or sorts such a pair.
 func Compare(a, b Datetime) (int, error) { return timeCompare(a, b) }
 
-// Sub is a - b in whole microseconds, as Python's timedelta holds it, or the TypeError a naive and
-// an aware time raise, with Python's text. TotalSeconds gives its total_seconds().
-func Sub(a, b Datetime) (int64, error) { return timeSub(a, b) }
+// SubSeconds is (a - b).total_seconds(). A naive and an aware time fail with the TypeError text
+// Python raises when it subtracts such a pair.
+func SubSeconds(a, b Datetime) (float64, error) {
+	us, err := timeSub(a, b)
+	if err != nil {
+		return 0, err
+	}
+	return timeTotalSeconds(us), nil
+}
 
-// TotalSeconds is timedelta.total_seconds() of us microseconds.
-func TotalSeconds(us int64) float64 { return timeTotalSeconds(us) }
-
-// LocalDate is t.astimezone().date().isoformat(), failing with Python's text as timeLocalDate says.
+// LocalDate is t.astimezone().date().isoformat(): t's day in time.Local, failing with Python's
+// text as timeLocalDate says.
 func LocalDate(t Datetime) (string, error) { return timeLocalDate(t) }
+
+// FromUTC is datetime.datetime.fromtimestamp(ts, datetime.timezone.utc) of t's instant: an aware
+// time in UTC, rounded to the microsecond Python holds. clock.UTCNow's time becomes clock.py's
+// utc_now() this way.
+func FromUTC(t time.Time) Datetime {
+	at := t.UTC().Round(time.Microsecond)
+	return Datetime{at: at, wall: at, aware: true}
+}
