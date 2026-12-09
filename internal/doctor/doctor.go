@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/redscaresu/swarm-dev/internal/codexstart"
 )
 
 // Platform is the package manager the install lines are written for.
@@ -74,8 +76,10 @@ type Found struct {
 	Sha  bool // sha256sum or shasum
 	Bash bool
 
-	Codex        bool
-	CodexSetting string // the project's codex setting
+	Codex         bool
+	CodexSetting  string // the project's codex setting
+	CodexProvider string // codexstart.Provider over codex's config.toml, empty when it sets none
+	CodexWeb      string // the project's codex_web setting
 
 	MergeSetting string // the project's merge setting
 	MergeAllowed bool   // MergeAllowed over the settings files
@@ -324,7 +328,39 @@ func checkCodex(f Found) Result {
 		return missing(name, "the codex CLI is not on PATH; with codex = on it reviews each story, a second model family",
 			installCodex.on(f.Platform)+", then codex login")
 	}
-	return ok(name, "on PATH")
+	return ok(name, codexWebDetail(f.CodexProvider, f.CodexWeb))
+}
+
+// The words of the codex line's web search part.
+const (
+	searchOff       = "off"
+	providerUnset   = "not set in config.toml (codex's default)"
+	webUnset        = "unset"
+	bedrockNoSearch = ", as Bedrock cannot search"
+	paneOnly        = " (a pane codex's search; codex exec review never searches)"
+)
+
+// codexWebDetail is the codex line's detail once codex is on PATH: `provider <p>, codex_web
+// <setting>: <live|off>`, the search a pane codex starts with (codexstart.WebSearch), then why a
+// Bedrock provider turned it off (codexstart.SaysWhy), then that the line is about a pane codex, as
+// codex exec review never searches. An empty provider or setting says what it means.
+func codexWebDetail(provider, setting string) string {
+	shownProvider, shownSetting := provider, setting
+	if shownProvider == "" {
+		shownProvider = providerUnset
+	}
+	if shownSetting == "" {
+		shownSetting = webUnset
+	}
+	search := codexstart.WebSearch(setting, provider)
+	if search == codexstart.Disabled {
+		search = searchOff
+	}
+	detail := "provider " + shownProvider + ", codex_web " + shownSetting + ": " + search
+	if codexstart.SaysWhy(setting, provider) {
+		detail += bedrockNoSearch
+	}
+	return detail + paneOnly
 }
 
 // checkBinary is the swarm binary's line. swarm.sh fetches or builds the binary before any command runs

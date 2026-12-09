@@ -124,3 +124,27 @@ func TestOldPythonOnApt(t *testing.T) {
 		t.Errorf("no python3 on apt: %q", got)
 	}
 }
+
+// If the codex line stops naming the provider or the codex_web setting, stops showing the search a
+// pane codex starts with (off on Bedrock under live, off under codex_web = off), drops the reason a
+// Bedrock provider turns it off, or stops saying codex exec review never searches, this goes red.
+func TestCodexLine(t *testing.T) {
+	const pane = " (a pane codex's search; codex exec review never searches)"
+	cases := []struct{ name, provider, web, want string }{
+		{"no codex config", "", "live",
+			"ok: codex: provider not set in config.toml (codex's default), codex_web live: live" + pane},
+		{"openai with live", "openai", "live", "ok: codex: provider openai, codex_web live: live" + pane},
+		{"bedrock with live", "bedrock", "live",
+			"ok: codex: provider bedrock, codex_web live: off, as Bedrock cannot search" + pane},
+		{"codex_web off", "openai", "off", "ok: codex: provider openai, codex_web off: off" + pane},
+		{"codex_web off on bedrock says no reason", "amazon-bedrock", "off",
+			"ok: codex: provider amazon-bedrock, codex_web off: off" + pane},
+		{"an empty codex_web says so", "openai", "", "ok: codex: provider openai, codex_web unset: live" + pane},
+	}
+	for _, c := range cases {
+		got := checkCodex(Found{Codex: true, CodexSetting: "on", CodexProvider: c.provider, CodexWeb: c.web}).Line()
+		if got != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+}
