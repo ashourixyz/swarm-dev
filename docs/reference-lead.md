@@ -115,6 +115,12 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
   Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
 - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
+- `idle: conductor <name> has reported (<time>), exit: collect it`: a conductor's report that the lead has not collected, after the held lines.
+  It is any `.swarm/conduct-<epic>.report.md`, the backlog's too, and `<time>` is the file's modification time in UTC, as `events.tsv` writes times.
+  The reports are listed from `.swarm`, not the board, since an epic's last story's PR deletes the epic file before its conductor reports.
+  The lead has not collected it while `events.tsv` has no ok `close` of the conductor, and no `close-when-idle` that closed it, since that time.
+  The line comes while a red main's fix-main is the step too, since collecting a report starts no build.
+  When no conductor of that name runs any more, the lead reads the report, then deletes it, as the `no conductor started: <conductor> is gone` line says.
 
 While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
 A record left by a conductor whose pane has closed still counts, since these lines read no herdr.
@@ -124,6 +130,7 @@ With no swarm binary to run, `next` prints no front lines and no warning, as `un
 The front lines are worked out before `next` starts conductors for ready work, so a `conduct <epic>` line can name a conductor the same run's `started:` line then starts.
 The v0.40.0 retro (2026-12-07) found an epic with every dependency done and no conductor that had sat unseen for two weeks.
 In that time `next` named another epic's conductor, and its slow reads were cut at 30 seconds.
+On 2026-12-07 a conductor's report waited six hours uncollected, because the herdr read that would have shown its idle conductor was cut at 30 seconds (https://github.com/ashourixyz/swarm-dev/issues/1524).
 
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
