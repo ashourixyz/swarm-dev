@@ -748,6 +748,13 @@ unconfirmed (`stopped by SIGTERM` for a signal), naming anything it could not un
 hand; running `merge` again enqueues it again. A PR that never reads as queued after gh failed on
 the enqueue is a refusal instead. If the queue cannot be read (three tries), `merge` refuses and merges nothing: on a
 base with a queue, a direct merge would enqueue the PR with nothing watching its head.
+A PR with no queue entry that GitHub reads as DIRTY (a conflict with the base) never joins the queue, so the first read that shows it ends the wait.
+`merge` turns auto-merge off and refuses with `#<pr> conflicts with <base> (GitHub reads it DIRTY), and the merge queue never takes a PR that conflicts (<what the stop did>), which only the builder can resolve: merge origin/<base> in, push, and merge the new head`.
+The review agent nudges the builder, as it does for any refusal with that ending.
+When `merge` cannot turn auto-merge off, a push could merge unreviewed, so it logs the conflict as unconfirmed instead, with what is left to do by hand, and asks for no push.
+GitHub normally adds a PR waiting for auto-merge within seconds when it reads CLEAN, HAS_HOOKS or UNSTABLE, as nothing holds it back.
+If such a PR reads so, with no queue entry, for 5 minutes in a row, `merge` turns auto-merge off and logs it as unconfirmed: `error auto-merge is on and GitHub reads #<pr> as <state>, but has not added it to the merge queue in 300 seconds`.
+In any other state (BLOCKED, say) it waits up to the bound above.
 Each enqueue first takes the project's merge lock (`.swarm/merge-<owner>-<repo>-<base>.lock`, § Merging), and a story or board merge frees it once it has enqueued.
 `merge --release` goes through the queue too, but joins it only while it is empty: a PR queued with the release could land in the same push, and the release workflow would tag that push's commit.
 It takes the lock, runs the release check again if the base moved, and reads the queue's entries just before it enqueues.
