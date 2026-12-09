@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # diff_run_test.sh — tests/diff_run.sh, the differential run, on two copies of this tree at different
 # paths. (1) Every fixture on disk builds, and the copies compare clean, next's and status's
-# run-times.tsv rows included. (2) With copy b changed, the run exits 1 naming the fixture and stream
+# run-times.tsv rows included, and resend_backlog compares clean while a swarm.sh conduct --backlog runs. (2) With copy b changed, the run exits 1 naming the fixture and stream
 # for one byte of stdout, a stdout line moved to stderr, a changed exit code, an extra file, one byte of
 # a file both write, a written file deleted, a built file deleted, a run-times.tsv row's command
 # column, that row missing, an extra gh call and an extra herdr call. (3) A time stamp is masked, but a
@@ -40,10 +40,11 @@ bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1));
 # plugin manifest and the harness with its fixtures. A copy of the whole tree takes a minute on a Mac
 # that scans each new file.
 # Each copy also gets tests/merge_fixture.sh, whose project and stubs the merge fixtures build on.
+# The screen fixtures read tests/claude_stub.sh and the pane screens in tests/fixtures/panes.
 A="${ROOT}/a" B="${ROOT}/copies/b"
 for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh tests/claude_stub.sh tests/fixtures/panes) | tar -C "${t}" -xf -
   cp "${REPO}/tests/merge_fixture.sh" "${t}/tests/"
 done
 
@@ -92,6 +93,13 @@ for fx in next status; do
   done
 done
 rm -rf "${KEEP}"
+# A decoy whose command line reads <dir>/swarm.sh conduct --backlog, as another test's conduct --backlog
+# does: resend_backlog's stub ps hides it, so the pass still reaches the backlog conductor in both trees.
+sh -c 'while :; do sleep 1; done' decoy "${ROOT}/decoy/swarm.sh" conduct --backlog &
+DECOY=$!
+if run 0 "${A}" "${B}" resend_backlog > "${ROOT}/why"; then ok "resend_backlog compares clean while a swarm.sh conduct --backlog runs"
+else bad "resend_backlog compares clean while a swarm.sh conduct --backlog runs" "$(cat "${ROOT}/why")"; fi
+kill "${DECOY}" 2>/dev/null || true; wait "${DECOY}" 2>/dev/null || true
 
 # (2) One change to b at a time.
 NEXT_ARM='    next)   timed next next_report ;;'

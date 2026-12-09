@@ -51,6 +51,12 @@ check "it prints the detached run's pid and log" "yes" "$(has "swarm.sh upgrade 
 # The starter prints the worker's will move: line too, as merge --release --upgrade shows it. If it
 # printed only the pid and log, the agents a release moves would be named nowhere but the log.
 check "and the agents its worker will move, from the worker's log" "will move: conduct-e b1 b2" "$(grep '^will move:' "${H}/starter.out")"
+# The worker writes what changed before its will move: line, and the starter prints it from the log. If
+# it did not, a lead that runs upgrade would see what changed only in the log. gh is off the network
+# here (no answers), so the block names the release pages alone.
+check "and what changed since 0.21.0, from the worker's log, before it" \
+  "What changed from 0.21.0 to ${NEW}:|Release pages: https://github.com/ashourixyz/swarm-dev/releases/tag/v${NEW}, and the rest at https://github.com/ashourixyz/swarm-dev/releases|will move: conduct-e b1 b2" \
+  "$(sed -n '/^What changed from /,/^will move:/p' "${H}/starter.out" | grep -v '^  not read' | paste -sd'|' -)"
 kill -HUP -- "-${spid}" 2>/dev/null || true; kill -TERM -- "-${spid}" 2>/dev/null || true; wait "${spid}" 2>/dev/null || true
 sleep 1   # time for a run that shared the starter's process group to die of it
 check "the starting shell is gone, the upgrade runs on" "gone|runs" \

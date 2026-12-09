@@ -15,7 +15,7 @@ SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/flow_idle_sl
 SWARM_AGENT_NAME_MAX	handoff	bin/lib/flow_lead_queue.py bin/lib/reports.sh
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh
 SWARM_ANY	handoff	bin/lib/agents.sh
-SWARM_BACKLOG_CONDUCTOR	handoff	bin/lib/board.sh bin/lib/flow_idle_slots.py bin/lib/outcomes_join.py bin/lib/reports.sh bin/lib/touches_rows.py
+SWARM_BACKLOG_CONDUCTOR	handoff	bin/lib/board.sh bin/lib/flow_idle_slots.py bin/lib/outcomes_join.py bin/lib/reports.sh bin/lib/touches_rows.py cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
 SWARM_BASE_MOVED_WAIT	seam	bin/lib/merge.sh
 SWARM_BOARD	handoff	bin/lib/flow_holds.py bin/lib/flow_idle_slots.py bin/lib/flow_reviewers.py bin/lib/reports.sh
 SWARM_CLOSE_IDLE_POLL	seam	bin/lib/lifecycle.sh
@@ -32,14 +32,14 @@ SWARM_ESCALATE_MODEL	handoff	bin/lib/outcomes_rows.py bin/lib/reports.sh
 SWARM_FALLBACK_MIN_SECONDS	seam	bin/swarm.sh
 SWARM_FEATURES	setting	bin/lib/reports.sh
 SWARM_FIELD	handoff	bin/lib/agents.sh
-SWARM_FINDING_REVIEWERS	handoff	bin/lib/report.py bin/lib/reports.sh bin/lib/retro_report.py internal/report/findings.go internal/sections/retro.go
+SWARM_FINDING_REVIEWERS	handoff	bin/lib/report.py bin/lib/reports.sh bin/lib/retro_report.py cmd/swarm/outcomesjoin.go internal/report/findings.go internal/sections/retro.go
 SWARM_FIX_MAIN_LOG_SECONDS	setting	bin/lib/lifecycle.sh bin/lib/merge.sh
 SWARM_FLOW_SECTIONS	handoff	bin/lib/reports.sh
 SWARM_FORBID_PROJECT	seam	bin/swarm.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/events/events.go internal/leadstop/verdict.go
-SWARM_GH_CACHE	setting	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh internal/ghcache/files.go
+SWARM_GH_CACHE	setting	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/ghcache/files.go
 SWARM_GH_CALLER	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/lifecycle.sh bin/swarm.sh hooks/lead-session.sh hooks/lead-stop.sh
 SWARM_GH_ETAG	handoff	bin/gh-shim/gh bin/lib/merge.sh
-SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/merge.sh bin/lib/reports.sh internal/ghcache/files.go
+SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/merge.sh bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/ghcache/files.go
 SWARM_GH_LOG	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh
 SWARM_GH_LOG_KEEP	seam	bin/gh-shim/gh
 SWARM_GH_RATE	handoff	bin/gh-shim/gh bin/lib/merge.sh
@@ -58,7 +58,7 @@ SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
-SWARM_LIB	handoff	bin/lib/agents.sh bin/lib/merge.sh bin/lib/reports.sh bin/lib/retro_report.py
+SWARM_LIB	handoff	bin/lib/agents.sh bin/lib/reports.sh bin/lib/retro_report.py
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
 SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh
@@ -67,7 +67,7 @@ SWARM_MERGE_LOCK_WAIT	setting	bin/lib/merge.sh
 SWARM_MERGE_POLL	setting	bin/lib/merge.sh
 SWARM_MERGE_POLL_MAX	setting	bin/lib/merge.sh
 SWARM_MERGE_READ_WAIT	seam	bin/lib/merge.sh
-SWARM_META	handoff	bin/lib/outcomes_join.py bin/lib/reports.sh
+SWARM_META	handoff	bin/lib/outcomes_join.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
 SWARM_NAME	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh
 SWARM_NON_FIX_WAIT	seam	bin/lib/board.sh
 SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh
@@ -97,8 +97,8 @@ SWARM_REPOS_DIR	handoff	bin/lib/flow_idle_slots.py bin/lib/reports.sh
 SWARM_REPO_DIRS	handoff	bin/lib/flow_merge_ins.py bin/lib/reports.sh
 SWARM_RESTART_READ_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_RESUME	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh hooks/agent-state.sh
-SWARM_REWORK_SINCE	handoff	bin/lib/outcomes_join.py bin/lib/reports.sh
-SWARM_ROWS	handoff	bin/lib/dataset.py bin/lib/flow_report.py bin/lib/outcomes_join.py bin/lib/outcomes_rows.py bin/lib/reports.sh internal/sections/flow.go
+SWARM_REWORK_SINCE	handoff	bin/lib/outcomes_join.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
+SWARM_ROWS	handoff	bin/lib/dataset.py bin/lib/flow_report.py bin/lib/outcomes_join.py bin/lib/outcomes_rows.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go internal/sections/flow.go
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh
 SWARM_SECTION_BIN	handoff	bin/lib/flow_report.py bin/lib/reports.sh bin/lib/retro_report.py
 SWARM_SEP	handoff	bin/lib/agents.sh

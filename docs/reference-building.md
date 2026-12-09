@@ -379,8 +379,8 @@ read, and the next write to the item drops the old line. A write holds the item'
 `<slug>.lock` directory beside its state file, so two commands writing one item at once keep both
 changes; a command that finds the lock still there after 10 seconds stops and names it, as one
 does when a state file cannot be read or written. The
-escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Deleting an item's file
-where it is (`reconcile`, `finish` or `drop`, on a board outside the repo) deletes its state file
+escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Taking an item's file
+off a board outside the repo (`reconcile`, `finish` or `drop`, which move it to `done/`) deletes its state file
 and escalated block too. `reconcile` also deletes them when an item's PR marked it `done`, and, on
 a board in the repo, for each story or epic a commit deleted (its PR or a board PR), whether
 reconcile pulled that commit or you did: the file is in neither `HEAD` nor the main checkout. A story
