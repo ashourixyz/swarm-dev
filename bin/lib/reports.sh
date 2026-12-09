@@ -151,8 +151,8 @@ GH_FRESH=""
 # unknown), the findings declined, both counts by reviewer, when its PR was created, the minutes from
 # its start to that and from that to the merge, the commits on the PR that merge the base into it,
 # its subagents' cost, in all and per model (its own cost and tokens leave them out), its
-# start-to-merge minutes split into building, CI, review wait, fixing and merge wait (outcomes_join.py's
-# time_in_state, from its PR's review and tell:findings events and its head's checks), and last rework
+# start-to-merge minutes split into building, CI, review wait, fixing and merge wait (internal/outcomesjoin's
+# TimeInState, from its PR's review and tell:findings events and its head's checks), and last rework
 # (report.py's rework_of over every merged PR of the builds' repos, from one gh list: 1 when a later fix
 # reworked its merged PR, on the latest build on it, once 7 days have passed; empty when gh failed), then on a story's first build the minutes it waited ready under the
 # conductor run it started in (held), its whole wait from ready to start (ready_wait), and last the minutes from the later of its
@@ -235,7 +235,7 @@ outcomes_report() {
   # SWARM_REWORK_SINCE: flow's --since, which bounds rework's gh search (outcomes' own --since otherwise).
   SWARM_REWORK_SINCE="${SWARM_REWORK_SINCE:-${since}}" \
     SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_META="${meta}" SWARM_ROWS="${rows}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" \
-    SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" python3 "${SWARM_HOME}/bin/lib/outcomes_join.py" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${BOARD}" "${EVENTS_LOG}"
+    SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" binary_run _outcomes-join "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${BOARD}" "${EVENTS_LOG}"
 }
 
 # dataset — write .swarm/dataset.jsonl, one JSON line per finished story (a PR of story/<slug> merged),
@@ -575,13 +575,12 @@ section_bin() {
 # commit when SWARM_HOME is a git checkout's top, else plugin.json's version (the plugin cache).
 # --memory defaults to Claude Code's memory folder for this project (CLAUDE_PROJECTS, then the main
 # checkout's path with each character outside A-Za-z0-9 turned into -, then /memory).
-# Then retro_report.py runs each bin/lib/retro_<name>.py and each Go section under `## <name>`, with
-# the context below. findings_open is a temp file holding `out_of_scope_findings <day>`, removed after
-# the run, SWARM_FINDING_REVIEWERS is set for report.py's finding readers, and SWARM_SECTION_BIN is
-# section_bin's answer for retro, the binary a Go section runs in: with no marker under
-# bin/sections/retro/ it is empty, so retro needs no binary and starts nothing new. A new section is a
-# new retro_<name>.py, or a Go section with its marker bin/sections/retro/<name>; neither this nor
-# retro_report.py changes. Exits 1 when a section fails.
+# Then the binary's _retro-sections entry runs every list, each a Go section with its marker
+# bin/sections/retro/<name>, in name order under `## <name>`, with the context below. findings_open is
+# a temp file holding `out_of_scope_findings <day>`, removed after the run, and SWARM_FINDING_REVIEWERS
+# is set for the findings readers. A new section is a new Go section and its marker; this does not
+# change. Exits 1 when a section fails, or when there is no binary, after binary_run's line: the
+# entry runs in a subshell, so binary_run's die still leaves the temp file to be removed.
 retro_report() {
   local usage="usage: swarm.sh retro [--since <tag>] [--memory <dir>]" tag="" memory="" main base day home top writer v open rc=0
   while [[ $# -gt 0 ]]; do
@@ -618,8 +617,8 @@ retro_report() {
   echo
   open="$(mktemp "${TMPDIR:-/tmp}/retro-findings.XXXXXX")" || die "retro: cannot make a temp file"
   out_of_scope_findings "${day}" > "${open}"
-  SWARM_LIB="${SWARM_HOME}/bin/lib" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_SECTION_BIN="$(section_bin retro)" python3 -I "${SWARM_HOME}/bin/lib/retro_report.py" "${tag}" "${day}" "${PROJECT_DIR}" "${BOARD}" \
-    "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${memory}" "${open}" || rc=$?
+  (SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" binary_run _retro-sections "${tag}" "${day}" "${PROJECT_DIR}" "${BOARD}" \
+    "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${memory}" "${open}") || rc=$?
   rm -f "${open}"
   return "${rc}"
 }

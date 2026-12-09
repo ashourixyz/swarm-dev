@@ -114,6 +114,8 @@ echo 'echo floor' > "${G}/tests/restart_test.sh"
 echo 'echo floor' > "${G}/tests/dataset_test.sh"
 # outcomes' row reader's row (internal/outcomesrows/** cmd/swarm/outcomesrows*.go) names these too.
 for t in tests/outcomes_test.sh tests/subagent_cost_test.sh tests/cost_test.sh tests/model_fit_test.sh tests/flow_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# outcomes' join and retro's runner's row (internal/outcomesjoin/** internal/recurring/** ...) names this too.
+echo 'echo floor' > "${G}/tests/recurring_kinds_test.sh"
 # The drive's row (internal/drive/** cmd/swarm/drive*.go) names this one.
 echo 'echo floor' > "${G}/tests/wait_lead_drive_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"

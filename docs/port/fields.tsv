@@ -12,7 +12,7 @@
 # tests/port_fields_test.sh fails a row when none of its read_by entries is still a function, under bin/, hooks/, cmd/ or internal/, whose body names the field. A port that moves a reader points read_by at the new function.
 story	after	bin/lib/board.sh:after_story bin/lib/board.sh:blocking_leads bin/lib/board.sh:epic_deleted_here bin/lib/board.sh:epic_story_gone
 story	attempts	bin/lib/board.sh:reset_story bin/lib/build.sh:build_story bin/lib/build.sh:story_role bin/lib/lifecycle.sh:close_agent
-story	checks	bin/lib/recurring.py:check_story
+story	checks	internal/recurring/git.go:CheckStory
 story	costs	bin/lib/board.sh:costs_diff bin/lib/board.sh:costs_value bin/lib/flow_lead_queue.py:costs_money
 story	depends_on	bin/lib/board.sh:story_deps bin/lib/lifecycle.sh:keys_meet_base bin/lib/reports.sh:flow_sections bin/lib/touches_rows.py:deps internal/touchesrows/text.go:Deps
 story	easy	bin/lib/build.sh:story_role internal/dataset/records.go:recEasy

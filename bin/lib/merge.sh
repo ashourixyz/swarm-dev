@@ -104,7 +104,9 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # protection, read once, each bound to its app; when any part cannot be read, every check counts, said
 # on stderr), only those are red: another red waits until each required check has a run on <sha> (a
 # timeout names those with none, and once every expected workflow has finished, every check counts),
-# and once each has finished green nothing else is waited on. A transient gh error on a rerun is a
+# and once each has finished green nothing else is waited on. A required check that passed in one
+# Actions run (the merge queue's) has not finished while a newer run of the same workflow on <sha> (the
+# push run, whose test job waits on its shards) is still going. A transient gh error on a rerun is a
 # missed poll. A red whose every check is an Actions job
 # has those runs' failed jobs rerun, once a run (gh run rerun --failed), once the runs have finished
 # (a red whose run, or rerun, outlasts the wait is red), and the wait starts again. Prints ok (MAIN_CI_OK), then

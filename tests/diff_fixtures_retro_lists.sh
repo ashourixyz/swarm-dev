@@ -1,10 +1,12 @@
 # shellcheck shell=bash
 # diff_fixtures_retro_lists.sh — tests/diff_run.sh's fixtures for the five lists swarm.sh retro prints
-# (bin/lib/retro_<name>.py: findings, incidents, memories, reaped and recurring), the oracle each
-# list's port is judged on. retro_scene reaches every rule of the five lists; fx_retro_lists_empty
-# gives each list nothing to read; fx_retro_lists_fail makes two lists raise. None makes a gh or herdr
-# call, so FX_CALLS names none. diff_run.sh sources this file, and every other
-# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# (findings, incidents, memories, reaped and recurring, each now a Go section with its marker under
+# bin/sections/retro/), the oracle each list's port was judged on. retro_scene reaches every rule of the
+# five lists; fx_retro_lists_empty gives each list nothing to read; fx_retro_lists_fail makes two lists
+# fail. None makes a gh or herdr call, so FX_CALLS names none. fx_retro_lists and fx_retro_lists_empty
+# expect the last list's heading, `## recurring` (FX_EXPECT), so tests/nopy_test.sh sees retro run every
+# list and exit 0. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
+# its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # The v0.1.0 commit's date, so the window starts on 2026-11-19 in each run and on each tree.
@@ -163,10 +165,10 @@ retro_scene() {
 
 # Every list with rows: the reap lines and their counts per target, the stepped-in lines and the other
 # incidents, the open declines, the recurring kinds, and the memory notes with the count skipped.
-fx_retro_lists() { retro_scene; rl_run; }
+fx_retro_lists() { retro_scene; rl_run; FX_EXPECT="## recurring"; }
 
 # No events.tsv, no memory folder and no findings.tsv: each list's line saying it has nothing.
-fx_retro_lists_empty() { rl_project; rl_run; }
+fx_retro_lists_empty() { rl_project; rl_run; FX_EXPECT="## recurring"; }
 
 # Two lists fail: events.tsv is a folder, which incidents opens, and a memory note has mode 000, which
 # memories opens. Each prints `error: <name>: ...` under its heading and its cause on stderr (a .py
