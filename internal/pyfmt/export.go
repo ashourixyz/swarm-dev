@@ -24,3 +24,11 @@ func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
 
 // Repr is repr(s) of a str, as numRepr writes it.
 func Repr(s string) string { return numRepr(s) }
+
+// LocalDate is t.astimezone().date().isoformat(), the day in time.Local, failing as timeLocalDate
+// says: with ErrDateRange where Python raises OverflowError, and with a ValueError's text otherwise.
+func LocalDate(t Datetime) (string, error) { return timeLocalDate(t) }
+
+// ErrDateRange is Python's OverflowError for an astimezone() that leaves years 1..9999. Every other
+// error LocalDate gives is a ValueError.
+const ErrDateRange = timeOutOfRange
