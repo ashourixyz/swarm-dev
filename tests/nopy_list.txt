@@ -15,6 +15,7 @@
 # bin/lib/touches_rows.py's idle check (bin/lib/board.sh).
 
 usage python3
+usage_estimate_body python3
 trusted_git python3
 trusted_refused python3
 trusted_ancestor python3

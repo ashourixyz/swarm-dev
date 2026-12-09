@@ -89,8 +89,9 @@ const (
 	theNow     = "2026-11-14T12:00:00Z"
 )
 
-// logs is tests/usage_estimate_test.sh's logs: a turn before the week, a turn logged on two lines,
-// a line with no usage, and turns before and after the reading, one set in a subagent's log.
+// logs is the fixed-clock logs tests/usage_estimate_test.sh once ran usage_estimate.py over: a turn
+// before the week, a turn logged on two lines, a line with no usage, and turns before and after the
+// reading, one set in a subagent's log.
 func logs() *memStore {
 	m := newMem()
 	m.files[projects+"/-proj/s1.jsonl"] = []byte(turnLine("2026-11-09T12:00:00.000Z", "old", opus, 10*million) +

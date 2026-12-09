@@ -2973,7 +2973,7 @@ LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protec
 LEAD_KNOWN=""                         # "<PR URL> <sha> <base> <changed>" lines this heads pass has read already, which heads_green takes
 LEAD_WORKSPACE="${LEAD_DIR}/workspace"   # "<herdr workspace id>\t<its label, refused or kept>[\t<note>]" per line (lead_rename)
 LEAD_HERDR_WAIT="${SWARM_LEAD_HERDR_WAIT:-5}"   # seconds each herdr call of lead_label may take (within)
-# usage_line's: the /usage reading the user copies in (bin/lib/usage_estimate.py says its form), the
+# usage_line's: the /usage reading the user copies in (docs/reference-models.md § Settings gives its form), the
 # seconds between its reads of the session logs, at least 0, and the seconds one read may take (within).
 USAGE_READING="${PROJECT_DIR}/.swarm/usage-reading"
 USAGE_EVERY="${SWARM_USAGE_EVERY:-600}"
@@ -5706,17 +5706,20 @@ line_holds() {
 
 # usage_line — with usage_warn_percent set, wait --lead's `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of
 # Fable's own limit, ...` line the first time either estimate reaches it in a usage week, and nothing on any
-# other poll of that week (usage_estimate.py --warn, over CLAUDE_PROJECTS and USAGE_READING, reading the time
+# other poll of that week (the binary's _usage-estimate, over CLAUDE_PROJECTS and USAGE_READING, reading the time
 # lead_wake records in LEAD_DIR once it prints the line, usage_warned). It reads the logs at most once every USAGE_EVERY seconds. A warning, never a gate: nothing
 # stops or slows on it. A read that fails, or takes over USAGE_WAIT seconds, warns on stderr and prints no line.
+# within execs a file, so the binary runs from binary_exe's path, with no frame: with none (exit 127), it warns too.
+# In a git checkout, binary_exe may build the binary first, outside USAGE_WAIT, as every binary_run does; an
+# installed copy never builds.
 usage_line() {
   local rc=0
-  within "${USAGE_WAIT}" python3 "${SWARM_HOME}/bin/lib/usage_estimate.py" "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
+  within "${USAGE_WAIT}" "$(binary_exe)" _usage-estimate "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
     --state "${LEAD_DIR}" --every "${USAGE_EVERY}" --reading "${USAGE_READING}" < /dev/null || rc=$?
   (( rc == 0 )) || echo "warning: wait --lead could not read the usage estimate (exit ${rc}), so this poll has no usage: line" >&2
 }
 
-# usage_warned — once a usage: line printed, make the time its estimate was made (usage_estimate.py's
+# usage_warned — once a usage: line printed, make the time its estimate was made (_usage-estimate's
 # LEAD_DIR/usage-pending, or now without one) LEAD_DIR/usage-warned: usage_line prints nothing more while that
 # time is inside the current usage week, whatever the reading says.
 usage_warned() {
