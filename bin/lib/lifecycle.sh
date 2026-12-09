@@ -3914,7 +3914,8 @@ restack_nudge() { ( binary_run _stack-text restack "$@" ); }
 # restack_children <parent> <parent PR URL>... — once reconcile has seen every PR of the story <parent>
 # merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
 # open PR says `Merge after` one of those URLs (stacked_pr) is restacked once per merge. With its builder
-# open, the builder is told restack_nudge's text as a nudge (tell_agent, in a background subshell under
+# open, the parent's story/<parent> goes in the child's .swarm/stack/<child> when it has one (`_stack-allow
+# add`, which the guard reads; a failed write says so), and the builder is told restack_nudge's text as a nudge (tell_agent, in a background subshell under
 # set -e, so a refusal or a failed step fails only that tell; the caller runs this one under set -e too, as
 # a function called in a condition would run the tell with set -e off). Only a tell that went or was
 # queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
@@ -3948,6 +3949,11 @@ restack_children() {
     elif ! restack_nudge "${child}" "${parent}" "${purl}" "${url}" "${base}" > "${nudge}"; then
       why="has a builder, but ${nudge} could not be written, so it was not told"
     else
+      # Beside the nudge, the parent's branch goes in the child's .swarm/stack/<child>, which the guard
+      # (hooks/merge-guard.sh) reads: a merge of it is the builder's to make once the nudge names its parent.
+      # A child with no record, a build from before the guard, is left with none.
+      ( binary_run _stack-allow add "${child}" "story/${parent}" ) > /dev/null 2>&1 \
+        || echo "restack: could not record story/${parent} in .swarm/stack/${child}, so the guard refuses ${child}'s builder a merge of it"
       # In the background, as reconcile runs green_mains: set -e then holds inside the tell, which a
       # tell run in an if's condition would lose, so a failed step stops it rather than going on.
       ( set -e; tell_agent "${child}" nudge "${nudge}" ) > "${told}" 2>&1 &

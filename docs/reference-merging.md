@@ -987,7 +987,7 @@ body given as `--body "$(cat <<'EOF' ... EOF)"`. On a refused call the hook exit
 sees its reason, and `.swarm/events.tsv` gets an incident line. The guard reads only the command, never
 the session's folder or the call's description. Once the command says merge the guard fails closed: if
 it cannot run its check (no `python3`, input it cannot read, an error of its own), it refuses the
-call. Outside a swarm project the guard allows everything else.
+call. Outside a swarm project the guard allows everything else, except an agent's merge of another story's branch (below).
 
 The hook also refuses commands that can lose work. In every session in a swarm project, yours
 included, it refuses a `cd <dir>` followed by `;` outside a `$( )`: when the `cd` fails, the rest
@@ -1028,6 +1028,13 @@ That covers `make test JOBS=4`, `make -C <dir> test` and a `make test` behind `t
 The refusal names `scripts/select-tests.sh --run` and says CI's sharded run is the full suite.
 `make test TESTS=<files>`, `TESTS=<files> make test` and `scripts/select-tests.sh --run` pass.
 So does an agent's `make test` in a project with no `scripts/select-tests.sh`.
+It refuses an agent's `git merge` or `git pull` of another story's branch (`story/<slug>`, or `origin/story/<slug>`) unless a Stacked line in `swarm.sh status` or a restack nudge named it for the story whose branch the merge runs on ([reference-building.md](reference-building.md#building)).
+It reads past an `if` or loop condition and past `env`, `timeout` or `nohup`, and it follows `git -C`, `--git-dir`, `--work-tree` and a `cd`.
+It reads the record on the board that started the agent (`SWARM_PROJECT`), or failing that, the record of the project the merge runs in.
+For a story built in another repo, whose worktree is in no swarm project, this is the only rule the hook applies, and it reads that board's record.
+The refusal names the branch, the Stacked line and the nudge.
+The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
+A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash call of a session, so the hook never sees it.
 Your own session has no `SWARM_AGENT`, so only the `cd`, `git checkout` and main checkout rules
 apply to it, and its bare `make test` passes. These

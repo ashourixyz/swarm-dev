@@ -849,7 +849,14 @@ build_story() {
   [[ -z "${clash}" ]] || state_set "${story}" stacked_on "${clash}"
   parents="$(open_parents "${story}")"
   if [[ -n "${parents}" ]]; then stack_start "${story}" "${src}" "${wt}" "${parents}"
-  else git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"; fi
+  else
+    git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"
+    # A build on the base has no Stacked line: its record (stack_start's, which the guard reads) holds no
+    # branch, so no parent an earlier build's named stays allowed. A missing record would allow every merge,
+    # as for a build from before the guard.
+    why="$( (binary_run _stack-allow set "${slug}") 2>&1)" \
+      || echo "${slug}: could not empty .swarm/stack/${slug} (${why##*$'\n'}), so the guard lets its builder merge another story's branch" >&2
+  fi
   prompt="${PROJECT_DIR}/.swarm/briefs/${slug}.md"; mkdir -p "$(dirname "${prompt}")"
   rm -f "${prompt%.md}.goal.md"   # an earlier build's, which a goal-off retry must not keep
   story_brief "${slug}" "${src}" "${base}" > "${prompt}"
@@ -2144,9 +2151,11 @@ EOF
 # parent's PR URL, STACK_MERGED to the parents merged in (the first among them) and STACK_LEFT to a
 # line per left-out parent (`<p>: conflicts with <q> in <files>`). STACK_ON is the stacked event's
 # outcome, which it records: `ok (on <merged>)`, with `; left <p>: conflicts with <q> in <files>` per
-# left-out parent before the `)` (stacked_parents reads both parts).
+# left-out parent before the `)` (stacked_parents reads both parts). .swarm/stack/<slug> is made to hold
+# the parents merged in, and no earlier build's (`_stack-allow set`): the branches the guard lets the
+# builder merge. A failed write says so on stderr and starts the build all the same.
 stack_start() {
-  local story="$1" src="$2" wt="$3" slug p pr first="${4%% *}" why merged on files sign=()
+  local story="$1" src="$2" wt="$3" slug p pr first="${4%% *}" why merged on files sign=() allow=()
   # shellcheck disable=SC2154 # assigned in another file
   [[ "${CFG_sign_commits}" != true ]] || sign=(-S)
   slug="$(basename "${story}" .md)"; STACK_PRS=""; STACK_LEFT=""
@@ -2179,6 +2188,12 @@ stack_start() {
   done
   STACK_MERGED="${on}"; STACK_ON="ok (on ${on}${STACK_LEFT:+; left ${STACK_LEFT//$'\n'/; left }})"
   record_event stacked "${slug}" "${STACK_ON}"
+  # The guard (hooks/merge-guard.sh) lets the builder merge the branches its Stacked line may name: those
+  # of the parents merged in, never one left out. In a subshell, so a binary that cannot run fails only this.
+  # set, not add: an earlier build's record named parents this start may have left out.
+  for p in ${on}; do allow+=("story/${p}"); done
+  why="$( (binary_run _stack-allow set "${slug}" "${allow[@]}") 2>&1)" \
+    || echo "${slug}: could not record ${on} in .swarm/stack/${slug} (${why##*$'\n'}), so the guard refuses a merge of their branches that its Stacked line names" >&2
 }
 
 # stack_brief <base> — build_story's stacked lines for the brief, from stack_start's STACK_MERGED,
