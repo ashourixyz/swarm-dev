@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 depends_on: []
 touches: [internal/scarreview/, cmd/swarm/scar_review.go, bin/ported/_scar-review, internal/optimise/scar.go, docs/reference-lead.md:upgrade scar review]
 ---
@@ -20,6 +20,8 @@ For each such note or line it reports one of: **covered** (a change in the new v
 Privacy: the notes and CLAUDE.md are the user's private files. The review runs locally, sends nothing off the machine, quotes no note in an issue without the user's review, and never reads a credential or key file. `swarm.sh optimise` lists the count of covered and still-needed notes as one finding, with the review as its fix.
 
 It lands in Go (a new binary entry with its rules in internal/scarreview).
+
+**In Go (lead, 2026-12-09):** new logic lands in Go, as a binary entry under `cmd/swarm/` with its marker in `bin/ported/` and its rules in a package under `internal/`; the bash it replaces keeps only the call, as AGENTS.md asks while the port runs. Issue https://github.com/ashourixyz/swarm-dev/issues/1691 asks for the same: after update installs a new version, list the swarm-dev memory notes (chosen as retro's memories list is) beside the release's fixed lines since the old version, and ask the lead to update or delete each one a fix makes stale.
 
 **Done when:**
 - A Go test over a fixture memory folder, CLAUDE.md and a fake installed AGENTS.md and release notes: a note a change covers is reported covered with the PR it names, one nothing covers is still needed, and one with no swarm-dev word is skipped.
