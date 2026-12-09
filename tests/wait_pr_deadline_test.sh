@@ -7,6 +7,8 @@
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+# shellcheck source=tests/stall_age_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/stall_age_helpers.sh"
 
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
@@ -211,14 +213,11 @@ fresh; echo story/s1 > "${FX}/ref"; wait_pr
 is "a green wait on a story PR: exits 0" 0 "${rc}"
 is "a green wait on a story PR: logs first-green: the slug, outcome ok, the head SHA in sha=" "s1|ok|${H}" "$(greens)"
 cp "${ROOT}/out" "${ROOT}/green.out"
-check "the stall rule's sign_time skips the first-green line" test "$(SWARM_LIB="${SWARM%/*}/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from stall import sign_time
-print(sign_time(sys.argv[1].split("\t")))' "$(tail -1 "${EV}")")" == None
-check "the stall rule's sign_time skips a pane-closed line (close_pane's, tidy's)" test "$(SWARM_LIB="${SWARM%/*}/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from stall import sign_time
-print(sign_time(sys.argv[1].split("\t")))' $'2026-10-22T10:05:00Z\tpane-closed\ts1\tw:1\tok ~~ pane=w:9 slug=s1')" == None
+# Each line, logged 40 minutes ago in a project of its own, leaves wait --stall's age at the wait's start.
+check "the stall rule skips the first-green line: wait --stall's age is the wait's, not the line's" \
+  test "$(stall_age_after "${ROOT}/stall-green" "$(tail -1 "${EV}")")" == "${STALL_WAIT_AGO}"
+check "the stall rule skips a pane-closed line (close_pane's, tidy's): wait --stall's age is the wait's" \
+  test "$(stall_age_after "${ROOT}/stall-closed" $'2026-10-22T10:05:00Z\tpane-closed\ts1\tw:1\tok ~~ pane=w:9 slug=s1')" == "${STALL_WAIT_AGO}"
 fresh; echo story/s1 > "${FX}/ref"; wait_pr
 is "a second green wait on that PR: exits 0" 0 "${rc}"
 is "a second green wait on that PR: logs no second first-green" "s1|ok|${H}" "$(greens)"

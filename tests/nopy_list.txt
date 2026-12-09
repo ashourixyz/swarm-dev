@@ -44,6 +44,7 @@ mtime python3
 stuck_rows_body python3
 tidy python3
 tidy_panes_body python3 awk sed perl curl
+waiting_agents_body python3
 resend_box_body python3
 hook_idle python3 sed
 hook_stop python3 perl mktemp date
@@ -66,3 +67,5 @@ longest_child_body python3
 goal_entry_body python3
 handover python3
 finished_body python3
+pane_clear_body python3
+usage_limit_body python3
