@@ -25,9 +25,6 @@ const bgRunningCap = "--cap"
 // and when the Python would have raised, as the inline program's exit 1 and its traceback were.
 const bgRunningNo = 1
 
-// nanosPerSecond turns the clock's time into epoch seconds, as time.time() gives them.
-const nanosPerSecond = 1e9
-
 func init() {
 	// bash's bg_running and sign_held (bin/lib/agents.sh) run it in place of the inline Python that
 	// called panes.py's bg_running and read its TEST_RUN_STALLS.
