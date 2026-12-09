@@ -3,6 +3,7 @@ package sections
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -215,7 +216,7 @@ func flowGHCallsWalk(data []byte, roles map[string]string, stop, since, until st
 			continue
 		}
 		t, err := pyfmt.Astimezone(parsed)
-		if pyfmt.IsOverflow(err) {
+		if errors.Is(err, pyfmt.ErrDateRange) {
 			return tables, err
 		}
 		if err != nil {
