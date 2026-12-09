@@ -37,7 +37,7 @@
 # within 45 seconds (times SWARM_SLEEP_SCALE, as make test sets it; 1 at least), under hooks.json's
 # 60: next_step alone takes up to half a minute on a busy board, so nothing runs it twice.
 # Every verdict after the step was read is one events.tsv line, `lead-stop <step> blocked|allowed`, its
-# outcome's tail role=lead and version= the plugin's; the checkout the tests run from (SWARM_FORBID_PROJECT) gets none.
+# outcome's tail role=lead and version= the plugin's; the checkout the tests run from (SWARM_FORBID_PROJECT), or a worktree of it, gets none.
 # Any error (no swarm.sh, no herdr, a lookup that fails, the deadline) allows the stop, with nothing
 # on stdout.
 # With the project's lead_stop = off (swarm.sh config lead_stop), it allows every stop at once: it

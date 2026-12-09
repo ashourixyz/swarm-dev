@@ -1396,7 +1396,9 @@ to run in each project. The release arm of `/swarm-dev:swarm` asks you before th
 `--upgrade` when you say yes. To move them, it runs that version's `swarm.sh upgrade`
 (detached) in every swarm project where herdr runs an agent, and prints each upgrade's log path and its `will move:` line;
 each one gets 2 minutes to start its worker. The old version's `bin/` is taken off that upgrade's
-PATH, so each agent it restarts finds the new `swarm.sh`. An agent's project is the `SWARM_PROJECT`
+PATH, so each agent it restarts finds the new `swarm.sh`.
+Each upgrade starts with no `SWARMDEV_` variable, so it runs the new version's binary, not the one the old merge found.
+An agent's project is the `SWARM_PROJECT`
 its restore wrapper sets, so a builder of an external board counts; with no wrapper, it is the
 project its folder is in, and with no agent in herdr's list, or a list it can't read, this project,
 with a warning saying why. Last, moved or not, it asks you to restart the lead session (`/exit`,
