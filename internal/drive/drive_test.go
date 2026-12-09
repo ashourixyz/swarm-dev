@@ -199,26 +199,83 @@ func TestNewNeeds(t *testing.T) {
 	sameLines(t, "a need that came back", fresh, []string{a})
 }
 
-// If a kind were added that merges, releases or edits code, or an action could carry a kind
-// outside the six, the drive could take a step only a person may take.
-func TestKindsAreTheSix(t *testing.T) {
+// If a kind were added that releases or edits code, an action could carry a kind outside the seven,
+// or a merge could run with no pinned head, the drive could take a step only a person may take.
+func TestKindsAreTheSeven(t *testing.T) {
 	var names []string
 	for _, k := range Kinds() {
 		names = append(names, string(k))
-		if (Action{Kind: k}).Args() == nil {
+		if (Action{Kind: k, Head: "abc", URL: prURL}).Args() == nil {
 			t.Errorf("kind %q has no command", k)
 		}
 	}
-	sameLines(t, "kinds", names, []string{"close", "tell", "finish", "review", "tidy", "step-up"})
-	for _, k := range []Kind{"merge", "release", "edit", ""} {
+	sameLines(t, "kinds", names, []string{"close", "tell", "finish", "review", "tidy", "step-up", "merge"})
+	for _, k := range []Kind{"release", "edit", ""} {
 		if args := (Action{Kind: k, Target: "x"}).Args(); args != nil {
 			t.Errorf("kind %q gives command %q, want none", k, args)
+		}
+	}
+	for _, a := range []Action{{Kind: KindMerge, Target: "x", URL: prURL}, {Kind: KindMerge, Target: "x", Head: "abc"}} {
+		if args := a.Args(); args != nil {
+			t.Errorf("a merge with head %q and URL %q gives command %q, want none", a.Head, a.URL, args)
 		}
 	}
 	acts, _ := Plan(busy())
 	for _, a := range acts {
 		if !slices.Contains(Kinds(), a.Kind) {
 			t.Errorf("Plan gave kind %q, not one of %q", a.Kind, Kinds())
+		}
+	}
+}
+
+// If a held pass the swarm merges were reviewed and left, it would sit unmerged once its parent landed;
+// if it merged a PR that conflicts or that GitHub has not read yet, or one the user merges, the merge
+// would fail or take the user's merge; if a pass not yet read as clean were reviewed at once, its
+// record would go and no later tick would merge it.
+func TestPlanHeldPassMerge(t *testing.T) {
+	review := "swarm.sh review child --head abc123 " + prURL
+	merge := "swarm.sh merge --head abc123 " + prURL
+	for _, c := range []struct {
+		name      string
+		merges    bool
+		mergeable string
+		want      []string
+	}{
+		{"the swarm merges a clean PR", true, Mergeable, []string{review, merge}},
+		{"the swarm merges, but it conflicts", true, "CONFLICTING", []string{review}},
+		{"the swarm merges, but GitHub has not read it", true, MergeableUnknown, nil},
+		{"the user merges a clean PR", false, Mergeable, []string{review}},
+		{"the user merges, GitHub has not read it", false, MergeableUnknown, []string{review}},
+	} {
+		in := Inputs{Now: t0, Last: Times{Tidy: t0}, TidyMinutes: 30, Held: []HeldPass{
+			{Slug: "child", URL: prURL, Recorded: "abc123", Current: "abc123", Cleared: true, Mergeable: c.mergeable, Merges: c.merges},
+		}}
+		acts, needs := Plan(in)
+		sameLines(t, c.name, commands(acts), c.want)
+		if len(needs) != 0 {
+			t.Errorf("%s: needs %q, want none", c.name, needs)
+		}
+	}
+}
+
+// If a merge ran after its story's review failed, swarm.sh merge would meet a story not in review;
+// if another story's failure or a failed non-review stopped it, one bad step would hold every merge.
+func TestRunsAfterReview(t *testing.T) {
+	m := Action{Kind: KindMerge, Target: "child", Head: "abc", URL: prURL}
+	for _, c := range []struct {
+		name   string
+		a      Action
+		failed []Action
+		want   bool
+	}{
+		{"a merge with nothing failed", m, nil, true},
+		{"a merge after its review failed", m, []Action{{Kind: KindReview, Target: "child"}}, false},
+		{"a merge after another story's review failed", m, []Action{{Kind: KindReview, Target: "other"}}, true},
+		{"a merge after a finish of its name failed", m, []Action{{Kind: KindFinish, Target: "child"}}, true},
+		{"a tidy after a review failed", Action{Kind: KindTidy}, []Action{{Kind: KindReview, Target: "child"}}, true},
+	} {
+		if got := Runs(c.a, c.failed); got != c.want {
+			t.Errorf("%s: Runs = %v, want %v", c.name, got, c.want)
 		}
 	}
 }
