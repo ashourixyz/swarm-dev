@@ -507,3 +507,76 @@ func TestScarReviewFailsClosedWhenItCannotShow(t *testing.T) {
 	}
 	scarReviewSame(t, "a broken stdout", before, f.snapshot(t))
 }
+
+// If the review stops listing the executable scripts in the memory folder (a folder below it too) and
+// the project's .swarm/, stops naming the command that now does a script's job (by its name, or by its
+// first comment), suggests a command for a script whose job it does not know (benchmark-api.sh and
+// unlock-keychain.sh share a word with a job, but do another), lists a file with no
+// execute bit, a dot name or a link to a key file, or prints nothing under --upgrade when only scripts
+// are there to list, this goes red.
+func TestScarReviewListsScripts(t *testing.T) {
+	f := scarReviewSetup(t)
+	scripts := map[string]string{
+		filepath.Join(f.memory, "lock-steward.sh"):                 "#!/bin/sh\nrm -r \"$1\"\n",
+		filepath.Join(f.memory, "tidy-photos.sh"):                  "#!/bin/sh\n# Resize the holiday photos.\n",
+		filepath.Join(f.memory, "tools", "q"):                      "#!/bin/sh\n\n# List the PRs stuck in review.\ngh pr list\n",
+		filepath.Join(f.project, ".swarm", "time-tests"):           "#!/bin/sh\n",
+		filepath.Join(f.project, ".swarm", ".hidden-lock-steward"): "#!/bin/sh\n",
+		filepath.Join(f.memory, "benchmark-api.sh"):                "#!/bin/sh\n# Benchmark the project's API.\n",
+		filepath.Join(f.memory, "unlock-keychain.sh"):              "#!/bin/sh\n# Unlock the login keychain.\n",
+		filepath.Join(f.project, ".swarm", "measure"):              "#!/bin/sh\n# Measure the queue of jobs.\n",
+	}
+	for p, body := range scripts {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(f.memory, "unlock.txt"), []byte("not run\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(f.root, "id_key.pem"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(f.root, "id_key.pem"), filepath.Join(f.memory, "lock-reap.sh")); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := f.run(t, "")
+	if code != 0 || errs != "" {
+		t.Fatalf("exit %d, stderr %q", code, errs)
+	}
+	var got []string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "  script: ") {
+			got = append(got, l)
+		}
+	}
+	want := []string{
+		"  script: memory/benchmark-api.sh: no known job, so no suggestion",
+		"  script: memory/lock-steward.sh: a lock steward, a job swarm-dev now does: board-lock-stale (v0.41.0): " +
+			"a board lock whose writer died is broken at the next take, and swarm.sh unblock stops after 3 minutes. Delete it once the user agrees.",
+		"  script: memory/tidy-photos.sh: no known job, so no suggestion",
+		"  script: memory/tools/q: a queue lister, a job swarm-dev now does: swarm.sh next and swarm.sh status, " +
+			"with their unmerged:, queued: and stuck: lines. Delete it once the user agrees.",
+		"  script: memory/unlock-keychain.sh: no known job, so no suggestion",
+		"  script: .swarm/measure: no known job, so no suggestion",
+		"  script: .swarm/time-tests: a timing script, a job swarm-dev now does: swarm.sh optimise, " +
+			"which suggests a test cap and stack_on_clash from measured waits. Delete it once the user agrees.",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("script lines:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if !strings.Contains(out, "Scripts: 3 of 7 do a job swarm-dev now does. ") {
+		t.Errorf("the last line does not count the scripts: %s", out)
+	}
+	for _, p := range []string{filepath.Join(f.config, "CLAUDE.md"), filepath.Join(f.memory, "covered.md"), filepath.Join(f.memory, "needed.md")} {
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, out, _ := f.run(t, "", "--upgrade"); code != 0 || !strings.Contains(out, "\n  script: memory/tidy-photos.sh: no known job") {
+		t.Errorf("--upgrade with scripts and no swarm-dev note: exit %d, stdout %q; want the scripts listed", code, out)
+	}
+}
