@@ -63,7 +63,9 @@ func unreviewed(c *call, host iface.CodeHost) int {
 	if len(c.args) != unreviewedArgs || c.args[0] != unreviewedRecord {
 		return c.die(exitUsage, unreviewedUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	slug, origin, url, undone := c.args[1], c.args[2], c.args[3], c.args[4]
+	// The form's own arguments, after its word: no events.tsv row.
+	arg := c.args[1:]
+	slug, origin, url, undone := arg[0], arg[1], arg[2], arg[3]
 	pr, own, other := review.OtherRepo(origin, url)
 	if !other {
 		return 0
