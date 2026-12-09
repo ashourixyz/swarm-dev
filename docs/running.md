@@ -180,6 +180,10 @@ It prints one line per check, in this order:
 - `sha256sum` or `shasum` is on PATH.
 - `bash` is on PATH.
 - `codex` is on PATH, with `codex = on`.
+  - With `codex` on PATH, the line reads `ok: codex: provider <p>, codex_web <setting>: <live|off>`.
+    It names the provider in codex's `config.toml` and the web search a pane codex (such as a planning pass's reviewer) starts with.
+    On Bedrock with `codex_web = live`, it adds `, as Bedrock cannot search`.
+    It ends by saying that `codex exec review` never searches.
 - The swarm binary: swarm.sh fetches or builds it before any command runs, so doctor runs in it. A fetch that fails stops swarm.sh with its `binary:` line first, as [First run](#first-run) says.
 - The merge rule: with `merge = agent`, Claude Code's settings allow `swarm.sh merge`, as `swarm.sh init` checks it.
 
