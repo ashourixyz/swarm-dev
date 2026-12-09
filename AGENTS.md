@@ -293,6 +293,7 @@ When a test starts a make test of the same tree while the run that built the bin
 The `speed` job (`.github/workflows/speed.yml`) runs on each PR that is not board-only.
 It installs strace, then runs `tests/speed_run.sh --require-count` with the PR's base as tree a and the PR's merge commit as tree b.
 The merge commit is the head merged into the base, which GitHub checks out, so the run measures only the PR's own change.
+Tree a is where the merge commit meets the base branch, since the event's `base.sha` stays where the branch was when the PR opened.
 Its log has one row for each command in `tests/speed_list.txt`, with each tree's median wall time and process starts.
 It fails a command the merge commit runs slower than the base by more than 20% and at least 100 ms, and a run where strace cannot count.
 A self-check step then times a copy of the merge commit with one extra exec (`/usr/bin/true` after `bin/swarm.sh`'s shebang) on the `usage` command.
@@ -305,6 +306,7 @@ Each name needs a fixture `fx_<name>` in a `tests/diff_fixtures_<area>.sh` file,
 `tests/diff_run.sh` is the differential run: it runs each fixture against two trees and compares what the two runs did.
 A fixture is an `fx_<name>` function in a `tests/diff_fixtures_<area>.sh` file, and the run loads every such file.
 The `diff-run` job (`.github/workflows/diff-run.yml`) runs `tests/diff_run.sh --base <base> <head>` on each PR, and runs the merge fixtures ten times, head against head.
+On a PR, `<base>` is where GitHub's merge commit meets the base branch, as for `speed`, so a change main gained after the PR opened does not count as the PR's.
 `--base` applies only the allow-list entry of the head's own story, `scripts/allow/stage-<n>/<slug>.md` for branch `story/<slug>`.
 So a port PR passes only with no difference, and a PR that changes output on purpose adds its story's entry in the same PR, naming each difference by its exact lines.
 `scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
