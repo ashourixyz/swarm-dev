@@ -18,16 +18,21 @@ RESTART_BRIEF='{"type":"user","message":{"role":"user","content":"Implement the 
 RESTART_SIDECHAIN='{"type":"user","isSidechain":true,"message":{"role":"user","content":"Read the file."}}'
 # RESTART_SUMMARY: a log line that is no prompt.
 RESTART_SUMMARY='{"type":"summary","summary":"none"}'
+# RESTART_GIT_DATE: the author and committer date of the project's two commits. diff_run.sh builds the
+# two trees' projects side by side, and a commit made at the clock's time gets another hash when the two
+# builds fall either side of a second: the fresh builder's brief names its base by that hash.
+RESTART_GIT_DATE=2026-10-01T00:00:00Z
 
-# restart_project <log line>... — the project and its origin, story s1 started in its worktree, its
-# builder's agents.tsv line naming session sess-s1, the resume command resume_file writes for it, and
-# sess-s1's log holding <log line>s. The stubs: herdr lists ${ROOT}/agents ("<name> <pane>" lines, none
+# restart_project <log line>... — the project and its origin, their commits dated RESTART_GIT_DATE,
+# story s1 started in its worktree, its builder's agents.tsv line naming session sess-s1, the resume
+# command resume_file writes for it, and sess-s1's log holding <log line>s. The stubs: herdr lists ${ROOT}/agents ("<name> <pane>" lines, none
 # at first) and adds one on agent start; gh lists one open PR on story/s1; claude gives its version and
 # an empty agent list, as tests/claude_stub.sh does; python3 as the header says.
 # The command is `swarm.sh restart s1` from the project, in herdr workspace w. A head tree's binary is
 # built here, in the fixture's build, so the run times restart and not the build.
 restart_project() {
-  local git=(git -c user.name=t -c user.email=t@t -c init.defaultBranch=main -c commit.gpgsign=false)
+  local git=(env GIT_AUTHOR_DATE="${RESTART_GIT_DATE}" GIT_COMMITTER_DATE="${RESTART_GIT_DATE}"
+    git -c user.name=t -c user.email=t@t -c init.defaultBranch=main -c commit.gpgsign=false)
   local resume="${ROOT}/claude-config/swarm-dev/resume" stubs="${ROOT}/stub-bin" l py
   P="${ROOT}/proj"
   "${git[@]}" init -q --bare "${ROOT}/origin.git"

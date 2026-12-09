@@ -694,45 +694,23 @@ missing_heads() {
 # close_cut <name> — the name a close acts on (CLOSE_NAME), as given or the full name its cut stands
 # for, and the names a cut shares (CLOSE_SHARED, space-separated, empty unless two or more). herdr,
 # wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A name that long,
-# and not itself a name this project's records hold (cut_names, as cut_record reads them), is a cut:
-# with one recorded name under it, it stands for that name, and stderr says so; with two or more, it
-# stands for none, and the close arm refuses it. A cut that starts with conduct- may be a conductor's,
-# whose cut close_epic maps to its epic, and whose tab record names its pane `conductor`, never its
-# name: such a cut is mapped or refused as above only when a tab record has a pane line under one of
-# its names (a builder whose slug starts with conduct-), and is otherwise left to close_epic as
-# given, refused for none. Any other name is itself: a full name and a cut no recorded
-# name has. Never in a subshell, or its two answers are lost.
+# and not itself a name this project's records hold (cut_names), is a cut: with one recorded name
+# under it, it stands for that name, and stderr says so; with two or more, it stands for none, and
+# the close arm refuses it. A cut that starts with conduct- is mapped or refused so only when a tab
+# record has a pane line under one of its names (a builder whose slug starts with conduct-), and is
+# otherwise left to close_epic as given. The binary's _close-cut entry (cmd/swarm/close_cut.go)
+# decides. Never in a subshell, or its two answers are lost.
 CLOSE_NAME=""; CLOSE_SHARED=""
 close_cut() {
-  local n c s line hits=()
+  local out
   CLOSE_NAME="$1"; CLOSE_SHARED=""
-  [[ ${#1} -eq ${AGENT_NAME_MAX} ]] || return 0
-  while IFS= read -r n; do
-    [[ -n "${n}" ]] || continue
-    [[ "${n}" != "$1" ]] || return 0   # a recorded name in its own right: a full name, as given
-    # As cut_record: a slug, the usual name, is its own agent name up to the cut.
-    if [[ "${n}" =~ ^[a-z][a-z0-9_-]*$ ]]; then c="${n:0:${AGENT_NAME_MAX}}"; else c="$(agent_name "${n}")"; fi
-    [[ "${c}" != "$1" ]] || hits+=("${n}")
-  done < <(cut_names | sort -u)
-  if [[ "$1" == conduct-* ]]; then
-    # Any name under the cut on a pane line of its own, in the tab records cut_names reads (no dot in
-    # the file's name), makes the cut a builder's: mapped for one name, refused for two or more.
-    line=""
-    for n in "${hits[@]+"${hits[@]}"}"; do
-      for s in "${STATE_DIR}"/*; do
-        [[ -f "${s}" && "${s##*/}" != *.* ]] || continue
-        if awk -v n="${n}" 'NF == 2 && $2 == n { f = 1 } END { exit !f }' "${s}"; then line=1; break 2; fi
-      done
-    done
-    [[ -n "${line}" ]] || return 0
-  fi
-  if [[ ${#hits[@]} -eq 1 ]]; then
-    CLOSE_NAME="${hits[0]}"
-    echo "swarm: close: $1 is herdr's cut of ${CLOSE_NAME}, the one recorded name under it, so ${CLOSE_NAME} is closed" >&2
-  elif [[ ${#hits[@]} -gt 1 ]]; then
-    # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
-    CLOSE_SHARED="${hits[*]}"
-  fi
+  # Two lines, the name and the shared names; the dot keeps a newline the name ends with.
+  out="$(binary_run _close-cut "$1" && echo .)" || die "close: the names recorded under $1 could not be read"
+  out="${out%$'\n.'}"
+  # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
+  CLOSE_SHARED="${out##*$'\n'}"
+  # shellcheck disable=SC2034 # read by the close arm and the event line in bin/swarm.sh
+  CLOSE_NAME="${out%$'\n'*}"
   return 0
 }
 
@@ -1097,7 +1075,7 @@ start_rung() {
       state_lock "${AGENTS_LOG}.lock"
       { awk -F'\t' -v n="${n}" -v a="$(agent_name "${slug}")" 'NR <= n || $3 != a' "${AGENTS_LOG}" > "${AGENTS_LOG}.tmp" \
           && mv "${AGENTS_LOG}.tmp" "${AGENTS_LOG}"; } || echo "step-up: could not take ${slug}'s unstarted ${to} builder off ${AGENTS_LOG}" >&2
-      rm -f "${AGENTS_LOG}.tmp"; rmdir "${AGENTS_LOG}.lock"
+      rm -f "${AGENTS_LOG}.tmp"; state_unlock "${AGENTS_LOG}.lock"
     fi
   fi
   [[ ${rc} -eq 0 ]] \
@@ -3905,16 +3883,11 @@ for p in prs if isinstance(prs, list) else []:
 }
 
 # restack_nudge <child> <parent> <parent PR URL> <child PR URL> <base> — the nudge a stacked child's builder
-# gets once its parent merged: pull its branch, merge origin/<base> in, keep its own changes, push.
-restack_nudge() {
-  cat <<EOF
-$2's PR $3 has merged, and your PR $4 is stacked on it: its body says \`Merge after\` that PR.
-A squash merge put $2's commits on \`$5\` under new hashes, so your branch still holds the old ones, and your PR conflicts or shows a stale diff.
-Pull your branch (\`git pull --ff-only origin story/$1\`), merge \`origin/$5\` into it, keep your own changes where it conflicts, re-run the tests mapped to your change, and push.
-If \`origin/$5\` is already in your branch, there is nothing to do.
-Reply with your PR URL once you have pushed: your PR's review starts again on the new head.
-EOF
-}
+# gets once its parent merged: pull its branch, fetch and merge origin/<base> in, keep its own changes,
+# build and vet the Go in a repo with a go.mod, push. The binary's _stack-text restack
+# (cmd/swarm/stack_text.go, internal/stacktext) writes it. In a subshell, so a binary that cannot run
+# fails only this call, and restack_children says the nudge could not be written.
+restack_nudge() { ( binary_run _stack-text restack "$@" ); }
 
 # restack_children <parent> <parent PR URL>... — once reconcile has seen every PR of the story <parent>
 # merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
@@ -5847,7 +5820,7 @@ lead_holder() {
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
 # <pid-file>, so it is never seen half written. Fails while <holder>, a function, prints a live
 # holder, whose file stays. A dead holder's file is removed under <pid-file>.reclaim, made with perl's
-# mkdir (uutils' mkdir lets two racers both through, as state_lock says), and only while it still
+# mkdir (uutils' mkdir lets two racers both through), and only while it still
 # holds what was read before its holder was found dead: another run may have reclaimed it and
 # linked its own in between, and that one is never removed.
 pid_lock() {

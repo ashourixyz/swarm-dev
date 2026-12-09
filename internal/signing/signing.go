@@ -1,6 +1,6 @@
 // Package signing decides whether the signer git is set to use in a worktree can sign the
 // worktree's uncommitted work without a prompt, rule for rule as panes.py's sign_blocked,
-// gpg_blocked, signing_keygrip, ssh_fingerprint and ssh_blocked decide it. Probe gives blocked,
+// gpg_blocked, signing_keygrip, ssh_fingerprint and ssh_blocked decided it. Probe gives blocked,
 // clear or unknown. It reaches git and the signer programs only through the three funcs a caller
 // passes in Funcs, over plain Go types.
 package signing
