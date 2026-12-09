@@ -108,6 +108,8 @@ for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue
 echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
 # restart's _restart-took row (internal/sessions/restart*.go cmd/swarm/restart_took*.go) names this too.
 echo 'echo floor' > "${G}/tests/restart_test.sh"
+# stalls' row (internal/stalls/** cmd/swarm/stalls*.go cmd/swarm/review_idle.go) names this too.
+echo 'echo floor' > "${G}/tests/review_idle_test.sh"
 # dataset's _dataset row (internal/dataset/** cmd/swarm/dataset*.go) names this too.
 echo 'echo floor' > "${G}/tests/dataset_test.sh"
 # outcomes' row reader's row (internal/outcomesrows/** cmd/swarm/outcomesrows*.go) names these too.
