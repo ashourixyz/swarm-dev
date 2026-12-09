@@ -35,10 +35,6 @@ const (
 	scarReviewAgents      = "AGENTS.md"
 	scarReviewDocs        = "docs"
 	scarReviewCopies      = ".swarm/scar-review" // under the project: the copy kept of each file it changes
-	scarReviewScratch     = ".swarm"             // under the project: the swarm's scratch, where a lead may keep scripts too
-	scarReviewMemoryLabel = "memory"             // how the report names the memory folder in a script's path
-	scarReviewScriptMax   = 1 << 20              // a larger executable is matched by its name alone: its first comment is not read
-	scarReviewExecBits    = 0o111                // any execute bit makes a regular file a script
 	scarReviewStamp       = "20060102-150405"
 	scarReviewGitBound    = 10 * time.Second
 	scarReviewGhBound     = 60 * time.Second
@@ -64,7 +60,7 @@ type scarReviewDeps struct {
 type scarReviewArgs struct {
 	memory  string // the memory folder; "" for Claude Code's folder for the project
 	notes   string // the release notes file, - for stdin; "" for none
-	upgrade bool   // upgrade's form: nothing when no note or line names swarm-dev and no script is listed, and no note's text
+	upgrade bool   // upgrade's form: nothing when no note or line names swarm-dev, and no note's text
 	action  string // "", delete or issue
 	id      string // the item delete or issue acts on
 }
@@ -104,11 +100,10 @@ func scarReviewParse(args []string) (scarReviewArgs, error) {
 
 // scarReviewCmd is swarm.sh _scar-review. With no action it prints the report (scarreview.Write): each
 // memory note and CLAUDE.md line that names swarm-dev, with its verdict against the installed
-// version's AGENTS.md and docs/ and, with --notes, the release notes _whats-new wrote, then each of
-// the lead's scripts with the command that now does its job (scarreview.MatchJob). It writes nothing
-// and runs no gh. With --upgrade, as swarm.sh upgrade runs it, it prints nothing when no note or line
-// names swarm-dev and no script is listed, and shows each by its id alone: upgrade's log keeps what it
-// prints, and a note's text stays out of it. delete <id> shows the note or line and deletes it only on a yes on stdin,
+// version's AGENTS.md and docs/ and, with --notes, the release notes _whats-new wrote. It writes
+// nothing and runs no gh. With --upgrade, as swarm.sh upgrade runs it, it prints nothing when no note
+// or line names swarm-dev, and shows each by its id alone: upgrade's log keeps what it prints, and a
+// note's text stays out of it. delete <id> shows the note or line and deletes it only on a yes on stdin,
 // keeping a copy; issue <id> shows the issue draft and files it on the plugin's repo only on a yes.
 // Every read is on this machine; nothing is sent anywhere before a yes to issue.
 func scarReviewCmd(c *call, d scarReviewDeps) int {
@@ -126,7 +121,7 @@ func scarReviewCmd(c *call, d scarReviewDeps) int {
 	case "issue":
 		return scarReviewIssue(c, d, r, a.id)
 	}
-	if a.upgrade && len(r.items) == 0 && len(r.scripts) == 0 {
+	if a.upgrade && len(r.items) == 0 {
 		return 0
 	}
 	from, changes, err := scarReviewChanges(c, r, a.notes)
@@ -134,7 +129,7 @@ func scarReviewCmd(c *call, d scarReviewDeps) int {
 		return c.die(scarReviewFailed, "_scar-review: "+err.Error())
 	}
 	results := scarreview.Review(r.items, changes, r.manifest.Repo, r.words)
-	rep := scarreview.Report{Version: r.manifest.Version, From: from, Skipped: r.skipped, IDsOnly: a.upgrade, Scripts: r.scripts}
+	rep := scarreview.Report{Version: r.manifest.Version, From: from, Skipped: r.skipped, IDsOnly: a.upgrade}
 	if err := scarreview.Write(c.stdout, rep, results); err != nil {
 		return c.die(scarReviewFailed, "_scar-review: writing the report: "+err.Error())
 	}
@@ -145,7 +140,6 @@ func scarReviewCmd(c *call, d scarReviewDeps) int {
 // manifest and the words that mark a swarm-dev note.
 type scarReviewRead struct {
 	items    []scarreview.Item
-	scripts  []scarreview.Script
 	skipped  int               // memory notes that name no swarm-dev word
 	memory   string            // the memory folder
 	files    map[string]string // a CLAUDE.md source to its path
@@ -155,8 +149,7 @@ type scarReviewRead struct {
 
 // scarReviewGather reads the installed plugin.json, then the items: each regular *.md file in the
 // memory folder but MEMORY.md (a symlink is not followed, so a link to a key file is never read), and
-// each line of the user's and the project's CLAUDE.md that names swarm-dev. Then it lists the scripts
-// in the memory folder and the project's .swarm/ (scarReviewScripts).
+// each line of the user's and the project's CLAUDE.md that names swarm-dev.
 func scarReviewGather(c *call, d scarReviewDeps, memory string) (scarReviewRead, error) {
 	r := scarReviewRead{files: map[string]string{}}
 	data, err := c.store.ReadFile(filepath.Join(c.frame.home, scarReviewManifest))
@@ -203,60 +196,7 @@ func scarReviewGather(c *call, d scarReviewDeps, memory string) (scarReviewRead,
 		}
 		r.items = append(r.items, scarreview.LineItems(src, data, r.words)...)
 	}
-	for _, root := range [][2]string{{scarReviewMemoryLabel, r.memory}, {scarReviewScratch, filepath.Join(c.frame.project, scarReviewScratch)}} {
-		if root[1] == "" {
-			continue
-		}
-		if err := r.listScripts(c, root[1], root[0]); err != nil {
-			return r, err
-		}
-	}
 	return r, nil
-}
-
-// listScripts adds to r each script under dir, shown as label/<path>: a regular file with an execute
-// bit, in dir or a folder below it, past dot names and without following a symlink, so a link to a key
-// file is never read. A script's first comment is read only to match a job, and never shown. A
-// missing dir holds none.
-func (r *scarReviewRead) listScripts(c *call, dir, label string) error {
-	entries, err := c.store.ReadDir(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("listing %s for scripts: %w", dir, err)
-	}
-	for _, e := range entries {
-		name, path := e.Name(), filepath.Join(dir, e.Name())
-		switch {
-		case strings.HasPrefix(name, "."):
-			continue
-		case e.IsDir():
-			if err := r.listScripts(c, path, label+"/"+name); err != nil {
-				return err
-			}
-			continue
-		case !e.Type().IsRegular():
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			return fmt.Errorf("reading %s's mode: %w", path, err)
-		}
-		if info.Mode().Perm()&scarReviewExecBits == 0 {
-			continue
-		}
-		comment := ""
-		if info.Size() <= scarReviewScriptMax {
-			data, err := c.store.ReadFile(path)
-			if err != nil {
-				return fmt.Errorf("reading the script %s: %w", path, err)
-			}
-			comment = scarreview.FirstComment(data)
-		}
-		r.scripts = append(r.scripts, scarreview.Script{Path: label + "/" + name, Job: scarreview.MatchJob(name, comment)})
-	}
-	return nil
 }
 
 // scarReviewBoard is the board's stories/ and epics/ folders as a note names them: by its absolute

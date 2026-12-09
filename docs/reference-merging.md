@@ -748,6 +748,13 @@ unconfirmed (`stopped by SIGTERM` for a signal), naming anything it could not un
 hand; running `merge` again enqueues it again. A PR that never reads as queued after gh failed on
 the enqueue is a refusal instead. If the queue cannot be read (three tries), `merge` refuses and merges nothing: on a
 base with a queue, a direct merge would enqueue the PR with nothing watching its head.
+A PR with no queue entry that GitHub reads as DIRTY (a conflict with the base) never joins the queue, so the first read that shows it ends the wait.
+`merge` turns auto-merge off and refuses with `#<pr> conflicts with <base> (GitHub reads it DIRTY), and the merge queue never takes a PR that conflicts (<what the stop did>), which only the builder can resolve: merge origin/<base> in, push, and merge the new head`.
+The review agent nudges the builder, as it does for any refusal with that ending.
+When `merge` cannot turn auto-merge off, a push could merge unreviewed, so it logs the conflict as unconfirmed instead, with what is left to do by hand, and asks for no push.
+GitHub normally adds a PR waiting for auto-merge within seconds when it reads CLEAN, HAS_HOOKS or UNSTABLE, as nothing holds it back.
+If such a PR reads so, with no queue entry, for 5 minutes in a row, `merge` turns auto-merge off and logs it as unconfirmed: `error auto-merge is on and GitHub reads #<pr> as <state>, but has not added it to the merge queue in 300 seconds`.
+In any other state (BLOCKED, say) it waits up to the bound above.
 Each enqueue first takes the project's merge lock (`.swarm/merge-<owner>-<repo>-<base>.lock`, § Merging), and a story or board merge frees it once it has enqueued.
 `merge --release` goes through the queue too, but joins it only while it is empty: a PR queued with the release could land in the same push, and the release workflow would tag that push's commit.
 It takes the lock, runs the release check again if the base moved, and reads the queue's entries just before it enqueues.
@@ -790,8 +797,10 @@ workflow that never started holds main until the wait runs out, and the timeout 
 checks with no run). Once every workflow expected on the push has finished, a required check still
 with no run (a `pull_request`-only one, say) will never get one, so every check counts from then
 on. Otherwise, once each required check has a run, a red that is not required prints `warning: <check> is red on <base>, which does not require it` and
-leaves main green. Once every required check has finished green, nothing else is waited on. A
-red whose every check is a GitHub Actions job gets one rerun per run: once those runs have
+leaves main green. Once every required check has finished green, nothing else is waited on.
+A required check that passed in one Actions run (the merge queue's, say) waits while a newer run of the same workflow on that commit (the push run) is still going.
+In that run, a job that needs other jobs, like a `test` job over its shards, gets its check run only once they end.
+A red whose every check is a GitHub Actions job gets one rerun per run: once those runs have
 finished, merge reruns their failed jobs (`gh run rerun --failed`) and waits again, for the full
 time. A red whose run, or rerun, is still going when the wait runs out is red. A transient gh error on the
 rerun (a 5xx, a rate limit, a dropped connection) is a missed poll, and three in a row end the wait
@@ -1185,8 +1194,7 @@ Just before that line, it prints what changed from the oldest version among thos
 A read of GitHub that fails ends the reads: the releases left unread name their pages, and the upgrade goes on.
 A detached run's starter prints that block from the log too.
 After the block, it prints the lead-notes report, `swarm.sh _scar-review --notes - --upgrade` over the block: the lead's memory notes and `CLAUDE.md` lines that name swarm-dev, each covered, unclear or still needed ([reference-lead.md](reference-lead.md#commands)).
-It names each one by its id alone, so no note's text goes into the log, and it prints nothing when no note or line names swarm-dev and no script is there to list.
-It lists the lead's scripts too, each with the command that now does its job when it does a known one.
+It names each one by its id alone, so no note's text goes into the log, and it prints nothing when no note or line names swarm-dev.
 The starter prints it from the log too.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
@@ -1398,7 +1406,9 @@ to run in each project. The release arm of `/swarm-dev:swarm` asks you before th
 `--upgrade` when you say yes. To move them, it runs that version's `swarm.sh upgrade`
 (detached) in every swarm project where herdr runs an agent, and prints each upgrade's log path and its `will move:` line;
 each one gets 2 minutes to start its worker. The old version's `bin/` is taken off that upgrade's
-PATH, so each agent it restarts finds the new `swarm.sh`. An agent's project is the `SWARM_PROJECT`
+PATH, so each agent it restarts finds the new `swarm.sh`.
+Each upgrade starts with no `SWARMDEV_` variable, so it runs the new version's binary, not the one the old merge found.
+An agent's project is the `SWARM_PROJECT`
 its restore wrapper sets, so a builder of an external board counts; with no wrapper, it is the
 project its folder is in, and with no agent in herdr's list, or a list it can't read, this project,
 with a warning saying why. Last, moved or not, it asks you to restart the lead session (`/exit`,
@@ -1586,7 +1596,6 @@ It prints each one's old and new version and never touches a worktree.
 Before it moves any agent, it prints a `will move:` line naming them, with closed agents left out.
 Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
 After those, it prints the lead's notes on swarm-dev, each covered, unclear or still needed by those releases (`swarm.sh _scar-review`, in [reference-lead.md](reference-lead.md#commands)), when any note names swarm-dev.
-It lists the lead's own scripts there too, with the swarm-dev command that now does each known one's job.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**

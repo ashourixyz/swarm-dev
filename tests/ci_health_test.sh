@@ -184,12 +184,12 @@ check "the last 7 days against the 7 before: 11.5 min, test slowest at 9.0, agai
 
 # SWARM_DASH_NOW fixes flow's day (bin/lib/clock.py): at noon 3 days back, the last 7 days run from 6
 # days before that to that day, which holds f's two builds and g's but not e's today, and the 7 days
-# before hold no PR, so the row has no change. flow_ci_health.py's window, with no end, would hold e.
+# before hold no PR, so the row has no change. The Go section's window, with no end, would hold e.
 pinned="$(python3 -c 'import datetime as d, sys; print(int(d.datetime.combine(d.date.fromisoformat(sys.argv[1]), d.time(12)).timestamp()))' "$(ago 3)")"
 check "with SWARM_DASH_NOW 3 days back, flow's 7 days to that day hold f and g alone: ci 16m (slowest: test 13m)" \
   "$(SWARM_DASH_NOW="${pinned}" flow --since "$(ago 6 "${pinned}")" | ci | awk -F'\t' '$1 == "o/r" && $7 == "" { printf "ci %.0fm (slowest: %s %.0fm)", $3, $4, $5 }')" \
   "ci 16m (slowest: test 13m)"
-# And flow's own start with no --since, 30 days before that day (flow_ci_health.py's date.today() had it).
+# And flow's own start with no --since, 30 days before that day (the Go section's clock.Today has it).
 check "with SWARM_DASH_NOW 3 days back and no --since, flow's window starts 30 days before that day" \
   "$(SWARM_DASH_NOW="${pinned}" flow | ci | head -1)" "PRs from the last 30 days, $(ago 30 "${pinned}") on; --since sets the start"
 
