@@ -44,7 +44,7 @@ const (
 //     gives for the window: >=<since> with no --until, else <since>..<until>, read as UTC days.
 //
 // Every gh call goes through one report.GH over in.Host, which takes the hourly limit another
-// section spent from SWARM_GH_STATE's file and writes it there once this one spends it. One
+// section spent from flow's gh state file (envGHState) and writes it there once this one spends it. One
 // cihealth.State holds it, so health, the table and the flaky tests share the limit and one cap.
 // Where flow_ci_health.py raises, the section fails through in.Fail with the message str(e) gives,
 // after the lines Python printed before it.
