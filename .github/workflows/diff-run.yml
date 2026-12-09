@@ -59,16 +59,35 @@ jobs:
         run: |
           git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
           bash "${RUNNER_TEMP}/board-only.sh"
+      - name: Check the base out beside the checkout
+        id: base
+        if: steps.gate.outputs.board_only != 'true' && github.event_name != 'workflow_dispatch'
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_BASE_REF: ${{ github.base_ref }}
+        # A PR's checkout is GitHub's merge of the head onto its base branch's tip at the push, so the base is
+        # where the checkout meets that branch. The event's base.sha stays where the branch was when the PR
+        # opened, and a diff from it counts the branch's later changes as the PR's. A merge group's base_sha
+        # is the commit its head was built on.
+        run: |
+          base="${EVENT_BASE}"
+          if [[ "${GITHUB_EVENT_NAME}" == pull_request ]]; then
+            [[ "${PR_BASE_REF}" =~ ^[A-Za-z0-9._/-]+$ && "${PR_BASE_REF}" != -* ]] || { echo "diff-run: the base branch '${PR_BASE_REF}' is not a ref name"; exit 1; }
+            base="$(git merge-base HEAD "refs/remotes/origin/${PR_BASE_REF}")" \
+              || { echo "diff-run: the checkout has no merge-base with origin/${PR_BASE_REF}, so there is no base to compare with"; exit 1; }
+          fi
+          git worktree add --detach "${RUNNER_TEMP}/base" "${base}"
+          echo "base: $(git -C "${RUNNER_TEMP}/base" log -1 --format='%h %s') (the event's base: ${EVENT_BASE:0:7})"
+          echo "sha=${base}" >> "${GITHUB_OUTPUT}"
       - name: Run the differential run, the base against the head
         if: steps.gate.outputs.board_only != 'true' && github.event_name != 'workflow_dispatch'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.event.merge_group.base_ref }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          git worktree add --detach "${RUNNER_TEMP}/base" "${BASE_SHA}"
           branches="$(bash scripts/diff-run-branches.sh)"
           args=()
           while IFS= read -r b; do [[ -z "${b}" ]] || args+=(--branch "${b}"); done <<< "${branches}"
