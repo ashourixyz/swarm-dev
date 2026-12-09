@@ -14,6 +14,7 @@ flow_panes
 flow_sections
 flow_start_failures
 flow_test_runs
+flow_time_in_state
 flow_lead_queue
 gate_next_cached
 goal_entry

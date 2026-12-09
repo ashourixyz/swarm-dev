@@ -70,7 +70,6 @@ report	bin/lib/flow_review_loops.py	py
 report	bin/lib/flow_reviewers.py	py
 report	bin/lib/flow_tell_refusals.py	py
 report	bin/lib/flow_throughput.py	py
-report	bin/lib/flow_time_in_state.py	py
 report	bin/lib/outcomes_join.py	py
 report	bin/lib/recurring.py	py
 report	bin/lib/touches_rows.py	py
