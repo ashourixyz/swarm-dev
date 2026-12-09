@@ -90,7 +90,7 @@ The stall rule skips those lines, because none is a sign of life.
   A name of 32 characters, which may have been cut, and an `s<digit>…` name, which only the board can settle, get no `slug=`.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
-  Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`).
+  Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
 - `pane-closed`: A `pane-closed` line records a pane `swarm.sh` closed.
   It is not a command of its own.
   Its target is the agent name the pane was closed under, or `-` when its tab record names none, and its outcome is `ok`.
