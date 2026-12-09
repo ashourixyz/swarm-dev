@@ -76,6 +76,8 @@ for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' 
 echo 'echo floor' > "${G}/tests/stacked_restack_test.sh"
 # The guard's story-branch merge row (internal/guard/** cmd/swarm/stack_allow*.go) names this too.
 echo 'echo floor' > "${G}/tests/merge_guard_test.sh"
+# The stacked PR's parents row (internal/stackparents/** cmd/swarm/stack_parents*.go) names this too.
+echo 'echo floor' > "${G}/tests/fail_lines_test.sh"
 # The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
 for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
