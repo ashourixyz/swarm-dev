@@ -361,7 +361,8 @@ dataset_report() {
 #     events.tsv to its next ok story line; dropped or removed (its story file deleted) when it
 #     ended with no build; else open), then the built holds' minutes per reason class (clash or other), or a line
 #     when there is no hold in the window.
-#   incidents: TSV day kind incidents, the incident lines in events.tsv per local day in the window
+#   incidents: a Go section (internal/sections/flow_incidents.go): TSV day kind incidents, the incident
+#     lines in events.tsv per local day in the window
 #     and kind (the outcome before its first colon), whatever the kind; --epic does not narrow it. Then,
 #     each after a blank line: TSV epic kind stops (api-error, model-error and auto-denied per epic; --epic keeps
 #     that epic's rows), TSV kind cause incidents (cause=, - when absent), TSV time agent bg test sign
