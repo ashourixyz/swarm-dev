@@ -603,10 +603,12 @@ conductor_busy() {
   n="$(agent_name "$1")"; state="$(session_state "${n}" "${CLOSE_CLAUDE}" </dev/null)"
   [[ "${state}" != herdr && "${state}" != gone ]] || state="herdr:$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"
   if [[ "${state}" == busy ]]; then pane="$(agent_field "${n}" pane_id)"; ! api_stopped "${n}" "${pane}" || state=stopped; fi
+  # Busy with only its own swarm.sh waits live, which herdr reads done or idle (between_turns): its turn has ended.
+  if [[ "${state}" == busy ]] && between_turns "${n}" "$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"; then state=between; fi
   # Only a finished state lets the close go on, as live_agents keeps every other: idle, herdr's idle or
-  # done, a turn stopped on an API error, or no agent under the name in a list herdr gave.
+  # done, a turn stopped on an API error, between turns, or no agent under the name in a list herdr gave.
   case "${state}" in
-    idle|stopped|herdr:idle|herdr:done) ;;
+    idle|stopped|between|herdr:idle|herdr:done) ;;
     herdr:) [[ -n "${CLOSE_AGENTS_OK}" ]] \
               || { BUSY_WHY="could not have its state read (herdr gave no agent list), so whether it is working is not known"; return 0; } ;;
     busy|herdr:working) BUSY_WHY="is working"; return 0 ;;
@@ -1454,7 +1456,7 @@ ladder_step() {
   if step_due "$1" "${since}"; then
     # A swarm.sh of its own: step_up's die then ends only it, and set -e holds in it, which a subshell
     # called from a condition, as every caller does, would run without. As _step-up it is not logged:
-    # a refusal is no sign of life (stall.py), and step_up logs its own escalate line.
+    # a refusal is no sign of life (internal/stall), and step_up logs its own escalate line.
     rc=0; "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _step-up "$1" "$2" ${3:+"$3"} || rc=$?
   fi
   rm -rf "${lock}"
@@ -2524,7 +2526,8 @@ close_when_idle() {
 # session_state's word for <name>'s session, or, where herdr answers for it (no session, or one Claude
 # Code no longer lists), herdr's status for this project's agent under the recorded -done name, or
 # <name> for a conductor (list_field over one herdr agent list; a list herdr fails to give, or one that
-# does not parse, reads as unknown, never as no agent), and prints `read <state>` to its log. Idle,
+# does not parse, reads as unknown, never as no agent), and prints `read <state>` to its log; a
+# conductor's busy is `between` when between_turns says so. Idle, between,
 # done, or no agent under that name any more: a review agent's pane closes (close_pane, which closes
 # its tab too when the pane was the record's last). A conductor closes as collect's close closes it
 # (shut_agent: its epic's tabs, its own pane, its session archived), but only once its report is there
@@ -2570,9 +2573,11 @@ close_idle_wait() {
           state="herdr:$(list_field "${agent}" agent_status <<< "${agents}")"
         else state="herdr:unknown"; fi
       fi
+      # A conductor busy with only its own swarm.sh waits live, its turn ended (between_turns), is done.
+      if [[ -n "${conductor}" && "${state}" == busy ]] && between_turns "${name}"; then state=between; fi
       echo "read ${state}"
       case "${state}" in
-        idle|herdr:idle|herdr:done|herdr:)
+        idle|between|herdr:idle|herdr:done|herdr:)
           [[ -z "${conductor}" ]] || report="$(conductor_report "${name}")"
           if [[ -n "${conductor}" ]] && ! report_collected "${name}" "${report}" tried && ! report_collected "${full}" "${report}" tried; then
             state=uncollected
@@ -6125,7 +6130,7 @@ upgrade_agents() {
   UPGRADE_ALARM=$!
   upgrade_group upgrade_work "${new}" "${end}"
   UPGRADE_WORK="${UPGRADE_GROUP}"
-  wait "${UPGRADE_WORK}" 2>/dev/null || rc=$?   # stderr off: bash prints no "Terminated" line for a killed job
+  upgrade_wait_work || rc=$?
   if [[ ! -e "${UPGRADE_DIR}/ended" ]]; then
     # A signal to the rounds themselves is a stop too: main_signal's kill_tree reaches them before this shell.
     ((rc <= 128)) || upgrade_stopped "was stopped" stopped 143
@@ -6156,6 +6161,27 @@ upgrade_work() {
     echo "${name}: already on $1"
   done <<< "$(upgrade_list "${UPGRADE_WANT}" "$1")"
   : > "${UPGRADE_DIR}/ended"
+}
+
+# UPGRADE_TICK_SECONDS: how often upgrade_wait_work reads the clock while the rounds run.
+UPGRADE_TICK_SECONDS=1
+
+# upgrade_wait_work — wait for the rounds (UPGRADE_WORK) to end, and return their exit code. It waits on
+# a sleep of its own, UPGRADE_TICK_SECONDS at a time, and once UPGRADE_HALT has passed it stops the run
+# there itself (upgrade_stopped), as the alarm's USR1 would. Without that, the alarm's one signal is all
+# that ends a run whose herdr call hangs: a run whose USR1 went unanswered waited on that call long past
+# its end. A TERM, an INT or the USR1 still cuts each wait short. Stderr is off, so bash prints no
+# "Terminated" line for a killed job.
+upgrade_wait_work() {
+  local t halt
+  halt=$((SECONDS + (UPGRADE_HALT - $(now_ms) + 999) / 1000))   # SECONDS, so each tick reads the clock without a process
+  while jobs -rp | grep -qx "${UPGRADE_WORK}"; do
+    ((SECONDS < halt)) || upgrade_stopped "reached its time limit" "stopped (time limit)"
+    sleep "${UPGRADE_TICK_SECONDS}" &
+    t=$!
+    { wait "${t}"; } 2>/dev/null || true
+  done
+  { wait "${UPGRADE_WORK}"; } 2>/dev/null
 }
 
 # upgrade_pending <name> — succeed while this run has neither moved, left, kept nor skipped <name>.
@@ -6216,24 +6242,47 @@ upgrade_halt() {
   [[ -z "${UPGRADE_WORK}" ]] || { upgrade_end_group "${UPGRADE_WORK}"; UPGRADE_WORK=""; }
 }
 
-# upgrade_quit [pid] — TERM an alarm or guard of this shell's, which exits 0 on it, and reap it.
+# upgrade_quit [pid] — TERM an alarm or guard of this shell's, which exits 0 on it, and reap it
+# (upgrade_reap), giving it UPGRADE_KILL_SECONDS to end.
 upgrade_quit() {
   [[ -n "${1:-}" ]] || return 0
   kill "$1" 2>/dev/null || true
-  { wait "$1"; } 2>/dev/null || true
+  upgrade_reap "$1" $((UPGRADE_KILL_SECONDS * 10)) || true
 }
+
+# upgrade_reap <pid> <tenths> — reap <pid>, a job of this shell, once it has ended, with stderr off, so
+# bash prints no "Terminated" line for it, and return its exit code. It waits only once bash's job table
+# no longer lists the job as running, read every tenth of a second, and gives up with 1 after <tenths>
+# reads, or at once when the job is listed as running but its process is gone. A plain wait can block
+# for good: when a trap cuts a wait short just as a child ends (the alarm's USR1, sent as it exits),
+# bash 5 reaps that child without recording it and lists it as running from then on, and a wait on its
+# pid returns only once every other child of the shell has ended. A stop blocked there, with TERM, INT
+# and USR1 ignored, left a run going past its end, deaf to a TERM.
+upgrade_reap() {
+  local i
+  for ((i = 0; ; i++)); do
+    jobs -rp | grep -qx "$1" || break
+    if ! kill -0 "$1" 2>/dev/null; then
+      jobs -rp | grep -qx "$1" || break   # it ended between the two reads, and bash recorded it
+      return 1                            # gone, and still listed as running: bash lost its exit
+    fi
+    ((i < $2)) || return 1
+    sleep 0.1
+  done
+  wait "$1"
+} 2>/dev/null   # bash 3.2 can print the line when the jobs read finds the job ended
 
 # upgrade_end_group <pgid> — TERM process group <pgid>; KILL what is still in it after
 # UPGRADE_KILL_SECONDS (a call that does not end on a TERM), and return once it is empty, read every
 # tenth of a second, or UPGRADE_KILL_SECONDS after that. Its leader, a job of this shell, is reaped
-# with stderr off, so bash prints no "Terminated" line for it.
+# (upgrade_reap), so bash prints no "Terminated" line for it.
 upgrade_end_group() {
   local i n=$((UPGRADE_KILL_SECONDS * 10))
   kill -TERM -- "-$1" 2>/dev/null || true
   for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
   kill -KILL -- "-$1" 2>/dev/null || true
   for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
-  { wait "$1"; } 2>/dev/null || true
+  upgrade_reap "$1" "${n}" || true
 }
 
 # upgrade_rc — the run's exit code: 1 when it left an agent on its old version, or never read herdr's

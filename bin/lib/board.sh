@@ -575,6 +575,10 @@ next_step() {
       elif epic="$(unblocked_epic)" && [[ -n "${epic}" ]]; then
         echo "plan-epic ${epic}"
         echo "the later epic ${epic}'s dependencies are done, and the conductor ${slug} is still working: start swarm.sh wait --until-report ${slug} in the background, then plan ${epic}"
+      elif between_turns "${slug}"; then
+        # herdr reads its turn ended with only its own swarm.sh waits live: a note reaches it.
+        echo "wait ${slug}"; echo "the conductor ${slug} is between turns, on its own swarm.sh wait or watch (it has not written its report); swarm.sh tell ${slug} note <file> prompts it"
+        blocking_leads
       else
         echo "wait ${slug}"; echo "the conductor ${slug} is still working (it has not written its report)"
         blocking_leads

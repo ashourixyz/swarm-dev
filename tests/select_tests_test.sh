@@ -66,6 +66,8 @@ for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]
 for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The Go sections' row's test (internal/sections), which the selector needs on disk.
 echo 'echo floor' > "${G}/tests/conductor_wakes_test.sh"
+# The flow sections' row (internal/sections/flow_*.go and the packages they share) names these too.
+for t in flow_holds flow_panes flow_start_failures flow_tell_refusals flow_run_times flow_test_runs gh_calls incidents intervene ci_health exact_names flow time_in_state start_cold_shell; do echo 'echo floor' > "${G}/tests/${t}_test.sh"; done
 # The list-file row's tests (internal/listfile, the clash rule and merge's union), which the selector needs on disk.
 for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The clash check's rows' row (internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go) names these too.
@@ -110,6 +112,8 @@ echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
 echo 'echo floor' > "${G}/tests/restart_test.sh"
 # dataset's _dataset row (internal/dataset/** cmd/swarm/dataset*.go) names this too.
 echo 'echo floor' > "${G}/tests/dataset_test.sh"
+# outcomes' row reader's row (internal/outcomesrows/** cmd/swarm/outcomesrows*.go) names these too.
+for t in tests/outcomes_test.sh tests/subagent_cost_test.sh tests/cost_test.sh tests/model_fit_test.sh tests/flow_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The drive's row (internal/drive/** cmd/swarm/drive*.go) names this one.
 echo 'echo floor' > "${G}/tests/wait_lead_drive_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"

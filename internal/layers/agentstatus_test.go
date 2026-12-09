@@ -36,6 +36,7 @@ var statusAllowed = []statusPlace{
 	{"internal/herdrwait", "paneEvent", "wait's herdr event stream: codex, or no session recorded"},
 	{"internal/resend", "statusOf", "resend_pass: herdr's idle picks whose pane to read; the session log decides"},
 	{"internal/stuckrows", "listedStatus", "prompt_lines: herdr's blocked, idle or done picks whose pane to read; the pane decides"},
+	{"internal/statusagents", "const keyStatus", "status's between-turns rows: herdr's done or idle, while a busy session's log shows its turn ended with only swarm.sh waits live (bgtasks.Between decides)"},
 	{"internal/stalls", "type herdrList", "stalls' idle: lines: herdr's idle or done says a story's conductor has ended its turn"},
 }
 

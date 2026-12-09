@@ -135,7 +135,8 @@
 # <root>, the run's own directory around it (where the shims and GH_CONFIG_DIR live) <run>, and
 # version=<the tree's own .claude-plugin/plugin.json version> version=<version>. Masks,
 # each of a fixed shape: an ISO time stamp (2026-11-20T09:30:00Z) becomes <time>; a pid after "pid ",
-# "pid=" or "pid:", and the content of a file named pid, <pid>; a mktemp suffix after tmp. or
+# "pid=" or "pid:", and the content of a file named pid, <pid>; a line of a file under .swarm/versions/
+# that is exactly the tree's own plugin version, <version>; a mktemp suffix after tmp. or
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
 # (1.234) <seconds> and the load column (0.52, or -) <load>. A value of another shape is left as it is.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
@@ -360,6 +361,7 @@ normalize() {
     s/\bpid([ =:])\d+\b/pid$1<pid>/g;
     s/\b(tmp|swarm-[a-z]+(?:-[a-z]+)*)\.[A-Za-z0-9]{6,}\b/$1.<tmp>/g;
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }
+    if ($f =~ m{/\.swarm/versions/[^/]+$} && length $ENV{DR_V}) { s/^\Q$ENV{DR_V}\E$/<version>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<=environment\\ ready\\ )\d+(?=\.\d+(?:\s|$))/<pid>/g }
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }

@@ -41,6 +41,8 @@ close_lists     close's guard, read once per close: herdr's word for an agent no
 merged_review   reconcile's close of a merged story's review agent: herdr's word when its session is gone, as close_lists reads it
 close_idle_wait close_when_idle's close of a review pane retired under its own merge: herdr's word when no session answers for it (none recorded, or gone), as merged_review reads it
 turn_ended      an API-error or auto-denied stop: herdr's done or idle, while open background shells keep the session busy
+tell_state      tell's between-turns check: herdr's done or idle in tell's one list, while background shells keep the session busy; the session log (between_turns) decides
+between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's done or idle, while those background shells keep the session busy; its session log (_bg-running --between) decides
 resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks whose pane to read; the session log (turn_since) decides
 prompt_lines    wait --lead's prompt: lines: herdr's blocked, idle or done in the poll's one list picks whose pane to read; the pane (stuck_kind) decides
 question_waits  status's question: rows: herdr's blocked, idle or done in status's one list says the agent is still stopped in that pane; the session log (prompt_lines' key, from _stuck-rows) decides it did no work since

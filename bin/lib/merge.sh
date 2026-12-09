@@ -4698,7 +4698,8 @@ stacked_lines() {
 # Waiting on you and Next reads after them, all under the one deadline; a tab with no label shows the name
 # swarm-dev gave it, as where does). A pane with no agent in it is shown as empty: a start that failed. Panes
 # closed by hand are left out. A Claude agent's state is its session's (one claude_agents call per run); herdr's word
-# only for codex, an agent with no session recorded, and a retired one.
+# only for codex, an agent with no session recorded, and a retired one. A busy session that herdr reads done or idle,
+# its turn ended with only its own swarm.sh waits live (internal/statusagents asks bgtasks' Between), shows as idle, between turns.
 # Its reads share one REPORT_SECONDS deadline (report_start; SWARM_REPORT_SECONDS sets another, for a
 # test): status_reads routes every herdr, gh and claude call, and git's fetch and ls-remote, through
 # report_read, its own and those of the functions it calls; the pane reads of the binary's _status-agents

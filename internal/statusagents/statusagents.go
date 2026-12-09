@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/redscaresu/swarm-dev/internal/bgtasks"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
@@ -45,6 +46,9 @@ const (
 	stateAuth  = "auth"        // an idle Claude agent whose login expired
 	stateUsage = "usage-limit" // a pane on Claude Code's usage-limit screen
 	stateDone  = "done"        // herdr's own word for an agent that finished
+	// stateBetween is a busy Claude session between turns: herdr reads it done or idle, and its log's
+	// turn ended with only swarm.sh waits live (bgtasks.Between).
+	stateBetween = "between"
 )
 
 // The row texts, by state. A state with none is shown as it is, such as working or usage-limit.
@@ -56,6 +60,7 @@ const (
 	whatNoSession  = "unknown: no session state"
 	whatGone       = "gone: session ended"
 	whatIdle       = "idle: finished, or waiting for its next step"
+	whatBetween    = "idle: between turns, only its own swarm.sh wait or watch runs"
 	whatWaitingFor = "a question" // what a waiting agent waits on when its session does not say
 )
 
@@ -212,6 +217,7 @@ func agentName(a pyjson.Object, rec panes.Record) (string, error) {
 // shownState is shown_state: panes.AgentState, except that an idle session whose login expired is
 // auth, and a pane on the usage-limit screen is usage-limit as Report says. A herdr status that is no
 // string, which AgentState gives as "", is an error, as status_report.py raised on it.
+// A busy session between turns (between) is stateBetween, and its pane is not read.
 func (r reporter) shownState(a pyjson.Object, pane, name, sid string, s sessions.State, hasSession bool) (string, error) {
 	var word *panes.Session
 	if hasSession {
@@ -220,6 +226,9 @@ func (r reporter) shownState(a pyjson.Object, pane, name, sid string, s sessions
 	state, _ := panes.AgentState(a, name, word)
 	if state == "" {
 		return "", fmt.Errorf("herdr's agent in pane %s has a status that is no string", pane)
+	}
+	if state == panes.Working && hasSession && r.between(a, sid) {
+		return stateBetween, nil
 	}
 	if state == panes.Idle && hasSession {
 		expired, err := r.sess.LoginExpired(sid)
@@ -243,6 +252,56 @@ func (r reporter) shownState(a pyjson.Object, pane, name, sid string, s sessions
 		return stateUsage, nil
 	}
 	return state, nil
+}
+
+// BetweenSkipName is how a between-turns read past the report's deadline names itself in the skip file.
+const BetweenSkipName = "between-turns read"
+
+// The keys between reads in herdr's entry for an agent: its status, and the session it names.
+const (
+	keyStatus  = "agent_status"
+	keySession = "agent_session"
+	keyValue   = "value"
+)
+
+// between reports whether a session Claude Code reads busy is between turns, by bgtasks.Between over
+// herdr's status in a and the session's log: the session herdr names for the pane (a /clear moves it),
+// else sid, agents.tsv's. One past the report's deadline is not read, and is recorded in the skip file
+// as BetweenSkipName. A log that cannot be read, or one Scan raises on, is not between turns.
+func (r reporter) between(a pyjson.Object, sid string) bool {
+	status, _ := entryText(a, keyStatus)
+	if status == "" {
+		return false
+	}
+	if end, ok := deadline(r.in.End); ok && seconds(r.d.Now()) >= end {
+		if r.in.SkipFile != "" {
+			_ = r.d.Store.AppendLines(r.in.SkipFile, []string{BetweenSkipName})
+		}
+		return false
+	}
+	if s, ok := entryText(a, keySession); ok && s != "" {
+		sid = s
+	}
+	lines, ok := r.sess.Log(sid)
+	if !ok {
+		return false
+	}
+	yes, err := bgtasks.Between(lines, status, r.d.Runner)
+	return err == nil && yes
+}
+
+// entryText is a string in herdr's agent entry: its key's value, or for keySession the value under it.
+func entryText(a pyjson.Object, key string) (string, bool) {
+	v, _ := a.Get(key)
+	if key == keySession {
+		o, ok := v.(pyjson.Object)
+		if !ok {
+			return "", false
+		}
+		v, _ = o.Get(keyValue)
+	}
+	s, ok := v.(string)
+	return s, ok
 }
 
 // paneText is pane_text: herdr's read of pane, "" when it fails to start or is cut. Under a deadline
@@ -323,6 +382,8 @@ func what(state string, s sessions.State, hasSession bool, name string) string {
 		return whatGone
 	case panes.Idle, stateDone:
 		return whatIdle
+	case stateBetween:
+		return whatBetween
 	}
 	return state
 }

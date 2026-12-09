@@ -199,3 +199,52 @@ func TestReportNoneOpen(t *testing.T) {
 		t.Errorf("Report() = %q, %v; want NoneOpen", got, err)
 	}
 }
+
+// betweenLog writes session sid's log under in.Projects: a background Bash call of command launched,
+// then the turn's end.
+func betweenLog(t *testing.T, in Input, sid, command string) {
+	t.Helper()
+	dir := filepath.Join(in.Projects, "p")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	log := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"` + command +
+		`","run_in_background":true}}]}}` + "\n" +
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"started"}]},"toolUseResult":{"backgroundTaskId":"b1"}}` + "\n" +
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"waiting"}],"stop_reason":"end_turn"}}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, sid+".jsonl"), []byte(log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A busy session that herdr reads done, its turn ended with only its own swarm.sh watch live, is idle,
+// between turns (issue 1502). If statusagents stopped asking bgtasks.Between, the first row goes red as
+// working. If it read agents.tsv's session where herdr names a newer one with a make test live, or read
+// past the report's deadline without saying so, the other rows go red.
+func TestReportBetweenTurns(t *testing.T) {
+	for _, tc := range []struct {
+		name, herdrSession, end, want, skips string
+	}{
+		{"only its swarm.sh watch live", "", "", whatBetween, ""},
+		{"herdr names a session with a make test live", `,"agent_session":{"value":"s2"}`, "", "working", ""},
+		{"past the report's deadline", "", "1", "working", BetweenSkipName + "\n" + SkipName + "\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := project(t, "w:1 c\n", `{"pane_id":"w:1","name":"c","agent_status":"done"`+tc.herdrSession+`}`, "w:1")
+			if err := os.WriteFile(in.Log, []byte("2026-12-09\tconduct\tc\tclaude\topus\thigh\ts1\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			in.Sessions, in.All, in.End = `[{"sessionId":"s1","status":"busy"}]`, true, tc.end
+			in.SkipFile = filepath.Join(t.TempDir(), "skip")
+			betweenLog(t, in, "s1", "swarm.sh watch --epic e")
+			betweenLog(t, in, "s2", "make test")
+			got, err := Report(Deps{Store: store.Files{}, Runner: &readRunner{}, Now: at(1000000)}, in)
+			if err != nil || !strings.Contains(got, "  c  "+tc.want+"  [pane w:1") {
+				t.Errorf("Report() = %q, %v; want c's row to read %q", got, err, tc.want)
+			}
+			if data, _ := os.ReadFile(in.SkipFile); string(data) != tc.skips {
+				t.Errorf("skip file %q, want %q", data, tc.skips)
+			}
+		})
+	}
+}

@@ -80,6 +80,7 @@ you and the close goes ahead. Wait for the conductor to go idle (and, with `merg
 merge), then close it again. An idle conductor with no Finish PR open closes as before. A `swarm.sh merge
 --board` that lands an epic's Finish PR closes that epic's conductor itself once the merge has
 exited, the conductor is idle and a `close` of it has been tried since its report, refused or not.
+A conductor between turns counts as idle here, for collect's close and the merge's: herdr reads it done or idle, its session log shows its turn ended, and the only background tasks live in its session are its own `swarm.sh` wait, watch or wait-pr (a background `swarm.sh merge` keeps it busy).
 Until then the conductor still has a report to collect, and `next` finds it only by its pane. If that
 takes longer than 20 minutes, the merge leaves it open and logs `close-when-idle conduct-<epic> left
 open: ...`; collect's close then closes it. When another
@@ -1460,6 +1461,7 @@ Under `merge = agent` it refuses while Claude Code's settings have no allow rule
 Print the next step, and why on the lines after it.
 Before the step it prints its front lines from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
 While a conductor works, it also starts a conductor for any ready work that has none (§ Building).
+For a conductor that herdr reads done or idle with only its own `swarm.sh` waits live, the why after `wait <conductor>` says it is between turns and that `swarm.sh tell <conductor> note <file>` prompts it.
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
@@ -1528,6 +1530,7 @@ A bad argument, another pane, a board story named `review-<slug>`, herdr not ans
 
 **`swarm.sh status`**
 Show started stories with no live agent and PRs whose review agent never started or went (No agent, with each one's exit), agents that need a look (each row ends `[pane <pane>, workspace <label>, tab <label>]`, as `where` prints them, with herdr's workspace and tab lists read once, after pane_check's pane reads and before the binary's own pane reads for the rows, with the Stacked, Waiting on you and Next reads after them; a tab with no label shows the name swarm-dev gave it with the tab's id, `tab t1 (w1:t3)`), stacked builds whose parent moved or merged, what waits on you, and what runs next.
+A Claude agent whose session reads busy while herdr reads it done or idle, with only its own `swarm.sh` waits live in the background, shows as `idle: between turns, only its own swarm.sh wait or watch runs`, and counts as idle.
 Its herdr, gh and claude reads, each agent's pane read included, and its git fetch and ls-remote, share a 30-second deadline (`SWARM_REPORT_SECONDS` sets another, for a test).
 One network read is left out on purpose: `git remote set-head origin --auto`, which a stacked build's check runs when `base_branches` is empty.
 It writes `refs/remotes/origin/HEAD`, and cutting it mid-write would leave a stale ref lock.
