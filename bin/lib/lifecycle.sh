@@ -6120,7 +6120,7 @@ upgrade_agents() {
   UPGRADE_ALARM=$!
   upgrade_group upgrade_work "${new}" "${end}"
   UPGRADE_WORK="${UPGRADE_GROUP}"
-  wait "${UPGRADE_WORK}" 2>/dev/null || rc=$?   # stderr off: bash prints no "Terminated" line for a killed job
+  upgrade_wait_work || rc=$?
   if [[ ! -e "${UPGRADE_DIR}/ended" ]]; then
     # A signal to the rounds themselves is a stop too: main_signal's kill_tree reaches them before this shell.
     ((rc <= 128)) || upgrade_stopped "was stopped" stopped 143
@@ -6151,6 +6151,27 @@ upgrade_work() {
     echo "${name}: already on $1"
   done <<< "$(upgrade_list "${UPGRADE_WANT}" "$1")"
   : > "${UPGRADE_DIR}/ended"
+}
+
+# UPGRADE_TICK_SECONDS: how often upgrade_wait_work reads the clock while the rounds run.
+UPGRADE_TICK_SECONDS=1
+
+# upgrade_wait_work — wait for the rounds (UPGRADE_WORK) to end, and return their exit code. It waits on
+# a sleep of its own, UPGRADE_TICK_SECONDS at a time, and once UPGRADE_HALT has passed it stops the run
+# there itself (upgrade_stopped), as the alarm's USR1 would. Without that, the alarm's one signal is all
+# that ends a run whose herdr call hangs: a run whose USR1 went unanswered waited on that call long past
+# its end. A TERM, an INT or the USR1 still cuts each wait short. Stderr is off, so bash prints no
+# "Terminated" line for a killed job.
+upgrade_wait_work() {
+  local t halt
+  halt=$((SECONDS + (UPGRADE_HALT - $(now_ms) + 999) / 1000))   # SECONDS, so each tick reads the clock without a process
+  while jobs -rp | grep -qx "${UPGRADE_WORK}"; do
+    ((SECONDS < halt)) || upgrade_stopped "reached its time limit" "stopped (time limit)"
+    sleep "${UPGRADE_TICK_SECONDS}" &
+    t=$!
+    { wait "${t}"; } 2>/dev/null || true
+  done
+  { wait "${UPGRADE_WORK}"; } 2>/dev/null
 }
 
 # upgrade_pending <name> — succeed while this run has neither moved, left, kept nor skipped <name>.

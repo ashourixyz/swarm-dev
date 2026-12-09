@@ -5,7 +5,7 @@
 # idle; every run ends on one line per agent. A conductor skipped as closed after its handover stays
 # skipped on a TERM, told nothing. The run ends at its end (its limit plus its stop), however long a
 # herdr call takes: a start that hangs through a TERM is KILLed there, and the last line says time limit
-# and names the agents not moved; a TERM or an INT while one hangs ends every process of the run within
+# and names the agents not moved, its alarm killed or not; a TERM or an INT while one hangs ends every process of the run within
 # a few seconds; either way the project is let go. A KILL to the worker's process group still ends the
 # rounds' group. A restart is not begun with less than a round left before the end. A failing or
 # unreadable list from herdr or Claude Code waits for the next round. claude and herdr are stubs on PATH
@@ -191,6 +191,22 @@ check "its last line says it reached its time limit and names the agents it had 
 check "b1, cut off mid-restart, is left with how to resume it; the conductor is told to carry on; the project is let go" "1|1|no|no" \
   "$(grep -cx "b1: left on 0.21.0: the upgrade reached its time limit; not started again; if pane w:b1 shows a shell, claude --resume s1, run in ${H}/wt w:b1, brings the session back" "${ULOG}")|$(calls 'agent prompt w:c' | grep -c 'reached its time limit before it moved you')|$([[ -e "${P}/.swarm/inbox/conduct-e.upgrade" ]] && echo yes || echo no)|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)"
 second_upgrade "the time limit"
+hang_clean
+
+# --- The run ends at its end without its alarm's USR1 too: the shell that waits for the rounds reads the
+# clock itself (upgrade_wait_work). Here the alarm is KILLed before it fires, which leaves the run as CI
+# found it when its USR1 went unanswered: that shell waiting on the rounds, the start hung. If only the
+# alarm stopped the run, it would wait on the hung start for its two minutes.
+t0="$(date +%s)"
+hang_start SWARM_UPGRADE_WAIT_MS=15000 SWARM_UPGRADE_STOP_MS=2000 SWARM_UPGRADE_GRACE_MS=200
+alarm="$(pgrep -g "${pgids:-1}" -f -- '-- [0-9]+ USR1 [0-9]+$' | paste -sd' ' -)" || alarm=""
+for p in ${alarm}; do kill -KILL "${p}" 2>/dev/null || true; done
+hang_wait 60
+check "with its alarm killed, a start that hangs past the run's end is still cut off there, within a few seconds" "1|1|yes|||yes" \
+  "${started}|$(wc -w <<< "${alarm}" | tr -d ' ')|$([[ -n "${hung}" ]] && echo yes || echo "no hung call seen")|${left}|${hung_after}|$( ((took <= 15 + 2 + 20)) && echo yes || echo "no, ${took}s")"
+check "and it logs the time limit, b1 left with how to resume it, the project let go" \
+  "upgrade stopped (time limit): 0 moved, 3 left (exit 1); not moved: b1 b2 conduct-e|1|no" \
+  "$(tail -1 "${ULOG}")|$(grep -cx "b1: left on 0.21.0: the upgrade reached its time limit; not started again; if pane w:b1 shows a shell, claude --resume s1, run in ${H}/wt w:b1, brings the session back" "${ULOG}")|$([[ -e "${P}/.swarm/upgrade.pid" ]] && echo yes || echo no)"
 hang_clean
 
 # --- A TERM, or an INT, to the run's pid while a herdr call hangs stops every process of the run
