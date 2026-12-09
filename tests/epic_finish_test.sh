@@ -97,8 +97,10 @@ is "the last merge of e, b blocked on kind: lead l: exits 0" 0 "${rc}"
 is "the last merge of e, b blocked on kind: lead l: the note ends with the finish: line" "${FIN}" "$(sed '/^$/d' "${INBOX}" | tail -1)"
 is "the last merge of e: herdr lists no review-<slug> pane of e, the conductor's left" "conduct-e@e lead@lead" "$(panes_in)"
 echo report > "${P}/.swarm/conduct-e.report.md"
-out="$(cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:lead PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" next 2>&1 | sed -n 1p)" || true
-is "the last merge of e, with the report written: next collects conduct-e" "collect conduct-e" "${out}"
+out="$(cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:lead PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" next 2>&1 | sed -n 1,2p | paste -sd'|' -)" || true
+# The report is a front line first, which no close collected, then the collect step.
+is "the last merge of e, with the report written: next names its report, then collects conduct-e" \
+  "idle: conductor conduct-e has reported ($(date -u -r "${P}/.swarm/conduct-e.report.md" +%Y-%m-%dT%H:%M:%SZ)), exit: collect it|collect conduct-e" "${out}"
 
 # --- fix-main-abc1234, which conduct-e started, merges: conduct-e hears that it merged, with no ready
 # list (the stories it made ready are the backlog's), and the finish: line, e having no work left.

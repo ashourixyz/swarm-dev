@@ -602,7 +602,7 @@ sign_rule() {
 
 # The brief every story builder gets. The story file is the task; these are the rules.
 story_brief() {
-  local slug="$1" src="$2" base="$3" story_ref cleanup rel epic check rules trailers tree
+  local slug="$1" src="$2" base="$3" story_ref cleanup rel epic check rules trailers tree sibs
   story_ref="$(story_path "${slug}" "${src}")"
   # The builder's worktree, cut from the base, which src's own checkout need not match; src before one exists.
   tree="$(worktree_for "${src}" "${slug}")"; [[ -d "${tree}" ]] || tree="${src}"
@@ -633,9 +633,21 @@ or skill line that names it, and fix each one that no longer matches. $(codex_ru
 (Bash run_in_background), so its end wakes you, and act on its result when it ends. $(stop_run_rule "${tree}") After the PR opens, push what is ready and put
 further points in the PR body, rather than a push for each: every push restarts CI. If \`gh pr view --json mergeable\` says
 CONFLICTING, merge origin/${base} into your branch, resolve it (keep both sides of any list), re-run
-the tests and push: a conflicted PR runs no checks and waits forever. $(base_merge_rule "${base}") $(wait_pr_rule "on exit 1 fix the red check; on a conflict, do as above. When it exits 2 with \`the PR's head is <X>, not <sha>\`, the PR's branch is past your checkout (a merge GitHub made, or a push that did not land): pull it (\`git pull --ff-only origin story/${slug}\`), merge origin/${base} in if it asks, push, and wait again on the new HEAD." "say so in your reply" "\"\$(git rev-parse HEAD)\"") $(mutation_rule) Record it
+the tests and push: a conflicted PR runs no checks and waits forever. $(base_merge_rule "${base}") $(binary_run _stack-text rule) $(wait_pr_rule "on exit 1 fix the red check; on a conflict, do as above. When it exits 2 with \`the PR's head is <X>, not <sha>\`, the PR's branch is past your checkout (a merge GitHub made, or a push that did not land): pull it (\`git pull --ff-only origin story/${slug}\`), merge origin/${base} in if it asks, push, and wait again on the new HEAD." "say so in your reply" "\"\$(git rev-parse HEAD)\"") $(mutation_rule) Record it
 in the PR body. $(load_rule "${slug}") $(reply_sentence)
 EOF
+  # A story whose touches name a .go file: the stories building beside it in the same Go package (the
+  # binary's _go-siblings), which no clash check holds back. Only then, so other briefs start no binary.
+  if [[ "$(fm "${BOARD}/stories/${slug}.md" touches)" == *.go* ]]; then
+    if sibs="$(binary_run _go-siblings "${slug}" 2>&1)"; then
+      [[ -z "${sibs}" ]] || printf '%s\n%s\n' \
+        "These stories build beside you and name a .go file in a Go package where your touches name one, so a name you both declare breaks only once both merge:" "${sibs}"
+      # Every Go story, siblings or none: one may start after this brief, or have merged to main.
+      printf '%s\n' "Name every Go helper after its file, so a story building beside you in the same package never declares the same name. Before you push, build your branch merged with each ref \`swarm.sh _go-siblings ${slug} --refs\` prints then (each sibling's branch on origin, then origin/main), and rename a name you both declare. Where \`scripts/select-tests.sh --run\` has the pre-push check (go-siblings-check), it runs that build for you."
+    else
+      printf '%s\n' "swarm.sh could not list the stories building beside you in the same Go package (${sibs%%$'\n'*}): before you push, run \`swarm.sh _go-siblings ${slug} --refs\` and build your branch merged with each ref it prints."
+    fi
+  fi
   check=""; [[ -n "${epic}" && -f "${BOARD}/epics/${epic}.md" ]] && check="$(fm "${BOARD}/epics/${epic}.md" check)"
   [[ -z "${check}" ]] || printf '%s\n' "Before you open the PR, also run the epic's check from the worktree root, and make it pass: \`${check}\`"
   trailers="$(config_trailers)"
@@ -849,7 +861,14 @@ build_story() {
   [[ -z "${clash}" ]] || state_set "${story}" stacked_on "${clash}"
   parents="$(open_parents "${story}")"
   if [[ -n "${parents}" ]]; then stack_start "${story}" "${src}" "${wt}" "${parents}"
-  else git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"; fi
+  else
+    git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"
+    # A build on the base has no Stacked line: its record (stack_start's, which the guard reads) holds no
+    # branch, so no parent an earlier build's named stays allowed. A missing record would allow every merge,
+    # as for a build from before the guard.
+    why="$( (binary_run _stack-allow set "${slug}") 2>&1)" \
+      || echo "${slug}: could not empty .swarm/stack/${slug} (${why##*$'\n'}), so the guard lets its builder merge another story's branch" >&2
+  fi
   prompt="${PROJECT_DIR}/.swarm/briefs/${slug}.md"; mkdir -p "$(dirname "${prompt}")"
   rm -f "${prompt%.md}.goal.md"   # an earlier build's, which a goal-off retry must not keep
   story_brief "${slug}" "${src}" "${base}" > "${prompt}"
@@ -2144,9 +2163,11 @@ EOF
 # parent's PR URL, STACK_MERGED to the parents merged in (the first among them) and STACK_LEFT to a
 # line per left-out parent (`<p>: conflicts with <q> in <files>`). STACK_ON is the stacked event's
 # outcome, which it records: `ok (on <merged>)`, with `; left <p>: conflicts with <q> in <files>` per
-# left-out parent before the `)` (stacked_parents reads both parts).
+# left-out parent before the `)` (stacked_parents reads both parts). .swarm/stack/<slug> is made to hold
+# the parents merged in, and no earlier build's (`_stack-allow set`): the branches the guard lets the
+# builder merge. A failed write says so on stderr and starts the build all the same.
 stack_start() {
-  local story="$1" src="$2" wt="$3" slug p pr first="${4%% *}" why merged on files sign=()
+  local story="$1" src="$2" wt="$3" slug p pr first="${4%% *}" why merged on files sign=() allow=()
   # shellcheck disable=SC2154 # assigned in another file
   [[ "${CFG_sign_commits}" != true ]] || sign=(-S)
   slug="$(basename "${story}" .md)"; STACK_PRS=""; STACK_LEFT=""
@@ -2179,6 +2200,12 @@ stack_start() {
   done
   STACK_MERGED="${on}"; STACK_ON="ok (on ${on}${STACK_LEFT:+; left ${STACK_LEFT//$'\n'/; left }})"
   record_event stacked "${slug}" "${STACK_ON}"
+  # The guard (hooks/merge-guard.sh) lets the builder merge the branches its Stacked line may name: those
+  # of the parents merged in, never one left out. In a subshell, so a binary that cannot run fails only this.
+  # set, not add: an earlier build's record named parents this start may have left out.
+  for p in ${on}; do allow+=("story/${p}"); done
+  why="$( (binary_run _stack-allow set "${slug}" "${allow[@]}") 2>&1)" \
+    || echo "${slug}: could not record ${on} in .swarm/stack/${slug} (${why##*$'\n'}), so the guard refuses a merge of their branches that its Stacked line names" >&2
 }
 
 # stack_brief <base> — build_story's stacked lines for the brief, from stack_start's STACK_MERGED,

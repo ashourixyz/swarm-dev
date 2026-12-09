@@ -140,9 +140,9 @@ Each line says what it changes, what it costs and where its full entry is.
 - HLD `grants:`: what the swarm may do under one agreed HLD without asking. Only you set them. [The method](docs/method.md#the-planning-chain).
 - `merge_protected`: under `merge = agent` or an HLD merge grant, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
-- `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
+- `lead_stop`: `off` lets the lead's turns end at once. It suits a lead that waits on `wait --lead`, whose drive does the steps a `/loop` did, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
-- `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs, and only `swarm.sh optimise` reads it yet. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Commands
 
@@ -224,6 +224,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
 internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
                       the store's methods for the frame's files and for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
+                      the store also makes a folder only where none is, as mkdir(2) does
                       the store also writes a file whole and renames a file over another
                       the store also lists a folder, and copies a file's mode and times to another
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
@@ -283,6 +284,7 @@ Run `scripts/select-tests.sh --run` before a push. It never runs the full suite,
 map does not know. CI's sharded run is the gate: `test` is the required check, and it passes when its
 14 `test-shard` jobs do. The full `make test` is for when you want the whole suite locally.
 `make test` needs Go wherever it runs, and so does `scripts/select-tests.sh --run`, which runs make test.
+On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
@@ -323,6 +325,7 @@ Development rules for anyone, agent or person, working in this repository:
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
+  `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   A start of `gh`, `herdr` or `curl` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.

@@ -108,6 +108,30 @@ the name and `ok` or the refusal. The name may be a story's slug, so these lines
 of life for that story's builder.
 
 
+**`next` prints its front lines first.**
+Before its step, and before any read of herdr or gh, `swarm.sh next` reads the board, its board state and the tab records in `.swarm/state`, and prints these lines, so no time limit on a later read can cut them:
+
+- `conduct <epic>`: an active epic with a ready story an agent builds, whose `depends_on`, less its `parent:`, has nothing open (as `unblock` reads it).
+  It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
+  Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
+- `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
+- `idle: conductor <name> has reported (<time>), exit: collect it`: a conductor's report that the lead has not collected, after the held lines.
+  It is any `.swarm/conduct-<epic>.report.md`, the backlog's too, and `<time>` is the file's modification time in UTC, as `events.tsv` writes times.
+  The reports are listed from `.swarm`, not the board, since an epic's last story's PR deletes the epic file before its conductor reports.
+  The lead has not collected it while `events.tsv` has no ok `close` of the conductor, and no `close-when-idle` that closed it, since that time.
+  The line comes while a red main's fix-main is the step too, since collecting a report starts no build.
+  When no conductor of that name runs any more, the lead reads the report, then deletes it, as the `no conductor started: <conductor> is gone` line says.
+
+While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
+A record left by a conductor whose pane has closed still counts, since these lines read no herdr.
+After them, `next` prints what it printed before, in the same order.
+A front read that fails is a `warning:` line on stderr, and `next` goes on without its front lines.
+With no swarm binary to run, `next` prints no front lines and no warning, as `unblock` goes on without `_unblock-scan`.
+The front lines are worked out before `next` starts conductors for ready work, so a `conduct <epic>` line can name a conductor the same run's `started:` line then starts.
+The v0.40.0 retro (2026-12-07) found an epic with every dependency done and no conductor that had sat unseen for two weeks.
+In that time `next` named another epic's conductor, and its slow reads were cut at 30 seconds.
+On 2026-12-07 a conductor's report waited six hours uncollected, because the herdr read that would have shown its idle conductor was cut at 30 seconds (https://github.com/ashourixyz/swarm-dev/issues/1524).
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
@@ -172,7 +196,7 @@ on stderr in place of a traceback, so a check that keeps failing warns on every 
 warning when the check fails.
 The PR heads are read with gh only on a run's first read and then at most once every 5 minutes
 (`SWARM_LEAD_HEADS_EVERY`, 300 seconds). Each of those reads writes every review item's result to
-`.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call. A PR in review
+`.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call of their own; a due tick of the drive (below) reads gh in its reconcile and stalls. A PR in review
 therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
@@ -188,6 +212,33 @@ The lead handles each line at once and starts it again. It keeps what it last sa
 `.swarm/lead/seen`, so an item that lands between two runs wakes the next one. A new run stops
 any earlier one, so only one is ever watching. It edits the board only to write the fix-main story of a red
 base, through a run of its own, and to retire that story once the base reads fixed (both below).
+Its tick of the drive (below) makes every other change.
+
+**Each poll runs a tick of the drive, so the lead needs no loop of its own.**
+Before it reads the queue, each poll of `wait --lead` runs the binary's `_drive tick` (`cmd/swarm/drive.go`), unless `SWARM_LEAD_DRIVE` is `off`.
+A tick is due once 10 minutes have passed since the last one began, and at once when none has run; on the polls between, it prints nothing and runs nothing.
+One tick runs at a time: it holds `.swarm/drive/pid`, and a tick that finds a live holder does nothing.
+A newer `wait --lead` that takes over leaves the old run's tick to finish or die, and that lock covers both.
+A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own bash runs neither.
+It then does the steps a lead's `/loop` did by hand:
+- `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
+- `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
+- `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
+- `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
+- `swarm.sh step-up --resume <slug>` for a failed step-up that `stalls` lists, one story a tick and at most 3 times a story.
+- `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
+
+It never acts on a `kind: lead` story or epic, and never merges, releases or edits code.
+While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
+Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
+Those lines do not end the wait.
+Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
+A need is printed once while it stands, and again only after it goes away and comes back.
+A lock a dead tick left is the exception: its `need: lock: ...` line comes on every poll until the lead removes the lock, as no tick runs until then.
+A poll whose tick printed a `need:` line still reads the queue, then returns 0, as one with a queue item does.
+Neither kind of line goes into `.swarm/lead/seen` or logs a `lead-woken` line.
+The tick logs each step in events.tsv as `drive <form> ok|failed` ([reference-logs.md](reference-logs.md)).
+A tick that fails, such as one with no binary or a board it cannot read, prints a warning on stderr, and the wait goes on.
 
 **A story PR left unmerged, or conflicting with its base, wakes the lead too.** The same heads pass that
 reads the PR heads (on a run's first read, then at most once every `SWARM_LEAD_HEADS_EVERY` seconds) lists
@@ -947,7 +998,7 @@ A kept `collect` step is read again too, since collecting it changes no story or
 The board and the panes the hook checks to tell whether the step has started are read on every stop.
 The hook makes that decision in the swarm binary (`_lead-stop`), so a plugin copy with no binary yet lets every turn end.
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
-That suits a lead that `/loop` drives, which wakes on its own schedule.
+That suits a lead that waits on `wait --lead` between turns: each poll's tick of the drive (above) does the steps a `/loop` did.
 
 **The lead's Stop hook reads the project the session started in.**
 The hook looks for the lead from the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`), and from the shell's current folder only when there is none.
@@ -1198,6 +1249,16 @@ Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
 
+**`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
+Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).
+`--startable` then prints a `startable: <slug>` line for each ready story in that scope whose build has not started.
+That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
+An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
+Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.
+It then lets go of any lock it holds and exits 1 with `swarm: unblock: stopped after <N>s at <what it was reading>`: a story's file, or the board read it was in.
+Run it again.
+If it stops at the same place again, the read it names is the one that hangs.
+
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
 
@@ -1219,7 +1280,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
-- once its poll runs the drive (`swarm.sh _drive tick`, which nothing runs yet), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
+- once its poll runs the drive (`swarm.sh _drive tick`), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
 - once its poll runs the drive, a failed step-up that `swarm.sh stalls` lists, resumed one story a tick (`drive: step-up --resume <slug>`).
   It logs `drive step-up started on=<slug>` before each resume, so a tick killed in one still counts it.
   After three resumes since the first failure it stops, and says `need: step-up: <slug>'s step-up failed to start, and the drive's 3 resumes did not start it, exit: swarm.sh step-up --resume <slug> once the cause is fixed`.
@@ -1231,3 +1292,7 @@ One held because its merge of the base dropped base lines is `merge: <slug> <PR 
 One whose check could not run is `merge: <slug> <PR URL> (held: dropped base lines unchecked: <why>; exit: the user checks the merge by hand and merges it, or runs swarm.sh merge again)`.
 Every other exit but a KILL or a failure before the run starts prints one line too: `timeout:` at its timeout (exit 1), `replaced:` when a newer run stopped it (exit 143), and `wait-failed: exit <rc>` on an error, with that exit code ([§ The lead](reference-lead.md#the-lead)).
 `wait --lead 0` prints nothing when nothing is new.
+Each poll first runs a tick of the drive, unless `SWARM_LEAD_DRIVE` is `off` ([§ The lead](reference-lead.md#the-lead)).
+A tick prints `drive: <form>` for each step it ran, which does not end the wait.
+It prints `need: <line>` for each new thing that needs a person, which ends the wait with exit 0 once that poll's queue read is done.
+Each step is logged in events.tsv as `drive <form> ok|failed` ([reference-logs.md](reference-logs.md)).

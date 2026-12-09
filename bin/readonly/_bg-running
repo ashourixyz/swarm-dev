@@ -1,1 +1,1 @@
-_bg-running reads agents.tsv, the agent's session log and which processes hold its output files, and writes nothing.
+_bg-running writes nothing: it reads a session log and asks whether a process holds a task's output file

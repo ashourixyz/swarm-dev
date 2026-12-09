@@ -198,6 +198,9 @@ type Store interface {
 	// CreateExclusive makes path holding data, or fails with an error wrapping fs.ErrExist when
 	// path is there, as an open with O_CREAT|O_EXCL does. When the write fails it removes path again.
 	CreateExclusive(path string, data []byte) error
+	// MakeDir makes the folder path, or fails with an error wrapping fs.ErrExist when anything is
+	// there, as mkdir(2) does, so of two callers at once one makes it. Its parent must be there.
+	MakeDir(path string) error
 	// RemoveDir deletes the folder path when it is empty, never a file, returning the os error.
 	RemoveDir(path string) error
 	// Alive reports whether process pid runs, one another user owns too; false for a pid of 0 or
