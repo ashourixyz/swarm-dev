@@ -1,18 +1,39 @@
 # shellcheck shell=bash
 
-# The readers of this project's panes and of its agents' sessions are Go, which the binary's entries
-# run (binary_run):
-#   internal/panes: the tab records STATE_DIR keeps for the panes this project opened (PaneRecords,
-#     FirstRecord), where a pane sits (Labels.PaneWhere) and an agent's state (AgentState: its session's
-#     word, else herdr's for codex, no session recorded or a retired <name>-done).
-#   internal/sessions: Claude Code's own list and each agent's transcript, by the session id SessionID
-#     reads from agents.tsv: SessionState, LoginExpired, IsPrompt and TurnSince.
-#   internal/screen: what a pane shows: Claude Code's usage-limit dialog (UsageLimit), its input box and a
-#     brief left unsent in it (InputBox, UnsentBrief), and what a stuck pane waits on (StuckKind).
-#   internal/signing: whether the signer git uses in a worktree can sign its uncommitted work
-#     unprompted (Probe), which sign_blocked runs.
-#   internal/statusagents: status's Agents rows (the binary's _status-agents entry), which show an idle
-#     Claude agent whose login expired as auth, and one whose pane is on the usage-limit screen as usage-limit.
+# bin/lib/panes.py: the one reader of this project's panes in Python, which the python snippets here and in
+# merge.sh import. status and tidy read them through its Go copy, internal/panes (the binary's _status-agents
+# and _tidy-panes entries), so the two views agree.
+#   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
+#     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
+#   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
+#     for an empty pane) and s is session_state's answer for <name>: EMPTY (a start that failed),
+#     then from the session: working (busy), idle, WAITING (waiting; s[1] says on what), unknown or
+#     gone (both need a look). With no session (s None: codex, none recorded, or a retired
+#     <name>-done, which has no agents.tsv line of its own), herdr's word: WAITING (blocked on a
+#     prompt), working, retired (renamed by retire_agent), or herdr's own status.
+#   session_state(log, name, listing) -> (state, waitingFor) from Claude Code's own list: the newest
+#     agents.tsv (<log>) line for <name>, its session id, then that id's entry in <listing> (the
+#     text of `claude agents --json`, None when the call failed). state is busy, idle, waiting (with
+#     waitingFor, when the entry has it, on one line and cut to WHY_MAX characters), unknown (the
+#     call failed, or a status it does not know) or gone (no entry for the recorded session, or one
+#     with no status: Claude Code lists status only while the process is alive). None for an agent
+#     herdr must answer for: codex, no line, or a session of '-' (session_id's None).
+#   login_expired(log, name, projects) -> True when the last user or assistant entry in <name>'s
+#     transcript (<projects>/*/<session>.jsonl, the file cost finds) is Claude Code's "Login expired ·
+#     Please run /login": an assistant entry whose error field is authentication_failed. A prompt
+#     after it (a resume sent) clears it; Claude Code's own user entries do not (is_prompt: isMeta, a
+#     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
+#     pane and its <local-command-stdout>). A transcript that cannot be read is not
+#     expired. Never the pane.
+#   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
+#     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
+#     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
+#     with no prompt line (an input box) under them, so a prompt quoting the dialog is none;
+#     ("waiting", "") when it waits after that choice ("Usage limit reached" with "Continuing shortly"
+#     or "limit resets"); else None.
+#   status's view has no Python reader of its own: the binary's _status-agents entry (internal/statusagents)
+#     shows an idle Claude agent whose login expired as auth, and an agent whose pane is on the usage-limit
+#     screen as usage-limit. wait reads login_expired itself.
 
 # bin/lib/stall.py: the one stall rule and agent-to-story mapping, shared by `wait --stall` and the readers
 # that import it. herdr gives no time an agent entered its state, so a
@@ -699,19 +720,14 @@ start_agent() {
       record_event start-retry "${name}" "ok (${first})"
     fi
   fi
-  # A pane codex's settings beside its sandbox (set in the loop below). No update check: codex's startup
-  # prompt to upgrade takes the pane, and the brief then lands in a bare shell. Hooks off: codex opens a
-  # review dialog for an untrusted hook (herdr's, ~/.codex/hooks.json) when the brief starts the session,
-  # and the brief is lost behind it. Off trusts nothing; none runs here. Approvals never: a command the
-  # sandbox refuses (a git fetch, with the shell's network off) fails back to codex, which carries on,
-  # where a prompt would block its pane (https://github.com/ashourixyz/swarm-dev/issues/1388).
-  # codex_web sets its web search, worked out once per start so its line is said once.
-  local codex_args=() web
+  # A pane codex's settings beside its sandbox (set in the loop below): codex_web_search's flags, which
+  # internal/codexstart's Args gives with the reason for each (no update check, hooks off, approvals
+  # never, the effort and the web search). Worked out once per start, so its stderr line is said once.
+  local codex_args=() codex_lines flag
   if [[ "${kind}" == codex ]]; then
-    codex_args=(-c features.hooks=false -c "model_reasoning_effort=\"${effort}\"" -c check_for_update_on_startup=false
-      -c 'approval_policy="never"')
-    web="$(codex_web_search "${name}")"
-    codex_args+=(-c "web_search=\"${web}\"")
+    codex_lines="$(codex_web_search "${name}" "${effort}")" \
+      || die "${name}: could not work out the pane codex's start flags (the binary's _codex-web failed)"
+    while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines#*$'\n'}"
   fi
   # A freshly split pane is not always an available shell yet (agent_pane_busy): retry once. A refusal
   # that found no agent or pane (start_retryable) gets NOT_FOUND_RETRIES in all, each after a longer
@@ -819,38 +835,15 @@ codex_distrusts() {
     END { exit !found }' "${cfg}"
 }
 
-# codex_web_search <name> — the web_search value a pane codex starts with. codex_web = off: disabled.
-# live: live, unless codex's provider (codex_provider) is Bedrock, where a turn with search on fails
+# codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
+# then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
+# (cmd/swarm/codex_web.go). codex_web = off: disabled. live: live, unless the top-level model_provider
+# of codex's config.toml (CODEX_HOME, else ~/.codex) is Bedrock, where a turn with search on fails
 # ("web search is not supported for this request"): then disabled, with one line on stderr saying why.
-# Bedrock is codex's built-in id (amazon-bedrock) or the plain bedrock a user's own [model_providers]
-# table may name; no other id is guessed at, so a Bedrock provider under another name needs codex_web = off.
+# internal/codexstart's Provider reads only that key, so no other line of the file (which may hold a
+# provider's token) reaches the shell. Fails when the binary does.
 codex_web_search() {
-  local name="$1" provider
-  [[ "${CFG_codex_web:-live}" == live ]] || { echo disabled; return 0; }
-  provider="$(codex_provider)"
-  case "${provider}" in
-    bedrock|amazon-bedrock)
-      echo "swarm: ${name}: codex starts with web search off, as its provider (${provider}) cannot run it" >&2
-      echo disabled ;;
-    *) echo live ;;
-  esac
-}
-
-# codex_provider — codex's model_provider: the top-level model_provider key of codex's config.toml
-# (CODEX_HOME, else ~/.codex), the one place a pane codex takes it from, since the start passes no -c
-# model_provider of its own. Only that key is read: awk stops at the first table header and prints only
-# the value of the one line that sets it, so no other line of the file (which may hold a provider's
-# token) reaches the shell. A provider set in a profile is not read. Empty when the file does not set it.
-codex_provider() {
-  local v="" cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
-  [[ ! -f "${cfg}" ]] || v="$(awk '/^[[:space:]]*\[/ { exit }
-    /^[[:space:]]*model_provider[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); print; exit }' "${cfg}")" || v=""
-  # A TOML string, quoted either way: what its quotes hold, without a comment after it.
-  case "${v}" in
-    \"*) v="${v#\"}"; v="${v%%\"*}" ;;
-    \'*) v="${v#\'}"; v="${v%%\'*}" ;;
-  esac
-  printf '%s\n' "${v}"
+  binary_run _codex-web "$1" "$2" "${CODEX_HOME:-${HOME}/.codex}/config.toml"
 }
 
 # codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for

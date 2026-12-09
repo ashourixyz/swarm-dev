@@ -512,6 +512,12 @@ A PR that gh cannot read is skipped with a line saying so, and the child's Stack
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
 Every builder's brief says to merge no other story's branch, not even a parent's its branch starts on, unless a Stacked line or a restack nudge names it.
 A parent's code reaches the child through the parent's own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges.
+The guard refuses a builder's `git merge` or `git pull` of another story's branch, with or without a remote in front, unless the child's Stacked line or a restack nudge named that branch ([reference-merging.md § Merging](reference-merging.md#merging)).
+`.swarm/stack/<slug>` records the branches named: a stacked start writes the parents it merged in, never one it left out.
+Reconcile adds the parent when it sends the restack nudge, if the story already has a record.
+A start on the base writes an empty record, so no parent from an earlier build stays allowed.
+A story with no record, built before the guard existed, may merge any branch.
+The base, the builder's own branch and any branch that is not a story's are always allowed.
 
 **Stacking on a clash.** With `stack_on_clash = on`, a story need not wait for a story it only clashes with.
 A ready story with no open `depends_on`, no `held_by:` and no build yet looks at the stories whose `touches` clash with its own, in any epic, leaving out its parents and children.
@@ -1451,7 +1457,8 @@ Start a fresh conductor for one epic.
 Under `merge = agent` it refuses while Claude Code's settings have no allow rule for `swarm.sh merge` (§ Merging, the conduct preflight).
 
 **`swarm.sh next`**
-Print the next step on the first line, and why on the lines after it.
+Print the next step, and why on the lines after it.
+Before the step it prints its front lines from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
 While a conductor works, it also starts a conductor for any ready work that has none (§ Building).
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
 It reads herdr's agent list once and answers every later agent list from it.

@@ -1096,7 +1096,13 @@ for p in prs:
   return 0
 }
 
-# next_report — swarm.sh next: next_step's step (with conduct_ready's lines on a wait, then
+# next_report — swarm.sh next: first the binary's _next-front lines (a `conduct <epic>` for each active
+# epic with its dependencies closed and no conductor's tab record, then a `held <slug> ...` for each
+# held story; the held ones alone while main_red names a fix-main to build; then an idle: line for
+# each conductor report the lead has not collected), worked out from the board, its state,
+# .swarm/state, the report files and events.tsv alone and printed at once, before
+# report_start and the herdr read, so no deadline can cut them; a failed read of them is a warning on
+# stderr (with no binary, none and no warning). Then next_step's step (with conduct_ready's lines on a wait, then
 # conductors_queued's, after its why), its release-held: line, unlisted_prs' unlisted: lines (the last
 # read), report_skipped's skipped: line, then idle_lines' for it. All are worked out first
 # and written in one go with SIGPIPE ignored and a write error dropped, so a reader that stops after
@@ -1109,10 +1115,19 @@ for p in prs:
 # end however long it takes: a start cut partway would leave a pane with no conductor. The writes
 # (next_seen's, conduct_ready's events) read nothing next_reads changes.
 next_report() {
-  local tmp step idle queued rest started skipped unlisted
+  local tmp step idle queued rest started skipped unlisted front red rc
   # Local, so the list read below never reaches a later lead_agents.
   # shellcheck disable=SC2034 # no_agent_lines reads them
   local LEAD_AGENTS="" LEAD_AGENTS_OK="" LEAD_AGENTS_READ=1
+  # A red main's fix-main (main_red, from the board and events.tsv alone) comes ahead of every build, so
+  # while it is due the front lines are the held ones only.
+  red="$(main_red)"
+  # binary_run's own die (exit 1) is a copy with no binary: next goes on without its front lines, as
+  # unblock goes on without _unblock-scan. Any other failure is a read that failed, and says so.
+  front="$(binary_run _next-front ${red:+--held-only} 2>/dev/null)" || {
+    rc=$?; front=""; [[ ${rc} == 1 ]] || echo "warning: next's front lines could not be read (exit ${rc})" >&2; }
+  # In a subshell with SIGPIPE ignored, so a reader that stops after them leaves next running on.
+  [[ -z "${front}" ]] || { ( trap '' PIPE; printf '%s\n' "${front}" ) 2>/dev/null || true; }
   tmp="$(mktemp)" || die "next: cannot make a temp file"
   report_start || die "next: cannot set the report's deadline (perl)"
   # shellcheck disable=SC2064 # the path is fixed now
@@ -1150,8 +1165,9 @@ next_report() {
   [[ -z "${unlisted}" ]] || step+=$'\n'"${unlisted}"
   [[ -z "${skipped}" ]] || step+=$'\n'"${skipped}"
   idle="$(idle_lines "${step%%$'\n'*}")"
-  trap '' PIPE
-  printf '%s\n' "${step}" ${idle:+"${idle}"} 2>/dev/null || true
+  # In a subshell too: bash 3.2 keeps a write that failed on a closed pipe in its stdout buffer, and the
+  # next command substitution (run_time_end's now_ms) takes that text in front of its own.
+  ( trap '' PIPE; printf '%s\n' "${step}" ${idle:+"${idle}"} ) 2>/dev/null || true
 }
 
 # next_seen — add the no-agent: line next_step named (NEXT_NO_AGENT) to NEXT_SEEN, and after a read

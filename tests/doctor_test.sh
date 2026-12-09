@@ -89,7 +89,7 @@ doc() {
     ln -s "${PIECES}/${n}" "${bin}/${n}"
   done
   rc=0
-  (cd "${P}" && env -u SWARM_PROJECT HERDR_ENV="${IN_HERDR-1}" HOME="${H}" CLAUDE_CONFIG_DIR="${CC}" PATH="${bin}:${SYS}" \
+  (cd "${P}" && env -u SWARM_PROJECT -u CODEX_HOME HERDR_ENV="${IN_HERDR-1}" HOME="${H}" CLAUDE_CONFIG_DIR="${CC}" PATH="${bin}:${SYS}" \
     "${BASH_BIN}" "${SWARM}" doctor > "${ROOT}/out" 2> "${ROOT}/err") || rc=$?
 }
 
@@ -117,7 +117,7 @@ ok: origin: github.com/o/r
 ok: python3: Python 3.12.1
 ok: sha256: sha256sum or shasum is on PATH
 ok: bash: on PATH
-ok: codex: on PATH
+ok: codex: provider not set in config.toml (codex's default), codex_web live: live (a pane codex's search; codex exec review never searches)
 ok: swarm binary: fetched or built; doctor runs in it
 ok: merge rule: permissions.allow lets swarm.sh merge run
 WANT

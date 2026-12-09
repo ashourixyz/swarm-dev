@@ -190,6 +190,8 @@ clean_wt() {
 }
 # shellcheck disable=SC2016 # the backticks are the brief's
 LEFT_R2='r2 is left out, as its branch conflicts with r1 in f.txt: its code is not in yours. It reaches your branch through `main` once its PR merges, when `swarm.sh status` says to merge `origin/main` in.'
+# An earlier build's record named r2: the new start must drop it, as r2 is left out this time.
+mkdir -p "${p}/.swarm/stack" && echo story/r2 > "${p}/.swarm/stack/pair"
 rc=0; out="$(run story pair)" || rc=$?
 brief="$(cat "${p}/.swarm/briefs/pair.md" 2>&1 || true)"
 # shellcheck disable=SC2016 # the backticks are the brief's
@@ -202,6 +204,10 @@ rc=0; out="$(run story clash)" || rc=$?
 check "three parents, only the third conflicting: the second is merged in and the third left out, the worktree clean with no merge in progress" \
   "0|yes|yes|no|status ''|ok (on r3 r1; left r2: conflicts with r1 in f.txt)|yes" \
   "${rc}|$(in_wt clash r3)|$(in_wt clash r1)|$(in_wt clash r2)|$(clean_wt clash)|$(stacked_of clash)|$(has "${LEFT_R2}" "$(cat "${p}/.swarm/briefs/clash.md" 2>&1 || true)")"
+# If a stacked start stops recording its parents for the guard, or records one it left out, the guard
+# refuses the Stacked line's merge or lets the conflicting one through, and this goes red.
+check "the stacked starts record each parent merged in, and not r2, in .swarm/stack/<slug>, an earlier build's line dropped" "story/p|story/r3 story/r1|story/r1" \
+  "$(cat "${p}/.swarm/stack/child" 2>&1)|$(paste -sd ' ' - < "${p}/.swarm/stack/clash" 2>&1)|$(cat "${p}/.swarm/stack/pair" 2>&1)"
 # parents_of <child> [on|left] — merge.sh's stacked_parents over this project's events.tsv, with the
 # bin/lib files it needs sourced in swarm.sh's order (events_tail_merge_test.sh's lib does the same).
 # shellcheck disable=SC2034 # the sourced files read these
@@ -271,8 +277,13 @@ out="$(run unblock)"
 check "once its parents finish, a held story with no worktree (a branch alone too) is readied plainly, without held_by: or prs:" \
   "yes|yes|||" "$(grep -qx 'ready: marked' <<< "${out}" && echo yes || echo no)|$(grep -qx 'ready: brh' <<< "${out}" && echo yes || echo no)|$(
   fm marked held_by)$(fm brh held_by)|$(fm marked prs)$(fm brh prs)|"
+echo story/old > "${p}/.swarm/stack/marked"   # an earlier stacked build's record
 run story marked >/dev/null || true
 check "and one with no build left starts fresh" "yes" "$(exists "${ROOT}/svc-wt/marked")"
+# If a build on the base keeps an earlier build's record, or leaves none (which allows every merge),
+# the guard lets its builder merge a parent no Stacked line names, and this goes red.
+check "  ... and its start on the base empties the record an earlier stacked build left" "yes|0" \
+  "$(exists "${p}/.swarm/stack/marked")|$(wc -c < "${p}/.swarm/stack/marked" 2>&1 | tr -d ' ')"
 
 # --- story --strict leaves the child's own parents out of the overlap check, and no other story.
 item "${b}" stories/pa.md "status: review" "kind: code" "repo: svc" "prs: ${URL}/pa" "touches: [bin/x.sh:f]"

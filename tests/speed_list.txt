@@ -5,6 +5,7 @@ archive_session
 bg_running_monitor
 codex_declines
 config
+dataset
 dropped_entry_scan
 fix_main_slug_story_planner
 flow_sections
@@ -40,6 +41,7 @@ trusted_git
 turn_over_ended
 unblock_scan
 usage
+usage_estimate
 watch_waiting
 where
 finished_story_merge

@@ -96,6 +96,9 @@ prompts() { grep -c '^agent prompt ' "${ROOT}/keys.log" 2>/dev/null || true; }
 fails=0
 is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi; }
 
+# c1's record, as its stacked start would have left it (an empty one is enough); c2 to c9 have none,
+# as builds started before the guard read one.
+mkdir -p "${P}/.swarm/stack" && : > "${P}/.swarm/stack/c1"
 out="$(run reconcile)"
 is "the parent merged: only the stacked child with a builder it can tell is prompted, in its pane" \
   "1|agent prompt w:1" "$(prompts)|$(grep -o '^agent prompt w:[0-9]*' "${ROOT}/keys.log" 2>/dev/null)"
@@ -106,6 +109,12 @@ is "the nudge names the parent's PR, the child's and the base to merge in" "yes|
 # a merge whose Go may not build (a sibling story's file redeclaring a name), and this goes red.
 is "the nudge has the builder build and vet the Go after the base merge, before the push" "yes" \
   "$(awk '/git merge origin\/main/ { m = NR } /go build \.\/\.\.\. && go vet \.\/\.\.\./ { b = NR } /and push\./ { p = NR } END { print (m && b > m && p > b) ? "yes" : "no" }' <<< "${nudge}")"
+# If reconcile stops recording the parent beside the nudge, the guard refuses c1's builder a merge of
+# story/p, and this goes red.
+is "the nudge's parent is in c1's .swarm/stack/c1, which the guard reads" "story/p" "$(cat "${P}/.swarm/stack/c1" 2>&1)"
+# If the nudge makes a record for a build from before the guard, its other open parents' Stacked lines
+# are refused, and this goes red.
+is "  ... and c8, whose nudge was written too but which had no record, still has none" "no" "$([[ -e "${P}/.swarm/stack/c8" ]] && echo yes || echo no)"
 is "reconcile says what it did for each stacked child" "yes|yes" \
   "$(grep -qF "restacked: c1 ${U}/11 (parent p merged): told c1" <<< "${out}" && echo yes || echo "no: ${out}")|$(grep -qF "restack: c2 ${U}/12 (parent p merged) has no builder to tell, so wait --lead lists it" <<< "${out}" && echo yes || echo no)"
 is "nothing for the stories not stacked on p's PR" "" "$(grep -E 'c3|c4|c5|c6' <<< "${out}" | grep -i restack || true)"

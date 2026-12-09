@@ -11,6 +11,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/codexstart"
 	"github.com/redscaresu/swarm-dev/internal/doctor"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/trust"
@@ -30,6 +31,14 @@ const (
 	envHerdr        = "HERDR_ENV"
 	envClaudeConfig = "CLAUDE_CONFIG_DIR"
 	envUserHome     = "HOME"
+	envCodexHome    = "CODEX_HOME"
+)
+
+// codexDir and codexConfig are codex's own folder under HOME, used when CODEX_HOME is unset, and its
+// config file in that folder, as bash's codex_web_search names it.
+const (
+	codexDir    = ".codex"
+	codexConfig = "config.toml"
 )
 
 // ghShimDir is the last element of a folder of swarm-dev's gh shim, which bin/swarm.sh puts first on
@@ -66,8 +75,10 @@ func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 		Bash:         on("bash"),
 		Codex:        on("codex"),
 		CodexSetting: settingOf(c, "codex"),
+		CodexWeb:     settingOf(c, codexWebSetting),
 		MergeSetting: settingOf(c, "merge"),
 	}
+	f.CodexProvider = codexProvider(c.store)
 	var inGit bool
 	f.Root, inGit = doctorRoot(c, repo, f.Git)
 	config, err := c.store.ReadFile(filepath.Join(claudeHome(), ".claude.json"))
@@ -146,6 +157,20 @@ func claudeHome() string {
 		return d
 	}
 	return os.Getenv(envUserHome)
+}
+
+// codexProvider is codex's model_provider, codexstart.Provider over its config.toml (under CODEX_HOME,
+// else HOME's .codex), read through the store. A file it cannot read sets none, as _codex-web reads it.
+func codexProvider(st iface.Store) string {
+	dir := os.Getenv(envCodexHome)
+	if dir == "" {
+		dir = filepath.Join(os.Getenv(envUserHome), codexDir)
+	}
+	data, err := st.ReadFile(filepath.Join(dir, codexConfig))
+	if err != nil {
+		return ""
+	}
+	return codexstart.Provider(string(data))
 }
 
 // userSettings is the user's Claude Code settings file, as bin/lib/lifecycle.sh's user_settings names it.

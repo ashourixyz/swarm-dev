@@ -47,3 +47,63 @@ func TestDoctorArguments(t *testing.T) {
 		t.Errorf("doctor --fix: code %d, stdout %q, writes %v; want %d and nothing", got.code, got.stdout, got.writes, exitUsage)
 	}
 }
+
+// If doctor stops reading codex's config.toml (under CODEX_HOME, else HOME's .codex), reads it past
+// codexstart.Provider's rules, or stops passing the codex_web setting to the codex line, the line
+// names the wrong provider or search and this goes red. PATH holds only codex, so no probe starts.
+func TestDoctorCodexProvider(t *testing.T) {
+	cases := []struct{ name, config, web, inHome, want string }{
+		{"no codex config", "", "live", "",
+			"ok: codex: provider not set in config.toml (codex's default), codex_web live: live"},
+		{"openai with live", "model_provider = \"openai\"\n", "live", "",
+			"ok: codex: provider openai, codex_web live: live"},
+		{"bedrock with live turns search off", "model_provider = \"bedrock\"\n", "live", "",
+			"ok: codex: provider bedrock, codex_web live: off, as Bedrock cannot search"},
+		{"codex_web off", "model_provider = \"openai\"\n", "off", "",
+			"ok: codex: provider openai, codex_web off: off"},
+		{"HOME's .codex with no CODEX_HOME", "", "live", "model_provider = \"bedrock\"\n",
+			"ok: codex: provider bedrock, codex_web live: off, as Bedrock cannot search"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			bin, home, codexHome := filepath.Join(root, "bin"), filepath.Join(root, "home"), filepath.Join(root, "codex")
+			for _, d := range []string{bin, filepath.Join(home, ".codex"), codexHome} {
+				if err := os.MkdirAll(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin)
+			t.Setenv("HOME", home)
+			t.Setenv("CLAUDE_CONFIG_DIR", home)
+			t.Setenv("CODEX_HOME", codexHome)
+			if c.inHome != "" {
+				t.Setenv("CODEX_HOME", "")
+				if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), []byte(c.inHome), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.config != "" {
+				if err := os.WriteFile(filepath.Join(codexHome, "config.toml"), []byte(c.config), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			env := append(handoff("", ""), "SWARMDEV_CFG_codex=on", "SWARMDEV_SRC_codex=config",
+				"SWARMDEV_CFG_codex_web="+c.web, "SWARMDEV_SRC_codex_web=config")
+			got := runFixture(t, env, "", "doctor")
+			var line string
+			for _, l := range strings.Split(got.stdout, "\n") {
+				if strings.HasPrefix(l, "ok: codex: ") {
+					line = l
+				}
+			}
+			want := c.want + " (a pane codex's search; codex exec review never searches)"
+			if line != want {
+				t.Errorf("codex line %q, want %q; stdout:\n%s", line, want, got.stdout)
+			}
+		})
+	}
+}

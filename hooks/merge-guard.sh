@@ -19,9 +19,15 @@
 # gh pr checks in a while/until loop's condition or body (not a while read loop): swarm.sh wait-pr exits on red, a conflict and a deadline.
 # So is its make test (or make -C <dir> test) with no TESTS=, where make runs in a checkout with
 # scripts/select-tests.sh: select-tests.sh --run runs the tests a change maps to, and CI's sharded run is the full suite.
+# So is its git merge or pull of another story's branch (story/<slug>, behind a remote or not) that no Stacked line or
+# restack nudge named for the story/<slug> branch it runs on, read past an if or loop condition and env, timeout or
+# nohup: the swarm binary's `_stack-allow check` (cmd/swarm/stack_allow.go) decides, from the .swarm/stack/<slug>
+# of the board that started the agent (SWARM_PROJECT), else of the project the merge runs in. A slug with no record
+# (a build from before the guard) and a call with no binary to ask pass. This rule alone also reads an agent's call
+# outside any swarm project, when its SWARM_PROJECT names a board: a story whose repo: is another repo.
 # Those rules fail open on an error of their own. Each block appends an incident line, `merge-blocked: <form>` or `guard-blocked:
 # <form>`, to the project's .swarm/events.tsv, with slug= and role= for an agent's call and version= the plugin's, unless the
-# project is the checkout the tests run from (SWARM_FORBID_PROJECT). Outside a swarm project it allows all.
+# project is the checkout the tests run from (SWARM_FORBID_PROJECT). Outside a swarm project it allows all but that rule.
 set -uo pipefail
 
 input="$(cat)"
@@ -84,6 +90,11 @@ SEP = " ~~ "  # what parts an events.tsv outcome from its key=value tail: agents
 FIELD = re.compile(r"[a-z_]+=\S+")  # a tail field append_event keeps: key [a-z_]+, value with no whitespace
 NAME_MAX = 32  # swarm.sh's AGENT_NAME_MAX: agent_name cuts an agent's name to this many characters
 BUILDER_ROLES = {"code", "code-risky", "code-sonnet", "docs", "chore", "escalate", "verify"}  # swarm.sh's BUILDER_ROLES
+# git's own options that take the next word as their value (git --git-dir <dir> merge ...)
+GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--attr-source"}
+STORY_MERGES = {"merge", "pull"}  # git subcommands that take a branch in, which _stack-allow check reads
+STACK_REFUSED = 3  # _stack-allow check's exit for a refused merge (cmd/swarm/stack_allow.go's stackAllowRefused)
+STACK_SECONDS = 10  # how long the binary's check may take before the rule lets the call through
 PIPES = itertools.count()
 MESSAGE = """merge-guard: blocked ({}). In a swarm project only `swarm.sh merge <PR URL>`, run alone,
 merges a PR (docs/reference.md § Merging). Text that only mentions a merge, such as a PR body, can go
@@ -331,11 +342,13 @@ def check_code(b, rest, fed):
         raise Blocked("a merge fed to %s" % b)
 
 
-def guard(code, cwd):
+def guard(code, cwd, stories_only=False):
     """Raise Unsafe on a command that can lose work: a cd before ;, git checkout over a file with
     uncommitted changes, git reset --hard, restore or clean dropping work in a swarm project's main
     checkout and, in a swarm agent's session, git moving or resetting the main checkout, a kill
-    by pattern, a CI wait of its own and a make test of the whole suite."""
+    by pattern, a CI wait of its own, a make test of the whole suite and a merge of another story's
+    branch (story_merge). With stories_only, for an agent's call outside any swarm project, only the
+    last rule runs, and a cd only moves where the commands after it run."""
     home = cwd if os.environ.get("SWARM_AGENT") else None
     sh = Shell(code.strip())
     sh.parse()
@@ -352,12 +365,16 @@ def guard(code, cwd):
             loops = loops[:-1]
         args = list(itertools.dropwhile(lambda w: ASSIGNMENT.match(w) or w in OPENERS, cmd["words"]))
         name = os.path.basename(args[0]) if args else ""
+        if home:
+            story_git(d, cmd["words"])
         if name == "cd" and not cmd["nested"]:  # a cd in $( ) moves nothing outside it
-            if cmd["end"] == ";":
+            if cmd["end"] == ";" and not stories_only:
                 raise Unsafe("cd before ;", "If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`", cd_rewrite(code))
             # ponytail: no subshell scoping, so a cd inside ( ) still moves d for the commands after it.
             t = next((w for w in args[1:] if w == "-" or not w.startswith("-")), "~")
             d = None if t == "-" else at(d, t)
+        elif stories_only:
+            continue
         elif name == "git":
             check_git(d, args[1:], home)
         elif home and (name in PATTERN_KILLS or (name == "kill" and kills_others(args[1:]))):
@@ -368,12 +385,11 @@ def guard(code, cwd):
             raise Unsafe("make test with no TESTS", "It runs the whole suite, for an hour or more: run `scripts/select-tests.sh --run` for the tests your change maps to, or `make test TESTS=<files>`. CI's sharded run is the full suite")
 
 
-def runs_suite(d, words):
-    """Whether words, one simple command run from d, run make's test target with no TESTS= (or an
-    empty one; the last one counts) where make runs in a checkout with SELECT_TESTS. It reads past
-    assignments before make, and past WRAPPERS with their options and values (env -u X, timeout -k
-    10 600) to the command they run. It follows env's -C and --chdir, and make's -C and --directory.
-    False when that folder cannot be told."""
+def unwrap(d, words):
+    """Where words, one simple command run from d, start the command they run, and the folder it runs
+    in: (folder, index). It reads past assignments and LEADS before it, and past WRAPPERS with their
+    options and values (env -u X, timeout -k 10 600). It follows env's -C and --chdir; the folder is
+    None when that cannot be told."""
     k = next((j for j, w in enumerate(words) if not (ASSIGNMENT.match(w) or w in LEADS)), len(words))
     while k < len(words) and os.path.basename(words[k]) in WRAPPERS:
         b, k = os.path.basename(words[k]), k + 1
@@ -389,6 +405,15 @@ def runs_suite(d, words):
                 k += 1
             else:
                 break
+    return d, k
+
+
+def runs_suite(d, words):
+    """Whether words, one simple command run from d, run make's test target with no TESTS= (or an
+    empty one; the last one counts) where make runs in a checkout with SELECT_TESTS. It reads past
+    what unwrap reads past (assignments, LEADS, WRAPPERS with their options and values) to make, and
+    follows env's -C and --chdir, and make's -C and --directory. False when that folder cannot be told."""
+    d, k = unwrap(d, words)
     if k >= len(words) or os.path.basename(words[k]) not in MAKES:
         return False
     value, targets, k = "", [], k + 1
@@ -423,11 +448,7 @@ def kills_others(words):
 
 def check_git(d, words, home):
     """One git command run from d; home is the call's cwd in a swarm agent's session, else None."""
-    while words[:1] and words[0].startswith("-"):  # git's own options, before the subcommand
-        if words[0] in ("-C", "-c") and len(words) > 1:
-            d = at(d, words[1]) if words[0] == "-C" else d
-            words = words[1:]
-        words = words[1:]
+    d, words, _ = git_args(d, words)
     if d is None or not words:
         return
     sub, rest = words[0], words[1:]
@@ -446,6 +467,63 @@ def check_git(d, words, home):
     if sub == "checkout" and drops_changes(d, rest):
         raise Unsafe("git checkout over uncommitted changes",
                      "git checkout drops them: back up with cp, then restore from the copy")
+
+
+def git_args(d, words):
+    """git's words past its own options, from its subcommand on, the folder it runs in (d, or where -C
+    moves it; None when that cannot be told) and those options as given. An option in GIT_VALUES takes
+    the next word as its value, unless = joins it."""
+    k = 0
+    while k < len(words) and words[k].startswith("-"):  # git's own options, before the subcommand
+        if words[k] == "-C" and k + 1 < len(words):
+            d = at(d, words[k + 1])
+        k += 2 if words[k] in GIT_VALUES else 1
+    return d, words[k:], words[:k]
+
+
+def story_git(d, words):
+    """story_merge for words, one simple command run from d in an agent's session, when it is a git
+    merge or pull: read past what unwrap reads past (if git merge ..., env X=1 git merge ...,
+    timeout 60 git pull ...) and git's own options. An error of the rule's own, a binary that cannot
+    run or a check past STACK_SECONDS, lets this command through and leaves the other rules to run on
+    the rest of the call."""
+    d, k = unwrap(d, words)
+    if d is None or k >= len(words) or os.path.basename(words[k]) != "git":
+        return
+    at_d, words, opts = git_args(d, words[k + 1:])
+    if at_d is not None and words[:1] and words[0] in STORY_MERGES:
+        try:
+            story_merge(d, opts, at_d, words)
+        except Unsafe:
+            raise
+        except Exception:
+            pass
+
+
+def story_merge(d, opts, at_d, words):
+    """Raise Unsafe when an agent's git <opts> <words> (merge or pull), run from d, takes in another
+    story's branch that no Stacked line or restack nudge named for the branch it merges into: the
+    branch git <opts> reads from d, so -C, --git-dir and --work-tree count. The binary decides, as
+    `_stack-allow check <project> <branch> <words>` (cmd/swarm/stack_allow.go), from the project's
+    .swarm/stack/<slug>. The project is the board that started the agent (SWARM_PROJECT, which
+    swarm.sh sets for every agent and which a story in another repo needs), else the one the checkout
+    git <opts> works in is in (at_d, where -C moves the call, when git cannot say). A call none of whose words says story/ never reaches the binary. With no
+    binary, or any exit but STACK_REFUSED, it allows, as the other rules here fail open."""
+    if not any("story/" in w for w in words[1:]):
+        return
+    b = sys.argv[3] if len(sys.argv) > 3 else ""
+    p = os.environ.get("SWARM_PROJECT") or ""
+    if not (os.path.isabs(p) and os.path.isdir(p)):
+        top = (git(d, *opts, "rev-parse", "--show-toplevel") or "").strip()
+        p = project(top or at_d)
+        p = p and (main_checkout(p) or p)
+    if not (b and os.path.isfile(b) and os.access(b, os.X_OK)) or not p:
+        return
+    branch = (git(d, *opts, "symbolic-ref", "--quiet", "--short", "HEAD") or "").strip()
+    r = subprocess.run([b, "_stack-allow", "check", p, branch, *words], stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, timeout=STACK_SECONDS)
+    if r.returncode == STACK_REFUSED and r.stdout.strip():
+        raise Unsafe("merge of another story's branch", r.stdout.strip())
 
 
 def reads_only(sub, rest):
@@ -658,6 +736,17 @@ def project(cwd):
     return swarm_dir(d) or swarm_dir(main_checkout(d))
 
 
+def agent_board():
+    """The board that started a swarm agent, SWARM_PROJECT as swarm.sh sets it, when it holds a
+    .claude/swarm/config; None in the lead's session (no SWARM_AGENT) or when it names none. A story
+    whose repo: is another repo has its worktree outside every swarm project, where only story_merge
+    reads the call, through this board."""
+    p = os.environ.get("SWARM_PROJECT") or ""
+    if os.environ.get("SWARM_AGENT") and os.path.isabs(p) and os.path.isfile(os.path.join(p, ".claude", "swarm", "config")):
+        return os.path.realpath(p)
+    return None
+
+
 def forbidden(d):
     """d, a main checkout, is the checkout the tests run from (SWARM_FORBID_PROJECT, which
     tests/test_helpers.sh and scripts/test.sh set), compared by physical path as swarm.sh compares it."""
@@ -743,11 +832,14 @@ def main():
         code = (call.get("tool_input") or {}).get("command")
         cwd = os.path.realpath(call.get("cwd") or os.getcwd())
         d = project(cwd)
+        stories_only = not d
+        d = d or agent_board()
         if not d or not isinstance(code, str):
             return 0
-        check(code)
+        if not stories_only:
+            check(code)
         try:
-            guard(code, cwd)
+            guard(code, cwd, stories_only)
         except Unsafe:
             raise
         except Exception:  # the lose-work rules fail open: an error of theirs never refuses a call
@@ -768,7 +860,12 @@ def main():
 sys.exit(main())
 PY
 
-python3 -I -c "${prog}" "${says}" "$(dirname "$0")/../.claude-plugin/plugin.json" <<< "${input}"
+# The swarm binary, by bin/lib/binary.sh's binary_find rule as lead-stop.sh writes it: SWARMDEV_BIN when it
+# is set (a bare name is a file in the cwd, never a PATH lookup), else <root>/swarm. The rule that reads
+# it checks that it is an executable file.
+if [[ -n "${SWARMDEV_BIN+set}" ]]; then bin="${SWARMDEV_BIN}"; else bin="$(dirname "$0")/../swarm"; fi
+[[ "${bin}" == */* ]] || bin="./${bin}"
+python3 -I -c "${prog}" "${says}" "$(dirname "$0")/../.claude-plugin/plugin.json" "${bin}" <<< "${input}"
 rc=$?
 [[ ${rc} -ne 0 && ${rc} -ne 2 ]] || exit "${rc}"
 [[ ${says} == merge ]] || exit 0
