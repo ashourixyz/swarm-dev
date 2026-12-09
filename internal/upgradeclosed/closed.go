@@ -21,7 +21,7 @@ import (
 
 // ErrNoList is Check's error when Claude Code's listing was read but is no JSON list: no session
 // reads gone then, and the agents missing from herdr are still given.
-var ErrNoList = errors.New("Claude Code's list of its sessions is no JSON list")
+var ErrNoList = errors.New("claude agents --json gave no JSON list")
 
 // The fields of agents.tsv's 7-field lines that the check reads, counted from 0.
 const (
