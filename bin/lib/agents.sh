@@ -24,20 +24,24 @@
 #     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
 #     pane and its <local-command-stdout>). A transcript that cannot be read is not
 #     expired. Never the pane.
-#   sign_blocked(worktree) -> blocked, clear or unknown: whether the signer git is set to use in
-#     <worktree> can sign its uncommitted work unprompted. blocked only when the worktree's effective git
-#     config has commit.gpgsign true, git status --porcelain is not empty and that signer cannot sign:
-#     for gpg.format openpgp (the default), gpg-agent caches no passphrase for the keygrip of the (sub)key
-#     `gpg -u` signs with (user.signingkey, else the committer's `Name <email>`, as git passes it; the
-#     newest signing subkey before the primary, or the one a trailing ! names), asked with KEYINFO of
-#     the gpg-connect-agent beside the gpg git runs (gpg.program or gpg.openpgp.program, else gpg on
-#     PATH), never one found on PATH; for ssh, user.signingkey is a public key (a key:: or ssh- literal,
-#     or a .pub path with no file at its private key path beside it) that ssh-add -L does not list (an
-#     empty or locked agent included). clear with gpgsign off or a clean tree (before any signer call),
-#     a cached key, one with no passphrase, or a listed ssh key. unknown for x509, a private ssh key file
-#     (never opened; nor is the one beside a .pub, only checked to exist), an agent ssh-add cannot reach,
-#     anything else it cannot read, and a call past SIGN_SECONDS (killed).
-#     It never signs or prompts, never runs gpg.ssh.program, and prints no key.
+#   bg_running(log, name, projects, stall_minutes="", now="") -> True when <name>'s transcript (as
+#     login_expired finds it) has a background task it started (a tool result's backgroundTaskId, an
+#     async_launched agentId, or a Monitor call's taskId; a task-list tool's taskId is none) with no
+#     <task-notification> for that <task-id> carrying a <status> since: the session
+#     waits on it, so its quiet pane is no stall. A check-in on a running shell has no <status> and
+#     ends nothing. Sidechain entries are skipped. A transcript that cannot be read has none. With
+#     stall_minutes, only a task whose launch entry is logged less than TEST_RUN_STALLS times that
+#     before <now> (epoch; default the clock) counts: a server left running in the background, or a
+#     shell hung on a read that never ends, is no work. A launch entry with no UTC timestamp is too
+#     old to count. The shell bg_running passes stall_minutes always, so every caller has the bound.
+#     A background Bash call that is only swarm.sh waits (panes.py's swarm_wait: wait, watch, wait-pr or
+#     merge, each with an end of its own, and shell glue) counts at any age, so a conductor on a long
+#     watch is not stuck. A test suite still running in the pane has no such limit (test_running).
+#     A background Bash task whose launch result names its output file (.../tasks/<id>.output) counts
+#     only while a process holds that file open (task_ended, over /proc or lsof): once the task's shell
+#     and all it started have exited it is no life, notified or not, as on 2026-11-15, when three
+#     builders sat idle for 3 hours on test runs that had ended. A file that is gone, or a process list
+#     that cannot be read, leaves the task counting.
 #   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
 #     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
 #     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
@@ -1482,14 +1486,23 @@ bg_running() {
 }
 
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
-# <worktree> can sign its uncommitted work unprompted (panes.py's sign_blocked, over git and gpg-agent or
-# ssh-agent, never a pane), and succeed only on blocked.
-sign_blocked() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import sign_blocked
-s = sign_blocked(sys.argv[1]); print(s); sys.exit(0 if s == "blocked" else 1)' "$1"
-}
+# <worktree> can sign its uncommitted work unprompted, over git and gpg-agent or ssh-agent, never a pane,
+# and succeed only on blocked. The binary's _sign-blocked entry (cmd/swarm/sign_blocked.go,
+# internal/signing) answers. blocked only when the worktree's effective git config has commit.gpgsign
+# true, git status --porcelain is not empty and that signer cannot sign: for gpg.format openpgp (the
+# default), gpg-agent caches no passphrase for the keygrip of the (sub)key `gpg -u` signs with
+# (user.signingkey, else the committer's `Name <email>`, as git passes it; the newest signing subkey
+# before the primary, or the one a trailing ! names), asked with KEYINFO of the gpg-connect-agent beside
+# the gpg git runs (gpg.program or gpg.openpgp.program, else gpg on PATH), never one found on PATH; for
+# ssh, user.signingkey is a public key (a key:: or ssh- literal, or a .pub path with no file at its
+# private key path beside it) that ssh-add -L does not list (an empty or locked agent included). clear
+# with gpgsign off or a clean tree (before any signer call), a cached key, one with no passphrase, or a
+# listed ssh key. unknown for x509, a private ssh key file (never opened; nor is the one beside a .pub,
+# only checked to exist), an agent ssh-add cannot reach, anything else it cannot read, and a call past
+# 5 s (killed with its process group). It never signs or prompts, never runs gpg.ssh.program, prints no
+# key, writes no file and takes no lock. binary_run runs in a subshell of its own: with no binary, or a
+# build that fails, it dies, and that ends the subshell alone, so the caller reads no verdict.
+sign_blocked() { ( binary_run _sign-blocked "$1" ); }
 
 # test_running <target> — succeed when a process under pane <target>'s shell runs a test suite, however
 # long ago it started: the agent is working, however quiet (no TEST_RUN_STALLS limit: a builder's own full

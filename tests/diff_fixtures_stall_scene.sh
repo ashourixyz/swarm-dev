@@ -16,13 +16,12 @@
 #   <dir>/bin/herdr              a herdr stub: agent list and pane list show <name> working in w:7, agent
 #                                read prints one line, agent wait returns at once, and pane process-info
 #                                prints nothing, so no test run is seen and no command is named
-#   <dir>/bin/claude             tests/claude_stub.sh, whose agents --json lists the session busy
+#   <dir>/bin/claude             a claude stub whose agents --json lists the session busy; any other call fails
 # It sets SCENE_PROJ, SCENE_WT, SCENE_LOG (the session log), SCENE_BIN (put it first on PATH, or name its
 # herdr as FX_HERDR) and SCENE_ENV, the NAME=value words a wait on the scene takes: the project, herdr's
 # pane, CLAUDE_PROJECTS_DIR, the claude stub's list, a 1 s stall poll and a wait begun <minutes> ago.
 stall_scene() {
-  local dir="$1" name="$2" at here iso
-  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  local dir="$1" name="$2" at iso
   at=$(($(date +%s) - $3 * 60))
   SCENE_PROJ="${dir}/proj" SCENE_WT="${dir}/proj-wt/${name}" SCENE_BIN="${dir}/bin" SCENE_LOG="${dir}/projects/p/sess-${name}.jsonl"
   mkdir -p "${SCENE_PROJ}/.swarm/state" "${SCENE_PROJ}/.swarm/panes" "${SCENE_PROJ}/docs/stories" "${SCENE_BIN}" "${dir}/projects/p" || return 1
@@ -44,7 +43,10 @@ print(datetime.datetime.fromtimestamp(a, datetime.timezone.utc).strftime("%Y-%m-
   printf '{"type":"assistant","timestamp":"%s","message":{"model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}\n' \
     "${iso}" > "${SCENE_LOG}"
   printf '[{"sessionId":"sess-%s","status":"busy"}]' "${name}" > "${dir}/agents.json"
-  cp "${here}/claude_stub.sh" "${SCENE_BIN}/claude"
+  # Its own claude stub, as tests/diff_run_test.sh runs the fixtures on a copy without tests/claude_stub.sh:
+  # `agents --json` prints the list CLAUDE_STUB_AGENTS names, and any other call fails.
+  # shellcheck disable=SC2016 # the stub expands them when it runs, not this shell
+  printf '#!/bin/sh\n[ "$*" = "agents --json" ] || exit 1\ncat "${CLAUDE_STUB_AGENTS}"\n' > "${SCENE_BIN}/claude"
   cat > "${SCENE_BIN}/herdr" <<STUB
 #!/bin/sh
 case "\$1 \$2" in
