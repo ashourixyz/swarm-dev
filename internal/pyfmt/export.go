@@ -51,7 +51,6 @@ func FromUTC(t time.Time) Datetime {
 	return Datetime{at: at, wall: at, aware: true}
 }
 
-// ErrOutOfRange is the OverflowError astimezone() raises when the time in UTC or in time.Local
-// leaves years 1..9999: LocalDate fails with it there. A section that catches only ValueError fails
-// on it, where it skips LocalDate's other errors.
-const ErrOutOfRange = timeOutOfRange
+// ErrDateRange is Python's OverflowError for an astimezone() that leaves years 1..9999. Every other
+// error LocalDate gives is a ValueError.
+const ErrDateRange = timeOutOfRange

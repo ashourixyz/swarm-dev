@@ -75,7 +75,7 @@ type flowRunTimesKey struct {
 // narrow it.
 //
 // Where the Python raised, it fails through in.Fail: a time astimezone() cannot move to the local zone
-// with pyfmt.ErrOutOfRange's text, and a log it cannot read with Go's error text, where Python printed
+// with pyfmt.ErrDateRange's text, and a log it cannot read with Go's error text, where Python printed
 // its OSError as [Errno 13] Permission denied: '<path>'.
 func flowRunTimes(in Input) int {
 	f, err := ReadFlow(in.Args, in.Getenv)
@@ -136,7 +136,7 @@ func flowRunTimesRow(f []string) (cmd string, secs float64, band int, day string
 		return "", 0, 0, "", nil
 	}
 	day, err = pyfmt.LocalDate(t)
-	if errors.Is(err, pyfmt.ErrOutOfRange) {
+	if errors.Is(err, pyfmt.ErrDateRange) {
 		return "", 0, 0, "", err
 	}
 	if err != nil {
