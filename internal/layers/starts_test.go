@@ -45,9 +45,11 @@ const (
 
 // startFindings applies the rule to the walk's records, in every package, adapters and wiring
 // included. It fails a dot import of a package in startDotPaths; a selector on one of startFuncs'
-// names, under any import name; an exec.Cmd composite literal, with or without &; and
-// exec.Command or exec.CommandContext used as a value, since a call through that value is no call
-// the deadline check sees. exec.Cmd as a type passes. No comment lets a finding through.
+// names, under any import name; an exec.Cmd composite literal, with or without &, its type written
+// or elided inside an array, slice or map literal; a conversion to exec.Cmd or *exec.Cmd, which
+// turns a type of the file's own with Cmd's fields back into one; and exec.Command or
+// exec.CommandContext used as a value, since a call through that value is no call the deadline
+// check sees. exec.Cmd as a type passes. No comment lets a finding through.
 func startFindings(records []fileRecord) []startFinding {
 	var found []startFinding
 	for _, r := range records {
@@ -71,8 +73,21 @@ func startFindings(records []fileRecord) []startFinding {
 			}
 		}
 		for _, l := range r.lits {
-			if l.path == startExecPath && l.name == "Cmd" {
+			switch {
+			case l.path == startExecPath && l.name == "Cmd" && l.elided:
+				add(l.line, "builds an exec.Cmd literal with its type elided", startWhyStart)
+			case l.path == startExecPath && l.name == "Cmd":
 				add(l.line, "builds an exec.Cmd literal", startWhyStart)
+			}
+		}
+		for _, c := range r.calls {
+			if c.path == startExecPath && c.name == "Cmd" {
+				add(c.line, "converts a value to exec.Cmd", startWhyStart)
+			}
+		}
+		for _, c := range r.ptrConvs {
+			if c.path == startExecPath && c.name == "Cmd" {
+				add(c.line, "converts a value to *exec.Cmd", startWhyStart)
 			}
 		}
 	}
@@ -105,10 +120,12 @@ func startFindingLines(found []startFinding) []string {
 // TestStartsFixtures asserts the exact findings on the fixture trees under testdata/starts/, written
 // out here. bad/ calls os.StartProcess and syscall's starts, passes os.StartProcess and
 // syscall.ForkExec as values, builds exec.Cmd literals with and without & and through an aliased
-// os/exec, passes exec.Command and exec.CommandContext as values, and dot-imports os, os/exec and
-// syscall, os/exec in an adapter.
+// os/exec, builds them with their type elided in slice and map literals, converts a type of its
+// own to exec.Cmd and *exec.Cmd, passes exec.Command and exec.CommandContext as values, and
+// dot-imports os, os/exec and syscall, os/exec in an adapter.
 // clean/ calls exec.Command and exec.CommandContext, takes *exec.Cmd as a parameter, declares an
-// exec.Cmd variable and uses os and syscall names that start nothing: it has no finding.
+// exec.Cmd variable, builds slice and map literals of exec.Cmd with no element literal and uses os
+// and syscall names that start nothing: it has no finding.
 func TestStartsFixtures(t *testing.T) {
 	m := fixtureModule
 	rules := m + "/internal/rules"
@@ -123,6 +140,13 @@ func TestStartsFixtures(t *testing.T) {
 		"internal/rules/lits.go:8: "+rules+" builds an exec.Cmd literal: "+startWhyStart,
 		"internal/rules/lits.go:9: "+rules+" builds an exec.Cmd literal: "+startWhyStart,
 		"internal/rules/lits.go:10: "+rules+" builds an exec.Cmd literal: "+startWhyStart,
+		"internal/rules/forms.go:7: "+rules+" converts a value to exec.Cmd: "+startWhyStart,
+		"internal/rules/forms.go:8: "+rules+" converts a value to *exec.Cmd: "+startWhyStart,
+		"internal/rules/forms.go:9: "+rules+" builds an exec.Cmd literal with its type elided: "+startWhyStart,
+		"internal/rules/forms.go:10: "+rules+" builds an exec.Cmd literal with its type elided: "+startWhyStart,
+		"internal/rules/forms.go:11: "+rules+" builds an exec.Cmd literal with its type elided: "+startWhyStart,
+		"internal/rules/forms.go:12: "+rules+" builds an exec.Cmd literal with its type elided: "+startWhyStart,
+		"internal/rules/forms.go:13: "+rules+" builds an exec.Cmd literal with its type elided: "+startWhyStart,
 		"internal/rules/passed.go:9: "+rules+" uses exec.Command as a value: "+startWhyStart,
 		"internal/rules/passed.go:10: "+rules+" uses exec.CommandContext as a value: "+startWhyStart,
 		"internal/rules/passed.go:11: "+rules+" uses os.StartProcess: "+startWhyStart,
