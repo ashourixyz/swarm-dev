@@ -1029,6 +1029,30 @@ project. Anywhere else it prints nothing. It never blocks a message.
 **`/swarm-dev:swarm`**
 Run everything after the design, stopping when a decision is yours.
 
+**`swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--upgrade]`, `swarm.sh _scar-review [--memory <dir>] delete|issue <id>`**
+The upgrade scar review: it finds the lead's notes that work around a swarm-dev gap a newer version closed.
+A lead that keeps a swarm running gathers such notes, and a note keeps steering the lead after a release fixes its gap.
+It reads, on this machine only, the memory notes in Claude Code's folder for the project (`--memory <dir>` names another), the user's `CLAUDE.md` (in `CLAUDE_CONFIG_DIR`, else `~/.claude`) and the project's `CLAUDE.md`.
+It follows a symlink only for the user's own `CLAUDE.md`, never for the project's `CLAUDE.md` or `MEMORY.md`.
+It keeps only the notes and lines that name swarm-dev: `swarm-dev` or `swarm.sh` in any case, a setting key with an underscore, or the board's `stories/` or `epics/` folder.
+It reads only the regular `*.md` files in the memory folder, never `MEMORY.md`, a dot name or a symlink, so a link to a key file is never read.
+Each one gets a verdict against the installed version's `AGENTS.md` and `docs/*.md` and, with `--notes`, the release notes `swarm.sh upgrade` prints (`-` reads them on stdin).
+`covered`: a release note names a PR or issue the note names; the line names that PR.
+`unclear`: a doc line names a PR or issue it names (a doc may name a PR as history), or a release note names a `swarm.sh` command or setting key it names; the line names that doc line or PR.
+`still needed`: nothing in the installed version names it.
+It matches only the exact PR or issue number on the plugin's repo.
+The report prints one line per note or line, by id (`memory:<file>`, `user-claude:<n>` or `project-claude:<n>`), then a `Lead notes:` line with the counts and how many memory notes it left out.
+It writes nothing and runs no gh.
+With `--upgrade`, as `swarm.sh upgrade` runs it, it prints nothing when no note or line names swarm-dev, and names each one by its id alone, since upgrade's log keeps what it prints.
+`delete <id>` shows the note or line and asks; only a `y` or `yes` on stdin deletes it.
+First it keeps a copy of the file as it was in the project's `.swarm/scar-review/`, readable by the user alone, then it deletes the note, with its line in `MEMORY.md` (a copy of that kept too), or takes out the one line of `CLAUDE.md`.
+A no, or no answer, leaves every file as it was, and so does a note or line that changed, or became a symlink, while it asked.
+Taking out a line moves the line numbers below it, so run the report again before acting on another `CLAUDE.md` line.
+`issue <id>` shows a draft issue that quotes the note, for the plugin's repo, and asks; only a yes files it, through `gh api` with its title and body in a temp file readable by the user alone.
+A no sends nothing.
+Nothing a note holds leaves the machine but the issue a yes files.
+The lead shows the user the report, asks about each covered and still-needed one, and runs `delete` or `issue` with the user's answer on stdin (`echo y | swarm.sh _scar-review delete <id>`); the lead never answers for the user.
+
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
@@ -1084,6 +1108,8 @@ The kinds:
   The PR is the one the story's last `review` line names, and gh reads its commits, for at most 40 PRs.
   A PR gh cannot read, or one with 100 commits or more, is not counted false.
   Nor is a story whose review line names several PRs, or one PR under two owners that GitHub does not resolve to one repo.
+- `lead notes`: how many of the lead's memory notes and `CLAUDE.md` lines that name swarm-dev are unclear or still needed against this version's docs, as `swarm.sh _scar-review` finds with no release notes, with that review as its fix.
+  It counts none covered, since only the release notes `swarm.sh upgrade` passes can show one covered, and it prints only the counts, never a note.
 - `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.

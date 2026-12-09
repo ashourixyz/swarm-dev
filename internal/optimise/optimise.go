@@ -61,6 +61,8 @@ type Input struct {
 	// TidyCandidates is how many panes and worktrees swarm.sh tidy lists to tidy (TidyCandidates), read
 	// only when TidyDue says a tidy is overdue; 0 when it was not read.
 	TidyCandidates int
+	// Notes is the counts of the lead's notes on swarm-dev, by verdict (notesFindings).
+	Notes Notes
 }
 
 // Findings returns every finding the input shows, worst first: by cost, then by kind and text so the
@@ -83,6 +85,7 @@ func Findings(in Input) []Finding {
 	out = append(out, testCapFindings(in.TestCap, in.TestWaits, in.TestRuns, in.Now)...)
 	out = append(out, tidyMinutesFinding(in.Settings["tidy_minutes"], ev, in.Now)...)
 	out = append(out, tidyFindings(ev, in)...)
+	out = append(out, notesFindings(in.Notes)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Cost != out[j].Cost {
 			return out[i].Cost > out[j].Cost

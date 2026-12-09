@@ -1184,6 +1184,9 @@ A detached run's starter prints that line too, once the worker has written it to
 Just before that line, it prints what changed from the oldest version among those agents to this one: for each release tag in between, newest first, the `What every project gets on upgrade` section of the PR whose merge commit the tag points at, under the version, then a `Release pages:` line.
 A read of GitHub that fails ends the reads: the releases left unread name their pages, and the upgrade goes on.
 A detached run's starter prints that block from the log too.
+After the block, it prints the lead-notes report, `swarm.sh _scar-review --notes - --upgrade` over the block: the lead's memory notes and `CLAUDE.md` lines that name swarm-dev, each covered, unclear or still needed ([reference-lead.md](reference-lead.md#commands)).
+It names each one by its id alone, so no note's text goes into the log, and it prints nothing when no note or line names swarm-dev.
+The starter prints it from the log too.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
 `<name>: already on <new>` (with a reason, when a conductor already on it wrote no handover: it is
@@ -1581,6 +1584,7 @@ It runs detached, in rounds, until every agent is moved or 2 hours pass, logging
 It prints each one's old and new version and never touches a worktree.
 Before it moves any agent, it prints a `will move:` line naming them, with closed agents left out.
 Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
+After those, it prints the lead's notes on swarm-dev, each covered, unclear or still needed by those releases (`swarm.sh _scar-review`, in [reference-lead.md](reference-lead.md#commands)), when any note names swarm-dev.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**
