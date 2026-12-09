@@ -665,22 +665,45 @@ for a in json.load(sys.stdin):
   else
     echo "  code scanning: not available on ${full}"
   fi
-  fail_lines "${full}" "$2"
+  fail_lines "${full}" "$2" "${sha}"
 }
 
-# fail_lines <owner/repo> <pr> — a rules-unchecked line for each test the PR creates (Go func TestX,
+# fail_lines <owner/repo> <pr> <head sha> — a rules-unchecked line for each test the PR creates (Go func TestX,
 # Python def test_x, a check line in tests/*_test.sh, a JS it or test call, named on a line the diff
 # adds) when no line of the PR body holds both FAIL and its name: the builder's proof that the test
 # can fail. A test whose name is on a test line the diff removes is not new: the PR changed its lines
 # or moved it. A new tests/*_test.sh file is one test, named by its path; a FAIL line that names the
-# file or one of its checks covers it.
+# file or one of its checks covers it. A stacked PR's diff holds its parents' commits too, so a test a
+# parent's diff adds, in the same file under the same name, is the parent's and not checked here: the
+# binary's _stack-parents entry (cmd/swarm/stack_parents.go, rules in internal/stackparents) reads the
+# parents from the body's Merge after line. Each parent's diff is read from its base to the merge base
+# of its head and this PR's head: the newest parent commit this PR holds, since the parent may have
+# moved on. A parent story left out of the branch, for a conflict, has a merge base already on the
+# base, so its diff is empty and it skips nothing. A parent gh cannot read gets a line saying its
+# tests count as this PR's. The Python is findings-port's to move to Go (board/stories/findings-port.md).
 fail_lines() {
-  local pr diff
+  local pr diff urls url pv prepo mb pdiff parents st=0
   pr="$(gh pr view "$2" --repo "$1" --json body,url)" || die "findings: cannot read the body of $1#$2"
   # GitHub refuses a diff over 20,000 lines or 300 files (HTTP 406); the notes above still stand.
   diff="$(gh pr diff "$2" --repo "$1")" \
     || { echo "  FAIL lines: not checked, gh pr diff failed on $1#$2 (a diff over 20,000 lines or 300 files is refused)"; return 0; }
-  PR="${pr}" python3 -c '
+  urls="$(binary_run _stack-parents <<< "${pr}")" || die "findings: cannot read the stacked parents of $1#$2"
+  # A file, not a variable: Linux refuses an environment string over 128 KB, and a diff can pass that.
+  parents="$(mktemp "${TMPDIR:-/tmp}/findings-parents.XXXXXX")" || die "findings: cannot make a temp file"
+  while IFS= read -r url; do
+    [[ -n "${url}" ]] || continue
+    prepo="${url#https://github.com/}"; prepo="repos/${prepo%/pull/*}"
+    # pv is the parent's base branch and its head, on one line.
+    if ! pv="$(gh pr view "${url}" --json baseRefName,headRefOid --jq '.baseRefName + " " + .headRefOid')"; then
+      echo "  FAIL lines: stacked parent ${url} not read (gh pr view failed), so its new tests count as this PR's"
+    elif ! mb="$(gh api --jq .merge_base_commit.sha "${prepo}/compare/${pv#* }...$3")" \
+      || ! pdiff="$(gh api -H "Accept: application/vnd.github.diff" "${prepo}/compare/${pv%% *}...${mb}")"; then
+      echo "  FAIL lines: stacked parent ${url} not read (gh api compare failed), so its new tests count as this PR's"
+    else
+      printf '%s\n' "${pdiff}" >> "${parents}"
+    fi
+  done <<< "${urls}"
+  PR="${pr}" PARENTS="${parents}" python3 -c '
 import json, os, re, sys
 pr = json.loads(os.environ["PR"])
 body = [l for l in (pr.get("body") or "").splitlines() if "FAIL" in l]
@@ -744,10 +767,18 @@ files = split(sys.stdin.read().splitlines())
 base = set()
 for f in files:
     base.update(named(f["old"], f["lines"], "-"))
+# The tests a stacked parent adds, by file and name, and the tests/*_test.sh files it creates.
+parent, parent_new = set(), set()
+with open(os.environ["PARENTS"], encoding="utf-8", errors="surrogateescape") as fh:
+    for f in split(fh.read().splitlines()):
+        parent.update((f["new"], k, n) for k, n in named(f["new"], f["lines"], "+"))
+        if f["old"] is None and kind(f["new"]) == SH:
+            parent_new.add(f["new"])
 need = []  # (what the line names, the patterns of which a FAIL line may match one)
 for f in files:
-    added = named(f["new"], f["lines"], "+")
-    if f["old"] is None and kind(f["new"]) == SH:
+    added = [(k, n) for k, n in named(f["new"], f["lines"], "+") if (f["new"], k, n) not in parent]
+    # A file a parent creates is not new in this PR: each check the parent lacks is a test of its own.
+    if f["old"] is None and kind(f["new"]) == SH and f["new"] not in parent_new:
         # Its path, maybe after ./, or its bare file name, but not the tail or head of another path:
         # a full stop may end the sentence, never start an extension.
         file_pat = r"(?<![\w./-])(\./)?(%s|%s)(?![\w/-]|\.\w)" % (re.escape(f["new"]), re.escape(os.path.basename(f["new"])))
@@ -758,5 +789,7 @@ for f in files:
             need.append((n, [name_pat(n)]))
 for n, pats in need:
     if not any(re.search(pat, l) for pat in pats for l in body):
-        print("  rules-unchecked: %s has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked %s …)" % (n, pr["url"]))' <<< "${diff}"
+        print("  rules-unchecked: %s has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked %s …)" % (n, pr["url"]))' <<< "${diff}" || st=$?
+  rm -f "${parents}"
+  return "${st}"
 }

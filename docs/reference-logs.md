@@ -1092,6 +1092,12 @@ A removed line counts only where an added one would: in a test file, outside a h
 A test named on no line the diff adds, such as a Go test whose body changed below its `func` line, needs no FAIL line.
 A new `tests/*_test.sh` file is one test, named by its path.
 A FAIL line covers it when it names the file by its path or bare file name, such as make test's `FAIL tests/fail_lines_test.sh 3s`, or names one of its checks.
+A stacked PR's diff holds its parents' commits until it merges the base in, and its body names each parent's PR after `Merge after`.
+findings reads each parent's diff and skips each test a parent adds in the same file under the same name, so only the PR's own new tests need a FAIL line.
+A new `tests/*_test.sh` file that a parent also creates is not one test: each check in it that the parent lacks needs its own FAIL line.
+Each parent's diff is read from its base to the merge base of its head and the PR's head: the newest parent commit the PR holds, as the parent may have moved on after the PR's branch took it in.
+A parent that `story` left out of the branch, for a conflict, has a merge base already on the base, so its diff is empty and it skips no test.
+A parent gh cannot read gets a line, `FAIL lines: stacked parent <PR URL> not read (<the gh call> failed), so its new tests count as this PR's`.
 
 ### swarm.sh retro
 
