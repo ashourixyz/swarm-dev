@@ -174,7 +174,8 @@ startable_bl() {
 check "with merge = human, the backlog conductor starts every ready story with no epic and no build after a merge and after a note" "3|yes|no" "$(startable_bl "${bl}")"
 check "the backlog conductor reports to conduct-backlog.report.md" "yes" "$(has "${p}/.swarm/conduct-backlog.report.md" "${bl}")"
 nx="$(run next)"
-check "with the backlog conductor alive, next waits on it" "wait ${bn}" "${nx%%$'\n'*}"
+# e's front line (its conductor's record not yet written when next read it) comes first, then the step.
+check "with the backlog conductor alive, next waits on it, after e's front line" "conduct e|wait ${bn}" "$(sed -n 1p <<< "${nx}")|$(sed -n 2p <<< "${nx}")"
 echo reported > "${p}/.swarm/conduct-backlog.report.md"; TZ=UTC touch -t 202610010800 "${p}/.swarm/conduct-backlog.report.md"
 nx="$(run next)"
 check "once the backlog conductor has reported, next collects it" "collect ${bn}" "${nx%%$'\n'*}"
