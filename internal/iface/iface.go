@@ -137,7 +137,7 @@ type GitResult struct {
 
 // SignerCall is one run of git, or of a signer program git names, through Repo.RunSigner.
 type SignerCall struct {
-	Dir   string        // the folder the program runs in; "" runs it in the caller's own, as sign_call does
+	Dir   string        // the folder the program runs in; "" runs it in the caller's own, as sign_call did
 	Bound time.Duration // how long the program's process group may run before it is killed; must be positive
 	Argv  []string      // the program, a path or a bare name found on PATH as LookPath finds it, then its arguments
 }
@@ -198,6 +198,9 @@ type Store interface {
 	// CreateExclusive makes path holding data, or fails with an error wrapping fs.ErrExist when
 	// path is there, as an open with O_CREAT|O_EXCL does. When the write fails it removes path again.
 	CreateExclusive(path string, data []byte) error
+	// MakeDir makes the folder path, or fails with an error wrapping fs.ErrExist when anything is
+	// there, as mkdir(2) does, so of two callers at once one makes it. Its parent must be there.
+	MakeDir(path string) error
 	// RemoveDir deletes the folder path when it is empty, never a file, returning the os error.
 	RemoveDir(path string) error
 	// Alive reports whether process pid runs, one another user owns too; false for a pid of 0 or

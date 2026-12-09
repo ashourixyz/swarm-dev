@@ -72,6 +72,8 @@ for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/ep
 for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # unblock's board read's row (internal/unblockscan/** cmd/swarm/unblock_scan*.go) names these too.
 for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
+for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # watch's merged line's row (internal/watch/** cmd/swarm/watch_merged*.go) names this too.
 echo 'echo floor' > "${G}/tests/watch_test.sh"
 # where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
@@ -84,6 +86,8 @@ echo 'echo floor' > "${G}/tests/review_held_test.sh"
 echo 'echo floor' > "${G}/tests/finish_test.sh"
 # login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
 for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# sign_blocked's _sign-blocked row (internal/signing/** and cmd/swarm/sign_blocked*.go) names this too.
+echo 'echo floor' > "${G}/tests/agent_liveness_test.sh"
 # lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
 for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.

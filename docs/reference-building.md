@@ -379,8 +379,14 @@ Once the file's value differs from that (a board PR set the epic `later`, say), 
 read, and the next write to the item drops the old line. A write holds the item's lock, a
 `<slug>.lock` directory beside its state file, so two commands writing one item at once keep both
 changes; a command that finds the lock still there after 10 seconds stops and names it, as one
-does when a state file cannot be read or written. The
-escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Taking an item's file
+does when a state file cannot be read or written.
+The lock holds a `holder` file naming the pid that took it, when, and its swarm.sh command and arguments.
+A lock whose holder no longer runs, or one with no `holder` file older than that wait, was left by a writer that died.
+The next write removes it, says so on stderr, logs `board-lock <lock> stale (pid <p>, swarm.sh <command>)` and takes it, so the line names who left it.
+A lock whose holder still runs is never taken, however old.
+A writer killed while it removes a lock left behind can leave `<slug>.lock.clear`, and then no write removes that lock: a write that waits on it names the `.clear` on stderr, for you to remove.
+`agents.tsv`'s lock, `.swarm/reconcile.lock` and fix-main's locks work the same way.
+The escalated block `close` writes for the lead is in `.swarm/escalated/<slug>`. Taking an item's file
 off a board outside the repo (`reconcile`, `finish` or `drop`, which move it to `done/`) deletes its state file
 and escalated block too. `reconcile` also deletes them when an item's PR marked it `done`, and, on
 a board in the repo, for each story or epic a commit deleted (its PR or a board PR), whether

@@ -81,6 +81,7 @@ fx_bg_running_held() {
   mkdir -p "${ROOT}/tasks"; : > "${ROOT}/tasks/b2.output"
   bg_log "$(bg_call t2 60 'make test JOBS=4')" "$(bg_launch t2 b2 60 "${ROOT}/tasks/b2.output")"
   # The shell holds the file on fd 9 while the wait runs, and the wait itself gets it closed.
+  # shellcheck disable=SC2016 # the bash -c script expands these, not this shell
   FX_CMD=(bash -c 'exec 9>> "$1"; shift; "$@" 9>&-; rc=$?; exec 9>&-; exit "${rc}"' _ "${ROOT}/tasks/b2.output" "${FX_CMD[@]}")
 }
 

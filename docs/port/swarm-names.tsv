@@ -59,7 +59,7 @@ SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
-SWARM_LIB	handoff	bin/lib/agents.sh bin/lib/reports.sh bin/lib/retro_report.py
+SWARM_LIB	handoff	bin/lib/reports.sh bin/lib/retro_report.py
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
 SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh
@@ -118,6 +118,7 @@ SWARM_STUCK_MINUTES	setting	bin/lib/lifecycle.sh
 SWARM_TABS	handoff	bin/lib/agents.sh bin/lib/merge.sh bin/lib/status_report.py cmd/swarm/panes_env.go
 SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh
 SWARM_TIP	handoff	bin/lib/lifecycle.sh
+SWARM_UNBLOCK_SECONDS	seam	bin/lib/board.sh
 SWARM_UPDATE_WAIT	seam	bin/swarm.sh
 SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_START_WAIT	seam	bin/lib/merge.sh
