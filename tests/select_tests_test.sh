@@ -92,6 +92,8 @@ for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > 
 echo 'echo floor' > "${G}/tests/name_cut_test.sh"
 # upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.
 for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# upgrade's _upgrade-closed row (internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go) names this too.
+echo 'echo floor' > "${G}/tests/upgrade_reads_test.sh"
 # The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
 echo 'echo floor' > "${G}/tests/review_held_test.sh"
 # delete_item's _finish-safe row (internal/finishsafe/** cmd/swarm/finish_safe*.go) names this too.
