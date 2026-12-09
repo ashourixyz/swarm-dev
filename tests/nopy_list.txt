@@ -15,6 +15,7 @@
 # bin/lib/touches_rows.py's idle check (bin/lib/board.sh).
 
 usage python3
+usage_estimate_body python3
 trusted_git python3
 trusted_refused python3
 trusted_ancestor python3
@@ -55,6 +56,7 @@ hook_stop_active python3 perl mktemp date
 hook_stop_agent python3 perl mktemp date
 test_running_body python3
 login_expired_body python3
+bg_running_body python3
 ci_gate_cases_1_body python3 awk sed perl curl
 ci_gate_cases_2_body python3 awk sed perl curl
 ci_gate_cases_3_body python3 awk sed perl curl
@@ -72,3 +74,6 @@ pane_clear_body python3
 usage_limit_body python3
 herdr_events_body python3
 sign_blocked_body python3
+status_agents_body python3
+dataset_body python3
+codex_web_body awk

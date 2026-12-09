@@ -320,7 +320,7 @@ func (Files) ReadFrom(path string, offset int64) ([]byte, error) {
 }
 
 // WalkFiles returns each regular file under dir, at any depth, dir itself included, whose name ends in
-// suffix, mapped to its mtime: what usage_estimate.py's
+// suffix, mapped to its mtime: what the removed usage_estimate.py's
 // glob.glob(os.path.join(glob.escape(dir), "**", "*"+suffix), recursive=True) lists, with
 // os.path.getmtime of each. dir is taken literally, and each path is joined as Glob joins them. As in
 // Python, a dot name below dir is skipped, a folder or file, and a folder below dir that cannot be
@@ -484,6 +484,14 @@ func (Files) CreateExclusive(path string, data []byte) (err error) {
 		return err
 	}
 	return f.Close()
+}
+
+// MakeDir makes the folder path, 0777 before the umask, with one mkdir(2), as perl's mkdir made
+// state_lock's lock (bin/lib/board.sh): it fails when anything is at path, a dangling symlink too,
+// with an error wrapping fs.ErrExist, so of two callers at once exactly one makes it. It makes no
+// parent, and returns the os error.
+func (Files) MakeDir(path string) error {
+	return os.Mkdir(path, dirMode)
 }
 
 // RemoveDir deletes the folder path when it is empty, as Python's os.rmdir does, and never a file

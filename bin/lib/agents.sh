@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes, shared by status (its python imports it) and
-# tidy (through its Go copy, internal/panes, in the binary's _tidy-panes entry), so the two views agree.
+# bin/lib/panes.py: the one reader of this project's panes in Python, which the python snippets here and in
+# merge.sh import. status and tidy read them through its Go copy, internal/panes (the binary's _status-agents
+# and _tidy-panes entries), so the two views agree.
 #   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
 #     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
 #   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
@@ -24,36 +25,15 @@
 #     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
 #     pane and its <local-command-stdout>). A transcript that cannot be read is not
 #     expired. Never the pane.
-#   bg_running(log, name, projects, stall_minutes="", now="") -> True when <name>'s transcript (as
-#     login_expired finds it) has a background task it started (a tool result's backgroundTaskId, an
-#     async_launched agentId, or a Monitor call's taskId; a task-list tool's taskId is none) with no
-#     <task-notification> for that <task-id> carrying a <status> since: the session
-#     waits on it, so its quiet pane is no stall. A check-in on a running shell has no <status> and
-#     ends nothing. Sidechain entries are skipped. A transcript that cannot be read has none. With
-#     stall_minutes, only a task whose launch entry is logged less than TEST_RUN_STALLS times that
-#     before <now> (epoch; default the clock) counts: a server left running in the background, or a
-#     shell hung on a read that never ends, is no work. A launch entry with no UTC timestamp is too
-#     old to count. The shell bg_running passes stall_minutes always, so every caller has the bound.
-#     A background Bash call that is only swarm.sh waits (panes.py's swarm_wait: wait, watch, wait-pr or
-#     merge, each with an end of its own, and shell glue) counts at any age, so a conductor on a long
-#     watch is not stuck. A test suite still running in the pane has no such limit (test_running).
-#     A background Bash task whose launch result names its output file (.../tasks/<id>.output) counts
-#     only while a process holds that file open (task_ended, over /proc or lsof): once the task's shell
-#     and all it started have exited it is no life, notified or not, as on 2026-11-15, when three
-#     builders sat idle for 3 hours on test runs that had ended. A file that is gone, or a process list
-#     that cannot be read, leaves the task counting.
 #   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
 #     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
 #     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
 #     with no prompt line (an input box) under them, so a prompt quoting the dialog is none;
 #     ("waiting", "") when it waits after that choice ("Usage limit reached" with "Continuing shortly"
-#     or "limit resets"); else None. pane_text(pane) is herdr's agent read.
-#   shown_state(a, name, s, log, projects) -> agent_state, except that an idle Claude agent whose
-#     login expired is (auth, True): only the user's /login clears it, so it needs them, never idle;
-#     and a working, idle or waiting agent whose pane is on the usage-limit dialog, or a working or
-#     waiting one whose pane waits after it, is (usage-limit, False): an idle one under the waiting
-#     line is idle.
-#     For status's view; wait reads login_expired itself.
+#     or "limit resets"); else None.
+#   status's view has no Python reader of its own: the binary's _status-agents entry (internal/statusagents)
+#     shows an idle Claude agent whose login expired as auth, and an agent whose pane is on the usage-limit
+#     screen as usage-limit. wait reads login_expired itself.
 
 # The stall rule and agent-to-story mapping that `wait --stall` and its readers share live in the
 # binary's internal/stall, run through stall_py (the _stall entry, cmd/swarm/stall.go). herdr gives no
@@ -740,19 +720,14 @@ start_agent() {
       record_event start-retry "${name}" "ok (${first})"
     fi
   fi
-  # A pane codex's settings beside its sandbox (set in the loop below). No update check: codex's startup
-  # prompt to upgrade takes the pane, and the brief then lands in a bare shell. Hooks off: codex opens a
-  # review dialog for an untrusted hook (herdr's, ~/.codex/hooks.json) when the brief starts the session,
-  # and the brief is lost behind it. Off trusts nothing; none runs here. Approvals never: a command the
-  # sandbox refuses (a git fetch, with the shell's network off) fails back to codex, which carries on,
-  # where a prompt would block its pane (https://github.com/ashourixyz/swarm-dev/issues/1388).
-  # codex_web sets its web search, worked out once per start so its line is said once.
-  local codex_args=() web
+  # A pane codex's settings beside its sandbox (set in the loop below): codex_web_search's flags, which
+  # internal/codexstart's Args gives with the reason for each (no update check, hooks off, approvals
+  # never, the effort and the web search). Worked out once per start, so its stderr line is said once.
+  local codex_args=() codex_lines flag
   if [[ "${kind}" == codex ]]; then
-    codex_args=(-c features.hooks=false -c "model_reasoning_effort=\"${effort}\"" -c check_for_update_on_startup=false
-      -c 'approval_policy="never"')
-    web="$(codex_web_search "${name}")"
-    codex_args+=(-c "web_search=\"${web}\"")
+    codex_lines="$(codex_web_search "${name}" "${effort}")" \
+      || die "${name}: could not work out the pane codex's start flags (the binary's _codex-web failed)"
+    while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines#*$'\n'}"
   fi
   # A freshly split pane is not always an available shell yet (agent_pane_busy): retry once. A refusal
   # that found no agent or pane (start_retryable) gets NOT_FOUND_RETRIES in all, each after a longer
@@ -860,38 +835,15 @@ codex_distrusts() {
     END { exit !found }' "${cfg}"
 }
 
-# codex_web_search <name> — the web_search value a pane codex starts with. codex_web = off: disabled.
-# live: live, unless codex's provider (codex_provider) is Bedrock, where a turn with search on fails
+# codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
+# then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
+# (cmd/swarm/codex_web.go). codex_web = off: disabled. live: live, unless the top-level model_provider
+# of codex's config.toml (CODEX_HOME, else ~/.codex) is Bedrock, where a turn with search on fails
 # ("web search is not supported for this request"): then disabled, with one line on stderr saying why.
-# Bedrock is codex's built-in id (amazon-bedrock) or the plain bedrock a user's own [model_providers]
-# table may name; no other id is guessed at, so a Bedrock provider under another name needs codex_web = off.
+# internal/codexstart's Provider reads only that key, so no other line of the file (which may hold a
+# provider's token) reaches the shell. Fails when the binary does.
 codex_web_search() {
-  local name="$1" provider
-  [[ "${CFG_codex_web:-live}" == live ]] || { echo disabled; return 0; }
-  provider="$(codex_provider)"
-  case "${provider}" in
-    bedrock|amazon-bedrock)
-      echo "swarm: ${name}: codex starts with web search off, as its provider (${provider}) cannot run it" >&2
-      echo disabled ;;
-    *) echo live ;;
-  esac
-}
-
-# codex_provider — codex's model_provider: the top-level model_provider key of codex's config.toml
-# (CODEX_HOME, else ~/.codex), the one place a pane codex takes it from, since the start passes no -c
-# model_provider of its own. Only that key is read: awk stops at the first table header and prints only
-# the value of the one line that sets it, so no other line of the file (which may hold a provider's
-# token) reaches the shell. A provider set in a profile is not read. Empty when the file does not set it.
-codex_provider() {
-  local v="" cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
-  [[ ! -f "${cfg}" ]] || v="$(awk '/^[[:space:]]*\[/ { exit }
-    /^[[:space:]]*model_provider[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); print; exit }' "${cfg}")" || v=""
-  # A TOML string, quoted either way: what its quotes hold, without a comment after it.
-  case "${v}" in
-    \"*) v="${v#\"}"; v="${v%%\"*}" ;;
-    \'*) v="${v#\'}"; v="${v%%\'*}" ;;
-  esac
-  printf '%s\n' "${v}"
+  binary_run _codex-web "$1" "$2" "${CODEX_HOME:-${HOME}/.codex}/config.toml"
 }
 
 # codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
@@ -975,7 +927,7 @@ record_agent() {
   # loses this line.
   state_lock "${AGENTS_LOG}.lock"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F)" "$1" "$2" "$3" "$4" "$5" "${6:--}" >> "${AGENTS_LOG}" || rc=$?
-  rmdir "${AGENTS_LOG}.lock"
+  state_unlock "${AGENTS_LOG}.lock"
   # The version it starts on, for upgrade to print; one it cannot write reads as unknown there.
   # Read first, so a failed read never leaves an empty file in place of the last one.
   local v
@@ -1405,7 +1357,7 @@ stop_id() {
 # stop. It is the same stop when its turn is, or, with no prompt above it left in the window (the
 # window scrolled), when its line is. So a stop after a new prompt (a resume) is logged even with no
 # stop-free read between. The read and the write are under PANE_DIR/<name>.lock (mkdir(2), through
-# perl as in state_lock), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
+# perl, as uutils mkdir lets two racers both through), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
 # both empty.
 # ponytail: a lock a killed reader left is broken after a minute.
 pane_check() {
@@ -1461,20 +1413,51 @@ resume_agent() {
 }
 
 # bg_running <name> [<stall_minutes> [<now>]] — succeed when <name>'s Claude session has a background
-# task (a shell, an async subagent, a monitor) it started and has not yet been told the end of
-# (panes.py's bg_running, over its transcript): it is waiting on it. Only one started less than
-# TEST_RUN_STALLS times <stall_minutes> (default the config's stall_minutes) before <now> (epoch;
+# task (a shell, an async subagent, a monitor) it started and has not yet been told the end of: it is
+# waiting on it. The binary's _bg-running entry (cmd/swarm/bg_running.go, internal/bgtasks) answers,
+# over the session's transcript (<projects>/*/<session>.jsonl, as login_expired finds it). A task is a
+# tool result's backgroundTaskId, an async_launched agentId or a Monitor call's taskId (a task-list
+# tool's taskId is none). A <task-notification> for its <task-id> with a <status> ends it; a check-in on
+# a running shell has no <status> and ends nothing. Sidechain entries are skipped, and a transcript that
+# cannot be read has none. Only a task launched less than TEST_RUN_STALLS (internal/bgtasks'
+# TestRunStalls) times <stall_minutes> (default the config's stall_minutes) before <now> (epoch;
 # default the clock) counts, so a task hung for good stops hiding a stall: a review agent's background
-# shell sat on a read for 17.5 hours, and nothing reported it (#891). A background swarm.sh wait
-# (panes.py's swarm_wait) counts at any age. A background shell whose processes have all exited counts
-# at no age (panes.py's task_ended, over the output file its launch result names), so a builder whose
-# task ended without its notice reaching it reads as stalled.
+# shell sat on a read for 17.5 hours, and nothing reported it (#891). A launch entry with no UTC
+# timestamp is too old to count. A background Bash call that is only swarm.sh waits (internal/bgtasks'
+# SwarmWait: wait, watch, wait-pr or merge, each with an end of its own, and shell glue) counts at any
+# age, so a conductor on a long watch is not stuck. A background Bash task whose launch result names its
+# output file (.../tasks/<id>.output) counts only while a process holds that file open (over /proc or
+# lsof): once the task's shell and all it started have exited it is no life, notified or not, as on
+# 2026-11-15, when three builders sat idle for 3 hours on test runs that had ended. A file that is gone,
+# or a process list that cannot be read, leaves the task counting. A test suite still running in the
+# pane has no age limit (test_running). binary_run runs in a subshell of its own: with no binary, or a
+# build that fails, it dies, and that ends the subshell alone, so the session reads as waiting on no task.
 bg_running() {
   # shellcheck disable=SC2154 # assigned in another file
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-sys.exit(0 if bg_running(*sys.argv[1:6]) else 1)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${2:-${CFG_stall_minutes}}" "${3:-}"
+  ( binary_run _bg-running "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${2:-${CFG_stall_minutes}}" "${3:-}" )
+}
+
+# between_turns <name> [<herdr status> [<session>]] — succeed when <name> is between turns, though
+# Claude Code may read its session busy: herdr's status for it (<herdr status>, else agent_status) is
+# done or idle, its session's log shows its turn ended (only a check-in on a background task, which
+# ends nothing, may follow), and every background task still live there is a swarm.sh wait, watch or
+# wait-pr (with shell glue), which returns on its own; a background swarm.sh merge keeps it busy. A conductor that ended its turn
+# on its own watch reads so, where bg_running counts the watch at any age (issue 1502). The session is
+# <session>, one the caller read, else the one upgrade_sid finds now (herdr's for the agent's pane, or
+# where a /clear moved agents.tsv's), else agents.tsv's. A status other than done or idle fails before
+# anything more is read. Inside a report (status, next: REPORT_END set), a probe due at or past its
+# deadline is not run and fails, named `between_turns <name>` in the report's skipped line (report_due).
+# The binary's `_bg-running --between` (cmd/swarm/bg_running.go, internal/bgtasks' Between) answers;
+# any other live task keeps the agent busy, and so does a session with no log to read. tell-switch
+# moves tell's caller to Go. In a subshell, so a die in binary_run (no binary) ends only it, and fails:
+# busy.
+between_turns() {
+  local st="${2:-}" sid="${3:-}"
+  [[ -n "${st}" ]] || st="$(agent_status "$1")"
+  [[ "${st}" =~ ^(done|idle)$ ]] || return 1
+  [[ -z "${REPORT_END:-}" ]] || report_due "between_turns $1" || return 1
+  [[ -n "${sid}" ]] || sid="$(upgrade_sid "$1" "$(agent_field "$1" pane_id)")"
+  ( binary_run _bg-running --between "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" "${sid}" ) >/dev/null
 }
 
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
@@ -1708,9 +1691,7 @@ wait_activity() {
 # its own probe.
 sign_held() {
   local src wt cap state at line lock="${PANE_DIR}/$1.sign.lock" last
-  cap="$(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import TEST_RUN_STALLS; print(TEST_RUN_STALLS)')" || return 1
+  cap="$(binary_run _bg-running --cap)" || return 1
   [[ -n "$3" && "$3" -lt $((cap * CFG_stall_minutes)) ]] || return 1
   src="$(repo_dir "$(fm "${BOARD}/stories/$2.md" repo 2>/dev/null)")" || return 1
   wt="$(worktree_for "${src}" "$2")"
@@ -2124,6 +2105,8 @@ is_tell_kind() { case "$1" in findings|nudge|resume|note) return 0 ;; esac; retu
 # NOTE_WAKE_SECS: the least time between two wake prompts to one conductor (note_wake), so a burst of
 # notes wakes it once.
 NOTE_WAKE_SECS="${SWARM_NOTE_WAKE_SECS:-60}"
+# NOTE_WOKE: set to 1 when note_wake_now sent the conductor its wake prompt, so tell's noted line says so.
+NOTE_WOKE=""
 
 # note_wake <name> <base> <pane> — after a note to the conductor <name> (its inbox <base>.md): wake it
 # now (note_wake_now), and keep one later check pending (note_wake_later), so a note held back by the
@@ -2135,15 +2118,18 @@ note_wake() { local rc=0; note_wake_now "$@" || rc=$?; [[ ${rc} -eq 2 ]] || note
 # brief says, when the inbox is there, no wake went out in the last NOTE_WAKE_SECS (<base>.woke holds the
 # last one's time, set under note_lock, so of two notes at once one wins) and its turn has ended
 # (upgrade_state's idle: idle, or busy only with background jobs, whose waits can run long before one
-# returns). Sent once, not confirmed, so tell returns at once. None goes to one mid-turn (it reads the
-# inbox when its wait returns), one that wrote its report (nobody reads its inbox), or one paused for
+# returns; or upgrade_state's busy where herdr reads it done or idle, its log's turn ended and only
+# swarm.sh waits live, between_turns over the session upgrade_sid finds, as a conductor on its own watch reads). Sent once, not confirmed, so tell returns at
+# once. None goes to one mid-turn (it reads the inbox when its wait returns), one that wrote its report (nobody reads its inbox), or one paused for
 # upgrade's handover (<base>.upgrade, under an hour old). A lock it cannot take (exit 2), or a prompt that
 # fails, is warned of, and the failed one's stamp is taken back: the note is in the inbox either way.
+# A prompt that went sets NOTE_WOKE.
 note_wake_now() {
-  local t f rc=0 arg
+  local t f rc=0 arg st
   [[ -f "$2.md" && ! -f "$(conductor_report "$1")" && -z "$(find "$2.upgrade" -mmin -60 2>/dev/null)" ]] || return 0
   note_wake_due "$2" || return 0
-  [[ "$(upgrade_state "$1" "$3")" == idle ]] || return 0
+  st="$(upgrade_state "$1" "$3")"
+  [[ "${st}" == idle ]] || { [[ "${st}" == busy ]] && between_turns "$1"; } || return 0
   note_lock "$2" || { echo "warning: ${1} was not prompted to read its inbox (${2}.lock is held); it reads it after its wait" >&2; return 2; }
   t="$(date +%s)"
   { note_wake_due "$2" && echo "${t}" > "$2.woke"; } 2>/dev/null || rc=1
@@ -2155,7 +2141,7 @@ note_wake_now() {
     (deliver_prompt "$1" "${f}" "$3" once) 2>/dev/null || rc=$?
     rm -f "${f}"
   else rc=1; fi
-  [[ ${rc} -ne 0 ]] || return 0
+  [[ ${rc} -ne 0 ]] || { NOTE_WOKE=1; return 0; }
   if note_lock "$2"; then [[ "$(cat "$2.woke" 2>/dev/null)" != "${t}" ]] || rm -f "$2.woke"; rmdir "$2.lock"; fi
   echo "warning: ${1} was not prompted to read its inbox; it reads it after its wait" >&2
 }
@@ -2201,7 +2187,7 @@ note_wake_left() {
   echo "${left}"
 }
 
-# note_lock <base> — take <base>.lock (mkdir through perl, as state_lock), clearing one a killed tell
+# note_lock <base> — take <base>.lock (mkdir(2) through perl, as uutils mkdir lets two racers both through), clearing one a killed tell
 # left over a minute ago; fails after 5 s.
 note_lock() {
   local i
@@ -2279,7 +2265,8 @@ tell_gone() {
 # cannot list its agents, nothing shows the agent gone, so the tell is refused as one to send again.
 # A note goes only to a live conductor of this project: it is appended to .swarm/inbox/<name>.md,
 # which the conductor reads after each wait (conduct_brief), busy or not; one whose turn has ended
-# is also prompted to read it now (note_wake).
+# is also prompted to read it now (note_wake), and the noted line then ends `, and prompted it to read
+# its inbox now`.
 # The text sent says who it is from (tell_from, read once, so its header and its /goal agree): the
 # review agent from review-<slug>'s pane, else the conductor. Either counts the same: rounds, step-ups
 # and holds do not ask who sent the findings.
@@ -2314,11 +2301,11 @@ tell_agent() {
     # A review agent's stop note that reached a conductor: stop_lines hides it while that one runs.
     case "${f}" in "${PROJECT_DIR}/.swarm/reviews/"*.stop.md) echo "${name}" > "${f%.md}.told" 2>/dev/null || true ;; esac
     note_wake "${name}" "${inbox%.md}" "${pane}"
-    echo "noted ${name}"; return
+    echo "noted ${name}${NOTE_WOKE:+, and prompted it to read its inbox now}"; return
   fi
   [[ -z "${qpane}" || "${pane}" == "${qpane}" ]] || die "${name}: its queued ${kind} tell was for pane ${qpane}, and ${name} is in ${pane} now; it is not sent to another pane"
   born="$(python3 -c 'import time; print(time.time_ns())')" || born=0
-  state="$(tell_state "${name}" "${pane}")"
+  state="$(tell_state "${name}" "${pane}" "${list}")"
   case "${state}" in
     idle|herdr:idle|herdr:done) ;;
     busy|herdr:working) tell_queue "$1" "${name}" "${kind}" "${f}" "${pane} ${qfrom:-$(tell_from "$1")}" "${born}" "${qpane}"; return ;;
@@ -2417,14 +2404,18 @@ TELL_CHECK_DEAD_SECS=600
 # <name>.listfail, each check's own) before the check hands every tell it holds to the lead.
 TELL_LIST_TRIES=5
 
-# tell_state <name> <pane> — read_state's word for <name>, busy read as idle once its turn is over,
-# though open background shells keep its session busy: it stopped on an API error (api_stopped), or
-# its session log ends on a reply that ended the turn (turn_over, as upgrade_state reads a conductor
-# for a note's wake), as a builder at its prompt with a test running in the background does.
+# tell_state <name> <pane> <list> — read_state's word for <name>, busy read as idle once its turn is over,
+# though open background shells keep its session busy: it stopped on an API error (api_stopped), its
+# session log ends on a reply that ended the turn (turn_over, as upgrade_state reads a conductor for a
+# note's wake), as a builder at its prompt with a test running in the background does, or herdr reads
+# it done or idle with only swarm.sh waits live (between_turns), as a builder on its own wait-pr does.
+# herdr's status comes from <list>, the agent list the caller read, so a busy agent herdr reads working
+# costs no herdr call more.
 tell_state() {
   local s
   s="$(read_state "$1")"
-  [[ "${s}" != busy ]] || ! { api_stopped "$1" "$2" || turn_over "$(recorded_session "$1")"; } || s=idle
+  [[ "${s}" != busy ]] || ! { api_stopped "$1" "$2" || turn_over "$(recorded_session "$1")" \
+    || between_turns "$1" "$(list_field "$1" agent_status <<< "$3")"; } || s=idle
   echo "${s}"
 }
 
@@ -2682,7 +2673,7 @@ tell_queue_pass() {
   fi
   rm -f "${TELL_QUEUE}/$1.listfail"
   pane="$(list_field "$1" pane_id <<< "${list}")"
-  [[ -z "${pane}" ]] || state="$(tell_state "$1" "${pane}")"
+  [[ -z "${pane}" ]] || state="$(tell_state "$1" "${pane}" "${list}")"
   while IFS= read -r f; do
     read -r _ at _ 2>/dev/null < "${f}" || continue
     if [[ -z "${pane}" || "${at}" != "${pane}" ]]; then tell_drop "$1" "${f}" "${at}" "$1 is no longer in pane ${at}"

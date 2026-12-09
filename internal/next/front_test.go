@@ -1,0 +1,278 @@
+package next
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/collected"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/unblockscan"
+)
+
+// frontFiles is a project as rel path → text, under a temp root whose board is docs/.
+type frontFiles map[string]string
+
+// frontItem is a board item file's text: its front matter lines.
+func frontItem(lines ...string) string { return "---\n" + strings.Join(lines, "\n") + "\n---\n\n# x\n" }
+
+// frontRun writes fs under a new temp project and returns Front's lines over it. An epic has a report
+// when fs holds .swarm/conduct-<epic>.report.md.
+func frontRun(t *testing.T, fs frontFiles) []string {
+	t.Helper()
+	root := t.TempDir()
+	for rel, text := range fs {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st := store.Files{}
+	o, err := unblockscan.NewOpener(unblockscan.Board{
+		Reader: frontmatter.Reader{Store: st, Board: root + "/docs", ProjectDir: root},
+		Planned: func(e string) (bool, error) {
+			t.Errorf("Planned(%q) was called", e)
+			return false, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := FrontReadRecords(st, root+"/.swarm/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reported := func(e string) bool { _, ok := fs[".swarm/conduct-"+e+".report.md"]; return ok }
+	_, heldOnly := fs[frontHeldOnly]
+	lines, err := Front(FrontBoard{Opener: o, Records: records, Reported: reported, HeldOnly: heldOnly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lines
+}
+
+const (
+	frontSt    = "docs/stories/"
+	frontEp    = "docs/epics/"
+	frontState = ".swarm/state/"
+	frontOv    = ".swarm/board-state/stories/"
+	// frontHeldOnly, as a file in a case, runs Front with HeldOnly set.
+	frontHeldOnly = "held-only"
+)
+
+// TestFront is one case per rule Front reads. If someone drops a rule, its case's lines change.
+func TestFront(t *testing.T) {
+	ready := frontItem("status: ready", "kind: code", "epic: e")
+	cases := []struct {
+		name string
+		fs   frontFiles
+		want []string
+	}{
+		{"an active epic with closed deps and no conductor record gets a conduct line", frontFiles{
+			frontEp + "e.md": frontItem("status: active", "depends_on: [gone, d]"),
+			frontEp + "d.md": frontItem("status: done"),
+			frontSt + "s.md": ready,
+		}, []string{"conduct e"}},
+		{"one with a conductor record gets none", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontState + "e": "w1:p1 conductor\n",
+		}, nil},
+		{"a record in its tab past the first counts", frontFiles{
+			frontEp + "e.md":   frontItem("status: active"),
+			frontSt + "s.md":   ready,
+			frontState + "e-2": "w1:p1 b1\nw1:p2 conductor\n",
+		}, nil},
+		{"a child epic's record is in its own tab, not its parent's", frontFiles{
+			frontEp + "p.md": frontItem("status: split"),
+			frontEp + "e.md": frontItem("status: active", "parent: p"),
+			frontEp + "f.md": frontItem("status: active", "parent: p"),
+			frontSt + "s.md": ready,
+			frontSt + "t.md": frontItem("status: ready", "kind: code", "epic: f"),
+			frontState + "e": "w1:p1 conductor\n",
+			frontState + "p": "w1:p2 conductor\n",
+		}, []string{"conduct f"}},
+		{"a numbered tab named for another epic is that epic's", frontFiles{
+			frontEp + "e.md":   frontItem("status: active"),
+			frontEp + "e-2.md": frontItem("status: active"),
+			frontSt + "s.md":   ready,
+			frontSt + "t.md":   frontItem("status: ready", "kind: code", "epic: e-2"),
+			frontState + "e-2": "w1:p1 conductor\n",
+		}, []string{"conduct e"}},
+		{"its parent is no dependency", frontFiles{
+			frontEp + "p.md": frontItem("status: split"),
+			frontEp + "e.md": frontItem("status: active", "parent: p", "depends_on: [p]"),
+			frontSt + "s.md": ready,
+		}, []string{"conduct e"}},
+		{"a record naming conduct-<epic>, in any tab, counts", frontFiles{
+			frontEp + "e.md":  frontItem("status: active"),
+			frontSt + "s.md":  ready,
+			frontState + "zz": "w1:p1 conduct-e\n",
+		}, nil},
+		{"an epic whose conductor left a report gets none", frontFiles{
+			frontEp + "e.md":                 frontItem("status: active"),
+			frontSt + "s.md":                 ready,
+			".swarm/conduct-e.report.md":     "report\n",
+			".swarm/conduct-other.report.md": "report\n",
+		}, nil},
+		{"a builder's record, another epic's conductor, a codex brief and e-x are no record of its", frontFiles{
+			frontEp + "e.md":              frontItem("status: active"),
+			frontSt + "s.md":              ready,
+			frontState + "e":              "w1:p1 s\nw1:p8 conduct-ee\n",
+			frontState + "e-x":            "w1:p2 conductor\n",
+			frontState + "ee":             "w1:p3 conductor\n",
+			frontState + "brief-e.md":     "w1:p4 conductor\n",
+			frontState + "e-3":            "conductor\n",
+			frontState + "watch-seen.tmp": "w1:p7 conductor\n",
+		}, []string{"conduct e"}},
+		{"one with an open dependency epic gets none", frontFiles{
+			frontEp + "e.md": frontItem("status: active", "depends_on: [d]"),
+			frontEp + "d.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontSt + "t.md": frontItem("status: ready", "epic: d"),
+			frontState + "d": "w1:p1 conductor\n",
+		}, nil},
+		{"a dependency that is no slug is open", frontFiles{
+			frontEp + "e.md": frontItem("status: active", "depends_on: [user:sign-off]"),
+			frontSt + "s.md": ready,
+		}, nil},
+		{"an epic that is not active gets none", frontFiles{
+			frontEp + "e.md": frontItem("status: later"),
+			frontSt + "s.md": ready,
+		}, nil},
+		{"an epic its board state makes active counts", frontFiles{
+			frontEp + "e.md":             frontItem("status: later"),
+			".swarm/board-state/epics/e": "status: active\n",
+			frontSt + "s.md":             ready,
+		}, []string{"conduct e"}},
+		{"an epic with no ready story an agent builds gets none", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontEp + "f.md": frontItem("status: active"),
+			frontSt + "s.md": frontItem("status: blocked", "kind: code", "epic: f"),
+			frontSt + "r.md": frontItem("status: review", "kind: code", "epic: f"),
+			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: f"),
+			frontSt + "v.md": frontItem("status: ready", "kind: verify", "epic: f"),
+		}, nil},
+		{"a ready story with no kind:, or a docs one, is an agent's", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontEp + "f.md": frontItem("status: active"),
+			frontSt + "s.md": frontItem("status: ready", "epic: e"),
+			frontSt + "t.md": frontItem("status: ready", "kind: docs", "epic: f"),
+		}, []string{"conduct e", "conduct f"}},
+		{"a held story gets a held line, from its board state", frontFiles{
+			frontSt + "h.md":    frontItem("status: ready", "kind: lead"),
+			frontOv + "h":       "kind: lead\nheld_for: top-rung\n",
+			frontSt + "free.md": frontItem("status: ready", "kind: code"),
+		}, []string{"held h (top-rung), exit: swarm.sh reset h <reason>"}},
+		{"with HeldOnly (a red main's fix-main is due) only the held lines come", frontFiles{
+			frontSt + "a.md": frontItem("status: ready", "kind: lead", "held_for: paused"),
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontHeldOnly:    "",
+		}, []string{"held a (paused), exit: swarm.sh reset a <reason>"}},
+		{"conduct lines come before held lines", frontFiles{
+			frontSt + "a.md": frontItem("status: ready", "kind: lead", "held_for: paused"),
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+		}, []string{"conduct e", "held a (paused), exit: swarm.sh reset a <reason>"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := frontRun(t, c.fs); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("Front = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestFrontReadRecordsNoFolder: a project with no .swarm/state has no records, and no error. If
+// someone fails the read on a missing folder, next on a new project warns on every run.
+func TestFrontReadRecordsNoFolder(t *testing.T) {
+	r, err := FrontReadRecords(store.Files{}, t.TempDir()+"/.swarm/state")
+	if err != nil || len(r.Tabs) != 0 || len(r.Names) != 0 {
+		t.Errorf("FrontReadRecords = %v, %v; want no records and no error", r, err)
+	}
+}
+
+// TestFrontReportOutstanding is report_collected's rule, negated. If someone counts a report as
+// collected by any close, or by one before the report, a report waiting on the lead is hidden and
+// next names a conductor for its epic; if someone counts none, a collected report hides the epic.
+func TestFrontReportOutstanding(t *testing.T) {
+	const at = "2026-12-01T10:00:00Z"
+	row := func(when, kind, name, outcome string) string {
+		return when + "\t" + kind + "\t" + name + "\t-\t" + outcome + "\n"
+	}
+	cases := []struct {
+		name   string
+		events string
+		want   bool
+	}{
+		{"no line: outstanding", "", true},
+		{"an ok close after the report collects it", row("2026-12-01T10:05:00Z", "close", "conduct-e", "ok"), false},
+		{"an ok close with a key=value tail collects it", row("2026-12-01T10:05:00Z", "close", "conduct-e", "ok ~~ pane=w:1"), false},
+		{"a close at the report's second collects it", row(at, "close:collect", "conduct-e", "ok"), false},
+		{"a close-when-idle that closed it collects it", row("2026-12-01T10:05:00Z", "close-when-idle", "conduct-e", "closed after 3 polls"), false},
+		{"a close before the report does not", row("2026-12-01T09:59:59Z", "close", "conduct-e", "ok"), true},
+		{"a refused close does not", row("2026-12-01T10:05:00Z", "close", "conduct-e", "refused: working"), true},
+		{"another conductor's close does not", row("2026-12-01T10:05:00Z", "close", "conduct-ee", "ok"), true},
+		{"a closer kind's line does not", row("2026-12-01T10:05:00Z", "closed", "conduct-e", "ok"), true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := FrontReportOutstanding([]byte(c.events), "conduct-e", at); got != c.want {
+				t.Errorf("FrontReportOutstanding = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestFrontUncollected is the idle line for a conductor's report the lead has not collected. If someone
+// drops the line, prints it for a collected report, or loses the report's time, a case goes red.
+func TestFrontUncollected(t *testing.T) {
+	at := time.Date(2026, 12, 7, 17, 34, 5, 0, time.FixedZone("x", 3600))
+	reports := []collected.Report{{Conductor: "conduct-e", File: "/p/.swarm/conduct-e.report.md", Time: at}}
+	idle := "idle: conductor conduct-e has reported (2026-12-07T16:34:05Z), exit: collect it"
+	held := "held h (paused), exit: swarm.sh reset h <reason>"
+	cases := []struct {
+		name     string
+		events   string
+		heldOnly bool
+		want     []string
+	}{
+		{"a report with no close since gets an idle line with its time, after the held lines", "", false, []string{held, idle}},
+		{"a close before the report does not collect it", "2026-12-07T16:34:04Z\tclose\tconduct-e\t-\tok\n", false, []string{held, idle}},
+		{"an ok close since the report collects it: no idle line", "x\ty\n2026-12-07T16:40:00Z\tclose\tconduct-e\t-\tok ~~ version=0.40.0\n", false, []string{held}},
+		{"HeldOnly keeps the idle line", "", true, []string{held, idle}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(root, frontSt), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			h := frontItem("status: ready", "kind: lead", "held_for: paused")
+			if err := os.WriteFile(filepath.Join(root, frontSt, "h.md"), []byte(h), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			o, err := unblockscan.NewOpener(unblockscan.Board{Reader: frontmatter.Reader{Store: store.Files{}, Board: root + "/docs", ProjectDir: root}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := Front(FrontBoard{Opener: o, Reported: func(string) bool { return false }, HeldOnly: c.heldOnly,
+				Reports: reports, Events: FrontEventRows([]byte(c.events))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("Front = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

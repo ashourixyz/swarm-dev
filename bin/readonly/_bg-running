@@ -1,0 +1,1 @@
+_bg-running writes nothing: it reads a session log and asks whether a process holds a task's output file

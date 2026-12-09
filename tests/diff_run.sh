@@ -69,6 +69,8 @@
 # fixture root is a new directory, so a hook writes its events.tsv line there under make test too.
 # CLAUDE_PLUGIN_ROOT=TREE, as Claude Code sets it for a hook hooks/hooks.json runs, goes in beside
 # TMPDIR and CLAUDE_CONFIG_DIR, before FX_ENV, so a fixture can set its own.
+# SWARM_LEAD_DRIVE=off goes in before FX_ENV too, so a fixture's wait --lead poll runs no tick of the
+# drive, which a base from before the drive never ran; a fixture of the drive's call sets it on.
 #
 # Each call is placed on the foreground path or in one background step, by where it starts, never by
 # when: bash and sh start each `&` job with SIGINT and SIGQUIT ignored, and the shim reads that from
@@ -133,7 +135,8 @@
 # <root>, the run's own directory around it (where the shims and GH_CONFIG_DIR live) <run>, and
 # version=<the tree's own .claude-plugin/plugin.json version> version=<version>. Masks,
 # each of a fixed shape: an ISO time stamp (2026-11-20T09:30:00Z) becomes <time>; a pid after "pid ",
-# "pid=" or "pid:", and the content of a file named pid, <pid>; a mktemp suffix after tmp. or
+# "pid=" or "pid:", and the content of a file named pid, <pid>; a line of a file under .swarm/versions/
+# that is exactly the tree's own plugin version, <version>; a mktemp suffix after tmp. or
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
 # (1.234) <seconds> and the load column (0.52, or -) <load>. A value of another shape is left as it is.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
@@ -358,6 +361,7 @@ normalize() {
     s/\bpid([ =:])\d+\b/pid$1<pid>/g;
     s/\b(tmp|swarm-[a-z]+(?:-[a-z]+)*)\.[A-Za-z0-9]{6,}\b/$1.<tmp>/g;
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }
+    if ($f =~ m{/\.swarm/versions/[^/]+$} && length $ENV{DR_V}) { s/^\Q$ENV{DR_V}\E$/<version>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<=environment\\ ready\\ )\d+(?=\.\d+(?:\s|$))/<pid>/g }
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
@@ -810,6 +814,7 @@ run_one() {
   for v in ${FX_ENV[@]+"${FX_ENV[@]}"}; do [[ "${v}" != PATH=* ]] || base_path="${v#PATH=}"; done
   for v in ${PASS_ENV}; do [[ -z "${!v+x}" ]] || envs+=("${v}=${!v}"); done
   [[ -e "${tree}/.git" || -z "${!PASS_BIN+x}" ]] || envs+=("${PASS_BIN}=${!PASS_BIN}")
+  envs+=(SWARM_LEAD_DRIVE=off)   # before FX_ENV, which may set it on (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "CLAUDE_PLUGIN_ROOT=${tree}" ${FX_ENV[@]+"${FX_ENV[@]}"}
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
     "DIFF_RUN_MARK=${dir}:" "BASH_ENV=${meta}/bash-env" "DIFF_RUN_STARTS=${meta}/starts")

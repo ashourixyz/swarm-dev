@@ -25,6 +25,11 @@ The stall rule skips those lines, because none is a sign of life.
   Reading the same stopped pane again, after it scrolls or after a resume it has not shown yet, adds nothing.
   A stop after a new prompt is a new one, even when the resume and the second error both come between two reads.
   A retired agent's record moves to its new name, and a new agent of the name starts with none.
+- `board-lock`: A board state write that breaks a lock its holder left behind writes `board-lock <lock> stale (pid <p>, swarm.sh <command>)`, its target the lock's folder and `<command>` the subcommand and arguments the holder ran.
+  A lock is broken when its holder's pid no longer runs, or when it has no holder file and is older than the write's wait.
+  In the second case the outcome is `stale (no holder)`.
+  A holder file that names no command, as one an older swarm.sh wrote, gives `stale (pid <p>)`.
+  `board-lock` is no command of its own: the write that broke the lock logs its own line too.
 - `close`: A `close` that ends a build with no open or merged PR on `story/<slug>` writes `idle-no-pr`, unless its cause is `stalled`, `paused`, `cleared-on-error` or `impossible`; the waits on that builder write none, so one stuck builder is one incident.
   A `close` with a cause is logged the same way as a `tell` (below), as `close:<cause>`, and one with no cause as plain `close`.
   A close with an unknown cause is refused and logged as plain `close`, and the word that was given never reaches the log.
@@ -34,6 +39,11 @@ The stall rule skips those lines, because none is a sign of life.
   A `swarm.sh review` that hands a PR to the user from the review agent's own pane, under `merge = human` with no HLD `merge` grant, retires the agent too, and its waiter writes the same line.
   A `merge --board` that lands an epic's Finish PR starts the same waiter for the epic's conductor, which logs `close-when-idle conduct-<epic>` the same way; its `left open:` also says when the lead had not yet tried collect's close.
 - `codex-review`: When `codex-review` retries codex after a rate limit, it writes a `codex-retry` line, not a second incident: target `codex-<story>` (`codex-<base>` with no `SWARM_STORY`), outcome `rate limit: retrying in <N> s`, and the same tail as its `codex-limit` incident ([§ Building](reference-building.md#building)).
+- `drive`: Each step a tick of the drive runs (each `wait --lead` poll's, [reference-lead.md § The lead](reference-lead.md#the-lead)) writes one line: command `drive`, target the step's form (`close`, `tell`, `finish`, `review`, `step-up` or `tidy`), outcome `ok` or `failed`.
+  It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
+  A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
+  A step-up resume writes a `drive step-up started` line before it runs, so a tick killed in one still counts it.
+  The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
 - `incident`: Something that went wrong is an `incident` line, its outcome `<kind>: <detail>`, which `flow`'s `incidents` section counts.
   An incident on an agent (`api-error`, `model-error`, `auto-denied`, `stalled`, `wait-timeout`, `login`, `stale-blocked`, `sign-blocked`, `sign-clear`, `idle-no-pr`, `codex-limit`, `codex-unreachable`) ends in a `slug=<slug> role=<role>` tail.
   `role=` is the agent's role in `.swarm/agents.tsv`, and is absent when the agent has no line there.
@@ -93,6 +103,7 @@ The stall rule skips those lines, because none is a sign of life.
   A tab record's `conductor` line is logged under its conductor's name.
   `tidy --yes` writes one line for each pane it closes.
   A pane herdr could not close gets no line.
+  When herdr answers a pane close with `pane_not_found`, the pane is already gone: `close_pane` drops it from its tab record, logs it as it logs a pane it closed, and says it was gone.
   Nor does a pane in a closed tab that no tab record holds, or a pane closed after a failed `restart` or a failed start of any agent but a review agent.
   The stall rule does not count a `pane-closed` line as a sign of life.
   `unblock --startable`, `hold` and a conductor's check for work left skip it when they read a story's last line for a reopen.
@@ -180,6 +191,7 @@ Callers can pass fields of their own, which come before `version=`:
 
 - `codex-review` passes `slug=`, `role=` and `codex=` on its own line.
 - `decline-only` passes `round=` and `verdict=`.
+- `drive` passes `on=` and, when the step's command exited non-zero, `exit=`.
 - `first-green` passes `sha=`.
 - The incident lines above pass `slug=` and `role=`.
 - `intervene` passes `cause=`.

@@ -53,12 +53,18 @@ run_in() {
   err="$(cat "$1.err")"
 }
 
+# reported_then <name> — true when next's output in out is the front line for <name>'s report, which
+# no close collected, then the step collect <name>: both name the conductor by the same name.
+reported_then() {
+  [[ "${out%%$'\n'*}" == "idle: conductor $1 has reported ("*"), exit: collect it" && "$(sed -n 2p <<< "${out}")" == "collect $1" ]]
+}
+
 # If conduct_epic stops mapping a cut name back to its epic on the board, next looks for the report
 # under the cut (conduct-claude-security-everywhe.report.md), never finds it, and waits forever.
 P="${ROOT}/long-reported"; project "${P}" "${LONG}" "${CUT}" yes
 run_in "${P}" next
-if [[ "${out%%$'\n'*}" == "collect ${CUT}" ]]; then ok "next collects a long epic's conductor by its cut name, with no brief"
-else bad "next collects a long epic's conductor by its cut name, with no brief" "first line '${out%%$'\n'*}'"; fi
+if reported_then "${CUT}"; then ok "next collects a long epic's conductor by its cut name, with no brief"
+else bad "next collects a long epic's conductor by its cut name, with no brief" "first lines '$(sed -n 1,2p <<< "${out}")'"; fi
 run_in "${P}" status
 if grep -qxF -- "  collect ${CUT}" <<< "${out}"; then ok "status names the collect of a long epic's conductor"
 else bad "status names the collect of a long epic's conductor" "no '  collect ${CUT}' line in: ${out}"; fi
@@ -77,8 +83,8 @@ else bad "next waits on the long epic's running conductor and starts no second o
 # If a short name stops mapping as it did, its report is not found either.
 P="${ROOT}/short"; project "${P}" e1 conduct-e1 yes
 run_in "${P}" next
-if [[ "${out%%$'\n'*}" == "collect conduct-e1" ]]; then ok "next collects a short epic's conductor, with no brief"
-else bad "next collects a short epic's conductor, with no brief" "first line '${out%%$'\n'*}'"; fi
+if reported_then conduct-e1; then ok "next collects a short epic's conductor, with no brief"
+else bad "next collects a short epic's conductor, with no brief" "first lines '$(sed -n 1,2p <<< "${out}")'"; fi
 
 # A short name whose epic file is gone, and no brief: the name without conduct- is its epic, as before.
 # The board still has e1-two, whose conductor name starts with conduct-e1: if a short name is read as a
@@ -86,8 +92,8 @@ else bad "next collects a short epic's conductor, with no brief" "first line '${
 P="${ROOT}/short-gone"; project "${P}" e1 conduct-e1 yes no
 printf -- '---\nstatus: active\n---\n\n# e1-two\n' > "${P}/docs/epics/e1-two.md"
 run_in "${P}" next
-if [[ "${out%%$'\n'*}" == "collect conduct-e1" ]]; then ok "next collects a short conductor whose epic left the board"
-else bad "next collects a short conductor whose epic left the board" "first line '${out%%$'\n'*}'"; fi
+if reported_then conduct-e1; then ok "next collects a short conductor whose epic left the board"
+else bad "next collects a short conductor whose epic left the board" "first lines '$(sed -n 1,2p <<< "${out}")'"; fi
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failure(s)"; exit 1; }
 echo "all passed"

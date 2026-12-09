@@ -64,7 +64,7 @@ lib() {
     agent_name() { printf "%s" "$1"; }
     pane_name_of() { :; }   # bin/swarm.sh'"'"'s too: no other agent holds a name here (name_clash)
     story_items() { sed -n "/^\*\*$2:\*\*/,/^\$/p" "$1"; }
-    for f in agents reports build board merge lifecycle; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done
+    for f in agents reports build board merge lifecycle binary; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done
     gh() { echo "${HB}"; }
     repo_dir() { echo "${SRC}"; }
     worktree_for() { echo "${WT}"; }
@@ -308,10 +308,15 @@ sed -i.bak -e 's/^status: review/status: ready/' -e '/^prs: /d' "${B}/stories/s1
 # pipefail, out of any condition (its die line, or ok, is the command's own review-agent event), where start_agent fails its first <fails> tries with <err>; with
 # [state], a failed start leaves pane w:p7, which read_state reads as [state] (unlisted: herdr cannot
 # list agents). herdr's pane list lists RETRY_LIVE's panes, and each pane close goes in ${ROOT}/closed. Prints "<starts>|<naps>|<exit>" and then each review-agent outcome in events.tsv, one a line.
+# close_pane closes a pane through the binary's _pane-gone, which runs herdr from PATH and never sees
+# the herdr function below: retry-bin/herdr logs that close as the function does.
+mkdir -p "${ROOT}/retry-bin"
+printf '#!/bin/sh\n[ "$1 $2" != "pane close" ] || echo "$3" >> "$RETRY_ROOT/closed"\n' > "${ROOT}/retry-bin/herdr"
+chmod +x "${ROOT}/retry-bin/herdr"
 retry() {
   rm -f "${ROOT}/starts" "${ROOT}/naps" "${ROOT}/began" "${ROOT}/closed" "${F}.prev" "${F%.md}.head" "${STOP}.prev"
   echo "head: OLD" > "${F}"; echo "${NOTE}" > "${STOP}"; : > "${P}/.swarm/events.tsv"
-  RETRY_FAILS="$1" RETRY_ERR="$2" RETRY_STATE="${3:-}" RETRY_ROOT="${ROOT}" lib "set -o pipefail; ${stubs}
+  RETRY_FAILS="$1" RETRY_ERR="$2" RETRY_STATE="${3:-}" RETRY_ROOT="${ROOT}" PATH="${ROOT}/retry-bin:${PATH}" lib "set -o pipefail; ${stubs}
     nap() { echo nap >> \"\${RETRY_ROOT}/naps\"; }
     json() { python3 -c \"import json,os,sys; d=json.load(sys.stdin); e=os.environ; print(\$1)\"; }   # swarm.sh's
     herdr() {

@@ -23,7 +23,7 @@ var errHeldUnknown = errors.New("lsof gave neither its held nor its not-held ans
 
 // FileHeld reports whether a process holds path, made absolute and its symlinks resolved, open. Where
 // /proc/self/fd is a folder it reads every /proc/<pid>/fd link, skipping one it may not read, as
-// panes.py's task_ended does, and stops once bound passes; otherwise it asks lsof, killed once bound
+// the Python task_ended did, and stops once bound passes; otherwise it asks lsof, killed once bound
 // passes. The error says
 // whether it is held is not known.
 func (Runner) FileHeld(path string, bound time.Duration) (bool, error) {

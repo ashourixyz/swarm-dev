@@ -181,3 +181,139 @@ func TestPythonText(t *testing.T) {
 		t.Errorf("lines gives %q", got)
 	}
 }
+
+// readerCase is what each reader gives for one screen, as panes.py's readers gave it: UsageLimit's
+// kind and option, boxBorders' pair (-1, -1 for none), InputBox's lines (nil for no box),
+// UnsentBrief, how many of the screen's first lines turnLines keeps, and StuckKind.
+type readerCase struct {
+	name, usage, option string
+	top, bottom         int
+	box                 []string
+	unsent              bool
+	turn                int
+	kind                string
+}
+
+// readerCases is every screen TestReadersOverEveryScreen reads, by name: each fixture in
+// tests/fixtures/panes, then the screens of screenText.
+var readerCases = []readerCase{
+	{"api-error.txt", "", "", 4, 6, []string{"❯ "}, false, 4, KindAPIError},
+	{"dialog.txt", "", "", -1, -1, nil, false, 2, KindPrompt},
+	{"empty-box.txt", "", "", 4, 6, []string{"❯ "}, false, 4, ""},
+	{"framed-dialog.txt", "", "", 2, 6, []string{"│ Teach auto mode about your environment?  │",
+		"│ ❯ 1. Yes                                 │", "│   2. Not now                             │"}, false, 2, KindPrompt},
+	{"login.txt", "", "", 3, 5, []string{"❯ "}, false, 3, KindLogin},
+	{"lone-rule.txt", "", "", -1, -1, nil, false, 1, KindAPIError},
+	{"long-menu.txt", "", "", -1, -1, nil, false, 22, KindPrompt},
+	{"manual.txt", "", "", 2, 4, []string{"❯ "}, false, 2, KindManual},
+	{"mid-command-manual.txt", "", "", 5, 7, []string{"❯ "}, false, 5, ""},
+	{"mid-command-todo.txt", "", "", 13, 15, []string{"❯ "}, false, 13, ""},
+	{"mid-command.txt", "", "", -1, -1, nil, false, 5, ""},
+	{"model-error.txt", "", "", 3, 5, []string{"❯ "}, false, 3, KindAPIError},
+	{"prompt.txt", "", "", -1, -1, nil, false, 2, KindPrompt},
+	{"reply-after-menu.txt", "", "", -1, -1, nil, false, 5, ""},
+	{"ruled-dialog.txt", "", "", 1, 5, []string{" Do you want to proceed?", " ❯ 1. Yes", "   2. No"}, false, 1, KindPrompt},
+	{"typed-box.txt", "", "", 4, 7, []string{"❯ answer it with", "  ❯ 1. Yes"}, false, 4, ""},
+	{"usage-dialog.txt", UsageDialog, "2", -1, -1, nil, false, 2, ""},
+	{"usage-live", UsageDialog, "2", -1, -1, nil, false, 6, ""},
+	{"usage-quoted", "", "", 5, 7, []string{"> "}, false, 5, ""},
+	{"usage-waiting", UsageWaiting, "", -1, -1, nil, false, 4, ""},
+	{"usage-under-reply", "", "", -1, -1, nil, false, 7, ""},
+	{"usage-quoted-option-prompt", UsageDialog, "2", 5, 7, []string{"> 3. not a prompt"}, false, 5, ""},
+	{"boxed", "", "", 1, 3, []string{"❯ [Pasted text #1 +40 lines]"}, true, 1, ""},
+	{"submitted", "", "", 2, 4, []string{"❯ "}, false, 2, ""},
+	{"crlf-prompt", "", "", -1, -1, nil, false, 2, KindPrompt},
+	{"nbsp-option", "", "", -1, -1, nil, false, 2, KindPrompt},
+	{"ideographic-indent", "", "", -1, -1, nil, false, 2, KindPrompt},
+	{"arabic-indic-digit", "", "", -1, -1, nil, false, 2, KindPrompt},
+	{"file-separator-lines", "", "", -1, -1, nil, false, 3, KindPrompt},
+	{"next-line-space", "", "", -1, -1, nil, false, 3, KindPrompt},
+	{"box-prompt-nbsp", "", "", 1, 3, []string{"❯\u00a0"}, false, 1, KindManual},
+	{"login-odd-spaces", "", "", 1, 3, []string{"❯ "}, false, 1, KindLogin},
+	{"empty", "", "", -1, -1, nil, false, 0, ""},
+}
+
+// screenText is the screen a readerCase names: a fixture by its file name, else one written here.
+// The ones written here are the usage-limit and input box screens above, and screens on the text
+// rules where Go and Python differ by default (line ends, Unicode whitespace and digits).
+func screenText(t *testing.T, name string) string {
+	t.Helper()
+	for _, s := range usageScreens {
+		if s.name == name {
+			return s.text
+		}
+	}
+	written := map[string]string{
+		"usage-under-reply":          usageLive + "⏺ Carried on.\n",
+		"usage-quoted-option-prompt": strings.Replace(usageQuoted, "> \n", "> 3. not a prompt\n", 1),
+		"boxed":                      boxed,
+		"submitted":                  submitted,
+		"crlf-prompt":                strings.ReplaceAll(fixture(t, "prompt.txt"), "\n", "\r\n"),
+		"nbsp-option":                "⏺ Ask.\n ❯\u00a01. Yes\n",
+		"ideographic-indent":         "⏺ Ask.\n\u3000❯ 1. Yes\n",
+		"arabic-indic-digit":         "⏺ Ask.\n ❯ \u0661. Yes\n",
+		"file-separator-lines":       "⏺ Ask.\x1c ❯ 1. Yes\x1c\x1f2. No\n",
+		"next-line-space":            "⏺ Ask.\n\u0085❯ 1. Yes\n",
+		"box-prompt-nbsp":            "⏺ Done.\n────\n❯\u00a0\n────\n  ⏸ manual mode on\n",
+		"login-odd-spaces":           "⏺\u00a0Login expired ·\u2003Please run /login\u3000\n────\n❯ \n────\n",
+		"empty":                      "",
+	}
+	if text, ok := written[name]; ok {
+		return text
+	}
+	return fixture(t, name)
+}
+
+// TestReadersOverEveryScreen runs every reader over every screen, each want as panes.py's readers
+// gave it. If a reader comes to read a screen another way (a box's borders, what is in it, a paste
+// left in it, where the turn's lines end, the usage dialog under an option typed in the box, or a
+// prompt, login or manual footer behind odd spaces, digits or line breaks), its row goes red.
+func TestReadersOverEveryScreen(t *testing.T) {
+	var named []string
+	for _, c := range readerCases {
+		named = append(named, c.name)
+		text := screenText(t, c.name)
+		ls := lines(text)
+		if kind, option := UsageLimit(text); kind != c.usage || option != c.option {
+			t.Errorf("%s: UsageLimit gives (%q, %q), want (%q, %q)", c.name, kind, option, c.usage, c.option)
+		}
+		top, bottom, ok := boxBorders(ls)
+		if !ok {
+			top, bottom = -1, -1
+		}
+		if top != c.top || bottom != c.bottom || ok != (c.top >= 0) {
+			t.Errorf("%s: boxBorders gives (%d, %d, %v), want (%d, %d)", c.name, top, bottom, ok, c.top, c.bottom)
+		}
+		if box, ok := InputBox(text); !slices.Equal(box, c.box) || ok != (c.box != nil) {
+			t.Errorf("%s: InputBox gives (%q, %v), want %q", c.name, box, ok, c.box)
+		}
+		if got := UnsentBrief(text); got != c.unsent {
+			t.Errorf("%s: UnsentBrief gives %v, want %v", c.name, got, c.unsent)
+		}
+		if got := turnLines(ls); !slices.Equal(got, ls[:c.turn]) {
+			t.Errorf("%s: turnLines gives %q, want the first %d lines", c.name, got, c.turn)
+		}
+		if got := StuckKind(text); got != c.kind {
+			t.Errorf("%s: StuckKind gives %s, want %s", c.name, shown(got), shown(c.kind))
+		}
+	}
+	// Every fixture has a row, so a new screen in tests/fixtures/panes is read by every reader.
+	for _, n := range fixtureNames(t) {
+		if !slices.Contains(named, n) {
+			t.Errorf("tests/fixtures/panes/%s has no row in readerCases", n)
+		}
+	}
+}
+
+// TestKindWords pins each kind's text as panes.py writes it, since readerCases compares against
+// these constants. If one is renamed, the bash that matches the text misses it, and this goes red.
+func TestKindWords(t *testing.T) {
+	for got, want := range map[string]string{
+		KindPrompt: "prompt", KindLogin: "login", KindAPIError: "api-error", KindManual: "manual",
+		UsageDialog: "dialog", UsageWaiting: "waiting",
+	} {
+		if got != want {
+			t.Errorf("a kind reads %q, want %q", got, want)
+		}
+	}
+}

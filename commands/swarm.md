@@ -71,7 +71,13 @@ Repeat until a step below says stop:
    what was closed unmerged; an item whose PR left its file on a board in the repo is marked done
    instead, so run the `swarm.sh finish <slug>` it prints), then `swarm.sh unblock` (it readies stories whose blockers have
    merged), then `swarm.sh next`.
-   Its first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
+   Its first lines may be front lines, worked out from local files alone, so no
+   time limit cuts them: a `conduct <epic>` line for each active epic with a story ready to build,
+   whose dependencies are closed and that has no conductor's record, then a `held <slug> (<held_for>), exit: swarm.sh reset <slug>
+   <reason>` line for each held story. No conduct line comes while a red main's fix-main is the
+   step. Handle each front line by its arm below, then the step.
+   After the held lines may come an `idle: conductor <name> has reported (<time>), exit: collect it` front line for each conductor report you have not collected.
+   After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
    worked out without them, so it may have missed a working conductor, or one stopped on an expired
    login or an API error. Run `swarm.sh next` again before acting on a step with that line. A line
@@ -106,6 +112,11 @@ Repeat until a step below says stop:
      `started:` lines) is already running when the line is worked out, so the line names its note.
      When the step is `conduct <epic>` for the story's epic, `next` has not started it, so the line
      still says `swarm.sh story --strict`: run the step instead, and leave the story to that conductor.
+   - `idle: conductor <name> has reported (<time>), exit: collect it`: a front line, before the step, whatever the step is.
+     The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
+     `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.
+     Collect it as the `collect <agent>` arm below says, then handle the step.
+     When no conductor of that name runs any more, read the report, relay it, then delete the file, as `next`'s `no conductor started: <conductor> is gone` line says.
    - `idle: epic <epic> can start, exit: <exit>`: a draft or later epic in the current stage (its
      `stage:` is the lowest an epic on the board has, or it has none) has nothing left to wait on.
      Everything in its `depends_on` has left the board or is done, or one of its stories that an
@@ -542,7 +553,11 @@ Repeat until a step below says stop:
      close again. You need not come back for a conductor whose Finish PR a
      `swarm.sh merge --board` lands: once that merge has exited and the conductor is idle, the merge
      closes it, because your close was tried.
-   - `conduct <epic>`: `swarm.sh conduct <epic>`, then handle it as `wait conduct-<epic>`. When the
+   - `conduct <epic>`: `swarm.sh conduct <epic>`, then handle it as `wait conduct-<epic>`. As a front
+     line, before the step, it names an active epic with a story ready to build, whose dependencies
+     are closed and whose conductor left no record in `.swarm/state`: start it, then handle the step.
+     The front line is worked out before `next` starts conductors for ready work, so when the same
+     run prints `started: conduct-<epic>`, that conductor runs already: start no second one. When the
      why says the epic is built (all its stories have left the board, and its report is missing or
      older than its last story's merge), its conductor has no agent work left and reports at once:
      collect it as usual. When it
@@ -641,6 +656,10 @@ Repeat until a step below says stop:
      `finish PR awaiting merge: <hld>`, read the PR (`gh pr list --head board/finish-<hld> --state all
      --json url,state`): once it has merged or closed, run `swarm.sh board-pr done finish-<hld>`;
      while it is open, it is the user's under `merge = human`, and yours to merge under `merge = agent`.
+   - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a front line for a story held
+     for you (`held_for:`), named whatever the step is, so a hold never waits behind a working
+     conductor. Decide it as the `escalated <slug>` arm's held story says: lift the hold with
+     `swarm.sh reset <slug> <reason>`, or drop it.
    - `escalated <slug>`: Fable's build of the story failed too, or its builder called it impossible
      (its block starts **Impossible.**): no Fable build failed then, the judge called its **Done
      when** impossible, and that **Done when** is what to re-scope. Or a close held it (`held_for:`,

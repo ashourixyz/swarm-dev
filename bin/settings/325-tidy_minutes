@@ -1,3 +1,3 @@
 default: 60
 check: positive
-row: | `tidy_minutes` | `60` | a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy`, and the interval `swarm.sh optimise` checks the last tidy against. Only `swarm.sh optimise` reads it yet (reference-models.md § Settings) |
+row: | `tidy_minutes` | `60` | a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy`, and the interval `swarm.sh optimise` checks the last tidy against. The drive and `swarm.sh optimise` read it (reference-models.md § Settings) |

@@ -64,11 +64,16 @@ const (
 	qmBefore = "0123456789abcdef0123456789abcdef01234567"
 )
 
+// qmReleaseRuns is the path of release.yml's runs list, which queue-main reads for its push runs.
+const qmReleaseRuns = "/actions/workflows/release.yml/runs"
+
 // qmStub is the gh the queue-main process tests run. It logs each call to $QM_DIR/gh.log and answers
 // from the files under $QM_DIR: main requires test from GitHub Actions; the merge queue ran ci.yml on
 // the commit, green, and the push's ci.yml run is still going; the merge queue's push to main, from
 // qmBefore, changed src/a.go, and runs ci.yml and release.yml. The nth read of release.yml's push runs
-// answers release-<n>.json, else release.json.
+// answers release-<n>.json, else release.json. It counts n from gh.log, never from a counter file it
+// rewrites: queue-main's deadline SIGKILLs the gh call still going, and a stub killed between the
+// rewrite's truncate and its write would leave the count empty.
 const qmStub = `#!/bin/sh
 echo "$*" >> "$QM_DIR/gh.log"
 case "$*" in
@@ -82,9 +87,8 @@ case "$*" in
 *"/contents/.github/workflows/release.yml?ref=` + qmSHA + `") printf 'on:\n  push:\n    branches: [main]\n' ;;
 *"/activity?ref=main&per_page=100") echo '[{"before": "` + qmBefore + `", "after": "` + qmSHA + `", "activity_type": "merge_queue_merge"}]' ;;
 *"/compare/` + qmBefore + `...` + qmSHA + `") echo '{"status": "ahead", "files": [{"filename": "src/a.go", "status": "modified"}]}' ;;
-*"/actions/workflows/release.yml/runs?head_sha=` + qmSHA + `&event=push&"*)
-  n=$(( $(cat "$QM_DIR/polls" 2>/dev/null || echo 0) + 1 ))
-  echo "$n" > "$QM_DIR/polls"
+*"` + qmReleaseRuns + `?head_sha=` + qmSHA + `&event=push&"*)
+  n=$(grep -c '` + qmReleaseRuns + `' "$QM_DIR/gh.log")
   f="$QM_DIR/release-$n.json"
   [ -f "$f" ] || f="$QM_DIR/release.json"
   cat "$f" ;;
@@ -123,7 +127,8 @@ func qmRelease(status, conclusion string) string {
 }
 
 // qmGHRun is one run of the binary's `_ci-gate queue-main` on the stub: its exit, stdout and stderr,
-// the calls the stub logged and how many reads of release.yml's push runs it answered.
+// the calls the stub logged and how many of them read release.yml's push runs. A read the deadline cut
+// short counts, as the stub logs a call before it answers.
 type qmGHRun struct {
 	code           int
 	stdout, stderr string
@@ -148,8 +153,10 @@ func runQueueMain(t *testing.T, seconds, poll string, release map[string]string)
 	if b, err := os.ReadFile(filepath.Join(dir, "gh.log")); err == nil {
 		r.calls = strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, "polls")); err == nil {
-		r.polls, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+	for _, call := range r.calls {
+		if strings.Contains(call, qmReleaseRuns+"?") {
+			r.polls++
+		}
 	}
 	return r
 }
@@ -182,15 +189,24 @@ func TestCIGateQueueMain(t *testing.T) {
 			if r.code != c.code || r.stdout != c.stdout || r.stderr != "" {
 				t.Errorf("queue-main: exit %d, stdout %q, stderr %q; want %d, %q, nothing", r.code, r.stdout, r.stderr, c.code, c.stdout)
 			}
-			if (c.polls != 0 && r.polls != c.polls) || (c.polls == 0 && r.polls < 2) {
-				t.Errorf("queue-main read release.yml's push runs %d times; want %d (0: more than one)", r.polls, c.polls)
+			if want := qmWantPolls(c.polls); (c.polls != 0 && r.polls != c.polls) || (c.polls == 0 && r.polls < 2) {
+				t.Errorf("queue-main read release.yml's push runs %d times; want %s", r.polls, want)
 			}
 			for _, call := range r.calls {
 				if strings.Contains(call, "/runs") && !strings.Contains(call, "event=merge_group") &&
-					!strings.Contains(call, "/actions/workflows/release.yml/runs?") {
+					!strings.Contains(call, qmReleaseRuns+"?") {
 					t.Errorf("queue-main read %q; want no runs read but the merge queue's and release.yml's push runs", call)
 				}
 			}
 		})
 	}
+}
+
+// qmWantPolls is what TestCIGateQueueMain's failure says it wanted for a case's polls: that number,
+// or more than one for 0.
+func qmWantPolls(polls int) string {
+	if polls == 0 {
+		return "more than one"
+	}
+	return strconv.Itoa(polls)
 }

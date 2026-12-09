@@ -603,10 +603,12 @@ conductor_busy() {
   n="$(agent_name "$1")"; state="$(session_state "${n}" "${CLOSE_CLAUDE}" </dev/null)"
   [[ "${state}" != herdr && "${state}" != gone ]] || state="herdr:$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"
   if [[ "${state}" == busy ]]; then pane="$(agent_field "${n}" pane_id)"; ! api_stopped "${n}" "${pane}" || state=stopped; fi
+  # Busy with only its own swarm.sh waits live, which herdr reads done or idle (between_turns): its turn has ended.
+  if [[ "${state}" == busy ]] && between_turns "${n}" "$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"; then state=between; fi
   # Only a finished state lets the close go on, as live_agents keeps every other: idle, herdr's idle or
-  # done, a turn stopped on an API error, or no agent under the name in a list herdr gave.
+  # done, a turn stopped on an API error, between turns, or no agent under the name in a list herdr gave.
   case "${state}" in
-    idle|stopped|herdr:idle|herdr:done) ;;
+    idle|stopped|between|herdr:idle|herdr:done) ;;
     herdr:) [[ -n "${CLOSE_AGENTS_OK}" ]] \
               || { BUSY_WHY="could not have its state read (herdr gave no agent list), so whether it is working is not known"; return 0; } ;;
     busy|herdr:working) BUSY_WHY="is working"; return 0 ;;
@@ -694,45 +696,23 @@ missing_heads() {
 # close_cut <name> — the name a close acts on (CLOSE_NAME), as given or the full name its cut stands
 # for, and the names a cut shares (CLOSE_SHARED, space-separated, empty unless two or more). herdr,
 # wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A name that long,
-# and not itself a name this project's records hold (cut_names, as cut_record reads them), is a cut:
-# with one recorded name under it, it stands for that name, and stderr says so; with two or more, it
-# stands for none, and the close arm refuses it. A cut that starts with conduct- may be a conductor's,
-# whose cut close_epic maps to its epic, and whose tab record names its pane `conductor`, never its
-# name: such a cut is mapped or refused as above only when a tab record has a pane line under one of
-# its names (a builder whose slug starts with conduct-), and is otherwise left to close_epic as
-# given, refused for none. Any other name is itself: a full name and a cut no recorded
-# name has. Never in a subshell, or its two answers are lost.
+# and not itself a name this project's records hold (cut_names), is a cut: with one recorded name
+# under it, it stands for that name, and stderr says so; with two or more, it stands for none, and
+# the close arm refuses it. A cut that starts with conduct- is mapped or refused so only when a tab
+# record has a pane line under one of its names (a builder whose slug starts with conduct-), and is
+# otherwise left to close_epic as given. The binary's _close-cut entry (cmd/swarm/close_cut.go)
+# decides. Never in a subshell, or its two answers are lost.
 CLOSE_NAME=""; CLOSE_SHARED=""
 close_cut() {
-  local n c s line hits=()
+  local out
   CLOSE_NAME="$1"; CLOSE_SHARED=""
-  [[ ${#1} -eq ${AGENT_NAME_MAX} ]] || return 0
-  while IFS= read -r n; do
-    [[ -n "${n}" ]] || continue
-    [[ "${n}" != "$1" ]] || return 0   # a recorded name in its own right: a full name, as given
-    # As cut_record: a slug, the usual name, is its own agent name up to the cut.
-    if [[ "${n}" =~ ^[a-z][a-z0-9_-]*$ ]]; then c="${n:0:${AGENT_NAME_MAX}}"; else c="$(agent_name "${n}")"; fi
-    [[ "${c}" != "$1" ]] || hits+=("${n}")
-  done < <(cut_names | sort -u)
-  if [[ "$1" == conduct-* ]]; then
-    # Any name under the cut on a pane line of its own, in the tab records cut_names reads (no dot in
-    # the file's name), makes the cut a builder's: mapped for one name, refused for two or more.
-    line=""
-    for n in "${hits[@]+"${hits[@]}"}"; do
-      for s in "${STATE_DIR}"/*; do
-        [[ -f "${s}" && "${s##*/}" != *.* ]] || continue
-        if awk -v n="${n}" 'NF == 2 && $2 == n { f = 1 } END { exit !f }' "${s}"; then line=1; break 2; fi
-      done
-    done
-    [[ -n "${line}" ]] || return 0
-  fi
-  if [[ ${#hits[@]} -eq 1 ]]; then
-    CLOSE_NAME="${hits[0]}"
-    echo "swarm: close: $1 is herdr's cut of ${CLOSE_NAME}, the one recorded name under it, so ${CLOSE_NAME} is closed" >&2
-  elif [[ ${#hits[@]} -gt 1 ]]; then
-    # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
-    CLOSE_SHARED="${hits[*]}"
-  fi
+  # Two lines, the name and the shared names; the dot keeps a newline the name ends with.
+  out="$(binary_run _close-cut "$1" && echo .)" || die "close: the names recorded under $1 could not be read"
+  out="${out%$'\n.'}"
+  # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
+  CLOSE_SHARED="${out##*$'\n'}"
+  # shellcheck disable=SC2034 # read by the close arm and the event line in bin/swarm.sh
+  CLOSE_NAME="${out%$'\n'*}"
   return 0
 }
 
@@ -1097,7 +1077,7 @@ start_rung() {
       state_lock "${AGENTS_LOG}.lock"
       { awk -F'\t' -v n="${n}" -v a="$(agent_name "${slug}")" 'NR <= n || $3 != a' "${AGENTS_LOG}" > "${AGENTS_LOG}.tmp" \
           && mv "${AGENTS_LOG}.tmp" "${AGENTS_LOG}"; } || echo "step-up: could not take ${slug}'s unstarted ${to} builder off ${AGENTS_LOG}" >&2
-      rm -f "${AGENTS_LOG}.tmp"; rmdir "${AGENTS_LOG}.lock"
+      rm -f "${AGENTS_LOG}.tmp"; state_unlock "${AGENTS_LOG}.lock"
     fi
   fi
   [[ ${rc} -eq 0 ]] \
@@ -2004,13 +1984,15 @@ own_pane() {
 # when not given), or close that record's own tab (close_tab, never close_tabs' label sweep, which
 # takes sibling and overflow tabs) when it is the record's last pane, unless alone is given; when that
 # tab is kept for a live agent herdr has in it besides, or herdr has no tab of that label, <pane>
-# closes alone. Fails when no tab record has it. When herdr could not list that tab or close the pane,
-# the pane and its record are kept, that is said, CLOSE_PANE_KEPT is set for the caller to act on,
-# and it succeeds: under errexit a failure here would stop reconcile's loop over merged stories. A
-# pane it closes by itself gets its pane-closed line in events.tsv (pane_closed), with the name its tab
-# record held; one it closes with its tab gets it from close_tab.
+# closes alone. Fails when no tab record has it. The binary's _pane-gone closes the pane: a pane herdr
+# answers pane_not_found for is gone, and counts as closed, so its record goes and that is said. When
+# herdr could not list that tab or close the pane, the pane and its record are kept, that is said,
+# CLOSE_PANE_KEPT is set for the caller to act on, and it succeeds: under errexit a failure here would
+# stop reconcile's loop over merged stories. A pane it closes by itself, or finds gone, gets its
+# pane-closed line in events.tsv (pane_closed), with the name its tab record held; one it closes with
+# its tab gets it from close_tab.
 close_pane() {
-  local state="${3:-}" id rec
+  local state="${3:-}" id rec shut
   if [[ -z "${state}" ]]; then
     for state in "${STATE_DIR}"/*; do
       [[ -f "${state}" ]] && record_has "${state}" "$1" && break
@@ -2028,14 +2010,17 @@ close_pane() {
   fi
   [[ -f "${state}" ]] || return 0
   rec="$(awk -v p="$1" 'NF == 2 && $1 == p { print $2; exit }' "${state}")"
+  # The binary closes the pane through herdr and prints closed, gone (herdr has no such pane) or open.
   # Checked, not left to errexit: a caller's `|| true` turns that off here.
-  if ! herdr pane close "$1" >/dev/null 2>&1; then
+  if ! shut="$(binary_run _pane-gone "$1")"; then
     echo "swarm: could not close pane $2 ($1): it is still open, and its tab record keeps it" >&2
     CLOSE_PANE_KEPT=1; return 0
   fi
   record_drop "${state}" "$1"
   pane_closed "$1" "$2" "${rec}"
-  echo "closed pane $2"
+  if [[ "${shut}" == gone ]]; then echo "closed pane $2: herdr had no pane $1 any more, so only its record went"
+  else echo "closed pane $2"
+  fi
 }
 
 # pane_closed <pane> <name> [recorded] [slug] — events.tsv's pane-closed line for a pane this script
@@ -2541,7 +2526,8 @@ close_when_idle() {
 # session_state's word for <name>'s session, or, where herdr answers for it (no session, or one Claude
 # Code no longer lists), herdr's status for this project's agent under the recorded -done name, or
 # <name> for a conductor (list_field over one herdr agent list; a list herdr fails to give, or one that
-# does not parse, reads as unknown, never as no agent), and prints `read <state>` to its log. Idle,
+# does not parse, reads as unknown, never as no agent), and prints `read <state>` to its log; a
+# conductor's busy is `between` when between_turns says so. Idle, between,
 # done, or no agent under that name any more: a review agent's pane closes (close_pane, which closes
 # its tab too when the pane was the record's last). A conductor closes as collect's close closes it
 # (shut_agent: its epic's tabs, its own pane, its session archived), but only once its report is there
@@ -2587,9 +2573,11 @@ close_idle_wait() {
           state="herdr:$(list_field "${agent}" agent_status <<< "${agents}")"
         else state="herdr:unknown"; fi
       fi
+      # A conductor busy with only its own swarm.sh waits live, its turn ended (between_turns), is done.
+      if [[ -n "${conductor}" && "${state}" == busy ]] && between_turns "${name}"; then state=between; fi
       echo "read ${state}"
       case "${state}" in
-        idle|herdr:idle|herdr:done|herdr:)
+        idle|between|herdr:idle|herdr:done|herdr:)
           [[ -z "${conductor}" ]] || report="$(conductor_report "${name}")"
           if [[ -n "${conductor}" ]] && ! report_collected "${name}" "${report}" tried && ! report_collected "${full}" "${report}" tried; then
             state=uncollected
@@ -2974,6 +2962,9 @@ close_tab() {
 }
 
 LEAD_POLL="${SWARM_LEAD_POLL:-30}"    # seconds between wait --lead's reads of the board, at least 1
+LEAD_DRIVE="${SWARM_LEAD_DRIVE:-on}"  # on: each wait --lead poll runs one tick of the drive (lead_drive); off: none
+# DRIVE_NEED: the exit of the binary's `_drive tick` when it printed a need: line (driveNeedExit in cmd/swarm/drive.go).
+DRIVE_NEED=10
 # wait --lead's own files and lead_rename's record, kept out of STATE_DIR, whose files close reads
 # as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"
@@ -2992,7 +2983,7 @@ LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protec
 LEAD_KNOWN=""                         # "<PR URL> <sha> <base> <changed>" lines this heads pass has read already, which heads_green takes
 LEAD_WORKSPACE="${LEAD_DIR}/workspace"   # "<herdr workspace id>\t<its label, refused or kept>[\t<note>]" per line (lead_rename)
 LEAD_HERDR_WAIT="${SWARM_LEAD_HERDR_WAIT:-5}"   # seconds each herdr call of lead_label may take (within)
-# usage_line's: the /usage reading the user copies in (bin/lib/usage_estimate.py says its form), the
+# usage_line's: the /usage reading the user copies in (docs/reference-models.md § Settings gives its form), the
 # seconds between its reads of the session logs, at least 0, and the seconds one read may take (within).
 USAGE_READING="${PROJECT_DIR}/.swarm/usage-reading"
 USAGE_EVERY="${SWARM_USAGE_EVERY:-600}"
@@ -3905,21 +3896,17 @@ for p in prs if isinstance(prs, list) else []:
 }
 
 # restack_nudge <child> <parent> <parent PR URL> <child PR URL> <base> — the nudge a stacked child's builder
-# gets once its parent merged: pull its branch, merge origin/<base> in, keep its own changes, push.
-restack_nudge() {
-  cat <<EOF
-$2's PR $3 has merged, and your PR $4 is stacked on it: its body says \`Merge after\` that PR.
-A squash merge put $2's commits on \`$5\` under new hashes, so your branch still holds the old ones, and your PR conflicts or shows a stale diff.
-Pull your branch (\`git pull --ff-only origin story/$1\`), merge \`origin/$5\` into it, keep your own changes where it conflicts, re-run the tests mapped to your change, and push.
-If \`origin/$5\` is already in your branch, there is nothing to do.
-Reply with your PR URL once you have pushed: your PR's review starts again on the new head.
-EOF
-}
+# gets once its parent merged: pull its branch, fetch and merge origin/<base> in, keep its own changes,
+# build and vet the Go in a repo with a go.mod, push. The binary's _stack-text restack
+# (cmd/swarm/stack_text.go, internal/stacktext) writes it. In a subshell, so a binary that cannot run
+# fails only this call, and restack_children says the nudge could not be written.
+restack_nudge() { ( binary_run _stack-text restack "$@" ); }
 
 # restack_children <parent> <parent PR URL>... — once reconcile has seen every PR of the story <parent>
 # merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
 # open PR says `Merge after` one of those URLs (stacked_pr) is restacked once per merge. With its builder
-# open, the builder is told restack_nudge's text as a nudge (tell_agent, in a background subshell under
+# open, the parent's story/<parent> goes in the child's .swarm/stack/<child> when it has one (`_stack-allow
+# add`, which the guard reads; a failed write says so), and the builder is told restack_nudge's text as a nudge (tell_agent, in a background subshell under
 # set -e, so a refusal or a failed step fails only that tell; the caller runs this one under set -e too, as
 # a function called in a condition would run the tell with set -e off). Only a tell that went or was
 # queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
@@ -3953,6 +3940,11 @@ restack_children() {
     elif ! restack_nudge "${child}" "${parent}" "${purl}" "${url}" "${base}" > "${nudge}"; then
       why="has a builder, but ${nudge} could not be written, so it was not told"
     else
+      # Beside the nudge, the parent's branch goes in the child's .swarm/stack/<child>, which the guard
+      # (hooks/merge-guard.sh) reads: a merge of it is the builder's to make once the nudge names its parent.
+      # A child with no record, a build from before the guard, is left with none.
+      ( binary_run _stack-allow add "${child}" "story/${parent}" ) > /dev/null 2>&1 \
+        || echo "restack: could not record story/${parent} in .swarm/stack/${child}, so the guard refuses ${child}'s builder a merge of it"
       # In the background, as reconcile runs green_mains: set -e then holds inside the tell, which a
       # tell run in an if's condition would lose, so a failed step stops it rather than going on.
       ( set -e; tell_agent "${child}" nudge "${nudge}" ) > "${told}" 2>&1 &
@@ -5730,17 +5722,20 @@ line_holds() {
 
 # usage_line — with usage_warn_percent set, wait --lead's `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of
 # Fable's own limit, ...` line the first time either estimate reaches it in a usage week, and nothing on any
-# other poll of that week (usage_estimate.py --warn, over CLAUDE_PROJECTS and USAGE_READING, reading the time
+# other poll of that week (the binary's _usage-estimate, over CLAUDE_PROJECTS and USAGE_READING, reading the time
 # lead_wake records in LEAD_DIR once it prints the line, usage_warned). It reads the logs at most once every USAGE_EVERY seconds. A warning, never a gate: nothing
 # stops or slows on it. A read that fails, or takes over USAGE_WAIT seconds, warns on stderr and prints no line.
+# within execs a file, so the binary runs from binary_exe's path, with no frame: with none (exit 127), it warns too.
+# In a git checkout, binary_exe may build the binary first, outside USAGE_WAIT, as every binary_run does; an
+# installed copy never builds.
 usage_line() {
   local rc=0
-  within "${USAGE_WAIT}" python3 "${SWARM_HOME}/bin/lib/usage_estimate.py" "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
+  within "${USAGE_WAIT}" "$(binary_exe)" _usage-estimate "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
     --state "${LEAD_DIR}" --every "${USAGE_EVERY}" --reading "${USAGE_READING}" < /dev/null || rc=$?
   (( rc == 0 )) || echo "warning: wait --lead could not read the usage estimate (exit ${rc}), so this poll has no usage: line" >&2
 }
 
-# usage_warned — once a usage: line printed, make the time its estimate was made (usage_estimate.py's
+# usage_warned — once a usage: line printed, make the time its estimate was made (_usage-estimate's
 # LEAD_DIR/usage-pending, or now without one) LEAD_DIR/usage-warned: usage_line prints nothing more while that
 # time is inside the current usage week, whatever the reading says.
 usage_warned() {
@@ -5847,7 +5842,7 @@ lead_holder() {
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
 # <pid-file>, so it is never seen half written. Fails while <holder>, a function, prints a live
 # holder, whose file stays. A dead holder's file is removed under <pid-file>.reclaim, made with perl's
-# mkdir (uutils' mkdir lets two racers both through, as state_lock says), and only while it still
+# mkdir (uutils' mkdir lets two racers both through), and only while it still
 # holds what was read before its holder was found dead: another run may have reclaimed it and
 # linked its own in between, and that one is never removed.
 pid_lock() {
@@ -5940,19 +5935,44 @@ lead_lock() {
   done
 }
 
-# lead_poll [quiet] — one read of the lead's queue (lead_wake): true when it printed a line. A read
-# whose lead_queue failed ends the run with lead_queue's status, which lead_exit reports.
+# lead_drive — one tick of the drive, the binary's `_drive tick` (cmd/swarm/drive.go), unless
+# SWARM_LEAD_DRIVE is off. It passes --load-held when load_hold would hold a new build; load_hold runs
+# in a subshell with its stderr dropped, so its die never ends the wait. The entry keeps the timer, the
+# lock, the forms (reconcile, unblock, collect, wake, finish, review, tidy) and the need lines, so on
+# most polls it finds no tick due and prints nothing. Its `drive:` and `need:` lines go to stdout as it
+# prints them, and its forms' output and warnings to stderr. It runs in a subshell, so a die in
+# binary_run (no binary) ends only the tick. True when the entry exited DRIVE_NEED, having printed a
+# need: line; any other failure says so on stderr, and the wait goes on.
+lead_drive() {
+  local rc=0 held=""
+  [[ "${LEAD_DRIVE}" == on ]] || return 1
+  ( load_hold drive ) 2>/dev/null || held=--load-held
+  ( binary_run _drive tick ${held:+"${held}"} ) || rc=$?
+  (( rc != DRIVE_NEED )) || return 0
+  (( rc == 0 )) || echo "warning: wait --lead: the drive's tick failed (exit ${rc}); the wait goes on" >&2
+  return 1
+}
+
+# lead_poll [quiet] — one poll: a tick of the drive (lead_drive), then one read of the lead's queue
+# (lead_wake). True when either printed a line for the lead: a need: line of the drive's, or a queue
+# item; the drive's drive: lines alone do not end the wait. A read whose lead_queue failed ends the run
+# with lead_queue's status, which lead_exit reports, unless the drive printed a need: line this poll.
 lead_poll() {
+  local need=""
   LEAD_QUEUE_RC=0
+  # Lines are printed: a failure after them adds no wait-failed: line (lead_exit).
+  if lead_drive; then need=1; LEAD_ENDED=1; fi
   ! lead_wake "$@" || return 0
+  [[ -z "${need}" ]] || return 0
   (( LEAD_QUEUE_RC == 0 )) || exit "${LEAD_QUEUE_RC}"
   return 1
 }
 
-# wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It reads the lead's
-# queue every LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset
-# while it is nearly spent: rate_backoff, never past the timeout) and returns 0 as soon as it holds an
-# item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
+# wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It polls every
+# LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset while it is
+# nearly spent: rate_backoff, never past the timeout). Each poll runs a tick of the drive, unless
+# SWARM_LEAD_DRIVE is off (lead_drive), then reads the lead's queue, and it returns 0 as soon as the
+# drive printed a need: line or the queue holds an item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
 # lines, and the base heads behind its main-red: lines are read only in a heads pass (lead_heads,
 # open_story_prs, lead_bases), on its first read, then at most once every LEAD_HEADS_EVERY seconds, and
 # on the poll after events.tsv gains a merge line (lead_events). The first read of a run reports what
@@ -5970,10 +5990,11 @@ lead_poll() {
 #     EXIT trap (lead_exit); exit <rc>, 143 for a TERM, 130 for an INT, 129 for a HUP.
 # The EXIT, USR1, TERM, INT and HUP traps (lead_traps) are set before the argument checks: by wait_command as soon as
 # its arguments name --lead, ahead of its own check of --past with --lead, and here again.
-# It edits
+# Its own bash edits
 # no board file but to retire a red base's unstarted fix-main stories once that base reads fixed (lead_bases,
 # clear_red_main) and, through a detached run, to write a red base head's fix-main story (main_red_fix), and
-# nudges no one but to submit an unsent brief (resend_pass).
+# nudges no one but to submit an unsent brief (resend_pass). Every other change is the drive's tick's, which
+# runs reconcile and unblock itself.
 wait_lead() {
   local timeout="${1:-3600000}" start left pause
   lead_traps
@@ -5982,6 +6003,7 @@ wait_lead() {
   [[ "${LEAD_POLL}" =~ ^[1-9][0-9]*$ ]] || die "SWARM_LEAD_POLL is whole seconds, at least 1, not '${LEAD_POLL}'"
   [[ "${LEAD_HEADS_EVERY}" =~ ^[1-9][0-9]*$ ]] || die "SWARM_LEAD_HEADS_EVERY is whole seconds, at least 1, not '${LEAD_HEADS_EVERY}'"
   [[ "${USAGE_EVERY}" =~ ^[0-9]+$ ]] || die "SWARM_USAGE_EVERY is whole seconds, not '${USAGE_EVERY}'"
+  [[ "${LEAD_DRIVE}" == on || "${LEAD_DRIVE}" == off ]] || die "SWARM_LEAD_DRIVE is on or off, not '${LEAD_DRIVE}'"
   lead_lock
   start=${SECONDS}
   if [[ -f "${LEAD_SEEN}" ]]; then ! lead_poll || return 0; else ! lead_poll quiet || return 0; fi
@@ -6108,7 +6130,7 @@ upgrade_agents() {
   UPGRADE_ALARM=$!
   upgrade_group upgrade_work "${new}" "${end}"
   UPGRADE_WORK="${UPGRADE_GROUP}"
-  wait "${UPGRADE_WORK}" 2>/dev/null || rc=$?   # stderr off: bash prints no "Terminated" line for a killed job
+  upgrade_wait_work || rc=$?
   if [[ ! -e "${UPGRADE_DIR}/ended" ]]; then
     # A signal to the rounds themselves is a stop too: main_signal's kill_tree reaches them before this shell.
     ((rc <= 128)) || upgrade_stopped "was stopped" stopped 143
@@ -6139,6 +6161,27 @@ upgrade_work() {
     echo "${name}: already on $1"
   done <<< "$(upgrade_list "${UPGRADE_WANT}" "$1")"
   : > "${UPGRADE_DIR}/ended"
+}
+
+# UPGRADE_TICK_SECONDS: how often upgrade_wait_work reads the clock while the rounds run.
+UPGRADE_TICK_SECONDS=1
+
+# upgrade_wait_work — wait for the rounds (UPGRADE_WORK) to end, and return their exit code. It waits on
+# a sleep of its own, UPGRADE_TICK_SECONDS at a time, and once UPGRADE_HALT has passed it stops the run
+# there itself (upgrade_stopped), as the alarm's USR1 would. Without that, the alarm's one signal is all
+# that ends a run whose herdr call hangs: a run whose USR1 went unanswered waited on that call long past
+# its end. A TERM, an INT or the USR1 still cuts each wait short. Stderr is off, so bash prints no
+# "Terminated" line for a killed job.
+upgrade_wait_work() {
+  local t halt
+  halt=$((SECONDS + (UPGRADE_HALT - $(now_ms) + 999) / 1000))   # SECONDS, so each tick reads the clock without a process
+  while jobs -rp | grep -qx "${UPGRADE_WORK}"; do
+    ((SECONDS < halt)) || upgrade_stopped "reached its time limit" "stopped (time limit)"
+    sleep "${UPGRADE_TICK_SECONDS}" &
+    t=$!
+    { wait "${t}"; } 2>/dev/null || true
+  done
+  { wait "${UPGRADE_WORK}"; } 2>/dev/null
 }
 
 # upgrade_pending <name> — succeed while this run has neither moved, left, kept nor skipped <name>.

@@ -83,9 +83,12 @@ sw() {
 lead() { sw HERDR_ENV=1 HERDR_PANE_ID=w:me "$@"; }
 clean() { git -C "${P}" status --porcelain; }
 # bs <function> <arg>... — a board.sh function on ${P}'s board, with the stubs on PATH, as swarm.sh runs it.
-# shellcheck source=/dev/null disable=SC2317,SC2329   # die is board.sh's, called from there
+# A state write takes its lock through the binary (binary.sh's binary_run, make test's SWARMDEV_BIN), so
+# bs sets what binary_run reads: the plugin root, no config keys and no die file.
+# shellcheck source=/dev/null disable=SC2317,SC2329,SC2034   # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export PATH="${ROOT}/bin:${PATH}" BOARD="${P}/board" PROJECT_DIR="${P}"; die() { echo "swarm: $*" >&2; exit 1; }
-  . "${SWARM%/*}/lib/board.sh"; "$@"); }
+  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  . "${SWARM%/*}/lib/binary.sh"; . "${SWARM%/*}/lib/board.sh"; "$@"); }
 v() { bs get_fm "${P}/board/stories/$1.md" "$2"; }   # <slug> <key>: as swarm.sh reads it
 
 fails=0
@@ -169,8 +172,10 @@ bs set_fm "${P}/board/stories/w.md" held_for pause & b=$!
 wait "${a}" || rc=1; wait "${b}" || rc=1; rm "${ROOT}/mv.slow"
 is "two writers to w at once: both succeed, both keys survive, no temp file or lock left" "0|2|pause|" \
   "${rc}|$(v w attempts)|$(v w held_for)|$(cd "${ST}/stories" && ls -d w.* 2>/dev/null)"
-# --- A lock left behind: review waits SWARM_LOCK_WAIT seconds, then dies naming it, and writes nothing.
-mkdir "${ST}/stories/w.lock"; sw SWARM_LOCK_WAIT=1 review w "${U}/60"; rmdir "${ST}/stories/w.lock"
+# --- A lock a running writer holds (this test's own pid): review waits SWARM_LOCK_WAIT seconds, then dies
+# naming it, and writes nothing.
+mkdir "${ST}/stories/w.lock"; echo "$$ 2026-12-08T09:08:00Z" > "${ST}/stories/w.lock/holder"
+sw SWARM_LOCK_WAIT=1 review w "${U}/60"; rm -r "${ST}/stories/w.lock"
 is "review of w with its lock left behind: dies naming the lock, w still ready" "1|yes|ready" \
   "${rc}|$(said "stories/w.lock is still there after 1s" && echo yes)|$(v w status)"
 

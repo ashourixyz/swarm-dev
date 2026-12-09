@@ -208,6 +208,12 @@ func TestIdleConductorTakesItsReadyLines(t *testing.T) {
 	if got := Lines(b); !slices.Equal(got, want) {
 		t.Fatalf("an idle conductor:\n got %q\nwant %q", got, want)
 	}
+	// herdr reads done a conductor whose turn ended on its own swarm.sh watch (issue 1502): the line and
+	// its tell <name> note exit are the idle one's, and that tell now prompts it (tests/tell_note_test.sh).
+	b.Conductors = []Agent{{Name: cut, Status: "done"}}
+	if got := Lines(b); !slices.Equal(got, want) {
+		t.Fatalf("a conductor herdr reads done:\n got %q\nwant %q", got, want)
+	}
 }
 
 func TestReadyClashWithARunningBuild(t *testing.T) {

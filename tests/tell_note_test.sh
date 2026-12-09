@@ -14,8 +14,11 @@
 # prompt goes to a conductor that wrote its report, or one paused for upgrade's handover
 # (<inbox>.upgrade), though the note lands. A deferred check wakes the conductor that holds the name
 # when it fires, never one a new conduct replaced. herdr and claude are stubs on PATH: herdr lists the
-# conductor from ${ROOT}/agents ("<name> <pane> <session>") and logs each agent prompt to
+# conductor from ${ROOT}/agents ("<name> <pane> <session> [<herdr status>]", working by default) and logs each agent prompt to
 # ${ROOT}/prompts.log; claude agents --json prints ${ROOT}/claude.json.
+# A conductor herdr reads done whose session Claude Code reads busy, its log past the turn's end (a
+# check-in on its shell), with only its own background swarm.sh watch live, is between turns: one
+# prompt (issue 1502). With a background make test live beside it, it is busy: no prompt.
 # Last, a builder told findings while herdr's screen reads it idle for every settle read of the first
 # try and done only after them (plan-hld-command's tells, 2026-10-24), its log already holding the same
 # findings from an earlier tell. It gets one prompt, logged ok, when its session shows it took them by
@@ -51,7 +54,7 @@ cat >> "${ROOT}/bin/herdr" <<'EOF'
 case "$1 $2" in
   "agent list") awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
     { s = $3 == "-" ? "" : sprintf(",\"agent_session\":{\"value\":\"%s\"}", $3)
-      printf "%s{\"name\":\"%s\",\"agent_status\":\"working\",\"pane_id\":\"%s\"%s}", (NR > 1 ? "," : ""), $1, $2, s }
+      printf "%s{\"name\":\"%s\",\"agent_status\":\"%s\",\"pane_id\":\"%s\"%s}", (NR > 1 ? "," : ""), $1, (NF > 3 ? $4 : "working"), $2, s }
     END { print "]}}" }' "$F/agents" ;;
   "agent prompt") [ ! -f "$F/promptfail" ] || exit 1; [ ! -f "$F/slow" ] || sleep 1; echo "$*" >> "$F/prompts.log" ;;
   "agent get") n=$(($(cat "$F/gets" 2>/dev/null || echo 0) + 1)); echo "${n}" > "$F/gets"
@@ -91,7 +94,7 @@ notes() { grep -c '^start s2 first$' "${INBOX}" 2>/dev/null || true; }
 said() { grep -c "$1" "${ROOT}/prompts.log" || true; }
 
 state idle
-check "an idle conductor: tell says it noted it" "noted conduct-e" "$(note)"
+check "an idle conductor: tell says it noted it and prompted it" "noted conduct-e, and prompted it to read its inbox now" "$(note)"
 check "an idle conductor: the note is in its inbox" 1 "$(notes)"
 check "an idle conductor: it is sent one prompt" 1 "$(prompts)"
 check "the prompt points it at its brief's .reading.md steps" 1 "$(said "mv the inbox to ${BASE}.reading.md")"
@@ -190,6 +193,29 @@ printf '2026-10-26\tconduct\tconduct-e\tcodex\tdefault\thigh\t-\n' > "${p}/.swar
 printf '%s\n' '{"type":"assistant","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"x"}],"stop_reason":"end_turn"}}' > "${CLAUDE_PROJECTS_DIR}/p/sc.jsonl"
 note >/dev/null; settle
 check "no session from herdr or agents.tsv, herdr working: no prompt" 0 "$(prompts)"
+echo "conduct-e w:7 sc" > "${ROOT}/agents"; rm -f "${p}/.swarm/agents.tsv"
+
+# between <command> — the conductor's log: a background Bash call of <command> launched, its turn's
+# end, then a check-in on the shell with no <status>, which ends neither the task nor the log's turn.
+between() {
+  printf '%s\n' \
+    '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t9","name":"Bash","input":{"command":"'"$1"'","run_in_background":true}}],"stop_reason":"tool_use"}}' \
+    '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t9","content":"Command running in background with ID: b9"}]},"toolUseResult":{"backgroundTaskId":"b9"}}' \
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"waiting"}],"stop_reason":"end_turn"}}' \
+    '{"type":"user","message":{"content":"<task-notification><task-id>b9</task-id></task-notification>"}}' \
+    > "${CLAUDE_PROJECTS_DIR}/p/sc.jsonl"
+}
+state busy
+echo "conduct-e w:7 sc done" > "${ROOT}/agents"
+printf '2026-12-08\tconduct\tconduct-e\tclaude\topus\thigh\tsc\n' > "${p}/.swarm/agents.tsv"
+between "swarm.sh watch --epic e"
+check "herdr done, only its swarm.sh watch live: tell says it noted it and prompted it" "noted conduct-e, and prompted it to read its inbox now" "$(note)"
+check "herdr done, only its swarm.sh watch live: one prompt" 1 "$(prompts)"
+state busy
+between "make test"
+check "herdr done, a make test live: tell says it noted it, and no more" "noted conduct-e" "$(note)"; settle
+check "herdr done, a make test live: the note is in its inbox" 1 "$(notes)"
+check "herdr done, a make test live: no prompt" 0 "$(prompts)"
 echo "conduct-e w:7 sc" > "${ROOT}/agents"; rm -f "${p}/.swarm/agents.tsv"
 
 state idle; touch "${p}/.swarm/conduct-e.report.md"
