@@ -1033,6 +1033,11 @@ either no file timed out, or the timeouts went unlogged, as in a nested run, whi
 run that could not write `events.tsv`.
 `--epic` does not narrow it.
 
+Under a cap in `~/.swarm/test-cap`, each run that takes a slot appends a line to `.swarm/test-waits.tsv`, beside `test-runs.tsv`.
+The line holds when the run took its slot (UTC), the seconds it waited, the cap, the branch and the run's PID.
+A run with no runs log, such as a nested run, writes none, and a write that fails is skipped.
+`swarm.sh optimise` reads it for its `test cap` finding; `flow` does not.
+
 ## The outer loop
 
 Each finding that review fixed is logged with
