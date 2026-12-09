@@ -72,8 +72,12 @@ for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/ep
 for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # unblock's board read's row (internal/unblockscan/** cmd/swarm/unblock_scan*.go) names these too.
 for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
+for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # watch's merged line's row (internal/watch/** cmd/swarm/watch_merged*.go) names this too.
 echo 'echo floor' > "${G}/tests/watch_test.sh"
+# status's Agents rows' row (internal/statusagents/** cmd/swarm/status_agents*.go) names these too.
+for t in tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
 for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.

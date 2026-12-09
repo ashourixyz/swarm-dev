@@ -31,6 +31,7 @@ session_state_waiting
 session_took_log
 sign_clean
 status
+status_agents
 stuck_rows_blocked
 test_running_pane
 tidy

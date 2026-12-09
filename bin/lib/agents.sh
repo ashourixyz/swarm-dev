@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes, shared by status (its python imports it) and
-# tidy (through its Go copy, internal/panes, in the binary's _tidy-panes entry), so the two views agree.
+# bin/lib/panes.py: the one reader of this project's panes in Python, which the python snippets here and in
+# merge.sh import. status and tidy read them through its Go copy, internal/panes (the binary's _status-agents
+# and _tidy-panes entries), so the two views agree.
 #   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
 #     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
 #   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
@@ -47,13 +48,10 @@
 #     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
 #     with no prompt line (an input box) under them, so a prompt quoting the dialog is none;
 #     ("waiting", "") when it waits after that choice ("Usage limit reached" with "Continuing shortly"
-#     or "limit resets"); else None. pane_text(pane) is herdr's agent read.
-#   shown_state(a, name, s, log, projects) -> agent_state, except that an idle Claude agent whose
-#     login expired is (auth, True): only the user's /login clears it, so it needs them, never idle;
-#     and a working, idle or waiting agent whose pane is on the usage-limit dialog, or a working or
-#     waiting one whose pane waits after it, is (usage-limit, False): an idle one under the waiting
-#     line is idle.
-#     For status's view; wait reads login_expired itself.
+#     or "limit resets"); else None.
+#   status's view has no Python reader of its own: the binary's _status-agents entry (internal/statusagents)
+#     shows an idle Claude agent whose login expired as auth, and an agent whose pane is on the usage-limit
+#     screen as usage-limit. wait reads login_expired itself.
 
 # bin/lib/stall.py: the one stall rule and agent-to-story mapping, shared by `wait --stall` and the readers
 # that import it. herdr gives no time an agent entered its state, so a
@@ -975,7 +973,7 @@ record_agent() {
   # loses this line.
   state_lock "${AGENTS_LOG}.lock"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F)" "$1" "$2" "$3" "$4" "$5" "${6:--}" >> "${AGENTS_LOG}" || rc=$?
-  rmdir "${AGENTS_LOG}.lock"
+  state_unlock "${AGENTS_LOG}.lock"
   # The version it starts on, for upgrade to print; one it cannot write reads as unknown there.
   # Read first, so a failed read never leaves an empty file in place of the last one.
   local v
@@ -1405,7 +1403,7 @@ stop_id() {
 # stop. It is the same stop when its turn is, or, with no prompt above it left in the window (the
 # window scrolled), when its line is. So a stop after a new prompt (a resume) is logged even with no
 # stop-free read between. The read and the write are under PANE_DIR/<name>.lock (mkdir(2), through
-# perl as in state_lock), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
+# perl, as uutils mkdir lets two racers both through), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
 # both empty.
 # ponytail: a lock a killed reader left is broken after a minute.
 pane_check() {
@@ -2199,7 +2197,7 @@ note_wake_left() {
   echo "${left}"
 }
 
-# note_lock <base> — take <base>.lock (mkdir through perl, as state_lock), clearing one a killed tell
+# note_lock <base> — take <base>.lock (mkdir(2) through perl, as uutils mkdir lets two racers both through), clearing one a killed tell
 # left over a minute ago; fails after 5 s.
 note_lock() {
   local i
