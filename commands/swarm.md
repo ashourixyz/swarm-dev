@@ -541,7 +541,10 @@ Repeat until a step below says stop:
      `auth`, then go back to 1.
    - `collect <agent>`: the conductor has finished. Fetch the project's repo (`git fetch`), then
      read its report (`.swarm/conduct-<epic>.report.md`), relay what merged, what is left and what
-     waits on the user, then `swarm.sh close <agent>`. Leave a finding kind that recurs with no
+     waits on the user, then `swarm.sh close <agent>`.
+     Tell the user of each PR in another repo that no review agent reviewed: the drive's copy of the report names it under `## PRs no review agent reviewed`, and with no drive, `.swarm/unreviewed/<slug>` lists it under the epic.
+     Once that PR is reviewed or merged, delete its lines from `.swarm/unreviewed/<slug>`, and the file once none of its PRs is left, so later reports stop naming it.
+     Leave a finding kind that recurs with no
      check to `swarm.sh retro`'s recurring list, which names it before a minor release for you and
      the user to decide. The close refuses, closing
      nothing, while the conductor is in any state but idle or done (working, waiting on a prompt,

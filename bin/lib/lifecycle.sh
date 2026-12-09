@@ -120,7 +120,7 @@ board_pr_kind_line() {
 # names it. It checks everything before removing anything. main logs each as board-pr:<step> <name>, with a refusal's
 # reason.
 board_pr() {
-  local step="${1:-}" name="${2:-}" wt b base dir real url rel where changes files f msg prs tip rtip why critic ct split="" sign=()
+  local step="${1:-}" name="${2:-}" wt b base dir real url rel where changes files f msg prs tip rtip why critic ct split="" sign=() stories=()
   [[ "${step}" == start || "${step}" == open || "${step}" == "done" ]] \
     || die "usage: swarm.sh board-pr start <name> | open <name> \"<title>\" <body-file> | done <name>"
   [[ "${name}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "board-pr: '${name}' is not a name (a-z, 0-9 and -)"
@@ -164,6 +164,16 @@ board_pr() {
       done
       files="$(awk -F'\t' '{ print ($1 ~ /^C/ ? $3 : $2) } $1 ~ /^R/ { print $3 }' <<< "${changes}")"
       [[ -n "${files}" ]] || die "board-pr: ${wt} changes nothing"
+      # A story that names two repos would open a PR in each, and its review agent reviews only one: the
+      # binary's _story-repos (cmd/swarm/story_repos.go) names each such story the PR adds or changes.
+      stories=()
+      while IFS= read -r f; do
+        [[ "${f}" == "${rel}stories/"*.md && "${f}" != "${rel}stories/README.md" && -f "${wt}/${f}" ]] || continue
+        stories+=("${wt}/${f}")
+      done <<< "${files}"
+      if [[ ${#stories[@]} -gt 0 ]]; then
+        f="$(binary_run _story-repos "${stories[@]}" 2>&1)" || die "board-pr: ${f//$'\n'/; }"
+      fi
       where="${rel}"; [[ -n "${rel}" ]] || where="the board's paths ($(board_paths | paste -sd' ' - | sed 's/ /, /g'))"
       # git C-quotes a path holding a ", \, tab or newline, and a quoted path would slip past the prefix
       # checks here and in epic_unticketed.

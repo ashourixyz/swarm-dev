@@ -57,6 +57,8 @@ A story may belong to an epic (`epic: <slug>`, see `docs/epics/`) and list the f
 `touches`, which is how a wave avoids two agents editing the same file. A story whose work lands
 in a sibling repo says so with `repo: <name>` (a sibling directory of this repo): its agent builds in a
 worktree of `../<name>`, and the lead deletes the story file once that PR merges.
+A story changes one repo: a change in two repos is one story per repo, and `swarm.sh board-pr open`
+refuses a story whose `repo:` and `touches` name two.
 
 A `lead` story with an `after:` line naming its own epic (`epic: x`, `after: x`) waits until that
 epic is built, such as a check on real cloud once the code is in. It does not count in its epic, so

@@ -222,6 +222,10 @@ A newer `wait --lead` that takes over leaves the old run's tick to finish or die
 A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own bash runs neither.
 It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
+  When `review-agent` refused a PR of the conductor's epic because it is in another repo than its story's worktree, it recorded the PR in `.swarm/unreviewed/`.
+  Every record of the conductor's epic is listed in a `## PRs no review agent reviewed` section at the end of the copy, with when it was refused.
+  A record stays until the lead deletes its lines from `.swarm/unreviewed/<slug>`, once that PR is reviewed or merged, so a conductor's restart cannot drop it.
+  The file goes once none of its PRs is left.
 - `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
 - `swarm.sh merge --head <sha> <PR URL>` right after that review, on the same head, when the swarm merges the story's PR and GitHub reads the PR as mergeable, so no new review round runs.
@@ -1033,6 +1037,7 @@ Run everything after the design, stopping when a decision is yours.
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
+`open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
 The lead runs it for each board edit.
 
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
