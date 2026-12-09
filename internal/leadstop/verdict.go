@@ -97,8 +97,8 @@ const roleField = "role=lead"
 // LogVerdict appends the hook's verdict line through a, as the hook's log does:
 // `lead-stop <step> blocked|allowed ~~ role=lead version=<v>`, at now. The step is -, the hook's
 // own default, when the step was not read. It returns Append's error, which names
-// SWARM_FORBID_PROJECT when a's project is the checkout the tests run from. The hook drops every
-// error, and so may its caller.
+// SWARM_FORBID_PROJECT when a's project is the checkout the tests run from, or a worktree of it.
+// The hook drops every error, and so may its caller.
 func LogVerdict(a *events.Appender, now time.Time, step string, verdict Verdict) error {
 	return a.Append(now, verdictCommand, step, string(verdict), roleField)
 }
