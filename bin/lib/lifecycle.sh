@@ -6242,24 +6242,47 @@ upgrade_halt() {
   [[ -z "${UPGRADE_WORK}" ]] || { upgrade_end_group "${UPGRADE_WORK}"; UPGRADE_WORK=""; }
 }
 
-# upgrade_quit [pid] — TERM an alarm or guard of this shell's, which exits 0 on it, and reap it.
+# upgrade_quit [pid] — TERM an alarm or guard of this shell's, which exits 0 on it, and reap it
+# (upgrade_reap), giving it UPGRADE_KILL_SECONDS to end.
 upgrade_quit() {
   [[ -n "${1:-}" ]] || return 0
   kill "$1" 2>/dev/null || true
-  { wait "$1"; } 2>/dev/null || true
+  upgrade_reap "$1" $((UPGRADE_KILL_SECONDS * 10)) || true
 }
+
+# upgrade_reap <pid> <tenths> — reap <pid>, a job of this shell, once it has ended, with stderr off, so
+# bash prints no "Terminated" line for it, and return its exit code. It waits only once bash's job table
+# no longer lists the job as running, read every tenth of a second, and gives up with 1 after <tenths>
+# reads, or at once when the job is listed as running but its process is gone. A plain wait can block
+# for good: when a trap cuts a wait short just as a child ends (the alarm's USR1, sent as it exits),
+# bash 5 reaps that child without recording it and lists it as running from then on, and a wait on its
+# pid returns only once every other child of the shell has ended. A stop blocked there, with TERM, INT
+# and USR1 ignored, left a run going past its end, deaf to a TERM.
+upgrade_reap() {
+  local i
+  for ((i = 0; ; i++)); do
+    jobs -rp | grep -qx "$1" || break
+    if ! kill -0 "$1" 2>/dev/null; then
+      jobs -rp | grep -qx "$1" || break   # it ended between the two reads, and bash recorded it
+      return 1                            # gone, and still listed as running: bash lost its exit
+    fi
+    ((i < $2)) || return 1
+    sleep 0.1
+  done
+  wait "$1"
+} 2>/dev/null   # bash 3.2 can print the line when the jobs read finds the job ended
 
 # upgrade_end_group <pgid> — TERM process group <pgid>; KILL what is still in it after
 # UPGRADE_KILL_SECONDS (a call that does not end on a TERM), and return once it is empty, read every
 # tenth of a second, or UPGRADE_KILL_SECONDS after that. Its leader, a job of this shell, is reaped
-# with stderr off, so bash prints no "Terminated" line for it.
+# (upgrade_reap), so bash prints no "Terminated" line for it.
 upgrade_end_group() {
   local i n=$((UPGRADE_KILL_SECONDS * 10))
   kill -TERM -- "-$1" 2>/dev/null || true
   for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
   kill -KILL -- "-$1" 2>/dev/null || true
   for ((i = 0; i < n; i++)); do kill -0 -- "-$1" 2>/dev/null || break; sleep 0.1; done
-  { wait "$1"; } 2>/dev/null || true
+  upgrade_reap "$1" "${n}" || true
 }
 
 # upgrade_rc — the run's exit code: 1 when it left an agent on its old version, or never read herdr's
