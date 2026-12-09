@@ -1,6 +1,8 @@
 // Package bgtasks decides whether an agent's Claude session waits on a background task it started,
 // as bin/lib/panes.py's bg_running did, rule for rule. bash's bg_running (bin/lib/agents.sh) asks it
 // through the binary's _bg-running entry, and sign_held reads TestRunStalls through `_bg-running --cap`.
+// between_turns asks Between (between.go), whether an agent is between turns, through
+// `_bg-running --between`.
 //
 // A task is a background Bash shell (a tool result's backgroundTaskId), an async subagent (an
 // async_launched result's agentId) or a Monitor (the taskId of a result to a Monitor call; a task-list
@@ -245,13 +247,14 @@ func TaskText(content any) (string, error) {
 }
 
 // Tasks is what Scan read from a transcript: the tasks still live in launch order, each with when its
-// launch was logged; the output file each background Bash task's launch named; and which tasks are
-// swarm.sh waits.
+// launch was logged; the output file each background Bash task's launch named; which tasks are
+// swarm.sh waits; and each such wait's command, for Between.
 type Tasks struct {
-	order []string
-	at    map[string]int64
-	outs  map[string]string
-	waits map[string]bool
+	order    []string
+	at       map[string]int64
+	outs     map[string]string
+	waits    map[string]bool
+	waitCmds map[string]string
 }
 
 // Live is the ids of the tasks no notification has ended, in launch order.
@@ -288,7 +291,7 @@ type scan struct {
 // entry is skipped. Its error is one of the package's, where the Python raised.
 func Scan(lines []string) (*Tasks, error) {
 	s := scan{
-		tasks:    &Tasks{at: map[string]int64{}, outs: map[string]string{}, waits: map[string]bool{}},
+		tasks:    &Tasks{at: map[string]int64{}, outs: map[string]string{}, waits: map[string]bool{}, waitCmds: map[string]string{}},
 		monitors: map[string]bool{},
 		bash:     map[string]any{},
 	}
@@ -397,7 +400,11 @@ func (s scan) result(d, r pyjson.Object, items []pyjson.Object) error {
 		}
 		wait, err := s.anyCall(items, func(k string) bool {
 			cmd, ok := s.bash[k]
-			return ok && SwarmWait(cmd)
+			if !ok || !SwarmWait(cmd) {
+				return false
+			}
+			s.tasks.waitCmds[id], _ = cmd.(string) // SwarmWait holds only for a string
+			return true
 		})
 		if err != nil {
 			return err
