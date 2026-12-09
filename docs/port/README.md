@@ -103,7 +103,7 @@ A Go report section has a marker too: an empty file `bin/sections/<runner>/<name
 flow's runner, `bin/lib/flow_report.py`, reads that folder to know which sections are Go, and starts nothing to find out.
 It runs each one as `<binary> _section flow <name> <context arguments>`, and the `_section` entry has its marker `bin/ported/_section`.
 `section_bin` in `bin/lib/reports.sh` gives the runner the binary, and calls `binary_path` only when the folder holds a marker.
-retro's runner is the binary's `_retro-sections` entry, which runs each section with a marker under `bin/sections/retro/` in its own process.
+retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
 `cmd/swarm`'s `TestTableMatchesMarkers` fails when the Go table and the markers name different commands.
