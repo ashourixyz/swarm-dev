@@ -14,7 +14,6 @@
 # importer no longer imports, each row of a module whose file is gone, and a module file with no row.
 # A port that removes an importer deletes its row in the same PR. The PR that deletes the last row deletes the module's file.
 # module	importer	kind
-clock	bin/lib/flow_ci_health.py	py
 clock	bin/lib/flow_features.py	py
 clock	bin/lib/flow_merge_ins.py	py
 clock	bin/lib/gh_cache.py	py
@@ -23,12 +22,11 @@ clock	bin/lib/report.py	py
 clock	bin/lib/retro_recurring.py	py
 events_outcome	bin/lib/flow_cost.py	py
 events_outcome	bin/lib/flow_features.py	py
-events_outcome	bin/lib/flow_incidents.py	py
+events_outcome	bin/lib/flow_idle_slots.py	py
 events_outcome	bin/lib/flow_lead_queue.py	py
 events_outcome	bin/lib/flow_merges.py	py
 events_outcome	bin/lib/flow_review_loops.py	py
 events_outcome	bin/lib/flow_reviewers.py	py
-events_outcome	bin/lib/flow_tell_refusals.py	py
 events_outcome	bin/lib/flow_throughput.py	py
 events_outcome	bin/lib/outcomes_join.py	py
 events_outcome	bin/lib/touches_rows.py	py
@@ -51,21 +49,18 @@ events_outcome	tests/tell_blocked_test.sh	test
 events_outcome	tests/test_file_timeout_test.sh	test
 events_outcome	tests/wait_pr_deadline_test.sh	test
 events_outcome	tests/watch_opened_test.sh	test
-gh_cache	bin/lib/flow_ci_health.py	py
 gh_cache	bin/lib/flow_merge_ins.py	py
 gh_cache	bin/lib/report.py	py
 gh_cache	tests/flow_test.sh	test
-report	bin/lib/flow_ci_health.py	py
 report	bin/lib/flow_cost.py	py
 report	bin/lib/flow_epic_totals.py	py
 report	bin/lib/flow_features.py	py
-report	bin/lib/flow_incidents.py	py
+report	bin/lib/flow_idle_slots.py	py
 report	bin/lib/flow_merge_ins.py	py
 report	bin/lib/flow_model_fit.py	py
 report	bin/lib/flow_predictions.py	py
 report	bin/lib/flow_review_loops.py	py
 report	bin/lib/flow_reviewers.py	py
-report	bin/lib/flow_tell_refusals.py	py
 report	bin/lib/flow_throughput.py	py
 report	bin/lib/outcomes_join.py	py
 report	bin/lib/recurring.py	py
@@ -73,6 +68,7 @@ report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
 report	tests/model_fit_test.sh	test
+touches_rows	bin/lib/flow_idle_slots.py	py
 touches_rows	bin/lib/flow_model_fit.py	py
 touches_rows	bin/lib/flow_predictions.py	py
 touches_rows	bin/lib/port_touches.py	py

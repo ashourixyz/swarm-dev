@@ -1,6 +1,6 @@
 // This file holds recurring.py's git half: the board's log, the commits that add or delete a story,
 // and the check story CheckStory finds for a kind. It also holds the board log that flow's holds section
-// (internal/sections/flow_holds.go) and its idle_slots section (internal/idleslots) read with their own arguments and paths, their ref, and idle_slots' one
+// (internal/sections/flow_holds.go) and flow_idle_slots.py read with their own arguments and paths, their ref, and idle_slots' one
 // warning. Git runs through iface.Repo.Run.
 
 package recurring
@@ -101,7 +101,7 @@ type LogQuery struct {
 	Paths []string
 }
 
-// BoardRef is the board's default branch as flow's holds and idle_slots sections read it:
+// BoardRef is the board's default branch as flow's holds section and flow_idle_slots.py read it:
 // origin/HEAD when `git rev-parse -q --verify` passes on it, else HEAD when it passes, else "" (a
 // repo with no commit, or no repo). A check cut short by GitSeconds does not pass. It first runs
 // `git rev-parse --git-dir`, as idle_slots' board_ref does to warn when board is no git repo: that
@@ -150,7 +150,7 @@ func BoardLogAt(repo iface.Repo, board string, q LogQuery) (stdout, stderr []byt
 	return []byte(got.Stdout), []byte(got.Stderr), nil
 }
 
-// Warner is flow's idle_slots section's one warning on stderr. The first *GitError handed to Warn writes
+// Warner is flow_idle_slots.py's one warning on stderr. The first *GitError handed to Warn writes
 // "warning: idle_slots: git <subcommand> in <Board> failed (<why>): what it reads is left out" to
 // Out; every later one writes nothing. A nil error, and any error that is not a *GitError (a git
 // that could not start, which the caller fails on), write nothing and use up no warning. Failures of

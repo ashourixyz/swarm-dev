@@ -8,23 +8,26 @@ import (
 )
 
 // stackTextUsage starts the line a run with the wrong arguments dies with.
-const stackTextUsage = "_stack-text takes rule alone, or restack <child> <parent> <parent PR URL> <child PR URL> <base>"
+const stackTextUsage = "_stack-text takes rule alone, push <base>, or restack <child> <parent> <parent PR URL> <child PR URL> <base>"
 
 // The forms, and how many arguments restack takes after its name.
 const (
 	stackTextRule        = "rule"
+	stackTextPush        = "push"
 	stackTextRestack     = "restack"
 	stackTextRestackArgs = 5
 )
 
 func init() {
-	// story_brief (bin/lib/build.sh) prints the rule from it, and restack_nudge (bin/lib/lifecycle.sh) the nudge.
+	// story_brief (bin/lib/build.sh) prints the rule and the push line from it, clash_rule and
+	// review_handoff (bin/lib/build.sh) the push line, and restack_nudge (bin/lib/lifecycle.sh) the nudge.
 	register("_stack-text", entry{run: stackText})
 }
 
 // stackText is the _stack-text entry, which bash runs as `binary_run _stack-text <form> ...`.
 //
 //	rule                                            stacktext.ParentRule and a newline
+//	push <base>                                     stacktext.BaseMergePush for <base> and a newline
 //	restack <child> <parent> <parent PR> <child PR> <base>  stacktext.Restack's nudge
 //
 // It reads no file and writes none. Any other arguments die with exitUsage.
@@ -32,6 +35,8 @@ func stackText(c *call) int {
 	switch {
 	case len(c.args) == 1 && c.args[0] == stackTextRule:
 		return stackTextPrint(c, stacktext.ParentRule()+"\n")
+	case len(c.args) == 2 && c.args[0] == stackTextPush:
+		return stackTextPrint(c, stacktext.BaseMergePush(c.args[1])+"\n")
 	case len(c.args) == 1+stackTextRestackArgs && c.args[0] == stackTextRestack:
 		a := c.args[1:]
 		return stackTextPrint(c, stacktext.Restack(stacktext.Nudge{

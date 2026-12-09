@@ -633,7 +633,7 @@ or skill line that names it, and fix each one that no longer matches. $(codex_ru
 (Bash run_in_background), so its end wakes you, and act on its result when it ends. $(stop_run_rule "${tree}") After the PR opens, push what is ready and put
 further points in the PR body, rather than a push for each: every push restarts CI. If \`gh pr view --json mergeable\` says
 CONFLICTING, merge origin/${base} into your branch, resolve it (keep both sides of any list), re-run
-the tests and push: a conflicted PR runs no checks and waits forever. $(base_merge_rule "${base}") $(binary_run _stack-text rule) $(wait_pr_rule "on exit 1 fix the red check; on a conflict, do as above. When it exits 2 with \`the PR's head is <X>, not <sha>\`, the PR's branch is past your checkout (a merge GitHub made, or a push that did not land): pull it (\`git pull --ff-only origin story/${slug}\`), merge origin/${base} in if it asks, push, and wait again on the new HEAD." "say so in your reply" "\"\$(git rev-parse HEAD)\"") $(mutation_rule) Record it
+the tests for the files you resolved and push: a conflicted PR runs no checks and waits forever. $(base_merge_rule "${base}") $(binary_run _stack-text push "${base}") $(binary_run _stack-text rule) $(wait_pr_rule "on exit 1 fix the red check; on a conflict, do as above. When it exits 2 with \`the PR's head is <X>, not <sha>\`, the PR's branch is past your checkout (a merge GitHub made, or a push that did not land): pull it (\`git pull --ff-only origin story/${slug}\`), merge origin/${base} in if it asks, push, and wait again on the new HEAD." "say so in your reply" "\"\$(git rev-parse HEAD)\"") $(mutation_rule) Record it
 in the PR body. $(load_rule "${slug}") $(reply_sentence)
 EOF
   # A story whose touches name a .go file: the stories building beside it in the same Go package (the
@@ -1692,7 +1692,7 @@ follow_moved() {
 # conductor (story_conductor) a stop note naming it, on which it starts a new agent on the new head.
 # A base merged in whose CI goes red or conflicts (base merged,
 # red: or conflict:), or a moved base merge refuses on, has the agent nudge the builder (pull the branch
-# first) and stop; its push is a new head, which the conductor gives a new agent the same way. Any other
+# first; a base to merge in comes with the binary's push line) and stop; its push is a new head, which the conductor gives a new agent the same way. Any other
 # refusal or failure (a dequeue, an unconfirmed merge, a red or timed-out base after it) sends the
 # conductor the same stop note a stop before a pass sends, so the PR keeps an owner.
 # <swarm.sh> is the brief's swarm.sh with SWARM_PROJECT, as every call in it.
@@ -1736,7 +1736,8 @@ check or the base to merge in, re-run the tests and push, and telling it to pull
 (\`git pull --ff-only origin story/$1\`): the PR's head may be GitHub's merge commit, which its
 worktree does not have. Then send the conductor the stop note, as for any other refusal below,
 naming that line, and stop: the head the builder pushes gets a new review agent from the conductor
-once watch reports its checks finished. When it refuses with a line that ends \`merge brings <base>
+once watch reports its checks finished. A nudge to merge the base in carries this line as it stands,
+the base named in place of <base>: $(binary_run _stack-text push '<base>') When it refuses with a line that ends \`merge brings <base>
 in itself, with no merge-in from the builder: run merge --head <sha> <PR URL> again\`, GitHub did not
 merge the base in and nothing is known to conflict: nudge nobody, and run \`$5 merge --head <sha> $2\`,
 with the <sha> it names, once more, in the background as before. A second such refusal is one of the
@@ -2505,7 +2506,10 @@ Unblock's \`ready:\` lines and the Stacked lines cover the whole board: act only
 <child> is yours, and leave the rest to their own conductor.
 - \`<child>: merge <ref>\`: write a file saying to merge <ref> into its branch, re-run the tests and
   push, and send it with \`swarm.sh wait --stall --idle <child> && swarm.sh tell <child> nudge <file>\` in the
-  background (not findings: those count review rounds). On a line that ends \`(no builder)\`,
+  background (not findings: those count review rounds). When <ref> is the base, the file carries this
+  line as it stands in place of the re-run, the base named in place of <base>:
+  $(binary_run _stack-text push '<base>')
+  On a line that ends \`(no builder)\`,
   first start a builder in the child's worktree (\`<repo>-wt/<child>\` beside its repo) with
   \`swarm.sh agent <tab> <child> <worktree> <role> <brief>\`, where <tab> is the child's \`epic:\` (its
   slug when it has none), <role> is what \`swarm.sh _role <child>\` prints, and the brief says the
@@ -2523,7 +2527,8 @@ Unblock's \`ready:\` lines and the Stacked lines cover the whole board: act only
 EOF
 }
 
-# clash_rule — when two stories may build at once, what a conflict with the base costs, and how the
+# clash_rule — when two stories may build at once, what a conflict with the base costs (a nudge that
+# carries the binary's push line: a clean merge goes up at once, untested locally), and how the
 # conductor sends every nudge: wait --idle first, and tell only when that wait returns 0, which it does
 # only on idle or done, so a builder still working, stalled, stepped up, stuck or on an expired login is
 # never told (tests/nudge_idle_test.sh runs that form). Git merges
@@ -2540,8 +2545,9 @@ Two entries that both name a list file never clash, whatever their parts, since 
 A builder whose PR conflicts with its base
 merges the base in, resolves it, re-runs the tests and pushes. A conflict never sends a story back
 to \`ready\`: never close a builder over one. When \`swarm.sh watch\` says a PR CONFLICTS, write a
-file saying to merge origin/<base> into its branch, resolve it, re-run the tests and push, and to
-stop waiting on CI until then (a conflicting PR runs none). Send it with
+file saying to merge origin/<base> into its branch, resolve it, re-run the tests for the files it resolved and push, and to
+stop waiting on CI until then (a conflicting PR runs none), with this line in it as it stands, the base named in place of <base>:
+$(binary_run _stack-text push '<base>') Send it with
 \`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>\` in the background, never as
 findings, which would count as a review round. Every nudge in this brief goes that way. With
 \`--idle\` the wait exits 0 only when it prints \`idle\` or \`done\`, once the builder's turn is over,

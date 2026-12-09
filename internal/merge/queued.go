@@ -30,13 +30,25 @@ const turns = 6
 // queued's exits but the error, ciError (3), as the Python ci_gate's queued numbers them.
 const (
 	queuedMerged    = 0 // merged, with its merge commit when GitHub names one
-	queuedOut       = 1 // a dequeue, or closed
+	queuedOut       = 1 // a dequeue, closed, or a conflict the queue will never take
 	queuedTimeout   = 2
 	queuedNever     = 4 // never read as queued or waiting for auto-merge
 	queuedMoved     = 5 // an open PR at another head
 	queuedElsewhere = 6 // merged at another head
 	queuedStopped   = 7 // a TERM, HUP or INT
 )
+
+// dirty is GitHub's mergeStateStatus for a PR that conflicts with its base: the merge queue never
+// takes one, so auto-merge waits on it for ever.
+const dirty = "DIRTY"
+
+// clearStates are the mergeStateStatus values with which nothing holds an auto-merge PR back from the
+// queue: GitHub adds such a PR within seconds.
+var clearStates = []string{"CLEAN", "HAS_HOOKS", "UNSTABLE"}
+
+// entryWait is how long, in seconds, an auto-merge PR may read in a clearStates state with no queue
+// entry, read after read, before queued calls it an error, as GitHub has dropped the enqueue.
+const entryWait = 5 * 60
 
 // The arguments queued reads after <owner/repo>: <pr>, <head> and <base> as they are, then <since>,
 // <seconds> and <poll> as Python's float() reads them.
@@ -59,7 +71,9 @@ type queuedWait struct {
 	missed, absent, out int
 	nocommit            int
 	seen                bool
-	last                string // what the last read showed, for a timeout's line
+	clear               bool    // the last read was auto-merge with no entry in a clearStates state
+	clearAt             float64 // when the reads in a row that clear counts began
+	last                string  // what the last read showed, for a timeout's line
 }
 
 // queuedMode is the Python ci_gate's queued arm: queued's code and line. Python reads <pr>, <head> and
@@ -262,14 +276,17 @@ func (w *queuedWait) moved(ctx context.Context, pr *Object, state any) (int, str
 
 // onOpen is what queued makes of an open PR at the head checked: a removal since the enqueue that
 // left it out of the queue is a dequeue (1), stopped first when auto-merge could enqueue it again
-// unwatched; in the queue or waiting for auto-merge it waits; out of the queue after it was seen in,
-// readTries reads in a row, is a dequeue too; never seen in, readTries reads, is exit 4.
+// unwatched; out of the queue with no entry and DIRTY, a conflict, is the conflict refusal (1) at
+// once, stopped first; in the queue or waiting for auto-merge it waits, but auto-merge with no entry
+// past entryWait while nothing holds it back is an error (3), stopped first; out of the queue after it
+// was seen in, readTries reads in a row, is a dequeue too; never seen in, readTries reads, is exit 4.
 func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool, error) {
 	gone, err := removals(pr, w.since)
 	if err != nil {
 		return 0, "", true, err
 	}
 	inQueue, auto := pyTruthy(pyGet(pr, "isInMergeQueue")), pyTruthy(pyGet(pr, "autoMergeRequest"))
+	dropped := w.dropped(pr, !inQueue && auto)
 	switch {
 	case len(gone) > 0 && !inQueue:
 		why, err := w.h.dequeued(ctx, w.dequeue(pr))
@@ -279,6 +296,12 @@ func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool,
 			why += "; " + line
 		}
 		return queuedOut, why, true, err
+	case !inQueue && !pyTruthy(pyGet(pr, "mergeQueueEntry")) && isStr(pyGet(pr, "mergeStateStatus"), dirty):
+		return w.conflict(ctx, pr)
+	case dropped:
+		line, err := w.h.stop(ctx, pr, false)
+		return ciError, fmt.Sprintf("error auto-merge is on and GitHub reads #%s as %s, but has not added it to the merge queue in %d seconds\n%s",
+			w.n, Str(pyGet(pr, "mergeStateStatus")), entryWait, line), true, err
 	case inQueue || auto:
 		w.seen, w.out = true, 0
 		switch {
@@ -306,6 +329,32 @@ func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool,
 		w.last = "not yet read as queued"
 	}
 	return 0, "", false, nil
+}
+
+// conflict is queued's line for an open PR out of the queue that conflicts with its base: the
+// refusal that has the builder merge the base in, once auto-merge is off, so it cannot enqueue the
+// PR unwatched after a push. A stop that leaves something by hand is an error (3) in its place, as
+// the builder's push could then merge before its review.
+func (w *queuedWait) conflict(ctx context.Context, pr *Object) (int, string, bool, error) {
+	line, err := w.h.stop(ctx, pr, false)
+	cause := fmt.Sprintf("#%s conflicts with %s (GitHub reads it %s), and the merge queue never takes a PR that conflicts", w.n, w.base, dirty)
+	if strings.HasSuffix(line, byHand) {
+		return ciError, "error " + cause + "\n" + line, true, err
+	}
+	return queuedOut, fmt.Sprintf("%s (%s), which only the builder can resolve: merge origin/%s in, push, and merge the new head", cause, line, w.base), true, err
+}
+
+// dropped is whether GitHub has dropped the enqueue of pr: waiting reads that auto-merge waits out of
+// the queue, with no entry, while nothing holds it back (clearStates), read after read for entryWait.
+// Any other read starts the count again, so a PR just freed (BLOCKED, then CLEAN) gets the full wait.
+func (w *queuedWait) dropped(pr *Object, waiting bool) bool {
+	state, ok := pyGet(pr, "mergeStateStatus").(string)
+	clear := waiting && ok && !pyTruthy(pyGet(pr, "mergeQueueEntry")) && slices.Contains(clearStates, state)
+	if clear && !w.clear {
+		w.clearAt = w.now()
+	}
+	w.clear = clear
+	return clear && w.now()-w.clearAt >= entryWait
 }
 
 // dequeue is what dequeued reads of this run, with pr its last read.
