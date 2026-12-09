@@ -224,11 +224,17 @@ It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
 - `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
+- `swarm.sh merge --head <sha> <PR URL>` right after that review, on the same head, when the swarm merges the story's PR and GitHub reads the PR as mergeable, so no new review round runs.
+  The swarm merges it under `merge = agent`, or where `swarm.sh grants <slug>` names `merge`.
+  While GitHub is still working out whether such a PR is mergeable, the tick runs neither step and keeps the record for the next tick.
+  A held pass the user merges, or one that conflicts with its base, gets the review alone; wait --lead's `unmerged:` or `conflict:` line then names it.
+  When that review fails, the merge does not run, and the tick prints `drive: merge --head <sha> <PR URL> not run (the review before it failed)`.
+  `swarm.sh merge` still applies every rule it has, and the tick waits for it, CI on main included.
 - `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
 - `swarm.sh step-up --resume <slug>` for a failed step-up that `stalls` lists, one story a tick and at most 3 times a story.
 - `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
 
-It never acts on a `kind: lead` story or epic, and never merges, releases or edits code.
+It never acts on a `kind: lead` story or epic, never releases or edits code, and merges only a held review pass's PR, as above.
 While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
@@ -1291,6 +1297,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
 - once its poll runs the drive (`swarm.sh _drive tick`), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
+- once its poll runs the drive, the merge of that held pass's PR on the same head, when the swarm merges it and GitHub reads it as mergeable (`drive: merge --head <sha> <PR URL>`)
 - once its poll runs the drive, a failed step-up that `swarm.sh stalls` lists, resumed one story a tick (`drive: step-up --resume <slug>`).
   It logs `drive step-up started on=<slug>` before each resume, so a tick killed in one still counts it.
   After three resumes since the first failure it stops, and says `need: step-up: <slug>'s step-up failed to start, and the drive's 3 resumes did not start it, exit: swarm.sh step-up --resume <slug> once the cause is fixed`.

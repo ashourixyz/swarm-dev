@@ -11,16 +11,26 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/drive"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
 // driveReviewStub is the bin/swarm.sh these tests run each form through: it logs each call, and a
-// review removes the story's held record, as mark_review's pass does.
+// review removes the story's held record, as mark_review's pass does, unless bin/review-fails is there,
+// when it exits 1. A grants prints bin/grants, or none when there is none, and exits 1 while
+// bin/grants-fails is there.
 const driveReviewStub = `#!/usr/bin/env bash
 dir="$(dirname "$0")"
 echo "$*" >> "$dir/log"
-if [ "$1" = review ]; then rm -f "$SWARM_PROJECT/.swarm/review-held/$2"; fi
+case "$1" in
+  review)
+    if [ -e "$dir/review-fails" ]; then exit 1; fi
+    rm -f "$SWARM_PROJECT/.swarm/review-held/$2" ;;
+  grants)
+    if [ -e "$dir/grants-fails" ]; then exit 1; fi
+    if [ -e "$dir/grants" ]; then cat "$dir/grants"; else echo none; fi ;;
+esac
 exit 0
 `
 
@@ -31,28 +41,32 @@ const (
 	driveReviewHead2 = "2222222222222222222222222222222222222222"
 )
 
-// driveReviewGh is a gh that answers the read of driveReviewURL with state ("" for OPEN) and head,
-// or fails it when head is "". It logs each call, and fails the test on any other.
+// driveReviewGh is a gh that answers the read of driveReviewURL with state ("" for OPEN), head and
+// mergeable ("" for MERGEABLE), or fails it when head is "". It logs each call, and fails the test on
+// any other.
 type driveReviewGh struct {
-	t           *testing.T
-	state, head string
-	calls       *[]string
+	t                      *testing.T
+	state, head, mergeable string
+	calls                  *[]string
 }
 
 func (h driveReviewGh) Run(_ context.Context, args ...string) iface.GhResult {
 	*h.calls = append(*h.calls, strings.Join(args, " "))
-	if !slices.Equal(args, []string{"pr", "view", driveReviewURL, "--json", "state,headRefOid", "--jq", driveReviewJq}) {
+	if !slices.Equal(args, []string{"pr", "view", driveReviewURL, "--json", driveReviewFields, "--jq", driveReviewJq}) {
 		h.t.Errorf("gh was run: %q", args)
 		return iface.GhResult{Exit: 1}
 	}
 	if h.head == "" {
 		return iface.GhResult{Exit: 1, Stderr: []byte("HTTP 502")}
 	}
-	state := h.state
+	state, mergeable := h.state, h.mergeable
 	if state == "" {
 		state = driveReviewOpen
 	}
-	return iface.GhResult{Stdout: []byte(state + " " + h.head + "\n")}
+	if mergeable == "" {
+		mergeable = drive.Mergeable
+	}
+	return iface.GhResult{Stdout: []byte(state + " " + h.head + " " + mergeable + "\n")}
 }
 
 // driveReviewFixture is a project whose story child is held by parent, with child's held record
@@ -90,13 +104,24 @@ func driveReviewTick(f driveFixture, head string) (driveRun, []string) {
 	return driveReviewTickOn(f, driveReviewGh{t: f.t, head: head})
 }
 
-// driveReviewTickOn runs one tick with gh as h.
+// driveReviewTickOn runs one tick with gh as h, and the frame's settings and the merge setting merge
+// ("" for none).
 func driveReviewTickOn(f driveFixture, h driveReviewGh) (driveRun, []string) {
+	f.t.Helper()
+	return driveReviewTickMerge(f, h, "")
+}
+
+// driveReviewTickMerge runs one tick with gh as h and the merge setting merge, unless that is "".
+func driveReviewTickMerge(f driveFixture, h driveReviewGh, merge string) (driveRun, []string) {
 	f.t.Helper()
 	var out, errs bytes.Buffer
 	var calls []string
 	h.calls = &calls
-	c := &call{args: []string{driveTickArg}, stdout: &out, stderr: &errs, frame: f.frame(), store: store.Files{}}
+	fr := f.frame()
+	if merge != "" {
+		fr.settings = append(fr.settings, setting{key: mergeSetting, value: merge})
+	}
+	c := &call{args: []string{driveTickArg}, stdout: &out, stderr: &errs, frame: fr, store: store.Files{}}
 	code := driveCmd(c, h, stallsRepo{}, driveHerdr{})
 	return driveRun{code: code, stdout: out.String(), stderr: errs.String()}, calls
 }
@@ -215,4 +240,123 @@ func TestDriveReviewPRNotOpen(t *testing.T) {
 		}
 		driveReviewKept(t, f)
 	}
+}
+
+// driveReviewTouch makes bin/<name> in the fixture's plugin root hold text.
+func driveReviewTouch(t *testing.T, f driveFixture, name, text string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(f.home, "bin", name), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// driveReviewRoutine are the forms a first tick runs whatever the board holds, and the grants read.
+var driveReviewRoutine = []string{"reconcile", "unblock", "tidy", driveGrantsForm}
+
+// driveReviewForms are the forms the stub logged, less driveReviewRoutine, so a review round started
+// anew (review-agent, tell) shows among them.
+func driveReviewForms(f driveFixture) []string {
+	var out []string
+	for _, l := range f.log() {
+		if name, _, _ := strings.Cut(l, " "); l != "" && !slices.Contains(driveReviewRoutine, name) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// driveReviewSteps are out's drive: lines, less the tidy a first tick runs.
+func driveReviewSteps(out string) []string {
+	var got []string
+	for _, l := range driveReviewLines(out, "drive: ") {
+		if !strings.HasPrefix(l, "drive: tidy") {
+			got = append(got, l)
+		}
+	}
+	return got
+}
+
+// The review and the merge of child's held pass on its recorded head, as the drive runs them.
+var (
+	driveReviewForm = "review child --head " + driveReviewHead1 + " " + driveReviewURL
+	driveMergeForm  = "merge --head " + driveReviewHead1 + " " + driveReviewURL
+)
+
+// If the drive stops merging a held pass the swarm merges once its parent merged, its PR sits in
+// review until the lead merges it by hand; if it merged before the review, merge would meet a story
+// not in review; if it merged on another head, an unreviewed push would merge; if it started a new
+// review round, a passed head would be reviewed again.
+func TestDriveHeldPassMerges(t *testing.T) {
+	f := driveReviewFixture(t, driveReviewRecord(t), "")
+	r, _ := driveReviewTickMerge(f, driveReviewGh{t: t, head: driveReviewHead1}, driveMergeAgent)
+	want := []string{"drive: " + driveReviewForm, "drive: " + driveMergeForm}
+	if got := driveReviewSteps(r.stdout); r.code != 0 || !slices.Equal(got, want) {
+		t.Errorf("merge = agent, a clean held pass: exit %d, stdout\n%s\nstderr %q; want exit 0 and %q", r.code, r.stdout, r.stderr, want)
+	}
+	if got := driveReviewForms(f); !slices.Equal(got, []string{driveReviewForm, driveMergeForm}) {
+		t.Errorf("forms run %q, want the review then the merge and nothing else", got)
+	}
+}
+
+// If the drive merged under merge = human with no merge grant, it would take the user's merge; if it
+// stopped merging where the HLD over the story grants merge, that PR would sit unmerged; if it took a
+// failed grants read as no grant, the pass would be handed to the user for good, and as a grant, the
+// merge would go ahead unchecked.
+func TestDriveHeldPassGrant(t *testing.T) {
+	for _, c := range []struct {
+		name, grants string
+		want         []string
+	}{
+		{"no HLD", "", []string{driveReviewForm}},
+		{"an HLD that grants no merge", "docs/hld/h.md\nepics\nstories\n", []string{driveReviewForm}},
+		{"an HLD that grants merge", "docs/hld/h.md\nepics\nmerge\n", []string{driveReviewForm, driveMergeForm}},
+	} {
+		f := driveReviewFixture(t, driveReviewRecord(t), "")
+		if c.grants != "" {
+			driveReviewTouch(t, f, "grants", c.grants)
+		}
+		r, _ := driveReviewTickMerge(f, driveReviewGh{t: t, head: driveReviewHead1}, "human")
+		if got := driveReviewForms(f); r.code != 0 || !slices.Equal(got, c.want) {
+			t.Errorf("merge = human, %s: exit %d, forms %q, stdout\n%s\nwant exit 0 and %q", c.name, r.code, got, r.stdout, c.want)
+		}
+	}
+	f := driveReviewFixture(t, driveReviewRecord(t), "")
+	driveReviewTouch(t, f, "grants-fails", "")
+	r, _ := driveReviewTickMerge(f, driveReviewGh{t: t, head: driveReviewHead1}, "human")
+	if got := driveReviewForms(f); r.code != 0 || len(got) != 0 || !strings.Contains(r.stderr, "swarm.sh grants child failed (exit 1)") {
+		t.Errorf("a failed grants read: exit %d, forms %q, stderr %q; want exit 0, no form and its warning", r.code, got, r.stderr)
+	}
+	driveReviewKept(t, f)
+}
+
+// If the drive merged a held pass that conflicts with its base, the merge would fail; if it reviewed
+// one GitHub has not read yet, its record would go and no later tick would merge it.
+func TestDriveHeldPassNotClean(t *testing.T) {
+	f := driveReviewFixture(t, driveReviewRecord(t), "")
+	r, _ := driveReviewTickMerge(f, driveReviewGh{t: t, head: driveReviewHead1, mergeable: "CONFLICTING"}, driveMergeAgent)
+	if got := driveReviewForms(f); r.code != 0 || !slices.Equal(got, []string{driveReviewForm}) {
+		t.Errorf("a conflicting held pass: exit %d, forms %q; want the review alone", r.code, got)
+	}
+	f = driveReviewFixture(t, driveReviewRecord(t), "")
+	r, _ = driveReviewTickMerge(f, driveReviewGh{t: t, head: driveReviewHead1, mergeable: drive.MergeableUnknown}, driveMergeAgent)
+	if got := driveReviewForms(f); r.code != 0 || len(got) != 0 {
+		t.Errorf("a held pass GitHub has not read: exit %d, forms %q; want none", r.code, got)
+	}
+	driveReviewKept(t, f)
+}
+
+// If the drive merged after the held pass's review failed, swarm.sh merge would meet a story not in
+// review; if it skipped the merge silently, the lead would not know why the PR sat.
+func TestDriveHeldPassReviewFails(t *testing.T) {
+	f := driveReviewFixture(t, driveReviewRecord(t), "")
+	driveReviewTouch(t, f, "review-fails", "")
+	r, _ := driveReviewTickMerge(f, driveReviewGh{t: t, head: driveReviewHead1}, driveMergeAgent)
+	want := []string{"drive: " + driveReviewForm + " failed (exit 1)", "drive: " + driveMergeForm + " not run (the review before it failed)"}
+	if got := driveReviewSteps(r.stdout); !slices.Equal(got, want) {
+		t.Errorf("a failed review: stdout\n%s\nwant %q", r.stdout, want)
+	}
+	if got := driveReviewForms(f); !slices.Equal(got, []string{driveReviewForm}) {
+		t.Errorf("forms run %q, want the review alone", got)
+	}
+	driveReviewKept(t, f)
 }

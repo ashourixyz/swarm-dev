@@ -9,8 +9,10 @@ dataset
 dropped_entry_scan
 fix_main_slug_story_planner
 flow_ci_health
+flow_idle_slots
 flow_panes
 flow_sections
+flow_lead_queue
 gate_next_cached
 goal_entry
 handover
