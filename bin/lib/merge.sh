@@ -4693,7 +4693,7 @@ stacked_lines() {
 # step-up labelled; a no-review: line, for a PR whose review agent never started or went, as wait
 # --lead prints it; none when there are none), then the agents that need a look or are working, the stacked
 # builds whose parent moved or merged (stacked_lines; no section when there are none), what is
-# waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr); idle agents and blocked stories are only counted unless
+# waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr), then lead_bottleneck's line; idle agents and blocked stories are only counted unless
 # --all. Waiting on you starts with question_waits' lines: agents wait --lead found on a prompt question_minutes
 # or more ago, which herdr's list still shows stopped. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
 # tab lists, each read once, after pane_check's pane reads and before the binary's, with the Stacked,
@@ -4813,7 +4813,9 @@ status_report() {
     status_time next
     # A failed check warns on stderr (idle_warned), so a Next with no idle: line means none. The step
     # next would take goes with it, so the epic that step names gets no idle: line.
-    idle_warned "" "${nx%%$'\n'*}" | sed 's/^/  /' || true
+    local idle; idle="$(idle_warned "" "${nx%%$'\n'*}")" || idle=""
+    [[ -z "${idle}" ]] || printf '%s\n' "${idle}" | sed 's/^/  /'
+    lead_bottleneck "${nx%%$'\n'*}" "${idle}" "${agents}" | sed 's/^/  /'
   fi
   status_time idle
   local skipped; skipped="$(report_skipped)"
