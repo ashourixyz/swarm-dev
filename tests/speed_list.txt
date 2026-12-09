@@ -40,7 +40,7 @@ trusted_git
 turn_over_ended
 unblock_scan
 usage
+usage_estimate
 watch_waiting
 where
 finished_story_merge
-usage_estimate
