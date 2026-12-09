@@ -9,6 +9,7 @@ flow_sections
 gate_next_cached
 goal_entry
 handover
+herdr_events_idle
 hook_idle
 hook_stop
 hook_stop_agent
@@ -27,6 +28,7 @@ retro_sections
 screen_tell_typed
 session_state_waiting
 session_took_log
+sign_clean
 status
 status_agents
 stuck_rows_blocked
