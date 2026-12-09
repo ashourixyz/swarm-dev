@@ -108,7 +108,17 @@ with a reason it rejects is not logged and comes up again next round. Then it wr
 to fix is a pass, and the agent writes its review file, `.swarm/reviews/<slug>.md`, first: a
 `wait review-<slug>` (the lead's, for a kept story) ends on that file, and once the PR merges, the merge's reconcile retires the agent and
 removes its worktree; its pane closes once the agent's turn ends (§ Merging). Then it hands the PR on itself. It runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, which
-puts the story in review. Then, under `merge = agent` or when `swarm.sh grants <PR URL>` lists
+puts the story in review.
+Just before that `review`, the agent runs `swarm.sh _red-runs <slug> <PR URL>`.
+It runs first because `review` can tell the conductor that its last story is done, and the conductor's report would miss a record made after it.
+It closes each open red run of the story and comments on each one with a link to the passing PR.
+A red run is a do-not-merge PR that shows a new test going red.
+It comes from a `story/<slug>-red` branch (`-red2` and `-red-<word>` count too), or the PR's body links it on a line that says red run.
+A PR from another board story's branch is never closed, even when the body links it, whether that branch is the story's own or its red run's.
+When two stories' red runs both fit a branch, the longer slug owns it: `story/s1-red-team-red` belongs to `s1-red-team`, not `s1`.
+When a close fails, it prints the red run as `not closed:` and records it in `.swarm/red-runs/<slug>` for the conductor's report.
+When it cannot list a story's red runs, it prints that as `not closed:` too and records the story with no PR, so the report never names the passing PR as one to close ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+Then, under `merge = agent` or when `swarm.sh grants <PR URL>` lists
 `merge`, it runs `swarm.sh merge --head <SHA> <PR URL>` on that head. Otherwise the review is the
 handoff, and the PR waits on your merge; `swarm.sh review` then retires the agent, and its pane closes
 once its turn ends (§ Merging). A `grants` that fails is run once more, and a second failure
