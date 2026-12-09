@@ -76,7 +76,8 @@ fx_flow_tell_refusals_body() {
 # A tell whose local day leaves years 1..9999. A naive time there raises ValueError, which day()
 # catches, so that line is no day; an aware one raises OverflowError, which it does not, so the section
 # fails with Python's text under its heading and flow exits 1. Through swarm.sh flow alone, since a
-# failing section prints differently outside the runner (flow_body's header).
+# failing section prints differently outside the runner (flow_body's header). stderr is dropped: the
+# Python prints its traceback there and the Go prints none, so stdout and the exit code are compared.
 fx_flow_tell_refusals_overflow() {
   diff_empty_project
   local P="${ROOT}/proj"
@@ -84,5 +85,7 @@ fx_flow_tell_refusals_overflow() {
   printf '%s\ttell:nudge\tb1\t-\t%s\n' 9999-12-31T23:30:00 "could not reach b1: a naive time past 9999 in New York" \
     9999-12-31T23:00:00-05:00 "could not reach b1: an aware time past 9999 in UTC" > "${P}/.swarm/events.tsv"
   FX_ENV=(TZ="${TELL_REFUSALS_TZ}" SWARM_FLOW_SECTIONS=tell_refusals)
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${TELL_REFUSALS_SINCE}" --until "${TELL_REFUSALS_UNTIL}")
+  # shellcheck disable=SC2016 # the inner shell expands its own arguments
+  FX_CMD=(bash -c 'exec bash "$1" flow --since "$2" --until "$3" 2>/dev/null' overflow
+    "${TREE}/bin/swarm.sh" "${TELL_REFUSALS_SINCE}" "${TELL_REFUSALS_UNTIL}")
 }
