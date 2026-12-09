@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// Kind is one of the swarm.sh commands a tick may run. The list is closed: no kind merges,
-// releases or edits code, so the drive never does any of those.
+// Kind is one of the swarm.sh commands a tick may run. The list is closed: no kind releases or edits
+// code, and the one merge is a held review pass's, on the head that pass recorded (KindMerge).
 type Kind string
 
 const (
@@ -22,11 +22,15 @@ const (
 
 	// KindStepUp is swarm.sh step-up --resume <slug>, for a step-up that failed to start its builder.
 	KindStepUp Kind = "step-up"
+
+	// KindMerge is swarm.sh merge --head <sha> <url>, right after the review of a held pass the swarm
+	// merges (HeldPass.Merges), on the same head. swarm.sh merge still checks every rule it checks.
+	KindMerge Kind = "merge"
 )
 
 // Kinds is every kind an action may have.
 func Kinds() []Kind {
-	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp}
+	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp, KindMerge}
 }
 
 // Action is one swarm.sh command for the tick to run. Target is the conductor, epic or story slug
@@ -39,8 +43,8 @@ type Action struct {
 }
 
 // Args are the action's swarm.sh arguments, and nil for a kind not in Kinds, so no other command
-// can come out of an action. A collect is the close alone: the caller keeps the report in File
-// before it runs it.
+// can come out of an action. A merge with no head or no URL is nil too, so no merge runs unpinned.
+// A collect is the close alone: the caller keeps the report in File before it runs it.
 func (a Action) Args() []string {
 	switch a.Kind {
 	case KindCollect, KindFinish:
@@ -53,6 +57,11 @@ func (a Action) Args() []string {
 		return []string{string(a.Kind), "--yes"}
 	case KindStepUp:
 		return []string{string(a.Kind), "--resume", a.Target}
+	case KindMerge:
+		if a.Head == "" || a.URL == "" {
+			return nil
+		}
+		return []string{string(a.Kind), "--head", a.Head, a.URL}
 	default:
 		return nil
 	}
@@ -66,12 +75,24 @@ type Report struct {
 // HeldPass is a review pass that swarm.sh review held until a parent story finished: the head it
 // passed (Recorded), the PR's head now (Current, "" when it was not read), and whether the hold has
 // cleared. Plan acts on a cleared one only: on the recorded head when the PR is still there, and with
-// a need line when the head moved, as the review agent must look at the new head.
+// a need line when the head moved, as the review agent must look at the new head. Mergeable is
+// GitHub's mergeable for the PR (MERGEABLE, CONFLICTING or UNKNOWN), and Merges whether the swarm
+// merges the story's PR (merge = agent, or an agreed HLD over it grants merge), both read only for a
+// cleared pass whose head is the recorded one.
 type HeldPass struct {
 	Slug, URL         string
 	Recorded, Current string
 	Cleared           bool
+	Mergeable         string
+	Merges            bool
 }
+
+// GitHub's mergeable values that Plan reads: the PR merges into its base cleanly, or GitHub is
+// still working that out, as it is for a while after the base moves.
+const (
+	Mergeable        = "MERGEABLE"
+	MergeableUnknown = "UNKNOWN"
+)
 
 // LeadItem is a story or epic on the board whose kind: is lead, and its status:.
 type LeadItem struct {
@@ -136,7 +157,7 @@ func Plan(in Inputs) ([]Action, []string) {
 		case h.Recorded != h.Current:
 			needs = append(needs, "review: "+h.Slug+"'s held pass was on "+h.Recorded+", but its head is now "+h.Current+" ("+h.URL+")")
 		case !lead[h.Slug]:
-			acts = append(acts, Action{Kind: KindReview, Target: h.Slug, Head: h.Recorded, URL: h.URL})
+			acts = append(acts, heldActs(h)...)
 		}
 	}
 	for _, c := range idleConductors(in.Stalls) {
@@ -155,6 +176,32 @@ func Plan(in Inputs) ([]Action, []string) {
 		acts = append(acts, Action{Kind: KindTidy})
 	}
 	return acts, needs
+}
+
+// heldActs are the actions for a cleared held pass whose head is the recorded one: its review, then
+// its merge on that head when the swarm merges it and GitHub reads the PR as clean against the base.
+// While GitHub is still working that out, a pass the swarm merges waits for the next tick, its record
+// kept, since the review removes the record and no later tick would merge it. A pass the user merges,
+// or one that conflicts, is reviewed alone: the review hands it on, and wait --lead's unmerged: or
+// conflict: line names it to the lead.
+func heldActs(h HeldPass) []Action {
+	if h.Merges && h.Mergeable == MergeableUnknown {
+		return nil
+	}
+	acts := []Action{{Kind: KindReview, Target: h.Slug, Head: h.Recorded, URL: h.URL}}
+	if h.Merges && h.Mergeable == Mergeable {
+		acts = append(acts, Action{Kind: KindMerge, Target: h.Slug, Head: h.Recorded, URL: h.URL})
+	}
+	return acts
+}
+
+// Runs reports whether a runs, given the actions that failed earlier in the tick: a merge runs only
+// when its story's review did not fail, as swarm.sh merge takes only a story in review. Every other
+// action runs.
+func Runs(a Action, failed []Action) bool {
+	return a.Kind != KindMerge || !slices.ContainsFunc(failed, func(f Action) bool {
+		return f.Kind == KindReview && f.Target == a.Target
+	})
 }
 
 // finishes are the finish actions for the stalls lines whose exit is swarm.sh finish <epic>, each

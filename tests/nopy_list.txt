@@ -79,3 +79,4 @@ status_agents_body python3
 dataset_body python3
 flow_time_in_state_body python3
 codex_web_body awk
+flow_panes_body python3
