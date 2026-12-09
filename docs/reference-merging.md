@@ -790,8 +790,10 @@ workflow that never started holds main until the wait runs out, and the timeout 
 checks with no run). Once every workflow expected on the push has finished, a required check still
 with no run (a `pull_request`-only one, say) will never get one, so every check counts from then
 on. Otherwise, once each required check has a run, a red that is not required prints `warning: <check> is red on <base>, which does not require it` and
-leaves main green. Once every required check has finished green, nothing else is waited on. A
-red whose every check is a GitHub Actions job gets one rerun per run: once those runs have
+leaves main green. Once every required check has finished green, nothing else is waited on.
+A required check that passed in one Actions run (the merge queue's, say) waits while a newer run of the same workflow on that commit (the push run) is still going.
+In that run, a job that needs other jobs, like a `test` job over its shards, gets its check run only once they end.
+A red whose every check is a GitHub Actions job gets one rerun per run: once those runs have
 finished, merge reruns their failed jobs (`gh run rerun --failed`) and waits again, for the full
 time. A red whose run, or rerun, is still going when the wait runs out is red. A transient gh error on the
 rerun (a 5xx, a rate limit, a dropped connection) is a missed poll, and three in a row end the wait
@@ -1394,7 +1396,9 @@ to run in each project. The release arm of `/swarm-dev:swarm` asks you before th
 `--upgrade` when you say yes. To move them, it runs that version's `swarm.sh upgrade`
 (detached) in every swarm project where herdr runs an agent, and prints each upgrade's log path and its `will move:` line;
 each one gets 2 minutes to start its worker. The old version's `bin/` is taken off that upgrade's
-PATH, so each agent it restarts finds the new `swarm.sh`. An agent's project is the `SWARM_PROJECT`
+PATH, so each agent it restarts finds the new `swarm.sh`.
+Each upgrade starts with no `SWARMDEV_` variable, so it runs the new version's binary, not the one the old merge found.
+An agent's project is the `SWARM_PROJECT`
 its restore wrapper sets, so a builder of an external board counts; with no wrapper, it is the
 project its folder is in, and with no agent in herdr's list, or a list it can't read, this project,
 with a warning saying why. Last, moved or not, it asks you to restart the lead session (`/exit`,

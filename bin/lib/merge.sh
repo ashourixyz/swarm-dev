@@ -104,7 +104,9 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # protection, read once, each bound to its app; when any part cannot be read, every check counts, said
 # on stderr), only those are red: another red waits until each required check has a run on <sha> (a
 # timeout names those with none, and once every expected workflow has finished, every check counts),
-# and once each has finished green nothing else is waited on. A transient gh error on a rerun is a
+# and once each has finished green nothing else is waited on. A required check that passed in one
+# Actions run (the merge queue's) has not finished while a newer run of the same workflow on <sha> (the
+# push run, whose test job waits on its shards) is still going. A transient gh error on a rerun is a
 # missed poll. A red whose every check is an Actions job
 # has those runs' failed jobs rerun, once a run (gh run rerun --failed), once the runs have finished
 # (a red whose run, or rerun, outlasts the wait is red), and the wait starts again. Prints ok (MAIN_CI_OK), then
@@ -3511,7 +3513,8 @@ wait_pr() {
 # the marketplace and the plugin (plugin_installed names them for a copy outside the plugin cache; when
 # it cannot, warn, naming the installs it found and what to run, and update nothing), else warn, naming what RELEASE_UNMET says is unmet. Then, once release_move says yes (<upgrade> set by --upgrade, or a y
 # on a terminal), start the new version's swarm.sh upgrade (detached; bounded by UPGRADE_START_WAIT;
-# with release_path's PATH, so the agents it restarts find the new swarm.sh) in each of
+# with release_path's PATH, so the agents it restarts find the new swarm.sh; with every SWARMDEV_ name
+# unset, so its binary_ensure finds the new version's binary, not the SWARMDEV_BIN this old run exported) in each of
 # agent_projects; else start none and print `upgrade not run: <why>` with the command for each. Last,
 # ask the user to restart the lead session in this project and each of those: the update is global,
 # and Claude Code loads a plugin's hooks only at startup. A step that fails warns, naming what to run
@@ -3519,7 +3522,7 @@ wait_pr() {
 # then and still exits 0) warns and moves on to the next project. None of these changes merge's exit code.
 # Each claude, gh and herdr call is bounded (within).
 release_upgrade() {
-  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at unnamed=""
+  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at unnamed="" n clear=()
   own="$(plugin_repo)" || { echo "the plugin's plugin.json names no GitHub repository, so it is not updated"; return 0; }
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]] || { echo "$1 is not this plugin's repo (${own}), so the plugin is not updated"; return 0; }
   plugin_installed || unnamed="${PLUGIN_WHY}"
@@ -3546,6 +3549,8 @@ release_upgrade() {
   fi
   [[ -f "${new}" ]] || { echo "warning: the plugin update left no ${new}, so no agent was moved: ${hint}"; return 0; }
   path="$(release_path "${new%/swarm.sh}")"
+  # This old version's frame: binary_ensure exported its SWARMDEV_BIN, which the new swarm.sh would run.
+  for n in $(compgen -e); do case "${n}" in SWARMDEV_*) clear+=(-u "${n}") ;; esac; done
   dirs="$(agent_projects)"
   while IFS= read -r d; do
     [[ "${d}" == "${PROJECT_DIR}" ]] || restart+=", ${d}"
@@ -3557,7 +3562,7 @@ release_upgrade() {
   fi
   while IFS= read -r d; do
     [[ -n "${d}" ]] || continue
-    rc=0; out="$(within "${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}" env SWARM_PROJECT="${d}" PATH="${path}" bash "${new}" upgrade </dev/null 2>&1)" || rc=$?
+    rc=0; out="$(within "${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}" env ${clear[@]+"${clear[@]}"} SWARM_PROJECT="${d}" PATH="${path}" bash "${new}" upgrade </dev/null 2>&1)" || rc=$?
     [[ -z "${out}" ]] || printf '%s\n' "${out}"
     if [[ ${rc} -eq 142 ]]; then
       echo "warning: swarm.sh upgrade in ${d} did not start within ${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}s: run SWARM_PROJECT=${d} ${new} upgrade"

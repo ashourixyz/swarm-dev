@@ -27,9 +27,7 @@ events_outcome	bin/lib/flow_lead_queue.py	py
 events_outcome	bin/lib/flow_merges.py	py
 events_outcome	bin/lib/flow_review_loops.py	py
 events_outcome	bin/lib/flow_reviewers.py	py
-events_outcome	bin/lib/flow_start_failures.py	py
 events_outcome	bin/lib/flow_tell_refusals.py	py
-events_outcome	bin/lib/flow_test_runs.py	py
 events_outcome	bin/lib/flow_throughput.py	py
 events_outcome	bin/lib/touches_rows.py	py
 events_outcome	tests/agent_liveness_test.sh	test
@@ -67,9 +65,7 @@ report	bin/lib/flow_predictions.py	py
 report	bin/lib/flow_review_loops.py	py
 report	bin/lib/flow_reviewers.py	py
 report	bin/lib/flow_tell_refusals.py	py
-report	bin/lib/flow_test_runs.py	py
 report	bin/lib/flow_throughput.py	py
-report	bin/lib/flow_time_in_state.py	py
 report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test

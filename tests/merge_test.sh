@@ -392,6 +392,30 @@ required_test; checks "${FX}/${M}.checks" "$(run test completed success)" "$(run
 merge SWARM_MERGE_CI_SECONDS=3 "${URL}"
 is "a check main does not require, still running once test passed: exits 0" 0 "${rc}"
 check "a check main does not require, still running once test passed: main-ci ok" logged '^main-ci s ok$'
+# The merge queue's run 97 passed test; ci's push run 99 still runs, and its test waits on every shard,
+# so it has no check run yet when shard 12 goes red. The queue's test must not answer for it: main waits
+# for run 99, whose test goes red, so main is red and fix-main is written.
+qwf() { printf '{"id":%s,"run_attempt":1,"name":"ci","event":"%s","status":"%s","conclusion":%s,"path":".github/workflows/%s.yml","head_sha":"%s"}' "$1" "$2" "$3" "$4" "${5:-ci}" "${M}"; }
+required_test
+checks "${FX}/${M}.checks.1" "$(job test completed success 97/job/1)" "$(job 'test-shard (12)' completed failure 99/job/3)"
+wfruns "${FX}/${M}.runs.1" "$(qwf 97 merge_group completed '"success"')" "$(qwf 99 push in_progress null)"
+checks "${FX}/${M}.checks" "$(job test completed success 97/job/1)" "$(job 'test-shard (12)' completed failure 99/job/3)" "$(job test completed failure 99/job/4)"
+wfruns "${FX}/${M}.runs" "$(qwf 97 merge_group completed '"success"')" "$(qwf 99 push completed '"failure"')"
+echo completed > "${FX}/run.99.status"; printf 'test-shard (12)\tRun tests\t2026-12-09T08:42:30.1Z FAIL tests/upgrade_detached_test.sh\n' > "${FX}/run.99.log"
+merge SWARM_MERGE_CI_SECONDS=5 "${URL}"
+is "a shard red in the push run while the queue's test passed: exits 1" 1 "${rc}"
+check "a shard red in the push run while the queue's test passed: no main-ci: ok" bash -c "! grep -q '^main-ci: ok' '${ROOT}/out'"
+check "a shard red in the push run while the queue's test passed: main-red names the push run's test" logged "^main-red ${M} o/r main test (failure)$"
+check "a shard red in the push run while the queue's test passed: fix-main printed and its story written" \
+  bash -c "grep -qx 'fix-main: test (failure) on ${M:0:7}' '${ROOT}/out' && [ -e '${FM}' ]"
+# A red check main does not require, in a workflow of its own: the queue's test stands, even with
+# another workflow's newer run still going, so main is ok with a warning, as before.
+required_test
+checks "${FX}/${M}.checks" "$(job test completed success 97/job/1)" "$(job scorecard completed failure 98/job/1)"
+wfruns "${FX}/${M}.runs" "$(qwf 97 merge_group completed '"success"')" "$(qwf 98 push completed '"failure"' scorecard)" "$(qwf 99 push in_progress null speed)"
+merge SWARM_MERGE_CI_SECONDS=3 "${URL}"
+check "a red check main does not require, another workflow still running: ok with its warning, no fix-main" \
+  and_logged '^main-ci s ok$' bash -c "[ ${rc} = 0 ] && [ ! -e '${FM}' ] && grep -qF 'warning: scorecard (failure) https://github.com/o/r/actions/runs/98/job/1 is red on main' '${ROOT}/out'"
 
 # --- The docs say to merge with it.
 check "commands/swarm.md merges with swarm.sh merge" grep -q 'swarm.sh merge' "${REPO}/commands/swarm.md"
