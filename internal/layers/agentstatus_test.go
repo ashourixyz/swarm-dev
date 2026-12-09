@@ -389,6 +389,7 @@ func TestAgentStatusFixtures(t *testing.T) {
 		at("internal/rules/tags.go", 8, "internal/rules", "type list", whyStatusTag),
 		at("internal/rules/tags.go", 9, "internal/rules", "type list", whyStatusTag),
 		at("internal/rules/tags.go", 16, "internal/rules", "decode", whyStatusTag),
+		at("internal/statusagents/keys.go", 4, "internal/statusagents", "var keyStatus", whyStatusLit),
 	}
 	found, allowed := statusFixture(t, "bad")
 	if got := statusLines(found); !slices.Equal(got, want) {
@@ -408,6 +409,7 @@ func TestAgentStatusFixtures(t *testing.T) {
 		"internal/panes/panes.go:8: " + m + "/internal/panes herdrState reads agent_status",
 		"internal/resend/rows.go:5: " + m + "/internal/resend statusOf reads agent_status",
 		"internal/stalls/read.go:6: " + m + "/internal/stalls type herdrList reads agent_status",
+		"internal/statusagents/keys.go:7: " + m + "/internal/statusagents const keyStatus reads agent_status",
 		"internal/stuckrows/rows.go:6: " + m + "/internal/stuckrows listedStatus reads agent_status",
 	}
 	if !slices.Equal(allowed, wantAllowed) {
@@ -445,6 +447,7 @@ func TestRealTreeAgentStatus(t *testing.T) {
 // declared in its package. If someone renames herdrState or listedStatus, or moves one to another
 // package, without its entry, this goes red. On agentstatus/clean every place is declared; on
 // agentstatus/bad none is, since a listed name there is a variable, a method or in another package.
+// So a place added to statusAllowed needs a declaration in agentstatus/clean, or this goes red too.
 func TestAgentStatusAnchors(t *testing.T) {
 	var all []string
 	for _, p := range statusAllowed {
@@ -461,7 +464,7 @@ func TestAgentStatusAnchors(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !slices.Equal(missing, c.want) {
-			t.Errorf("places with no declaration on %s:\n got %q\nwant %q", dir, missing, c.want)
+			t.Errorf("places with no declaration on %s (each place statusAllowed lists needs one in testdata/agentstatus/clean, and none in testdata/agentstatus/bad):\n got %q\nwant %q", dir, missing, c.want)
 		}
 	}
 
