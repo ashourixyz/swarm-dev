@@ -6,5 +6,3 @@
 # the later one of helpers-shared and helpers-panes.
 # tests/port_sites_test.sh fails on a site with no row here.
 # file	function	imports	n	epic
-bin/lib/agents.sh	bg_running	panes	1	helpers-panes
-bin/lib/agents.sh	sign_held	panes	1	helpers-panes
