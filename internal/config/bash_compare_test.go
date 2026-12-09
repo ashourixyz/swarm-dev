@@ -36,7 +36,8 @@ const (
 )
 
 // The cut's anchors in bin/swarm.sh: die and the two variables it reads, and the settings block
-// (which reads bin/settings/ under SWARM_HOME) through load_config's closing brace.
+// (whose load_settings runs the binary's _settings-load over bin/settings/ under SWARM_HOME) through
+// load_config's closing brace.
 const (
 	dieStart        = "\ndie() {\n"
 	dieEnd          = "\nDIE_LEVEL=-1\n"
@@ -164,17 +165,60 @@ func loadConfigText(t *testing.T, script string) string {
 }
 
 // compareScript is the bash that runs load_config: die as bin/swarm.sh has it, SWARM_HOME as this
-// checkout, the settings block and load_config, then the driver. It never sources the whole of
-// bin/swarm.sh, whose top level looks for a project.
-func compareScript(t *testing.T, script string) string {
+// checkout, a binary_exe that names stub, the settings block and load_config, then the driver. It
+// never sources the whole of bin/swarm.sh, whose top level looks for a project.
+func compareScript(t *testing.T, script, stub string) string {
+	t.Helper()
+	// From the settings block's first line through load_config's closing brace.
+	settings := cut(t, script, settingsStart, loadConfigText(t, script))
+	return "set -euo pipefail\n" + cut(t, script, dieStart, dieEnd) + "SWARM_HOME='" + checkoutHome(t) + "'\n" +
+		"binary_exe() { printf '%s\\n' '" + stub + "'; }\n" + settings + compareDriver
+}
+
+// checkoutHome is this checkout's root, the SWARM_HOME whose bin/settings/ both sides read.
+func checkoutHome(t *testing.T) string {
 	t.Helper()
 	home, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// From the settings block's first line through load_config's closing brace.
-	settings := cut(t, script, settingsStart, loadConfigText(t, script))
-	return "set -euo pipefail\n" + cut(t, script, dieStart, dieEnd) + "SWARM_HOME='" + home + "'\n" + settings + compareDriver
+	return home
+}
+
+// diskSettings reads setting files from disk, as the store does for _settings-load.
+type diskSettings struct{}
+
+func (diskSettings) Glob(dir, pattern string) ([]string, error) {
+	return filepath.Glob(filepath.Join(dir, pattern)) // loose-match: ok the pattern is SettingGlob, which the caller passes
+}
+
+func (diskSettings) IsFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func (diskSettings) ReadFile(path string) ([]byte, error) { return os.ReadFile(path) }
+
+// writeSettingsStub writes, in dir, what ReadSettings prints for this checkout's bin/settings/ and a
+// script that prints it when bash runs it as `<stub> _settings-load <settings dir>`, standing in for
+// the binary load_settings runs. It returns the script's path.
+func writeSettingsStub(t *testing.T, dir string) string {
+	t.Helper()
+	settingsDir := filepath.Join(checkoutHome(t), "bin", "settings")
+	out, err := ReadSettings(diskSettings{}, settingsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	printed := filepath.Join(dir, "settings.out")
+	stub := filepath.Join(dir, "settings-load")
+	body := "#!/bin/sh\n[ \"$*\" = '_settings-load " + settingsDir + "' ] || { echo \"stub: called as $*\" >&2; exit 9; }\nexec cat '" + printed + "'\n"
+	if err := os.WriteFile(printed, []byte(out), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stub, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return stub
 }
 
 // bashEnv is the test's environment with HOME set, and none of the variables that make bash read a
@@ -194,8 +238,9 @@ func bashEnv() []string {
 // each path's output as compareDriver prints it, without the NUL.
 func runBash(t *testing.T, script string, paths []string) map[string]string {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "compare.sh")
-	if err := os.WriteFile(file, []byte(compareScript(t, script)), 0o600); err != nil {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "compare.sh")
+	if err := os.WriteFile(file, []byte(compareScript(t, script, writeSettingsStub(t, dir))), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), bashTimeout)

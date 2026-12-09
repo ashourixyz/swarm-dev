@@ -100,7 +100,7 @@ func TestEveryKeyHasAParseCase(t *testing.T) {
 // this goes red. The first keys are named, so a sort that is not the files' order fails too.
 func TestUnknownKeyListsKeysInOrder(t *testing.T) {
 	_, _, err := Parse(path, []byte("# a comment\nnosuchkey = 1\n"), "/home/u")
-	files, _ := fs.Glob(settings.Files, settingGlob)
+	files, _ := fs.Glob(settings.Files, SettingGlob)
 	var names []string
 	for _, f := range files {
 		names = append(names, f[strings.Index(f, "-")+1:])
@@ -286,31 +286,42 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
-// If the setting files' reader stops refusing a bad file, or reads one other than load_settings does,
+// If the setting files' reader stops refusing a bad file, or reads one other than load_settings did,
 // this goes red naming the case.
 func TestParseKeys(t *testing.T) {
-	good := "default: on\ncheck: one of off on\nrow: | `x` | `on` | x |\n"
+	good := "default: on\ncheck: one of off on\nrow: | `a` | `on` | x |\n"
 	got, err := parseKeys(fstest.MapFS{
-		"020-b_key":   {Data: []byte("default:\ncheck: code\n")},
+		"020-b_key":   {Data: []byte("default:\ncheck: code\nrow: | `b_key` | empty | b |")},
 		"010-a":       {Data: []byte(good)},
 		"README.md":   {Data: []byte("not a setting")},
-		"030-c":       {Data: []byte("check: positive\ndefault:  2")},
+		"030-c":       {Data: []byte("row: | `c` | old |\ncheck: positive\ndefault:  2\nrow: | `c` | `2` | c |\n")},
 		"settings.go": {Data: []byte("package settings")},
 	})
-	want := []key{{"a", "on", "one of off on"}, {"b_key", "", "code"}, {"c", " 2", "positive"}}
+	want := []key{
+		{"a", "on", "one of off on", "| `a` | `on` | x |"},
+		{"b_key", "", "code", "| `b_key` | empty | b |"},
+		{"c", " 2", "positive", "| `c` | `2` | c |"},
+	}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("parseKeys: got %+v, %v; want %+v", got, err, want)
 	}
-	for name, files := range map[string]fstest.MapFS{
-		"no files":      {},
-		"bad name":      {"010-Bad": {Data: []byte(good)}},
-		"two for a key": {"010-a": {Data: []byte(good)}, "020-a": {Data: []byte(good)}},
-		"unknown check": {"010-a": {Data: []byte("check: maybe\n")}},
-		"no check":      {"010-a": {Data: []byte("default: x\n")}},
-		"one of none":   {"010-a": {Data: []byte("check: one of \n")}},
+	for name, c := range map[string]struct {
+		files fstest.MapFS
+		msg   string
+	}{
+		"no files":       {fstest.MapFS{}, "bin/settings: no settings: each is a file <NNN>-<key>"},
+		"bad name":       {fstest.MapFS{"010-Bad": {Data: []byte(good)}}, "bin/settings/010-Bad: a setting's name is lowercase letters and _, not 'Bad'"},
+		"two for a key":  {fstest.MapFS{"010-a": {Data: []byte(good)}, "020-a": {Data: []byte(good)}}, "bin/settings/020-a: a has another file in bin/settings"},
+		"unknown check":  {fstest.MapFS{"010-a": {Data: []byte("check: maybe\nrow: | `a` | x |\n")}}, "bin/settings/010-a: check must be positive, non-negative, one of <words> or code, not 'maybe'"},
+		"no check":       {fstest.MapFS{"010-a": {Data: []byte("default: x\nrow: | `a` | x |\n")}}, "not ''"},
+		"one of none":    {fstest.MapFS{"010-a": {Data: []byte("check: one of \nrow: | `a` | x |\n")}}, "not 'one of '"},
+		"no row":         {fstest.MapFS{"010-a": {Data: []byte("check: code\n")}}, "bin/settings/010-a: its row must be the table's line for a: | `a` | <default> | <what it does> |"},
+		"another's row":  {fstest.MapFS{"010-a": {Data: []byte("check: code\nrow: | `b` | x |\n")}}, "its row must be the table's line for a"},
+		"row's end gone": {fstest.MapFS{"010-a": {Data: []byte("check: code\nrow: | `a` | x\n")}}, "its row must be the table's line for a"},
+		"overlapping":    {fstest.MapFS{"010-a": {Data: []byte("check: code\nrow: | `a` |\n")}}, "its row must be the table's line for a"},
 	} {
-		if _, err := parseKeys(files); err == nil {
-			t.Errorf("%s: parseKeys took it", name)
+		if _, err := parseKeys(c.files); err == nil || !strings.Contains(err.Error(), c.msg) {
+			t.Errorf("%s: parseKeys gave %v, want an error with %q", name, err, c.msg)
 		}
 	}
 }
