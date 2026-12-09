@@ -35,7 +35,9 @@ check() { # <name> <output> <exact expected output>
 check "with the shipped markers and every section passing, flow exits 0" "${code}" 0
 check "the dropped-in section prints its line, with the window, under its name, last" "$(tail -2 <<< "${out}")" \
   "$(printf '%s\n' "## zz_test" "zz_test saw since 2026-10-01, until 9999-12-30, epic 'e1', 0 rows")"
-check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## conductor_wakes ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
+# names: every section flow runs with the shipped markers, in name order.
+names="## ci_health ## conductor_wakes ## cost ## epic_totals ## features ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
+check "each section in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "${names}"
 check "the copy differs from bin/lib by that file alone" "$(diff -rq -x __pycache__ "${REPO}/bin" "${dir}/plugin/bin" || true)" \
   "Only in ${dir}/plugin/bin/lib: flow_zz_test.py"
 
@@ -62,7 +64,13 @@ rm -f "${dir}/plugin/bin/lib/flow_ad_state.py"
 # Go sections. zz_test now prints the context as the fixture does, so the two blocks must match. The
 # shipped Go sections' markers leave the copy first, so its checks with no marker have none.
 [[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
+shipped="$(ls "${dir}/plugin/bin/sections/flow/")"   # the ported sections, whose .py files are gone
 rm -f "${dir}/plugin/bin/sections/flow/"*
+# go_names: names less the shipped Go sections, which no longer run, and with the fixture, in name order.
+go_names() {
+  local n
+  for n in ${names//## /} fixture; do grep -qxF "${n}" <<< "${shipped}" || echo "${n}"; done | LC_ALL=C sort | sed 's/^/## /' | tr '\n' ' '
+}
 rm -f "${dir}/plugin/bin/lib/flow_aa_boom.py" "${dir}/plugin/bin/lib/flow_ab_exit.py" "${dir}/plugin/bin/lib/flow_ac_done.py"
 cat > "${dir}/plugin/bin/lib/flow_zz_test.py" <<'SECTION'
 for k in "since until epic agents events findings features roles projects archive lead own".split():
@@ -94,7 +102,7 @@ rm -f "${dir}/plugin/bin/lib/flow_ae_bin.py"
 mkdir -p "${dir}/plugin/bin/sections/flow"
 : > "${dir}/plugin/bin/sections/flow/fixture"
 out="$(flow)" && code=0 || code=$?
-check "the Go section runs in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## cost ## epic_totals ## features ## fixture ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## throughput ## time_in_state ## zz_test "
+check "the Go section runs in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "$(go_names)"
 check "the Go section prints the context a .py section gets" "$(block fixture "${out}")" "$(block zz_test "${out}")"
 check "the Go section's context names the window" "$(block fixture "${out}" | sed -n 1,3p)" "$(printf '%s\n' "since = 2026-10-01" "until = 9999-12-30" "epic = e1")"
 check "flow exits 0 with a Go section" "${code}" 0
