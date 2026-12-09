@@ -2,7 +2,7 @@ package outcomesjoin
 
 // This file holds outcomes_join.py's waits: the review times a review's ok line names, the board's
 // status commits, the ok lines of events.tsv, and the held, ready_wait and green_to_review columns
-// read from them. Nothing runs it yet: outcomes_join.py is the copy that runs.
+// read from them. outcomes runs it through the binary's join.
 
 import (
 	"fmt"
