@@ -94,7 +94,10 @@ rm -f "${dir}/plugin/bin/lib/flow_ae_bin.py"
 mkdir -p "${dir}/plugin/bin/sections/flow"
 : > "${dir}/plugin/bin/sections/flow/fixture"
 out="$(flow)" && code=0 || code=$?
-check "the Go section runs in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## ci_health ## cost ## epic_totals ## features ## fixture ## gh_calls ## holds ## idle_slots ## incidents ## lead_queue ## merge_ins ## merges ## model_fit ## panes ## predictions ## review_loops ## reviewers ## run_times ## start_failures ## tell_refusals ## test_runs ## throughput ## time_in_state ## zz_test "
+# The sections left are the copy's .py ones and the fixture: each port of a section to Go takes its name
+# out of this list with its .py file, so no port edits the line.
+left="$(cd "${dir}/plugin/bin/lib" && for f in flow_*.py; do n="${f#flow_}"; [[ "${n}" == report.py ]] || echo "## ${n%.py}"; done)"
+check "the Go section runs in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "$(printf '%s\n' "${left}" "## fixture" | LC_ALL=C sort | tr '\n' ' ')"
 check "the Go section prints the context a .py section gets" "$(block fixture "${out}")" "$(block zz_test "${out}")"
 check "the Go section's context names the window" "$(block fixture "${out}" | sed -n 1,3p)" "$(printf '%s\n' "since = 2026-10-01" "until = 9999-12-30" "epic = e1")"
 check "flow exits 0 with a Go section" "${code}" 0

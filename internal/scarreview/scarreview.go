@@ -1,0 +1,611 @@
+// Package scarreview holds the rules of swarm.sh _scar-review: which of the lead's memory notes and
+// CLAUDE.md lines name swarm-dev, whether a change in the installed version covers each one, and the
+// edits and the issue draft that follow. A lead's notes gather workarounds for swarm-dev's gaps, and
+// once a release closes a gap the note still steers the lead; this review finds those.
+//
+// It reads no file and starts no process: cmd/swarm/scar_review.go reads the notes, the installed
+// docs and the release notes, asks the user, and runs gh only after a yes.
+package scarreview
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Verdict is what the review found for one note or line.
+type Verdict string
+
+// The three verdicts.
+const (
+	// Covered: a release note of the installed version names the same PR or issue.
+	Covered Verdict = "covered"
+	// Unclear: a doc line names the same PR or issue, or a release note the same swarm-dev command or
+	// setting, but nothing says the gap is closed: a doc names a PR as history too.
+	Unclear Verdict = "unclear"
+	// StillNeeded: nothing in the installed version names it.
+	StillNeeded Verdict = "still needed"
+)
+
+// The sources an item comes from. Each starts the item's ID.
+const (
+	SourceMemory  = "memory"         // a note in Claude Code's memory folder for the project
+	SourceUser    = "user-claude"    // a line of the user's own CLAUDE.md
+	SourceProject = "project-claude" // a line of the project's CLAUDE.md
+)
+
+// idSep joins an item's source and its file name or line number in its ID.
+const idSep = ":"
+
+// The words that mark a note or line as one about swarm-dev, matched in any case.
+var swarmWords = []string{"swarm-dev", "swarm.sh"}
+
+// Item is one memory note, or one CLAUDE.md line, that names swarm-dev.
+type Item struct {
+	ID     string // memory:<file>, user-claude:<n> or project-claude:<n>
+	Source string // one of the Source constants
+	File   string // the note's file name, for a memory note
+	Line   int    // the line's number from 1, for a CLAUDE.md line; 0 for a note
+	Name   string // a note's name: value (its file name when it has none), or the line, trimmed
+	Text   string // the whole note, or the line
+}
+
+// Words is what else, beyond swarmWords, marks a note or line as one about swarm-dev.
+type Words struct {
+	// Board is the board's folders as a note names them, such as board/stories/.
+	Board []string
+	// Settings is the project's setting keys. Only a key with an underscore counts, since a bare
+	// key such as merge or codex is a common word.
+	Settings []string
+}
+
+// settingKeys is the keys of w.Settings that count: those with an underscore.
+func (w Words) settingKeys() []string {
+	var keys []string
+	for _, k := range w.Settings {
+		if strings.Contains(k, "_") {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// Names reports whether text names swarm-dev: swarm-dev or swarm.sh in any case, a setting key with
+// an underscore, or one of the board's folders.
+func Names(text string, w Words) bool {
+	low := strings.ToLower(text)
+	for _, s := range swarmWords {
+		if strings.Contains(low, s) {
+			return true
+		}
+	}
+	for _, k := range w.settingKeys() {
+		if strings.Contains(low, strings.ToLower(k)) {
+			return true
+		}
+	}
+	for _, b := range w.Board {
+		if b != "" && strings.Contains(text, b) {
+			return true
+		}
+	}
+	return false
+}
+
+// NoteItem gives the item for the memory note file holding data, and true; or false when the note
+// names no swarm-dev word (Names).
+func NoteItem(file string, data []byte, w Words) (Item, bool) {
+	text := strings.ToValidUTF8(string(data), "�")
+	if !Names(text, w) {
+		return Item{}, false
+	}
+	name := frontName(text)
+	if name == "" {
+		name = file
+	}
+	return Item{ID: SourceMemory + idSep + file, Source: SourceMemory, File: file, Name: name, Text: text}, true
+}
+
+// frontFence opens and closes a note's front matter.
+const frontFence = "---"
+
+// frontName is the name: value of text's front matter, its spaces and quotes trimmed, or "".
+func frontName(text string) string {
+	lines := splitLines(text)
+	if len(lines) == 0 || strings.TrimSpace(lines[0]) != frontFence {
+		return ""
+	}
+	for _, l := range lines[1:] {
+		if strings.TrimSpace(l) == frontFence {
+			return ""
+		}
+		if v, ok := strings.CutPrefix(l, "name:"); ok {
+			return strings.Trim(strings.TrimSpace(v), `"'`)
+		}
+	}
+	return ""
+}
+
+// LineItems gives an item for each line of data, a CLAUDE.md from source, that names swarm-dev.
+func LineItems(source string, data []byte, w Words) []Item {
+	var items []Item
+	for i, l := range splitLines(strings.ToValidUTF8(string(data), "�")) {
+		if Names(l, w) {
+			n := i + 1
+			items = append(items, Item{ID: source + idSep + strconv.Itoa(n), Source: source, Line: n,
+				Name: strings.TrimSpace(l), Text: l})
+		}
+	}
+	return items
+}
+
+// splitLines splits text at each LF, a CR before it dropped, with no empty last line for a text that
+// ends in a newline.
+func splitLines(text string) []string {
+	if text == "" {
+		return nil
+	}
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimSuffix(l, "\r")
+	}
+	return lines
+}
+
+// Change is one line of the installed version that may cover a note: a release note's line, or a doc
+// line that names a PR or issue.
+type Change struct {
+	Where   string // the PR the line names or the release's page, or <file>:<n> for a doc line
+	Line    string // the line, trimmed
+	Release bool   // a release note's line, which says the change shipped
+}
+
+// The lines of the block _whats-new writes (internal/whatsnew.Write) that ParseNotes reads.
+const (
+	notesHeader = "What changed from "
+	notesTo     = " to "
+	notesTag    = "## v"
+	notesIndent = "  "
+)
+
+// ParseNotes reads the block _whats-new writes: the version it starts from (from its first line,
+// "What changed from <from> to <to>:"), and a Change for each indented line under a "## v<x.y.z>"
+// heading, newest release first. Each change's Where is the first PR on repo the line names, or that
+// release's page. A line _whats-new wrote for a release it could not read is not indented, so it is no
+// change. from is "" when the block has no first line of that form.
+func ParseNotes(block []byte, repo string) (from string, changes []Change) {
+	tag := ""
+	for _, l := range splitLines(string(block)) {
+		if rest, ok := strings.CutPrefix(l, notesHeader); ok && from == "" {
+			from, _, _ = strings.Cut(rest, notesTo)
+			continue
+		}
+		if v, ok := strings.CutPrefix(l, notesTag); ok {
+			tag = "v" + strings.TrimSpace(v)
+			continue
+		}
+		if tag == "" || !strings.HasPrefix(l, notesIndent) || strings.TrimSpace(l) == "" {
+			continue
+		}
+		where := "https://github.com/" + repo + "/releases/tag/" + tag
+		for _, r := range refsIn(l, repo) {
+			if r.pull {
+				where = r.url(repo)
+				break
+			}
+		}
+		changes = append(changes, Change{Where: where, Line: tag + ": " + strings.TrimSpace(l), Release: true})
+	}
+	return from, changes
+}
+
+// DocChanges gives a Change for each line of the doc named name (as the report shows it, such as
+// AGENTS.md or docs/running.md) that names a PR or issue on repo.
+func DocChanges(name string, data []byte, repo string) []Change {
+	var out []Change
+	for i, l := range splitLines(strings.ToValidUTF8(string(data), "�")) {
+		if len(refsIn(l, repo)) > 0 {
+			out = append(out, Change{Where: name + ":" + strconv.Itoa(i+1), Line: strings.TrimSpace(l)})
+		}
+	}
+	return out
+}
+
+// ref is one PR or issue on the plugin's repo: its number, and whether a pull URL named it. GitHub
+// numbers PRs and issues from one count, so the number alone is the record.
+type ref struct {
+	num  int
+	pull bool
+}
+
+// url is the page of r on repo.
+func (r ref) url(repo string) string {
+	kind := "issues"
+	if r.pull {
+		kind = "pull"
+	}
+	return "https://github.com/" + repo + "/" + kind + "/" + strconv.Itoa(r.num)
+}
+
+// refURL is a GitHub PR or issue page; refShort is <owner>/<repo>#<n> or <repo>#<n>.
+var (
+	refURL   = regexp.MustCompile(`(?i)https?://github\.com/([\w.-]+/[\w.-]+)/(pull|issues)/([0-9]+)`)
+	refShort = regexp.MustCompile(`(?:^|[^\w./-])([\w.-]+(?:/[\w.-]+)?)#([0-9]+)\b`)
+)
+
+// refsIn gives the PRs and issues on repo (owner/name, in any case) that text names, by URL or as
+// <owner>/<repo>#<n> or <name>#<n>, in the order it names them.
+func refsIn(text, repo string) []ref {
+	var out []ref
+	for _, m := range refURL.FindAllStringSubmatch(text, -1) {
+		if n, err := strconv.Atoi(m[3]); err == nil && strings.EqualFold(m[1], repo) {
+			out = append(out, ref{num: n, pull: strings.EqualFold(m[2], "pull")})
+		}
+	}
+	_, name, _ := strings.Cut(repo, "/")
+	for _, m := range refShort.FindAllStringSubmatch(text, -1) {
+		n, err := strconv.Atoi(m[2])
+		if err != nil {
+			continue
+		}
+		if strings.EqualFold(m[1], repo) || strings.EqualFold(m[1], name) {
+			out = append(out, ref{num: n})
+		}
+	}
+	return out
+}
+
+// commandRef is a swarm.sh command, or a swarm-dev slash command, as a note or a release line names it.
+var commandRef = regexp.MustCompile(`(?i)(swarm\.sh [a-z_][a-z0-9_-]*|/swarm-dev:[a-z][a-z-]*)`)
+
+// terms gives the swarm-dev commands and setting keys text names, lower-cased, sorted and each once.
+func terms(text string, w Words) []string {
+	low := strings.ToLower(text)
+	out := commandRef.FindAllString(low, -1)
+	for _, k := range w.settingKeys() {
+		if strings.Contains(low, strings.ToLower(k)) {
+			out = append(out, strings.ToLower(k))
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// Result is the verdict on one item: for covered and unclear, the first change that led to it, what
+// both name, and how many more changes did.
+type Result struct {
+	Item    Item
+	Verdict Verdict
+	By      Change
+	Shared  string // the PR, issue, command or setting the item and By both name
+	More    int    // how many more changes would give the same verdict
+}
+
+// Review gives each item's verdict against changes (release lines first, then doc lines), in the
+// items' order. An item is covered when a release line, which says what shipped, names a PR or issue it
+// names: an exact record, never a likeness of words. It is unclear when a doc line names a PR or issue
+// it names, as a doc may name a PR as history, or when a release line names a swarm-dev command or
+// setting key it names. Otherwise it is still needed.
+func Review(items []Item, changes []Change, repo string, w Words) []Result {
+	out := make([]Result, 0, len(items))
+	for _, it := range items {
+		out = append(out, judge(it, changes, repo, w))
+	}
+	return out
+}
+
+// judge is Review for one item.
+func judge(it Item, changes []Change, repo string, w Words) Result {
+	irefs := refsIn(it.Text, repo)
+	iterms := terms(it.Text, w)
+	covered := Result{Item: it, Verdict: Covered}
+	unclear := Result{Item: it, Verdict: Unclear}
+	for _, c := range changes {
+		if r, ok := sharedRef(irefs, refsIn(c.Line, repo)); ok {
+			if c.Release {
+				add(&covered, c, r.url(repo))
+				continue
+			}
+			add(&unclear, c, r.url(repo))
+			continue
+		}
+		if !c.Release {
+			continue
+		}
+		if t, ok := sharedTerm(iterms, terms(c.Line, w)); ok {
+			add(&unclear, c, t)
+		}
+	}
+	switch {
+	case covered.Shared != "":
+		return covered
+	case unclear.Shared != "":
+		return unclear
+	}
+	return Result{Item: it, Verdict: StillNeeded}
+}
+
+// add counts c into r: the first change it gets is its By, and each later one adds to More.
+func add(r *Result, c Change, shared string) {
+	if r.Shared == "" {
+		r.By, r.Shared = c, shared
+		return
+	}
+	r.More++
+}
+
+// sharedRef is a ref of a whose number b names too: the first one either names as a PR, so a shared
+// PR is never hidden by a shared issue named before it, else the first one.
+func sharedRef(a, b []ref) (ref, bool) {
+	var first ref
+	found := false
+	for _, x := range a {
+		for _, y := range b {
+			if x.num != y.num {
+				continue
+			}
+			x.pull = x.pull || y.pull
+			if x.pull {
+				return x, true
+			}
+			if !found {
+				first, found = x, true
+			}
+		}
+	}
+	return first, found
+}
+
+// sharedTerm is the first term of a that b holds too.
+func sharedTerm(a, b []string) (string, bool) {
+	for _, t := range a {
+		if slices.Contains(b, t) {
+			return t, true
+		}
+	}
+	return "", false
+}
+
+// Counts is how many results have each verdict.
+func Counts(results []Result) (covered, unclear, still int) {
+	for _, r := range results {
+		switch r.Verdict {
+		case Covered:
+			covered++
+		case Unclear:
+			unclear++
+		case StillNeeded:
+			still++
+		}
+	}
+	return covered, unclear, still
+}
+
+// The first and last lines of the report. upgrade_detach_whats_new (bin/lib/lifecycle.sh) finds the
+// block in an upgrade's log by them.
+const (
+	ReportHeader = "Lead notes on swarm-dev, "
+	ReportFooter = "Lead notes: "
+)
+
+// lineMax is how many characters of a line, or of a change, a report line shows.
+const lineMax = 120
+
+// Report is what Write prints the results against.
+type Report struct {
+	Version string // the installed version
+	From    string // the version the release notes start from; "" with no release notes
+	Skipped int    // the memory notes read that name no swarm-dev word
+	IDsOnly bool   // name each note or line by its id alone, so no note's text is printed
+}
+
+// Write writes the report: a header line, one line per result (covered, then unclear, then still
+// needed, each in the results' order) and a last line with the counts and the commands that act on
+// one. A note's text is shown only on the user's own terminal: the report goes to stdout.
+func Write(w io.Writer, rep Report, results []Result) error {
+	var b strings.Builder
+	b.WriteString(ReportHeader + "read on this machine against " + rep.Version)
+	if rep.From != "" {
+		b.WriteString(" and the release notes since " + rep.From + ":\n")
+	} else {
+		b.WriteString("'s docs alone (no release notes were given):\n")
+	}
+	for _, v := range []Verdict{Covered, Unclear, StillNeeded} {
+		for _, r := range results {
+			if r.Verdict == v {
+				b.WriteString(resultLine(r, rep.IDsOnly) + "\n")
+			}
+		}
+	}
+	c, u, s := Counts(results)
+	fmt.Fprintf(&b, "%s%d covered, %d unclear, %d still needed, of %d that name swarm-dev (memory notes left out, with no swarm-dev word: %d). "+
+		"%sDelete a covered one: swarm.sh _scar-review delete <id>. Draft an issue for a still-needed one: swarm.sh _scar-review issue <id>.\n",
+		ReportFooter, c, u, s, len(results), rep.Skipped, idsNote(rep.IDsOnly))
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+// idsNote is what the last line says of a report that shows ids alone: where to see each one's text.
+func idsNote(idsOnly bool) string {
+	if idsOnly {
+		return "swarm.sh _scar-review shows each one's text. "
+	}
+	return ""
+}
+
+// resultLine is one result as the report shows it, the item named by its id alone with idsOnly.
+func resultLine(r Result, idsOnly bool) string {
+	head := "  " + string(r.Verdict) + ": " + r.Item.ID
+	if !idsOnly {
+		head += " " + label(r.Item)
+	}
+	more := ""
+	if r.More > 0 {
+		more = " (and " + strconv.Itoa(r.More) + " more)"
+	}
+	switch r.Verdict {
+	case Covered:
+		return head + ": by " + r.By.Where + more + ", as both name " + r.Shared + ": " + cut(r.By.Line)
+	case Unclear:
+		return head + ": may be covered by " + r.By.Where + more + ", as both name " + r.Shared + ": " + cut(r.By.Line)
+	}
+	return head
+}
+
+// label is how the report names an item: a note by its name, a line by its text.
+func label(it Item) string {
+	if it.Source == SourceMemory {
+		return "(" + it.Name + ")"
+	}
+	return `"` + cut(it.Name) + `"`
+}
+
+// cut is s on one line, at most lineMax characters, with ... where it was cut.
+func cut(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	r := []rune(s)
+	if len(r) <= lineMax {
+		return s
+	}
+	return string(r[:lineMax]) + "..."
+}
+
+// Find gives the item whose ID is id, and true; or false when none has it.
+func Find(items []Item, id string) (Item, bool) {
+	for _, it := range items {
+		if it.ID == id {
+			return it, true
+		}
+	}
+	return Item{}, false
+}
+
+// DropLine gives data with its line n (from 1) taken out, the line's own newline with it, and true;
+// or data and false when it has no line n.
+func DropLine(data []byte, n int) ([]byte, bool) {
+	text := string(data)
+	start := 0
+	for i := 1; i < n; i++ {
+		j := strings.IndexByte(text[start:], '\n')
+		if j < 0 {
+			return data, false
+		}
+		start += j + 1
+	}
+	if start >= len(text) {
+		return data, false
+	}
+	end := len(text)
+	if j := strings.IndexByte(text[start:], '\n'); j >= 0 {
+		end = start + j + 1
+	}
+	return []byte(text[:start] + text[end:]), true
+}
+
+// DropIndex gives index, Claude Code's MEMORY.md, with each line that links file, as "](<file>)",
+// taken out, and how many it took out.
+func DropIndex(index []byte, file string) ([]byte, int) {
+	link := "](" + file + ")"
+	var kept []string
+	n := 0
+	for _, l := range strings.SplitAfter(string(index), "\n") {
+		if strings.Contains(l, link) {
+			n++
+			continue
+		}
+		kept = append(kept, l)
+	}
+	return []byte(strings.Join(kept, "")), n
+}
+
+// Yes reports whether answer, one line the user typed, is a yes: y or yes in any case.
+func Yes(answer string) bool {
+	a := strings.ToLower(strings.TrimSpace(answer))
+	return a == "y" || a == "yes"
+}
+
+// titleMax is the longest name an issue title carries.
+const titleMax = 70
+
+// Draft gives the title and body of the issue a still-needed item leads to, against version. The body
+// quotes the item whole: the user reads it before anything is filed.
+func Draft(it Item, version string) (title, body string) {
+	what := "memory note " + it.File
+	if it.Source != SourceMemory {
+		what = "CLAUDE.md line"
+	}
+	name := []rune(strings.Join(strings.Fields(it.Name), " "))
+	if len(name) > titleMax {
+		name = append(name[:titleMax], []rune("...")...)
+	}
+	title = "A lead still works around this in swarm-dev " + version + ": " + string(name)
+	var b strings.Builder
+	b.WriteString("A lead running swarm-dev " + version + " keeps this " + what + " to work around a gap that no change in that version covers:\n\n")
+	for _, l := range splitLines(it.Text) {
+		b.WriteString(strings.TrimRight("> "+l, " ") + "\n")
+	}
+	b.WriteString("\nOnce swarm-dev closes the gap, the lead can delete the note. `swarm.sh _scar-review` drafted this issue, and the lead reviewed it before filing.\n")
+	return title, b.String()
+}
+
+// IssueRequest is the JSON body of GitHub's create-issue call for title and body.
+func IssueRequest(title, body string) ([]byte, error) {
+	b, err := json.Marshal(struct {
+		Title string `json:"title"`
+		Body  string `json:"body"`
+	}{title, body})
+	if err != nil {
+		return nil, fmt.Errorf("the issue request is not JSON: %w", err)
+	}
+	return b, nil
+}
+
+// IssueURL is the html_url of the create-issue call's answer, or, when it names none, the repo's
+// issues page to look in.
+func IssueURL(answer []byte, repo string) string {
+	var got struct {
+		URL string `json:"html_url"`
+	}
+	if json.Unmarshal(answer, &got) == nil && got.URL != "" {
+		return got.URL
+	}
+	return "an issue on https://github.com/" + repo + "/issues (its answer named no URL)"
+}
+
+// pluginRepo is a GitHub repository URL, and the owner/name it names, as bin/lib/merge.sh's
+// plugin_repo reads plugin.json's repository.
+var pluginRepo = regexp.MustCompile(`github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/*$`)
+
+// Manifest is what the review reads from the installed plugin.json: its version and repository.
+type Manifest struct {
+	Version string
+	Repo    string // owner/name, lower-cased; "" when the repository names no GitHub repo
+}
+
+// ReadManifest reads plugin.json's version and repository (a URL, or an object with a url).
+func ReadManifest(data []byte) (Manifest, error) {
+	var raw struct {
+		Version    string          `json:"version"`
+		Repository json.RawMessage `json:"repository"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return Manifest{}, fmt.Errorf("plugin.json is not JSON: %w", err)
+	}
+	var url string
+	if json.Unmarshal(raw.Repository, &url) != nil {
+		var obj struct {
+			URL string `json:"url"`
+		}
+		_ = json.Unmarshal(raw.Repository, &obj)
+		url = obj.URL
+	}
+	m := Manifest{Version: raw.Version}
+	if g := pluginRepo.FindStringSubmatch(url); g != nil {
+		m.Repo = strings.ToLower(g[1])
+	}
+	return m, nil
+}
