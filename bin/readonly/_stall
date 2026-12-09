@@ -1,0 +1,1 @@
+Nothing: it reads events.tsv and the story rows on stdin, and prints one line.
