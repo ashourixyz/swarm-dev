@@ -10,6 +10,7 @@ flow_sections
 gate_next_cached
 goal_entry
 handover
+herdr_events_idle
 hook_idle
 hook_stop
 hook_stop_agent
