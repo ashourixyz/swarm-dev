@@ -1,4 +1,4 @@
-// Package idleslots holds the rules of bin/lib/flow_idle_slots.py, flow's idle_slots section. This
+// Package idleslots holds the rules of flow's idle_slots section, which bin/lib/flow_idle_slots.py was. This
 // file holds what it reads off the board: its git calls and their one warning, the board's default
 // branch, whether a story is one next would build, a story's front matter on the board or in the
 // commit that deleted it, and the names a build or an event may be keyed by. Files are read

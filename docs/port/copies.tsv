@@ -23,7 +23,6 @@ clock	bin/lib/report.py	py
 clock	bin/lib/retro_recurring.py	py
 events_outcome	bin/lib/flow_cost.py	py
 events_outcome	bin/lib/flow_features.py	py
-events_outcome	bin/lib/flow_idle_slots.py	py
 events_outcome	bin/lib/flow_incidents.py	py
 events_outcome	bin/lib/flow_lead_queue.py	py
 events_outcome	bin/lib/flow_merges.py	py
@@ -60,7 +59,6 @@ report	bin/lib/flow_ci_health.py	py
 report	bin/lib/flow_cost.py	py
 report	bin/lib/flow_epic_totals.py	py
 report	bin/lib/flow_features.py	py
-report	bin/lib/flow_idle_slots.py	py
 report	bin/lib/flow_incidents.py	py
 report	bin/lib/flow_merge_ins.py	py
 report	bin/lib/flow_model_fit.py	py
@@ -75,7 +73,6 @@ report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
 report	tests/model_fit_test.sh	test
-touches_rows	bin/lib/flow_idle_slots.py	py
 touches_rows	bin/lib/flow_model_fit.py	py
 touches_rows	bin/lib/flow_predictions.py	py
 touches_rows	bin/lib/port_touches.py	py
