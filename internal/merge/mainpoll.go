@@ -55,7 +55,8 @@ type mainRead struct {
 
 // read judges one read of the commit's workflow runs and checks, as main_wait's lines 974-994 do. A run
 // or check a rerun made stale reads rerunRequested. When base requires checks, only they decide (red
-// and rwait), and the rest are warn and wait lines. Until each required check has a run, a warn is a
+// and rwait), and the rest are warn and wait lines. A deciding check that passed in a run with a newer
+// run of its workflow still going waits too (superseded), which Python's main_wait did not do. Until each required check has a run, a warn is a
 // wait line, held. Once every expected push workflow has finished, or grace is over with none
 // expected, a required check with no run never gets one, so every check decides. An expected workflow
 // with no run waits as "<path> (no run on <sha>)". A value Python's hashing, re or split refuses is an
@@ -88,7 +89,11 @@ func (p *mainPoll) read(runs, items []*Object, now float64) (*mainRead, error) {
 		mine, rest = slices.Concat(r.items, r.runs), nil
 	}
 	decide, others := judge(mine), judge(rest)
-	r.absent, r.red, r.rwait, r.wait, r.warn = absent, decide.red, decide.wait, others.wait, others.red
+	held, err := p.superseded(mine, r.runs, paths, r.going)
+	if err != nil {
+		return nil, err
+	}
+	r.absent, r.red, r.rwait, r.wait, r.warn = absent, decide.red, slices.Concat(decide.wait, held), others.wait, others.red
 	if len(absent) > 0 {
 		for _, w := range r.warn {
 			r.wait = append(r.wait, w+", held until every required check has a run")
@@ -110,6 +115,43 @@ func (p *mainPoll) read(runs, items []*Object, now float64) (*mainRead, error) {
 		}
 	}
 	return r, nil
+}
+
+// superseded gives a wait line for each deciding check in mine that passed in an Actions run while a
+// newer run of the same workflow file on the commit is still going. A merge queue's run and the push
+// run after it both report a job of that name on the same commit. A job that waits on others (the
+// required test, which needs every test-shard) gets its push check run only when those end. Until
+// then the queue's green one would answer the required check, and a shard that fails in the push run
+// would show only as a red check the base does not require. paths are runs' files (runPath).
+func (p *mainPoll) superseded(mine, runs []*Object, paths []string, going map[string]bool) ([]string, error) {
+	file := map[string]string{}
+	for i, run := range runs {
+		if k, ok, _ := idKey(pyGet(run, "id")); ok && paths[i] != "" {
+			file[k] = paths[i]
+		}
+	}
+	var held []string
+	for _, c := range mine {
+		if !isStr(pyGet(c, "status"), "completed") || !isOK(pyGet(c, "conclusion")) {
+			continue
+		}
+		id, err := runOf(c)
+		if err != nil {
+			return nil, err
+		}
+		path, known := file[id]
+		if !known {
+			continue
+		}
+		for _, k := range sortedRuns(going) {
+			if file[k] == path && runCmp(k, id) > 0 {
+				held = append(held, fmt.Sprintf("%s (%s), held until %s's newer run %s on %s finishes",
+					Str(pyGet(c, "name")), Str(pyGet(c, "conclusion")), path, k, cutRunes(p.sha, shortSHA)))
+				break
+			}
+		}
+	}
+	return held, nil
 }
 
 // wantFinished reports whether every expected workflow has a finished run among runs, whose paths
@@ -397,15 +439,18 @@ func staleKey(c *Object) ([2]string, error) {
 	return [2]string{k[0], k[1]}, nil
 }
 
-// sortedRuns gives again's runs in Python's sorted() order of their ints.
-func sortedRuns(again map[string]rerunMade) []string {
-	runs := make([]string, 0, len(again))
-	for k := range again {
+// sortedRuns gives a map's runs (runKey) in Python's sorted() order of their ints.
+func sortedRuns[V any](byRun map[string]V) []string {
+	runs := make([]string, 0, len(byRun))
+	for k := range byRun {
 		runs = append(runs, k)
 	}
-	slices.SortFunc(runs, func(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b)) })
+	slices.SortFunc(runs, runCmp)
 	return runs
 }
+
+// runCmp compares two runs (runKey) as their ints compare: a run GitHub made later has the larger id.
+func runCmp(a, b string) int { return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b)) }
 
 // marked is a copy of r whose status is rerunRequested, as Python's dict(r, status=...) makes it.
 func marked(r *Object) *Object {

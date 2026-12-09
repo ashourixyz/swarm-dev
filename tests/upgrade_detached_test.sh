@@ -39,6 +39,8 @@ upgrade e
 for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 claude_list idle busy idle; : > "${LOG}"; rm -f "${H}/claude.count"
 ULOG="${P}/.swarm/upgrade-${NEW}.log"; rm -f "${ULOG}"
+# A CLAUDE.md line of the lead's that names swarm-dev, for the lead-notes report.
+mkdir -p "${CLAUDE_CONFIG_DIR}"; printf -- '- Run swarm.sh tidy by hand each hour.\n' > "${CLAUDE_CONFIG_DIR}/CLAUDE.md"
 EV="${P}/.swarm/events.tsv"; ev0="$(awk -F'\t' '$2 == "upgrade"' "${EV}" 2>/dev/null | wc -l | tr -d ' ')"
 # The starting shell is a session of its own, so the test can kill its whole process group.
 # shellcheck disable=SC2016 # $@ and $0 are the inner shell's
@@ -53,10 +55,14 @@ check "it prints the detached run's pid and log" "yes" "$(has "swarm.sh upgrade 
 check "and the agents its worker will move, from the worker's log" "will move: conduct-e b1 b2" "$(grep '^will move:' "${H}/starter.out")"
 # The worker writes what changed before its will move: line, and the starter prints it from the log. If
 # it did not, a lead that runs upgrade would see what changed only in the log. gh is off the network
-# here (no answers), so the block names the release pages alone.
-check "and what changed since 0.21.0, from the worker's log, before it" \
-  "What changed from 0.21.0 to ${NEW}:|Release pages: https://github.com/ashourixyz/swarm-dev/releases/tag/v${NEW}, and the rest at https://github.com/ashourixyz/swarm-dev/releases|will move: conduct-e b1 b2" \
+# here (no answers), so the block names the release pages alone. After it comes the report on the
+# lead's notes that name swarm-dev, by id alone, so the log keeps no note's text: if upgrade stops
+# running it, prints a note's text into its log, or the starter stops printing it from the log, this
+# goes red.
+check "and what changed since 0.21.0, then the lead's notes on swarm-dev, from the worker's log, before it" \
+  "What changed from 0.21.0 to ${NEW}:|Release pages: https://github.com/ashourixyz/swarm-dev/releases/tag/v${NEW}, and the rest at https://github.com/ashourixyz/swarm-dev/releases|Lead notes on swarm-dev, read on this machine against ${NEW} and the release notes since 0.21.0:|  still needed: user-claude:1|Lead notes: 0 covered, 0 unclear, 1 still needed, of 1 that name swarm-dev (memory notes left out, with no swarm-dev word: 0). swarm.sh _scar-review shows each one's text. Delete a covered one: swarm.sh _scar-review delete <id>. Draft an issue for a still-needed one: swarm.sh _scar-review issue <id>.|will move: conduct-e b1 b2" \
   "$(sed -n '/^What changed from /,/^will move:/p' "${H}/starter.out" | grep -v '^  not read' | paste -sd'|' -)"
+rm -f "${CLAUDE_CONFIG_DIR}/CLAUDE.md"
 kill -HUP -- "-${spid}" 2>/dev/null || true; kill -TERM -- "-${spid}" 2>/dev/null || true; wait "${spid}" 2>/dev/null || true
 sleep 1   # time for a run that shared the starter's process group to die of it
 check "the starting shell is gone, the upgrade runs on" "gone|runs" \
