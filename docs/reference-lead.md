@@ -1090,6 +1090,7 @@ The conductor runs it for each `startable:` story it does not start, other than 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
 It prints one numbered line per finding, worst first by the minutes it cost: `<n>. <kind>: <what and its numbers>. Fix: <fix>.`
+A row that only reports, such as a `lead share` at or under its level, has no fix: `<n>. <kind>: <what and its numbers>.`
 A blocking finding, such as a required check the merge queue never gets, comes first, and one with no minutes to count comes last.
 A kind with no evidence prints nothing, and a read that failed prints a `skipped:` line saying which and why.
 The kinds:
@@ -1110,6 +1111,14 @@ The kinds:
   Nor is a story whose review line names several PRs, or one PR under two owners that GitHub does not resolve to one repo.
 - `lead notes`: how many of the lead's memory notes and `CLAUDE.md` lines that name swarm-dev are unclear or still needed against this version's docs, as `swarm.sh _scar-review` finds with no release notes, with that review as its fix.
   It counts none covered, since only the release notes `swarm.sh upgrade` passes can show one covered, and it prints only the counts, never a note.
+- `lead share`: the lead's working minutes and turns over 30 days against the agents' working minutes, and the lead's share of them all.
+  A session's working minutes are the gaps of 5 minutes or less between its log's entries; a longer gap is the session waiting.
+  A turn is a prompt typed or pasted in, not a tool result, a subagent's prompt or a line Claude Code writes itself.
+  The lead's sessions are the logs in its own Claude Code folder for the project that `.swarm/agents.tsv` does not name.
+  The agents' sessions are the claude sessions `agents.tsv` names, read from Claude Code's log or else close's copy in `.swarm/sessions`.
+  Above 25% its fix is to hand the lead's work that is no story to a task agent and plan stories through `/plan-epic`, and its cost is the lead's minutes above that share.
+  At or under 25% the row has no fix.
+  With no lead log in the window the row says the lead's share is unknown, and with no log of anyone's there is no row.
 - `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
@@ -1139,6 +1148,7 @@ It never changes a setting.
 With `--file <n>,...`, it writes the findings of those numbers as `later` stories in one board PR, `optimise-<YYYYMMDD>-<HHMMSS>` (UTC), through `swarm.sh board-pr start` and `open`.
 It prints each slug and the PR's URL.
 It never sets a story `ready`: the lead reads each one and does that.
+It refuses a row with no fix, since its story would have nothing to change.
 
 **`swarm.sh reconcile`**
 Finish each story whose PRs merged, and act on each one in review whose PR closed unmerged ([reference-merging.md § Merging](reference-merging.md#merging)).
