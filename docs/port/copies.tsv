@@ -39,7 +39,6 @@ events_outcome	bin/lib/flow_test_runs.py	py
 events_outcome	bin/lib/flow_throughput.py	py
 events_outcome	bin/lib/outcomes_join.py	py
 events_outcome	bin/lib/outcomes_rows.py	py
-events_outcome	bin/lib/stall.py	py
 events_outcome	bin/lib/touches_rows.py	py
 events_outcome	tests/agent_liveness_test.sh	test
 events_outcome	tests/codex_rate_limit_test.sh	test
