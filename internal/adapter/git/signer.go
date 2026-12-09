@@ -14,10 +14,10 @@ import (
 // errNoProgram is RunSigner's error for a call whose Argv names no program.
 var errNoProgram = errors.New("git: a signer call must name a program")
 
-// RunSigner runs call.Argv, as panes.py's sign_call does. It is only for git and the signer programs
+// RunSigner runs call.Argv, as panes.py's sign_call ran it. It is only for git and the signer programs
 // git names (gpg, gpg-connect-agent, ssh-add, ssh-keygen), never any other program. The program runs
-// in call.Dir, or in the caller's own folder when Dir is "", as sign_call's does (sign-blocked-binary
-// passes it ""). It has no stdin and its stderr is dropped. It starts in a session of its own
+// in call.Dir, or in the caller's own folder when Dir is "", as sign_call's did (the _sign-blocked
+// entry passes it ""). It has no stdin and its stderr is dropped. It starts in a session of its own
 // (Setsid, as start_new_session), so its pid is its process group's id. RunSigner reads its stdout
 // to its end, even after the program exits while a program it left running still holds it, as
 // communicate does. Once call.Bound passes, it kills the whole group with SIGKILL, the program and
