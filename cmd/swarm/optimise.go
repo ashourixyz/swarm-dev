@@ -63,6 +63,7 @@ func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	in.TestRuns, skipped = optRecord(c, "test-runs.tsv", skipped)
 	in.TestWaits, skipped = optRecord(c, "test-waits.tsv", skipped)
 	in.TestCap, skipped = optTestCap(c, skipped)
+	in.Notes, skipped = scarReviewOptimise(c, skipped)
 	for _, s := range c.frame.settings {
 		in.Settings[s.key] = s.value
 	}
