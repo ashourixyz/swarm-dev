@@ -90,3 +90,20 @@ git merge origin/main
 5. Each push restarts CI, so the run on the branch now includes the new check.
 
 **Issue.** [#1176](https://github.com/ashourixyz/swarm-dev/issues/1176).
+
+## Combining story PRs into one
+
+**Symptom.** You fold several story PRs into one PR, and close the others.
+**Step.**
+1. Close each folded PR from the login that will comment, with this comment, exact and case-sensitive:
+
+```text
+combined into #<n>
+```
+
+2. `<n>` is the number of the PR that holds the work.
+3. Comment from the same login that closes the PR. Reconcile ignores any other login's comment.
+4. Without the comment, reconcile reopens the story and it is built again.
+5. What reconcile does next is in [reconcile](reference-lead.md#commands).
+
+**Issue.** [#1615](https://github.com/ashourixyz/swarm-dev/issues/1615).

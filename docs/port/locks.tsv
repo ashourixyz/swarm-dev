@@ -73,3 +73,4 @@
 <caller's path>.clear/owner	o-excl	with its .clear folder (breakStale), by hand: its pid says who left it	internal/boardlock/boardlock.go	breakStale	CreateExclusive(clear+"/"+OwnerName, d.line(d.Self, ""))	1
 <caller's path>/holder	o-excl	with its lock folder (Take): a holder file whose pid no longer runs is removed with the folder it is in	internal/boardlock/boardlock.go	hold	CreateExclusive(holderPath(dir), d.line(d.Pid, Holding(d.Command)))	1
 <caller's path>	mkdir	never: the make fails while anything is at the path, with an error wrapping fs.ErrExist; its caller breaks a stale lock	internal/adapter/store/store.go	MakeDir	path	1
+<caller's path>/done/<slug>.md	o-excl	never: it is no lock but the name a finished item's file takes on a board outside the repo, claimed so no move writes over an earlier record; the rename that follows fills it, and a failed move removes it	internal/finishsafe/finishsafe.go	claim	CreateExclusive(p, nil)	1

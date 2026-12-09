@@ -78,8 +78,12 @@ for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.
 echo 'echo floor' > "${G}/tests/watch_test.sh"
 # where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
 for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.
+for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
 echo 'echo floor' > "${G}/tests/review_held_test.sh"
+# delete_item's _finish-safe row (internal/finishsafe/** cmd/swarm/finish_safe*.go) names this too.
+echo 'echo floor' > "${G}/tests/finish_test.sh"
 # login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
 for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
