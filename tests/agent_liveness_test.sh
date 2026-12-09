@@ -4,8 +4,8 @@
 # incident, once per occurrence, and the time its pane last changed lands in .swarm/panes. herdr and gh are stubs on PATH: herdr lists this project's agents (and
 # another project's) and prints ${ROOT}/pane-<pane> for `agent read`. Then flow counts both kinds per
 # epic. Then deliver_prompt reads an agent's own status when the prompt's reply can't be read, and
-# sends the brief again only to an agent idle or done there. Last, sign_blocked, with the signer stubbed,
-# and wait --stall on a builder whose worktree it says cannot sign.
+# sends the brief again only to an agent idle or done there. Last, the signer probe, with the signer
+# stubbed, reached only through wait --stall on stall_scene's builder (tests/diff_fixtures_stall_scene.sh).
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -542,15 +542,22 @@ check "a session busy before the prompt and after it is no sign the brief was ta
 check "a session busy before the prompt whose log has the brief since took it" \
   test "$(SESS='busy busy' SLOG=1 PROMPT_REPLY=junk OWN='- unclear' dp)" = "0|1|2|"
 
-# sign_blocked <worktree> (agents.sh; panes.py's sign_blocked) prints blocked, clear or unknown for whether
-# the signer git is set to use can sign a builder's uncommitted work, and succeeds only on blocked. From
-# here on the signer is isolated (isolate_signer): HOME and git's global config are under ${S}, no system
-# config is read, and stub gpg, gpg-connect-agent, ssh-add and ssh-keygen come first on PATH. No real key:
-# the keys below are text.
-S="${ROOT}/sign" W="${ROOT}/sign/wt"
+# The signer probe (panes.py's sign_blocked) says blocked, clear or unknown for whether the signer git is
+# set to use in a builder's worktree can sign its uncommitted work. These checks reach it only through
+# swarm.sh wait --stall, on stall_scene's builder s-sign, 46 minutes quiet: past stall_minutes, so the wait
+# asks the probe, and under 3 x stall_minutes, so the probe is heeded. Blocked holds the builder: no
+# stall, and a sign-blocked incident. Clear and unknown both let it stall: clear logs sign-clear when the
+# newest sign incident is a sign-blocked one, and unknown logs nothing. So each clear or unknown case
+# first runs a blocked poll. From here on the signer is isolated (isolate_signer): HOME and git's global
+# config are under ${S}, no system config is read, and stub gpg, gpg-connect-agent, ssh-add and
+# ssh-keygen come first on PATH. No real key: the keys below are text.
+# shellcheck source=tests/diff_fixtures_stall_scene.sh
+source "${HERE}/diff_fixtures_stall_scene.sh"
+S="${ROOT}/sign"
 isolate_signer "${S}"
 printf '[user]\n\tname = Builder\n\temail = builder@example.test\n' > "${GIT_CONFIG_GLOBAL}"
-git init -q "${W}"
+stall_scene "${ROOT}/scene" s-sign 46
+W="${SCENE_WT}"
 PG=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA SG=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB TG=CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 # key <primary's capabilities> [<subkey id>:<created>:<keygrip>]... — gpg's --with-colons --with-keygrip
 # secret key listing: a primary (keygrip ${PG}) and signing subkeys.
@@ -579,116 +586,141 @@ sset() {
   rm -f "${S:?}"/log/* "${S:?}"/stub/* "${S:?}"/*/log/* "${S:?}"/*/stub/*
   while [[ $# -gt 1 ]]; do git -C "${W}" config "$1" "$2"; shift 2; done
 }
-sb() { # sign_blocked on the worktree: <exit>|<what it printed>
-  local out rc=0
-  # binary.sh, die and the settings: the frame binary_run needs, should sign_blocked run the binary.
-  out="$(SWARM_HOME="${HERE}/.." PROJECT_DIR="${S}" BOARD="${S}/docs" bash -c 'source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"
-    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; sign_blocked "$2"' _ "${HERE}/.." "${W}")" || rc=$?
-  printf '%s|%s' "${rc}" "${out}"
-}
+# sw [<timeout-ms>] — swarm.sh wait --stall on s-sign, its wait begun 2 hours ago (WAIT_AGO seconds ago
+# when set). The default timeout, 1 ms, has run out by the wait's first stall check, so the wait makes that
+# one check, and so asks the probe once, then ends: exit 3 stalled, or 1 busy.
+sw() { (cd "${SCENE_PROJ}" || exit 1; env -u HERDR_SOCKET_PATH "${SCENE_ENV[@]}" SWARM_WAIT_STARTED=$(( $(date +%s) - ${WAIT_AGO:-7200} )) \
+  PATH="${SCENE_BIN}:${PATH}" bash "${SWARM}" wait --stall s-sign "${1:-1}" 2>&1); }
 calls() { cat "${S}/log/$1" 2>/dev/null || true; }   # stub <name>'s calls, a line each
 none() { [[ -z "$(calls gpg)$(calls gpg-connect-agent)$(calls ssh-add)$(calls ssh-keygen)" ]] && echo none; }
+# signs — the sign-blocked and sign-clear incidents events.tsv holds for s-sign, a line each.
+signs() { outcomes "${SCENE_PROJ}/.swarm/events.tsv" | grep -E $'^incident\ts-sign\t[^\t]*\tsign-' | cut -f4 || true; }
+# blocked_line — the sign-blocked incident a blocked probe logs: the worktree's last commit time in it.
+blocked_line() { echo "sign-blocked: s-sign (unsigned work since $(TZ=UTC git -C "${W}" log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ))"; }
+# is_blocked [<poll>] — from an empty events.tsv, <poll> (sw) finds no stall and logs one sign-blocked incident.
+is_blocked() { rm -f "${SCENE_PROJ}/.swarm/events.tsv"; works "${1:-sw}" && [[ "$(signs)" == "$(blocked_line)" ]]; }
+# preblock — a blocked poll from an empty events.tsv (gpgsign on, the signing subkey's passphrase not
+# cached), for a clear or unknown case to follow; BL is the incident it logged.
+preblock() {
+  sset commit.gpgsign true; gpgkey "${SG}:-:P"
+  check "the blocked poll before a clear or unknown case" is_blocked
+  BL="$(blocked_line)"
+}
+# is_clear [<poll>] — after preblock, <poll> stalls, and logs sign-clear after preblock's incident.
+is_clear() { stalls "${1:-sw}" && [[ "$(signs)" == "$(printf '%s\n' "${BL}" "sign-clear: s-sign")" ]]; }
+# is_unknown [<poll>] — after preblock, <poll> stalls, and logs no incident after preblock's.
+is_unknown() { stalls "${1:-sw}" && [[ "$(signs)" == "${BL}" ]]; }
 LIST="--batch --no-autostart --with-colons --with-keygrip --list-secret-keys --"
+# A clean tree: the edit committed (its own commit, gpgsign off, as old), so nothing is left to sign.
+preblock
+git -C "${W}" add work.txt
+GIT_COMMITTER_DATE="@$(($(date +%s) - 46 * 60)) +0000" git -C "${W}" -c commit.gpgsign=false commit -qm clean
 sset commit.gpgsign true; gpgkey "${SG}:-:P"
-check "a clean tree is clear, exit 1, before any signer call" test "$(sb)|$(none)" = "1|clear|none"
-echo edit > "${W}/work.txt"
+check "a clean tree is clear, before any signer call: a stall, sign-clear logged" test "$(is_clear && echo clear)|$(none)" = "clear|none"
+# hw_commit <minutes ago> — commit a file in the worktree that long ago (the test's own commit, with
+# gpgsign unset), then turn gpgsign on and leave an edit of that age uncommitted; prints the commit's
+# time in ISO UTC.
+hw_commit() {
+  local at=$(($(date +%s) - $1 * 60))
+  git -C "${W}" config --unset-all commit.gpgsign || true
+  echo "$1" > "${W}/done.txt"; git -C "${W}" add done.txt
+  GIT_COMMITTER_DATE="@${at} +0000" GIT_AUTHOR_DATE="@${at} +0000" git -C "${W}" commit -qm "c$1"
+  git -C "${W}" config commit.gpgsign true
+  echo "$1" > "${W}/work.txt"
+  python3 -c 'import datetime, os, sys; a = int(sys.argv[2]); os.utime(sys.argv[1], (a, a)); print(datetime.datetime.fromtimestamp(a, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))' "${W}/work.txt" "${at}"
+}
+hw_commit 46 > /dev/null
 sset commit.gpgsign true; gpgkey "${PG}:1:P" "${SG}:-:P"
-check "gpgsign true, uncommitted work and the signing subkey's passphrase not cached: blocked, exit 0" test "$(sb)" = "0|blocked"
+check "gpgsign true, uncommitted work and the signing subkey's passphrase not cached: blocked, no stall" is_blocked
 check "it lists the key git signs with, the committer's Name <email> with no user.signingkey, and asks for the subkey's keygrip" \
   test "$(calls gpg)|$(calls gpg-connect-agent)" = "${LIST} Builder <builder@example.test>|--no-autostart KEYINFO ${SG} /bye"
-sset commit.gpgsign true; gpgkey "${PG}:-:P" "${SG}:1:P"
-check "the signing subkey's passphrase cached (the primary's, which only certifies, not): clear, exit 1" test "$(sb)" = "1|clear"
-sset commit.gpgsign true; gpgkey "${PG}:-:P" "${SG}:-:C"
-check "a signing subkey with no passphrase (KEYINFO protection C): clear, exit 1" test "$(sb)" = "1|clear"
-sset; gpgkey "${SG}:-:P"
-check "gpgsign unset: clear, exit 1, and no signer stub is called" test "$(sb)|$(none)" = "1|clear|none"
-sset commit.gpgsign false; gpgkey "${SG}:-:P"
-check "gpgsign false: clear, exit 1, and no signer stub is called" test "$(sb)|$(none)" = "1|clear|none"
+preblock; sset commit.gpgsign true; gpgkey "${PG}:-:P" "${SG}:1:P"
+check "the signing subkey's passphrase cached (the primary's, which only certifies, not): clear" is_clear
+preblock; sset commit.gpgsign true; gpgkey "${PG}:-:P" "${SG}:-:C"
+check "a signing subkey with no passphrase (KEYINFO protection C): clear" is_clear
+preblock; sset; gpgkey "${SG}:-:P"
+check "gpgsign unset: clear, and no signer stub is called" test "$(is_clear && echo clear)|$(none)" = "clear|none"
+preblock; sset commit.gpgsign false; gpgkey "${SG}:-:P"
+check "gpgsign false: clear, and no signer stub is called" test "$(is_clear && echo clear)|$(none)" = "clear|none"
 # gpgsign and the key set only in git's global config, the test's temp file: the probe reads that file.
 sset; gpgkey "${SG}:-:P"; git config --global commit.gpgsign true; git config --global user.signingkey temp-config-key
 check "the probe reads git's global config from the test's temp HOME (its gpgsign and key), not ~/.gitconfig" \
-  test "$(sb)|$(calls gpg)" = "0|blocked|${LIST} temp-config-key"
+  test "$(is_blocked && echo blocked)|$(calls gpg)" = "blocked|${LIST} temp-config-key"
 git config --global --unset commit.gpgsign; git config --global --unset user.signingkey
 # A primary that signs too, and two signing subkeys: gpg signs with the newest subkey, or with the one a
 # trailing ! names.
-sset commit.gpgsign true
-key scSC "2222222222222222:1700000100:${SG}" "3333333333333333:1700000200:${TG}" > "${S}/stub/gpg.out"
-agent "${PG}:1:P" "${SG}:1:P" "${TG}:-:P" > "${S}/stub/gpg-connect-agent.out"
+twokeys() {
+  key scSC "2222222222222222:1700000100:${SG}" "3333333333333333:1700000200:${TG}" > "${S}/stub/gpg.out"
+  agent "${PG}:1:P" "${SG}:1:P" "${TG}:-:P" > "${S}/stub/gpg-connect-agent.out"
+}
+sset commit.gpgsign true; twokeys
 check "with a primary that signs and two signing subkeys, the newest subkey's keygrip is read: blocked" \
-  test "$(sb)|$(calls gpg-connect-agent)" = "0|blocked|--no-autostart KEYINFO ${TG} /bye"
-git -C "${W}" config user.signingkey '2222222222222222!'; rm -f "${S:?}"/log/*
+  test "$(is_blocked && echo blocked)|$(calls gpg-connect-agent)" = "blocked|--no-autostart KEYINFO ${TG} /bye"
+preblock; sset commit.gpgsign true user.signingkey '2222222222222222!'; twokeys
 check "user.signingkey <subkey id>! reads that subkey's keygrip: clear" \
-  test "$(sb)|$(calls gpg-connect-agent)" = "1|clear|--no-autostart KEYINFO ${SG} /bye"
+  test "$(is_clear && echo clear)|$(calls gpg-connect-agent)" = "clear|--no-autostart KEYINFO ${SG} /bye"
 # gpg.program in another directory: the gpg-connect-agent beside it answers (not cached), never PATH's
 # (which would say cached).
 signer_stubs "${S}/alt"
 sset commit.gpgsign true gpg.program "${S}/alt/bin/gpg"; gpgkey "${SG}:1:P"
 key cSC "2222222222222222:1700000100:${SG}" > "${S}/alt/stub/gpg.out"; agent "${SG}:-:P" > "${S}/alt/stub/gpg-connect-agent.out"
 check "with gpg.program in another directory, the gpg-connect-agent beside it answers, never the one on PATH" \
-  test "$(sb)|$(calls gpg)$(calls gpg-connect-agent)|$(cat "${S}/alt/log/gpg-connect-agent")" = "0|blocked||--no-autostart KEYINFO ${SG} /bye"
-# A gpg-connect-agent that hangs is killed at SIGN_SECONDS: unknown, within SIGN_SECONDS + 5 s.
-sset commit.gpgsign true; gpgkey "${SG}:-:P"; echo 30 > "${S}/stub/gpg-connect-agent.sleep"
-limit=$(( $(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from panes import SIGN_SECONDS; print(SIGN_SECONDS)' "${HERE}/../bin/lib") + 5 ))
-t0=${SECONDS}; out="$(sb)"; took=$((SECONDS - t0))
-check "a gpg-connect-agent that hangs: unknown, exit 1, within SIGN_SECONDS + 5 s (${took} of ${limit} s)" \
-  test "${out}|$(calls gpg-connect-agent | wc -l | tr -d ' ')" = "1|unknown|1" -a "${took}" -le "${limit}"
+  test "$(is_blocked && echo blocked)|$(calls gpg)$(calls gpg-connect-agent)|$(cat "${S}/alt/log/gpg-connect-agent")" = "blocked||--no-autostart KEYINFO ${SG} /bye"
+# A gpg-connect-agent that hangs for a minute. The probe kills each signer call, with its process group, at
+# 5 s (panes.py's SIGN_SECONDS) and says unknown, so the wait stalls well inside SIGN_BOUND; a probe that
+# waits for the call instead takes the whole minute. SIGN_BOUND is those 5 s plus the wait's own reads.
+SIGN_BOUND=30
+preblock; sset commit.gpgsign true; gpgkey "${SG}:-:P"; echo 60 > "${S}/stub/gpg-connect-agent.sleep"
+t0=${SECONDS}; hang="$(is_unknown && echo unknown)" || true; took=$((SECONDS - t0))
+check "a gpg-connect-agent that hangs: unknown, a stall, within SIGN_BOUND (${took} of ${SIGN_BOUND} s)" \
+  test "${hang}|$(calls gpg-connect-agent | wc -l | tr -d ' ')" = "unknown|1" -a "${took}" -le "${SIGN_BOUND}"
 # gpg.format=ssh. gpg.ssh.program is a stub of its own that must never run, and ssh-keygen may run only -l.
 signer_stubs "${S}/sshprog"
 blob() { printf '%s' "$1" | base64 | tr -d '\n'; }
 K1="ssh-ed25519 $(blob 'the builder signing key')" K2="ssh-ed25519 $(blob 'another key')"
 fp() { python3 -I -c 'import base64, hashlib, sys; print("SHA256:" + base64.b64encode(hashlib.sha256(base64.b64decode(sys.argv[1])).digest()).decode().rstrip("="))' "$1"; }
 ssh_case() { sset commit.gpgsign true gpg.format ssh gpg.ssh.program "${S}/sshprog/bin/ssh-keygen" user.signingkey "$1"; }
-ssb() { # sb, keeping each ssh-keygen and gpg.ssh.program call in ${S}/ssh-signers
-  sb
+ssw() { # sw, keeping each ssh-keygen and gpg.ssh.program call in ${S}/ssh-signers
+  local rc=0
+  sw "$@" || rc=$?
   { sed 's/^/ssh-keygen /' "${S}/log/ssh-keygen"; sed 's/^/gpg.ssh.program /' "${S}/sshprog/log/ssh-keygen"; } >> "${S}/ssh-signers" 2>/dev/null || true
+  return "${rc}"
 }
-ssh_case "key::${K1} builder"; printf '%s comment\n' "${K2}" "${K1}" > "${S}/stub/ssh-add.out"
-check "gpg.format=ssh with a key:: key ssh-add -L lists: clear, exit 1, and no gpg call" \
-  test "$(ssb)|$(calls gpg)$(calls gpg-connect-agent)|$(calls ssh-add)" = "1|clear||-L"
+preblock; ssh_case "key::${K1} builder"; printf '%s comment\n' "${K2}" "${K1}" > "${S}/stub/ssh-add.out"
+check "gpg.format=ssh with a key:: key ssh-add -L lists: clear, and no gpg call" \
+  test "$(is_clear ssw && echo clear)|$(calls gpg)$(calls gpg-connect-agent)|$(calls ssh-add)" = "clear||-L"
 ssh_case "key::${K1} builder"; echo 'The agent has no identities.' > "${S}/stub/ssh-add.out"; echo 1 > "${S}/stub/ssh-add.rc"
-check "gpg.format=ssh with ssh-add -L listing nothing (a locked agent, or the key not added): blocked, exit 0" test "$(ssb)" = "0|blocked"
+check "gpg.format=ssh with ssh-add -L listing nothing (a locked agent, or the key not added): blocked" is_blocked ssw
 ssh_case "${K1} builder"; printf '%s other\n' "${K2}" > "${S}/stub/ssh-add.out"
-check "a raw ssh- key (git reads it as key::) that ssh-add -L does not list: blocked" test "$(ssb)" = "0|blocked"
-ssh_case "${S}/signing.pub"; printf '256 %s builder (ED25519)\n' "$(fp "${K1#* }")" > "${S}/stub/ssh-keygen.out"; printf '%s b\n' "${K1}" > "${S}/stub/ssh-add.out"
+check "a raw ssh- key (git reads it as key::) that ssh-add -L does not list: blocked" is_blocked ssw
+preblock; ssh_case "${S}/signing.pub"; printf '256 %s builder (ED25519)\n' "$(fp "${K1#* }")" > "${S}/stub/ssh-keygen.out"; printf '%s b\n' "${K1}" > "${S}/stub/ssh-add.out"
 check "a .pub path whose key ssh-add -L lists (ssh-keygen -l fingerprints the file): clear" \
-  test "$(ssb)|$(calls ssh-keygen)" = "1|clear|-l -E sha256 -f ${S}/signing.pub"
+  test "$(is_clear ssw && echo clear)|$(calls ssh-keygen)" = "clear|-l -E sha256 -f ${S}/signing.pub"
 ssh_case "${S}/signing.pub"; printf '256 %s builder (ED25519)\n' "$(fp "${K1#* }")" > "${S}/stub/ssh-keygen.out"; printf '%s o\n' "${K2}" > "${S}/stub/ssh-add.out"
-check "a .pub path whose key ssh-add -L does not list, with no file at its private key path: blocked" test "$(ssb)" = "0|blocked"
+check "a .pub path whose key ssh-add -L does not list, with no file at its private key path: blocked" is_blocked ssw
 # ssh-keygen -Y sign falls back to the private key beside a .pub the agent lacks (the path without .pub),
 # which may sign unprompted: with a file there (empty: the probe only checks it exists) it is unknown.
 : > "${S}/beside"
-ssh_case "${S}/beside.pub"; printf '256 %s builder (ED25519)\n' "$(fp "${K1#* }")" > "${S}/stub/ssh-keygen.out"; printf '%s o\n' "${K2}" > "${S}/stub/ssh-add.out"
-check "a .pub path ssh-add -L does not list, with a file at its private key path: unknown, exit 1" test "$(ssb)" = "1|unknown"
-ssh_case "key::${K1} builder"; echo 2 > "${S}/stub/ssh-add.rc"
-check "ssh-add -L reaching no agent (exit 2): unknown, exit 1" test "$(ssb)|$(calls ssh-add)" = "1|unknown|-L"
-ssh_case "${S}/signing_key"
-check "a private key file is unknown, exit 1, never opened, with no ssh-add or ssh-keygen call" test "$(ssb)|$(none)" = "1|unknown|none"
+preblock; ssh_case "${S}/beside.pub"; printf '256 %s builder (ED25519)\n' "$(fp "${K1#* }")" > "${S}/stub/ssh-keygen.out"; printf '%s o\n' "${K2}" > "${S}/stub/ssh-add.out"
+check "a .pub path ssh-add -L does not list, with a file at its private key path: unknown" is_unknown ssw
+preblock; ssh_case "key::${K1} builder"; echo 2 > "${S}/stub/ssh-add.rc"
+check "ssh-add -L reaching no agent (exit 2): unknown" test "$(is_unknown ssw && echo unknown)|$(calls ssh-add)" = "unknown|-L"
+preblock; ssh_case "${S}/signing_key"
+check "a private key file is unknown, never opened, with no ssh-add or ssh-keygen call" test "$(is_unknown ssw && echo unknown)|$(none)" = "unknown|none"
 check "across the ssh cases ssh-keygen ran only -l, and gpg.ssh.program never" \
   test "$(cut -d' ' -f1-2 "${S}/ssh-signers" | sort -u)" = "ssh-keygen -l"
-sset commit.gpgsign true gpg.format x509
-check "gpg.format=x509 reports unknown, exit 1, and calls no signer" test "$(sb)|$(none)" = "1|unknown|none"
+preblock; sset commit.gpgsign true gpg.format x509
+check "gpg.format=x509 is unknown, and calls no signer" test "$(is_unknown && echo unknown)|$(none)" = "unknown|none"
 
-# wait --stall on s-hung (past stall_minutes, no test run or background task) with a worktree of its own,
-# ${ROOT}/hung-wt/s-hung, whose last commit and uncommitted edit are old, and the stub signer above. A
-# blocked probe is no stall, logged once per change of state as a sign-blocked incident naming the last
-# commit's time; a clear one after it logs sign-clear and the builder stalls. Its pane changed just now
-# (a fresh pane record), so pane_quiet never ends a wait as stuck.
-HW="${ROOT}/hung-wt/s-hung"; git init -q "${HW}"
-rm -rf "${ROOT}/projects/p/sess-hung"; log "$(tool 46)" "${idle[@]}"; ran
-printf 'other\t%s\n' "$(date +%s)" > "${H}/.swarm/panes/s-hung"
-# hw_commit <minutes ago> — commit a file in the worktree that long ago (the fixture's own commit, with
-# gpgsign unset), then turn gpgsign on and leave an edit of that age uncommitted; prints the commit's
-# time in ISO UTC.
-hw_commit() {
-  local at=$(($(date +%s) - $1 * 60))
-  git -C "${HW}" config --unset-all commit.gpgsign || true
-  echo "$1" > "${HW}/done.txt"; git -C "${HW}" add done.txt
-  GIT_COMMITTER_DATE="@${at} +0000" GIT_AUTHOR_DATE="@${at} +0000" git -C "${HW}" commit -qm "c$1"
-  git -C "${HW}" config commit.gpgsign true
-  echo "$1" > "${HW}/work.txt"
-  python3 -c 'import datetime, os, sys; a = int(sys.argv[2]); os.utime(sys.argv[1], (a, a)); print(datetime.datetime.fromtimestamp(a, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))' "${HW}/work.txt" "${at}"
-}
-signs() { outcomes "${H}/.swarm/events.tsv" | grep -E $'^incident\ts-hung\t[^\t]*\tsign-' | cut -f4 || true; }
+# Many polls of one wait (3 s, a stall check a second) on s-sign, whose last commit and uncommitted edit
+# are old, with the stub signer above. A blocked probe is no stall, logged once per change of state as a
+# sign-blocked incident naming the last commit's time; a clear one after it logs sign-clear and the
+# builder stalls.
+rm -f "${SCENE_PROJ}/.swarm/events.tsv"; sset
+printf 'other\t%s\n' "$(date +%s)" > "${SCENE_PROJ}/.swarm/panes/s-sign"
+log() { printf '%s\n' "$@" > "${SCENE_LOG}"; }
+log "$(tool 46)"
+hung_wait() { sw 3000; }
 t1="$(hw_commit 100)"
 gpgkey "${SG}:1:P"
 if out="$(hung_wait)"; then rc=0; else rc=$?; fi
@@ -699,21 +731,21 @@ gpgkey "${SG}:-:P"
 check "a builder whose signer cannot sign its uncommitted work is not stalled, poll 1" works hung_wait
 check "poll 2" works hung_wait
 check "poll 3" works hung_wait
-check "across the three, one sign-blocked incident with the last commit's time" test "$(signs)" = "sign-blocked: s-hung (unsigned work since ${t1})"
+check "across the three, one sign-blocked incident with the last commit's time" test "$(signs)" = "sign-blocked: s-sign (unsigned work since ${t1})"
 t2="$(hw_commit 90)"
 check "after a new commit, still blocked, it is not stalled" works hung_wait
 check "and a second incident names the new commit's time" test "$(signs)" = "$(printf '%s\n' \
-  "sign-blocked: s-hung (unsigned work since ${t1})" "sign-blocked: s-hung (unsigned work since ${t2})")"
+  "sign-blocked: s-sign (unsigned work since ${t1})" "sign-blocked: s-sign (unsigned work since ${t2})")"
 gpgkey "${SG}:1:P"
 check "once the signer can sign, the builder stalls" stalls hung_wait
 gpgkey "${SG}:-:P"
 check "blocked again with no new commit, it is not stalled" works hung_wait
 check "blocked, clear, blocked logs sign-blocked, sign-clear, sign-blocked" test "$(signs)" = "$(printf '%s\n' \
-  "sign-blocked: s-hung (unsigned work since ${t1})" "sign-blocked: s-hung (unsigned work since ${t2})" \
-  "sign-clear: s-hung" "sign-blocked: s-hung (unsigned work since ${t2})")"
+  "sign-blocked: s-sign (unsigned work since ${t1})" "sign-blocked: s-sign (unsigned work since ${t2})" \
+  "sign-clear: s-sign" "sign-blocked: s-sign (unsigned work since ${t2})")"
 # Past 3 x stall_minutes (90 min) with no sign of life (a commit and an edit 100 minutes old, its own
 # work 120), a blocked builder may be hung on something else: the probe is not asked, and it stalls.
-before="$(signs)"; hw_commit 100 > /dev/null; log "$(tool 120)" "${idle[@]}"
+before="$(signs)"; hw_commit 100 > /dev/null; log "$(tool 120)"
 check "a blocked builder with no sign of life past 3 x stall_minutes is stalled, exit 3" stalls hung_wait
 check "and no sign incident is logged for it" test "$(signs)" = "${before}"
 # A real wait is shorter than the cap (the default times out after 60 minutes), so the cap measures the
@@ -726,7 +758,7 @@ check "and it logs no sign incident" test "$(signs)" = "${before}"
 t3="$(hw_commit 50)"
 check "a wait begun 40 minutes ago on a blocked builder whose commit is 50 minutes old is not stalled" works near_wait
 check "and it logs a sign-blocked incident with that commit's time" \
-  test "$(signs)" = "$(printf '%s\n' "${before}" "sign-blocked: s-hung (unsigned work since ${t3})")"
+  test "$(signs)" = "$(printf '%s\n' "${before}" "sign-blocked: s-sign (unsigned work since ${t3})")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
