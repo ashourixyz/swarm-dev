@@ -67,6 +67,7 @@ ci_gate_cases_6_body python3 awk sed perl curl
 ci_gate_poll_cache_body python3 awk sed perl curl
 stuck_kinds_body python3
 longest_child_body python3
+flow_start_failures_body python3
 stall_body python3
 goal_entry_body python3
 handover python3
@@ -78,6 +79,7 @@ sign_blocked_body python3
 status_agents_body python3
 dataset_body python3
 flow_run_times_body python3
+flow_time_in_state_body python3
 codex_web_body awk
 flow_test_runs_body python3
 flow_panes_body python3
