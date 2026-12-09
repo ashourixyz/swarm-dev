@@ -748,6 +748,14 @@ unconfirmed (`stopped by SIGTERM` for a signal), naming anything it could not un
 hand; running `merge` again enqueues it again. A PR that never reads as queued after gh failed on
 the enqueue is a refusal instead. If the queue cannot be read (three tries), `merge` refuses and merges nothing: on a
 base with a queue, a direct merge would enqueue the PR with nothing watching its head.
+A dequeue for failed checks (GitHub's reason `failed_checks`) that was a flake goes back in the queue once, at the same head.
+It was a flake when every red check on the merge group's commit is an Actions job whose log names failing tests, none of which the PR changes, and each of which passed on the PR's head.
+A failing test is a file `scripts/test.sh` prints as `FAIL <file> <n>s` or `TIMEOUT <file> after <n>s`, or a Go package `go test` prints as `FAIL <package> <time>`.
+A Go package counts as changed when the PR changes any file under its folder, and a package that did not build is never a flake.
+A red job whose log names no failing test passes only when its workflow says it `needs:` a red job of the same run that names one, as CI's `test` needs `test-shard`.
+`merge` then logs `merge requeued (flake: <tests>)`, takes the merge lock again and enqueues the same head, and a second dequeue fails as the first would have.
+When the check finds no flake, `merge` prints `not requeued: <why>` and fails as before, and so does any other dequeue, without that line.
+A release never requeues: it joins only an empty queue.
 A PR with no queue entry that GitHub reads as DIRTY (a conflict with the base) never joins the queue, so the first read that shows it ends the wait.
 `merge` turns auto-merge off and refuses with `#<pr> conflicts with <base> (GitHub reads it DIRTY), and the merge queue never takes a PR that conflicts (<what the stop did>), which only the builder can resolve: merge origin/<base> in, push, and merge the new head`.
 The review agent nudges the builder, as it does for any refusal with that ending.

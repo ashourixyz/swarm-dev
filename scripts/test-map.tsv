@@ -82,6 +82,7 @@ internal/allowrule/** cmd/swarm/merge_rule*.go	tests/nopy_test.sh tests/doc_chec
 # takes this row and not that one.
 # The poll cache's Go and its _poll-cache entry: poll_cache_lock_test.sh runs the entry's command form,
 # and two of its reads on one key against each other's lock.
+internal/merge/requeue*.go	tests/merge_requeue_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The flow sections this stage ports to Go, their markers and the packages they share: each section's
 # test, and the tests that drive flow or run its fixtures, name no Go file. conductor_wakes_test.sh
