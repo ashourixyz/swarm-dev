@@ -979,7 +979,6 @@ dispatch() {
 # _test-running is the binary's helper entry that test_running and stuck_test_run run: it reads ps and writes nothing.
 # _sign-blocked is the binary's helper entry that sign_blocked runs: it reads git and the signer programs and writes nothing.
 # _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join outcomes_report hands its rows to.
-# _dataset writes only .swarm/dataset.jsonl, as dataset does: it is the writer dataset_report hands its rows to.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
 # a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
 # A conductor's watch also writes `wake-held <conductor>` when wake_action_floor held the line it found.
