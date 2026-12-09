@@ -1,0 +1,1 @@
+It reads a session's log and asks whether a process holds each background task's output file, and writes nothing.

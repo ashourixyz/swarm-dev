@@ -142,7 +142,7 @@ A helper is a `bin/lib` program, such as a Python file, that a command's bash st
 `_require-trusted` set the pattern: it replaced the Python helper that `require_trusted` in `bin/lib/agents.sh` ran.
 An inline Python site ports the same way: `_non-fix-cache` replaced the one in `non_fix_cache`.
 The entry's name is `_` and the helper's file name with each `_` as `-`, and its marker is `bin/ported/_<name>`.
-A helper that writes nothing also goes in `READ_ONLY_COMMANDS` in `bin/swarm.sh` and `RO_EXPECTED` in tests/events_test.sh.
+A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
 Bash calls `binary_run _<name>` with the helper's arguments, and keeps the helper's exit codes and die texts.
 The rule goes in a rules package under `internal/`, named for what it decides.
 When the Go would take the port past the 300-line cap, that package lands first, in a PR of its own with no caller.
