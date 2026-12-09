@@ -80,7 +80,7 @@ file a pull already took off the board before reconcile saw its PRs merge (you p
 reconcile stopped after its pull) is finished after the pull in the same way: its builder and idle review agent closed (or the review agent retired, when reconcile runs in its pane),
 its build cleared in the repo the deleted file named, and `reconcile <slug> ok (finished)` logged.
 When its builder's pane cannot be closed, its build and state stay, and the next reconcile tries
-again. One whose PRs did not all merge, such as a story a board PR dropped, only loses its state. On a board outside the repo it deletes the file of the item that merged.
+again. One whose PRs did not all merge, such as a story a board PR dropped, only loses its state. On a board outside the repo it moves the file of the item that merged to `done/<slug>.md` in its folder, as `finish` does.
 reconcile finishes three more kinds of story once their PR has merged.
 A story whose review was held for its parents (`blocked`, with its `prs:` line) is finished like one in review once every PR on that line merged, and is otherwise left as it is.
 So is a `ready` story that kept its `prs:` line when `unblock` readied it.
@@ -1173,6 +1173,9 @@ Right after the closed check, before it acts on any agent, it prints `will move:
 With none, the line says `none` and why.
 When herdr's first read fails, the closed check does not run, and the line says `not known` instead of naming agents.
 A detached run's starter prints that line too, once the worker has written it to its log, waiting 30 seconds at most.
+Just before that line, it prints what changed from the oldest version among those agents to this one: for each release tag in between, newest first, the `What every project gets on upgrade` section of the PR whose merge commit the tag points at, under the version, then a `Release pages:` line.
+A read of GitHub that fails ends the reads: the releases left unread name their pages, and the upgrade goes on.
+A detached run's starter prints that block from the log too.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
 `<name>: already on <new>` (with a reason, when a conductor already on it wrote no handover: it is
@@ -1569,6 +1572,7 @@ After a plugin update, move a running epic's (or the backlog's) agents to the ne
 It runs detached, in rounds, until every agent is moved or 2 hours pass, logging to `.swarm/upgrade-<version>.log`; one runs per project.
 It prints each one's old and new version and never touches a worktree.
 Before it moves any agent, it prints a `will move:` line naming them, with closed agents left out.
+Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**

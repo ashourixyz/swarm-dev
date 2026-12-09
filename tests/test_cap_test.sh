@@ -7,7 +7,7 @@
 # slot held by a live run says it waits, naming that run's PID and slot, starts no perl while it is
 # blocked, and starts its test only once that run has ended, though its TZ is not the holder's; so
 # does a top-level run with TEST_RUNS_LOG set empty, and one whose TEST_SH_RUN names a gone run or a
-# zombie. A slot whose PID is dead, a zombie or taken by another process since, an empty one and one
+# zombie. A run that took a slot logs how long it waited, beside its runs log. A slot whose PID is dead, a zombie or taken by another process since, an empty one and one
 # holding only a hidden file are taken at once; one that is a file, or that the run cannot read or
 # clear, stops the run, naming it, as does a take with no perl, or no ps to read start times with,
 # while a live holder ps cannot describe, or whose file cannot be read, still holds. A run that
@@ -180,6 +180,13 @@ after() { awk -v n="$1" '$0 == "end H" { e = NR } $0 == n { w = NR } END { print
 check "a slot held by a live run: the run says it waits, naming the run and its slot, starts no perl while blocked, and runs its test only after that run ends" \
   "$(head -1 "${ROOT}/w.out")|${before}|${fh} ${fw}|$(after W)" "${waits}|start H |0|0 0|yes"
 check "a top-level run with TEST_RUNS_LOG set empty waits on the cap too" "$(head -1 "${ROOT}/w2.out")|${fw2}|$(after W2)|$(left)" "${waits}|0|yes|empty"
+# W, which waited at least the 2 s above for H's slot, logs that wait, the cap and its branch in the
+# test-waits.tsv beside its runs log; H, which took the slot at once, logs a wait under 2 s. W2, with
+# no runs log, logs none.
+# waited <log> <pid> — that run's line in <log>: long for a wait of 2 s or more, else short, then its cap and branch.
+waited() { awk -F'\t' -v OFS=, -v pid="$2" 'NF == 5 && $5 == pid { print ($2 >= 2 ? "long" : "short"), $3, $4 }' "$1" 2>/dev/null || echo none; }
+check "a run that waited for a slot logs the wait beside its runs log, and a run with no runs log logs none" \
+  "$(waited "${ROOT}/p4/.swarm/test-waits.tsv" "${rw}")|$(waited "${ROOT}/p3/.swarm/test-waits.tsv" "${rh}")|$(ls -A "${ROOT}/p5")" "long,1,-|short,1,-|"
 
 # A slot whose PID is dead is taken back at once: no wait, and nothing left behind, not even aside.
 sleep 0 & dead=$!; wait "${dead}"

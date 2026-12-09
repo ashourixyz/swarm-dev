@@ -19,11 +19,14 @@ const (
 	KindFinish  Kind = "finish" // swarm.sh finish <epic>
 	KindReview  Kind = "review" // swarm.sh review <slug> --head <sha> <url>
 	KindTidy    Kind = "tidy"   // swarm.sh tidy --yes
+
+	// KindStepUp is swarm.sh step-up --resume <slug>, for a step-up that failed to start its builder.
+	KindStepUp Kind = "step-up"
 )
 
 // Kinds is every kind an action may have.
 func Kinds() []Kind {
-	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy}
+	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp}
 }
 
 // Action is one swarm.sh command for the tick to run. Target is the conductor, epic or story slug
@@ -48,6 +51,8 @@ func (a Action) Args() []string {
 		return []string{string(a.Kind), a.Target, "--head", a.Head, a.URL}
 	case KindTidy:
 		return []string{string(a.Kind), "--yes"}
+	case KindStepUp:
+		return []string{string(a.Kind), "--resume", a.Target}
 	default:
 		return nil
 	}
@@ -85,20 +90,26 @@ type Inputs struct {
 	Woken       []string   // the conductors the last tick woke
 	Lead        []LeadItem // the board's kind: lead stories and epics
 	Note        string     // the note file a wake sends
+
+	// Resumes is the drive's resumes of each failed step-up since it first failed, by slug (StepUpLog's Tries).
+	Resumes map[string]int
 }
 
 const statusReady = "ready"
 
-// The two stalls lines a tick acts on, from internal/stalls. Both finish forms name an active epic
-// with no stories left; the idle conductor's line names it twice, so both must agree.
+// The three stalls lines a tick acts on, from internal/stalls. Both finish forms name an active epic
+// with no stories left; the idle conductor's line names it twice, and so does the failed step-up's
+// line its story, so both must agree.
 var (
 	finishLine = regexp.MustCompile(`^idle: .+, exit: swarm\.sh finish ([a-z0-9-]+)$`)
 	idleLine   = regexp.MustCompile(`^idle: conductor (\S+) is idle with .+ startable, for \S+, exit: swarm\.sh tell (\S+) note <file>$`)
+	stepUpLine = regexp.MustCompile(`^idle: ([a-z0-9-]+)'s step-up failed to start, for \S+, exit: swarm\.sh step-up --resume ([a-z0-9-]+)$`)
 )
 
 // Plan gives one tick's actions, in the order to run them, and its needs, one line each. A kind:
-// lead story or epic is never acted on. While load is over max_load the wake, the one action that
-// starts new work, is held and a need says so. This tick's collects count as a collect at Now, so
+// lead story or epic is never acted on. While load is over max_load the wake and the step-up resume,
+// the actions that start new work, are held and a need says so. A failed step-up is resumed one story
+// a tick and MaxResumes times a story (resumes). This tick's collects count as a collect at Now, so
 // tidy follows them.
 func Plan(in Inputs) ([]Action, []string) {
 	lead := map[string]bool{}
@@ -138,6 +149,8 @@ func Plan(in Inputs) ([]Action, []string) {
 			acts = append(acts, Action{Kind: KindWake, Target: c, File: in.Note})
 		}
 	}
+	ups, upNeeds := resumes(in.Stalls, in.Resumes, lead, in.OverLoad)
+	acts, needs = append(acts, ups...), append(needs, upNeeds...)
 	if TidyDue(in.Last, in.Now, in.TidyMinutes) {
 		acts = append(acts, Action{Kind: KindTidy})
 	}

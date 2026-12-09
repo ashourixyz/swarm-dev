@@ -353,11 +353,12 @@ history_ref() {
 # the deleted file's last status was done or review (reconcile finishes only items in review) or it
 # listed prs. A re-scope (a board/ PR, or a commit that edits only the board and root notes such as
 # STATUS.md) has none of these, so it counts as nothing. An after: story (waits_on_epic, on the deleted
-# version's front matter) never counts in its epic.
+# version's front matter) never counts in its epic. The binary's _finished entry (cmd/swarm/finished.go)
+# reads the history; a git that fails, or runs past 60 s, counts nothing.
 stories_finished() {
   local prefix tag epic kind after
   prefix="$(git -C "${BOARD}" rev-parse --show-prefix 2>/dev/null)" || return 0
-  { python3 "${SWARM_HOME}/bin/lib/finished.py" "${BOARD}" "${prefix}" "$(history_ref "${BOARD}")" "${EVENTS_LOG}" 2>/dev/null || true; } \
+  { binary_run _finished "${BOARD}" "${prefix}" "$(history_ref "${BOARD}")" "${EVENTS_LOG}" 2>/dev/null || true; } \
     | while IFS=$'\t' read -r tag epic kind after; do
         if [[ "${tag}" == story ]] && ! waits_on_epic "${kind}" "${after}" "${epic}"; then printf '%s\n' "${epic}"; fi
       done | sort | uniq -c | awk '{ print "finished\t" $2 "\t" $1 }'
@@ -2500,8 +2501,8 @@ HLD_MARKER="writing-epics"
 # rerun may overwrite them: its marker (HLD_MARKER) is there and lists each of them, and no work has
 # started on them. Work has started when a story names one in epic: or an epic in parent:, done or not,
 # or when the project's log (EVENTS_LOG) has a conductor started for one (conduct <epic>) or one, or an
-# epic the marker lists, finished (finish <epic>): finish deletes a story on a board outside the repo,
-# so the log is what keeps it. An epic the marker does not list (an older or hand-written one) is not the run's.
+# epic the marker lists, finished (finish <epic>): finish moves a story on a board outside the repo
+# into done/, which no board reader reads, so the log is what keeps it. An epic the marker does not list (an older or hand-written one) is not the run's.
 hld_resumable() {
   local marker f e slugs=" "; marker="${PROJECT_DIR}/.swarm/$1/${HLD_MARKER}"
   [[ -f "${marker}" ]] || return 1
@@ -3191,9 +3192,19 @@ unblock_startable() {
 # after a reopen would otherwise hide the reopen.
 last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
-# delete_item <file> — delete a story, epic or HLD file where it is, and its state file (state_drop), so
-# a later item with the slug starts with none: reconcile's, on a board outside the repo.
-delete_item() { state_drop "$1"; rm "$1"; echo "deleted: $1"; }
+# delete_item <file> — take a story, epic or HLD file off the board where it is, and drop its state
+# file (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's,
+# on a board outside the repo. There the binary's _finish-safe (cmd/swarm/finish_safe.go) moves the
+# file to done/<slug>.md beside it, where no board reader looks, and prints `moved: <old> -> <new>`,
+# saying when git had not committed its edits: the project's git does not keep that board's files. A
+# file that does not move stops it before the state goes. finish-port (port-board-writers) carries the
+# rest into Go. On a board in the repo (reconcile's file git does not track) it deletes the file and
+# prints `deleted:`.
+delete_item() {
+  if [[ ${BOARD_IN_REPO} == 1 ]]; then state_drop "$1"; rm "$1"; echo "deleted: $1"; return; fi
+  binary_run _finish-safe "$1" || exit 1
+  state_drop "$1"
+}
 
 # finish <slug> — take a merged story or epic off the board, or a finished HLD (<board>/hld/<slug>.md,
 # when no story or epic has the slug): delete its file (remove_item). An HLD hld_unfinished names a

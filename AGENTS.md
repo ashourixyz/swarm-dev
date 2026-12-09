@@ -118,10 +118,10 @@ Each line says what it changes, what it costs and where its full entry is.
 - `plan_parallel`: how many epics the lead plans at once. A higher number costs more load and tokens. [Setting](docs/method.md#configuring-a-project), [scoping an epic](docs/reference-planning.md#scoping-an-epic).
 - `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
-- `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](#working-on-this-repository).
+- `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. `swarm.sh optimise` suggests a value. [Working on this repository](#working-on-this-repository).
 - `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
-- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
+- `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 
 ### Cost
 
@@ -163,7 +163,7 @@ Watching:
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
 - `swarm.sh stalls`: every stall `next`'s 30-second limit can cut, one line each with its age and exit; read-only.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
-- `swarm.sh tidy [--yes]`: close empty panes and retired agents' panes, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
@@ -363,7 +363,8 @@ Development rules for anyone, agent or person, working in this repository:
   put further points in the PR body rather than in more pushes. Never use `git checkout` or
   `git restore` on uncommitted work.
 
-The machine-wide cap on `make test` is the file `~/.swarm/test-cap`, read only by `scripts/test.sh`.
+The machine-wide cap on `make test` is the file `~/.swarm/test-cap`, read by `scripts/test.sh`, and by `swarm.sh optimise` to suggest a value.
+A run that takes a slot logs how long it waited in `.swarm/test-waits.tsv`, beside `test-runs.tsv`.
 A whole number N lets at most N runs go at once on the machine, whatever their project. A run waits
 for a free slot under `~/.swarm/test-slots/`. The wait has no time limit: a holder that is stopped (Ctrl-Z) or hung keeps its slot until it ends or you `rm -r` the slot directory the waiting message names. A missing file, an empty file or 0 means no cap, and
 nothing is made under `~/.swarm`. A `make test` that a test starts inside another run is nested: it
@@ -376,8 +377,8 @@ into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a sw
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the
 checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh`
 refuses to act on that project, named directly or through a worktree of it, so such a `swarm.sh` call stops
-before it writes. The hooks' own event lines (`hooks/merge-guard.sh` `record`, `hooks/lead-stop.sh` `log`)
-are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
+before it writes. The hooks' own event lines (`hooks/merge-guard.sh` `record`, and `hooks/lead-stop.sh` through the
+binary's `_lead-stop`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project. `tests/live_logs_test.sh` checks the source line in every file and the runner's check, that
 `events_test.sh`, whose fixtures once reached the real logs, leaves a copy of the checkout's `findings.tsv`,
 `events.tsv` and `.swarm/lead/pid` as they were under `make test`, that a test naming the copy, or a
 worktree of it, is refused and writes nothing there, and that both hooks, run from a worktree of the copy,

@@ -5,8 +5,8 @@
 # behind if/elif/while/then/do, exec, command, time, nohup, env, a path and a `${VAR:-herdr}` command
 # word. A bound is
 #   - `within` as the command's prefix: a perl alarm, so it also runs on stock macOS. merge.sh's takes
-#     <seconds> first (below 1 counts as 1); hooks/lead-stop.sh's takes the command and runs against
-#     its own ${deadline}. A file that defines `within` has that one (the reader tells them apart by
+#     <seconds> first (below 1 counts as 1); v0.40.0's hooks/lead-stop.sh's took the command and ran
+#     against its own ${deadline}. A file that defines `within` has that one (the reader tells them apart by
 #     the definition: one that passes `-- "$@"` takes seconds). bin/swarm.sh and bin/lib/*.sh have
 #     merge.sh's, as swarm.sh sources them all together; so has any file that sources merge.sh. In
 #     another file (other hooks, gh-shim) `within` is not there;
@@ -60,7 +60,7 @@ VALUE_OPTS = {
 }
 CURL_VALUE_LETTERS = set("HdowXuAebcFTx")
 HINT = ("bound it with `within <seconds> cmd` (bin/swarm.sh and bin/lib/*.sh have merge.sh's within; "
-        "hooks/lead-stop.sh's own takes the command, `within cmd`; in another file define it or "
+        "a hook's own may take the command, `within cmd`; in another file define it or "
         "source merge.sh; stock macOS has no timeout), or --max-time/-m/--timeout as an option (curl and herdr; gh has no timeout flag, "
         "so a gh call takes only the prefix), or end the line with `# no-timeout: <reason>`")
 
@@ -263,7 +263,7 @@ EOF
 }
 
 W_SECONDS='within() { perl -e 1 -- "$@"; }'   # merge.sh's: <seconds> first
-W_COMMAND='within() { perl -e 1 "${deadline}" "$@"; }'   # hooks/lead-stop.sh's: the command first
+W_COMMAND='within() { perl -e 1 "${deadline}" "$@"; }'   # v0.40.0's hooks/lead-stop.sh's: the command first
 
 fails=0
 check() { # <name> <want> <got>

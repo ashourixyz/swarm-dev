@@ -144,12 +144,14 @@ fx_resend_tell() {
 }
 
 # The backlog conductor, started by conduct --backlog and idle with its brief a paste in its box.
-# resend_busy skips a conductor while any swarm.sh next or merge runs on the machine, so ps here leaves
-# those lines out: another swarm's merge on the same machine would skip it in one tree's run alone.
+# resend_busy skips a conductor while any swarm.sh next or merge runs on the machine, and the backlog
+# conductor while any swarm.sh conduct --backlog does, so ps here leaves every swarm.sh line out.
+# Another swarm's merge, or another test's conduct --backlog, would otherwise skip it in one tree's run
+# or in both, and its calls would go missing.
 fx_resend_backlog() {
   resend_project
   mkdir -p "${ROOT}/bin"
-  printf '#!/usr/bin/env bash\nset -o pipefail\n%q "$@" | awk %q\n' "$(command -v ps)" '!/\/swarm\.sh (next|merge)( |$)/' > "${ROOT}/bin/ps"
+  printf '#!/usr/bin/env bash\nset -o pipefail\n%q "$@" | awk %q\n' "$(command -v ps)" '!/(^|[ \/])swarm\.sh( |$)/' > "${ROOT}/bin/ps"
   chmod +x "${ROOT}/bin/ps"
   FX_ENV+=("PATH=${ROOT}/bin:${PATH}")
   resend_agent "${RESEND_BACKLOG}" w:p1 idle "${RESEND_PASTE}"

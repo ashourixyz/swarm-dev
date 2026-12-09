@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -44,9 +45,9 @@ func init() {
 	register("optimise", entry{needsFrame: true, run: func(c *call) int { return optimiseCmd(c, gh.Host{}, git.Repo{}) }})
 }
 
-// optimiseCmd is swarm.sh optimise: it reads what the swarm records (events.tsv, test-runs.tsv, the
-// settings and the repo's workflow files), what gh says of the repo's CI and, when a tidy is overdue,
-// what swarm.sh tidy lists, and prints each finding optimise.Findings gives, numbered, worst first,
+// optimiseCmd is swarm.sh optimise: it reads what the swarm records (events.tsv, test-runs.tsv,
+// test-waits.tsv, the settings and the repo's workflow files), the cap file ~/.swarm/test-cap, what gh
+// says of the repo's CI and, when a tidy is overdue, what swarm.sh tidy lists, and prints each finding optimise.Findings gives, numbered, worst first,
 // then a skipped: line for each read that failed. It writes nothing. With --file <n>[,<n>...] it also writes the findings of those numbers as later
 // stories in one board PR, through swarm.sh board-pr.
 func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
@@ -59,6 +60,8 @@ func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	in := optimise.Input{Now: now, Settings: map[string]string{}}
 	in.Events, skipped = optRecord(c, "events.tsv", skipped)
 	in.TestRuns, skipped = optRecord(c, "test-runs.tsv", skipped)
+	in.TestWaits, skipped = optRecord(c, "test-waits.tsv", skipped)
+	in.TestCap, skipped = optTestCap(c, skipped)
 	for _, s := range c.frame.settings {
 		in.Settings[s.key] = s.value
 	}
@@ -124,6 +127,34 @@ func optRecord(c *call, name string, skipped []string) ([]byte, []string) {
 		skipped = append(skipped, name+": "+err.Error())
 	}
 	return data, skipped
+}
+
+// optTestCap reads ~/.swarm/test-cap, the cap scripts/test.sh reads, and when it last changed. With no
+// HOME or no file there is no cap, as test.sh finds; a file it cannot read, or one that is no regular
+// file, is skipped, and said.
+func optTestCap(c *call, skipped []string) (optimise.TestCap, []string) {
+	home := os.Getenv(envUserHome)
+	if home == "" {
+		return optimise.TestCap{}, skipped
+	}
+	path := filepath.Join(home, ".swarm", "test-cap")
+	info, err := c.store.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return optimise.TestCap{}, skipped
+	}
+	var data []byte
+	if err == nil && !info.Mode().IsRegular() {
+		// A FIFO would block the read until a writer came; test.sh refuses all but a regular file too.
+		err = errors.New(path + " is no regular file, which scripts/test.sh refuses too")
+	}
+	if err == nil {
+		data, err = c.store.ReadFile(path)
+	}
+	if err != nil {
+		return optimise.TestCap{Unread: true}, append(skipped, "test cap: "+err.Error())
+	}
+	// test.sh reads the file through $(cat), which drops only the newlines at its end.
+	return optimise.TestCap{Value: strings.TrimRight(string(data), "\n"), Changed: info.ModTime()}, skipped
 }
 
 // optReader reads the repo's CI through gh, noting each read that failed.

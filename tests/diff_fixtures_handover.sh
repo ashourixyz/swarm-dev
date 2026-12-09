@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_handover.sh — tests/diff_run.sh's fixtures for swarm.sh handover <dir> --memory <dir>, and
 # the project tests/handover_test.sh's keep-list checks run it over (handover_keep_project, which that test
-# sources this file for). The project's .swarm/ holds one file of each KEEP kind (bin/lib/handover.py),
+# sources this file for). The project's .swarm/ holds one file of each Keep kind (internal/handover/copy.go),
 # an unknown file at the top and one in each kept folder, and one of each thing handover leaves out: a
 # session log at the top and one under sessions/, an agent session id in agents.tsv and in events.tsv's
 # free text, a file and a folder named like a credential, a credential file type, credential names in
@@ -146,6 +146,11 @@ handover_fx() {
   FX_CMD=(bash "${TREE}/bin/swarm.sh" handover "${ROOT}/h" --memory "${ROOT}/mem")
 }
 
-fx_handover() { handover_fx up; }
+# Its FX_EXPECT is the line the copy prints once it has written every part, so tests/nopy_test.sh
+# knows the command did its work under its stubs.
+fx_handover() {
+  handover_fx up
+  FX_EXPECT="handover: wrote <root>/h (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 2 session logs left out, 63 paths skipped"
+}
 # gh's PR list fails: snapshot.md says so, and the copy is the same.
 fx_handover_gh_down() { handover_fx down; }

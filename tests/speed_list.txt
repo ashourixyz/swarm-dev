@@ -9,7 +9,12 @@ dropped_entry_scan
 flow_sections
 gate_next_cached
 goal_entry
+handover
+herdr_events_idle
 hook_idle
+hook_stop
+hook_stop_agent
+hook_stop_kept
 login_expired
 longest_child
 mtime
@@ -21,8 +26,10 @@ resend_delivery
 restart_took
 retro_lists
 retro_sections
+screen_tell_typed
 session_state_waiting
 session_took_log
+sign_clean
 status
 stuck_rows_blocked
 test_running_pane
@@ -31,4 +38,6 @@ trusted_git
 turn_over_ended
 unblock_scan
 usage
+watch_waiting
 where
+finished_story_merge

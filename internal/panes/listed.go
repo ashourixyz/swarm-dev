@@ -2,7 +2,7 @@ package panes
 
 import "github.com/redscaresu/swarm-dev/internal/pyjson"
 
-// Listed is the lead-stop hook's test in live() of whether herdr lists the agent a with a known
+// Listed is v0.40.0's lead-stop hook's test in live() of whether herdr lists the agent a with a known
 // status: a.get("agent_status") not in (None, "unknown") (hooks/lead-stop.sh). It is false for no
 // agent, for a status that is missing or null, and for "unknown". Every other value is true, an empty
 // string, false, 0 and a number included, as live() counts them live.

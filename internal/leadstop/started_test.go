@@ -23,10 +23,11 @@ const startedRecordFile = "testdata/started/started.tsv"
 
 // startedFixtureDir, when set, makes TestStarted build every case's fixture in that folder and write
 // cases.tsv there, for record.sh to run the hook's functions over. It is how startedRecordFile was
-// recorded:
+// recorded, over v0.40.0's hooks/lead-stop.sh, the last that holds those functions:
 //
 //	go test ./internal/leadstop/ -run TestStarted -leadstop-fixtures /tmp/ls
-//	bash internal/leadstop/testdata/started/record.sh hooks/lead-stop.sh /tmp/ls > internal/leadstop/testdata/started/started.tsv
+//	git show v0.40.0:hooks/lead-stop.sh > /tmp/ls/lead-stop.sh
+//	bash internal/leadstop/testdata/started/record.sh /tmp/ls/lead-stop.sh /tmp/ls > internal/leadstop/testdata/started/started.tsv
 var startedFixtureDir = flag.String("leadstop-fixtures", "", "build the Started fixtures in this folder and write cases.tsv")
 
 // The verdicts a case records.

@@ -4297,21 +4297,13 @@ watch_prs() {
     if [[ "${HERDR_ENV:-}" == 1 ]]; then
       local agents sessions now e news="" tmp
       # Only agents in panes this project opened: herdr lists every project's. Each one's state is
-      # panes.py's agent_state: its session's, else herdr's (codex, or no session recorded). One line
-      # per agent waiting, "<name> (<what it waits for>)". A read that fails (herdr's list, Claude
-      # Code's, or the reader) changes nothing: a failed Claude list would read every session unknown.
+      # internal/panes' AgentState, which the binary's _waiting-agents entry (cmd/swarm/waiting_agents.go)
+      # reads: its session's, else herdr's (codex, or no session recorded). One line per agent waiting,
+      # "<name> (<what it waits for>)". A read that fails (herdr's list, Claude Code's, or the entry)
+      # changes nothing: a failed Claude list would read every session unknown.
       if agents="$(herdr agent list 2>/dev/null)" && sessions="$(claude_agents)" \
         && now="$(printf '%s' "${agents}" | SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" \
-        SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import json, os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-own = set(os.environ["SWARM_OWN"].split())
-for a in json.load(sys.stdin)["result"]["agents"]:
-    name = a.get("name")
-    if name and a.get("pane_id") in own:
-        s = session_state(sys.argv[1], name, os.environ["SWARM_SESSIONS"])
-        if agent_state(a, name, s)[0] == "WAITING":
-            print(name + (f" ({s[1]})" if s and s[1] else ""))' "${AGENTS_LOG}" 2>/dev/null)"; then
+        binary_run _waiting-agents "${AGENTS_LOG}" 2>/dev/null)"; then
         while IFS= read -r e; do
           if [[ -n "${e}" ]] && ! grep -qxF "waiting ${e}" "${seen}"; then news=1; fi
         done <<< "${now}"
