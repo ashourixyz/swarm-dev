@@ -178,7 +178,9 @@ nx="$(run next)"
 check "with the backlog conductor alive, next waits on it, after e's front line" "conduct e|wait ${bn}" "$(sed -n 1p <<< "${nx}")|$(sed -n 2p <<< "${nx}")"
 echo reported > "${p}/.swarm/conduct-backlog.report.md"; TZ=UTC touch -t 202610010800 "${p}/.swarm/conduct-backlog.report.md"
 nx="$(run next)"
-check "once the backlog conductor has reported, next collects it" "collect ${bn}" "${nx%%$'\n'*}"
+# Its report is a front line first, named as conductor_name backlog names it, with the report's time.
+check "once the backlog conductor has reported, next names its report, then collects it" \
+  "idle: conductor ${bn} has reported (2026-10-01T08:00:00Z), exit: collect it|collect ${bn}" "$(sed -n 1p <<< "${nx}")|$(sed -n 2p <<< "${nx}")"
 run close "${bn}" >/dev/null
 run close conduct-e >/dev/null   # next started it: e has a ready story and no conductor
 

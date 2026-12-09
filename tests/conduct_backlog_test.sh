@@ -97,11 +97,13 @@ check "the brief leaves the pass rule to the review agent, never waits on a PR o
 check "next in each project waits on its own backlog conductor" "wait ${A}|wait ${B}" \
   "$(run "${A_DIR}" next | head -1)|$(run "${B_DIR}" next | head -1)"
 echo reported > "${ROOT}/${A_DIR}/.swarm/conduct-backlog.report.md"
-check "A's report is A's alone: A collects, B still waits" "collect ${A}|wait ${B}" \
-  "$(run "${A_DIR}" next | head -1)|$(run "${B_DIR}" next | head -1)"
+# A's report is a front line first, under A's own name and with the report's time, then its collect step.
+A_IDLE="idle: conductor ${A} has reported ($(date -u -r "${ROOT}/${A_DIR}/.swarm/conduct-backlog.report.md" +%Y-%m-%dT%H:%M:%SZ)), exit: collect it"
+check "A's report is A's alone: A collects, B still waits" "${A_IDLE}|collect ${A}|wait ${B}" \
+  "$(run "${A_DIR}" next | sed -n 1,2p | paste -sd'|' -)|$(run "${B_DIR}" next | head -1)"
 
 rm "${brief_a}"
-check "with its brief gone, A's reported conductor is still collected" "collect ${A}" "$(run "${A_DIR}" next | head -1)"
+check "with its brief gone, A's reported conductor is still collected" "${A_IDLE}|collect ${A}" "$(run "${A_DIR}" next | sed -n 1,2p | paste -sd'|' -)"
 
 # wait: A's conductor has reported, so the wait returns; the other project's name is never waited on.
 w_a="$(run "${A_DIR}" wait "${A}" 2000 || echo "exit $?")"
