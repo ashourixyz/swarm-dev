@@ -169,11 +169,14 @@ func flowGHCallsStop(since string) (string, error) {
 	return pyfmt.Date(stop), nil
 }
 
+// flowGHCallsBadISO starts the ValueError date.fromisoformat raises for a string of no form it reads.
+const flowGHCallsBadISO = "Invalid isoformat string: "
+
 // flowGHCallsDate is date.fromisoformat(s) for the YYYY-MM-DD form swarm.sh's --since takes, with
 // Python's ValueError text for a day no calendar has, checked year, then month, then day. Any other
 // form fails as an isoformat string Python does not read.
 func flowGHCallsDate(s string) (pyfmt.Datetime, error) {
-	bad := fmt.Errorf("Invalid isoformat string: %s", pyfmt.Repr(s))
+	bad := errors.New(flowGHCallsBadISO + pyfmt.Repr(s))
 	if len(s) != len(time.DateOnly) {
 		return pyfmt.Datetime{}, bad
 	}
