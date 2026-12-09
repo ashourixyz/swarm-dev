@@ -41,3 +41,12 @@ func Later(first string) func() *exec.Cmd {
 }
 
 var _ = exec.Cmd{}
+var _ = []*exec.Cmd{{Path: local}, nil}
+var _ = (*exec.Cmd)(nil)
+var _ = map[*exec.Cmd][]exec.Cmd{
+	{}: {
+		{Path: local},
+	},
+	nil: nil,
+}
+var _ = [][]int{{1}}
