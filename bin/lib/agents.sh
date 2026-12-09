@@ -42,20 +42,6 @@
 #     and all it started have exited it is no life, notified or not, as on 2026-11-15, when three
 #     builders sat idle for 3 hours on test runs that had ended. A file that is gone, or a process list
 #     that cannot be read, leaves the task counting.
-#   sign_blocked(worktree) -> blocked, clear or unknown: whether the signer git is set to use in
-#     <worktree> can sign its uncommitted work unprompted. blocked only when the worktree's effective git
-#     config has commit.gpgsign true, git status --porcelain is not empty and that signer cannot sign:
-#     for gpg.format openpgp (the default), gpg-agent caches no passphrase for the keygrip of the (sub)key
-#     `gpg -u` signs with (user.signingkey, else the committer's `Name <email>`, as git passes it; the
-#     newest signing subkey before the primary, or the one a trailing ! names), asked with KEYINFO of
-#     the gpg-connect-agent beside the gpg git runs (gpg.program or gpg.openpgp.program, else gpg on
-#     PATH), never one found on PATH; for ssh, user.signingkey is a public key (a key:: or ssh- literal,
-#     or a .pub path with no file at its private key path beside it) that ssh-add -L does not list (an
-#     empty or locked agent included). clear with gpgsign off or a clean tree (before any signer call),
-#     a cached key, one with no passphrase, or a listed ssh key. unknown for x509, a private ssh key file
-#     (never opened; nor is the one beside a .pub, only checked to exist), an agent ssh-add cannot reach,
-#     anything else it cannot read, and a call past SIGN_SECONDS (killed).
-#     It never signs or prompts, never runs gpg.ssh.program, and prints no key.
 #   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
 #     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
 #     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
@@ -1492,14 +1478,23 @@ sys.exit(0 if bg_running(*sys.argv[1:6]) else 1)' "${AGENTS_LOG}" "$1" "${CLAUDE
 }
 
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
-# <worktree> can sign its uncommitted work unprompted (panes.py's sign_blocked, over git and gpg-agent or
-# ssh-agent, never a pane), and succeed only on blocked.
-sign_blocked() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import sign_blocked
-s = sign_blocked(sys.argv[1]); print(s); sys.exit(0 if s == "blocked" else 1)' "$1"
-}
+# <worktree> can sign its uncommitted work unprompted, over git and gpg-agent or ssh-agent, never a pane,
+# and succeed only on blocked. The binary's _sign-blocked entry (cmd/swarm/sign_blocked.go,
+# internal/signing) answers. blocked only when the worktree's effective git config has commit.gpgsign
+# true, git status --porcelain is not empty and that signer cannot sign: for gpg.format openpgp (the
+# default), gpg-agent caches no passphrase for the keygrip of the (sub)key `gpg -u` signs with
+# (user.signingkey, else the committer's `Name <email>`, as git passes it; the newest signing subkey
+# before the primary, or the one a trailing ! names), asked with KEYINFO of the gpg-connect-agent beside
+# the gpg git runs (gpg.program or gpg.openpgp.program, else gpg on PATH), never one found on PATH; for
+# ssh, user.signingkey is a public key (a key:: or ssh- literal, or a .pub path with no file at its
+# private key path beside it) that ssh-add -L does not list (an empty or locked agent included). clear
+# with gpgsign off or a clean tree (before any signer call), a cached key, one with no passphrase, or a
+# listed ssh key. unknown for x509, a private ssh key file (never opened; nor is the one beside a .pub,
+# only checked to exist), an agent ssh-add cannot reach, anything else it cannot read, and a call past
+# 5 s (killed with its process group). It never signs or prompts, never runs gpg.ssh.program, prints no
+# key, writes no file and takes no lock. binary_run runs in a subshell of its own: with no binary, or a
+# build that fails, it dies, and that ends the subshell alone, so the caller reads no verdict.
+sign_blocked() { ( binary_run _sign-blocked "$1" ); }
 
 # test_running <target> — succeed when a process under pane <target>'s shell runs a test suite, however
 # long ago it started: the agent is working, however quiet (no TEST_RUN_STALLS limit: a builder's own full
