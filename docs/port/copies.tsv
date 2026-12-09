@@ -22,7 +22,6 @@ clock	bin/lib/gh_cache.py	py
 clock	bin/lib/outcomes_join.py	py
 clock	bin/lib/report.py	py
 clock	bin/lib/retro_recurring.py	py
-events_outcome	bin/lib/dataset.py	py
 events_outcome	bin/lib/flow_cost.py	py
 events_outcome	bin/lib/flow_features.py	py
 events_outcome	bin/lib/flow_holds.py	py

@@ -6,7 +6,7 @@
 # For Python, <file>:__main__ is the file's if __name__ == "__main__": block. For Go, the function is a func or a method.
 # A field read only through a wrapper is listed under the wrapper, and the readers that call it are not listed: story_deps reads depends_on for stories and epics, and raw_status reads an epic's status.
 # Code that reads keys without naming them (board_snapshot, which keeps every key of each file, and key_moves's loop over SET_FM_KEYS) is listed only for the fields its body names.
-# Top-level Python code that reads front matter (dataset.py, flow_idle_slots.py) is not listed, because it is not inside a function.
+# Top-level Python code that reads front matter (flow_idle_slots.py) is not listed, because it is not inside a function.
 # The code keeps no list of these fields. SET_FM_KEYS (bin/lib/board.sh) names only the fields swarm.sh writes.
 # Fields that boards carry but no code reads have no row: an HLD's title: and date:, and a story's blocked_by:.
 # tests/port_fields_test.sh fails a row when none of its read_by entries is still a function, under bin/, hooks/, cmd/ or internal/, whose body names the field. A port that moves a reader points read_by at the new function.

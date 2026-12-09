@@ -99,7 +99,7 @@ SWARM_REPO_DIRS	handoff	bin/lib/flow_merge_ins.py bin/lib/reports.sh
 SWARM_RESTART_READ_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_RESUME	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh hooks/agent-state.sh
 SWARM_REWORK_SINCE	handoff	bin/lib/outcomes_join.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
-SWARM_ROWS	handoff	bin/lib/dataset.py bin/lib/flow_report.py bin/lib/outcomes_join.py bin/lib/outcomes_rows.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go internal/sections/flow.go
+SWARM_ROWS	handoff	bin/lib/flow_report.py bin/lib/outcomes_join.py bin/lib/outcomes_rows.py bin/lib/reports.sh cmd/swarm/dataset.go cmd/swarm/outcomesjoin.go internal/dataset/dataset.go internal/outcomesjoin/join.go internal/sections/flow.go
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh
 SWARM_SECTION_BIN	handoff	bin/lib/flow_report.py bin/lib/reports.sh bin/lib/retro_report.py
 SWARM_SEP	handoff	bin/lib/agents.sh
