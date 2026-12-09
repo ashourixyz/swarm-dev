@@ -193,6 +193,8 @@ cx="$(
   # shellcheck disable=SC2317,SC2329
   state_lock() { mkdir "$1"; }
   # shellcheck disable=SC2317,SC2329
+  state_unlock() { rmdir "$1"; }
+  # shellcheck disable=SC2317,SC2329
   within() { printf '2026-10-18T10:00:01Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${B40}" >> "${EVENTS_LOG}"; }
   clear_red_main "o/r main" "${G40}" "green" > /dev/null
   echo "$(red_mains | cut -d' ' -f1)|$(cut -f2 "${EVENTS_LOG}" | paste -sd, -)|$([ -e "${BOARD}/stories/fix-main-${B40:0:7}.md" ] && echo kept)"
@@ -223,6 +225,8 @@ tl="$(
   retire_fixes() { :; }
   # shellcheck disable=SC2317,SC2329
   state_lock() { mkdir "$1"; }
+  # shellcheck disable=SC2317,SC2329
+  state_unlock() { rmdir "$1"; }
   lock="$(fix_lock "o/r main")"
   ( fix_main o/r "${A40}" main "e2e (failure)" > /dev/null; mkdir "${lock}" )
   kept="$([ -d "${lock}" ] && echo kept || echo gone)"; rmdir "${lock}" 2>/dev/null || true

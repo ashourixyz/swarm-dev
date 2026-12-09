@@ -528,5 +528,41 @@ check "builder_subagent_model: the builder's start sets it; a survey's and a con
 rm -f "${b}"/stories/r[04]-*.md "${b}"/stories/s4-*.md "${b}/stories/sub1.md" "${b}/epics/sube.md"
 : > "${p}/.claude/swarm/config"
 
+# --- Go siblings: gs2's brief names gs1, ready with its branch on origin and a file in gs2's Go package
+# internal/x. gs3 (same package, no branch: not started), gs4 (started, another package) and gs5 (in
+# the package, but gs2 depends on it) are no siblings. gs7's branch is on origin only, pushed from
+# another clone and never fetched here: the brief, which reads only this clone, leaves it out, and
+# --refs, which asks origin first, names it. --refs names each sibling's origin branch, then
+# origin/main. gs4, a Go story with no sibling, still gets the build-before-push rule; a story whose
+# touches name no .go file gets no sibling text. If story_brief drops the lines or the rule, or
+# _go-siblings stops matching by package, by a started build or by origin's branches, this goes red.
+item "${b}" stories/gs1.md "status: ready" "kind: code" "repo: svc" "touches: [internal/x/a.go]"
+item "${b}" stories/gs2.md "status: ready" "kind: code" "repo: svc" "touches: [internal/x/b.go, docs/b.md]" "depends_on: [gs5]"
+item "${b}" stories/gs3.md "status: ready" "kind: code" "repo: svc" "touches: [internal/x/c.go]"
+item "${b}" stories/gs4.md "status: ready" "kind: code" "repo: svc" "touches: [internal/y/d.go]"
+item "${b}" stories/gs5.md "status: review" "kind: code" "repo: svc" "touches: [internal/x/e.go]"
+item "${b}" stories/gs6.md "status: ready" "kind: code" "repo: svc" "touches: [docs/f.md]"
+item "${b}" stories/gs7.md "status: ready" "kind: code" "repo: svc" "touches: [internal/x/g.go]"
+for n in gs1 gs2 gs4; do git -C "${ROOT}/svc" branch -q "story/${n}" main; done
+git -C "${ROOT}/svc" push -q origin story/gs1 2>/dev/null
+"${GIT[@]}" clone -q "${ROOT}/svc.git" "${ROOT}/svc-other" 2>/dev/null
+git -C "${ROOT}/svc-other" push -q origin HEAD:refs/heads/story/gs7 2>/dev/null
+gsbrief="$(run _brief gs2)"
+check "a Go story's brief names its started sibling in the same package, and no other story" "sibling gs1 internal/x|1|yes" \
+  "$(grep '^sibling ' <<< "${gsbrief}" | tr '\n' ' ' | sed 's/ $//')|$(grep -c '^sibling ' <<< "${gsbrief}" || true)|$(has "swarm.sh _go-siblings gs2 --refs" "${gsbrief}")"
+check "_go-siblings --refs names each sibling's origin branch, one this clone never fetched too, then origin/main" "origin/story/gs1 origin/story/gs7 origin/main" \
+  "$(run _go-siblings gs2 --refs | tr '\n' ' ' | sed 's/ $//')"
+gs4brief="$(run _brief gs4)"
+check "a Go story with no sibling gets no sibling line, and still the build-before-push rule" "0|yes" \
+  "$(grep -c '^sibling ' <<< "${gs4brief}" || true)|$(has "build your branch merged with each ref \`swarm.sh _go-siblings gs4 --refs\` prints then" "${gs4brief}")"
+check "a story with no .go file in its touches gets no sibling text" "0" "$(run _brief gs6 | grep -c 'Go package\|_go-siblings' || true)"
+# The building reference has the item as its own paragraph, naming the line form the brief prints: if
+# the item goes, or names another form, this goes red.
+# shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
+check "docs/reference-building.md has its Go siblings item, naming the brief's sibling line" "1" \
+  "$(grep -c '^\*\*Go siblings\.\*\* .*`sibling <slug> <package dir>`' "$(dirname "${SWARM}")/../docs/reference-building.md" || true)"
+for n in gs1 gs2 gs4; do git -C "${ROOT}/svc" branch -q -D "story/${n}"; done
+rm -rf "${b}"/stories/gs[1-7].md "${ROOT}/svc-other"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

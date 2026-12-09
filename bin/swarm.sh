@@ -85,6 +85,9 @@ die() {
 # Set only by main, in the subshell a logged command runs in; never taken from the environment.
 DIE_FILE=""
 DIE_LEVEL=-1
+# CALL_LINE: this swarm.sh's command and its arguments, as main was given them, which a board lock's
+# holder file names (state_lock); set only by main.
+CALL_LINE=""
 
 # event_fields <key=value>... — fields for the logged command's line, which main appends after its
 # outcome (append_event's tail). Like die's line, they are kept only at the command's own level, and
@@ -977,6 +980,7 @@ dispatch() {
 # stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
 # _herdr-events is the binary's helper entry that herdr_events runs: it reads herdr's event stream and writes nothing.
 # _test-running is the binary's helper entry that test_running and stuck_test_run run: it reads ps and writes nothing.
+# _sign-blocked is the binary's helper entry that sign_blocked runs: it reads git and the signer programs and writes nothing.
 # _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join outcomes_report hands its rows to.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
 # a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
@@ -985,7 +989,7 @@ dispatch() {
 # status and next each append one row to .swarm/run-times.tsv (timed), which flow's run_times section reads.
 # Every other command is logged (fail closed: a new command is logged until it is named here or in bin/readonly/), and so
 # is tidy --yes; tidy alone, and tidy --board, only list. A command that is not one (a typo, --help) is not logged.
-READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
+READ_ONLY_COMMANDS="status where swarms next config policy grants cost outcomes flow dataset retro review-yield features lessons findings wait wait-pr watch dropped-lines base _base _role _name _conductor _brief _board-rel _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _pane _mtime _step-up _review-red-scan _step _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _sign-blocked _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
 # A new read-only command goes in bin/readonly/ instead, so stories that each add one never extend the
 # line above: a file named after the command, whose one line says what it writes, if anything. Each
 # file's name joins READ_ONLY_COMMANDS once, as swarm.sh loads, through a glob, so no process starts.
@@ -1568,6 +1572,7 @@ main_signal() {
 # command kept with event_fields while it ran.
 main() {
   local rc why a n f fields=()
+  CALL_LINE="$*"
   [[ "${1:-}" != init ]] || init_check
   EV_CMD="${1:-}"; EV_TARGET=""; EV_OK=""; EV_ERR=/dev/null; EV_CHILD=""; EV_FIELDS=""; EV_FLD=""
   # upgrade's starter only detaches its worker (SWARM_UPGRADE_WORKER), which logs the run's one event.
