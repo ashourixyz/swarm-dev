@@ -9,7 +9,6 @@
 #   internal  no environment sets it: a variable or constant inside the code.
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
-SWARM_AFTER	internal	bin/lib/panes.py
 SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh
 SWARM_AGENTS	handoff	bin/lib/agents.sh
 SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/flow_idle_slots.py bin/lib/flow_lead_queue.py bin/lib/reports.sh bin/lib/touches_rows.py
@@ -125,7 +124,6 @@ SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh
-SWARM_WAITS	internal	bin/lib/panes.py
 SWARM_WAIT_PR_GRACE	setting	bin/lib/merge.sh
 SWARM_WAIT_PR_POLL_MAX	seam	bin/lib/merge.sh
 SWARM_WAIT_PR_RETRY	seam	bin/lib/merge.sh

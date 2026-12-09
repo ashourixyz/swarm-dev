@@ -24,24 +24,6 @@
 #     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
 #     pane and its <local-command-stdout>). A transcript that cannot be read is not
 #     expired. Never the pane.
-#   bg_running(log, name, projects, stall_minutes="", now="") -> True when <name>'s transcript (as
-#     login_expired finds it) has a background task it started (a tool result's backgroundTaskId, an
-#     async_launched agentId, or a Monitor call's taskId; a task-list tool's taskId is none) with no
-#     <task-notification> for that <task-id> carrying a <status> since: the session
-#     waits on it, so its quiet pane is no stall. A check-in on a running shell has no <status> and
-#     ends nothing. Sidechain entries are skipped. A transcript that cannot be read has none. With
-#     stall_minutes, only a task whose launch entry is logged less than TEST_RUN_STALLS times that
-#     before <now> (epoch; default the clock) counts: a server left running in the background, or a
-#     shell hung on a read that never ends, is no work. A launch entry with no UTC timestamp is too
-#     old to count. The shell bg_running passes stall_minutes always, so every caller has the bound.
-#     A background Bash call that is only swarm.sh waits (panes.py's swarm_wait: wait, watch, wait-pr or
-#     merge, each with an end of its own, and shell glue) counts at any age, so a conductor on a long
-#     watch is not stuck. A test suite still running in the pane has no such limit (test_running).
-#     A background Bash task whose launch result names its output file (.../tasks/<id>.output) counts
-#     only while a process holds that file open (task_ended, over /proc or lsof): once the task's shell
-#     and all it started have exited it is no life, notified or not, as on 2026-11-15, when three
-#     builders sat idle for 3 hours on test runs that had ended. A file that is gone, or a process list
-#     that cannot be read, leaves the task counting.
 #   sign_blocked(worktree) -> blocked, clear or unknown: whether the signer git is set to use in
 #     <worktree> can sign its uncommitted work unprompted. blocked only when the worktree's effective git
 #     config has commit.gpgsign true, git status --porcelain is not empty and that signer cannot sign:
@@ -1475,20 +1457,28 @@ resume_agent() {
 }
 
 # bg_running <name> [<stall_minutes> [<now>]] — succeed when <name>'s Claude session has a background
-# task (a shell, an async subagent, a monitor) it started and has not yet been told the end of
-# (panes.py's bg_running, over its transcript): it is waiting on it. Only one started less than
-# TEST_RUN_STALLS times <stall_minutes> (default the config's stall_minutes) before <now> (epoch;
+# task (a shell, an async subagent, a monitor) it started and has not yet been told the end of: it is
+# waiting on it. The binary's _bg-running entry (cmd/swarm/bg_running.go, internal/bgtasks) answers,
+# over the session's transcript (<projects>/*/<session>.jsonl, as login_expired finds it). A task is a
+# tool result's backgroundTaskId, an async_launched agentId or a Monitor call's taskId (a task-list
+# tool's taskId is none). A <task-notification> for its <task-id> with a <status> ends it; a check-in on
+# a running shell has no <status> and ends nothing. Sidechain entries are skipped, and a transcript that
+# cannot be read has none. Only a task launched less than TEST_RUN_STALLS (internal/bgtasks'
+# TestRunStalls) times <stall_minutes> (default the config's stall_minutes) before <now> (epoch;
 # default the clock) counts, so a task hung for good stops hiding a stall: a review agent's background
-# shell sat on a read for 17.5 hours, and nothing reported it (#891). A background swarm.sh wait
-# (panes.py's swarm_wait) counts at any age. A background shell whose processes have all exited counts
-# at no age (panes.py's task_ended, over the output file its launch result names), so a builder whose
-# task ended without its notice reaching it reads as stalled.
+# shell sat on a read for 17.5 hours, and nothing reported it (#891). A launch entry with no UTC
+# timestamp is too old to count. A background Bash call that is only swarm.sh waits (internal/bgtasks'
+# SwarmWait: wait, watch, wait-pr or merge, each with an end of its own, and shell glue) counts at any
+# age, so a conductor on a long watch is not stuck. A background Bash task whose launch result names its
+# output file (.../tasks/<id>.output) counts only while a process holds that file open (over /proc or
+# lsof): once the task's shell and all it started have exited it is no life, notified or not, as on
+# 2026-11-15, when three builders sat idle for 3 hours on test runs that had ended. A file that is gone,
+# or a process list that cannot be read, leaves the task counting. A test suite still running in the
+# pane has no age limit (test_running). binary_run runs in a subshell of its own: with no binary, or a
+# build that fails, it dies, and that ends the subshell alone, so the session reads as waiting on no task.
 bg_running() {
   # shellcheck disable=SC2154 # assigned in another file
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import *
-sys.exit(0 if bg_running(*sys.argv[1:6]) else 1)' "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${2:-${CFG_stall_minutes}}" "${3:-}"
+  ( binary_run _bg-running "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${2:-${CFG_stall_minutes}}" "${3:-}" )
 }
 
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
@@ -1716,9 +1706,7 @@ wait_activity() {
 # its own probe.
 sign_held() {
   local src wt cap state at line lock="${PANE_DIR}/$1.sign.lock" last
-  cap="$(SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import TEST_RUN_STALLS; print(TEST_RUN_STALLS)')" || return 1
+  cap="$(binary_run _bg-running --cap)" || return 1
   [[ -n "$3" && "$3" -lt $((cap * CFG_stall_minutes)) ]] || return 1
   src="$(repo_dir "$(fm "${BOARD}/stories/$2.md" repo 2>/dev/null)")" || return 1
   wt="$(worktree_for "${src}" "$2")"

@@ -53,6 +53,7 @@ hook_stop_active python3 perl mktemp date
 hook_stop_agent python3 perl mktemp date
 test_running_body python3
 login_expired_body python3
+bg_running_body python3
 ci_gate_cases_1_body python3 awk sed perl curl
 ci_gate_cases_2_body python3 awk sed perl curl
 ci_gate_cases_3_body python3 awk sed perl curl
