@@ -58,7 +58,7 @@ SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
-SWARM_LIB	handoff	bin/lib/agents.sh bin/lib/reports.sh bin/lib/retro_report.py
+SWARM_LIB	handoff	bin/lib/reports.sh bin/lib/retro_report.py
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
 SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh
