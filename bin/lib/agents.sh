@@ -24,24 +24,6 @@
 #     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
 #     pane and its <local-command-stdout>). A transcript that cannot be read is not
 #     expired. Never the pane.
-#   bg_running(log, name, projects, stall_minutes="", now="") -> True when <name>'s transcript (as
-#     login_expired finds it) has a background task it started (a tool result's backgroundTaskId, an
-#     async_launched agentId, or a Monitor call's taskId; a task-list tool's taskId is none) with no
-#     <task-notification> for that <task-id> carrying a <status> since: the session
-#     waits on it, so its quiet pane is no stall. A check-in on a running shell has no <status> and
-#     ends nothing. Sidechain entries are skipped. A transcript that cannot be read has none. With
-#     stall_minutes, only a task whose launch entry is logged less than TEST_RUN_STALLS times that
-#     before <now> (epoch; default the clock) counts: a server left running in the background, or a
-#     shell hung on a read that never ends, is no work. A launch entry with no UTC timestamp is too
-#     old to count. The shell bg_running passes stall_minutes always, so every caller has the bound.
-#     A background Bash call that is only swarm.sh waits (panes.py's swarm_wait: wait, watch, wait-pr or
-#     merge, each with an end of its own, and shell glue) counts at any age, so a conductor on a long
-#     watch is not stuck. A test suite still running in the pane has no such limit (test_running).
-#     A background Bash task whose launch result names its output file (.../tasks/<id>.output) counts
-#     only while a process holds that file open (task_ended, over /proc or lsof): once the task's shell
-#     and all it started have exited it is no life, notified or not, as on 2026-11-15, when three
-#     builders sat idle for 3 hours on test runs that had ended. A file that is gone, or a process list
-#     that cannot be read, leaves the task counting.
 #   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
 #     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
 #     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
