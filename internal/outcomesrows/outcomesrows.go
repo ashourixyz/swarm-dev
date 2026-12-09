@@ -1,7 +1,7 @@
-// Package outcomesrows is the Go copy of bin/lib/outcomes_rows.py, the reader behind swarm.sh
-// outcomes' rows: one row per builder line of agents.tsv, with what events.tsv says happened to that
-// build. Nothing runs it yet: outcomes_rows.py still prints the rows, and the story that switches
-// outcomes to the binary deletes the Python.
+// Package outcomesrows is the reader behind swarm.sh outcomes' rows, through the binary's
+// _outcomes-rows entry: one row per builder line of agents.tsv, with what events.tsv says happened to
+// that build. It is bin/lib/outcomes_rows.py's rules in Go, and each name it gives a Python one
+// (slug_of, pulls, of, midnight) is that function of the Python it replaced.
 //
 // This file holds the build record and the events pairing: which escalation steps, tells, closes and
 // step-ups go to which build, and which builds are attempts. A build comes in with its slug, its start

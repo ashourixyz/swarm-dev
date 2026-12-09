@@ -97,7 +97,7 @@ for line in open(events, errors="ignore") if os.path.exists(events) else ():
 def rung_tokens(slug):
     # "<model> <tokens> $<est.>" per rung, lowest first; "<model> -" for a rung with no session in the logs.
     # ponytail: agents.tsv cuts names at 32 characters, so two slugs alike that far share their sessions
-    # here; read each session's worktree, as outcomes_rows does, if such slugs ever step up.
+    # here; read each session's worktree, as outcomes' row reader (internal/outcomesrows) does, if such slugs ever step up.
     got = collections.defaultdict(list)
     for f in (f for f in built[agent_name(slug)] if f[0] <= until):
         path = session_log(projects, f[6], archive) if f[3] == "claude" else ""

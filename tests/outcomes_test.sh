@@ -7,7 +7,8 @@
 # of a retried story gets its own PR: the last of the slug's PRs its own session log names. Last, each
 # build gets its own start, tokens by type, tells, closes and escalation steps. TZ is UTC, so a build
 # with no session log starts at a known time, except where a check sets another zone. Between them, a
-# fourth project pins kind and story_merged per story.
+# fourth project pins kind and story_merged per story. After them, a past verify build, and a step-up's
+# replaced build and its rung.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -361,6 +362,16 @@ printf '%s\n' $'2026-10-13\tverify\told-check\tclaude\thaiku\tmedium\t-' $'2026-
 vrun() { (cd "${V}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/nobin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
 check "a past verify build is still a row in outcomes" "$(vrun outcomes | tail -n +2 | cut -f2,5)" $'old-check\tverify'
 check "and flow counts it as a build" "$(vrun flow | awk '/^## / { f = $0 == "## throughput"; next } f && /^all\t/' | cut -f1,2)" $'all\t1'
+
+# A step-up (swarm.sh step-up) closes the build it replaced, with cause step-up:<trigger>, and the next
+# build is a rung of the same attempt. If the replaced build gets no close, or the rung counts as an
+# attempt of its own, this goes red.
+SU="${dir}/stepped"; mkdir -p "${SU}/.swarm"; git -C "${SU}" init -q
+printf '%s\n' $'2026-10-14\tcode-sonnet\tstepped\tclaude\tsonnet\tmedium\t-' $'2026-10-14\tcode\tstepped\tclaude\topus\thigh\t-' > "${SU}/.swarm/agents.tsv"
+printf '%s\n' $'2026-10-14T11:00:00Z\tescalate\tstepped\tw:1\tok (stalled: sonnet -> opus)' > "${SU}/.swarm/events.tsv"
+check "a step-up closes the build it replaced, and the next is the same attempt" \
+  "$(cd "${SU}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/nobin:${PATH}" bash "${SWARM}" outcomes | tail -n +2 | cut -f2,6,13,17,23)" \
+  "$(printf '%s\n' $'stepped\tsonnet\t1\t1\tstep-up:stalled' $'stepped\topus\t0\t1\t')"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -35,16 +35,15 @@ oj_meta() {
 # fx_outcomes_join_body — the join over outcomes_scene: every build's row, rework from the merged
 # search, the findings joined to the latest build on their PR (delta's escalate build takes the
 # code-review finding on #4), the damaged row skipped on stderr, and after a blank line the
-# recurring block. SWARM_ROWS is outcomes_rows' output over the scene, as outcomes_report reads it,
+# recurring block. SWARM_ROWS is the tree's row reader's output over the scene (outcomes_rows_of, in
+# tests/diff_fixtures_outcomes_rows.sh), as outcomes_report reads it,
 # with OJ_DAMAGED after it; SWARM_META is each slug's line, and the cut name's with no story.
 fx_outcomes_join_body() {
   local P="${ROOT}/proj" meta rows
   outcomes_scene
   meta="$(oj_meta alpha code low e1; oj_meta beta code '' e1; oj_meta delta code high e2; oj_meta gamma code '' e2
     printf '%s\t\t\t\t\t\n' "${OUTCOMES_CUT}"; oj_meta "${OUTCOMES_LONG}" docs '' e2)"
-  rows="$(TZ=UTC SWARM_DASH_NOW="${OUTCOMES_NOW}" SWARM_ESCALATE_MODEL=fable python3 "${TREE}/bin/lib/outcomes_rows.py" \
-    "${P}/.swarm/agents.tsv" "${P}/.swarm/events.tsv" 0000-00-00 "${ROOT}/claude-config/projects" "${OJ_BUILDER_ROLES}" \
-    "${P}/.swarm/sessions")"
+  rows="$(outcomes_rows_of 0000-00-00)"
   FX_ENV+=("SWARM_META=${meta}" "SWARM_ROWS=${rows}"$'\n'"${OJ_DAMAGED}" SWARM_REWORK_SINCE= \
     SWARM_BACKLOG_CONDUCTOR=conduct-backlog-proj SWARM_GH_CACHE="${P}/.swarm/gh-cache" SWARM_GH_FRESH= \
     "SWARM_FINDING_REVIEWERS=codex fallback code-review ci conductor lead skeptic critic split-critic escaped")
