@@ -25,7 +25,7 @@ SWARM_CODEX_RETRY_SECONDS	seam	bin/swarm.sh
 SWARM_CODEX_SECONDS	seam	bin/swarm.sh
 SWARM_CONDUCTOR_POLL	seam	bin/lib/agents.sh
 SWARM_CONDUCTOR_SLICE_MS	seam	bin/lib/agents.sh
-SWARM_DASH_NOW	seam	bin/lib/clock.py bin/lib/flow_ci_health.py internal/clock/clock.go
+SWARM_DASH_NOW	seam	bin/lib/clock.py internal/clock/clock.go
 SWARM_DEPS	handoff	bin/lib/flow_report.py bin/lib/reports.sh internal/sections/flow.go
 SWARM_DROPPED_FETCH_WAIT	seam	bin/lib/merge.sh
 SWARM_ESCALATE_MODEL	handoff	bin/lib/reports.sh cmd/swarm/outcomesrows.go

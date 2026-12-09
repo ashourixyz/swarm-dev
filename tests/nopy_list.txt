@@ -80,6 +80,7 @@ sign_blocked_body python3
 status_agents_body python3
 dataset_body python3
 flow_time_in_state_body python3
+flow_ci_health_body python3
 codex_web_body awk
 flow_holds_body python3
 flow_test_runs_body python3
