@@ -503,12 +503,15 @@ A parent's merge restacks each stacked child once.
 When reconcile sees every PR of a parent merged (in `swarm.sh merge`, or run by itself), it looks for the stories stacked on it.
 A story is stacked on it when it is ready, blocked or in review, its `depends_on` names the parent, and its open PR's body says `Merge after` one of the parent's PR URLs, matched as a whole word.
 A fork's PR on a branch of the same name does not count.
-With the child's builder open, reconcile tells it, as a nudge, to pull its branch, merge `origin/<base>` in, keep its own changes, re-run its tests and push.
+With the child's builder open, reconcile tells it, as a nudge, to pull its branch, fetch and merge `origin/<base>` in, keep its own changes, re-run its tests and push.
+In a repo with a `go.mod`, the nudge also has the builder run `go build ./... && go vet ./...` after the merge and before the push, since a story merged since the branch started can declare a name the branch declares too.
 Reconcile prints `restacked: <slug> <PR URL> (parent <p> merged): told <slug>`, and the conductor's review rule then starts the review on the new head.
 With no builder open, a base it cannot read, or a tell that failed or that a newer nudge replaced, reconcile prints why, and `wait --lead` lists the child as `restack: <slug> <PR URL> (parent <p> merged), exit: ...` ([reference-lead.md § The lead](reference-lead.md#the-lead)).
 `.swarm/restack/<slug>` records each merge handled, so a reconcile that sees the same merge again does nothing.
 A PR that gh cannot read is skipped with a line saying so, and the child's Stacked line still says what to do.
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
+Every builder's brief says to merge no other story's branch, not even a parent's its branch starts on, unless a Stacked line or a restack nudge names it.
+A parent's code reaches the child through the parent's own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges.
 
 **Stacking on a clash.** With `stack_on_clash = on`, a story need not wait for a story it only clashes with.
 A ready story with no open `depends_on`, no `held_by:` and no build yet looks at the stories whose `touches` clash with its own, in any epic, leaving out its parents and children.
@@ -898,6 +901,15 @@ after the PR opens push what is ready and put further points in the PR body, and
 `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md`, since a builder in another repo's worktree reads
 that repo's files, not this project's. `herdr agent read <slug> --source recent-unwrapped` shows what an agent
 is doing.
+
+**Go siblings.** When a story's touches name a `.go` file, its brief lists the stories that build beside it in the same Go package, one `sibling <slug> <package dir>` line each.
+Two stories whose touches name different files in one package do not clash, so they build at once, and a name both declare breaks only once both merge.
+A sibling is another story in review, building (an older swarm.sh's status), held with its PR, or ready with its `story/<slug>` branch made, which neither story depends on, and whose touches name a `.go` file in a folder of the same repo where this story's touches name one.
+The brief reads only the clone's branches, and `--refs` asks origin too, so it also names a sibling whose branch was pushed from another clone.
+Every such brief, with siblings or none, tells the builder to name every Go helper after its file, and before a push to build its branch merged with each ref `swarm.sh _go-siblings <slug> --refs` prints: each sibling's branch on origin as origin has it then, then always `origin/main`, where a sibling that merged has its files.
+Where `scripts/select-tests.sh --run` has the pre-push check (go-siblings-check), it runs that build.
+`_go-siblings` writes nothing, so it logs no event line.
+When it fails, the brief says so, with its first line.
 
 **Review before closing.** A PR that changes only board files (no code) gets one
 `swarm.sh codex-review` pass plus the lead's own reading, not repeated passes. A story is reviewed when its latest head has passed
