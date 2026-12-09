@@ -1,9 +1,10 @@
 // Package scarreview holds the rules of swarm.sh _scar-review: which of the lead's memory notes and
 // CLAUDE.md lines name swarm-dev, whether a change in the installed version covers each one, and the
-// edits and the issue draft that follow. A lead's notes gather workarounds for swarm-dev's gaps, and
-// once a release closes a gap the note still steers the lead; this review finds those.
+// edits and the issue draft that follow, and which of the lead's own scripts do a job swarm-dev now
+// does (scripts.go). A lead's notes gather workarounds for swarm-dev's gaps, and once a release closes
+// a gap the note still steers the lead; this review finds those.
 //
-// It reads no file and starts no process: cmd/swarm/scar_review.go reads the notes, the installed
+// It reads no file and starts no process: cmd/swarm/scar_review.go reads the notes and scripts, the installed
 // docs and the release notes, asks the user, and runs gh only after a yes.
 package scarreview
 
@@ -397,15 +398,16 @@ const lineMax = 120
 
 // Report is what Write prints the results against.
 type Report struct {
-	Version string // the installed version
-	From    string // the version the release notes start from; "" with no release notes
-	Skipped int    // the memory notes read that name no swarm-dev word
-	IDsOnly bool   // name each note or line by its id alone, so no note's text is printed
+	Version string   // the installed version
+	From    string   // the version the release notes start from; "" with no release notes
+	Skipped int      // the memory notes read that name no swarm-dev word
+	IDsOnly bool     // name each note or line by its id alone, so no note's text is printed
+	Scripts []Script // the lead's scripts, each with the job it does or none, in the order they were found
 }
 
 // Write writes the report: a header line, one line per result (covered, then unclear, then still
-// needed, each in the results' order) and a last line with the counts and the commands that act on
-// one. A note's text is shown only on the user's own terminal: the report goes to stdout.
+// needed, each in the results' order), one line per script in rep.Scripts, and a last line with the
+// counts and the commands that act on one. A note's text is shown only on the user's own terminal: the report goes to stdout.
 func Write(w io.Writer, rep Report, results []Result) error {
 	var b strings.Builder
 	b.WriteString(ReportHeader + "read on this machine against " + rep.Version)
@@ -421,10 +423,13 @@ func Write(w io.Writer, rep Report, results []Result) error {
 			}
 		}
 	}
+	for _, sc := range rep.Scripts {
+		b.WriteString(scriptLine(sc) + "\n")
+	}
 	c, u, s := Counts(results)
 	fmt.Fprintf(&b, "%s%d covered, %d unclear, %d still needed, of %d that name swarm-dev (memory notes left out, with no swarm-dev word: %d). "+
-		"%sDelete a covered one: swarm.sh _scar-review delete <id>. Draft an issue for a still-needed one: swarm.sh _scar-review issue <id>.\n",
-		ReportFooter, c, u, s, len(results), rep.Skipped, idsNote(rep.IDsOnly))
+		"%s%sDelete a covered one: swarm.sh _scar-review delete <id>. Draft an issue for a still-needed one: swarm.sh _scar-review issue <id>.\n",
+		ReportFooter, c, u, s, len(results), rep.Skipped, scriptsNote(rep.Scripts), idsNote(rep.IDsOnly))
 	_, err := io.WriteString(w, b.String())
 	return err
 }

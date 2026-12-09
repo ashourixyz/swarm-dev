@@ -1043,7 +1043,15 @@ Each one gets a verdict against the installed version's `AGENTS.md` and `docs/*.
 It matches only the exact PR or issue number on the plugin's repo.
 The report prints one line per note or line, by id (`memory:<file>`, `user-claude:<n>` or `project-claude:<n>`), then a `Lead notes:` line with the counts and how many memory notes it left out.
 It writes nothing and runs no gh.
-With `--upgrade`, as `swarm.sh upgrade` runs it, it prints nothing when no note or line names swarm-dev, and names each one by its id alone, since upgrade's log keeps what it prints.
+It also lists the lead's own scripts: each regular file with an execute bit in the memory folder, a folder below it, or the project's `.swarm/`, past dot names and symlinks.
+A script's `script:` line names the swarm-dev command or change that now does its job, with a prompt to delete it, when its file name or its first `#` comment names a known job.
+The jobs are a table in Go (`internal/scarreview/scripts.go`), one row each, such as a lock steward, whose job board-lock-stale now does.
+A job matches on two words, one of them swarm-dev's own (board, swarm, PR, review, test, lead), so a script such as `unlock-keychain.sh` gets no suggestion.
+A script that does no known job is listed with no suggestion.
+It reads a script's first comment only to match a job, never prints it, and reads none from a file over 1 MiB.
+The last line counts the scripts that do a known job, of all it lists, when it lists any.
+`delete` and `issue` act on notes and lines alone: the lead deletes a script by hand, and only on the user's yes.
+With `--upgrade`, as `swarm.sh upgrade` runs it, it prints nothing when no note or line names swarm-dev and no script is there to list, and names each one by its id alone, since upgrade's log keeps what it prints.
 `delete <id>` shows the note or line and asks; only a `y` or `yes` on stdin deletes it.
 First it keeps a copy of the file as it was in the project's `.swarm/scar-review/`, readable by the user alone, then it deletes the note, with its line in `MEMORY.md` (a copy of that kept too), or takes out the one line of `CLAUDE.md`.
 A no, or no answer, leaves every file as it was, and so does a note or line that changed, or became a symlink, while it asked.
