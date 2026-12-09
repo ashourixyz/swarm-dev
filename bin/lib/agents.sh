@@ -1749,13 +1749,13 @@ WAIT_NOT_IDLE=5
 # timed_out <stderr file> — true when herdr's failed agent wait only timed out.
 timed_out() { grep -q '"timeout"' "$1"; }
 
-# herdr_events <target> <timeout-ms> — herdr_events.py on herdr's event stream at HERDR_SOCKET_PATH
-# (herdr sets it in every pane): print idle, blocked, done or gone the moment the agent reaches it, or
-# fail with 3 at the timeout; any other failure (2 with no socket or no stream, when herdr_events.py
-# prints how much of <timeout-ms> is left) sends the caller to herdr agent wait.
+# herdr_events <target> <timeout-ms> — the binary's _herdr-events (internal/herdrwait) on herdr's event
+# stream at HERDR_SOCKET_PATH (herdr sets it in every pane): print idle, blocked, done or gone the
+# moment the agent reaches it, or fail with 3 at the timeout; any other failure (2 with no socket or no
+# stream, when _herdr-events prints how much of <timeout-ms> is left) sends the caller to herdr agent wait.
 herdr_events() {
   [[ -S "${HERDR_SOCKET_PATH:-}" ]] || return 2
-  python3 "${SWARM_HOME}/bin/lib/herdr_events.py" "${HERDR_SOCKET_PATH}" "$1" "$2"
+  binary_run _herdr-events "${HERDR_SOCKET_PATH}" "$1" "$2"
 }
 
 # herdr_step <target> <ms> <err> — one step of herdr_wait: herdr's event stream (herdr_events) for
@@ -1770,7 +1770,7 @@ herdr_step() {
     0) echo "${out}"; return 0 ;;
     3) return 1 ;;
   esac
-  [[ ! "${out}" =~ ^[0-9]+$ ]] || ms="${out}"   # what herdr_events.py left of the step
+  [[ ! "${out}" =~ ^[0-9]+$ ]] || ms="${out}"   # what _herdr-events left of the step
   if out="$(herdr agent wait "${target}" --timeout "${ms}" 2>"${err}")"; then
     json "d['result']['agent']['agent_status']" <<< "${out}" && return 0
     return 2
