@@ -396,8 +396,9 @@ Repeat until a step below says stop:
      `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` line means an open PR of
      a ready or in-review story an agent builds conflicts with its base, so its checks will never run.
      Send its builder a file asking it to pull its branch first (`git pull --ff-only origin story/<slug>`),
-     since the PR's head may be GitHub's merge of the base, then merge the base in and push, with
-     `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background. With `--idle` the
+     since the PR's head may be GitHub's merge of the base, then merge the base in and push.
+     Put in it the line `swarm.sh _stack-text push <base>` prints, which tells the builder to push a clean merge at once and leave its testing to CI.
+     Send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background. With `--idle` the
      wait exits 0 only when it prints `idle` or `done`, once the builder's turn is over. A wait that times out or prints anything but `idle` or `done` (`stuck:`, `auth`, `waiting`, `gone`) sends nothing: deal with what it printed, then send the file again the same way. If no builder is open, start one in the
      story's worktree with `swarm.sh agent`, as the `kept:` arm says. If the story has no worktree, add
      one on the PR's branch first: `git -C <repo> fetch origin story/<slug>`, then

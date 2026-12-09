@@ -108,7 +108,7 @@ is "the nudge names the parent's PR, the child's and the base to merge in" "yes|
 # If the nudge drops the go build and vet step, or names it after the push, a restacked builder pushes
 # a merge whose Go may not build (a sibling story's file redeclaring a name), and this goes red.
 is "the nudge has the builder build and vet the Go after the base merge, before the push" "yes" \
-  "$(awk '/git merge origin\/main/ { m = NR } /go build \.\/\.\.\. && go vet \.\/\.\.\./ { b = NR } /and push\./ { p = NR } END { print (m && b > m && p > b) ? "yes" : "no" }' <<< "${nudge}")"
+  "$(awk '/git merge origin\/main/ { m = NR } /go build \.\/\.\.\. && go vet \.\/\.\.\./ { b = NR } /push that merge at once/ { p = NR } END { print (m && b > m && p > b) ? "yes" : "no" }' <<< "${nudge}")"
 # If reconcile stops recording the parent beside the nudge, the guard refuses c1's builder a merge of
 # story/p, and this goes red.
 is "the nudge's parent is in c1's .swarm/stack/c1, which the guard reads" "story/p" "$(cat "${P}/.swarm/stack/c1" 2>&1)"

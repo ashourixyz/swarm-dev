@@ -417,7 +417,12 @@ A builder whose PR
 conflicts with its base merges its base in, resolves it, reruns the tests and pushes; a conflict
 never sends a story back to `ready`. A builder merges the base in only on a conflict or when a
 swarm.sh line says to (a Stacked line, a merge refusal, a nudge), never just because the base moved:
-`swarm.sh merge` brings the base in itself at merge time, and each merge-in reruns CI. The conductor sends that as a `nudge` tell, which is not a
+`swarm.sh merge` brings the base in itself at merge time, and each merge-in reruns CI.
+After a merge of the base that git made clean, with no change of its own, a builder pushes at once and waits on CI with `wait-pr`, running no local test.
+It runs local tests only for the files it changed, such as a conflict it resolved.
+The builder's brief, the restack nudge, a conductor's Stacked-line nudge to merge the base and every conflict nudge carry that rule, from `swarm.sh _stack-text push <base>`.
+Where the worktree has `scripts/select-tests.sh`, its `--run` runs no test file on a branch whose only new commits are such merges, and says why.
+The conductor sends a nudge to merge the base in as a `nudge` tell, which is not a
 review round, and starts a builder in the story's worktree when the one it had was closed after
 `swarm.sh review`. The conductor sends every nudge its brief names as
 `swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>`, run in the background,
