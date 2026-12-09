@@ -200,5 +200,18 @@ before="$(wc -l < "${P}/.swarm/gh-calls.tsv")"
 (cd "${P}" && PATH="${dir}/stub:${PATH}" env -u HERDR_ENV -u SWARM_GH_VIA SWARM_PROJECT="${Q}" SWARM_FLOW_SECTIONS=gh_calls bash "${REPO}/bin/swarm.sh" flow --since 2026-10-01 > /dev/null)
 check "a command for another project logs its gh calls there, not in the cwd's" "$(wc -l < "${P}/.swarm/gh-calls.tsv")|$(cut -f3 "${Q}/.swarm/gh-calls.tsv" | sort -u)" "${before}|swarm.sh flow"
 
+# The stop day and a role named twice. --since 2026-10-01 stops the walk at a line before 2026-09-29;
+# one on 2026-09-29 is read on past, so the in-window line written before it counts, and the walk
+# stops at the 09-28 line. b1 is named twice in agents.tsv, and the last line's role counts.
+R="${dir}/stop"; mkdir -p "${R}/.swarm"; git -C "${R}" init -q; R="$(cd "${R}" && pwd -P)"
+printf '%s\n' $'2026-10-01\tcode\tb1\tclaude\topus\thigh\ts1' $'2026-10-01\tconduct\tb1\tclaude\topus\thigh\ts2' > "${R}/.swarm/agents.tsv"
+printf '%s\n' $'2026-10-01T09:00:00Z\tb1\t-\tpr list\tgraphql\t-\t0' $'2026-09-28T10:00:00Z\tb1\t-\tpr view\tgraphql\t-\t0' \
+  $'2026-10-01T10:00:00Z\tb1\t-\tpr view\tgraphql\t-\t0' $'2026-09-29T10:00:00Z\tb1\t-\tpr view\tgraphql\t-\t0' > "${R}/.swarm/gh-calls.tsv"
+check "a line on the stop day never ends the walk, and an agent named twice takes its last line's role" \
+  "$(cd "${R}" && PATH="${dir}/stub:${PATH}" env -u HERDR_ENV -u SWARM_GH_VIA -u SWARM_PROJECT -u SWARM_AGENT -u SWARM_GH_CALLER SWARM_FLOW_SECTIONS=gh_calls bash "${REPO}/bin/swarm.sh" flow --since 2026-10-01 --until 2026-10-01 | grep -v '^# ')" \
+  "$(printf '%s\n' "## gh_calls" $'hour\tapi\trole\truns\tmany\tshare' \
+  $'2026-10-01 10:00\tgraphql\t(all)\t1\t0\t<0.1%' $'2026-10-01 10:00\tgraphql\tconduct\t1\t0\t<0.1%' '' \
+  $'hour\tapi\tsubcommand\truns\tmany\tshare' $'2026-10-01 10:00\tgraphql\t(all)\t1\t0\t<0.1%' $'2026-10-01 10:00\tgraphql\tpr view\t1\t0\t<0.1%')"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

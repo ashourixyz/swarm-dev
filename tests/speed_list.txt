@@ -11,6 +11,7 @@ fix_main_slug_story_planner
 flow_sections
 gate_next_cached
 goal_entry
+flow_gh_calls
 handover
 herdr_events_idle
 hook_idle
