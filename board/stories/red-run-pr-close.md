@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 depends_on: []
 touches: [internal/review/, bin/lib/build.sh:review pass]
 estimate_lines: 140

@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 depends_on: []
 touches: [internal/review/, bin/lib/build.sh:review-agent worktree, docs/reference-planning.md:one repo per story]
 estimate_lines: 180
