@@ -52,11 +52,6 @@ const (
 	flowIncidentsDoneLast  = 9
 )
 
-// flowIncidentsOverflow is the text of the one error pyfmt.LocalDate gives where Python raises an
-// OverflowError, which flow_incidents.py did not catch; every other is a ValueError, which it did.
-// pyfmt's time tests pin the text to what python3 printed.
-const flowIncidentsOverflow = "date value out of range"
-
 // flowIncidentsStall is one row of the stall table.
 type flowIncidentsStall struct {
 	time, agent string
@@ -193,8 +188,8 @@ func flowIncidentsCount(lines [][]string, epicOf map[string]string, since, until
 			continue
 		}
 		day, err := pyfmt.LocalDate(at)
-		if err != nil && err.Error() == flowIncidentsOverflow {
-			return t, err
+		if errors.Is(err, pyfmt.ErrDateRange) {
+			return t, err // an OverflowError, which the Python does not catch
 		}
 		if err != nil || day < since || day > until {
 			continue // a ValueError, which the Python skips, or a day outside the window
