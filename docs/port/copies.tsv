@@ -17,7 +17,6 @@
 clock	bin/lib/flow_ci_health.py	py
 clock	bin/lib/flow_features.py	py
 clock	bin/lib/flow_merge_ins.py	py
-clock	bin/lib/flow_panes.py	py
 clock	bin/lib/gh_cache.py	py
 clock	bin/lib/outcomes_join.py	py
 clock	bin/lib/report.py	py
@@ -28,7 +27,6 @@ events_outcome	bin/lib/flow_holds.py	py
 events_outcome	bin/lib/flow_idle_slots.py	py
 events_outcome	bin/lib/flow_lead_queue.py	py
 events_outcome	bin/lib/flow_merges.py	py
-events_outcome	bin/lib/flow_panes.py	py
 events_outcome	bin/lib/flow_review_loops.py	py
 events_outcome	bin/lib/flow_reviewers.py	py
 events_outcome	bin/lib/flow_start_failures.py	py
