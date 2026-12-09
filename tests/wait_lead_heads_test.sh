@@ -431,7 +431,7 @@ check "having written the story" test -f "${F}"
 
 # fix_main's lock is held, so a run waits on it and writes nothing before it is killed.
 based; rm -f "${FX:?}/ps"; echo "${B1}" > "${FX}/base.main"; red_run "${B1}"
-mkdir -p "${P}/.swarm/fix-main.o-r-main.lock"
+mkdir -p "${P}/.swarm/fix-main.o-r-main.lock"; echo "$$ 2026-12-08T09:08:00Z" > "${P}/.swarm/fix-main.o-r-main.lock/holder"
 lead SWARM_LOCK_WAIT=60 0
 check "a run starts" test "$(fix_runs "${B1}")" == 1
 again; lead SWARM_LOCK_WAIT=60 0
@@ -450,14 +450,14 @@ check "after two failed runs the line names the lead's check" test "$(out)|$(rc)
 check "and no third run starts" test "$(fix_runs "${B1}")" == 2
 check "the log says the second run failed too" grep -qx 'wait --lead: run 2 of 2 ended with no main-red logged: it failed' \
   "${P}/.swarm/lead/fix-main-${B1:0:7}.log"
-rmdir "${P}/.swarm/fix-main.o-r-main.lock"
+rm -r "${P}/.swarm/fix-main.o-r-main.lock"
 
 # A merge's fix_main logs the red while a run waits on the lock: once it has the lock, the run writes nothing.
 based; rm -f "${FX:?}/ps"; echo "${B1}" > "${FX}/base.main"; red_run "${B1}"
-mkdir -p "${P}/.swarm/fix-main.o-r-main.lock"
+mkdir -p "${P}/.swarm/fix-main.o-r-main.lock"; echo "$$ 2026-12-08T09:08:00Z" > "${P}/.swarm/fix-main.o-r-main.lock/holder"
 lead SWARM_LOCK_WAIT=60 0
 printf '%s\tmain-red\t%s\t-\to/r main test (failure)\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${B1}" >> "${P}/.swarm/events.tsv"
-rmdir "${P}/.swarm/fix-main.o-r-main.lock"
+rm -r "${P}/.swarm/fix-main.o-r-main.lock"
 check "a run whose red a merge logged while it waited ends" fix_done "${B1}"
 check "having written no story" test ! -e "${F}"
 check "and no second main-red" test "$(main_reds "${B1}")" == 1

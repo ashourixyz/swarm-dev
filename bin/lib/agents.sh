@@ -11,6 +11,8 @@
 #     brief left unsent in it (InputBox, UnsentBrief), and what a stuck pane waits on (StuckKind).
 #   internal/signing: whether the signer git uses in a worktree can sign its uncommitted work
 #     unprompted (Probe), which sign_blocked runs.
+#   internal/statusagents: status's Agents rows (the binary's _status-agents entry), which show an idle
+#     Claude agent whose login expired as auth, and one whose pane is on the usage-limit screen as usage-limit.
 
 # bin/lib/stall.py: the one stall rule and agent-to-story mapping, shared by `wait --stall` and the readers
 # that import it. herdr gives no time an agent entered its state, so a
@@ -932,7 +934,7 @@ record_agent() {
   # loses this line.
   state_lock "${AGENTS_LOG}.lock"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F)" "$1" "$2" "$3" "$4" "$5" "${6:--}" >> "${AGENTS_LOG}" || rc=$?
-  rmdir "${AGENTS_LOG}.lock"
+  state_unlock "${AGENTS_LOG}.lock"
   # The version it starts on, for upgrade to print; one it cannot write reads as unknown there.
   # Read first, so a failed read never leaves an empty file in place of the last one.
   local v
@@ -1362,7 +1364,7 @@ stop_id() {
 # stop. It is the same stop when its turn is, or, with no prompt above it left in the window (the
 # window scrolled), when its line is. So a stop after a new prompt (a resume) is logged even with no
 # stop-free read between. The read and the write are under PANE_DIR/<name>.lock (mkdir(2), through
-# perl as in state_lock), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
+# perl, as uutils mkdir lets two racers both through), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
 # both empty.
 # ponytail: a lock a killed reader left is broken after a minute.
 pane_check() {
@@ -2162,7 +2164,7 @@ note_wake_left() {
   echo "${left}"
 }
 
-# note_lock <base> — take <base>.lock (mkdir through perl, as state_lock), clearing one a killed tell
+# note_lock <base> — take <base>.lock (mkdir(2) through perl, as uutils mkdir lets two racers both through), clearing one a killed tell
 # left over a minute ago; fails after 5 s.
 note_lock() {
   local i

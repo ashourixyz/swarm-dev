@@ -85,6 +85,9 @@ die() {
 # Set only by main, in the subshell a logged command runs in; never taken from the environment.
 DIE_FILE=""
 DIE_LEVEL=-1
+# CALL_LINE: this swarm.sh's command and its arguments, as main was given them, which a board lock's
+# holder file names (state_lock); set only by main.
+CALL_LINE=""
 
 # event_fields <key=value>... — fields for the logged command's line, which main appends after its
 # outcome (append_event's tail). Like die's line, they are kept only at the command's own level, and
@@ -1570,6 +1573,7 @@ main_signal() {
 # command kept with event_fields while it ran.
 main() {
   local rc why a n f fields=()
+  CALL_LINE="$*"
   [[ "${1:-}" != init ]] || init_check
   EV_CMD="${1:-}"; EV_TARGET=""; EV_OK=""; EV_ERR=/dev/null; EV_CHILD=""; EV_FIELDS=""; EV_FLD=""
   # upgrade's starter only detaches its worker (SWARM_UPGRADE_WORKER), which logs the run's one event.

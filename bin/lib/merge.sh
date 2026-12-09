@@ -2518,7 +2518,7 @@ that broke with no new commit, does that."
   said="$(mktemp "${PROJECT_DIR}/.swarm/fix-main.XXXXXX")" || said=/dev/null
   ( state_lock "${lock}"
     # shellcheck disable=SC2064 # the path is fixed now
-    trap "rmdir '${lock}' 2>/dev/null || true" EXIT
+    trap "state_unlock '${lock}' 2>/dev/null || true" EXIT
   # Logged while this run read the logs (a merge's fix_main, or wait --lead's run): that one wrote the story.
   ! grep -qxF "${sha}" <<< "$(key_reds "${key}" live)" || { echo "main-red ${sha:0:7} is logged already: no second story or main-red line"; exit 0; }
   [[ -e "${f}" ]] || {
@@ -2730,7 +2730,7 @@ clear_red_main() {
   lock="$(fix_lock "$1")" || return 1
   ( state_lock "${lock}"
     # shellcheck disable=SC2064 # the path is fixed now
-    trap "rmdir '${lock}' 2>/dev/null || true" EXIT
+    trap "state_unlock '${lock}' 2>/dev/null || true" EXIT
     [[ "$(red_mains | awk -v k="$1" '$2 " " $3 == k { s = $1 } END { print s }')" == "${line%% *}" ]] || exit 0
     record_event main-green "$2" "$1 ${line%% *}"
     retire_fixes "$1" - "$3" )
