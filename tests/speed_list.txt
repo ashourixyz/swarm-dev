@@ -24,6 +24,7 @@ resend_delivery
 restart_took
 retro_lists
 retro_sections
+screen_tell_typed
 session_state_waiting
 session_took_log
 status
@@ -34,5 +35,6 @@ trusted_git
 turn_over_ended
 unblock_scan
 usage
+watch_waiting
 where
 finished_story_merge
