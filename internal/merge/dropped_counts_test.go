@@ -250,12 +250,12 @@ func TestDroppedExtended(t *testing.T) {
 			for i, e := range r.found {
 				before[i] = droppedListed(e.spare)
 			}
-			got, err := droppedExtended(left, r.found, nil) // no own edits: only extending lines clear
+			got, _, err := droppedExtended(left, r.found, nil) // no own edits: only extending lines clear
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Equal(got, r.want) {
-				t.Errorf("got %q, want %q", got, r.want)
+			if lines := droppedLinesOf(got); !slices.Equal(lines, r.want) {
+				t.Errorf("got %q, want %q", lines, r.want)
 			}
 			for i, e := range r.found {
 				if after := droppedListed(e.spare); after != before[i] {

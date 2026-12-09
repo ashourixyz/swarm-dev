@@ -408,8 +408,23 @@ A commit that only moves the edit's new line, in one hunk that only removes it a
 An earlier merge of the PR's that undid an edit counts as such a commit, though a merge's own changes are never an edit that clears a line.
 A dropped line that clears by extending itself with one of those edits made in it, or a longer line that extends that, uses up that edit too.
 A resolution that kept the PR's line and lost the base's edit still prints.
-So does a line that only a merge changed, which no commit of the PR's own touched, as all eight of [#1068](https://github.com/redscaresu/swarm-dev/pull/1068)'s were, and a line the PR's commits deleted outright.
+So does a line that only a merge changed, which no commit of the PR's own touched, as all eight of [#1068](https://github.com/redscaresu/swarm-dev/pull/1068)'s were.
 The same limits apply as for an extended line: a line of fewer than three words never clears, and each head line the PR added stands in for one dropped line.
+A line that a commit of the PR's own removed does not count either, for the copies that commit removed.
+The commit must be an ordinary one, not a merge, and its parent must hold at least as many copies of the line as the base side of the merge that dropped it.
+So a copy the base added that the PR's side never held still prints.
+That covers a stacked build whose own commit deleted or rewrote its parent's lines before the parent's squash reached the base, and whose merge of the base kept that change, as on [#1083](https://github.com/ashourixyz/swarm-dev/pull/1083).
+It also covers a builder who puts a dropped line back and then removes it in a commit of its own, as on [#1649](https://github.com/ashourixyz/swarm-dev/pull/1649).
+So a change to a base line that a merge's resolution made can be made again in an ordinary commit, where the PR's own diff shows it.
+A removal that a later commit or merge undid, by adding the line back, clears nothing.
+Nor does a removal whose copy an edit of the PR's own already cleared, so one rewrite never clears two dropped copies.
+A removal made before the merge clears a line only where the merge base of the merge's two parents has no copy of it, as for an edit: the count above already lets the PR remove a copy that merge base has, and a copy the PR added and took out again cannot be told from one the base added.
+It also clears no more copies than the PR's side of the merge held fewer than the base's side, so removing an extra copy of the PR's own never clears a copy the merge lost.
+A removal after the merge must come after it in the PR's history, so a removal on another branch that the merge does not hold clears nothing.
+The file is read only under the head's name for it, or the merge's where the head has no such file, and only since the file was last made there.
+So a removal from a file the PR renamed is not seen, and another file at that name, before or after, never stands for it.
+A merge counts as a merge by its own parents, so a merge's resolution never passes as the PR's own removal.
+A line that only a merge's resolution rewrote still prints, since the base's own change to it may be lost.
 When
 `dropped-lines` prints lines, `merge` holds the PR for you, with the count and the first
 line: `held: <slug> (dropped base lines: <n>, first <file>: <text>); the builder restores them in a
