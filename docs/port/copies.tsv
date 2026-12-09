@@ -29,7 +29,6 @@ events_outcome	bin/lib/flow_lead_queue.py	py
 events_outcome	bin/lib/flow_merges.py	py
 events_outcome	bin/lib/flow_review_loops.py	py
 events_outcome	bin/lib/flow_reviewers.py	py
-events_outcome	bin/lib/flow_tell_refusals.py	py
 events_outcome	bin/lib/flow_throughput.py	py
 events_outcome	bin/lib/outcomes_join.py	py
 events_outcome	bin/lib/touches_rows.py	py
@@ -67,7 +66,6 @@ report	bin/lib/flow_model_fit.py	py
 report	bin/lib/flow_predictions.py	py
 report	bin/lib/flow_review_loops.py	py
 report	bin/lib/flow_reviewers.py	py
-report	bin/lib/flow_tell_refusals.py	py
 report	bin/lib/flow_throughput.py	py
 report	bin/lib/outcomes_join.py	py
 report	bin/lib/recurring.py	py
