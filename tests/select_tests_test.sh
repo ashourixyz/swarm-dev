@@ -94,6 +94,8 @@ echo 'echo floor' > "${G}/tests/finish_test.sh"
 for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # sign_blocked's _sign-blocked row (internal/signing/** and cmd/swarm/sign_blocked*.go) names this too.
 echo 'echo floor' > "${G}/tests/agent_liveness_test.sh"
+# A pane codex's start flags' row (internal/codexstart/** cmd/swarm/codex_web*.go) names this too.
+echo 'echo floor' > "${G}/tests/codex_test.sh"
 # lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
 for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
