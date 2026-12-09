@@ -52,8 +52,9 @@ func init() {
 // stallsCmd is swarm.sh stalls: it reads the board, its state, events.tsv, the findings files, the
 // open story PRs and herdr's conductors, and prints stalls.Lines, one stall a line. It writes no file
 // and takes no lock. gh is read only for a story with a findings file, and not at all while the saved
-// API budget is spent; herdr only when a ready story's conductor runs, or a story's step-up failed
-// with its .step-up marker left (stepUps). A read that fails is said on
+// API budget is spent; herdr only when a ready story's conductor runs, a story's step-up failed
+// with its .step-up marker left (stepUps), or a review agent may sit idle with no review file
+// (reviewAgents, which also reads agents.tsv, its session log and its brief). A read that fails is said on
 // stderr and leaves its stalls out. With --ready it prints stalls.ReadyLines in their place: it also
 // reads the findings files of stories in review, each story's costs: and the board's HLDs, and never
 // herdr. It exits 0, or 1 when the board cannot be read.
@@ -74,6 +75,9 @@ func stallsCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 	r.prs(&b)
 	if !ready {
 		r.stepUps(&b, runner)
+		if err := r.reviewAgents(&b, runner, func() ([]byte, error) { return runner.Agents(stallsHerdrBound) }); err != nil {
+			r.warn(err.Error() + ", so no idle review agent is listed")
+		}
 	}
 	lines := stalls.Lines(b)
 	if ready {
@@ -174,6 +178,11 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 			if text, err := st.ReadFile(r.project(".swarm", "reviews", slug+boardFileExt)); err == nil {
 				s.Review = &stalls.Review{Text: string(text), MTime: r.mtime(r.project(".swarm", "reviews", slug+boardFileExt))}
 			}
+		}
+		if fm["status"] == "ready" || fm["status"] == "review" {
+			s.Findings = r.exists(r.project(".swarm", "reviews", slug+boardFileExt))
+			s.Stopped = r.exists(r.project(".swarm", "reviews", slug+".stop"+boardFileExt))
+			s.Briefed = r.exists(r.project(".swarm", "briefs", "review-"+slug+boardFileExt))
 		}
 		if r.ready {
 			text, err := st.ReadFile(p)

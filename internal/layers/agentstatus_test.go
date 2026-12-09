@@ -37,7 +37,7 @@ var statusAllowed = []statusPlace{
 	{"internal/resend", "statusOf", "resend_pass: herdr's idle picks whose pane to read; the session log decides"},
 	{"internal/stuckrows", "listedStatus", "prompt_lines: herdr's blocked, idle or done picks whose pane to read; the pane decides"},
 	{"internal/statusagents", "const keyStatus", "status's between-turns rows: herdr's done or idle, while a busy session's log shows its turn ended with only swarm.sh waits live (bgtasks.Between decides)"},
-	{"internal/stalls", "type herdrList", "stalls' idle: lines: herdr's idle or done says a story's conductor has ended its turn"},
+	{"internal/stalls", "type herdrList", "stalls' idle: and review-idle: lines: herdr's idle or done says a story's conductor, or its review agent, has ended its turn; a review agent's session log decides how long ago"},
 }
 
 // The one place that may call panes.AgentState with a nil session: tidyPanes closes empty panes and

@@ -422,7 +422,10 @@ Repeat until a step below says stop:
      waits for <p> to merge` why (after `swarm: `) waits for <p>'s merge, and a builder that pushed nothing gets one
      nudge.
      A why that quotes a line from the agent's `swarm.sh merge` goes by **Your own story merges**, below step 3.
-     The line goes once a review agent starts on the story again or it leaves the board. A
+     The line goes once a review agent starts on the story again or it leaves the board.
+     A `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: <exit>` line is a review agent whose turn ended `stall_minutes` ago with no review file and no stop note, often on a question to nobody.
+     Read its pane once (`herdr agent read review-<slug>`), then run the exit: close it, and start the review again with its PR URL.
+     A
      `planned: <epic> (<names> done), exit: /swarm-dev:plan-epic <epic>` line means every agent
      open in that plan's tab has written its output, so the step they ran is over. Run the exit
      (`/swarm-dev:plan-hld <hld>` for an HLD's plan). It reuses those outputs and goes on to the
