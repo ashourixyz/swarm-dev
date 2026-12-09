@@ -178,10 +178,10 @@ check "a TERM leaves nothing of the command running" gone
 read -r code took <<< "$(term_pid wait s1)"
 check "a TERM to the pid stops a long wait at once, with exit 143" test "${code}" -eq 143 -a "${took}" -le "${AT_ONCE}"
 
-# The read-only commands, written out here: READ_ONLY_COMMANDS must be exactly this (with bin/readonly/
-# matching tests/readonly/, below), so a command that changes state (story, say) cannot be declared
-# read-only without this test changing too.
-RO_EXPECTED="base cost config dataset dropped-lines flow retro features findings grants review-yield lessons next outcomes policy status where swarms wait wait-pr watch _base _brief _name _conductor _board-rel _role _pane _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _session-mtime _stuck-rows _dropped-lines _union-file _mtime _step-up _step _review-red-scan _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle"
+# The read-only commands, written out here: READ_ONLY_COMMANDS must be exactly this, so a command
+# that changes state (story, say) cannot be declared read-only without this test changing too.
+RO_EXPECTED="base cost config dataset dropped-lines flow retro features findings grants review-yield lessons next outcomes policy status where swarms wait wait-pr watch _base _brief _name _conductor _board-rel _role _pane _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _mtime _step-up _step _review-red-scan _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
+# bin/readonly/ must match tests/readonly/, as below.
 ro_sorted() { tr ' ' '\n' | grep -v '^$' | sort | tr '\n' ' '; }
 # A new read-only command is a file bin/readonly/<name>, and tests/readonly/<name>, an empty file, is
 # this test's own copy of it. ro_files <dir> — the names of <dir>'s files, one a line; a name holding a

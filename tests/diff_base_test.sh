@@ -9,13 +9,20 @@
 # run, and --base with --stage, or --branch without --base, is a bad argument. (3) A merge group:
 # diff-run-branches.sh names the head branch of each queue entry up to the group's head commit and
 # no later one, so the group's two story PRs, each with an entry for its own change, pass; with one
-# entry removed the run is red, naming that PR's change. A pull_request run names its own head branch,
-# and a group whose head is in no entry is an error. (4) In .github/workflows/diff-run.yml the gate
+# entry removed the run is red, naming that PR's change. A story whose PR the base has merged is left
+# out, with one line naming its entry and why: one whose entry the base holds with the same bytes, so a
+# group whose base merged a PR the queue still lists passes, and one that has left the board. A story
+# whose entry the head changed from the base's, one still on the board and one the board never held
+# are kept. A pull_request run names its own head branch; a group whose head is in no entry, no
+# BASE_SHA and a base git cannot read are errors. (4) In .github/workflows/diff-run.yml the gate
 # step runs the base's copy of scripts/board-only.sh, and every step after it runs only when the gate
 # says the PR is not board-only, so a board-only PR skips them. (5) A background step's calls are a
 # stream of their own under --base, as without it: a call changed within a step is red by the step's
 # label, passes once the head story's entry names that stream's lines, and a step only one tree has
 # is red. Under --times, a repeat that differs from its own tree's first run is red under --base too.
+# (6) pr: is optional: an entry with none applies to its story's branch, and the run names its PR by
+# that branch, and two entries with none do not clash. A pr: that is not a number is refused, and so
+# are two entries that give the same one.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -48,6 +55,7 @@ FX
 git -C "${HEAD}" init -q -b story/a
 git -C "${HEAD}" -c user.name=t -c user.email=t@t add -A
 git -C "${HEAD}" -c user.name=t -c user.email=t@t commit -q -m base
+FIRST="$(git -C "${HEAD}" rev-parse HEAD)"   # a base with no allow entry
 # commit <msg> — commit everything in the head checkout.
 commit() { git -C "${HEAD}" add -A && git -C "${HEAD}" -c user.name=t -c user.email=t@t commit -q -m "$1"; }
 # probe <base's output> <head's output> — what fx_probe prints on each tree, a line a word.
@@ -76,11 +84,13 @@ lacks() { if grep -qF -- "$2" "${ROOT}/out"; then bad "$1" "a line '$2'"; else o
 
 FENCE='```'
 # entry <slug> <pr> <old> <new> — the head's scripts/allow/stage-1/<slug>.md: one probe stdout hunk
-# that turns the line <old> into <new>.
+# that turns the line <old> into <new>. An empty <pr> leaves the pr: line out.
 entry() {
+  local pr_line=""
+  [[ -z "$2" ]] || pr_line="pr: $2"$'\n'
   mkdir -p "${HEAD}/scripts/allow/stage-1"
-  printf -- '---\nstory: %s\npr: %s\nkind: stage\n---\n\n# %s\n\n## probe stdout\n\n%s\n-%s\n+%s\n%s\n' \
-    "$1" "$2" "$1" "${FENCE}diff" "$3" "$4" "${FENCE}" > "${HEAD}/scripts/allow/stage-1/$1.md"
+  printf -- '---\nstory: %s\n%skind: stage\n---\n\n# %s\n\n## probe stdout\n\n%s\n-%s\n+%s\n%s\n' \
+    "$1" "${pr_line}" "$1" "${FENCE}diff" "$3" "$4" "${FENCE}" > "${HEAD}/scripts/allow/stage-1/$1.md"
 }
 drop() { rm -f "${HEAD}/scripts/allow/stage-1/$1.md"; }
 
@@ -123,29 +133,80 @@ cat <<'JSON'
 JSON
 GH
 chmod +x "${BIN}/gh"
-# branches <rc> <event> [NAME=value...] — run the head's diff-run-branches.sh for <event>, its output in
-# ${ROOT}/out, and check its exit.
+# branches <rc> <event> [NAME=value...] — run the head's diff-run-branches.sh for <event>, its stdout in
+# ${ROOT}/out and its stderr in ${ROOT}/err, and check its exit. BASE_SHA is only what the call names.
 branches() {
   local want="$1" event="$2" rc=0; shift 2
-  env PATH="${BIN}:${PATH}" GITHUB_EVENT_NAME="${event}" GITHUB_REPOSITORY=o/r "$@" \
-    bash "${HEAD}/scripts/diff-run-branches.sh" > "${ROOT}/out" 2>&1 || rc=$?
-  [[ ${rc} == "${want}" ]] || { echo "exit ${rc}, not ${want}"; return 1; }
+  env -u BASE_SHA PATH="${BIN}:${PATH}" GITHUB_EVENT_NAME="${event}" GITHUB_REPOSITORY=o/r "$@" \
+    bash "${HEAD}/scripts/diff-run-branches.sh" > "${ROOT}/out" 2> "${ROOT}/err" || rc=$?
+  [[ ${rc} == "${want}" ]] || { echo "exit ${rc}, not ${want}: $(cat "${ROOT}/err")"; return 1; }
 }
-if ! branches 0 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main > "${ROOT}/why"; then bad "a merge group's branches are read" "$(cat "${ROOT}/why")"
+if ! branches 0 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main BASE_SHA="${FIRST}" > "${ROOT}/why"; then bad "a merge group's branches are read" "$(cat "${ROOT}/why")"
 elif [[ "$(cat "${ROOT}/out")" != "story/a"$'\n'"story/b" ]]; then bad "a merge group names its PRs, up to its own head, in queue order" "not story/a then story/b"
 else ok "a merge group names its PRs, up to its own head, in queue order"; fi
 group=(); while IFS= read -r b; do group+=(--branch "${b}"); done < "${ROOT}/out"
 probe "one two" "ONE TWO"
 entry a 11 two TWO; entry b 12 one ONE
-expect "the group's two story PRs, each with its own entry, pass" 0 "same probe" --base "${group[@]}"
+expect "the group's two story PRs, each with its own entry, pass" 0 "same probe" --base ${group[@]+"${group[@]}"}
 drop b
-expect "with b's entry removed, the group is red" 1 "DIFF probe stdout" --base "${group[@]}"
-expect "and the red names b's change" 1 "+ONE" --base "${group[@]}"
-if ! branches 0 pull_request HEAD_REF=story/a > "${ROOT}/why"; then bad "a pull_request names its head branch" "$(cat "${ROOT}/why")"
+expect "with b's entry removed, the group is red" 1 "DIFF probe stdout" --base ${group[@]+"${group[@]}"}
+expect "and the red names b's change" 1 "+ONE" --base ${group[@]+"${group[@]}"}
+# The base holds a's entry as the head has it: a merged ahead of this group, and the queue read still
+# lists it. a is left out, so b's entry alone applies to a base whose output already has a's change.
+# a's entry alone: b's from (1) is still staged after its soft reset, and is no part of this base.
+# (1)'s last commit may already hold a's entry as it is now, so the commit may be empty.
+git -C "${HEAD}" rm -q --cached --ignore-unmatch scripts/allow/stage-1/b.md
+git -C "${HEAD}" add scripts/allow/stage-1/a.md
+git -C "${HEAD}" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "a merged"
+[[ "$(git -C "${HEAD}" ls-tree -r --name-only HEAD -- scripts/allow/)" == scripts/allow/stage-1/a.md ]] \
+  || { echo "FAIL the merged base holds a's entry alone: $(git -C "${HEAD}" ls-tree -r --name-only HEAD -- scripts/allow/)"; exit 1; }
+MERGED="$(git -C "${HEAD}" rev-parse HEAD)"
+entry b 12 one ONE
+if ! branches 0 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main BASE_SHA="${MERGED}" > "${ROOT}/why"; then bad "a story whose entry the base holds is left out" "$(cat "${ROOT}/why")"
+elif [[ "$(cat "${ROOT}/out")" != "story/b" ]]; then bad "a story whose entry the base holds is left out" "not story/b alone"
+elif [[ "$(cat "${ROOT}/err")" != "diff-run-branches: skips scripts/allow/stage-1/a.md (story/a): the base ${MERGED} already holds it with the same bytes, so its PR has merged" ]]; then
+  bad "a story whose entry the base holds is left out" "no line saying story/a was left out: $(cat "${ROOT}/err")"
+else ok "a story whose entry the base holds is left out, with a line saying so"; fi
+group=(); while IFS= read -r b; do group+=(--branch "${b}"); done < "${ROOT}/out"
+probe "one TWO" "ONE TWO"
+expect "a group whose base already merged a PR the queue lists passes" 0 "same probe" --base ${group[@]+"${group[@]}"}
+expect "where applying that PR's entry again fails" 1 "ALLOW-FAIL probe stdout" --base --branch story/a --branch story/b
+entry a 11 two TWO2
+if ! branches 0 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main BASE_SHA="${MERGED}" > "${ROOT}/why"; then bad "an entry the head changed from the base's is kept" "$(cat "${ROOT}/why")"
+elif [[ "$(cat "${ROOT}/out")" != "story/a"$'\n'"story/b" ]]; then bad "an entry the head changed from the base's is kept" "not story/a then story/b"
+else ok "an entry the head changed from the base's is kept"; fi
+entry a 11 two TWO
+# c (#13) has left the board: the base once had board/stories/c.md, and c's merge removed it, while b's
+# story is still there. The base does not hold c's entry, so only the board says c has merged.
+mkdir -p "${HEAD}/board/stories"
+printf 'b\n' > "${HEAD}/board/stories/b.md"; printf 'c\n' > "${HEAD}/board/stories/c.md"
+git -C "${HEAD}" add board/stories
+git -C "${HEAD}" -c user.name=t -c user.email=t@t commit -q -m "b and c on the board"
+git -C "${HEAD}" rm -q board/stories/c.md
+git -C "${HEAD}" -c user.name=t -c user.email=t@t commit -q -m "c merged"
+LEFT="$(git -C "${HEAD}" rev-parse HEAD)"
+entry c 13 one ONE
+if ! branches 0 merge_group HEAD_SHA="${G3}" BASE_REF=refs/heads/main BASE_SHA="${LEFT}" > "${ROOT}/why"; then bad "a story that has left the board is left out" "$(cat "${ROOT}/why")"
+elif [[ "$(cat "${ROOT}/out")" != "story/b" ]]; then bad "a story that has left the board is left out" "not story/b alone"
+elif [[ "$(sed -n 2p "${ROOT}/err")" != "diff-run-branches: skips scripts/allow/stage-1/c.md (story/c): story c has left the board: the base ${LEFT} has no board/stories/c.md, which ${LEFT} removed, so its PR has merged" ]]; then
+  bad "a story that has left the board is left out" "no line naming c's entry and why: $(cat "${ROOT}/err")"
+else ok "a story that has left the board is left out, and one still on it is kept, each with a line"; fi
+# On a base from before c's story was on the board, the board never held it, as for a fix-main build.
+if ! branches 0 merge_group HEAD_SHA="${G3}" BASE_REF=refs/heads/main BASE_SHA="${MERGED}" > "${ROOT}/why"; then bad "a story the board never held is kept" "$(cat "${ROOT}/why")"
+elif [[ "$(cat "${ROOT}/out")" != "story/b"$'\n'"story/c" ]]; then bad "a story the board never held is kept" "not story/b then story/c"
+else ok "a story the board never held is kept"; fi
+drop c
+if ! branches 1 pull_request HEAD_REF=story/a > "${ROOT}/why"; then bad "a run with no BASE_SHA is an error" "$(cat "${ROOT}/why")"
+elif ! grep -qF "a run needs BASE_SHA" "${ROOT}/err"; then bad "a run with no BASE_SHA is an error" "no line naming BASE_SHA"
+else ok "a run with no BASE_SHA is an error"; fi
+if ! branches 1 pull_request HEAD_REF=story/a BASE_SHA="$(printf 'f%.0s' {1..40})" > "${ROOT}/why"; then bad "a base git cannot read is an error" "$(cat "${ROOT}/why")"
+elif ! grep -qF "git cannot list scripts/allow/ on the base" "${ROOT}/err" || [[ -s "${ROOT}/out" ]]; then bad "a base git cannot read is an error" "no error line, or a branch printed"
+else ok "a base git cannot read is an error, never an empty list"; fi
+if ! branches 0 pull_request HEAD_REF=story/a BASE_SHA="${FIRST}" > "${ROOT}/why"; then bad "a pull_request names its head branch" "$(cat "${ROOT}/why")"
 elif [[ "$(cat "${ROOT}/out")" != "story/a" ]]; then bad "a pull_request names its head branch" "not story/a"
 else ok "a pull_request names its head branch"; fi
-if ! branches 1 merge_group HEAD_SHA="$(printf '9%.0s' {1..40})" BASE_REF=refs/heads/main > "${ROOT}/why"; then bad "a group whose head is in no entry is an error" "$(cat "${ROOT}/why")"
-elif ! grep -qF "no entry in main's merge queue has head commit" "${ROOT}/out"; then bad "a group whose head is in no entry is an error" "no line naming the head"
+if ! branches 1 merge_group HEAD_SHA="$(printf '9%.0s' {1..40})" BASE_REF=refs/heads/main BASE_SHA="${FIRST}" > "${ROOT}/why"; then bad "a group whose head is in no entry is an error" "$(cat "${ROOT}/why")"
+elif ! grep -qF "no entry in main's merge queue has head commit" "${ROOT}/err"; then bad "a group whose head is in no entry is an error" "no line naming the head"
 else ok "a group whose head is in no entry is an error"; fi
 
 # (4) diff-run.yml: the gate step runs the base's copy of scripts/board-only.sh, as ci.yml's do, and
@@ -212,6 +273,19 @@ done
 expect "a repeat that differs from its own tree's first run is red under --base" 1 "DIFF probe stdout (a run 2 against run 1)" --base --branch story/a --times 2
 rm -f "${BASE}/runs" "${HEAD}/runs"
 expect "and the same trees are clean under --base with one run" 0 "same probe" --base --branch story/a
+
+# (6) An entry with no pr:, a pr: that is no number, and two entries that give one pr:.
+probe "one two" "one TWO"
+entry a "" two TWO
+expect "an entry with no pr: applies to its story's branch" 0 "same probe" --base --branch story/a
+expect "and the run names its PR by that branch" 0 "allow a (the PR of story/a, stage, stage-1): 1 of 1 hunks applied" --base --branch story/a
+entry b "" one ONE
+expect "two entries with no pr: do not clash" 0 "same probe" --base --branch story/a
+entry a 1x two TWO
+expect "a pr: that is no number is refused" 2 "pr: 1x is not a PR number" --base --branch story/a
+entry a 11 two TWO; entry b 11 one ONE
+expect "two entries that give the same pr: are refused" 2 "11 is also" --base --branch story/a
+drop a; drop b
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
