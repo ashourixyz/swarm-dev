@@ -1,12 +1,13 @@
 package unblockscan
 
 // This file builds the board of tests/diff_fixtures_unblock_scan.sh (unblock_scan_board), scans it,
-// then runs bin/swarm.sh unblock on it with no binary, so bash decides by its own loop, and checks
-// that the two agree. It drives swarm.sh from outside, as a user runs it.
+// then runs bin/swarm.sh unblock on it with a binary that has no _unblock-scan, so bash decides by its
+// own loop, and checks that the two agree. It drives swarm.sh from outside, as a user runs it.
 
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +25,15 @@ const compareTimeout = 10 * time.Minute
 
 // readyPrefix starts each line unblock prints for a story it readies.
 const readyPrefix = "ready: "
+
+// builtBinary is where bin/swarm.sh builds the binary in a git checkout, bin/lib/binary.sh's
+// BINARY_BUILD_PATH under the checkout.
+const builtBinary = "swarm"
+
+// noScan is a stand-in binary that refuses _unblock-scan with a usage exit, as one built before that
+// entry would, and runs the real one at %s for every other entry: each state write unblock makes takes
+// its lock through _board-lock.
+const noScan = "#!/bin/sh\n[ \"$1\" != _unblock-scan ] || exit 2\nexec '%s' \"$@\"\n"
 
 // bashEnv is the test's environment without any SWARM_, SWARMDEV_ or HERDR_ setting, so the run
 // reaches only the fixture project, never the herdr the test runs in (lead_rename would label its
@@ -82,7 +92,18 @@ func TestBashCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := runBash(t, proj, bashEnv(proj, "SWARMDEV_BIN="+root+"/no-binary"), swarm, "unblock")
+	// A ported entry, so the checkout's binary is built (binary_path) before the stand-in runs it: a
+	// list file, for which _union-file exits 0.
+	runBash(t, proj, bashEnv(proj), swarm, "_union-file", "docs/port/names.tsv")
+	real := filepath.Join(checkout, builtBinary)
+	if strings.Contains(real, "'") {
+		t.Skipf("the checkout's path %s holds a quote, which the stand-in cannot", real)
+	}
+	stand := root + "/no-scan"
+	if err := os.WriteFile(stand, []byte(fmt.Sprintf(noScan, real)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out := runBash(t, proj, bashEnv(proj, "SWARMDEV_BIN="+stand), swarm, "unblock")
 	var readied []string
 	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
 		if slug, ok := strings.CutPrefix(l, readyPrefix); ok {

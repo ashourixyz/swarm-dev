@@ -147,7 +147,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `plan_parallel`: how many epics the lead plans at once. A higher number costs more load and tokens. [Setting](docs/method.md#configuring-a-project), [scoping an epic](docs/reference-planning.md#scoping-an-epic).
 - `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
-- `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. [Working on this repository](AGENTS.md#working-on-this-repository).
+- `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. `swarm.sh optimise` suggests a value. [Working on this repository](AGENTS.md#working-on-this-repository).
 - `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
@@ -166,9 +166,9 @@ Each line says what it changes, what it costs and where its full entry is.
 - HLD `grants:`: what the swarm may do under one agreed HLD without asking. Only you set them. [The method](docs/method.md#the-planning-chain).
 - `merge_protected`: under `merge = agent` or an HLD merge grant, lets PRs on protected paths merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
 - `merge_costs`: under `merge = agent`, lets `costs: money` PRs merge unheld. It removes a safety stop. [Setting](docs/method.md#configuring-a-project), [merging](docs/reference-merging.md#merging).
-- `lead_stop`: `off` lets the lead's turns end at once. It suits a lead driven by `/loop`, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
+- `lead_stop`: `off` lets the lead's turns end at once. It suits a lead that waits on `wait --lead`, whose drive does the steps a `/loop` did, and the lead may stop with work left. [Setting](docs/method.md#configuring-a-project), [the lead](docs/reference-lead.md#the-lead).
 - `lead_epics`: `on` lets the lead set an epic `active` alone. It skips your agreement. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
-- `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs, and only `swarm.sh optimise` reads it yet. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `tidy_minutes`: how often, in minutes, the lead's drive is to tidy panes and worktrees on its own. A lower number tidies sooner and costs more tidy runs. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ## Updating
 

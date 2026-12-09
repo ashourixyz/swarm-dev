@@ -23,6 +23,7 @@
 # shims first on PATH that answer from the fixture's FX_GH and FX_HERDR stubs and never run a real
 # gh or herdr. SWARM_SLEEP_SCALE and SWARM_DASH_NOW are fixed (SPEED_SLEEP_SCALE and SPEED_DASH_NOW
 # below), before the fixture's FX_ENV, which may set its own the same on both trees.
+# SWARM_LEAD_DRIVE=off goes in before FX_ENV too, so a wait --lead poll times no tick of the drive.
 #
 # Wall time: from the command's start to its exit, in milliseconds, measured by perl's Time::HiRes
 # around the fork and exec. The median of each tree's runs is compared. A command fails (SLOWER) when
@@ -246,6 +247,7 @@ build_one() {
   base_path="${PATH}"
   for v in ${FX_ENV[@]+"${FX_ENV[@]}"}; do [[ "${v}" != PATH=* ]] || base_path="${v#PATH=}"; done
   for v in ${PASS_ENV}; do [[ -z "${!v+x}" ]] || envs+=("${v}=${!v}"); done
+  envs+=(SWARM_LEAD_DRIVE=off)   # before FX_ENV, which may set it on (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "SWARM_SLEEP_SCALE=${SPEED_SLEEP_SCALE}"
     "SWARM_DASH_NOW=${SPEED_DASH_NOW}" ${FX_ENV[@]+"${FX_ENV[@]}"}
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr")

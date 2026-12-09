@@ -29,7 +29,7 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
 **Decided by the user (2026-12-06):**
-- ci-gate-go-poll moves ci_gate.py's poll rule into internal/merge as a port, with no new rule; merge-deps-context changes only its plumbing.
+- ci-gate-go-poll is dropped: ci-gate-switch (https://github.com/ashourixyz/swarm-dev/pull/1600) ported the poll mode into internal/merge/poll.go.
 
 **Your part:**
 - Carve-out (HLD:480-485): none expected. A story is listed only if it edits merge_pr's own wait for CI.

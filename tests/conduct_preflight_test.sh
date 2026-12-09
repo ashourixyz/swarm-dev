@@ -75,10 +75,11 @@ conduct_events() { awk -F'\t' '$2 == "conduct"' "${P}/.swarm/events.tsv" 2>/dev/
 LINE="no conductor started: merge = agent and no allow rule for swarm.sh merge in ${CC}/settings.json, .claude/settings.json, .claude/settings.local.json; add \"Bash(swarm.sh merge *)\" to permissions.allow in one of them (swarm.sh init checks it)"
 
 # --- merge = agent, no rule: next says why and starts nothing; conduct dies before herdr opens anything.
+# First comes next's front line for e, which has ready work and no conductor's record, then the step.
 fresh agent
 out="$(run next || echo "exit $?")"
-check "merge = agent, no rule: next waits on the working conductor and prints why no conductor starts" "wait conduct-run|yes" \
-  "$(head -1 <<< "${out}")|$(has "${LINE}" "${out}")"
+check "merge = agent, no rule: next names e's front line, waits on the working conductor and prints why no conductor starts" "conduct e|wait conduct-run|yes" \
+  "$(sed -n 1p <<< "${out}")|$(sed -n 2p <<< "${out}")|$(has "${LINE}" "${out}")"
 check "merge = agent, no rule: next starts no conductor and logs no conduct line" "0|0|0" \
   "$(herdr_did 'agent start|tab create|workspace create')|$(conduct_events)|$(grep -c '^started: ' <<< "${out}" || true)"
 fresh agent
@@ -105,8 +106,8 @@ for setup in "agent|Bash(swarm.sh merge *)" "human|"; do
   m="${setup%%|*}"; rule="${setup#*|}"; what="merge = ${m}, ${rule:-no rule}"
   fresh "${m}" "${rule}"
   out="$(run next || echo "exit $?")"
-  check "${what}: next starts epic e's conductor, with no line" "wait conduct-run|yes|1|no" \
-    "$(head -1 <<< "${out}")|$(has "started: conduct-e (swarm.sh conduct e)" "${out}")|$(herdr_did 'agent start conduct-e ')|$(grep -qF 'no allow rule' <<< "${out}" && echo yes || echo no)"
+  check "${what}: next starts epic e's conductor, with no line, after e's front line" "conduct e|wait conduct-run|yes|1|no" \
+    "$(sed -n 1p <<< "${out}")|$(sed -n 2p <<< "${out}")|$(has "started: conduct-e (swarm.sh conduct e)" "${out}")|$(herdr_did 'agent start conduct-e ')|$(grep -qF 'no allow rule' <<< "${out}" && echo yes || echo no)"
   fresh "${m}" "${rule}"
   out="$(run conduct e; echo "exit $?")"
   check "${what}: conduct starts epic e's conductor in a workspace and tab of its own" "exit 0|1|1|1" \
@@ -117,8 +118,8 @@ done
 # on next, naming the files read and the rule looked for, never an empty or silent next.
 fresh agent "Bash(${ROOT}/plugin/bin/swarm.sh merge *)"
 out="$(run next || echo "exit $?")"
-check "a rule merge_allowed does not read: next names the files read and the rule looked for" "wait conduct-run|yes|0" \
-  "$(head -1 <<< "${out}")|$(has "${LINE}" "${out}")|$(herdr_did 'agent start')"
+check "a rule merge_allowed does not read: next names the files read and the rule looked for" "conduct e|wait conduct-run|yes|0" \
+  "$(sed -n 1p <<< "${out}")|$(sed -n 2p <<< "${out}")|$(has "${LINE}" "${out}")|$(herdr_did 'agent start')"
 
 # --- Two epics with ready work and no rule: one line, not one per epic.
 fresh agent

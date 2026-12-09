@@ -36,7 +36,7 @@ agent_status    the definition: herdr's status for an agent, used only by the fa
 read_state      the reader's herdr fallback for tell and free_agent_name: codex, or no session recorded
 herdr_wait      wait's herdr fallback: codex, or no session recorded
 herdr_step      herdr_wait's step, its stream or herdr agent wait: codex, or no session recorded
-herdr_events    herdr_wait's event stream (herdr_events.py): codex, or no session recorded
+herdr_events    herdr_wait's event stream (the binary's _herdr-events): codex, or no session recorded
 close_lists     close's guard, read once per close: herdr's word for an agent no session answers for
 merged_review   reconcile's close of a merged story's review agent: herdr's word when its session is gone, as close_lists reads it
 close_idle_wait close_when_idle's close of a review pane retired under its own merge: herdr's word when no session answers for it (none recorded, or gone), as merged_review reads it
@@ -54,8 +54,9 @@ stuck_lines     wait --lead's stuck: lines: read_state's herdr fallback over the
 #   the name. Any other use of the `any` form reads herdr's status.
 #   panes.py's agent_state after `if s is not None:` — herdr's word only when session_state gave None.
 # The one function that may call agent_state with no session (its no-entry fallback):
-#   tidy_panes — closes only empty panes and retired ones, and retired is retire_agent's rename in
-#   herdr, which no session reports.
+#   tidy_panes — closes empty panes and retired ones, and retired is retire_agent's rename in
+#   herdr, which no session reports. herdr's done or idle closes a pane only once its story or epic
+#   has left the board and its worktree holds nothing to lose.
 NO_SESSION_CALLER=tidy_panes
 # The one function that may call herdr_wait, which has no session guard of its own:
 #   settle — calls it only when session_state answered `herdr` (codex, or no session recorded).
@@ -138,6 +139,51 @@ check "tidy --yes over two retired panes writes two pane-closed lines, one per p
   test "${closed}" = "ta-done|ok ~~ pane=w:2 slug=ta role=code"$'\n'"tb-done|ok ~~ pane=w:3 slug=tb role=code"
 check "a pane herdr could not close (w:4) writes no pane-closed line, and stays on record" \
   test "$(grep -c 'pane=w:4' <<< "${closed}")|$(cat "${p}/.swarm/state/t")" = "0|w:4 tc"
+
+# --- tidy, then tidy --yes, over done agents whose story or epic left origin's board. origin is a bare
+# repo whose board holds story on-board and epic live-epic. Builder gone (w:21) and its review agent
+# (w:22) run in proj-wt/gone, pushed and clean; conductor w:23 is in tab old-epic. All three close.
+# Builder unpushed (w:24) has a commit origin lacks, so it is kept and named. on-board's builder (w:25),
+# live-epic's conductor (w:26) and the backlog conductor (w:27) are not listed at all. If tidy stopped
+# reading origin's board, w:25 and w:26 would be listed; if it stopped checking the worktree, w:24 would
+# close; if it dropped the backlog check, w:27 would close.
+q="${iso}/done"; mkdir -p "${q}/home"
+printf '[user]\n\tname = t\n\temail = t@t\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n' > "${q}/home/.gitconfig"
+qgit() { GIT_CONFIG_GLOBAL="${q}/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 git "$@" >/dev/null 2>&1; }
+p="${q}/proj"; mkdir -p "${p}/docs/stories" "${p}/docs/epics" "${p}/.claude/swarm" "${p}/.swarm/state"
+: > "${p}/.claude/swarm/config"; echo .swarm/ > "${p}/.gitignore"
+echo x > "${p}/docs/stories/on-board.md"; echo x > "${p}/docs/epics/live-epic.md"
+qgit init --bare "${q}/origin.git"
+qgit -C "${p}" init; qgit -C "${p}" add -A; qgit -C "${p}" commit -m board
+qgit -C "${p}" remote add origin "${q}/origin.git"; qgit -C "${p}" push -u origin main; qgit -C "${p}" remote set-head origin main
+for s in gone unpushed on-board; do
+  qgit -C "${p}" worktree add -b "story/${s}" "${q}/proj-wt/${s}" main
+  echo "${s}" > "${q}/proj-wt/${s}/work"; qgit -C "${q}/proj-wt/${s}" add work; qgit -C "${q}/proj-wt/${s}" commit -m "${s}"
+  [[ "${s}" == unpushed ]] || qgit -C "${q}/proj-wt/${s}" push -u origin "story/${s}"
+done
+printf '%s\n' "w:21 gone" "w:22 review-gone" "w:24 unpushed" "w:25 on-board" > "${p}/.swarm/state/epic-a"
+echo "w:23 conductor" > "${p}/.swarm/state/old-epic"
+echo "w:26 conductor" > "${p}/.swarm/state/live-epic"
+backlog="$(cd "${p}" && env -u SWARM_PROJECT bash "${SWARM}" _conductor backlog)"
+echo "w:27 conductor" > "${p}/.swarm/state/${backlog}"
+done_agent() { printf '{"pane_id":"%s","agent_status":"done","cwd":"%s"}' "$1" "$2"; }
+echo "{\"result\":{\"agents\":[$(done_agent w:21 "${q}/proj-wt/gone"),$(done_agent w:22 "${q}/proj-wt/gone"),$(done_agent w:23 "${p}"),$(done_agent w:24 "${q}/proj-wt/unpushed"),$(done_agent w:25 "${q}/proj-wt/on-board"),$(done_agent w:26 "${p}"),$(done_agent w:27 "${p}")]}}" > "${iso}/agents.json"
+echo '{"result":{"panes":[{"pane_id":"w:21"},{"pane_id":"w:22"},{"pane_id":"w:23"},{"pane_id":"w:24"},{"pane_id":"w:25"},{"pane_id":"w:26"},{"pane_id":"w:27"}]}}' > "${iso}/panes.json"
+printf '#!/bin/sh\nexit 1\n' > "${iso}/bin/gh"; chmod +x "${iso}/bin/gh"
+run_tidy() { (cd "${p}" && env -u SWARM_PROJECT GIT_CONFIG_GLOBAL="${q}/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:0 PATH="${iso}/bin:${PATH}" bash "${SWARM}" tidy "$@" 2>&1) || true; }
+# A pane line ends with its [<tab> <pane>]; tidy_worktrees' own keep lines do not.
+listed="$(run_tidy | grep -E ' \[[^ ]+ w:[0-9]+\]$' || true)"
+want="  close gone (done; its story left the board)  [epic-a w:21]
+  close review-gone (done; its story left the board)  [epic-a w:22]
+  close conductor (done; its epic left the board)  [old-epic w:23]
+  keep unpushed (done; its story left the board, but its worktree has commits not on origin)  [epic-a w:24]"
+check "tidy lists the done builder, review agent and conductor whose item left origin's board as close lines, and keeps and names the one with unpushed work" \
+  test "${listed}" = "${want}"
+[[ "${listed}" == "${want}" ]] || printf 'tidy listed:\n%s\n' "${listed}"
+yes_out="$(run_tidy --yes)"
+check "tidy --yes closes those three, and keeps the unpushed, on-board and live-epic panes on record" \
+  test "$(grep -c '^closed 3$' <<< "${yes_out}")|$(cat "${p}/.swarm/state/epic-a")|$(cat "${p}/.swarm/state/live-epic")|$([[ -e "${p}/.swarm/state/old-epic" ]] || echo gone)" \
+  = "1|w:24 unpushed"$'\n'"w:25 on-board|w:26 conductor|gone"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

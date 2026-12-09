@@ -218,22 +218,26 @@ rm -rf "${ROOT}/fxb"; cp -R "${FX}" "${ROOT}/fxb"; echo "${M3}" > "${ROOT}/fxb/o
 statuses "${ROOT}/fxb/${M3}.status"; wfruns "${ROOT}/fxb/${M3}.runs" "$(run ci completed success "${M3}")"; item t "status: review" "prs: ${URL2}"
 racer() { # <fixtures> <url> <out>
   (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 \
-    SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 SWARM_LOCK_WAIT=30 STUB_FX="$1" bash "${SWARM}" merge "$2" > "$3" 2>&1) &
+    SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 SWARM_LOCK_WAIT=30 SWARMDEV_BIN="${ROOT}/lock-spy" STUB_FX="$1" bash "${SWARM}" merge "$2" > "$3" 2>&1) &
 }
-# perl, for these two races: state_lock tries a lock with perl's mkdir, so each try at a fix-main lock
-# is logged (with the racer's STUB_FX) to lock-tries before the real perl runs.
+# The binary, for these two races: state_lock takes a lock with the binary's _board-lock take, which
+# waits there while another holds it, so each take of a fix-main lock is logged (with the racer's
+# STUB_FX) to lock-tries before the real binary runs. The spy execs it, so the take's holder is still
+# the shell that called it.
 # shellcheck disable=SC2016 # expanded when the spy runs
-printf '#!/bin/sh\ncase "$*" in *fix-main.*.lock*) echo "${STUB_FX:-}" >> "%s" ;; esac\nexec "%s" "$@"\n' "${ROOT}/lock-tries" "$(command -v perl)" > "${ROOT}/bin/perl"
-chmod +x "${ROOT}/bin/perl"; : > "${ROOT}/lock-tries"
-mkdir "${P}/.swarm/fix-main.o-r-main.lock"
+printf '#!/bin/sh\ncase "$*" in "_board-lock take "*fix-main.*.lock*) echo "${STUB_FX:-}" >> "%s" ;; esac\nexec "%s" "$@"\n' "${ROOT}/lock-tries" "${SWARMDEV_BIN:?}" > "${ROOT}/lock-spy"
+chmod +x "${ROOT}/lock-spy"; : > "${ROOT}/lock-tries"
+# held <lock> — the lock, made as a writer that still runs (this test) holds it.
+held() { mkdir "$1"; echo "$$ 2026-12-08T09:08:00Z" > "$1/holder"; }
+held "${P}/.swarm/fix-main.o-r-main.lock"
 racer "${FX}" "${URL}" "${ROOT}/outa"; pa=$!; racer "${ROOT}/fxb" "${URL2}" "${ROOT}/outb"; pb=$!
-# all_wait <fixtures>... — each of those racers has tried the held lock twice: they all wait on it.
-all_wait() { local f; for f in "$@"; do [ "$(grep -cxF "${f}" "${ROOT}/lock-tries")" -ge 2 ] || return 1; done; }
+# all_wait <fixtures>... — each of those racers has started its take of the held lock: they all wait on it.
+all_wait() { local f; for f in "$@"; do [ "$(grep -cxF "${f}" "${ROOT}/lock-tries")" -ge 1 ] || return 1; done; }
 for _ in $(seq 100); do all_wait "${FX}" "${ROOT}/fxb" && break; sleep 0.1; done
 check "two red merges racing on one key: both wait on the key's lock" all_wait "${FX}" "${ROOT}/fxb"
 check "two red merges racing on one key: neither logs main-red while the key's lock is held" bash -c "! grep -q main-red '${P}/.swarm/events.tsv'"
-# 2>/dev/null || true: with the lock broken a racer may have removed it, and the next race should still run.
-rmdir "${P}/.swarm/fix-main.o-r-main.lock" 2>/dev/null || true; wait "${pa}" "${pb}" || true
+# The test lets go of its hold, holder file and all, and the racers take the lock in turn.
+rm -rf "${P}/.swarm/fix-main.o-r-main.lock"; wait "${pa}" "${pb}" || true
 check "two red merges racing on one key: both print fix-main:, and only the newer commit's story is left" \
   bash -c "grep -q '^fix-main:' '${ROOT}/outa' && grep -q '^fix-main:' '${ROOT}/outb' && [ \"\$(ls '${P}/docs/stories' | grep -c '^fix-main-')\" = 1 ] \
     && [ -e '${P}/docs/stories/fix-main-${M3:0:7}.md' ]"
@@ -242,11 +246,11 @@ rm -rf "${ROOT}/fxb"
 fresh; echo "${M}" > "${FX}/oid"; checks "${FX}/${M}.checks" "$(run e2e completed failure)"; item t "status: review" "prs: ${URL2}"; item u "status: review" "prs: https://github.com/o/r/pull/9"
 for x in b:${M3} c:${M4}; do d="${ROOT}/fx${x%%:*}"; o="${x#*:}"; rm -rf "${d}"; cp -R "${FX}" "${d}"; echo "${o}" > "${d}/oid"
   cp "${FX}/${M}.checks" "${d}/${o}.checks"; statuses "${d}/${o}.status"; wfruns "${d}/${o}.runs" "$(run ci completed success "${o}")"; done
-mkdir "${P}/.swarm/fix-main.o-r-main.lock"; : > "${ROOT}/lock-tries"
+held "${P}/.swarm/fix-main.o-r-main.lock"; : > "${ROOT}/lock-tries"
 racer "${FX}" "${URL}" "${ROOT}/outa"; pa=$!; racer "${ROOT}/fxb" "${URL2}" "${ROOT}/outb"; pb=$!; racer "${ROOT}/fxc" https://github.com/o/r/pull/9 "${ROOT}/outc"; pc=$!
 for _ in $(seq 100); do all_wait "${FX}" "${ROOT}/fxb" "${ROOT}/fxc" && break; sleep 0.1; done
 check "three red merges in a row on one key: all three wait on the key's lock" all_wait "${FX}" "${ROOT}/fxb" "${ROOT}/fxc"
-rmdir "${P}/.swarm/fix-main.o-r-main.lock" 2>/dev/null || true; wait "${pa}" "${pb}" "${pc}" || true; rm "${ROOT}/bin/perl"
+rm -rf "${P}/.swarm/fix-main.o-r-main.lock"; wait "${pa}" "${pb}" "${pc}" || true; rm "${ROOT}/lock-spy"
 check "three red merges in a row on one key: all print fix-main:, one story is left, the newest commit's, and no lock" \
   bash -c "grep -q '^fix-main:' '${ROOT}/outa' && grep -q '^fix-main:' '${ROOT}/outb' && grep -q '^fix-main:' '${ROOT}/outc' \
     && [ \"\$(ls '${P}/docs/stories' | grep -c '^fix-main-')\" = 1 ] && [ -e '${P}/docs/stories/fix-main-${M4:0:7}.md' ] \

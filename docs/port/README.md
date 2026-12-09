@@ -120,6 +120,7 @@ It passes `SWARM_GH_VIA` on as the binary got it, so the nested call logs its gh
 stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
 `signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
+`_board-lock` (`board_lock.go`) takes and lets go of a board lock under its `ignoreStops`.
 `internal/sections` is the one package that may import `runtime/debug`, which its section runner needs to print a recovered panic's stack, and `internal/layers` names it too.
 The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
@@ -132,6 +133,9 @@ With no binary, `binary_run` dies, and the subshell keeps that from ending the p
 A site that runs under `within`, which execs what it is given, passes the binary's path instead: `gate_bin` in `bin/lib/merge.sh` prints it, and ci_gate's sites run `"$(gate_bin)" _ci-gate <args>`.
 `queue_merge` runs `_ci-gate queued` from that path in the background too, so its PID is the binary's and a signal its trap passes on reaches it.
 The `ci_gate` wrapper uses `gate_bin` as well: with no binary it prints `error <why>` and exits 3, as a failed read does, where `binary_run`'s die would exit 1, which head and main read as red.
+`usage_line` in `bin/lib/lifecycle.sh` runs `"$(binary_exe)" _usage-estimate <args>` under `within` the same way.
+`binary_exe` in `bin/lib/binary.sh` prints the path, and `binary_run` takes its path from it too.
+Unlike `binary_run`, `within` hands over no frame, so `_usage-estimate` registers with `needsFrame` false and reads only its arguments.
 A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through the dispatch too.
 `wrapper-fixture`'s first argument `name` or `board-rel` is its bash form, which runs `_name` or `_board-rel`.
 `_wrapper-fixture` is the `_` entry tests/binary_dispatch_test.sh runs through `swarm.sh`.

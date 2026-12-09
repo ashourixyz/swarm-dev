@@ -1,5 +1,3 @@
-// Package dataset is bin/lib/dataset.py's rules in Go: what `swarm.sh dataset` reads for each merged
-// story and the record it writes. Nothing runs it yet; dataset.py still writes .swarm/dataset.jsonl.
 package dataset
 
 import (

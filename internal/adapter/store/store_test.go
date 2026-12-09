@@ -626,6 +626,37 @@ func TestRemoveDirTakesOnlyAnEmptyFolder(t *testing.T) {
 	}
 }
 
+// If MakeDir made a folder that is already there (os.MkdirAll), two writers would both hold one board
+// lock; if it made a missing parent, a lock under a removed .swarm would come back: this goes red.
+func TestMakeDirMakesOnlyWhereNothingIs(t *testing.T) {
+	root := t.TempDir()
+	lock := filepath.Join(root, "s.lock")
+	if err := (Files{}).MakeDir(lock); err != nil {
+		t.Fatalf("MakeDir(%s) = %v, want nil", lock, err)
+	}
+	if info, err := os.Stat(lock); err != nil || !info.IsDir() {
+		t.Fatalf("%s after MakeDir: %v, %v; want a folder", lock, info, err)
+	}
+	file, dang := filepath.Join(root, "f"), filepath.Join(root, "dang")
+	if err := os.WriteFile(file, []byte("kept"), fileMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "gone"), dang); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{lock, file, dang} {
+		if err := (Files{}).MakeDir(p); !errors.Is(err, fs.ErrExist) {
+			t.Errorf("MakeDir(%s) over what is there = %v, want an error wrapping fs.ErrExist", p, err)
+		}
+	}
+	if err := (Files{}).MakeDir(filepath.Join(root, "no", "s.lock")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("MakeDir under a missing folder = %v, want an error wrapping fs.ErrNotExist", err)
+	}
+	if got := dirNames(t, root); strings.Join(got, ",") != "dang,f,s.lock" {
+		t.Errorf("%s holds %q; want dang,f,s.lock", root, got)
+	}
+}
+
 // If Alive took a refused signal for a dead process, a lock another user's process holds would be
 // broken; if it signalled 0 or less, it would ask about a process group; if it passed a pid past
 // pid_t to the syscall, the pid would wrap to another one, here this test's own: this goes red.
