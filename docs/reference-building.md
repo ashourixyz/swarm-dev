@@ -893,6 +893,15 @@ after the PR opens push what is ready and put further points in the PR body, and
 that repo's files, not this project's. `herdr agent read <slug> --source recent-unwrapped` shows what an agent
 is doing.
 
+**Go siblings.** When a story's touches name a `.go` file, its brief lists the stories that build beside it in the same Go package, one `sibling <slug> <package dir>` line each.
+Two stories whose touches name different files in one package do not clash, so they build at once, and a name both declare breaks only once both merge.
+A sibling is another story in review, building (an older swarm.sh's status), held with its PR, or ready with its `story/<slug>` branch made, which neither story depends on, and whose touches name a `.go` file in a folder of the same repo where this story's touches name one.
+The brief reads only the clone's branches, and `--refs` asks origin too, so it also names a sibling whose branch was pushed from another clone.
+Every such brief, with siblings or none, tells the builder to name every Go helper after its file, and before a push to build its branch merged with each ref `swarm.sh _go-siblings <slug> --refs` prints: each sibling's branch on origin as origin has it then, then always `origin/main`, where a sibling that merged has its files.
+Where `scripts/select-tests.sh --run` has the pre-push check (go-siblings-check), it runs that build.
+`_go-siblings` writes nothing, so it logs no event line.
+When it fails, the brief says so, with its first line.
+
 **Review before closing.** A PR that changes only board files (no code) gets one
 `swarm.sh codex-review` pass plus the lead's own reading, not repeated passes. A story is reviewed when its latest head has passed
 codex. When `watch` says a
