@@ -168,7 +168,8 @@ board_pr() {
       # binary's _story-repos (cmd/swarm/story_repos.go) names each such story the PR adds or changes.
       stories=()
       while IFS= read -r f; do
-        [[ "${f}" == "${rel}stories/"*.md && "${f}" != "${rel}stories/README.md" && -f "${wt}/${f}" ]] || continue
+        # A story is a .md file right in the stories folder, never one below it, nor its README.
+        [[ "${f%/*}/" == "${rel}stories/" && "${f##*.}" == md && "${f##*/}" != README.md && -f "${wt}/${f}" ]] || continue
         stories+=("${wt}/${f}")
       done <<< "${files}"
       if [[ ${#stories[@]} -gt 0 ]]; then
