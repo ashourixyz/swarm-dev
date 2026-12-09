@@ -11,8 +11,10 @@
 # leading ., and a name with no marker, never start the binary. A caller's SWARMDEV_DIE_FILE,
 # SWARMDEV_FIELDS_FILE and SWARMDEV_CFG_ names never reach it, a logged command's or a read-only one's
 # (a second copy whose READ_ONLY_COMMANDS names wrapper-fixture). SWARMDEV_BIN a bare name runs the file
-# of that name in the cwd, as binary_find checked it, not one found on PATH. With no binary to run, the
-# command dies with binary_find's line, which is its events.tsv outcome too. Both stub logs stay empty.
+# of that name in the cwd, as binary_find checked it, not one found on PATH. Every swarm.sh call first
+# starts the binary once as `_settings-load <copy>/bin/settings` (load_settings), before the dispatch;
+# the counts of the dispatch's starts leave that one out. With no binary to run, the command dies with
+# binary_find's line in load_settings, before main logs it. Both stub logs stay empty.
 # Two forms: wrapper-fixture's Go form gets exactly its arguments, and its bash forms (a first argument
 # name or board-rel) reach the _name and _board-rel arms through the bridge (cmd/swarm/bridge.go), from
 # a binary run in a cwd outside the project, and print and exit as those arms do run directly, usage
@@ -22,7 +24,8 @@
 # The installed copy: with SWARMDEV_BIN unset, the copy's own <copy>/swarm (BINARY_BUILD_PATH), a wrapper
 # that logs its arguments and then runs make test's binary, is what binary_ensure exports. swarm.sh
 # _trusted <plain folder>, a command with no marker, then starts the binary once per call as
-# `_require-trusted <folder> <CLAUDE_CONFIG_DIR>/.claude.json ''` (require_trusted's helper entry), and
+# `_require-trusted <folder> <CLAUDE_CONFIG_DIR>/.claude.json ''` (require_trusted's helper entry), after
+# its one `_settings-load <copy>/bin/settings`, and
 # prints trusted for a folder .claude.json trusts and require_trusted's die line for one it does not.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -52,9 +55,10 @@ for s in gh go; do
   printf '#!/bin/sh\necho "$*" >> "%s/%s"\nexit 1\n' "${LOGS}" "${s}" > "${STUBS}/${s}"
   chmod +x "${STUBS}/${s}"
 done
-# The binary every run is handed: a wrapper that logs a start, then runs make test's binary.
+# The binary every run is handed: a wrapper that logs a start and its entry, then runs make test's binary.
 WRAP="${ROOT}/wrap/swarm"; mkdir -p "${ROOT}/wrap"
-printf '#!/bin/sh\necho start >> "%s/wrap"\nexec "%s" "$@"\n' "${LOGS}" "${REAL_BIN}" > "${WRAP}"; chmod +x "${WRAP}"
+# shellcheck disable=SC2016 # the $1 is the wrapper script's own
+printf '#!/bin/sh\necho "start $1" >> "%s/wrap"\nexec "%s" "$@"\n' "${LOGS}" "${REAL_BIN}" > "${WRAP}"; chmod +x "${WRAP}"
 
 # The plugin copy, with no .git, and the fixture's marker. A file bin/ported/sub/wrapper-fixture and a
 # marker .hidden, which a name holding / or a leading . would reach were it not refused.
@@ -87,8 +91,10 @@ sw() {
      "${BASH}" "${tree}/bin/swarm.sh" "$@") < "${ROOT}/stdin" > "${ROOT}/out" 2> "${ROOT}/err" || rc=$?
   out="$(cat "${ROOT}/out")"; err="$(cat "${ROOT}/err")"
 }
-# starts, events — how many starts the wrapper logged, and how many events.tsv lines; 0 when no file yet.
-starts() { if [[ -f "${LOGS}/wrap" ]]; then grep -c '' "${LOGS}/wrap"; else echo 0; fi; }
+# starts, events — how many starts the wrapper logged for the dispatch (every one but load_settings'
+# _settings-load), and how many events.tsv lines; 0 when no file yet.
+LOAD_START="start _settings-load"
+starts() { if [[ -f "${LOGS}/wrap" ]]; then grep -cvx "${LOAD_START}" "${LOGS}/wrap" || true; else echo 0; fi; }
 events() { if [[ -f "${EVENTS}" ]]; then grep -c '' "${EVENTS}"; else echo 0; fi; }
 # last_event <field> — the last events.tsv line's command (2), target (3), or its outcome's text (out)
 # and tail (tail), split at agents.sh's EVENT_SEP.
@@ -109,6 +115,8 @@ sw "${T}" -- wrapper-fixture t1
 check "wrapper-fixture: exits 0" 0 "${rc}"
 check "wrapper-fixture: says nothing on stderr" "" "${err}"
 check "wrapper-fixture: the wrapper logged one start" 1 "$(starts)"
+check "each of the three calls started _settings-load once, wrapper-fixture's before its own start" \
+  "${LOAD_START}|${LOAD_START}|${LOAD_START}|start wrapper-fixture" "$(paste -sd '|' - < "${LOGS}/wrap")"
 check "wrapper-fixture: the project, as config gives it" "$(grep '^project = ' <<< "${config}")" "$(grep '^project = ' <<< "${out}")"
 check "wrapper-fixture: the board, as config board_dir gives it" "board = ${board}" "$(grep '^board = ' <<< "${out}")"
 check "wrapper-fixture: the plugin root it runs from" "home = ${T}" "$(grep '^home = ' <<< "${out}")"
@@ -148,21 +156,23 @@ for name in ../ported/wrapper-fixture sub/wrapper-fixture .hidden no-marker; do
 done
 
 # SWARMDEV_BIN a bare name: the file binary_find checked in the cwd runs, not a namesake on PATH.
-printf '#!/bin/sh\necho start >> "%s/local"\nexec "%s" "$@"\n' "${LOGS}" "${REAL_BIN}" > "${P}/swarm"; chmod +x "${P}/swarm"
+# shellcheck disable=SC2016 # the $1 is the wrapper script's own
+printf '#!/bin/sh\necho "start $1" >> "%s/local"\nexec "%s" "$@"\n' "${LOGS}" "${REAL_BIN}" > "${P}/swarm"; chmod +x "${P}/swarm"
 printf '#!/bin/sh\necho start >> "%s/decoy"\nexit 1\n' "${LOGS}" > "${STUBS}/swarm"; chmod +x "${STUBS}/swarm"
 sw "${T}" SWARMDEV_BIN=swarm -- wrapper-fixture t7
 check "SWARMDEV_BIN a bare name: exits 0" 0 "${rc}"
-check "SWARMDEV_BIN a bare name: the cwd's file ran, and the PATH one did not" "start|" \
-  "$(cat "${LOGS}/local" 2>/dev/null || true)|$(cat "${LOGS}/decoy" 2>/dev/null || true)"
+check "SWARMDEV_BIN a bare name: the cwd's file ran, for load_settings and the dispatch, and the PATH one did not" \
+  "${LOAD_START} start wrapper-fixture|" \
+  "$(paste -sd ' ' - < "${LOGS}/local" 2>/dev/null || true)|$(cat "${LOGS}/decoy" 2>/dev/null || true)"
 rm -f "${P}/swarm" "${STUBS}/swarm"
 
-# No binary to run: the command dies with binary_find's line, on stderr and as its events.tsv outcome.
+# No binary to run: the command dies with binary_find's line on stderr, in load_settings, which runs
+# before main logs a command, so events.tsv gains no line.
 n="$(events)"
 sw "${T}" "SWARMDEV_BIN=${ROOT}/none" -- wrapper-fixture t8
 check "no binary: fails" 1 "${rc}"
 check "no binary: says binary_find's line" "swarm: binary: SWARMDEV_BIN names '${ROOT}/none', which is not a file" "${err}"
-check "no binary: the line is the outcome" "$((n + 1))|t8|binary: SWARMDEV_BIN names '${ROOT}/none', which is not a file" \
-  "$(events)|$(last_event 3)|$(last_event out)"
+check "no binary: stops before main logs the command" "${n}" "$(events)"
 
 # A caller's SWARMDEV_ names: its die file and fields file stay as they were, and its settings never
 # reach the binary, whether main logs the command or not.
@@ -264,8 +274,8 @@ installed "${PLAIN}"
 check "the installed copy, an untrusted folder: require_trusted's die line, exit 1" \
   "|1|swarm: Claude Code does not trust ${PLAIN} yet, so the agent would stall on its trust prompt. Run claude in ${PLAIN} once, accept the prompt, then try again." \
   "${out}|${rc}|${err}"
-check "the installed copy: one _require-trusted start per call, with the folder, the config and an empty third argument" \
-  "[_require-trusted][${PLAIN}][${TRUST_CFG}][]|[_require-trusted][${PLAIN}][${TRUST_CFG}][]" \
+check "the installed copy: per call, one _settings-load of its own settings, then one _require-trusted start with the folder, the config and an empty third argument" \
+  "[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}][]|[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}][]" \
   "$(paste -sd '|' - < "${LOGS}/installed" 2>/dev/null || true)"
 rm -f "${T}/swarm"
 

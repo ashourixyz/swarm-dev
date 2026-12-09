@@ -114,7 +114,7 @@ copy() {
   cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/go.mod" "$1/"
   cp "${REPO}/scripts/build.sh" "$1/scripts/"
   mkdir -p "$1/bin/ported"; : > "$1/bin/ported/config"
-  printf 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("%s") }\n' "${WORD}" > "$1/cmd/swarm/main.go"
+  stub_main_go "${WORD}" "${SWARMDEV_BIN}" > "$1/cmd/swarm/main.go"
 }
 # sw <copy> <path> — run <copy>'s swarm.sh config from the project with PATH <path>, and SWARMDEV_BIN and
 # GH_HOST unset (an exported GH_HOST would reach the gh stub's log). Sets out, err and rc.

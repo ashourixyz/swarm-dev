@@ -435,11 +435,13 @@ fi
 # value), SRC_<key> (where it came from), CHECK_<key> (how load_config checks a value) and ROW_<key>
 # (what `config --table` prints) from them. A check is `positive`, `non-negative`, `one of <word>...`,
 # or `code` for a key load_config's case has an arm for. A new setting needs no change here.
-# It runs before the frame exists, so the call passes no die file a parent binary_run exported.
+# It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
+# the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
 SETTINGS_DIR="${SWARM_HOME}/bin/settings"
 load_settings() {
   local bin out key def chk row
   bin="$(binary_exe 2>&1)" || die "${bin}"
+  [[ "${bin}" != /* ]] || BINARY_EXE_PATH="${bin}"
   out="$(SWARMDEV_DIE_FILE="" "${bin}" _settings-load "${SETTINGS_DIR}")" || exit 1
   CONFIG_KEYS=""
   # From a process substitution, not read <<<: bash 3.2 writes a here-string to a temp file, which a
@@ -451,6 +453,7 @@ load_settings() {
     printf -v "ROW_${key}" '%s' "${row}"
     CONFIG_KEYS+="${CONFIG_KEYS:+ }${key}"
   done < <(printf '%s\n' "${out}")
+  [[ -n "${CONFIG_KEYS}" ]] || die "${bin} _settings-load printed no settings: it is not this copy's swarm binary"
 }
 load_settings
 # Keys an older swarm-dev read: a config that sets one still loads, with a warning, whatever its value.
