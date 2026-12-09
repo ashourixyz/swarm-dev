@@ -147,10 +147,12 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
 # ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
 # <head> (<since>, epoch seconds before the enqueue), <seconds> of CI from when its own merge group
-# starts: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit> or closed
-# (1), timeout (2), error (3), never read as queued (4), an open PR at a head that is not <head> (5), a
-# merge at such a head (6), or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge
-# off and taken the PR out of the queue first, and its second line says so.
+# starts: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit>, closed,
+# or a conflict with no queue entry, which ends in the merge-in the builder makes (1), timeout (2), error
+# (3), never read as queued (4), an open PR at a head that is not <head> (5), a merge at such a head (6),
+# or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge off and taken the PR out of
+# the queue first, and its second line says so. Error (3) includes auto-merge that GitHub has not
+# enqueued while nothing held the PR back, read after read, for 5 minutes.
 # ci_gate pushed <owner/repo> <base> <commit> <wait> — the base's head once it holds <commit> (a merge
 # queue pushes a batch at its last commit), else <commit>.
 # ci_gate stop <owner/repo> <pr> — turn the PR's auto-merge off and take it out of the queue, saying
@@ -2770,7 +2772,9 @@ main_red() {
 # MERGE_CI_SECONDS for it to merge (ci_gate queued, which reads the head on every poll) and log merge
 # ok, setting QUEUE_OID for merge_pr's wait for CI on the base. The PR is read back
 # however gh exits, since an error can follow an enqueue GitHub made, and a PR already queued is
-# waited on again. A dequeue fails naming the checks red on the merge group's commit. A head that
+# waited on again. A dequeue fails naming the checks red on the merge group's commit, and a PR that
+# conflicts with no queue entry fails at once with the conflict refusal, auto-merge off (unconfirmed
+# when auto-merge would not turn off). A head that
 # moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
 # out of the queue, so no head merges unwatched (it says what it could not do); so does a TERM, HUP or
 # INT: ci_gate runs in the background, the binary itself as its PID, so the trap reaches it at once.
@@ -3513,7 +3517,8 @@ wait_pr() {
 # the marketplace and the plugin (plugin_installed names them for a copy outside the plugin cache; when
 # it cannot, warn, naming the installs it found and what to run, and update nothing), else warn, naming what RELEASE_UNMET says is unmet. Then, once release_move says yes (<upgrade> set by --upgrade, or a y
 # on a terminal), start the new version's swarm.sh upgrade (detached; bounded by UPGRADE_START_WAIT;
-# with release_path's PATH, so the agents it restarts find the new swarm.sh) in each of
+# with release_path's PATH, so the agents it restarts find the new swarm.sh; with every SWARMDEV_ name
+# unset, so its binary_ensure finds the new version's binary, not the SWARMDEV_BIN this old run exported) in each of
 # agent_projects; else start none and print `upgrade not run: <why>` with the command for each. Last,
 # ask the user to restart the lead session in this project and each of those: the update is global,
 # and Claude Code loads a plugin's hooks only at startup. A step that fails warns, naming what to run
@@ -3521,7 +3526,7 @@ wait_pr() {
 # then and still exits 0) warns and moves on to the next project. None of these changes merge's exit code.
 # Each claude, gh and herdr call is bounded (within).
 release_upgrade() {
-  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at unnamed=""
+  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at unnamed="" n clear=()
   own="$(plugin_repo)" || { echo "the plugin's plugin.json names no GitHub repository, so it is not updated"; return 0; }
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]] || { echo "$1 is not this plugin's repo (${own}), so the plugin is not updated"; return 0; }
   plugin_installed || unnamed="${PLUGIN_WHY}"
@@ -3548,6 +3553,8 @@ release_upgrade() {
   fi
   [[ -f "${new}" ]] || { echo "warning: the plugin update left no ${new}, so no agent was moved: ${hint}"; return 0; }
   path="$(release_path "${new%/swarm.sh}")"
+  # This old version's frame: binary_ensure exported its SWARMDEV_BIN, which the new swarm.sh would run.
+  for n in $(compgen -e); do case "${n}" in SWARMDEV_*) clear+=(-u "${n}") ;; esac; done
   dirs="$(agent_projects)"
   while IFS= read -r d; do
     [[ "${d}" == "${PROJECT_DIR}" ]] || restart+=", ${d}"
@@ -3559,7 +3566,7 @@ release_upgrade() {
   fi
   while IFS= read -r d; do
     [[ -n "${d}" ]] || continue
-    rc=0; out="$(within "${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}" env SWARM_PROJECT="${d}" PATH="${path}" bash "${new}" upgrade </dev/null 2>&1)" || rc=$?
+    rc=0; out="$(within "${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}" env ${clear[@]+"${clear[@]}"} SWARM_PROJECT="${d}" PATH="${path}" bash "${new}" upgrade </dev/null 2>&1)" || rc=$?
     [[ -z "${out}" ]] || printf '%s\n' "${out}"
     if [[ ${rc} -eq 142 ]]; then
       echo "warning: swarm.sh upgrade in ${d} did not start within ${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}s: run SWARM_PROJECT=${d} ${new} upgrade"

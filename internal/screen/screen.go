@@ -1,5 +1,5 @@
 // Package screen reads what an agent's pane shows: Claude Code's usage-limit dialog, its input box, a
-// brief pasted into the box and left unsent, and what a stuck pane is stuck on. It is bin/lib/panes.py's
+// brief pasted into the box and left unsent, and what a stuck pane is stuck on. It ports bin/lib/panes.py's
 // usage_limit, box_borders, input_box, unsent_brief, turn_lines and stuck_kind, as pure rules over the
 // pane's text.
 //

@@ -66,6 +66,8 @@ for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]
 for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The Go sections' row's test (internal/sections), which the selector needs on disk.
 echo 'echo floor' > "${G}/tests/conductor_wakes_test.sh"
+# The flow sections' row (internal/sections/flow_*.go and the packages they share) names these too.
+for t in flow_holds flow_panes flow_start_failures flow_tell_refusals flow_run_times flow_test_runs gh_calls incidents intervene ci_health exact_names flow time_in_state start_cold_shell; do echo 'echo floor' > "${G}/tests/${t}_test.sh"; done
 # The list-file row's tests (internal/listfile, the clash rule and merge's union), which the selector needs on disk.
 for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The clash check's rows' row (internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go) names these too.
@@ -74,6 +76,8 @@ for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' >
 for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
 echo 'echo floor' > "${G}/tests/stacked_restack_test.sh"
+# flow's ci_health row (internal/sections/flow_ci_health.go internal/cihealth/**) names this too.
+echo 'echo floor' > "${G}/tests/ci_health_limit_test.sh"
 # The guard's story-branch merge row (internal/guard/** cmd/swarm/stack_allow*.go) names this too.
 echo 'echo floor' > "${G}/tests/merge_guard_test.sh"
 # The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
