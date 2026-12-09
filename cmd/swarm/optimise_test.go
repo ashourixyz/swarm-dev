@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -50,6 +51,7 @@ cat "$d/tidy-list"
 func optTidyRun(t *testing.T, ago time.Duration, list string) (string, string) {
 	t.Helper()
 	home, project := t.TempDir(), t.TempDir()
+	t.Setenv(envUserHome, home)                                // no test cap of the machine's
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(project)) // no repo above it, so no gh read
 	for path, body := range map[string]string{
 		filepath.Join(home, "bin", "swarm.sh"):         optTidyStub,
@@ -92,5 +94,47 @@ func TestOptimiseOverdueTidy(t *testing.T) {
 	out, args = optTidyRun(t, 30*time.Minute, pane)
 	if strings.Contains(out, "tidy --yes") || args != "" {
 		t.Errorf("a recent tidy: stdout %q, tidy ran with %q; want no tidy item, and no tidy run", out, args)
+	}
+}
+
+// If optimise reads a cap file that is no regular file, such as a FIFO, whose read blocks until a
+// writer comes, optimise hangs before it prints a line; if it keeps the newline test.sh's $(cat) drops,
+// a cap of 6 reads as one test.sh refuses. Either way this goes red.
+func TestOptTestCap(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(envUserHome, home)
+	path := filepath.Join(home, ".swarm", "test-cap")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("6\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := &call{store: &recordingStore{}}
+	if tc, skipped := optTestCap(c, nil); tc.Value != "6" || tc.Unread || tc.Changed.IsZero() || len(skipped) != 0 {
+		t.Errorf("a cap file holding 6: %+v, skipped %q; want 6, its time, and nothing skipped", tc, skipped)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	type got struct {
+		unread  bool
+		skipped []string
+	}
+	done := make(chan got, 1)
+	go func() {
+		tc, skipped := optTestCap(c, nil)
+		done <- got{tc.Unread, skipped}
+	}()
+	select {
+	case g := <-done:
+		if !g.unread || len(g.skipped) != 1 || !strings.HasPrefix(g.skipped[0], "test cap: "+path+" is no regular file") {
+			t.Errorf("a cap file that is a FIFO: unread %v, skipped %q; want it unread and one test cap: line naming it", g.unread, g.skipped)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a cap file that is a FIFO: optTestCap still reading after 5 s")
 	}
 }
