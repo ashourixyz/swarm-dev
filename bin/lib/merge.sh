@@ -147,10 +147,12 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
 # ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
 # <head> (<since>, epoch seconds before the enqueue), <seconds> of CI from when its own merge group
-# starts: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit> or closed
-# (1), timeout (2), error (3), never read as queued (4), an open PR at a head that is not <head> (5), a
-# merge at such a head (6), or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge
-# off and taken the PR out of the queue first, and its second line says so.
+# starts: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit>, closed,
+# or a conflict with no queue entry, which ends in the merge-in the builder makes (1), timeout (2), error
+# (3), never read as queued (4), an open PR at a head that is not <head> (5), a merge at such a head (6),
+# or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge off and taken the PR out of
+# the queue first, and its second line says so. Error (3) includes auto-merge that GitHub has not
+# enqueued while nothing held the PR back, read after read, for 5 minutes.
 # ci_gate pushed <owner/repo> <base> <commit> <wait> — the base's head once it holds <commit> (a merge
 # queue pushes a batch at its last commit), else <commit>.
 # ci_gate stop <owner/repo> <pr> — turn the PR's auto-merge off and take it out of the queue, saying
@@ -2770,7 +2772,9 @@ main_red() {
 # MERGE_CI_SECONDS for it to merge (ci_gate queued, which reads the head on every poll) and log merge
 # ok, setting QUEUE_OID for merge_pr's wait for CI on the base. The PR is read back
 # however gh exits, since an error can follow an enqueue GitHub made, and a PR already queued is
-# waited on again. A dequeue fails naming the checks red on the merge group's commit. A head that
+# waited on again. A dequeue fails naming the checks red on the merge group's commit, and a PR that
+# conflicts with no queue entry fails at once with the conflict refusal, auto-merge off (unconfirmed
+# when auto-merge would not turn off). A head that
 # moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
 # out of the queue, so no head merges unwatched (it says what it could not do); so does a TERM, HUP or
 # INT: ci_gate runs in the background, the binary itself as its PID, so the trap reaches it at once.
