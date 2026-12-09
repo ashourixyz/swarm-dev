@@ -603,10 +603,12 @@ conductor_busy() {
   n="$(agent_name "$1")"; state="$(session_state "${n}" "${CLOSE_CLAUDE}" </dev/null)"
   [[ "${state}" != herdr && "${state}" != gone ]] || state="herdr:$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"
   if [[ "${state}" == busy ]]; then pane="$(agent_field "${n}" pane_id)"; ! api_stopped "${n}" "${pane}" || state=stopped; fi
+  # Busy with only its own swarm.sh waits live, which herdr reads done or idle (between_turns): its turn has ended.
+  if [[ "${state}" == busy ]] && between_turns "${n}" "$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"; then state=between; fi
   # Only a finished state lets the close go on, as live_agents keeps every other: idle, herdr's idle or
-  # done, a turn stopped on an API error, or no agent under the name in a list herdr gave.
+  # done, a turn stopped on an API error, between turns, or no agent under the name in a list herdr gave.
   case "${state}" in
-    idle|stopped|herdr:idle|herdr:done) ;;
+    idle|stopped|between|herdr:idle|herdr:done) ;;
     herdr:) [[ -n "${CLOSE_AGENTS_OK}" ]] \
               || { BUSY_WHY="could not have its state read (herdr gave no agent list), so whether it is working is not known"; return 0; } ;;
     busy|herdr:working) BUSY_WHY="is working"; return 0 ;;
@@ -2541,7 +2543,8 @@ close_when_idle() {
 # session_state's word for <name>'s session, or, where herdr answers for it (no session, or one Claude
 # Code no longer lists), herdr's status for this project's agent under the recorded -done name, or
 # <name> for a conductor (list_field over one herdr agent list; a list herdr fails to give, or one that
-# does not parse, reads as unknown, never as no agent), and prints `read <state>` to its log. Idle,
+# does not parse, reads as unknown, never as no agent), and prints `read <state>` to its log; a
+# conductor's busy is `between` when between_turns says so. Idle, between,
 # done, or no agent under that name any more: a review agent's pane closes (close_pane, which closes
 # its tab too when the pane was the record's last). A conductor closes as collect's close closes it
 # (shut_agent: its epic's tabs, its own pane, its session archived), but only once its report is there
@@ -2587,9 +2590,11 @@ close_idle_wait() {
           state="herdr:$(list_field "${agent}" agent_status <<< "${agents}")"
         else state="herdr:unknown"; fi
       fi
+      # A conductor busy with only its own swarm.sh waits live, its turn ended (between_turns), is done.
+      if [[ -n "${conductor}" && "${state}" == busy ]] && between_turns "${name}"; then state=between; fi
       echo "read ${state}"
       case "${state}" in
-        idle|herdr:idle|herdr:done|herdr:)
+        idle|between|herdr:idle|herdr:done|herdr:)
           [[ -z "${conductor}" ]] || report="$(conductor_report "${name}")"
           if [[ -n "${conductor}" ]] && ! report_collected "${name}" "${report}" tried && ! report_collected "${full}" "${report}" tried; then
             state=uncollected

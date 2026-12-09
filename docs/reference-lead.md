@@ -1111,6 +1111,7 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
 - `idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>`: an active epic with an ok `conduct` line in `events.tsv`, no story on the board whose `epic:` names it, and no child epic. A `kind: lead` story waiting on it with `after:` still names it, so that epic gets no line. The `conduct` line shows it was planned, since an epic nobody planned has no stories either. The age runs from its newest `conduct` or `report` line, since `events.tsv` does not say which epic a story was in.
 - `unmerged: <slug> <PR URL>, for <age>, exit: <exit>`: a ready story whose open PR's head passed review `queue_minutes` or more ago, which nobody merged or handed over with `swarm.sh review`. The exit is `swarm.sh review <slug> --head <sha> <PR URL>`, then with `merge = agent` `swarm.sh merge --head <sha> <PR URL>`, since merge takes only a story in review. It starts with a triage of the findings file when that lists findings.
 - `idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>`: a running conductor that herdr shows idle, in place of the ready lines of its stories. herdr cuts names at 32 characters, so the name is matched to its epic by that cut.
+  The exit reaches a conductor whose turn ended on its own `swarm.sh watch` (§ `swarm.sh tell` below).
 - `idle: <slug>'s step-up failed to start, for <age>, exit: swarm.sh step-up --resume <slug>`: a ready story an agent builds, not held, whose step-up closed its builder and could not start the next.
   Its `.swarm/briefs/<slug>.step-up` marker is there, and its last step-up line in `events.tsv` is `step-up:failed`.
   No step-up of it runs: the pid on the marker is gone, or the marker is older than that failure.
@@ -1150,6 +1151,15 @@ It applies under an HLD's merge grant whatever `merge_costs` says, and under `me
 Under an HLD grant, a PR that changes a protected path or another HLD's epic or story is under no HLD and waits on the user; `swarm.sh grants <PR URL>` reads its files and says which.
 It reads gh as `stalls` does, for stories in review too, asking for each head's checks, `mergeable` and `isDraft` in the same `gh pr list`.
 It never reads herdr.
+
+**`swarm.sh tell <slug> <kind> <file>`**
+A note reaches a conductor whose only live background task is a `swarm.sh` wait, watch or `wait-pr`, once herdr reads it done or idle and its session log shows its turn ended: tell prompts it, though Claude Code still reads its session busy.
+Any other live task, such as a `make test` or a `swarm.sh merge` (which still waits for CI on main after its PR merges), keeps it busy: the note waits in its inbox, and no prompt goes.
+tell prints `noted <conductor>`, and when the prompt went, `noted <conductor>, and prompted it to read its inbox now`.
+A findings, nudge or resume tell to such an agent is sent at once.
+`status` shows such an agent as `idle: between turns, only its own swarm.sh wait or watch runs`.
+`close` does not refuse such a conductor as working.
+`next`'s why for `wait <conductor>` says it is between turns.
 
 **`swarm.sh tidy [--yes]`**
 List the panes that have nothing left to read and the worktrees that have nothing left to lose.

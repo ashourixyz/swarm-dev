@@ -15,6 +15,10 @@ for record, pane, name in pane_records(state, set(os.environ["SWARM_OWN"].split(
             name = a.get("name") or name
         s = session_state(log, name, os.environ["SWARM_SESSIONS"])
         st, _ = shown_state(a, name, s, log, projects)
+        # Claude Code reads it busy, but herdr reads its turn ended with only its own swarm.sh waits live
+        # (bash's between_turns names it in SWARM_BETWEEN).
+        if st == "working" and name in os.environ.get("SWARM_BETWEEN", "").split():
+            st = "between"
         what = {"EMPTY": "EMPTY: no agent started in this pane; close it",
                 "auth": "auth: its login expired; run /login, then /swarm-dev:swarm tells it to resume",
                 "WAITING": f"WAITING on {(s or ('', ''))[1] or 'a question'}: herdr agent read {name}",
@@ -22,7 +26,8 @@ for record, pane, name in pane_records(state, set(os.environ["SWARM_OWN"].split(
                 "unknown": "unknown: no session state" if s else "unknown",
                 "gone": "gone: session ended",
                 "idle": "idle: finished, or waiting for its next step",
-                "done": "idle: finished, or waiting for its next step"}.get(st, st)
+                "done": "idle: finished, or waiting for its next step",
+                "between": "idle: between turns, only its own swarm.sh wait or watch runs"}.get(st, st)
         try:   # an odd herdr entry (an id that is not hashable) costs this row its labels, not status its Agents
             ws, tab = pane_where(pane, (live[pane], a), (ws_labels, tab_labels), record)
         except Exception:

@@ -4698,7 +4698,8 @@ stacked_lines() {
 # Waiting on you and Next reads after them, all under the one deadline; a tab with no label shows the name
 # swarm-dev gave it, as where does). A pane with no agent in it is shown as empty: a start that failed. Panes
 # closed by hand are left out. A Claude agent's state is its session's (one claude_agents call per run); herdr's word
-# only for codex, an agent with no session recorded, and a retired one.
+# only for codex, an agent with no session recorded, and a retired one. A busy session that herdr reads done or idle
+# with only its own swarm.sh waits live (between_turns) shows as idle, between turns.
 # Its reads share one REPORT_SECONDS deadline (report_start; SWARM_REPORT_SECONDS sets another, for a
 # test): status_reads routes every herdr, gh and claude call, and git's fetch and ls-remote, through
 # report_read, its own and those of the functions it calls; status_report.py's pane reads (one herdr
@@ -4757,19 +4758,25 @@ status_report() {
   else
     sessions="$(claude_agents)" || sessions=""   # a failed call reads as unknown, as an empty one does
     # Each agent in this project's panes, read once (pane_check): when its pane last changed, and an
-    # API error or auto mode denial it stopped on.
+    # API error or auto mode denial it stopped on. One herdr reads done or idle is also asked whether it
+    # is between turns (between_turns, over the session herdr's list names for it), so status_report.py
+    # shows a busy session with only its own swarm.sh waits live as idle, between turns, not working.
     # shellcheck disable=SC2034 # pane_kind, pane_at and pane_line are pane_check's, kept local here
-    local own pane name pane_kind pane_at pane_line; own=" $(own_panes | tr '\n' ' ') "
-    while read -r pane name; do
-      [[ "${own}" != *" ${pane} "* ]] || pane_check "${name}" "${pane}" > /dev/null
-    done < <(json '"\n".join(str(a.get("pane_id")) + " " + str(a.get("name") or "") for a in d["result"]["agents"])' <<< "${agents}" 2>/dev/null || true)
+    local own pane st name pane_kind pane_at pane_line between=""; own=" $(own_panes | tr '\n' ' ') "
+    local sid
+    while read -r pane st sid name; do
+      [[ "${own}" == *" ${pane} "* ]] || continue
+      pane_check "${name}" "${pane}" > /dev/null
+      [[ "${sid}" != - ]] || sid=""
+      [[ ! "${st}" =~ ^(done|idle)$ ]] || ! between_turns "${name}" "${st}" "${sid}" || between+=" ${name}"
+    done < <(json '"\n".join(" ".join(str(x) for x in (a.get("pane_id"), a.get("agent_status") or "-", (a.get("agent_session") or {}).get("value") or "-", a.get("name") or "")) for a in d["result"]["agents"])' <<< "${agents}" 2>/dev/null || true)
     # Read here, after pane_check and before status_report.py's pane reads, as they only label
     # (status_report.py's pane_where); the Stacked, Waiting on you and Next reads below share the deadline
     # and come after them. One herdr does not give leaves the workspace - and the tab its record's name with its id.
     workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
     tabs="$(herdr tab list 2>/dev/null)" || tabs=""
     # Its pane reads (panes.pane_text, one per agent) keep to the same deadline and name themselves in the same skip file.
-    SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" SWARM_WORKSPACES="${workspaces}" SWARM_TABS="${tabs}" \
+    SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" SWARM_BETWEEN="${between}" SWARM_WORKSPACES="${workspaces}" SWARM_TABS="${tabs}" \
       SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" python3 "${SWARM_HOME}/bin/lib/status_report.py" "${STATE_DIR}" "${agents}" "${panes}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}"
     upgrade_status
   fi
