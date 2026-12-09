@@ -203,8 +203,9 @@ is "with its pane not closing, close o3 prints not closed: and leaves o3 ready, 
 # The kept state is written before the builder closes: a state_set that dies (its lock held) leaves the
 # builder's pane open and the story as it was, and main logs why, not a bare exit status.
 item o6 "status: ready" "kind: code"; started o6 w:p26; mkdir -p "${P}/.swarm/board-state/stories/o6.lock"
+echo "$$ 2026-12-08T09:08:00Z" > "${P}/.swarm/board-state/stories/o6.lock/holder"   # held by this test, which runs
 rc=0; (cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me SWARM_LOCK_WAIT=1 PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" close o6 >"${ROOT}/close.out" 2>&1) || rc=$?
-rmdir "${P}/.swarm/board-state/stories/o6.lock"
+rm -r "${P}/.swarm/board-state/stories/o6.lock"
 is "close o6 with its state locked fails, its pane open and o6 ready, and main logs the lock" "1|open|ready|1" \
   "${rc}|$([[ -e "${P}/.swarm/state/o6" ]] && echo open || echo closed)|$(fmv o6 status)|$(grep -c $'\tclose\to6\tw:me\tboard state: .*o6 is locked' "${P}/.swarm/events.tsv")"
 # --drop with no local branch still names origin's head, read before it is deleted.

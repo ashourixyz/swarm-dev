@@ -20,6 +20,9 @@
 # stream of their own under --base, as without it: a call changed within a step is red by the step's
 # label, passes once the head story's entry names that stream's lines, and a step only one tree has
 # is red. Under --times, a repeat that differs from its own tree's first run is red under --base too.
+# (6) pr: is optional: an entry with none applies to its story's branch, and the run names its PR by
+# that branch, and two entries with none do not clash. A pr: that is not a number is refused, and so
+# are two entries that give the same one.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -81,11 +84,13 @@ lacks() { if grep -qF -- "$2" "${ROOT}/out"; then bad "$1" "a line '$2'"; else o
 
 FENCE='```'
 # entry <slug> <pr> <old> <new> — the head's scripts/allow/stage-1/<slug>.md: one probe stdout hunk
-# that turns the line <old> into <new>.
+# that turns the line <old> into <new>. An empty <pr> leaves the pr: line out.
 entry() {
+  local pr_line=""
+  [[ -z "$2" ]] || pr_line="pr: $2"$'\n'
   mkdir -p "${HEAD}/scripts/allow/stage-1"
-  printf -- '---\nstory: %s\npr: %s\nkind: stage\n---\n\n# %s\n\n## probe stdout\n\n%s\n-%s\n+%s\n%s\n' \
-    "$1" "$2" "$1" "${FENCE}diff" "$3" "$4" "${FENCE}" > "${HEAD}/scripts/allow/stage-1/$1.md"
+  printf -- '---\nstory: %s\n%skind: stage\n---\n\n# %s\n\n## probe stdout\n\n%s\n-%s\n+%s\n%s\n' \
+    "$1" "${pr_line}" "$1" "${FENCE}diff" "$3" "$4" "${FENCE}" > "${HEAD}/scripts/allow/stage-1/$1.md"
 }
 drop() { rm -f "${HEAD}/scripts/allow/stage-1/$1.md"; }
 
@@ -268,6 +273,19 @@ done
 expect "a repeat that differs from its own tree's first run is red under --base" 1 "DIFF probe stdout (a run 2 against run 1)" --base --branch story/a --times 2
 rm -f "${BASE}/runs" "${HEAD}/runs"
 expect "and the same trees are clean under --base with one run" 0 "same probe" --base --branch story/a
+
+# (6) An entry with no pr:, a pr: that is no number, and two entries that give one pr:.
+probe "one two" "one TWO"
+entry a "" two TWO
+expect "an entry with no pr: applies to its story's branch" 0 "same probe" --base --branch story/a
+expect "and the run names its PR by that branch" 0 "allow a (the PR of story/a, stage, stage-1): 1 of 1 hunks applied" --base --branch story/a
+entry b "" one ONE
+expect "two entries with no pr: do not clash" 0 "same probe" --base --branch story/a
+entry a 1x two TWO
+expect "a pr: that is no number is refused" 2 "pr: 1x is not a PR number" --base --branch story/a
+entry a 11 two TWO; entry b 11 one ONE
+expect "two entries that give the same pr: are refused" 2 "11 is also" --base --branch story/a
+drop a; drop b
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
