@@ -97,6 +97,9 @@ internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh test
 # nopy_test.sh runs fx_touches_rows_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go	tests/concurrency_check_test.sh tests/epic_overlap_test.sh tests/stacked_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The Go-package siblings in a builder's brief: story_brief prints the _go-siblings entry's lines, which
+# epic_briefs_test.sh drives over a board fixture.
+internal/gosiblings/** cmd/swarm/go_siblings*.go	tests/epic_briefs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/events_test.sh
 # The list-file set (internal/listfile) and the two rules that read it: merge's union through the
 # _union-file entry, which merge_base_moved_test.sh drives, and the clash rule, whose Python copy
 # concurrency_check_test.sh drives. The Go row's tests are its floor, since a path takes this row and not that one.
