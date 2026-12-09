@@ -188,8 +188,24 @@ func checkoutHome(t *testing.T) string {
 // diskSettings reads setting files from disk, as the store does for _settings-load.
 type diskSettings struct{}
 
+// Glob lists dir as it is named, so a checkout path with a [ or * in it is no pattern, and matches
+// only the file names, sorted as os.ReadDir gives them.
 func (diskSettings) Glob(dir, pattern string) ([]string, error) {
-	return filepath.Glob(filepath.Join(dir, pattern)) // loose-match: ok the pattern is SettingGlob, which the caller passes
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, e := range entries {
+		ok, err := filepath.Match(pattern, e.Name()) // loose-match: ok the pattern is SettingGlob, which the caller passes
+		if err != nil {
+			return nil, err
+		}
+		if ok && !strings.HasPrefix(e.Name(), ".") {
+			paths = append(paths, filepath.Join(dir, e.Name()))
+		}
+	}
+	return paths, nil
 }
 
 func (diskSettings) IsFile(path string) bool {
