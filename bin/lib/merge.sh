@@ -4039,14 +4039,18 @@ docs_none() {
        END { exit !found }'
 }
 
-# watch_scope [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With
+# watch_scope [--cloned] [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With
 # --epic, only that epic's stories' story/<slug> heads count, and the fix-main stories' (no epic, but
 # every conductor builds and merges one), and with --backlog only those of stories with no epic
 # (WATCH_HEADS empty: every story/* head); the default repos are then those stories' repos: a
 # conductor must not wake for another epic's PR on the same board. WATCH_NAMES holds each
-# repo as the board names it (repo_slug resolves one). Dies with no repo to watch.
+# repo as the board names it (repo_slug resolves one). The binary's _watch-names builds the default
+# list: a scoped watch leaves out the repo of a story no agent builds (a lead story's, which can name
+# a board kept outside any repo), and with --cloned (watch's own) a repo with no clone is left out with
+# a warning naming it. Dies with no repo to watch.
 watch_scope() {
-  local epic="" stories=("${BOARD}"/stories/*.md) f
+  local epic="" stories=("${BOARD}"/stories/*.md) f opts=() names
+  if [[ "${1:-}" == --cloned ]]; then opts+=(--cloned); shift; fi
   WATCH_HEADS=""
   if [[ "${1:-}" == --epic || "${1:-}" == --backlog ]]; then
     # The backlog's stories are those whose epic: is empty; heads stays non-empty, so no other PR counts.
@@ -4054,7 +4058,7 @@ watch_scope() {
       epic="${2:?watch --epic needs an epic slug}"; shift 2
       [[ -f "${BOARD}/epics/${epic}.md" ]] || die "watch: no epic ${BOARD}/epics/${epic}.md"
     else shift; fi
-    stories=(); WATCH_HEADS="-"
+    stories=(); WATCH_HEADS="-"; opts+=(--agent)
     for f in "${BOARD}"/stories/*.md; do
       [[ -f "${f}" && "$(basename "${f}")" != README.md ]] || continue
       [[ "$(fm "${f}" epic)" == "${epic}" || ( -n "${epic}" && "$(basename "${f}")" == fix-main-*.md ) ]] || continue
@@ -4064,8 +4068,9 @@ watch_scope() {
   WATCH_NAMES=("$@")
   # Default: the project (when it is a repo) plus every repo a story names, so a new repo needs no edit here.
   if [[ ${#WATCH_NAMES[@]} -eq 0 ]]; then
-    local own=""; [[ ${PROJECT_IS_GIT} == 1 ]] && own="$(basename "${PROJECT_DIR}")"
-    read -r -a WATCH_NAMES <<< "${own} $( (( ${#stories[@]} )) && sed -n 's/^repo: *//p' "${stories[@]}" 2>/dev/null | sort -u | tr '\n' ' ')"
+    names="$(binary_run _watch-names ${opts[@]+"${opts[@]}"} ${stories[@]+"${stories[@]}"})" \
+      || die "watch: cannot read the repos the board's stories name"
+    read -r -a WATCH_NAMES <<< "${names}"
   fi
   # With nothing to poll, watch's loop would sleep forever.
   [[ ${#WATCH_NAMES[@]} -gt 0 ]] || die "watch: no repo to watch${epic:+ for epic ${epic}}"
@@ -4200,7 +4205,7 @@ watch_prs() {
   # scope: the epic a scoped watch is for, or - for the backlog, which its merged lines are keyed by.
   local scope=""
   case "${1:-}" in --epic) scope="${2:-}" ;; --backlog) scope=- ;; esac
-  watch_scope "$@"; watch_repos die
+  watch_scope --cloned "$@"; watch_repos die
   WATCH_SHARE="$(watch_share)"
   local heads="${WATCH_HEADS}" repos=("${WATCH_REPOS[@]}") seen="${STATE_DIR}/watch-seen" stall="${WATCH_STALL_SECS:-600}" n sha br mergeable age total pending q
   # homes: "<slug>=<owner/repo>" for each of these stories, its own repo (repo:, or the project), so a
@@ -4385,7 +4390,10 @@ epic_pr() {
 epic_unlisted() {
   local e="$1" h="$2" r rows n sha br age name names
   shift 2
-  names="$(epic_repo_names "${e}")"
+  if ! names="$(epic_repo_names "${e}")"; then
+    epic_say names "the repos epic ${e}'s stories name cannot be read"; return 1
+  fi
+  epic_said="${epic_said// names / }"
   for name in ${names}; do
     [[ "${epic_known}" != *" ${name} "* ]] || continue
     if ! r="$(repo_slug "${name}" 2>/dev/null)"; then
@@ -4406,16 +4414,18 @@ epic_unlisted() {
 }
 
 # epic_repo_names <epic> — the repo names, as the board names them, of the project (when it is a repo)
-# and of each story whose epic: is <epic>, as watch_scope's default takes them. It reads the story
-# files alone: an epic's last story PR deletes the epic file, so at the poll epic-done is for, watch_scope
-# --epic would die on it.
+# and of each story whose epic: is <epic>, a lead story's too, as the binary's _watch-names reads them.
+# A repo with no clone is left out, with no warning: no agent built a PR there, and with no clone its
+# owner cannot be resolved, so it would hold epic-done for as long as its story stays on the board. It
+# reads the story files alone: an epic's last story PR deletes the epic file, so at the poll epic-done
+# is for, watch_scope --epic would die on it. Fails when the binary does.
 epic_repo_names() {
-  local f
-  [[ ${PROJECT_IS_GIT} != 1 ]] || basename "${PROJECT_DIR}"
+  local f files=()
   for f in "${BOARD}"/stories/*.md; do
     [[ -f "${f}" && "$(basename "${f}")" != README.md && "$(fm "${f}" epic)" == "$1" ]] || continue
-    fm "${f}" repo
+    files+=("${f}")
   done
+  binary_run _watch-names --cloned ${files[@]+"${files[@]}"} 2>/dev/null
 }
 
 # epic_say <key> <why> — say on stderr that watch cannot tell whether its epic is done, and why, once per

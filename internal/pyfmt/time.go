@@ -436,28 +436,38 @@ func timeTotalSeconds(us int64) float64 {
 	return f
 }
 
-// timeLocalDate is t.astimezone().date().isoformat(): the day in time.Local. A naive time is first
-// read in time.Local with its fold and then with the other fold, as CPython's astimezone() reads
-// it, and fails where either read does. It fails as Python does when the time in UTC or in
-// time.Local falls outside years 1..9999.
+// timeLocalDate is t.astimezone().date().isoformat(): the day in time.Local, failing where
+// timeAstimezone does.
 func timeLocalDate(t timeDatetime) (string, error) {
+	at, err := timeAstimezone(t)
+	if err != nil {
+		return "", err
+	}
+	return at.Format(time.DateOnly), nil
+}
+
+// timeAstimezone is t.astimezone(): t's instant in time.Local. A naive time is first read in
+// time.Local with its fold and then with the other fold, as CPython's astimezone() reads it, and
+// fails where either read does, with Python's ValueError text. It fails with timeOutOfRange,
+// Python's OverflowError, when the time in UTC or in time.Local falls outside years 1..9999.
+func timeAstimezone(t timeDatetime) (time.Time, error) {
 	at := t.at
 	if !t.aware {
 		sec, err := timeLocalSeconds(t.wall, t.fold)
 		if err != nil {
-			return "", err
+			return time.Time{}, err
 		}
 		if _, err := timeLocalSeconds(t.wall, 1-t.fold); err != nil {
-			return "", err
+			return time.Time{}, err
 		}
 		at = time.Unix(sec, int64(t.wall.Nanosecond()))
 	}
 	for _, y := range []int{at.UTC().Year(), at.In(time.Local).Year()} {
 		if y < timeMinYear || y > timeMaxYear {
-			return "", timeOutOfRange
+			return time.Time{}, timeOutOfRange
 		}
 	}
-	return at.In(time.Local).Format(time.DateOnly), nil
+	return at.In(time.Local), nil
 }
 
 // Python's texts for a timestamp it cannot read.

@@ -234,5 +234,34 @@ echo '[]' > "${ROOT}/prlist.json"
 check "watch --backlog never says epic-done" "|polling" "$(watch_for --backlog)"
 check "the bare watch never says epic-done" "|polling" "$(watch_for)"
 
+# A board kept outside any repo (the project here has no .git): epic brd's lead story bl edits only the
+# board, so its repo: names the board's folder, which has no clone under repos_dir; its code story bc is
+# built in svc. The watch leaves bl's repo out and watches svc, where it once died at once with
+# "no repo at" (issue 1692).
+printf -- '---\nstatus: active\n---\n' > "${p}/docs/epics/brd.md"
+printf -- '---\nstatus: ready\nkind: lead\nepic: brd\nrepo: proj\n---\n' > "${p}/docs/stories/bl.md"
+printf -- '---\nstatus: ready\nkind: code\nepic: brd\nrepo: svc\n---\n' > "${p}/docs/stories/bc.md"
+check "watch --epic whose lead story names a repo with no clone polls on, saying nothing, and lists svc" "|polling|3" \
+  "$(watch_for --epic brd)|$(grep -c 'repos/o/svc/pulls?state=open' "${ROOT}/calls" || true)"
+# With only that lead story left, the epic has no agent work: the repo with no clone does not hold epic-done.
+printf -- '---\nstatus: done\nkind: code\nepic: brd\nrepo: svc\n---\n' > "${p}/docs/stories/bc.md"
+check "watch --epic with only a lead story left, whose repo has no clone, says epic-done" \
+  "epic-done: brd has no agent work left|0" "$(watch_for --epic brd)"
+# The epic's stories leave the board while the watch runs (on-list, during its first poll): it says epic-done.
+printf -- '---\nstatus: ready\nkind: code\nepic: brd\nrepo: svc\n---\n' > "${p}/docs/stories/bc.md"
+printf 'rm -f "%s" "%s"\n' "${p}/docs/stories/bl.md" "${p}/docs/stories/bc.md" > "${ROOT}/on-list"
+check "watch --epic says epic-done once the epic's stories leave the board" \
+  "epic-done: brd has no agent work left|0" "$(watch_for --epic brd)"
+check "the stories-leave change ran: both story files are gone" "gone" \
+  "$([[ -f "${p}/docs/stories/bl.md" || -f "${p}/docs/stories/bc.md" ]] || echo gone)"
+rm -f "${ROOT}/on-list"
+# A code story whose repo has no clone: the watch warns, naming it, and watches the rest.
+printf -- '---\nstatus: ready\nkind: code\nepic: brd\nrepo: svc\n---\n' > "${p}/docs/stories/bc.md"
+printf -- '---\nstatus: ready\nkind: code\nepic: brd\nrepo: nosvc\n---\n' > "${p}/docs/stories/bn.md"
+check "watch --epic warns of a code story's repo with no clone, naming it, and watches svc" \
+  "warning: watch: nosvc has no clone at ${ROOT}/repos/nosvc (story bn names it), so watch leaves it out|polling|3" \
+  "$(watch_for --epic brd)|$(grep -c 'repos/o/svc/pulls?state=open' "${ROOT}/calls" || true)"
+rm -f "${p}/docs/stories/bc.md" "${p}/docs/stories/bn.md" "${p}/docs/epics/brd.md"
+
 if [[ ${fails} -gt 0 ]]; then echo "${fails} check(s) failed"; exit 1; fi
 echo "all passed"
