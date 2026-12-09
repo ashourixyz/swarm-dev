@@ -70,7 +70,8 @@ opened() {
   local wt
   fresh_codex; sw board-pr start "$1"; is "$1: start exits 0" 0 "${rc}"
   wt="$(cat "${ROOT}/sw.out")"
-  printf -- '---\nstatus: ready\n---\n\n# %s\n' "$1" > "${wt}/docs/stories/$1.md"
+  # kind: docs, as a story with no kind: is built as code, and open warns for a new code story no plan wrote.
+  printf -- '---\nkind: docs\nstatus: ready\n---\n\n# %s\n' "$1" > "${wt}/docs/stories/$1.md"
   [[ -z "${3:-}" ]] || { mkdir -p "$(dirname "${wt}/$3")" && printf '%b' "$4" > "${wt}/$3"; }
   sw board-pr open "$1" "Board edit $1" "${ROOT}/body.md"
   is "$1: open exits 0" 0 "${rc}"

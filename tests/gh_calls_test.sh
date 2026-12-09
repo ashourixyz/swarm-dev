@@ -96,6 +96,23 @@ T="${dir}/trim.tsv"; for i in 1 2 3 4 5 6 7 8 9; do printf 'old %s\n' "${i}" >> 
 PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" SWARM_GH_LOG="${T}" SWARM_GH_LOG_KEEP=3 SWARM_GH_TRIM_EVERY=1 gh pr list < /dev/null > /dev/null
 check "a log past its size keeps its newest lines, this call's last" "$(head -2 "${T}" | tr '\n' ' ')$(wc -l < "${T}" | tr -d ' ')|$(tail -1 "${T}" | cut -f4)" "old 8 old 9 3|pr list"
 
+# Recursion guard. A copy of the shim in a folder not named gh-shim, twice on PATH, finds itself as the
+# next gh: it must fail at once with exit 1 and name that folder, not start itself over and over.
+# If someone drops the identity check, this goes red (the depth cap then stops the recursion at 4
+# deep, so a red run ends fast, but with the wrong message).
+mkdir -p "${dir}/copy"; cp "${REPO}/bin/gh-shim/gh" "${dir}/copy/gh"
+rc=0; out="$(PATH="${dir}/copy:${dir}/copy:${dir}/stub:${PATH}" timeout -k 1 5 "${dir}/copy/gh" pr view 1 < /dev/null 2>&1)" || rc=$?
+check "a shim that finds itself on PATH exits 1 naming the folder, not recursing" "${rc}|${out%%;*}" "1|gh: the next gh on PATH, ${dir}/copy, is this shim itself (${dir}/copy/gh)"
+# A shim running inside others past the cap refuses; the cap is what stops one shim finding another.
+rc=0; out="$(SWARM_GH_SHIM_DEPTH=4 PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" timeout -k 1 5 gh pr view 1 < /dev/null 2>&1)" || rc=$?
+check "a shim run 4 shims deep exits 1 and says so" "${rc}|${out%%;*}" "1|gh: shims are running inside one another 4 deep"
+# Below the cap the call goes through, and the stub sees the raised count.
+mkdir -p "${dir}/stub2"
+# shellcheck disable=SC2016 # the stub expands it
+printf '#!/bin/sh\necho "depth: ${SWARM_GH_SHIM_DEPTH}"\n' > "${dir}/stub2/gh"; chmod +x "${dir}/stub2/gh"
+out="$(SWARM_GH_SHIM_DEPTH=2 PATH="${REPO}/bin/gh-shim:${dir}/stub2:${PATH}" timeout -k 1 5 gh pr view 1 < /dev/null 2>&1)"
+check "a shim below the cap runs gh with the depth raised by one" "${out}" "depth: 3"
+
 # A shim killed outright (a Python caller's timeout sends KILL) takes gh with it: gh never finishes.
 # A simple command, not the shim function, so $! is the shim's own PID.
 # Where a pipe to a process cannot open (a sandbox that refuses /dev/fd), the shim runs without its

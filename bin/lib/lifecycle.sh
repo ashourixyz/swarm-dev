@@ -113,7 +113,8 @@ board_pr_kind_line() {
 # main checkout: start makes <repo>-wt/_board-<name> (a path no story slug makes) on a new
 # board/<name> from origin/<base> and prints its path; open <name> "<title>" <body-file> commits every change (all under the board, or on its own paths for a board at the root) with
 # the brief's trailers, pushes and opens the PR (or pushes to the one open), printing its URL (its
-# kind's line, board_pr_kind_line, goes to stderr), and refuses once the branch's PR has merged or closed; done <name> removes board/<name> on origin, then
+# kind's line, board_pr_kind_line, goes to stderr, after a warning for each new code story no plan
+# wrote, from _planless-stories), and refuses once the branch's PR has merged or closed; done <name> removes board/<name> on origin, then
 # the worktree and board/<name> here, once the PR on the branch's tip has merged or closed, or, with
 # no PR, when the branch has no commit past the base; for a plan PR that closed unmerged, it also
 # removes .swarm/<hld or epic>/critic.json when that is no newer than the branch's tip commit, and
@@ -243,6 +244,9 @@ board_pr() {
       if [[ -n "${split}" ]] && ! grep -qsF "${url}" "${split}/split-pr"; then
         printf '%s\t%s\n' "$(date +%F)" "${url}" > "${split}/split-pr"
       fi
+      # A code story no plan wrote gets a warning, never a refusal (_planless-stories).
+      f=-; [[ "${name}" != scope-?* || "$(board_pr_kind "${name}" "${wt}${rel:+/${rel%/}}")" != plan ]] || f="${name#scope-}"
+      binary_run _planless-stories "${wt}" "${rel}" "${PROJECT_DIR}/.swarm" "${f}" <<< "${changes}" || true
       board_pr_kind_line "${name}" "${wt}${rel:+/${rel%/}}" >&2
       echo "${url}" ;;
     done)
