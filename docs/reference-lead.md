@@ -224,11 +224,17 @@ It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
 - `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
+- `swarm.sh merge --head <sha> <PR URL>` right after that review, on the same head, when the swarm merges the story's PR and GitHub reads the PR as mergeable, so no new review round runs.
+  The swarm merges it under `merge = agent`, or where `swarm.sh grants <slug>` names `merge`.
+  While GitHub is still working out whether such a PR is mergeable, the tick runs neither step and keeps the record for the next tick.
+  A held pass the user merges, or one that conflicts with its base, gets the review alone; wait --lead's `unmerged:` or `conflict:` line then names it.
+  When that review fails, the merge does not run, and the tick prints `drive: merge --head <sha> <PR URL> not run (the review before it failed)`.
+  `swarm.sh merge` still applies every rule it has, and the tick waits for it, CI on main included.
 - `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
 - `swarm.sh step-up --resume <slug>` for a failed step-up that `stalls` lists, one story a tick and at most 3 times a story.
 - `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
 
-It never acts on a `kind: lead` story or epic, and never merges, releases or edits code.
+It never acts on a `kind: lead` story or epic, never releases or edits code, and merges only a held review pass's PR, as above.
 While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
@@ -1023,6 +1029,38 @@ project. Anywhere else it prints nothing. It never blocks a message.
 **`/swarm-dev:swarm`**
 Run everything after the design, stopping when a decision is yours.
 
+**`swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--upgrade]`, `swarm.sh _scar-review [--memory <dir>] delete|issue <id>`**
+The upgrade scar review: it finds the lead's notes that work around a swarm-dev gap a newer version closed.
+A lead that keeps a swarm running gathers such notes, and a note keeps steering the lead after a release fixes its gap.
+It reads, on this machine only, the memory notes in Claude Code's folder for the project (`--memory <dir>` names another), the user's `CLAUDE.md` (in `CLAUDE_CONFIG_DIR`, else `~/.claude`) and the project's `CLAUDE.md`.
+It follows a symlink only for the user's own `CLAUDE.md`, never for the project's `CLAUDE.md` or `MEMORY.md`.
+It keeps only the notes and lines that name swarm-dev: `swarm-dev` or `swarm.sh` in any case, a setting key with an underscore, or the board's `stories/` or `epics/` folder.
+It reads only the regular `*.md` files in the memory folder, never `MEMORY.md`, a dot name or a symlink, so a link to a key file is never read.
+Each one gets a verdict against the installed version's `AGENTS.md` and `docs/*.md` and, with `--notes`, the release notes `swarm.sh upgrade` prints (`-` reads them on stdin).
+`covered`: a release note names a PR or issue the note names; the line names that PR.
+`unclear`: a doc line names a PR or issue it names (a doc may name a PR as history), or a release note names a `swarm.sh` command or setting key it names; the line names that doc line or PR.
+`still needed`: nothing in the installed version names it.
+It matches only the exact PR or issue number on the plugin's repo.
+The report prints one line per note or line, by id (`memory:<file>`, `user-claude:<n>` or `project-claude:<n>`), then a `Lead notes:` line with the counts and how many memory notes it left out.
+It writes nothing and runs no gh.
+It also lists the lead's own scripts: each regular file with an execute bit in the memory folder, a folder below it, or the project's `.swarm/`, past dot names and symlinks.
+A script's `script:` line names the swarm-dev command or change that now does its job, with a prompt to delete it, when its file name or its first `#` comment names a known job.
+The jobs are a table in Go (`internal/scarreview/scripts.go`), one row each, such as a lock steward, whose job board-lock-stale now does.
+A job matches on two words, one of them swarm-dev's own (board, swarm, PR, review, test, lead), so a script such as `unlock-keychain.sh` gets no suggestion.
+A script that does no known job is listed with no suggestion.
+It reads a script's first comment only to match a job, never prints it, and reads none from a file over 1 MiB.
+The last line counts the scripts that do a known job, of all it lists, when it lists any.
+`delete` and `issue` act on notes and lines alone: the lead deletes a script by hand, and only on the user's yes.
+With `--upgrade`, as `swarm.sh upgrade` runs it, it prints nothing when no note or line names swarm-dev and no script is there to list, and names each one by its id alone, since upgrade's log keeps what it prints.
+`delete <id>` shows the note or line and asks; only a `y` or `yes` on stdin deletes it.
+First it keeps a copy of the file as it was in the project's `.swarm/scar-review/`, readable by the user alone, then it deletes the note, with its line in `MEMORY.md` (a copy of that kept too), or takes out the one line of `CLAUDE.md`.
+A no, or no answer, leaves every file as it was, and so does a note or line that changed, or became a symlink, while it asked.
+Taking out a line moves the line numbers below it, so run the report again before acting on another `CLAUDE.md` line.
+`issue <id>` shows a draft issue that quotes the note, for the plugin's repo, and asks; only a yes files it, through `gh api` with its title and body in a temp file readable by the user alone.
+A no sends nothing.
+Nothing a note holds leaves the machine but the issue a yes files.
+The lead shows the user the report, asks about each covered and still-needed one, and runs `delete` or `issue` with the user's answer on stdin (`echo y | swarm.sh _scar-review delete <id>`); the lead never answers for the user.
+
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
@@ -1060,6 +1098,7 @@ The conductor runs it for each `startable:` story it does not start, other than 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
 It prints one numbered line per finding, worst first by the minutes it cost: `<n>. <kind>: <what and its numbers>. Fix: <fix>.`
+A row that only reports, such as a `lead share` at or under its level, has no fix: `<n>. <kind>: <what and its numbers>.`
 A blocking finding, such as a required check the merge queue never gets, comes first, and one with no minutes to count comes last.
 A kind with no evidence prints nothing, and a read that failed prints a `skipped:` line saying which and why.
 The kinds:
@@ -1078,6 +1117,16 @@ The kinds:
   The PR is the one the story's last `review` line names, and gh reads its commits, for at most 40 PRs.
   A PR gh cannot read, or one with 100 commits or more, is not counted false.
   Nor is a story whose review line names several PRs, or one PR under two owners that GitHub does not resolve to one repo.
+- `lead notes`: how many of the lead's memory notes and `CLAUDE.md` lines that name swarm-dev are unclear or still needed against this version's docs, as `swarm.sh _scar-review` finds with no release notes, with that review as its fix.
+  It counts none covered, since only the release notes `swarm.sh upgrade` passes can show one covered, and it prints only the counts, never a note.
+- `lead share`: the lead's working minutes and turns over 30 days against the agents' working minutes, and the lead's share of them all.
+  A session's working minutes are the gaps of 5 minutes or less between its log's entries; a longer gap is the session waiting.
+  A turn is a prompt typed or pasted in, not a tool result, a subagent's prompt or a line Claude Code writes itself.
+  The lead's sessions are the logs in its own Claude Code folder for the project that `.swarm/agents.tsv` does not name.
+  The agents' sessions are the claude sessions `agents.tsv` names, read from Claude Code's log or else close's copy in `.swarm/sessions`.
+  Above 25% its fix is to hand the lead's work that is no story to a task agent and plan stories through `/plan-epic`, and its cost is the lead's minutes above that share.
+  At or under 25% the row has no fix.
+  With no lead log in the window the row says the lead's share is unknown, and with no log of anyone's there is no row.
 - `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.
 - `settings`: a setting whose value does not fit the repo's numbers, with its value, the value it suggests and the numbers behind it.
   `codex` is checked against how many of 20 recent merged PRs (the newest by creation) a review bot reviewed, with no line on a repo where no bot reviewed any.
@@ -1107,6 +1156,7 @@ It never changes a setting.
 With `--file <n>,...`, it writes the findings of those numbers as `later` stories in one board PR, `optimise-<YYYYMMDD>-<HHMMSS>` (UTC), through `swarm.sh board-pr start` and `open`.
 It prints each slug and the PR's URL.
 It never sets a story `ready`: the lead reads each one and does that.
+It refuses a row with no fix, since its story would have nothing to change.
 
 **`swarm.sh reconcile`**
 Finish each story whose PRs merged, and act on each one in review whose PR closed unmerged ([reference-merging.md § Merging](reference-merging.md#merging)).
@@ -1291,6 +1341,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
 - once its poll runs the drive (`swarm.sh _drive tick`), a held review pass the drive recorded once every parent in `.swarm/review-held/<slug>` is done and the PR's head is still the recorded one (`drive: review <slug> --head <sha> <PR URL>`), or one whose head moved since (`need: review: <slug>'s held pass was on <sha>, but its head is now <new sha> (<PR URL>)`)
+- once its poll runs the drive, the merge of that held pass's PR on the same head, when the swarm merges it and GitHub reads it as mergeable (`drive: merge --head <sha> <PR URL>`)
 - once its poll runs the drive, a failed step-up that `swarm.sh stalls` lists, resumed one story a tick (`drive: step-up --resume <slug>`).
   It logs `drive step-up started on=<slug>` before each resume, so a tick killed in one still counts it.
   After three resumes since the first failure it stops, and says `need: step-up: <slug>'s step-up failed to start, and the drive's 3 resumes did not start it, exit: swarm.sh step-up --resume <slug> once the cause is fixed`.

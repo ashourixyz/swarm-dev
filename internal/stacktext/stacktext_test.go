@@ -20,7 +20,7 @@ func TestRestackMergesTheBaseThenBuildsBeforeThePush(t *testing.T) {
 		"`git pull --ff-only origin story/c1`",
 		"`git fetch origin` and `git merge origin/main`",
 		"`go build ./... && go vet ./...`",
-		"and push.",
+		"push that merge at once",
 	}
 	at := -1
 	for _, s := range steps {
@@ -32,6 +32,37 @@ func TestRestackMergesTheBaseThenBuildsBeforeThePush(t *testing.T) {
 			t.Errorf("Restack's text names %q before the step it must follow:\n%s", s, got)
 		}
 		at = i
+	}
+}
+
+// If the restack nudge stops carrying the base-merge push rule, for its own base, a restacked
+// builder holds its merge behind a local test run again, and this goes red.
+func TestRestackCarriesTheBaseMergePush(t *testing.T) {
+	got := Restack(testNudge)
+	if !strings.Contains(got, BaseMergePush("main")+"\n") {
+		t.Errorf("Restack's text lacks BaseMergePush(\"main\") as a line of its own:\n%s", got)
+	}
+	if strings.Contains(got, "Re-run the tests") {
+		t.Errorf("Restack's text still has the builder re-run its tests before the push:\n%s", got)
+	}
+}
+
+// If the push rule stops naming the base, stops saying to push a clean merge at once and wait on it
+// with wait-pr, stops ruling out a local test for it, or stops keeping local tests to the files the
+// builder changed, builders hold a clean merge behind a long local run again, and this goes red.
+func TestBaseMergePushPushesACleanMergeAtOnce(t *testing.T) {
+	got := BaseMergePush("dev")
+	for _, s := range []string{
+		"Once you have merged `origin/dev` into your branch with no change of your own",
+		"push that merge at once and wait on its CI with wait-pr, running no local test for it",
+		"Run local tests only for the files you changed yourself, such as a conflict you resolved.",
+	} {
+		if !strings.Contains(got, s) {
+			t.Errorf("BaseMergePush lacks %q: %s", s, got)
+		}
+	}
+	if strings.Contains(got, "\n") {
+		t.Errorf("BaseMergePush is more than one line: %q", got)
 	}
 }
 

@@ -13,3 +13,7 @@ func Path(c *exec.Cmd) string {
 	}
 	return c.Path
 }
+
+// none and byName hold exec.Cmd values but build none.
+var none = []exec.Cmd{}
+var byName = map[string]*exec.Cmd{"zero": &zero, "none": nil}

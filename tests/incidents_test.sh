@@ -298,5 +298,27 @@ check "flow lists each stalled incident with its inputs as written, - for one no
 check "false stalls count stalled incidents with an input at 1 and lead-hand or user-caught lines with cause=false-stall" \
   "$(part 5)" "false stalls: 3 (1 stalled incidents or step-ups with an input at 1, 2 lead-hand or user-caught with cause=false-stall)"
 
+# A builder of epic e1 whose review agent's name is cut at 32 characters, and that review agent retired
+# to its cut -done name, stops once; escalate lines that are no stalled step-up (another trigger, a
+# retry, a failed step-up) count nowhere, and the stalled step-up counts as a stall.
+R="${ROOT}/rows"; long="a-story-slug-of-thirty-chars-x"; review="$(agent_name "review-${long}")"
+mkdir -p "${R}/.swarm" "${R}/docs/stories"; git -C "${R}" init -q
+printf -- '---\nepic: e1\n---\n' > "${R}/docs/stories/${long}.md"
+printf '2026-10-02\tcode\t%s\tclaude\topus\thigh\t-\n' "${long}" > "${R}/.swarm/agents.tsv"
+printf '%s\n' "2026-10-02T12:00:00Z"$'\t'"story"$'\t'"${long}"$'\tw:1\tok' \
+  "2026-10-02T12:01:00Z"$'\t'"incident"$'\t'"${review:0:27}-done"$'\tw:1\tapi-error: API Error: 500' \
+  $'2026-10-02T12:02:00Z\tescalate\ts\tw:1\tok (findings-3: sonnet -> opus)' \
+  $'2026-10-02T12:03:00Z\tescalate\ts\tw:1\tok (attempt 2)' \
+  $'2026-10-02T12:04:00Z\tescalate\ts\tw:1\tfailed (stalled: sonnet -> opus)' \
+  $'2026-10-02T12:05:00Z\tescalate\ts\tw:1\tok (stalled: sonnet -> opus) ~~ bg=0 test=1 sign=0' > "${R}/.swarm/events.tsv"
+out="$(cd "${R}" && env -u HERDR_ENV -u SWARM_PROJECT TZ=UTC PATH="${ROOT}/bin:${PATH}" \
+  SWARM_FLOW_SECTIONS=incidents bash "${REPO}/bin/swarm.sh" flow --since 2026-10-02 --until 2026-10-02 2>&1)" || true
+check "a retired review agent's cut -done name stops under its story's epic, and only stalled step-ups count" \
+  "$(sed '1d' <<< "${out}" | awk -v RS= '{ print }' | sed -n '1,/^false stalls/p')" "$(printf '%s\n' \
+  $'day\tkind\tincidents' $'2026-10-02\tapi-error\t1' $'epic\tkind\tstops' $'e1\tapi-error\t1' \
+  $'kind\tcause\tincidents' $'api-error\t-\t1' $'time\tagent\tbg\ttest\tsign\tevent' \
+  $'2026-10-02T12:05:00Z\ts\t0\t1\t0\tescalate' \
+  'false stalls: 1 (1 stalled incidents or step-ups with an input at 1, 0 lead-hand or user-caught with cause=false-stall)')"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

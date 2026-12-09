@@ -46,10 +46,11 @@ func init() {
 }
 
 // optimiseCmd is swarm.sh optimise: it reads what the swarm records (events.tsv, test-runs.tsv,
-// test-waits.tsv, the settings and the repo's workflow files), the cap file ~/.swarm/test-cap, what gh
+// test-waits.tsv, agents.tsv and its session logs, the lead's own session logs, the settings and the
+// repo's workflow files), the cap file ~/.swarm/test-cap, what gh
 // says of the repo's CI and, when a tidy is overdue, what swarm.sh tidy lists, and prints each finding optimise.Findings gives, numbered, worst first,
 // then a skipped: line for each read that failed. It writes nothing. With --file <n>[,<n>...] it also writes the findings of those numbers as later
-// stories in one board PR, through swarm.sh board-pr.
+// stories in one board PR, through swarm.sh board-pr; a finding with no fix cannot be filed.
 func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	picks, err := optPicks(c.args)
 	if err != nil {
@@ -62,6 +63,7 @@ func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	in.TestRuns, skipped = optRecord(c, "test-runs.tsv", skipped)
 	in.TestWaits, skipped = optRecord(c, "test-waits.tsv", skipped)
 	in.TestCap, skipped = optTestCap(c, skipped)
+	in.Notes, skipped = scarReviewOptimise(c, skipped)
 	for _, s := range c.frame.settings {
 		in.Settings[s.key] = s.value
 	}
@@ -69,6 +71,7 @@ func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	in.CI = r.ci(c, repo)
 	in.LastCommits = r.lastCommits(optimise.HoldCases(in.Events, now))
 	in.RootFiles = optRootFiles(c)
+	in.LeadWork, in.AgentWork = optWork(c, now.Add(-optimise.WindowDays*24*time.Hour))
 	if optimise.TidyDue(in) {
 		in.TidyCandidates = r.tidy(c)
 	}
@@ -622,6 +625,9 @@ func optFile(c *call, found []optimise.Finding, picks []int, now time.Time) int 
 	for _, n := range picks {
 		if n > len(found) {
 			return c.die(exitUsage, "optimise: there is no finding "+strconv.Itoa(n)+": it printed "+strconv.Itoa(len(found)))
+		}
+		if found[n-1].Fix == "" {
+			return c.die(exitUsage, "optimise: finding "+strconv.Itoa(n)+" has no fix to file: it only reports")
 		}
 	}
 	rel, err := filepath.Rel(c.frame.project, c.frame.board)

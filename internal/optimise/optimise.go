@@ -36,7 +36,7 @@ type Finding struct {
 	Kind    string
 	Cost    float64  // minutes it cost in the window, for the ranking only; Blocking stops work outright
 	What    string   // the finding and the numbers behind it
-	Fix     string   // what to change
+	Fix     string   // what to change; "" for a row that only reports, which --file cannot file
 	Title   string   // the title of the later story --file writes for it
 	Touches []string // the files the fix would change, where the finding names them
 }
@@ -61,6 +61,11 @@ type Input struct {
 	// TidyCandidates is how many panes and worktrees swarm.sh tidy lists to tidy (TidyCandidates), read
 	// only when TidyDue says a tidy is overdue; 0 when it was not read.
 	TidyCandidates int
+	// Notes is the counts of the lead's notes on swarm-dev, by verdict (notesFindings).
+	Notes Notes
+	// LeadWork and AgentWork are what the session logs show of the lead's work and the agents' in the
+	// window (SessionWork, summed): the lead's are its own sessions, the agents' those agents.tsv names.
+	LeadWork, AgentWork Work
 }
 
 // Findings returns every finding the input shows, worst first: by cost, then by kind and text so the
@@ -83,6 +88,8 @@ func Findings(in Input) []Finding {
 	out = append(out, testCapFindings(in.TestCap, in.TestWaits, in.TestRuns, in.Now)...)
 	out = append(out, tidyMinutesFinding(in.Settings["tidy_minutes"], ev, in.Now)...)
 	out = append(out, tidyFindings(ev, in)...)
+	out = append(out, notesFindings(in.Notes)...)
+	out = append(out, leadShareFindings(in.LeadWork, in.AgentWork)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Cost != out[j].Cost {
 			return out[i].Cost > out[j].Cost
@@ -95,9 +102,14 @@ func Findings(in Input) []Finding {
 	return out
 }
 
-// Line is finding f as optimise prints it, numbered n: `<n>. <kind>: <what>. Fix: <fix>.`
+// Line is finding f as optimise prints it, numbered n: `<n>. <kind>: <what>. Fix: <fix>.`, or
+// `<n>. <kind>: <what>.` for a row with no fix, which only reports.
 func Line(n int, f Finding) string {
-	return strconv.Itoa(n) + ". " + f.Kind + ": " + f.What + ". Fix: " + f.Fix + "."
+	line := strconv.Itoa(n) + ". " + f.Kind + ": " + f.What + "."
+	if f.Fix == "" {
+		return line
+	}
+	return line + " Fix: " + f.Fix + "."
 }
 
 // slugMax is the longest slug Story makes, cut at a word.

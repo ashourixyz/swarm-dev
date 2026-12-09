@@ -1,10 +1,10 @@
-// Package cihealth is bin/lib/flow_ci_health.py in Go: flow's ci_health section, one TSV row for the
-// project over the PRs of the outcomes rows dated in the window. gh's REST API (not GraphQL, whose
+// Package cihealth is what flow's ci_health section (internal/sections/flow_ci_health.go) runs, ported
+// from bin/lib/flow_ci_health.py: one TSV row for the project over the PRs of the outcomes rows dated
+// in the window. gh's REST API (not GraphQL, whose
 // hourly limit a swarm spends first) gives each PR's branch and commits and its branch's workflow
 // runs; a run counts when its head is one of the PR's commits. Then per repo, the CI time of these
 // PRs and of the window's length before it, and last, the test files that failed on a head before
-// it went green (the flaky tests). Nothing runs this package yet: until flow's ci_health section
-// switches to it, flow_ci_health.py decides.
+// it went green (the flaky tests).
 //
 // reads.go holds the PR reads (HeadRuns and PRRuns), each run's attempts (Conclusions and
 // Attempts), Tally, the gh cap the flaky tests read under (Capped and Stop), and the one State a
