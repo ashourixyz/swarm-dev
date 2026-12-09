@@ -145,7 +145,7 @@ func TestRunSignerOwnSession(t *testing.T) {
 }
 
 // If RunSigner ignored Dir, the program would run in the caller's folder; if it gave "" a folder of
-// its own, the program would not run in the caller's, as sign_call's does.
+// its own, the program would not run in the caller's, as sign_call's did.
 func TestRunSignerDir(t *testing.T) {
 	t.Parallel()
 	here, err := os.Getwd()
@@ -257,7 +257,7 @@ func stubOnPath(t *testing.T, dir, name string) {
 	}
 }
 
-// If LookPath stopped searching PATH, or found a name PATH does not hold, gpg_blocked's bare-name
+// If LookPath stopped searching PATH, or found a name PATH does not hold, the probe's bare-name
 // gpg.program would resolve wrongly.
 func TestLookPathFindsStub(t *testing.T) {
 	dir := t.TempDir()
