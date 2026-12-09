@@ -43,6 +43,7 @@ The stall rule skips those lines, because none is a sign of life.
   It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
   A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
   A step-up resume writes a `drive step-up started` line before it runs, so a tick killed in one still counts it.
+  The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.
   The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
 - `incident`: Something that went wrong is an `incident` line, its outcome `<kind>: <detail>`, which `flow`'s `incidents` section counts.
   An incident on an agent (`api-error`, `model-error`, `auto-denied`, `stalled`, `wait-timeout`, `login`, `stale-blocked`, `sign-blocked`, `sign-clear`, `idle-no-pr`, `codex-limit`, `codex-unreachable`) ends in a `slug=<slug> role=<role>` tail.
