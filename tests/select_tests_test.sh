@@ -80,6 +80,8 @@ echo 'echo floor' > "${G}/tests/watch_test.sh"
 for t in tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
 for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# close's _close-cut row (internal/closeagent/cut*.go cmd/swarm/close_cut*.go) names this too.
+echo 'echo floor' > "${G}/tests/name_cut_test.sh"
 # upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.
 for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
