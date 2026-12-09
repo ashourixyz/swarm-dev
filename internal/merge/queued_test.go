@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -436,4 +437,89 @@ func TestPyEqualAsPython(t *testing.T) {
 			t.Errorf("pyEqual(%s, %s) = %v; want %v", c.a, c.b, got, c.want)
 		}
 	}
+}
+
+// queueStart is the epoch second the queue-state tests enqueue at, and their clock's start.
+const queueStart = 1796466030
+
+// runQueuedAt runs `queued o/r 12 <qHead> main <queueStart> 600 60` on a clock that starts at the
+// enqueue and moves 60 seconds a sleep, a TERM stopping a run past 20 sleeps, so a wait that never ends
+// ends the test.
+func runQueuedAt(host *seqHost) printed {
+	stops := &fakeStops{}
+	clock := &testClock{at: time.Unix(queueStart, 0), step: time.Minute, onSleep: func(n int) {
+		if n > 20 {
+			stops.signal("SIGTERM")
+		}
+	}}
+	var stdout, stderr bytes.Buffer
+	d := Deps{Host: host, Stdout: &stdout, Stderr: &stderr, Now: clock.now, Sleep: clock.sleep,
+		StopContext: stops.context, IgnoreStops: func(f func()) { f() }}
+	code := CIGate(d, []string{"queued", "o/r", "12", qHead, "main", strconv.Itoa(queueStart), "600", "60"})
+	return printed{code, stdout.String(), stderr.String()}
+}
+
+// The reads of an auto-merge PR the queue does not hold, in a mergeStateStatus.
+func autoOutOfQueue(state string) string {
+	return `, "isInMergeQueue": false, "autoMergeRequest": {"enabledAt": "2026-12-09T01:35:22Z"}, "mergeQueueEntry": null, "mergeStateStatus": "` + state + `"`
+}
+
+// mergedRead is the read of PR_1 merged at qHead with merge commit M1.
+var mergedRead = recorded{args: readArgs("12"), result: answered(`{"data": {"repository": {"pullRequest": {"id": "PR_1", "state": "MERGED", ` +
+	`"headRefOid": "` + qHead + `", "isInMergeQueue": false, "mergeCommit": {"oid": "M1"}, "mergeQueueEntry": null}}}}`)}
+
+// What PR 1633 read for 26 minutes: auto-merge on, no queue entry, DIRTY. If queued waited on it as
+// auto-merge waiting for checks, or refused without turning auto-merge off, or worded the refusal
+// so it no longer ends with the merge-in the review agent sends the builder, this goes red.
+func TestQueuedStopsAtOnceOnAConflictTheQueueNeverTakes(t *testing.T) {
+	host := &seqHost{t: t, answers: append([]recorded{queueRead(autoOutOfQueue(dirty))}, stopSteps...)}
+	got := runQueuedAt(host)
+	checkQueued(t, host, got, printed{queuedOut, "#12 conflicts with main (GitHub reads it DIRTY), and the merge queue never takes a PR " +
+		"that conflicts (auto-merge is off), which only the builder can resolve: merge origin/main in, push, and merge the new head\n", ""},
+		"read", "autoOff")
+}
+
+// A PR with a queue entry waits as before, whatever its mergeStateStatus reads, and so does an
+// auto-merge PR that something holds back (BLOCKED) or that GitHub has had under entryWait to
+// enqueue, counted from its first clear read after a held-back one. If the conflict stop ignored the
+// entry, or the dropped-enqueue error came before entryWait, for a held-back PR, or counted from the
+// enqueue, the run would stop before the merge: this goes red.
+func TestQueuedWaitsWithAnEntryOrWhileAutoMergeMayYetEnqueue(t *testing.T) {
+	inQueue := `, "isInMergeQueue": true, "mergeStateStatus": "DIRTY", "mergeQueueEntry": {"state": "AWAITING_CHECKS", "headCommit": {"oid": "G1"}}`
+	for _, c := range []struct {
+		name  string
+		reads []recorded
+	}{
+		{"an entry, DIRTY", []recorded{queueRead(inQueue), queueRead(inQueue)}},
+		{"auto-merge, BLOCKED past entryWait", slices.Repeat([]recorded{queueRead(autoOutOfQueue("BLOCKED"))}, 7)},
+		{"auto-merge, CLEAN under entryWait", slices.Repeat([]recorded{queueRead(autoOutOfQueue("CLEAN"))}, 5)},
+		{"auto-merge, BLOCKED past entryWait, then CLEAN under it", append(slices.Repeat([]recorded{queueRead(autoOutOfQueue("BLOCKED"))}, 7),
+			slices.Repeat([]recorded{queueRead(autoOutOfQueue("CLEAN"))}, 5)...)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			host := &seqHost{t: t, answers: append(c.reads, mergedRead)}
+			got := runQueuedAt(host)
+			checkQueued(t, host, got, printed{queuedMerged, "merged M1\n", ""}, slices.Repeat([]string{"read"}, len(c.reads)+1)...)
+		})
+	}
+}
+
+// An auto-merge PR GitHub reads CLEAN but never adds to the queue: the read entryWait after the
+// first one (the sixth, a minute apart) is an error, with auto-merge off. If queued waited on it to its
+// turns bound, as it did before, the run would end on the test's TERM: this goes red.
+func TestQueuedErrsWhenGitHubNeverEnqueuesAClearPR(t *testing.T) {
+	host := &seqHost{t: t, answers: append([]recorded{queueRead(autoOutOfQueue("CLEAN"))}, stopSteps...)}
+	got := runQueuedAt(host)
+	checkQueued(t, host, got, printed{ciError, "error auto-merge is on and GitHub reads #12 as CLEAN, but has not added it to the merge queue " +
+		"in 300 seconds\nauto-merge is off\n", ""}, "read", "read", "read", "read", "read", "read", "autoOff")
+}
+
+// The conflict stop when auto-merge will not turn off: the builder's push could then merge before its
+// review, so it is an error with what is left by hand, and no merge-in for the builder. If the
+// refusal went out whatever the stop did, this goes red.
+func TestQueuedConflictWithAutoMergeStillOnIsAnError(t *testing.T) {
+	host := &seqHost{t: t, answers: []recorded{queueRead(autoOutOfQueue(dirty)), mutation(autoOff, failed(1, "HTTP 502: Bad Gateway\n"))}}
+	got := runQueuedAt(host)
+	checkQueued(t, host, got, printed{ciError, "error #12 conflicts with main (GitHub reads it DIRTY), and the merge queue never takes a PR " +
+		"that conflicts\ndisablePullRequestAutoMerge failed (gh api graphql -f id=PR_1 -f " + autoOff + ": HTTP 502: Bad Gateway): " + byHand + "\n", ""}, "read", "autoOff")
 }

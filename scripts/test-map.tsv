@@ -83,6 +83,9 @@ internal/allowrule/** cmd/swarm/merge_rule*.go	tests/nopy_test.sh tests/doc_chec
 # The poll cache's Go and its _poll-cache entry: poll_cache_lock_test.sh runs the entry's command form,
 # and two of its reads on one key against each other's lock.
 internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# flow's ci_health in Go, its marker and internal/cihealth: the flow sections' tests below, and
+# ci_health_limit_test.sh, which runs it before merge_ins: once ci_health spends gh's limit, merge_ins calls nothing.
+internal/sections/flow_ci_health.go bin/sections/flow/ci_health internal/cihealth/**	tests/flow_holds_test.sh tests/flow_panes_test.sh tests/flow_start_failures_test.sh tests/flow_tell_refusals_test.sh tests/flow_run_times_test.sh tests/flow_test_runs_test.sh tests/gh_calls_test.sh tests/incidents_test.sh tests/intervene_test.sh tests/ci_health_test.sh tests/lead_queue_wait_test.sh tests/events_tail_flow_test.sh tests/exact_names_test.sh tests/flow_test.sh tests/time_in_state_test.sh tests/features_test.sh tests/flow_sections_test.sh tests/start_cold_shell_test.sh tests/nopy_test.sh tests/conductor_wakes_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/ci_health_limit_test.sh
 # The flow sections this stage ports to Go, their markers and the packages they share: each section's
 # test, and the tests that drive flow or run its fixtures, name no Go file. conductor_wakes_test.sh
 # keeps bin/sections/flow/conductor_wakes, which this row takes from the internal/sections/** row below.
@@ -178,6 +181,9 @@ internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.
 internal/finishsafe/** cmd/swarm/finish_safe*.go	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's _whats-new entry: upgrade_test.sh and upgrade_detached_test.sh drive it through upgrade
 internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# upgrade's _scar-review entry, the lead-notes report: upgrade_detached_test.sh drives it through upgrade, and
+# optimise_test.sh runs optimise, which counts its verdicts.
+internal/scarreview/** cmd/swarm/scar_review*.go	tests/upgrade_detached_test.sh tests/optimise_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # A held review's record: review_held_test.sh drives swarm.sh review through mark_review to the _review-held entry.
 internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A story in two repos: board_pr_test.sh drives board-pr open to the _story-repos entry, and

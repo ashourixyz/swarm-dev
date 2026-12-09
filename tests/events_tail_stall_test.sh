@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# events_tail_stall_test.sh — stall's and the finished-story count's events.tsv readers read the outcome
-# through events_outcome.outcome(), so a key=value tail on column 5 changes nothing they print. Two
-# stand-in projects hold the fixture plus a few synthetic rows (events_tail_helpers.sh), one with
-# ` ~~ k=v` on every row. Over both, same_output compares the minutes swarm.sh wait --stall reports
-# two builders stalled for (the stall rule's newest sign of life, read from outside) and the epics
-# swarm.sh next sends to conduct or to planning (its finished-story count, read from outside). Each
-# must be non-empty untailed, and the checks after them pin what it shows.
+# events_tail_stall_test.sh — the finished-story count's events.tsv reader reads the outcome through
+# events_outcome.outcome(), so a key=value tail on column 5 changes nothing swarm.sh next prints. Two
+# stand-in projects hold the fixture (events_tail_helpers.sh), one with ` ~~ k=v` on every row. Over
+# both, same_output compares the epics swarm.sh next sends to conduct or to planning, read from outside.
+# It must be non-empty untailed, and the check after it pins what it shows. Only these cases stay in
+# bash, as they run through swarm.sh next end to end; the stall rule's tail cases are Go tests in
+# internal/stall/events_tail_test.go, one function per case.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -18,8 +18,6 @@ trap 'rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=tests/events_tail_helpers.sh
 . "${HERE}/events_tail_helpers.sh"
-# shellcheck source=tests/stall_age_helpers.sh
-. "${HERE}/stall_age_helpers.sh"
 fails=0
 
 check() { # <name> <test...>
@@ -32,17 +30,9 @@ export TMPDIR="${ROOT}/tmp"; mkdir -p "${TMPDIR}"
 mkdir -p "${ROOT}/bin" && cp "${HERE}/claude_stub.sh" "${ROOT}/bin/claude"
 export PATH="${ROOT}/bin:${PATH}"
 
-# The fixture has finish and reconcile lines; synthetic rows, after the fixture's newest, add two tell
-# lines on zzrep, 90 and 40 minutes ago, that differ only in a tail the second has in both projects.
-# They are zzrep's only lines, and zznotok's only line is a tell that failed, 40 minutes ago. So a wait
-# begun STALL_WAIT_AGO (120) minutes ago finds zzrep stalled under an hour and zznotok two hours,
-# through the stall rule's tell test alone.
+# The fixture has finish and reconcile lines.
 EVENTS="${ROOT}/events.tsv"
 cp "${EVENTS_FIXTURE}" "${EVENTS}"
-{
-  printf '%s\ttell\tzzrep\twa:pa\tok\n%s\ttell\tzzrep\twa:pa\tok ~~ n=2\n' "$(iso_ago 90)" "$(iso_ago 40)"
-  printf '%s\ttell\tzznotok\twa:pa\tzznotok is still working\n' "$(iso_ago 40)"
-} >> "${EVENTS}"
 PLAIN="${ROOT}/plain/proj"; TAILED="${ROOT}/tailed/proj"
 item() { # <project> <path under docs> <front-matter line>...
   local path="$1/docs/$2" title; shift 2
@@ -63,24 +53,7 @@ setup() { # <project> [<tail>]
     && "${g[@]}" commit -qm "board: tidy" || return 1
 }
 if ! setup "${PLAIN}" || ! setup "${TAILED}" ' ~~ k=v'; then echo "FAIL could not set up the stand-in projects"; exit 1; fi
-# Two more, the same events.tsv plain and tailed, whose boards hold only zzrep's and zznotok's stories,
-# each with a busy builder (stall_project), so their stories change nothing next reads in the two above.
-SPLAIN="${ROOT}/stall-plain/proj"; STAILED="${ROOT}/stall-tailed/proj"
-if ! { events_project "${SPLAIN}" "${EVENTS}" && stall_project "${SPLAIN}" zzrep zznotok \
-  && events_project "${STAILED}" "${EVENTS}" ' ~~ k=v' && stall_project "${STAILED}" zzrep zznotok; }; then
-  echo "FAIL could not set up the stall projects"; exit 1
-fi
-
-# The readers, each printing what it read, run in a project's directory.
-# stall_ages — "<builder> <hours>" for zzrep and zznotok: what wait --stall reports each stalled for,
-# in whole hours, so the minutes this file runs for between logging the rows and a wait move nothing.
-stall_ages() {
-  local s m
-  for s in zzrep zznotok; do
-    m="$(stall_wait "${PWD}" "${s}")"
-    if [[ "${m}" =~ ^[0-9]+$ ]]; then echo "${s} $((m / 60))"; else echo "${s} ${m}"; fi
-  done
-}
+# The reader, printing what it read, runs in a project's directory.
 # finished_epics — run swarm.sh next until its step is no conduct, writing each conduct epic's
 # conductor report so the next run moves on, then remove those reports. It prints "built <epic>" for
 # each epic a conduct step named, then "open <epic>" for the plan-epic step's epic and each epic an
@@ -101,15 +74,11 @@ finished_epics() {
   rm -f ${reports[@]+"${reports[@]}"}
 }
 
-check "wait --stall's stall ages are the same with a tail" same_output "${SPLAIN}" "${STAILED}" stall_ages
 check "next's built and open epics are the same with a tail" same_output "${PLAIN}" "${TAILED}" finished_epics
 
-# What each part shows untailed, so the comparisons above compare something.
+# What it shows untailed, so the comparison above compares something.
 out="$(cd "${PLAIN}" && finished_epics)"
 check "next counts the three stories events.tsv finished, not zzr" test "${out}" == "$(printf 'built x-zzai\nbuilt x-zzd\nbuilt x-zzep\nopen x-zzr')"
-out="$(cd "${SPLAIN}" && stall_ages)"
-check "the stall age counts an ok tell line, the newest tailed, as a sign of life" grep -qx 'zzrep 0' <<< "${out}"
-check "the stall age does not count a tell line that failed" grep -qx 'zznotok 2' <<< "${out}"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
