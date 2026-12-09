@@ -1,15 +1,13 @@
-// Package sessions holds bin/lib/panes.py's session readers as Go, beside the Python copy that
-// agents.sh, lifecycle.sh and panes.py's other importers still run: session_id, session_state,
-// is_prompt, login_expired and turn_since. sessions_test.go pins each reader over agents.tsv
-// files, listings and logs, with the answers panes.py gave for them. The binary's
-// _session-mark and _session-took entries (cmd/swarm/session_took.go), which agents.sh's session_mark
-// and session_took run, call SessionID, SessionState and IsPrompt, through took.go's scan; nothing
-// else calls the Go yet.
+// Package sessions holds the session readers that were bin/lib/panes.py's, rule for rule: session_id,
+// session_state, is_prompt, login_expired and turn_since. panes.py is gone, and the binary's entries
+// under cmd/swarm (such as _session-state, _login-expired and _session-took) call them in its place.
+// sessions_test.go pins each reader over agents.tsv files, listings and logs, with the answers
+// panes.py gave for them.
 //
-// panes.py looks the session id up from agents.tsv and a name inside each reader. Here SessionID
+// panes.py looked the session id up from agents.tsv and a name inside each reader. Here SessionID
 // does that once, and SessionState, LoginExpired and TurnSince take the id it gives, "" for none.
 //
-// A value read from JSON is a pyjson value. Where panes.py takes str() of one that is no string,
+// A value read from JSON is a pyjson value. Where panes.py took str() of one that is no string,
 // the Go writes it as Python's str() does (merge.Str).
 package sessions
 

@@ -32,6 +32,7 @@ type fileRecord struct {
 	selectors []selectorRecord
 	calls     []callRecord
 	lits      []litRecord
+	ptrConvs  []ptrConvRecord
 	comments  map[int]string         // line to the text of the last // comment on it, without the // and outer space
 	consts    map[string]constRecord // the file's package-level constants by name
 }
@@ -67,8 +68,19 @@ type callRecord struct {
 }
 
 // litRecord is one composite literal whose type, through callee, is a selector X.Name with X
-// spelled as one of the file's plain import names, as exec.Cmd{} or &exec.Cmd{}.
+// spelled as one of the file's plain import names: written out, as exec.Cmd{} or &exec.Cmd{}, or
+// elided inside an array, slice or map literal, as each {} in []exec.Cmd{{}} or []*exec.Cmd{{}}.
 type litRecord struct {
+	path   string // the import path X names
+	name   string // the selected type's name
+	line   int
+	elided bool // the literal leaves its type out, which an outer literal gives it
+}
+
+// ptrConvRecord is one conversion (*X.Name)(v) whose X.Name, through callee, is a selector with X
+// spelled as one of the file's plain import names. A conversion X.Name(v) reads like a call, so
+// the walk records it in calls.
+type ptrConvRecord struct {
 	path string // the import path X names
 	name string // the selected type's name
 	line int
@@ -171,6 +183,14 @@ func record(fset *token.FileSet, p parsedFile, pkgName map[string]string) fileRe
 		stack = append(stack, n)
 		switch n := n.(type) {
 		case *ast.CallExpr:
+			if star, ok := ast.Unparen(n.Fun).(*ast.StarExpr); ok {
+				if sel, ok := callee(star.X).(*ast.SelectorExpr); ok {
+					if imp, ok := importedBy(sel, byName); ok {
+						r.ptrConvs = append(r.ptrConvs, ptrConvRecord{path: imp, name: sel.Sel.Name, line: fset.Position(sel.Pos()).Line})
+					}
+				}
+				return true
+			}
 			sel, ok := callee(n.Fun).(*ast.SelectorExpr)
 			if !ok {
 				return true
@@ -186,6 +206,13 @@ func record(fset *token.FileSet, p parsedFile, pkgName map[string]string) fileRe
 			if sel, ok := callee(n.Type).(*ast.SelectorExpr); ok {
 				if imp, ok := importedBy(sel, byName); ok {
 					r.lits = append(r.lits, litRecord{path: imp, name: sel.Sel.Name, line: fset.Position(n.Pos()).Line})
+				}
+			}
+			for _, e := range elidedLits(n, n.Type) {
+				if sel, ok := callee(e.typ).(*ast.SelectorExpr); ok {
+					if imp, ok := importedBy(sel, byName); ok {
+						r.lits = append(r.lits, litRecord{path: imp, name: sel.Sel.Name, line: fset.Position(e.lit.Pos()).Line, elided: true})
+					}
 				}
 			}
 		case *ast.SelectorExpr:
@@ -213,6 +240,49 @@ func record(fset *token.FileSet, p parsedFile, pkgName map[string]string) fileRe
 	}
 	r.consts = fileConsts(p.ast)
 	return r
+}
+
+// elidedLit is one composite literal that leaves its type out, with the type an outer literal gives it.
+type elidedLit struct {
+	lit *ast.CompositeLit
+	typ ast.Expr
+}
+
+// elidedLits gives each composite literal inside lit, a literal of type typ, that leaves its type
+// out: an element of an array, slice or map, or a map's key, whose type is the element or key type
+// without the * of a pointer. It looks inside each one it finds, so [][]T{{{}}} gives the inner
+// {{}} as a []T and the innermost {} as a T. A typ that is no array, slice or map gives none.
+func elidedLits(lit *ast.CompositeLit, typ ast.Expr) []elidedLit {
+	var key, elem ast.Expr
+	switch t := ast.Unparen(typ).(type) {
+	case *ast.ArrayType:
+		elem = t.Elt
+	case *ast.MapType:
+		key, elem = t.Key, t.Value
+	default:
+		return nil
+	}
+	var found []elidedLit
+	take := func(e, typ ast.Expr) {
+		inner, ok := e.(*ast.CompositeLit)
+		if !ok || inner.Type != nil || typ == nil {
+			return
+		}
+		if star, ok := ast.Unparen(typ).(*ast.StarExpr); ok {
+			typ = star.X
+		}
+		found = append(found, elidedLit{lit: inner, typ: typ})
+		found = append(found, elidedLits(inner, typ)...)
+	}
+	for _, e := range lit.Elts {
+		if kv, ok := e.(*ast.KeyValueExpr); ok {
+			take(kv.Key, key) // an array's key is an index, and key is nil
+			take(kv.Value, elem)
+		} else {
+			take(e, elem)
+		}
+	}
+	return found
 }
 
 // importedBy gives the import path of sel's X, where X is an identifier spelled as one of the plain
@@ -493,9 +563,10 @@ func dump(r fileRecord) string {
 		Imports          []importRecord
 		Selectors        []selectorRecord
 		Lits             []litRecord
+		PtrConvs         []ptrConvRecord
 		Comments         map[int]string
 		Consts           map[string]constRecord
-	}{r.pkg, r.class.String(), r.path, r.imports, r.selectors, r.lits, r.comments, r.consts})
+	}{r.pkg, r.class.String(), r.path, r.imports, r.selectors, r.lits, r.ptrConvs, r.comments, r.consts})
 }
 
 // callView is a callRecord written out: each argument by its source as types.ExprString prints it,
@@ -534,7 +605,7 @@ func funcName(n ast.Node) string {
 	return fmt.Sprintf("%T", n)
 }
 
-// TestWalkCalls asserts the calls, composite literals, comments and constants the walk records for
+// TestWalkCalls asserts the calls, composite literals, pointer conversions, comments and constants the walk records for
 // the fixture testdata/walk, and what constValue makes of each call's first argument, all written
 // out here.
 func TestWalkCalls(t *testing.T) {
@@ -569,9 +640,19 @@ func TestWalkCalls(t *testing.T) {
 	if got := viewCalls(f.calls); !reflect.DeepEqual(got, wantCalls) {
 		t.Errorf("the calls of rules.go:\n got %+v\nwant %+v", got, wantCalls)
 	}
-	wantLits := []litRecord{{path: "os/exec", name: "Cmd", line: 39}, {path: "os/exec", name: "Cmd", line: 43}}
+	wantLits := []litRecord{
+		{path: "os/exec", name: "Cmd", line: 39},
+		{path: "os/exec", name: "Cmd", line: 43},
+		{path: "os/exec", name: "Cmd", line: 44, elided: true},
+		{path: "os/exec", name: "Cmd", line: 47, elided: true},
+		{path: "os/exec", name: "Cmd", line: 48, elided: true},
+	}
 	if !reflect.DeepEqual(f.lits, wantLits) {
 		t.Errorf("the composite literals of rules.go: got %+v, want %+v", f.lits, wantLits)
+	}
+	wantPtrConvs := []ptrConvRecord{{path: "os/exec", name: "Cmd", line: 45}}
+	if !reflect.DeepEqual(f.ptrConvs, wantPtrConvs) {
+		t.Errorf("the pointer conversions of rules.go: got %+v, want %+v", f.ptrConvs, wantPtrConvs)
 	}
 	wantComments := map[int]string{
 		1:  "Package rules holds the calls TestWalkCalls asserts, so keep its lines where they are.",

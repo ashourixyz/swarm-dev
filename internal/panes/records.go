@@ -1,4 +1,4 @@
-// Package panes is the Go copy of bin/lib/panes.py's pane records and agent state: pane_records,
+// Package panes is the Go port of bin/lib/panes.py's pane records and agent state: pane_records,
 // herdr_labels, pane_ids, pane_where and agent_state. It reads the tab records swarm-dev keeps for
 // the panes it opened, herdr's workspace and tab labels, where a pane sits, and what state its agent
 // is in. The binary's _agent-where entry, which swarm.sh where runs, is its first caller.
