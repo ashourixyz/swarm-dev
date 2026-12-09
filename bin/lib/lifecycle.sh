@@ -3883,16 +3883,11 @@ for p in prs if isinstance(prs, list) else []:
 }
 
 # restack_nudge <child> <parent> <parent PR URL> <child PR URL> <base> — the nudge a stacked child's builder
-# gets once its parent merged: pull its branch, merge origin/<base> in, keep its own changes, push.
-restack_nudge() {
-  cat <<EOF
-$2's PR $3 has merged, and your PR $4 is stacked on it: its body says \`Merge after\` that PR.
-A squash merge put $2's commits on \`$5\` under new hashes, so your branch still holds the old ones, and your PR conflicts or shows a stale diff.
-Pull your branch (\`git pull --ff-only origin story/$1\`), merge \`origin/$5\` into it, keep your own changes where it conflicts, re-run the tests mapped to your change, and push.
-If \`origin/$5\` is already in your branch, there is nothing to do.
-Reply with your PR URL once you have pushed: your PR's review starts again on the new head.
-EOF
-}
+# gets once its parent merged: pull its branch, fetch and merge origin/<base> in, keep its own changes,
+# build and vet the Go in a repo with a go.mod, push. The binary's _stack-text restack
+# (cmd/swarm/stack_text.go, internal/stacktext) writes it. In a subshell, so a binary that cannot run
+# fails only this call, and restack_children says the nudge could not be written.
+restack_nudge() { ( binary_run _stack-text restack "$@" ); }
 
 # restack_children <parent> <parent PR URL>... — once reconcile has seen every PR of the story <parent>
 # merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
