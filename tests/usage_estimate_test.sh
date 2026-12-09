@@ -151,7 +151,9 @@ WRAP="${ROOT}/swarm-wrap"
 if [ "$1" = _usage-estimate ]; then
   echo "$1" >> "${R}/wrap-calls"
   if [ -f "${R}/hang" ]; then
-    sleep 600 & echo $! > "${R}/child.pid"
+    # The child holds none of the poll's streams, so a child within leaves fails the check below, not the file.
+    sleep 600 < /dev/null > /dev/null 2>&1 &
+    echo $! > "${R}/child.pid"
     exec sleep 600
   fi
 fi
