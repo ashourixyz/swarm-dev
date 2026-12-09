@@ -24,8 +24,9 @@ const (
 	boardLockFailed = 4
 	// boardLockEvent is the events.tsv command of a stale lock a take broke, with the lock as its target.
 	boardLockEvent = "board-lock"
-	// boardLockTakePid and boardLockReleasePid are where <pid> is in take's and release's arguments.
-	boardLockTakePid, boardLockReleasePid = 3, 2
+	// boardLockTakePid and boardLockReleasePid are where <pid> is in take's and release's arguments,
+	// and boardLockTakeCommand where <command> is in take's.
+	boardLockTakePid, boardLockReleasePid, boardLockTakeCommand = 3, 2, 4
 	// boardLockUsage is the one line a call with the wrong arguments prints.
 	boardLockUsage = "_board-lock takes take <dir> <seconds> <pid> <command> or release <dir> <pid>"
 )
@@ -74,7 +75,8 @@ func boardLock(c *call) int {
 	if !ok {
 		return c.die(exitUsage, boardLockUsage+": <seconds> is a whole number up to "+strconv.Itoa(maxWaitSeconds)+", not '"+c.args[2]+"'")
 	}
-	d := boardlock.Deps{Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Pid: pid, Command: c.args[4], Self: os.Getpid(), Broke: c.boardLockBroke}
+	command := c.args[boardLockTakeCommand] // outcome-scan: ok take's <command> argument; this line reads no file's columns
+	d := boardlock.Deps{Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Pid: pid, Command: command, Self: os.Getpid(), Broke: c.boardLockBroke}
 	var err error
 	ignoreStops(func() { err = boardlock.Take(d, dir, time.Duration(secs)*time.Second) })
 	if errors.Is(err, boardlock.ErrHeld) {
