@@ -1982,13 +1982,15 @@ own_pane() {
 # when not given), or close that record's own tab (close_tab, never close_tabs' label sweep, which
 # takes sibling and overflow tabs) when it is the record's last pane, unless alone is given; when that
 # tab is kept for a live agent herdr has in it besides, or herdr has no tab of that label, <pane>
-# closes alone. Fails when no tab record has it. When herdr could not list that tab or close the pane,
-# the pane and its record are kept, that is said, CLOSE_PANE_KEPT is set for the caller to act on,
-# and it succeeds: under errexit a failure here would stop reconcile's loop over merged stories. A
-# pane it closes by itself gets its pane-closed line in events.tsv (pane_closed), with the name its tab
-# record held; one it closes with its tab gets it from close_tab.
+# closes alone. Fails when no tab record has it. The binary's _pane-gone closes the pane: a pane herdr
+# answers pane_not_found for is gone, and counts as closed, so its record goes and that is said. When
+# herdr could not list that tab or close the pane, the pane and its record are kept, that is said,
+# CLOSE_PANE_KEPT is set for the caller to act on, and it succeeds: under errexit a failure here would
+# stop reconcile's loop over merged stories. A pane it closes by itself, or finds gone, gets its
+# pane-closed line in events.tsv (pane_closed), with the name its tab record held; one it closes with
+# its tab gets it from close_tab.
 close_pane() {
-  local state="${3:-}" id rec
+  local state="${3:-}" id rec shut
   if [[ -z "${state}" ]]; then
     for state in "${STATE_DIR}"/*; do
       [[ -f "${state}" ]] && record_has "${state}" "$1" && break
@@ -2006,14 +2008,17 @@ close_pane() {
   fi
   [[ -f "${state}" ]] || return 0
   rec="$(awk -v p="$1" 'NF == 2 && $1 == p { print $2; exit }' "${state}")"
+  # The binary closes the pane through herdr and prints closed, gone (herdr has no such pane) or open.
   # Checked, not left to errexit: a caller's `|| true` turns that off here.
-  if ! herdr pane close "$1" >/dev/null 2>&1; then
+  if ! shut="$(binary_run _pane-gone "$1")"; then
     echo "swarm: could not close pane $2 ($1): it is still open, and its tab record keeps it" >&2
     CLOSE_PANE_KEPT=1; return 0
   fi
   record_drop "${state}" "$1"
   pane_closed "$1" "$2" "${rec}"
-  echo "closed pane $2"
+  if [[ "${shut}" == gone ]]; then echo "closed pane $2: herdr had no pane $1 any more, so only its record went"
+  else echo "closed pane $2"
+  fi
 }
 
 # pane_closed <pane> <name> [recorded] [slug] — events.tsv's pane-closed line for a pane this script
