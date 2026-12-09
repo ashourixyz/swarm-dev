@@ -161,6 +161,10 @@ check "a builder re-reads, before it pushes, the comments and docs naming what i
 # each merge-in reruns CI: this goes red.
 check "a builder merges the base in only on a conflict or a swarm.sh line, never because the base moved" "yes" \
   "$(has "Merge origin/dev into your branch only when the PR is CONFLICTING or a swarm.sh line tells you to (a Stacked line, a merge refusal, a nudge); never because the base moved: \`swarm.sh merge\` brings the base in at merge time, and each merge-in reruns CI." "$(tr -s '[:space:]' ' ' <<< "${brief}")")"
+# If the brief drops the parent rule, a stacked builder merges its unmerged parent's branch unasked and
+# holds the dropped-lines check until that parent merges: this goes red.
+check "a builder merges no other story's branch unless a Stacked line or a restack nudge names it" "yes" \
+  "$(has "Merge no other story's branch into yours, not even a parent's your branch starts on, unless a Stacked line in swarm.sh status or a restack nudge names it" "$(tr -s '[:space:]' ' ' <<< "${brief}")")"
 # f1's review brief carries no checklist: its agent reads no diff, so the docs-move-with-behaviour line
 # and its env: example are the fallback reviewer's alone. If review_brief carries the checklist again,
 # this goes red. The gh stub answers the PR's head with the worktree's while ${ROOT}/head exists; it
