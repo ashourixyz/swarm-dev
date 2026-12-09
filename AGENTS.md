@@ -283,6 +283,7 @@ Run `scripts/select-tests.sh --run` before a push. It never runs the full suite,
 map does not know. CI's sharded run is the gate: `test` is the required check, and it passes when its
 14 `test-shard` jobs do. The full `make test` is for when you want the whole suite locally.
 `make test` needs Go wherever it runs, and so does `scripts/select-tests.sh --run`, which runs make test.
+On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
 Each run builds `./cmd/swarm` from the tree it runs in, once, before any test file starts.
