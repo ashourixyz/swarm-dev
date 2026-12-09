@@ -102,11 +102,12 @@ func init() {
 // when a tick that held the lock meanwhile has just run. (c) It runs swarm.sh reconcile, then
 // unblock. (d) It reads events.tsv, the board's kind: lead items, the uncollected reports (each kept
 // in .swarm/drive/reports/ before anything closes its conductor), the held review records in
-// .swarm/review-held/ (each cleared one's PR state and head through host), stalls' lines (in-process, through
+// .swarm/review-held/ (each cleared one's PR state, head and mergeable through host, and who merges it), stalls' lines (in-process, through
 // host, repo and runner), the drive's resumes of each failed step-up, tidy_minutes and --load-held. (e) It prints `need: <line>` for each need
 // line the last tick did not print and keeps them in .swarm/drive/seen, before any form runs, so a
 // tick killed in a form has said them. (f) It runs each form drive.Plan names, logging
-// `drive <form> ok|failed` (a wake and a step-up resume also `started` before it) and printing `drive: <form>`, then
+// `drive <form> ok|failed` (a wake and a step-up resume also `started` before it) and printing `drive: <form>`,
+// except a merge whose review failed this tick (drive.Runs), which prints `drive: <form> not run (...)` alone; then it
 // writes .swarm/drive/last. It exits driveNeedExit when it printed a need line, 0 when it did not,
 // and 1 when a read it cannot act without fails.
 func driveCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.AgentRunner) int {
@@ -154,8 +155,15 @@ func driveCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.AgentR
 	// Said and kept before any form runs, so a tick killed in a form has said them: the next tick
 	// re-plans from what the forms changed, and a collect it finds done gives no need line again.
 	told := d.needs(append(needs, unkept...))
+	var failed []drive.Action
 	for _, a := range acts {
-		d.run(a)
+		if !drive.Runs(a, failed) {
+			_, _ = fmt.Fprintln(d.c.stdout, "drive: "+strings.Join(a.Args(), " ")+" not run (the review before it failed)")
+			continue
+		}
+		if !d.run(a) {
+			failed = append(failed, a)
+		}
 	}
 	if why := d.write(d.path(driveLastFile), []byte(d.now.UTC().Format(driveTimeLayout)+"\n")); why != "" {
 		d.warn("its time could not be kept, so the next poll ticks again: " + why)
@@ -583,12 +591,13 @@ func driveRowTime(row []string) (time.Time, bool) {
 	return t, err == nil
 }
 
-// run runs one planned action through swarm.sh, logs it and prints its line. A wake writes its note
-// first; when that fails, the form does not run. A collect's report was kept already (reports).
-func (d driveTick) run(a drive.Action) {
+// run runs one planned action through swarm.sh, logs it and prints its line, and reports whether it
+// ran and exited 0. A wake writes its note first; when that fails, the form does not run. A collect's
+// report was kept already (reports).
+func (d driveTick) run(a drive.Action) bool {
 	args := a.Args()
 	if len(args) == 0 {
-		return // no kind outside drive.Kinds has a form
+		return false // no kind outside drive.Kinds has a form
 	}
 	why := ""
 	if a.Kind == drive.KindWake || a.Kind == drive.KindStepUp {
@@ -620,6 +629,7 @@ func (d driveTick) run(a drive.Action) {
 		d.warn("its " + string(a.Kind) + " line could not be logged: " + err.Error())
 	}
 	_, _ = fmt.Fprintln(d.c.stdout, line)
+	return why == ""
 }
 
 // keep copies the report file to kept, and says why it could not, or "".

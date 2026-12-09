@@ -2,7 +2,8 @@ name: speed
 
 # The speed run (tests/speed_run.sh) on each PR: every command in tests/speed_list.txt, timed on the
 # PR's base and on the checkout, with its process starts counted. On a PR the checkout is GitHub's merge
-# commit, the head merged into the base, so only the PR's own change is measured, as ci.yml tests it.
+# commit, the head merged into the base, and the base is where that commit meets the base branch, so only
+# the PR's own change is measured, as ci.yml tests it.
 # A command the checkout runs slower than the base by the margin fails the job. No push or
 # merge_group trigger, so it is no part of main's CI.
 on:
@@ -63,11 +64,19 @@ jobs:
         if: steps.gate.outputs.board_only != 'true'
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.base_ref }}
           INPUT_BASE: ${{ inputs.base }}
-        # A PR's base is its base commit; a run by hand names a ref, found as given or on origin.
+        # A PR's checkout is GitHub's merge of the head onto its base branch's tip at the push, so the base is
+        # where the checkout meets that branch. The event's base.sha stays where the branch was when the PR
+        # opened, and timing from it counts the branch's later changes as the PR's. A run by hand names a
+        # ref, found as given or on origin.
         run: |
-          base="${PR_BASE}"
-          if [[ -z "${base}" ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" == pull_request ]]; then
+            [[ "${PR_BASE_REF}" =~ ^[A-Za-z0-9._/-]+$ && "${PR_BASE_REF}" != -* ]] || { echo "speed: the base branch '${PR_BASE_REF}' is not a ref name"; exit 1; }
+            base="$(git merge-base HEAD "refs/remotes/origin/${PR_BASE_REF}")" \
+              || { echo "speed: the checkout has no merge-base with origin/${PR_BASE_REF}, so there is no base to time"; exit 1; }
+            echo "the event's base: ${PR_BASE:0:7}"
+          else
             [[ "${INPUT_BASE}" =~ ^[A-Za-z0-9._/-]+$ && "${INPUT_BASE}" != -* ]] || { echo "speed: '${INPUT_BASE}' is not a ref name"; exit 1; }
             base="$(git rev-parse --verify --quiet "${INPUT_BASE}^{commit}" || git rev-parse --verify --quiet "origin/${INPUT_BASE}^{commit}")" \
               || { echo "speed: no commit for '${INPUT_BASE}'"; exit 1; }

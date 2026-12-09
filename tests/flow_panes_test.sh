@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# flow_panes_test.sh — `swarm.sh flow`'s panes section (bin/lib/flow_panes.py) against a fixture
+# flow_panes_test.sh — `swarm.sh flow`'s panes section (internal/sections/flow_panes.go) against a fixture
 # events.tsv, its times in minutes before now, each line with its pane and version=0.30.1 unless it says
 # otherwise. A handover is a review-finished line, then a review line, from the review agent's pane.
 # s-a hands over at -130, merges at -120 and its pane closes at -110: merge, 10. s-b hands over at -150

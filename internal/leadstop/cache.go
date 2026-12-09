@@ -49,7 +49,7 @@ type Cache struct {
 	Store iface.StampStore
 	// Path is the file the step is kept in, StepPath of the project.
 	Path string
-	// Forbidden says the project is the checkout the tests run from. Fresh
+	// Forbidden says the project is the checkout the tests run from, or a worktree of it. Fresh
 	// then reads nothing and Keep writes nothing.
 	Forbidden bool
 }
