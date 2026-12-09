@@ -104,6 +104,8 @@ echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
 echo 'echo floor' > "${G}/tests/restart_test.sh"
 # dataset's _dataset row (internal/dataset/** cmd/swarm/dataset*.go) names this too.
 echo 'echo floor' > "${G}/tests/dataset_test.sh"
+# The drive's row (internal/drive/** cmd/swarm/drive*.go) names this one.
+echo 'echo floor' > "${G}/tests/wait_lead_drive_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
 echo 'echo floor' > "${G}/tests/diff_allow_test.sh"
