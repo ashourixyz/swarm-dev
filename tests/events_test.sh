@@ -178,12 +178,44 @@ check "a TERM leaves nothing of the command running" gone
 read -r code took <<< "$(term_pid wait s1)"
 check "a TERM to the pid stops a long wait at once, with exit 143" test "${code}" -eq 143 -a "${took}" -le "${AT_ONCE}"
 
-# The read-only commands, written out here: READ_ONLY_COMMANDS must be exactly this, so a command
-# that changes state (story, say) cannot be declared read-only without this test changing too.
-RO_EXPECTED="base cost config dataset dropped-lines flow retro features findings grants review-yield lessons next outcomes policy status where swarms wait wait-pr watch _base _brief _name _conductor _board-rel _role _pane _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _mtime _step-up _step _review-red-scan _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _bg-running _sign-blocked _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
+# The read-only commands, written out here: READ_ONLY_COMMANDS must be exactly this (with bin/readonly/
+# matching tests/readonly/, below), so a command that changes state (story, say) cannot be declared
+# read-only without this test changing too.
+RO_EXPECTED="base cost config dataset dropped-lines flow retro features findings grants review-yield lessons next outcomes policy status where swarms wait wait-pr watch _base _brief _name _conductor _board-rel _role _pane _target _trusted _require-trusted _declines _name-slug _session-log _finished _goal-entry _login-expired _tidy-panes _session-id _session-state _session-mark _session-took _turn-over _restart-took _agent-where _usage-limit _pane-clear _session-mtime _stuck-rows _dropped-lines _union-file _mtime _step-up _step _review-red-scan _tell-queue-check _fix-main optimise doctor _clashes _unblock-scan _epic-planned stalls _resend-box _test-running _sign-blocked _stuck-kinds _longest-child _outcomes-join _waiting-agents _close-when-idle _herdr-events"
 ro_sorted() { tr ' ' '\n' | grep -v '^$' | sort | tr '\n' ' '; }
-check "READ_ONLY_COMMANDS is exactly the expected read-only set" \
-  test "$(sed -n 's/^READ_ONLY_COMMANDS="\(.*\)"$/\1/p' "${SWARM}" | ro_sorted)" == "$(ro_sorted <<< "${RO_EXPECTED}")"
+# A new read-only command is a file bin/readonly/<name>, and tests/readonly/<name>, an empty file, is
+# this test's own copy of it. ro_files <dir> — the names of <dir>'s files, one a line; a name holding a
+# dot (a README.md) is no command, as swarm.sh skips it.
+ro_files() { local f; for f in "$1"/*; do if [[ -f "${f}" && "${f##*/}" != *.* ]]; then echo "${f##*/}"; fi; done; }
+# ro_same <checkout> — true when <checkout>'s READ_ONLY_COMMANDS line plus its bin/readonly/ names are
+# exactly RO_EXPECTED plus its tests/readonly/ names.
+ro_same() {
+  [[ "$({ sed -n 's/^READ_ONLY_COMMANDS="\(.*\)"$/\1/p' "$1/bin/swarm.sh"; ro_files "$1/bin/readonly"; } | tr '\n' ' ' | ro_sorted)" \
+     == "$({ echo "${RO_EXPECTED}"; ro_files "$1/tests/readonly"; } | tr '\n' ' ' | ro_sorted)" ]]
+}
+REPO="${SWARM%/bin/swarm.sh}"
+check "READ_ONLY_COMMANDS and bin/readonly/ are exactly RO_EXPECTED and tests/readonly/" ro_same "${REPO}"
+# A copy of the plugin (hooks/ for lead-session.sh, as binary_dispatch_test.sh's), with the test folder.
+RT="${ROOT}/ro-tree"; mkdir -p "${RT}/tests"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/hooks" "${RT}/"; cp -R "${REPO}/tests/readonly" "${RT}/tests/"
+echo "writes nothing" > "${RT}/bin/readonly/ro-fixture"
+ro_differs() { ! ro_same "$@"; }
+check "a command declared read-only in bin/readonly/ alone, with no tests/readonly/ file, is caught" ro_differs "${RT}"
+: > "${RT}/tests/readonly/ro-fixture"
+check "the same command with its tests/readonly/ file passes" ro_same "${RT}"
+# config, taken off the copy's line: logged, then read-only once bin/readonly/config names it, so the
+# glob in swarm.sh is what makes a command named only there log nothing.
+perl -pi -e 's/^(READ_ONLY_COMMANDS="[^"]*) config /$1 /' "${RT}/bin/swarm.sh"
+ro_lines() { # <tree> — how many lines that tree's swarm.sh config adds to a bare project's log
+  local d="${ROOT}/ro-proj" n
+  rm -rf "${d}"; mkdir -p "${d}/.claude/swarm" "${d}/docs/stories"; : > "${d}/.claude/swarm/config"
+  (cd "${d}" || exit 1; env -u HERDR_ENV PATH="${ROOT}/nobin:${PATH}" bash "$1/bin/swarm.sh" config </dev/null >/dev/null 2>&1) || true
+  n=0; [[ ! -f "${d}/.swarm/events.tsv" ]] || n="$(grep -c . "${d}/.swarm/events.tsv" || true)"; echo "${n}"
+}
+check "the copy's line no longer names config" test "$(grep -c '^READ_ONLY_COMMANDS=.* config ' "${RT}/bin/swarm.sh" || true)" -eq 0
+check "config, named nowhere, logs one line" test "$(ro_lines "${RT}")" -eq 1
+echo "writes nothing: it prints the settings" > "${RT}/bin/readonly/config"
+check "config, named only in bin/readonly/, logs no line" test "$(ro_lines "${RT}")" -eq 0
 
 # Every command (tests/swarm_commands.sh: dispatch's arms and the ported commands' markers) is read-only
 # (logs nothing) or logged (one line), so a new command can never slip past the log. version and update
@@ -191,10 +223,12 @@ check "READ_ONLY_COMMANDS is exactly the expected read-only set" \
 # refuses outside a git root before logging, so a refusal writes nothing (init_test.sh checks both).
 # A bare project, no herdr: every arm stops at once.
 Q="${ROOT}/bare"; mkdir -p "${Q}/.claude/swarm" "${Q}/docs/stories" "${Q}/docs/epics" "${Q}/docs/hld"; : > "${Q}/.claude/swarm/config"
-ro=" ${RO_EXPECTED} "
+# The arm loop takes tests/readonly/'s names as read-only too.
+RO_ALL="${RO_EXPECTED} $(ro_files "${REPO}/tests/readonly" | tr '\n' ' ')"
+ro=" ${RO_ALL} "
 arms="$(swarm_commands "${SWARM%/bin/swarm.sh}")" || exit 1
 check "the commands were read" test "$(wc -l <<< "${arms}")" -gt 20
-for arm in ${RO_EXPECTED}; do
+for arm in ${RO_ALL}; do
   check "read-only ${arm} is a command" grep -qx -- "${arm}" <<< "${arms}"
 done
 for arm in ${arms}; do

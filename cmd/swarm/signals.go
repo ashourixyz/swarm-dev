@@ -9,7 +9,8 @@ import (
 )
 
 // This file catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its stop
-// runs, as the Python ci_gate's on_signal and stop_pr do. It is the one file outside the four adapters
+// runs, as the Python ci_gate's on_signal and stop_pr do. _board-lock's take and release run under
+// the same ignore (board_lock.go), so a signal never leaves a lock half taken. It is the one file outside the four adapters
 // that may import os/signal and syscall (internal/layers' signalsFile), so internal/merge takes both
 // helpers as functions in its Deps. SIGQUIT is left as Go has it: it ends the run with a goroutine dump.
 

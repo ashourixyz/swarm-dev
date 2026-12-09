@@ -6,6 +6,8 @@ Part of [the reference](reference.md), which lists every section and the file th
 
 **The audit log.** Every `swarm.sh` command appends one line to `.swarm/events.tsv`: the time, the command, its target, the herdr pane that ran it, and how it ended: `ok`, `interrupted`, the first line of the error that stopped it, or `failed (exit N)` when the error came from a nested step, whose message a caller may have handled (it still reaches the terminal).
 Only the read-only commands are exempt (`READ_ONLY_COMMANDS` in `bin/swarm.sh`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
+A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
+A new read-only command goes there, so stories that each add one never edit the shared line in `bin/swarm.sh`.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.
 Their `nudge`, `resume`, `resend`, `pr-opened` and `first-green` lines each have the outcome `ok`, with the PR's URL in the field `url=` or the head SHA in `sha=`.
 Builders open their PRs with `gh pr create`, so no `swarm.sh` command runs at that moment to log it.
@@ -23,6 +25,11 @@ The stall rule skips those lines, because none is a sign of life.
   Reading the same stopped pane again, after it scrolls or after a resume it has not shown yet, adds nothing.
   A stop after a new prompt is a new one, even when the resume and the second error both come between two reads.
   A retired agent's record moves to its new name, and a new agent of the name starts with none.
+- `board-lock`: A board state write that breaks a lock its holder left behind writes `board-lock <lock> stale (pid <p>, swarm.sh <command>)`, its target the lock's folder and `<command>` the subcommand and arguments the holder ran.
+  A lock is broken when its holder's pid no longer runs, or when it has no holder file and is older than the write's wait.
+  In the second case the outcome is `stale (no holder)`.
+  A holder file that names no command, as one an older swarm.sh wrote, gives `stale (pid <p>)`.
+  `board-lock` is no command of its own: the write that broke the lock logs its own line too.
 - `close`: A `close` that ends a build with no open or merged PR on `story/<slug>` writes `idle-no-pr`, unless its cause is `stalled`, `paused`, `cleared-on-error` or `impossible`; the waits on that builder write none, so one stuck builder is one incident.
   A `close` with a cause is logged the same way as a `tell` (below), as `close:<cause>`, and one with no cause as plain `close`.
   A close with an unknown cause is refused and logged as plain `close`, and the word that was given never reaches the log.

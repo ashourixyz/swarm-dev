@@ -39,6 +39,9 @@ exec "${ROOT}/bin/herdr-fixture" "\$@"
 STUB
 chmod +x "${ROOT}/bin/herdr"
 INBOX="${P}/.swarm/inbox/conduct-e.md"; LOCK="${P}/.swarm/reconcile.lock"
+# held — reconcile's lock, made as a reconcile that still runs (this test, its holder) holds it: a bare
+# folder would read as left by one that died once it is older than the wait, and be broken.
+held() { mkdir "${LOCK}"; echo "$$ 2026-12-08T09:08:00Z reconcile" > "${LOCK}/holder"; }
 mkdir -p "${P}/docs/epics"; printf -- '---\nstatus: active\n---\n' > "${P}/docs/epics/e.md"
 notes() { grep -c '^From the lead' "${INBOX}" 2>/dev/null || true; }
 noted() { grep -qF -- "$1" "${INBOX}" 2>/dev/null; }
@@ -135,7 +138,7 @@ check "a story merge whose herdr list does not parse: warns that conduct-e was n
 
 # --- reconcile fails after the merge (its lock held): the note still goes, naming the PR and the
 # failure, and merge still exits non-zero.
-story_pr; mkdir "${LOCK}"; merge SWARM_RECONCILE_WAIT=0 "${URL}"; rmdir "${LOCK}"
+story_pr; held; merge SWARM_RECONCILE_WAIT=0 "${URL}"; rm -rf "${LOCK}"
 is "a story merge whose reconcile fails: exits non-zero" 1 "${rc}"
 check "a story merge whose reconcile fails: says so" said "merge: reconcile failed after the merge; run swarm.sh reconcile"
 check "a story merge whose reconcile fails: logs reconcile's die line" logged "^reconcile - board state: .* is locked"
@@ -183,7 +186,7 @@ check "a story merge whose reconcile holds the pull: the note says it is not kno
 
 # --- merge --board with an upstream: its reconcile fails (the lock held), and conduct-e, running,
 # still gets a note naming the PR and the failure; the merge exits 0, as before.
-story_pr; rm -f "${P}"/docs/stories/*.md; mkdir "${LOCK}"; merge SWARM_RECONCILE_WAIT=0 --board "${URL}"; rmdir "${LOCK}"
+story_pr; rm -f "${P}"/docs/stories/*.md; held; merge SWARM_RECONCILE_WAIT=0 --board "${URL}"; rm -rf "${LOCK}"
 is "a board merge whose reconcile fails: exits 0" 0 "${rc}"
 check "a board merge whose reconcile fails: warns" said "warning: reconcile failed after the merge (board state:"
 is "a board merge whose reconcile fails: one note to conduct-e" 1 "$(notes)"
@@ -191,14 +194,14 @@ check "a board merge whose reconcile fails: the note names the PR and the failur
   noted "The board PR ${URL} just merged, but reconcile failed after it (board state: ${P}/.swarm/reconcile is locked"
 # The same while herdr hangs once the PR has merged: the list of running conductors is cut off after
 # SWARM_NOTE_HERDR_WAIT, a warning, and merge still exits 0.
-story_pr; rm -f "${P}"/docs/stories/*.md; mkdir "${LOCK}"; echo "touch '${ROOT}/herdr.hang'" > "${FX}/on-merge"
-merge SWARM_RECONCILE_WAIT=0 SWARM_NOTE_HERDR_WAIT=1 --board "${URL}"; rmdir "${LOCK}"; rm -f "${ROOT}/herdr.hang"
+story_pr; rm -f "${P}"/docs/stories/*.md; held; echo "touch '${ROOT}/herdr.hang'" > "${FX}/on-merge"
+merge SWARM_RECONCILE_WAIT=0 SWARM_NOTE_HERDR_WAIT=1 --board "${URL}"; rm -rf "${LOCK}"; rm -f "${ROOT}/herdr.hang"
 is "a board merge whose reconcile fails while herdr hangs: exits 0" 0 "${rc}"
 check "a board merge whose reconcile fails while herdr hangs: warns that no conductor was told" \
   said "warning: herdr cannot list its agents, so no conductor was told that ${URL} merged"
 # The same when herdr's list does not parse: a warning, not a board with no conductor running.
-story_pr; rm -f "${P}"/docs/stories/*.md; mkdir "${LOCK}"; echo "touch '${ROOT}/agents.garbage'" > "${FX}/on-merge"
-merge SWARM_RECONCILE_WAIT=0 --board "${URL}"; rmdir "${LOCK}"; rm -f "${ROOT}/agents.garbage"
+story_pr; rm -f "${P}"/docs/stories/*.md; held; echo "touch '${ROOT}/agents.garbage'" > "${FX}/on-merge"
+merge SWARM_RECONCILE_WAIT=0 --board "${URL}"; rm -rf "${LOCK}"; rm -f "${ROOT}/agents.garbage"
 is "a board merge whose reconcile fails and herdr list does not parse: exits 0" 0 "${rc}"
 check "a board merge whose reconcile fails and herdr list does not parse: warns that no conductor was told" \
   said "warning: herdr cannot list its agents, so no conductor was told that ${URL} merged"
