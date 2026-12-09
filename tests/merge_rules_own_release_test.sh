@@ -84,6 +84,26 @@ is "--release where an upgrade hangs: moves on to the next" "${P} upgrade|${ROOT
 check "--release where an upgrade hangs: still asks for the restart" said "Restart the lead session in ${P}, ${ROOT}/proj2, ${ROOT}/proj3 ("
 own_release; merge PATH="${HOME_DIR}/bin/:${HOME_DIR}/bin:${HOME_DIR}/bin/gh-shim/:${ROOT}/bin:${PATH}" --release --upgrade "${OWN}"
 check "--release with the old bin/ and gh-shim on PATH twice, with a trailing slash: the upgrade's PATH has neither" bash -c "grep -q upgrade '${ROOT}/upgrade.log' && ! grep -q 'old PATH' '${ROOT}/upgrade.log'"
+# The merge runs as the old version, with SWARMDEV_BIN naming the old version's binary (make test's) and
+# an old frame's SWARMDEV_HOME. The new version's swarm.sh finds its binary as the real one does
+# (binary_ensure on its own copy), logs the SWARMDEV_HOME it was given, then runs that binary, which
+# logs its call. Each upgrade must run the new copy's binary, with no old frame: on v0.41.0 the old
+# binary ran and failed every round with "the binary has no command '_session-state'".
+check "--release from an old session: the merge's own SWARMDEV_BIN names a binary" test -x "${SWARMDEV_BIN:-}"
+NEW_ROOT="${NEW%/bin/swarm.sh}"
+cp "${NEW}" "${ROOT}/new-stub.keep"
+cat > "${NEW}" <<STUB
+. '${HOME_DIR}/bin/lib/binary.sh'
+echo "frame \${SWARMDEV_HOME-none}" >> '${ROOT}/upgrade.log'
+binary_ensure '${NEW_ROOT}' || exit 1
+"\${SWARMDEV_BIN}" "\$@"
+STUB
+# shellcheck disable=SC2016 # expanded when the binary runs
+printf '#!/bin/sh\necho "new binary ${SWARM_PROJECT} $*" >> "%s"\n' "${ROOT}/upgrade.log" > "${NEW_ROOT}/swarm"; chmod +x "${NEW_ROOT}/swarm"
+own_release; merge SWARMDEV_HOME="${HOME_DIR}" --release --upgrade "${OWN}"
+cp "${ROOT}/new-stub.keep" "${NEW}"; rm -f "${NEW_ROOT}/swarm"
+is "--release from a session whose SWARMDEV_BIN names the old binary: each upgrade runs the new version's binary, with no old frame" \
+  "frame none|new binary ${P} upgrade|frame none|new binary ${ROOT}/proj2 upgrade|frame none|new binary ${ROOT}/proj3 upgrade" "$(upgraded)"
 own_release; touch "${P}/upgrade.fail"; merge --release --upgrade "${OWN}"; rm "${P}/upgrade.fail"
 is "--release with a failed upgrade in one project: exits 0" 0 "${rc}"
 check "--release with a failed upgrade in one project: warns, naming the new version's upgrade" said "warning: swarm.sh upgrade in ${P} failed (exit 1): run SWARM_PROJECT=${P} ${NEW} upgrade"
