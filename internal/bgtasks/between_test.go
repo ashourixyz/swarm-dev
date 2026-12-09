@@ -64,6 +64,8 @@ func TestBetweenTurns(t *testing.T) {
 		{"a wait-pr is a wait", "done", held, betweenLog(bashCall("p", 5, "swarm.sh wait-pr --head abc https://github.com/o/r/pull/1"), launch("p", "bw", 5, "/tmp/x/tasks/bw.output")), true},
 		{"an attachment's notice that ends a task starts a turn", "done", held,
 			append(betweenLog(betweenWatch...), `{"type":"attachment","attachment":{"prompt":"<task-notification><task-id>bw</task-id><status>completed</status></task-notification>"}}`), false},
+		{"a prompt queued while it was busy (a queued_command attachment) is a turn under way", "idle", held,
+			append(betweenLog(betweenWatch...), `{"type":"attachment","attachment":{"type":"queued_command","prompt":"From the lead: go"}}`), false},
 		{"an attachment's check-in ends nothing", "done", held,
 			append(betweenLog(betweenWatch...), `{"type":"attachment","attachment":{"prompt":"<task-notification><task-id>bw</task-id></task-notification>"}}`), true},
 	}

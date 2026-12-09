@@ -67,9 +67,9 @@ func betweenNoMerge(cmd string) bool {
 // are no JSON object, Task subagents' (isSidechain), kinds other than assistant and user, and a
 // background-task check-in (a user entry, or an attachment's prompt, holding a <task-notification>
 // with no <status>, which ends nothing), the first entry left must be an assistant message, not Claude
-// Code's synthetic one, with stop_reason end_turn. A prompt, a tool result, a notice that ends a task
-// (which starts a turn), in a user entry or an attachment's prompt, or a tool call waiting on its
-// result is a turn under way.
+// Code's synthetic one, with stop_reason end_turn. A prompt (in a user entry, or an attachment's, such
+// as a queued_command), a tool result, a notice that ends a task (which starts a turn) or a tool call
+// waiting on its result is a turn under way.
 func betweenTurnOver(lines []string) bool {
 	for i := len(lines) - 1; i >= 0; i-- {
 		v, err := pyjson.Decode([]byte(lines[i]))
@@ -77,10 +77,12 @@ func betweenTurnOver(lines []string) bool {
 		if err != nil || !ok || truthy(get(d, "isSidechain")) {
 			continue
 		}
-		if a, ok := get(d, "attachment").(pyjson.Object); ok {
-			if text := merge.Dumps(toMerge(get(a, "prompt"))); strings.Contains(text, betweenNotice) && strings.Contains(text, statusTag) {
+		if a, ok := get(d, "attachment").(pyjson.Object); ok && truthy(get(a, "prompt")) {
+			// A queued prompt (a queued_command), or a notice that ends a task, starts a turn.
+			if text := merge.Dumps(toMerge(get(a, "prompt"))); !strings.Contains(text, betweenNotice) || strings.Contains(text, statusTag) {
 				return false
 			}
+			continue
 		}
 		m, _ := get(d, "message").(pyjson.Object)
 		switch {
