@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/redscaresu/swarm-dev/bin/settings"
 )
@@ -46,8 +47,12 @@ const (
 
 var keyNameRE = regexp.MustCompile(`^[a-z_]+$`)
 
-// keys is every setting, in bin/settings/' name order, which is CONFIG_KEYS' order.
-var keys = mustParseKeys(settings.Files)
+// keys returns every built-in setting, in bin/settings/' name order, which is CONFIG_KEYS' order.
+// It parses them on its first call, not when the package loads, so a bad file in a checkout's
+// bin/settings/ (which a rebuilt binary embeds) leaves _settings-load, which reads the files on disk
+// and never calls this, free to name the file in one line, where a panic at load would stop every
+// entry of the binary first.
+var keys = sync.OnceValue(func() []key { return mustParseKeys(settings.Files) })
 
 // mustParseKeys is parseKeys, stopping the program when the files are bad: they are built in, so a
 // bad one is a bug that the tests catch first.
@@ -197,8 +202,9 @@ const silentKey = "lessons_file"
 
 // Keys returns every setting's name, in CONFIG_KEYS' order.
 func Keys() []string {
-	names := make([]string, len(keys))
-	for i, k := range keys {
+	ks := keys()
+	names := make([]string, len(ks))
+	for i, k := range ks {
 		names[i] = k.name
 	}
 	return names

@@ -71,10 +71,10 @@ func sample(k key) (string, string, bool) {
 // If someone adds a `check: code` key without a case arm in check, or drops a key from an arm, its
 // refused value loads and this goes red naming it. A key whose check passes nothing goes red too.
 func TestEveryKeyHasAParseCase(t *testing.T) {
-	if len(keys) == 0 {
+	if len(keys()) == 0 {
 		t.Fatal("keys is empty")
 	}
-	for _, k := range keys {
+	for _, k := range keys() {
 		name := k.name
 		sample, refused, ok := sample(k)
 		if !ok {
