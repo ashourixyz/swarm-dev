@@ -193,7 +193,7 @@ func (d Dataset) dsRecord(s StoryPRs, rows []map[string]string) (*merge.Object, 
 		if err != nil {
 			return nil, err
 		}
-		size = DiffSize{Lines: diff.Lines, Files: diff.Files, Known: diff.Known}
+		size = DiffSize(diff)
 	}
 	urls := make([]string, len(s.PRs))
 	for i, p := range s.PRs {
