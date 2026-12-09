@@ -39,7 +39,6 @@ restart_took_body python3
 where python3
 outcomes_join_body python3
 outcomes_rows_body python3
-flow_incidents_body python3
 session_took_body python3
 session_mark_body python3
 turn_over_body python3
@@ -68,6 +67,7 @@ ci_gate_cases_6_body python3 awk sed perl curl
 ci_gate_poll_cache_body python3 awk sed perl curl
 stuck_kinds_body python3
 longest_child_body python3
+flow_incidents_body python3
 flow_start_failures_body python3
 stall_body python3
 goal_entry_body python3
