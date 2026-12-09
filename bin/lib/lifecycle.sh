@@ -7493,7 +7493,9 @@ watch_lines() {
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
 # lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
 # wait ends 0 on anything but idle or done (auth, waiting, gone, stepped up: or stepping up:), so
-# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. --past <sha>,
+# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. On a conductor,
+# --idle also ends the wait with idle or done, report or not, once its turn is over with no background task live
+# (wait_conductor's idle, turn_stopped). --past <sha>,
 # on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
 # with `pushed <new sha>` and 0 once the builder pushed past <sha> (past_pushed). A wait --lead's traps go on
 # first (lead_traps), so its refusal of --past with --lead ends with the wait-failed: line as well.
@@ -7516,7 +7518,7 @@ wait_command() {
   if [[ -n "${until}" ]]; then
     [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]] || die "wait --until-report waits only on a conductor (conduct-<epic>), not ${n}"
     wait_conductor "${n}" 0
-  elif [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]]; then wait_conductor "${n}" "${2:-3600000}"
+  elif [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]]; then wait_conductor "${n}" "${2:-3600000}" "" "${idle}"
   # A review agent by its recorded role (a builder's slug may start review-), and its findings file by
   # the full slug given here: the agent name may be cut at 32 characters.
   # An idle one whose file never came fails, so a caller never takes a timeout for a finished review.
