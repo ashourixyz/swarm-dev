@@ -166,7 +166,7 @@ check "a builder merges the base in only on a conflict or a swarm.sh line, never
 check "a builder merges no other story's branch unless a Stacked line or a restack nudge names it" "yes" \
   "$(has "Merge no other story's branch into yours, not even a parent's your branch starts on, unless a Stacked line in swarm.sh status or a restack nudge names it" "$(tr -s '[:space:]' ' ' <<< "${brief}")")"
 # PUSH_RULE <base> — the start of the binary's push line (_stack-text push), for <base>.
-PUSH_RULE() { printf '%s' "Once you have merged \`origin/$1\` into your branch with no change of your own (git merged it clean), push that merge at once and wait on its CI with \`swarm.sh wait-pr\`, running no local test for it"; }
+PUSH_RULE() { printf '%s' "Once you have merged \`origin/$1\` into your branch with no change of your own (git merged it clean), push that merge at once and wait on its CI with wait-pr, running no local test for it"; }
 # If the brief drops the push line, or goes back to a blanket re-run of the tests after a conflict, a
 # builder holds a clean merge of the base behind a long local run while the base moves on: this goes red.
 check "a builder pushes a clean merge of the base at once and tests only the files it resolved" "yes|yes" \

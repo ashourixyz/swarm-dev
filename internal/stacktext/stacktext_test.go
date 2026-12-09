@@ -54,7 +54,7 @@ func TestBaseMergePushPushesACleanMergeAtOnce(t *testing.T) {
 	got := BaseMergePush("dev")
 	for _, s := range []string{
 		"Once you have merged `origin/dev` into your branch with no change of your own",
-		"push that merge at once and wait on its CI with `swarm.sh wait-pr`, running no local test for it",
+		"push that merge at once and wait on its CI with wait-pr, running no local test for it",
 		"Run local tests only for the files you changed yourself, such as a conflict you resolved.",
 	} {
 		if !strings.Contains(got, s) {

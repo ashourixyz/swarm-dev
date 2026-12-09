@@ -661,6 +661,9 @@ git -C "${GS}/wt-f" merge -q --no-edit origin/main
 check "a clean merge on a branch origin never had runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
 git -C "${GS}/wt-f" branch -q -m story/f
 mo_reset
+# f pushes a second commit, then drops it and merges the base: the branch still differs from main.
+echo "f's second" > "${GS}/wt-f/f3.txt"
+git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -qm "f's second" && git -C "${GS}/wt-f" push -q origin story/f 2>/dev/null
 git -C "${GS}/wt-f" reset -q --hard HEAD~1 && git -C "${GS}/wt-f" merge -q --no-ff --no-edit origin/main
 check "a clean merge on a branch rewound past what origin has runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
 # Last, as main's own f.txt conflicts with f's from here on.

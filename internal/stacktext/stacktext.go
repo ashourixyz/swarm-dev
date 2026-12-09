@@ -20,7 +20,7 @@ func ParentRule() string {
 // go stale, and held machine test slots for hours: CI's full run tests the merge, so it goes up at once.
 func BaseMergePush(base string) string {
 	return "Once you have merged `origin/" + base + "` into your branch with no change of your own (git merged it clean), " +
-		"push that merge at once and wait on its CI with `swarm.sh wait-pr`, running no local test for it: " +
+		"push that merge at once and wait on its CI with wait-pr, running no local test for it: " +
 		"CI's full run tests the merge, and a local run under load lets the base move on and the merge go stale. " +
 		"Run local tests only for the files you changed yourself, such as a conflict you resolved."
 }
