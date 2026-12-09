@@ -43,9 +43,6 @@ const (
 // and when the Python would have raised, as the inline program's exit 1 and its traceback were.
 const bgRunningNo = 1
 
-// bgRunningNanosPerSecond turns the clock's time into epoch seconds, as time.time() gives them.
-const bgRunningNanosPerSecond = 1e9
-
 func init() {
 	// bash's bg_running and sign_held (bin/lib/agents.sh) run it in place of the inline Python that
 	// called panes.py's bg_running and read its TEST_RUN_STALLS.
@@ -88,7 +85,7 @@ func bgRunningCmd(c *call, runner iface.AgentRunner, now func() time.Time) int {
 	tasks, err := bgtasks.Scan(lines)
 	running := false
 	if err == nil {
-		running, err = tasks.Running(c.args[3], at, float64(now().UnixNano())/bgRunningNanosPerSecond, runner)
+		running, err = tasks.Running(c.args[3], at, float64(now().UnixNano())/nanosPerSecond, runner)
 	}
 	if err != nil {
 		// A stderr that fails to take the line leaves the same exit code, which is what bash reads.
