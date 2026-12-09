@@ -42,20 +42,6 @@
 #     and all it started have exited it is no life, notified or not, as on 2026-11-15, when three
 #     builders sat idle for 3 hours on test runs that had ended. A file that is gone, or a process list
 #     that cannot be read, leaves the task counting.
-#   sign_blocked(worktree) -> blocked, clear or unknown: whether the signer git is set to use in
-#     <worktree> can sign its uncommitted work unprompted. blocked only when the worktree's effective git
-#     config has commit.gpgsign true, git status --porcelain is not empty and that signer cannot sign:
-#     for gpg.format openpgp (the default), gpg-agent caches no passphrase for the keygrip of the (sub)key
-#     `gpg -u` signs with (user.signingkey, else the committer's `Name <email>`, as git passes it; the
-#     newest signing subkey before the primary, or the one a trailing ! names), asked with KEYINFO of
-#     the gpg-connect-agent beside the gpg git runs (gpg.program or gpg.openpgp.program, else gpg on
-#     PATH), never one found on PATH; for ssh, user.signingkey is a public key (a key:: or ssh- literal,
-#     or a .pub path with no file at its private key path beside it) that ssh-add -L does not list (an
-#     empty or locked agent included). clear with gpgsign off or a clean tree (before any signer call),
-#     a cached key, one with no passphrase, or a listed ssh key. unknown for x509, a private ssh key file
-#     (never opened; nor is the one beside a .pub, only checked to exist), an agent ssh-add cannot reach,
-#     anything else it cannot read, and a call past SIGN_SECONDS (killed).
-#     It never signs or prompts, never runs gpg.ssh.program, and prints no key.
 #   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
 #     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
 #     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
@@ -989,7 +975,7 @@ record_agent() {
   # loses this line.
   state_lock "${AGENTS_LOG}.lock"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F)" "$1" "$2" "$3" "$4" "$5" "${6:--}" >> "${AGENTS_LOG}" || rc=$?
-  rmdir "${AGENTS_LOG}.lock"
+  state_unlock "${AGENTS_LOG}.lock"
   # The version it starts on, for upgrade to print; one it cannot write reads as unknown there.
   # Read first, so a failed read never leaves an empty file in place of the last one.
   local v
@@ -1419,7 +1405,7 @@ stop_id() {
 # stop. It is the same stop when its turn is, or, with no prompt above it left in the window (the
 # window scrolled), when its line is. So a stop after a new prompt (a resume) is logged even with no
 # stop-free read between. The read and the write are under PANE_DIR/<name>.lock (mkdir(2), through
-# perl as in state_lock), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
+# perl, as uutils mkdir lets two racers both through), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
 # both empty.
 # ponytail: a lock a killed reader left is broken after a minute.
 pane_check() {
@@ -1492,14 +1478,23 @@ sys.exit(0 if bg_running(*sys.argv[1:6]) else 1)' "${AGENTS_LOG}" "$1" "${CLAUDE
 }
 
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
-# <worktree> can sign its uncommitted work unprompted (panes.py's sign_blocked, over git and gpg-agent or
-# ssh-agent, never a pane), and succeed only on blocked.
-sign_blocked() {
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import sign_blocked
-s = sign_blocked(sys.argv[1]); print(s); sys.exit(0 if s == "blocked" else 1)' "$1"
-}
+# <worktree> can sign its uncommitted work unprompted, over git and gpg-agent or ssh-agent, never a pane,
+# and succeed only on blocked. The binary's _sign-blocked entry (cmd/swarm/sign_blocked.go,
+# internal/signing) answers. blocked only when the worktree's effective git config has commit.gpgsign
+# true, git status --porcelain is not empty and that signer cannot sign: for gpg.format openpgp (the
+# default), gpg-agent caches no passphrase for the keygrip of the (sub)key `gpg -u` signs with
+# (user.signingkey, else the committer's `Name <email>`, as git passes it; the newest signing subkey
+# before the primary, or the one a trailing ! names), asked with KEYINFO of the gpg-connect-agent beside
+# the gpg git runs (gpg.program or gpg.openpgp.program, else gpg on PATH), never one found on PATH; for
+# ssh, user.signingkey is a public key (a key:: or ssh- literal, or a .pub path with no file at its
+# private key path beside it) that ssh-add -L does not list (an empty or locked agent included). clear
+# with gpgsign off or a clean tree (before any signer call), a cached key, one with no passphrase, or a
+# listed ssh key. unknown for x509, a private ssh key file (never opened; nor is the one beside a .pub,
+# only checked to exist), an agent ssh-add cannot reach, anything else it cannot read, and a call past
+# 5 s (killed with its process group). It never signs or prompts, never runs gpg.ssh.program, prints no
+# key, writes no file and takes no lock. binary_run runs in a subshell of its own: with no binary, or a
+# build that fails, it dies, and that ends the subshell alone, so the caller reads no verdict.
+sign_blocked() { ( binary_run _sign-blocked "$1" ); }
 
 # test_running <target> — succeed when a process under pane <target>'s shell runs a test suite, however
 # long ago it started: the agent is working, however quiet (no TEST_RUN_STALLS limit: a builder's own full
@@ -1514,14 +1509,9 @@ test_running() {
 }
 
 # usage_state <target> — print `dialog <option>` or `waiting` and succeed when the agent's pane is on
-# Claude Code's usage limit (panes.py's usage_limit); fail otherwise.
-usage_state() {
-  pane_text "$1" | SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import usage_limit
-u = usage_limit(sys.stdin.read())
-sys.exit(1) if u is None else print(" ".join(u).strip())'
-}
+# Claude Code's usage limit (the binary's _usage-limit, internal/screen's UsageLimit); fail otherwise.
+# With no binary, binary_run's die ends only its side of the pipe, so the pane reads as no limit.
+usage_state() { pane_text "$1" | binary_run _usage-limit; }
 
 # usage_event <name> — log a usage-limit event for <name>, unless its newest events.tsv line is one.
 # ponytail: one wait logs once per limit (its own flag); a new limit with no other event for <name>
@@ -1759,13 +1749,13 @@ WAIT_NOT_IDLE=5
 # timed_out <stderr file> — true when herdr's failed agent wait only timed out.
 timed_out() { grep -q '"timeout"' "$1"; }
 
-# herdr_events <target> <timeout-ms> — herdr_events.py on herdr's event stream at HERDR_SOCKET_PATH
-# (herdr sets it in every pane): print idle, blocked, done or gone the moment the agent reaches it, or
-# fail with 3 at the timeout; any other failure (2 with no socket or no stream, when herdr_events.py
-# prints how much of <timeout-ms> is left) sends the caller to herdr agent wait.
+# herdr_events <target> <timeout-ms> — the binary's _herdr-events (internal/herdrwait) on herdr's event
+# stream at HERDR_SOCKET_PATH (herdr sets it in every pane): print idle, blocked, done or gone the
+# moment the agent reaches it, or fail with 3 at the timeout; any other failure (2 with no socket or no
+# stream, when _herdr-events prints how much of <timeout-ms> is left) sends the caller to herdr agent wait.
 herdr_events() {
   [[ -S "${HERDR_SOCKET_PATH:-}" ]] || return 2
-  python3 "${SWARM_HOME}/bin/lib/herdr_events.py" "${HERDR_SOCKET_PATH}" "$1" "$2"
+  binary_run _herdr-events "${HERDR_SOCKET_PATH}" "$1" "$2"
 }
 
 # herdr_step <target> <ms> <err> — one step of herdr_wait: herdr's event stream (herdr_events) for
@@ -1780,7 +1770,7 @@ herdr_step() {
     0) echo "${out}"; return 0 ;;
     3) return 1 ;;
   esac
-  [[ ! "${out}" =~ ^[0-9]+$ ]] || ms="${out}"   # what herdr_events.py left of the step
+  [[ ! "${out}" =~ ^[0-9]+$ ]] || ms="${out}"   # what _herdr-events left of the step
   if out="$(herdr agent wait "${target}" --timeout "${ms}" 2>"${err}")"; then
     json "d['result']['agent']['agent_status']" <<< "${out}" && return 0
     return 2
@@ -2209,7 +2199,7 @@ note_wake_left() {
   echo "${left}"
 }
 
-# note_lock <base> — take <base>.lock (mkdir through perl, as state_lock), clearing one a killed tell
+# note_lock <base> — take <base>.lock (mkdir(2) through perl, as uutils mkdir lets two racers both through), clearing one a killed tell
 # left over a minute ago; fails after 5 s.
 note_lock() {
   local i
@@ -2867,31 +2857,20 @@ tell_from() {
 TELL_HERDR_WAIT=10
 
 # pane_clear <target> — succeed, printing nothing, when one read of <target>'s pane shows Claude Code's
-# input box empty with nothing over it: panes.py's stuck_kind names nothing, no command runs (esc to
-# interrupt) after the last reply, and the box (input_box) holds its prompt and nothing typed. A
+# input box empty with nothing over it: internal/screen's StuckKind names nothing, no command runs (esc
+# to interrupt) after the last reply, and the box (InputBox) holds its prompt and nothing typed. A
 # suggestion shown in the box reads as typed, and a pane that is not Claude Code's (codex) has no such
 # box, so neither is clear: a tell is only refused. Otherwise fail, printing what the read found as a
 # clause for the refusal: with 1, `its pane shows` a prompt or dialog, a login stop, an API error stop
-# or manual mode (stuck_kind's prompt, login, api-error, manual), a running command, no input box, or
-# text in the input box; with 2, `its pane could not be read` (no text from herdr within TELL_HERDR_WAIT seconds).
+# or manual mode (StuckKind's prompt, login, api-error, manual), a running command, no input box, or
+# text in the input box (the binary's _pane-clear, internal/screen's ClearWhy); with 2, `its pane could
+# not be read` (no text from herdr within TELL_HERDR_WAIT seconds). The binary runs in a subshell, so
+# with no binary its die fails only this read, never a caller outside a $(...).
 pane_clear() {
   local text
   text="$(within "${TELL_HERDR_WAIT}" herdr agent read "$1" --source recent-unwrapped </dev/null 2>/dev/null)" && [[ -n "${text}" ]] \
     || { echo "its pane could not be read"; return 2; }
-  SWARM_LIB="${SWARM_HOME}/bin/lib" python3 -I -c '
-import os, re, sys
-sys.path.insert(0, os.environ["SWARM_LIB"]); from panes import BOX_PROMPT, MID_COMMAND, input_box, stuck_kind
-t = sys.stdin.read(); lines = t.splitlines(); box = input_box(t) or [""]
-reply = max([i for i, l in enumerate(lines) if re.match("(⏺|●)", l)] or [-1])
-m = BOX_PROMPT.match(box[0])
-k = stuck_kind(t)
-why = ({"prompt": "a prompt or dialog", "login": "a login stop", "api-error": "an API error stop", "manual": "manual mode"}.get(k, k) if k
-       else "a running command" if any(MID_COMMAND in l for l in lines[reply + 1:])
-       else "no input box" if not m
-       else "text in the input box" if "".join([box[0][m.end():]] + box[1:]).strip() else "")
-if why:
-    print("its pane shows " + why)
-sys.exit(1 if why else 0)' <<< "${text}"
+  ( binary_run _pane-clear ) <<< "${text}"
 }
 
 # tell_unblock <name> <pane> — after herdr refused a prompt to <name> because it reads it blocked

@@ -53,13 +53,17 @@ chmod +x "${ROOT}/herdr"
 # working), keepalive (blocked, agent.get two reads behind, then a blank line every 0.3 s) or slowget
 # (blocked, though no agent.get after the first answers), drop (the stream ends) or silent (nothing). Mode vanish has agent.get find no pane (herdr's agent_not_found): it closed after the
 # subscription. Mode refuse answers the subscription with an error; mode gonefirst with herdr's
-# pane_not_found, for a pane that closed before it. Mode dribble sends the subscription's reply a byte every tenth of a second.
+# pane_not_found, for a pane that closed before it. Mode dribble sends the subscription's reply a byte every 0.3 s.
+# Mode busy acknowledges the subscription, then sends another pane's close events with no pause, so
+# every read of the stream has a line at once. Mode close accepts each connection and closes it unread.
 cat > "${ROOT}/server.py" <<'EOF'
-import json, os, socketserver, sys, time
+import json, os, socket, socketserver, sys, time
 path, mode = sys.argv[1], sys.argv[2]
 agent = {"status": "blocked" if mode == "now" else "working", "lag": 0, "gets": 0}
 class H(socketserver.StreamRequestHandler):
     def handle(self):
+        if mode == "close":
+            return
         req = json.loads(self.rfile.readline())
         out = lambda o: (self.wfile.write((json.dumps(o) + "\n").encode()), self.wfile.flush())
         if req["method"] == "agent.get" and mode == "vanish":
@@ -83,9 +87,16 @@ class H(socketserver.StreamRequestHandler):
             return
         if mode == "dribble":
             for b in (json.dumps({"id": req["id"], "result": {"type": "subscription_started"}}) + "\n").encode():
-                self.wfile.write(bytes([b])); self.wfile.flush(); time.sleep(0.1)
+                self.wfile.write(bytes([b])); self.wfile.flush(); time.sleep(0.3)
             return
         out({"id": req["id"], "result": {"type": "subscription_started"}})
+        if mode == "busy":
+            # Past the deadline each read waits only a millisecond, so the reader must never find the
+            # stream empty: a 4 MB send buffer and a block of lines per write keep it far ahead.
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4 << 20)
+            block = (json.dumps({"event": "pane_closed", "data": {"type": "pane_closed", "pane_id": "w:8", "workspace_id": "w"}}) + "\n") * 1000
+            while True:
+                self.wfile.write(block.encode()); self.wfile.flush()
         time.sleep(0.3)
         out({"event": "pane.agent_status_changed", "data": {"pane_id": "w:8", "workspace_id": "w", "agent_status": "idle"}})
         if mode == "drop":
@@ -117,14 +128,28 @@ serve() { # <mode> — (re)start the fake socket in <mode>
 
 p="${ROOT}/proj"; mkdir -p "${p}/.claude/swarm" "${p}/.swarm/state"; : > "${p}/.claude/swarm/config"
 echo "w:7 cx" > "${p}/.swarm/state/wait-cx"   # this project's agent cx, in a pane it recorded
+# ALARM_PL: perl's arguments <seconds> <command...> run <command> in a process group of its own and
+# kill that whole group after <seconds> (exit 142, as SIGALRM's 128 + 14), or when a TERM or INT ends
+# this test. Killing the group, not only <command>, matters: the wait's inner shells and the stream
+# reader it starts hold its stdout open, so a $(...) around a wait killed alone would never return.
+# shellcheck disable=SC2016 # a perl program: its $ are perl's
+ALARM_PL='
+  my $t = shift; my $pid = fork; defined $pid or die "fork: $!";
+  if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
+  my $stop = sub { kill "TERM", -$pid; waitpid $pid, 0; exit $_[0] };
+  $SIG{ALRM} = sub { $stop->(142) }; $SIG{TERM} = $SIG{INT} = sub { $stop->(143) };
+  alarm $t; waitpid $pid, 0;
+  exit($? & 127 ? 128 + ($? & 127) : $? >> 8)'
 # wait_cx [<socket>] [<ms>] — "<stdout>|<polls>|<seconds>": wait on cx for <ms> (two minutes) in
-# slices of SLICE ms (a minute), with HERDR_SOCKET_PATH set to <socket> or unset, and PRE, when set,
-# first on PATH. Its exit code goes to ${ROOT}/rc, its stderr to ${ROOT}/stderr.
+# slices of SLICE ms (a minute), with HERDR_SOCKET_PATH set to <socket> or unset, and ALARM, when set,
+# the seconds after which ALARM_PL kills the wait. Its exit code goes to ${ROOT}/rc (142 when the alarm
+# killed it), its stderr to ${ROOT}/stderr.
 wait_cx() {
-  local t0=${SECONDS} out
+  local t0=${SECONDS} out run=(bash "${SWARM}" wait cx "${2:-120000}")
+  [[ -z "${ALARM:-}" ]] || run=(perl -e "${ALARM_PL}" "${ALARM}" "${run[@]}")
   : > "${ROOT}/herdr.log"
   out="$(cd "${p}" && env -u SWARM_PROJECT -u HERDR_SOCKET_PATH ${1:+HERDR_SOCKET_PATH="$1"} HERDR_ENV=1 \
-    SWARM_STALL_POLL_MS="${SLICE:-60000}" PATH="${PRE:+${PRE}:}${ROOT}:${PATH}" bash "${SWARM}" wait cx "${2:-120000}" 2>"${ROOT}/stderr")" \
+    SWARM_STALL_POLL_MS="${SLICE:-60000}" PATH="${ROOT}:${PATH}" "${run[@]}" 2>"${ROOT}/stderr")" \
     && echo 0 > "${ROOT}/rc" || echo $? > "${ROOT}/rc"
   echo "${out}|$(grep -c '^agent wait' "${ROOT}/herdr.log" || true)|$((SECONDS - t0))"
 }
@@ -139,22 +164,12 @@ serve now
 check "an agent already blocked when wait subscribes: wait returns blocked, without a poll" \
   "blocked|0" "$(quick "$(wait_cx "${SOCK}")")"
 # A stream that never runs dry (another pane's events, each there at once) still ends at the
-# deadline: herdr_events.py's own wait, its requests stubbed, cut off by an alarm after 5 s.
-cat > "${ROOT}/busy.py" <<'EOF'
-import json, sys
-sys.path.insert(0, sys.argv[1]); import herdr_events as h
-class Stream:
-    def close(self): pass
-    def read(self, end): return json.dumps({"event": "pane_closed", "data": {"pane_id": "w:8"}})
-def request(path, req, deadline):
-    if req["method"] == "events.subscribe":
-        return Stream(), {"result": {}}
-    return Stream(), {"result": {"agent": {"agent_status": "working"}}}
-h.request = request
-print(h.wait("sock", "w:7", h.time.monotonic() + 0.2))
-EOF
-check "a stream busy with other panes' events still times out at the deadline" "None" \
-  "$(perl -e 'alarm 5; exec @ARGV' python3 -I "${ROOT}/busy.py" "$(dirname "${SWARM}")/lib" 2>&1 || true)"
+# deadline as a timeout: every read has a line, so only the read loop's own deadline check ends it,
+# and a perl alarm after 10 s stands in for a wait that never would.
+serve busy
+out="$(ALARM=10 wait_cx "${SOCK}" 1500)"
+check "a stream busy with other panes' events still times out at the deadline, without a poll" \
+  "|0 rc=1" "$(quick "${out}") rc=$(cat "${ROOT}/rc")"
 serve vanish
 check "the pane closes between the subscription and the read of its agent: wait returns gone, without a poll" \
   "gone|0" "$(quick "$(wait_cx "${SOCK}")")"
@@ -180,20 +195,15 @@ serve slowget
 check "agent.get after a blocked event answers only past the deadline: wait returns blocked, not a timeout" \
   "blocked|0" "$(quick "$(wait_cx "${SOCK}" 2000)")"
 serve dribble
-check "herdr answering the subscription a byte at a time still times out at the deadline" "rc=3" \
-  "$(perl -e 'alarm 3; exec @ARGV' python3 -I "$(dirname "${SWARM}")/lib/herdr_events.py" "${SOCK}" w:7 500 >/dev/null 2>&1; echo "rc=$?")"
+out="$(ALARM=10 wait_cx "${SOCK}" 1000)"
+check "herdr answering the subscription a byte at a time still times out at the deadline, without a poll" \
+  "|0 rc=1" "$(quick "${out}") rc=$(cat "${ROOT}/rc")"
 serve silent
 check "a stream slice that times out moves on to the pane check and the next slice, without a poll" \
   "|0 2" "$(quick "$(SLICE=1000 wait_cx "${SOCK}" 2500)") $(grep -c '^agent read' "${ROOT}/herdr.log" || true)"
-# python3 that fails on herdr_events.py (NOPY_RC, or 127 as when it is missing), and runs anything else.
-mkdir -p "${ROOT}/nopy"
-# shellcheck disable=SC2016 # the wrapper's own $1 and $@
-printf '#!/bin/sh\ncase "$1" in *herdr_events.py) exit "${NOPY_RC:-127}" ;; esac\nexec %s "$@"\n' "$(command -v python3)" > "${ROOT}/nopy/python3"
-chmod +x "${ROOT}/nopy/python3"
-check "the stream fails with neither a state nor a timeout (127): wait polls herdr agent wait" \
-  "idle|1" "$(quick "$(PRE="${ROOT}/nopy" wait_cx "${SOCK}")")"
-check "the stream exits 1, as Python does on an uncaught error: wait polls herdr agent wait, not a timeout" \
-  "idle|1" "$(quick "$(NOPY_RC=1 PRE="${ROOT}/nopy" wait_cx "${SOCK}")")"
+serve close
+check "herdr closes the connection before it answers: the stream fails and wait polls herdr agent wait, not a timeout" \
+  "idle|1" "$(quick "$(wait_cx "${SOCK}")")"
 serve drop
 out="$(wait_cx "${SOCK}")"; ms="$(sed -n 's/^agent wait .*--timeout \([0-9]*\).*/\1/p' "${ROOT}/herdr.log")"
 check "the stream ends mid-slice: wait polls herdr agent wait for what is left of the slice" \

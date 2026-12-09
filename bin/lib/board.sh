@@ -2838,7 +2838,7 @@ protected_record() {
   state_lock "${s}.lock"
   # A subshell, so a read that dies still lets the lock go.
   ( protected_update "$1" "${s}" "$2" "${4:+$3 $(date +%s) $4}" ) || rc=1
-  rmdir "${s}.lock" || die "board state: cannot remove ${s}.lock; remove it by hand"
+  state_unlock "${s}.lock" || die "board state: cannot remove ${s}.lock; remove it by hand"
   [[ ${rc} -eq 0 ]] || die "board state: cannot write ${s}"
 }
 
@@ -3101,6 +3101,71 @@ clash_parent() {
   [[ -n "${running}" ]] && stacked_on "${story}" "${running}"
 }
 
+# UNBLOCK_SECONDS: how long unblock, or unblock --startable, may run before it stops (SWARM_UNBLOCK_SECONDS,
+# for tests). A board of hundreds of stories takes seconds; a read that hangs (a gh call) stops here.
+UNBLOCK_SECONDS=180
+# UNBLOCK_KILL_SECONDS: how long after its TERM, and after the lock wait (SWARM_LOCK_WAIT, else
+# STATE_LOCK_WAIT), unblock_alarm KILLs whatever is left in the walk's group: a lock take ignores the TERM
+# and may wait that long before it returns, and the walk's trap runs only after it does.
+UNBLOCK_KILL_SECONDS=5
+# UNBLOCK_SECS: the deadline's seconds, set only inside unblock_bounded's walk. UNBLOCK_AT: what the walk
+# reads now, which unblock_stop names.
+UNBLOCK_SECS=""
+UNBLOCK_AT=""
+
+# unblock_bounded <function> [args] — run <function> (unblock or unblock_startable) under a deadline of
+# SWARM_UNBLOCK_SECONDS, else UNBLOCK_SECONDS: in the background, in a process group of its own (set -m)
+# with stdin from /dev/null, while unblock_alarm waits. At the deadline the alarm TERMs that group, so a
+# read that hangs ends too, and the walk's TERM trap, unblock_stop, lets go of its lock and dies naming
+# where it was. The binary ignores the TERM while it takes or lets go of a lock, so neither is cut half
+# way; a lock the KILL leaves names this swarm.sh, so the next writer breaks it once it exits
+# (state_lock). Returns the function's status.
+unblock_bounded() {
+  local secs="${SWARM_UNBLOCK_SECONDS:-${UNBLOCK_SECONDS}}" level="${DIE_LEVEL}" walk alarm rc=0
+  set -m
+  ( set +m; unblock_walk "${secs}" "${level}" "$@" ) </dev/null &
+  walk=$!
+  set +m
+  unblock_alarm "${secs}" "${walk}" "$(( ${SWARM_LOCK_WAIT:-${STATE_LOCK_WAIT}} + UNBLOCK_KILL_SECONDS ))" </dev/null >/dev/null 2>&1 &
+  alarm=$!
+  wait "${walk}" || rc=$?
+  # Before the deadline this ends the alarm; past it, the alarm ignores it, and KILLs what is left.
+  kill "${alarm}" 2>/dev/null || true
+  return "${rc}"
+}
+
+# unblock_walk <seconds> <caller's DIE_LEVEL> <function> [args] — unblock_bounded's walk, in its subshell:
+# a die in it is still the command's logged outcome when its caller's would be (as reconcile's
+# subshell does), UNBLOCK_SECS says the deadline runs, and a TERM runs unblock_stop.
+unblock_walk() {
+  [[ $((BASH_SUBSHELL - 1)) != "$2" ]] || DIE_LEVEL="${BASH_SUBSHELL}"
+  UNBLOCK_SECS="$1"
+  trap unblock_stop TERM
+  shift 2
+  "$@"
+}
+
+# unblock_alarm <seconds> <pgid> <kill-seconds> — run in the background: TERM process group <pgid> once
+# <seconds> have passed, read every 5 seconds at most so a machine that slept fires it on waking, then
+# KILL what is left in it <kill-seconds> later. A TERM before the deadline ends it with exit 0, so killing it
+# prints no "Terminated" line; from the deadline on it ignores one.
+unblock_alarm() {
+  exec perl -e '$SIG{TERM} = sub { exit 0 };
+    my ($s, $g, $k) = @ARGV; my $at = time + $s;
+    while ((my $t = $at - time) > 0) { sleep($t < 5 ? $t : 5) }
+    $SIG{TERM} = "IGNORE";
+    kill "TERM", -$g; sleep $k; kill "KILL", -$g; exit 0' -- "$1" "$2" "$3"
+}
+
+# unblock_stop — the walk's TERM trap (unblock_bounded): let go of the lock it holds (BOARD_LOCK_HELD;
+# state_unlock leaves one this swarm.sh does not hold, such as one it had already let go of and another
+# took since), and die `unblock: stopped after <N>s at <what it was reading>` (UNBLOCK_AT).
+unblock_stop() {
+  trap '' TERM
+  [[ -z "${BOARD_LOCK_HELD}" ]] || state_unlock "${BOARD_LOCK_HELD}" 2>/dev/null || true
+  die "unblock: stopped after ${UNBLOCK_SECS}s at ${UNBLOCK_AT}"
+}
+
 # unblock — a finished story is deleted or marked done, so a blocked story whose every depends_on
 # slug is finished, and names no hand step, is ready. So is one stacked_on its open ones; one that
 # only an old build keeps from it is printed as not stacked. Either waits, blocked and not stacked,
@@ -3110,12 +3175,17 @@ clash_parent() {
 # blocked_by line stays; nothing reads it. Prints each story it flips.
 # The binary's _unblock-scan reads the board in one pass and names the stories left to visit, each
 # with its open deps. The loop skips every other story, and reads only a named one's status again, as
-# another agent may have moved it since. When the binary cannot run, the loop reads each story itself,
-# as it did before the scan.
+# another agent may have moved it since. When the scan cannot run (it fails, or the binary has no
+# _unblock-scan), the loop reads each story itself, as it did before the scan; each write still takes
+# its lock through the binary (state_lock).
+# It runs under unblock_bounded's deadline: called outside it, it starts it.
 unblock() {
+  [[ -n "${UNBLOCK_SECS}" ]] || { unblock_bounded unblock; return; }
   local story slug deps open on why src rc drop rows="" scanned=""
+  UNBLOCK_AT="the board (_unblock-scan)"
   if rows="$(binary_run _unblock-scan 2>/dev/null)"; then scanned=1; rows=$'\n'"${rows}"$'\n'; fi
   while IFS= read -r story; do
+    UNBLOCK_AT="${story}"
     slug="${story##*/}"; slug="${slug%.md}"
     if [[ -n "${scanned}" ]]; then
       [[ "${rows}" == *$'\n'"${slug}"$'\t'* ]] || continue   # loose-match: ok the quoted slug sits between a row's newline and its tab, so it matches one row's whole slug
@@ -3153,21 +3223,25 @@ unblock() {
 # unblock readied it: unblock never prints a story a board PR added already ready. It reads the board as
 # reconcile last left it and never pulls: pulling is reconcile's. An epic whose file is gone has
 # finished, so after unblock (its last merge may ready another epic's stories) nothing is startable. A
-# line ends (stacked on <parents>) while depends_on has open stories, as story stacks it, or, with
+# line ends (stacked on <parents>) while depends_on has open stories (open_parents: never an epic or a
+# hand step, which no build starts on), as story stacks it, or, with
 # none, (stacked on <p>) for the one story clash_parent names, which story stacks it on too, and (its PR
 # <url> was closed unmerged) when the story's last event is reconcile's reopen, for the lead.
 # After unblock's writes it reads the board from one snapshot (board_snapshot), so board_ready's read
 # of every story starts no process; it writes nothing, so the snapshot holds to the end.
+# It runs under unblock_bounded's deadline, unblock with it: called outside it, it starts it.
 unblock_startable() {
+  [[ -n "${UNBLOCK_SECS}" ]] || { unblock_bounded unblock_startable "$@"; return; }
   local want="$1" slug e f open why
   unblock
   if [[ "${want}" == --backlog ]]; then want=-
   else [[ -f "${BOARD}/epics/${want}.md" ]] || return 0; fi
+  UNBLOCK_AT="the board (board_ready)"
   board_snapshot "${TMPDIR:-/tmp}/swarm-unblock-startable.$$.written" || true
   while read -r slug e; do
     [[ "${e}" == "${want}" ]] || continue
-    f="${BOARD}/stories/${slug}.md"; why=""
-    open="$(open_deps "$(story_deps "${f}")")"
+    f="${BOARD}/stories/${slug}.md"; why=""; UNBLOCK_AT="${f}"
+    open="$(open_parents "${f}")"
     [[ -n "${open}" ]] || open="$(clash_parent "${f}")" || open=""
     [[ -z "${open}" ]] || why="stacked on ${open}"
     if [[ "$(last_event "${slug}")" == $'reconcile\tok (reopened)' ]]; then
@@ -3392,24 +3466,44 @@ state_set() {
   { mkdir -p "${s%/*}" && [[ -w "${s%/*}" ]]; } || die "board state: cannot write ${s}: ${s%/*} cannot be made or written"
   state_lock "${s}.lock"
   state_write "${f}" "${s}" "${pairs}" || rc=1
-  rmdir "${s}.lock" || die "board state: cannot remove ${s}.lock; remove it by hand"
+  state_unlock "${s}.lock" || die "board state: cannot remove ${s}.lock; remove it by hand"
   [[ ${rc} -eq 0 ]] || die "board state: cannot write ${s}"
 }
 
 # STATE_LOCK_WAIT: seconds state_lock waits for an item's lock (SWARM_LOCK_WAIT).
 STATE_LOCK_WAIT=10
+# BOARD_LOCK_HELD_EXIT: _board-lock take's exit code for a lock still held after the wait
+# (boardLockHeld in cmd/swarm/board_lock.go).
+BOARD_LOCK_HELD_EXIT=3
+# BOARD_LOCK_HELD: the lock this shell takes, or took last with state_lock and has not let go of, for
+# unblock_stop, set before the take so a TERM between the take and its return still finds it; a
+# subshell's take or release changes only its own copy.
+BOARD_LOCK_HELD=""
 
-# state_lock <dir> — take the lock <dir>: mkdir(2) makes it or fails, so one writer holds it (macOS has
-# no flock). It calls mkdir(2) through perl: uutils mkdir (ubuntu 26.04) lets two racing callers both
-# succeed. It tries every 0.1s, and dies naming it after STATE_LOCK_WAIT seconds.
-# ponytail: a writer killed holding the lock leaves it; the next write dies, saying to remove it.
+# state_lock <dir> — take the lock <dir> for this swarm.sh: the binary's _board-lock take makes it with
+# mkdir(2), so one writer holds it (macOS has no flock), and writes the holder's pid and start time in
+# it, with this swarm.sh's command (CALL_LINE, which main sets), so a lock its holder left names who.
+# The holder is $$, which every subshell shares (bash 3.2 has no BASHPID), so the lock counts as held
+# while this swarm.sh runs. It tries every 0.1s, and dies naming it after SWARM_LOCK_WAIT, else STATE_LOCK_WAIT, seconds. A
+# lock whose holder no longer runs, or one with no holder file older than that wait, is broken and
+# taken, with a line on stderr and a board-lock line in events.tsv; one whose holder runs is never
+# taken. Let go of it with state_unlock. port-board-writers moves the rest of state_lock to Go.
 state_lock() {
-  local i n=$(( ${SWARM_LOCK_WAIT:-${STATE_LOCK_WAIT}} * 10 ))
-  for ((i = 0; i < n; i++)); do
-    if perl -e 'mkdir shift or exit 1' "$1"; then return 0; fi
-    sleep 0.1
-  done
-  die "board state: ${1%.lock} is locked (${1} is still there after ${SWARM_LOCK_WAIT:-${STATE_LOCK_WAIT}}s); if no swarm.sh is writing it, remove ${1} and run this again"
+  local wait="${SWARM_LOCK_WAIT:-${STATE_LOCK_WAIT}}" rc=0
+  BOARD_LOCK_HELD="$1"
+  binary_run _board-lock take "$1" "${wait}" "$$" "${CALL_LINE:-}" || rc=$?
+  [[ ${rc} -ne 0 ]] || return 0
+  BOARD_LOCK_HELD=""
+  [[ ${rc} -ne ${BOARD_LOCK_HELD_EXIT} ]] || die "board state: ${1%.lock} is locked (${1} is still there after ${wait}s); if no swarm.sh is writing it, remove ${1} and run this again"
+  die "board state: cannot take ${1}"
+}
+
+# state_unlock <dir> — let go of the lock <dir> that state_lock took: the binary's _board-lock release
+# removes its holder file and the folder, only while the holder file names this swarm.sh ($$). It
+# fails, as rmdir did, when <dir> is not there, and when another holds it, which it leaves as it is.
+state_unlock() {
+  binary_run _board-lock release "$1" "$$" || return
+  [[ "${BOARD_LOCK_HELD}" != "$1" ]] || BOARD_LOCK_HELD=""
 }
 
 # state_write <file> <state-file> <pairs> — state_set's read and write, under its lock: <pairs> (lines
@@ -4187,7 +4281,7 @@ reconcile() {
   SWARM_LOCK_WAIT="${SWARM_RECONCILE_WAIT:-${RECONCILE_LOCK_WAIT}}" state_lock "${lock}"
   # shellcheck disable=SC2064 # the path is fixed now
   ( [[ $((BASH_SUBSHELL - 1)) != "${level}" ]] || DIE_LEVEL="${BASH_SUBSHELL}"
-    trap "rmdir '${lock}' 2>/dev/null || true" EXIT   # a failed rmdir must not fail a finished reconcile
+    trap "state_unlock '${lock}' 2>/dev/null || true" EXIT   # a failed release must not fail a finished reconcile
     reconcile_board )
 }
 

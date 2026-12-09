@@ -1041,6 +1041,10 @@ The kinds:
   A reason that names a build, a load hold or a reason the conductor brief skips a story for (the give-up rule, closed this wave, `not held:`) outside its shared files, a second story or a second clash does not count, as that hold waits with the setting on too.
   The reasons are free text, so a reason these rules cannot read as one clash, such as one whose part has " on " in it, is left out too, and the count can only err low.
   `plan_parallel` gets none: the swarm records no plan that waited for a free slot.
+- `test cap`: a value for `~/.swarm/test-cap`, with `echo <n> > ~/.swarm/test-cap` as its fix (after `mkdir -p ~/.swarm` when there is no cap), from the readings since the file last changed, 7 days back at most.
+  It suggests a cap half as high again when at least a quarter of the runs under the cap waited 60 s or more for a slot (`.swarm/test-waits.tsv`), and the median load per core in `.swarm/test-runs.tsv` stayed at or under 2.5. It needs 5 such runs.
+  It suggests a lower cap, the core count divided by the median `JOBS` and rounded, when that median load per core reached 3.5 and the cap is unset or above that number.
+  Each needs 5 load readings, and a cap file optimise cannot read, one that is no regular file, or one `scripts/test.sh` refuses, gives none.
 - `tidy`: a tidy is overdue and has something to tidy, with `swarm.sh tidy --yes` as its fix.
   It is overdue when `tidy_minutes` is set and the last ok `tidy` line in events.tsv is older than twice `tidy_minutes`; only `swarm.sh tidy --yes` logs one.
   Events with no ok `tidy` line say nothing of when the last tidy ran, so they are not overdue.
@@ -1193,6 +1197,16 @@ An indented line goes on with the item above it, and any other line, a blank one
 Each call is one line, `<day>  <epic>  <text>`, newest day first.
 With no such list on the board, the section is one line that says so.
 To overrule a call, the user changes it in its epic in a board PR.
+
+**`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
+Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).
+`--startable` then prints a `startable: <slug>` line for each ready story in that scope whose build has not started.
+That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
+An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
+Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.
+It then lets go of any lock it holds and exits 1 with `swarm: unblock: stopped after <N>s at <what it was reading>`: a story's file, or the board read it was in.
+Run it again.
+If it stops at the same place again, the read it names is the one that hangs.
 
 **`swarm.sh wait --lead`**
 Wait until the lead's queue gains one of these, and print each new one:
