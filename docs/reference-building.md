@@ -504,12 +504,15 @@ A parent's merge restacks each stacked child once.
 When reconcile sees every PR of a parent merged (in `swarm.sh merge`, or run by itself), it looks for the stories stacked on it.
 A story is stacked on it when it is ready, blocked or in review, its `depends_on` names the parent, and its open PR's body says `Merge after` one of the parent's PR URLs, matched as a whole word.
 A fork's PR on a branch of the same name does not count.
-With the child's builder open, reconcile tells it, as a nudge, to pull its branch, merge `origin/<base>` in, keep its own changes, re-run its tests and push.
+With the child's builder open, reconcile tells it, as a nudge, to pull its branch, fetch and merge `origin/<base>` in, keep its own changes, re-run its tests and push.
+In a repo with a `go.mod`, the nudge also has the builder run `go build ./... && go vet ./...` after the merge and before the push, since a story merged since the branch started can declare a name the branch declares too.
 Reconcile prints `restacked: <slug> <PR URL> (parent <p> merged): told <slug>`, and the conductor's review rule then starts the review on the new head.
 With no builder open, a base it cannot read, or a tell that failed or that a newer nudge replaced, reconcile prints why, and `wait --lead` lists the child as `restack: <slug> <PR URL> (parent <p> merged), exit: ...` ([reference-lead.md § The lead](reference-lead.md#the-lead)).
 `.swarm/restack/<slug>` records each merge handled, so a reconcile that sees the same merge again does nothing.
 A PR that gh cannot read is skipped with a line saying so, and the child's Stacked line still says what to do.
 A conductor that reads the same Stacked line may nudge the builder too; the nudge says that a base already merged in needs nothing more.
+Every builder's brief says to merge no other story's branch, not even a parent's its branch starts on, unless a Stacked line or a restack nudge names it.
+A parent's code reaches the child through the parent's own PR, and an unmerged parent's branch merged in holds the dropped-lines check until that parent merges.
 
 **Stacking on a clash.** With `stack_on_clash = on`, a story need not wait for a story it only clashes with.
 A ready story with no open `depends_on`, no `held_by:` and no build yet looks at the stories whose `touches` clash with its own, in any epic, leaving out its parents and children.
@@ -899,6 +902,15 @@ after the PR opens push what is ready and put further points in the PR body, and
 `AGENTS.md`, `CLAUDE.md` and `.claude/CLAUDE.md`, since a builder in another repo's worktree reads
 that repo's files, not this project's. `herdr agent read <slug> --source recent-unwrapped` shows what an agent
 is doing.
+
+**Go siblings.** When a story's touches name a `.go` file, its brief lists the stories that build beside it in the same Go package, one `sibling <slug> <package dir>` line each.
+Two stories whose touches name different files in one package do not clash, so they build at once, and a name both declare breaks only once both merge.
+A sibling is another story in review, building (an older swarm.sh's status), held with its PR, or ready with its `story/<slug>` branch made, which neither story depends on, and whose touches name a `.go` file in a folder of the same repo where this story's touches name one.
+The brief reads only the clone's branches, and `--refs` asks origin too, so it also names a sibling whose branch was pushed from another clone.
+Every such brief, with siblings or none, tells the builder to name every Go helper after its file, and before a push to build its branch merged with each ref `swarm.sh _go-siblings <slug> --refs` prints: each sibling's branch on origin as origin has it then, then always `origin/main`, where a sibling that merged has its files.
+Where `scripts/select-tests.sh --run` has the pre-push check (go-siblings-check), it runs that build.
+`_go-siblings` writes nothing, so it logs no event line.
+When it fails, the brief says so, with its first line.
 
 **Review before closing.** A PR that changes only board files (no code) gets one
 `swarm.sh codex-review` pass plus the lead's own reading, not repeated passes. A story is reviewed when its latest head has passed
@@ -1440,7 +1452,8 @@ Start a fresh conductor for one epic.
 Under `merge = agent` it refuses while Claude Code's settings have no allow rule for `swarm.sh merge` (§ Merging, the conduct preflight).
 
 **`swarm.sh next`**
-Print the next step on the first line, and why on the lines after it.
+Print the next step, and why on the lines after it.
+Before the step it prints its front lines from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
 While a conductor works, it also starts a conductor for any ready work that has none (§ Building).
 For a conductor that herdr reads done or idle with only its own `swarm.sh` waits live, the why after `wait <conductor>` says it is between turns and that `swarm.sh tell <conductor> note <file>` prompts it.
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
@@ -1510,7 +1523,7 @@ When CI on the new head is still running it says to wait (`swarm.sh wait-pr`) an
 A bad argument, another pane, a board story named `review-<slug>`, herdr not answering, or a worktree not yet at the PR's head says what to fix first.
 
 **`swarm.sh status`**
-Show started stories with no live agent and PRs whose review agent never started or went (No agent, with each one's exit), agents that need a look (each row ends `[pane <pane>, workspace <label>, tab <label>]`, as `where` prints them, with herdr's workspace and tab lists read once, after pane_check's pane reads and before status_report.py's, with the Stacked, Waiting on you and Next reads after them; a tab with no label shows the name swarm-dev gave it with the tab's id, `tab t1 (w1:t3)`), stacked builds whose parent moved or merged, what waits on you, and what runs next.
+Show started stories with no live agent and PRs whose review agent never started or went (No agent, with each one's exit), agents that need a look (each row ends `[pane <pane>, workspace <label>, tab <label>]`, as `where` prints them, with herdr's workspace and tab lists read once, after pane_check's pane reads and before the binary's own pane reads for the rows, with the Stacked, Waiting on you and Next reads after them; a tab with no label shows the name swarm-dev gave it with the tab's id, `tab t1 (w1:t3)`), stacked builds whose parent moved or merged, what waits on you, and what runs next.
 A Claude agent whose session reads busy while herdr reads it done or idle, with only its own `swarm.sh` waits live in the background, shows as `idle: between turns, only its own swarm.sh wait or watch runs`, and counts as idle.
 Its herdr, gh and claude reads, each agent's pane read included, and its git fetch and ls-remote, share a 30-second deadline (`SWARM_REPORT_SECONDS` sets another, for a test).
 One network read is left out on purpose: `git remote set-head origin --auto`, which a stacked build's check runs when `base_branches` is empty.

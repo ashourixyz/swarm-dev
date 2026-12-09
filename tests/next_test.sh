@@ -438,7 +438,9 @@ for c in paused cleared-on-error; do
   held="$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" next)"; record_step "${held}"
   (cd "${dir}" && bash "${SWARM}" reset s1 lifted >/dev/null 2>&1) || true
   lifted="$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" next | sed -n 1p)"; record_step "${lifted}"
-  if [[ "${held%%$'\n'*}" == "escalated s1" && "$(sed -n 2p <<< "${held}")" =~ paused|cleared && "${held}" != *Fable* && "${lifted}" == "story s1" ]]; then
+  # Its held front line first, then the escalated step and its why.
+  if [[ "${held%%$'\n'*}" == "held s1 (${c}), exit: swarm.sh reset s1 <reason>" && "$(sed -n 2p <<< "${held}")" == "escalated s1" \
+    && "$(sed -n 3p <<< "${held}")" =~ paused|cleared && "${held}" != *Fable* && "${lifted}" == "story s1" ]]; then
     echo "ok   after close s1 ${c}, next prints escalated s1 naming the cause, not Fable; after reset, it offers story s1"
   else echo "FAIL after close s1 ${c}, next prints escalated s1 naming the cause, not Fable; after reset, it offers story s1: got '${held}' then '${lifted}'"; fails=$((fails + 1)); fi
   rm -rf "${dir}"
@@ -718,6 +720,11 @@ expect_conductor() { # <name> <want> <write the report?> [epic] [glob next's why
   [[ "$3" == yes ]] && echo report > "${dir}/.swarm/conduct-${epic}.report.md"
   for step in "${@:6}"; do (cd "${dir}" && eval "${step}"); done
   got="$(cd "${dir}" && HERDR_ENV=1 PATH="${dir}/bin:${PATH}" bash "${SWARM}" next)"; out="${got}"; record_step "${out}"
+  # A report on disk with no close since is a front line first, naming the agent the step collects.
+  if [[ "$3" == yes && "${got%%$'\n'*}" != "idle: conductor ${agent} has reported ("*"), exit: collect it" ]]; then
+    got="no idle line for ${agent} first: ${got}"
+  fi
+  got="$(past_reported "${got}")"
   # next only reads: it never writes a pane record or logs a stop (pane_check is status's and wait's).
   if [[ -e "${dir}/.swarm/panes" ]] || grep -q $'\tincident\t' "${dir}/.swarm/events.tsv" 2>/dev/null; then got="next wrote a pane record or an incident: ${got}"; fi
   # shellcheck disable=SC2053 # the why is a glob
@@ -1015,7 +1022,7 @@ na_check "a no-agent line that left and came back is named again" "$(is "${out%%
   && echo report > .swarm/conduct-e2.report.md)
 rm -f "${dir}/.swarm/lead/next-seen"; na_run next
 na_check "a no-agent step while a conductor works runs conduct_ready for other ready work" \
-  "$(is "${out}" "no-agent nxna-a"$'\n'*"no conductor started: conduct-e2 is gone"*)"
+  "$(is "${out}" "idle: conductor conduct-e2 has reported ("*"), exit: collect it"$'\n'"no-agent nxna-a"$'\n'*"no conductor started: conduct-e2 is gone"*)"
 rm -f "${dir}/docs/epics/e2.md" "${dir}/docs/stories/nxna-b.md" "${dir}/.swarm/conduct-e2.report.md"
 touch "${dir}/builder"; na_run next; record_step "${out}"
 na_check "with the builder listed, next waits on the conductor" "$(is "${out%%$'\n'*}" "wait conduct-e1")"
@@ -1032,6 +1039,65 @@ na_project
 out="$(cd "${dir}" && env -u HERDR_ENV PATH="${dir}/bin:${PATH}" bash "${SWARM}" status 2>&1)" || true
 na_check "status outside herdr says the No agent check needs herdr" "$(is "${out}" "No agent: not checked; it needs herdr's agent list*")"
 rm -rf "${dir}" "${dir}-wt"
+
+# next's front lines (the binary's _next-front) come first, from the board, its state and .swarm/state
+# alone: with herdr's agent list hanging past the report's deadline, the conduct line for nf-e (active,
+# no conductor's record), the held line for nf-h (held_for: in its board state) and the idle line for
+# nf-r's report, which no close in events.tsv collected, are on stdout while that read still hangs, and
+# after them come the lines next printed before them, in that order. herdr's log then holds that list
+# alone, so the idle line made no herdr call. If someone drops the front call, moves it after the herdr
+# read, or drops the idle line, this goes red.
+nf_dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+(
+  cd "${nf_dir}" && git init -q && mkdir -p docs/stories docs/epics bin .swarm/state .swarm/board-state/stories
+  echo "# Stories" > docs/stories/README.md
+  item epics/nf-e.md 'status: active'
+  item stories/nf-s.md 'status: ready' 'kind: code' 'epic: nf-e'
+  item stories/nf-h.md 'status: ready' 'kind: lead' 'epic: nf-e'
+  item epics/nf-r.md 'status: done'
+  printf 'held_for: paused\n' > .swarm/board-state/stories/nf-h
+  echo report > .swarm/conduct-nf-r.report.md && TZ=UTC touch -t 202612071734.05 .swarm/conduct-nf-r.report.md
+)
+# shellcheck disable=SC2016 # the stub expands $D and $*
+printf '#!/bin/sh\nD="%s"\necho "$*" >> "${D}/herdr.log"\n' "${nf_dir}" > "${nf_dir}/bin/herdr"
+cat >> "${nf_dir}/bin/herdr" <<'STUB'
+case "$1 $2" in
+  "agent list") : > "${D}/list.started"; exec sleep 30 ;;
+esac
+exit 1
+STUB
+printf '#!/bin/sh\nexit 1\n' > "${nf_dir}/bin/gh"
+chmod +x "${nf_dir}/bin/herdr" "${nf_dir}/bin/gh"
+(cd "${nf_dir}" && HERDR_ENV=1 SWARM_REPORT_SECONDS=2 PATH="${nf_dir}/bin:${PATH}" bash "${SWARM}" next > "${nf_dir}/out" 2>/dev/null) &
+nf_pid=$!
+nf_n=0; while [[ ! -e "${nf_dir}/list.started" && ${nf_n} -lt 600 ]]; do sleep 0.1; nf_n=$((nf_n + 1)); done
+nf_early="$(cat "${nf_dir}/out")"
+nf_calls="$(cat "${nf_dir}/herdr.log" 2>/dev/null)"
+wait "${nf_pid}" || true
+out="$(cat "${nf_dir}/out")"; record_step "${out}"
+NF_FRONT="conduct nf-e"$'\n'"held nf-h (paused), exit: swarm.sh reset nf-h <reason>"$'\n'"idle: conductor conduct-nf-r has reported (2026-12-07T17:34:05Z), exit: collect it"
+if [[ -e "${nf_dir}/list.started" && "${nf_early}" == "${NF_FRONT}" ]]; then echo "ok   next prints its front lines before herdr's agent list is cut"
+else echo "FAIL next's front lines while herdr's list hung: want '${NF_FRONT}', got '${nf_early}'"; fails=$((fails + 1)); fi
+if [[ "${nf_calls}" == "agent list" ]]; then echo "ok   next's front lines, the idle line too, make no herdr call"
+else echo "FAIL herdr's calls before its list hung: want 'agent list', got '${nf_calls}'"; fails=$((fails + 1)); fi
+nf_want="${NF_FRONT}"$'\n'"conduct nf-e"$'\n'"nf-s is ready in the active epic nf-e"$'\n'"skipped (over 2 s): herdr agent list"
+if [[ "${out}" == "${nf_want}" ]]; then echo "ok   after the front lines, next prints its step, why and skipped line as before"
+else echo "FAIL next after its front lines: want '${nf_want}', got '${out}'"; fails=$((fails + 1)); fi
+# With no epic, the held line alone is next's first line.
+rm -f "${nf_dir}/docs/epics/nf-e.md" "${nf_dir}/list.started"
+out="$(cd "${nf_dir}" && env -u HERDR_ENV bash "${SWARM}" next 2>/dev/null)"; record_step "${out}"
+if [[ "${out%%$'\n'*}" == "held nf-h (paused), exit: swarm.sh reset nf-h <reason>" ]]; then echo "ok   a held story's front line is next's first line"
+else echo "FAIL a held story's front line is not next's first line: ${out}"; fails=$((fails + 1)); fi
+rm -rf "${nf_dir}"
+# The idle front line is its own item in docs/reference-lead.md's next entry and has its own arm in
+# commands/swarm.md, so the lead knows to collect the report. If someone drops either, this goes red.
+# shellcheck disable=SC2016 # the backticks are the docs'
+NF_IDLE='`idle: conductor <name> has reported (<time>), exit: collect it`: '
+nf_docs="${SWARM%/bin/swarm.sh}"; got=""
+grep -q "^- ${NF_IDLE}" "${nf_docs}/docs/reference-lead.md" || got+=" reference-lead.md lists no idle conductor item"
+grep -q "^   - ${NF_IDLE}" "${nf_docs}/commands/swarm.md" || got+=" swarm.md has no idle conductor arm"
+if [[ -z "${got}" ]]; then echo "ok   reference-lead.md and swarm.md each name the idle conductor line as its own item"
+else echo "FAIL${got}"; fails=$((fails + 1)); fi
 
 # Every step recorded above has an arm in commands/swarm.md: an arm line that starts
 # '   - `<step>' followed by a space or a backtick. A step with none is one the lead's loop cannot act on.

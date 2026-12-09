@@ -1,9 +1,9 @@
-// Package usage is bin/lib/usage_estimate.py in Go: an estimate of this week's Claude usage from
-// Claude Code's session logs, as a share of the week's limit and of Fable's own, and the --warn form
-// that wait --lead polls. Nothing calls it yet: usage_estimate.py still runs, until the story that
-// wires this to the binary. The time is always an argument, so a test can fix it.
+// Package usage is an estimate of this week's Claude usage from Claude Code's session logs, as a
+// share of the week's limit and of Fable's own, and the --warn form that wait --lead polls through the
+// binary's _usage-estimate entry (cmd/swarm/usage_estimate.go). It is the port of the removed
+// bin/lib/usage_estimate.py. The time is always an argument, so a test can fix it.
 //
-// It does what usage_estimate.py does under Python 3.14, with these known differences:
+// It did what usage_estimate.py did under Python 3.14, with these known differences:
 //   - The logs are read in sorted path order. Python reads them in the order its glob lists them, so
 //     when one message id is logged in two files, the two can count a different line of it.
 //   - A message id that is a list or an object is skipped. Python stops with a TypeError there.
@@ -301,7 +301,7 @@ func turns(s Store, projects string, since float64) []turn {
 	return out
 }
 
-// turnOf is line's turn and its message id's key, or false where usage_estimate.py skips the line
+// turnOf is line's turn and its message id's key, or false where usage_estimate.py skipped the line
 // whatever it has seen.
 func turnOf(line string) (turn, string, bool) {
 	v, err := pyjson.Decode([]byte(line))
@@ -490,7 +490,7 @@ func mtimeSeconds(t time.Time) float64 {
 	return float64(t.Unix()) + float64(float64(t.Nanosecond())*1e-9)
 }
 
-// epoch is s as usage_estimate.py's epoch reads it: an ISO time, each Z as +00:00, local time when
+// epoch is s as usage_estimate.py's epoch read it: an ISO time, each Z as +00:00, local time when
 // it has no offset, in epoch seconds. It reads the forms report.MergeTime reads, and those forms with
 // no offset, or a date alone: the forms every supported python3 reads alike.
 func epoch(s string) (float64, bool) {
@@ -518,7 +518,7 @@ func utcTime(t float64) time.Time {
 	return time.Unix(int64(sec), int64(micro)*int64(time.Microsecond)).UTC()
 }
 
-// isoMinutes is t as usage_estimate.py's iso writes it: a UTC time to the minute, with +00:00.
+// isoMinutes is t as usage_estimate.py's iso wrote it: a UTC time to the minute, with +00:00.
 func isoMinutes(t float64) string {
 	return utcTime(t).Format("2006-01-02T15:04") + "+00:00"
 }
