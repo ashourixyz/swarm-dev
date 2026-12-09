@@ -24,3 +24,17 @@ func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
 
 // Repr is repr(s) of a str, as numRepr writes it.
 func Repr(s string) string { return numRepr(s) }
+
+// Compare is Python's ordering of a and b, -1, 0 or 1, or the TypeError a naive and an aware time
+// raise, with Python's text.
+func Compare(a, b Datetime) (int, error) { return timeCompare(a, b) }
+
+// Sub is a - b in whole microseconds, as Python's timedelta holds it, or the TypeError a naive and
+// an aware time raise, with Python's text. TotalSeconds gives its total_seconds().
+func Sub(a, b Datetime) (int64, error) { return timeSub(a, b) }
+
+// TotalSeconds is timedelta.total_seconds() of us microseconds.
+func TotalSeconds(us int64) float64 { return timeTotalSeconds(us) }
+
+// LocalDate is t.astimezone().date().isoformat(), failing with Python's text as timeLocalDate says.
+func LocalDate(t Datetime) (string, error) { return timeLocalDate(t) }

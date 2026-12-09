@@ -34,7 +34,7 @@ var (
 )
 
 // stackOther is a reason the conductor brief skips a story for whatever stack_on_clash says: the
-// give-up rule, closed this wave, or not held:. It is OTHER in bin/lib/flow_holds.py, which counts such a
+// give-up rule, closed this wave, or not held:. It is flowHoldsOtherRE in internal/sections/flow_holds.go, which counts such a
 // hold as no clash.
 var stackOther = regexp.MustCompile(`not held|give[- ]?up|gave up|closed (in )?this wave`)
 
