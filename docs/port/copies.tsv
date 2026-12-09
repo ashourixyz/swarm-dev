@@ -18,9 +18,7 @@ clock	bin/lib/flow_ci_health.py	py
 clock	bin/lib/flow_features.py	py
 clock	bin/lib/flow_merge_ins.py	py
 clock	bin/lib/gh_cache.py	py
-clock	bin/lib/outcomes_join.py	py
 clock	bin/lib/report.py	py
-clock	bin/lib/retro_recurring.py	py
 events_outcome	bin/lib/flow_cost.py	py
 events_outcome	bin/lib/flow_features.py	py
 events_outcome	bin/lib/flow_idle_slots.py	py
@@ -33,7 +31,6 @@ events_outcome	bin/lib/flow_start_failures.py	py
 events_outcome	bin/lib/flow_tell_refusals.py	py
 events_outcome	bin/lib/flow_test_runs.py	py
 events_outcome	bin/lib/flow_throughput.py	py
-events_outcome	bin/lib/outcomes_join.py	py
 events_outcome	bin/lib/touches_rows.py	py
 events_outcome	tests/agent_liveness_test.sh	test
 events_outcome	tests/codex_rate_limit_test.sh	test
@@ -73,8 +70,6 @@ report	bin/lib/flow_tell_refusals.py	py
 report	bin/lib/flow_test_runs.py	py
 report	bin/lib/flow_throughput.py	py
 report	bin/lib/flow_time_in_state.py	py
-report	bin/lib/outcomes_join.py	py
-report	bin/lib/recurring.py	py
 report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
