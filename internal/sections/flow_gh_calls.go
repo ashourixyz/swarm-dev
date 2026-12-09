@@ -228,7 +228,7 @@ func flowGHCallsWalk(data []byte, roles map[string]string, stop, since, until st
 		if day := t.Format(time.DateOnly); day < since || day > until {
 			continue
 		}
-		hour, agent, via, sub, api := t.Format(flowGHCallsHour), f[1], f[2], f[3], f[4]
+		hour, agent, via, sub, api := t.Format(flowGHCallsHour), f[1], f[2], f[3], f[4] // outcome-scan: ok gh-calls.tsv, whose fifth field is the budget
 		role, ok := roles[agent]
 		if !ok {
 			role = agent
