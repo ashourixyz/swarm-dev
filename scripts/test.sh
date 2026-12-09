@@ -344,7 +344,7 @@ if [[ "${cap:-0}" -gt 0 ]]; then
   # A pass that fails with fewer than cap slots held most often lost a race to a run taking or
   # freeing one, and the next pass looks again. CAP_STUCK of them in a row are more likely a slot that
   # will not take: the run says once what fails, and keeps trying, as a race is still possible.
-  said="" short=0
+  said="" short=0 wait_t0=${SECONDS}
   until take_slot; do
     if ((held == cap)); then
       short=0
@@ -355,6 +355,11 @@ if [[ "${cap:-0}" -gt 0 ]]; then
     fi
     sleep "${CAP_POLL}"
   done
+  # The wait, for swarm.sh optimise's test cap finding: a line in the test-waits.tsv beside the runs
+  # log, when the run took its slot (UTC), the seconds it waited, the cap, the branch and its PID. A
+  # run with no runs log writes none, and a write that fails is skipped.
+  [[ -z "${runs_log}" ]] || { mkdir -p "$(dirname "${runs_log}")" && printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$((SECONDS - wait_t0))" "${cap}" "${branch}" "$$" >> "$(dirname "${runs_log}")/test-waits.tsv"; } 2>/dev/null || true
 fi
 
 t_start=${SECONDS} t_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
