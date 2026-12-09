@@ -299,6 +299,40 @@ func (s *statusScan) selectsAgentState(sel *ast.SelectorExpr) bool {
 	return ok && sel.Sel.Name == agentStateFunc && s.panes[x.Name]
 }
 
+// statusAnchors is each place statusAllowed lists, and the one no-session caller, that has no
+// top-level declaration of its statusDecl name in its package under root, as "dir decl". The check is
+// only as good as its anchors: a listed place renamed or deleted allows nothing, and passes unseen,
+// as tests/agent_state_test.sh's "allowlisted <fn> is defined" checks guard its bash places.
+func statusAnchors(root, module string, records []fileRecord) ([]string, error) {
+	fset := token.NewFileSet()
+	declared := map[string]bool{}
+	for _, r := range records {
+		f, err := parser.ParseFile(fset, filepath.Join(root, filepath.FromSlash(r.path)), nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil, err
+		}
+		dir := relTo(module, r.pkg)
+		for _, decl := range f.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok {
+				declared[dir+" "+statusDecl(decl, nil)] = true
+				continue
+			}
+			for _, spec := range gen.Specs {
+				declared[dir+" "+statusDecl(decl, spec)] = true
+			}
+		}
+	}
+	places := append(slices.Clone(statusAllowed), statusPlace{dir: noSessionDir, decl: noSessionCaller})
+	var missing []string
+	for _, p := range places {
+		if !declared[p.dir+" "+p.decl] {
+			missing = append(missing, p.dir+" "+p.decl)
+		}
+	}
+	return missing, nil
+}
+
 // statusLines is each finding as its String, in order.
 func statusLines(found []agentStatusFinding) []string {
 	lines := make([]string, 0, len(found))
@@ -403,5 +437,43 @@ func TestRealTreeAgentStatus(t *testing.T) {
 	}
 	for _, f := range found {
 		t.Error(f)
+	}
+}
+
+// TestAgentStatusAnchors fails when a place statusAllowed lists, or the no-session caller, is not
+// declared in its package. If someone renames herdrState or listedStatus, or moves one to another
+// package, without its entry, this goes red. On agentstatus/clean every place is declared; on
+// agentstatus/bad none is, since a listed name there is a variable, a method or in another package.
+func TestAgentStatusAnchors(t *testing.T) {
+	var all []string
+	for _, p := range statusAllowed {
+		all = append(all, p.dir+" "+p.decl)
+	}
+	all = append(all, noSessionDir+" "+noSessionCaller)
+	for _, c := range []struct {
+		dir  string
+		want []string
+	}{{"clean", nil}, {"bad", all}} {
+		dir := path.Join("agentstatus", c.dir)
+		missing, err := statusAnchors(filepath.Join("testdata", filepath.FromSlash(dir)), fixtureModule, walkFixture(t, dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(missing, c.want) {
+			t.Errorf("places with no declaration on %s:\n got %q\nwant %q", dir, missing, c.want)
+		}
+	}
+
+	root, module := moduleRoot(t)
+	records, err := walk(root, module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing, err := statusAnchors(root, module, records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range missing {
+		t.Errorf("%s is listed as a place that may read %s, or as the no-session caller, but is not declared there; rename its entry with it", m, agentStatusKey)
 	}
 }

@@ -89,9 +89,9 @@ SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh
 SWARM_RECONCILE_WAIT	setting	bin/lib/board.sh
 SWARM_RECORD	handoff	bin/lib/agents.sh
 SWARM_RELEASE_WAIT	setting	bin/lib/merge.sh
-SWARM_REPORT_END	handoff	bin/lib/merge.sh bin/lib/panes.py
+SWARM_REPORT_END	handoff	bin/lib/merge.sh
 SWARM_REPORT_SECONDS	setting	bin/lib/merge.sh
-SWARM_REPORT_SKIP_FILE	handoff	bin/lib/merge.sh bin/lib/panes.py
+SWARM_REPORT_SKIP_FILE	handoff	bin/lib/merge.sh
 SWARM_REPORT_TIMES	setting	bin/lib/merge.sh
 SWARM_REPOS_DIR	handoff	bin/lib/flow_idle_slots.py bin/lib/reports.sh
 SWARM_REPO_DIRS	handoff	bin/lib/flow_merge_ins.py bin/lib/reports.sh

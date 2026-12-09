@@ -1,55 +1,16 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes, shared by status (its python imports it) and
-# tidy (through its Go copy, internal/panes, in the binary's _tidy-panes entry), so the two views agree.
-#   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
-#     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
-#   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
-#     for an empty pane) and s is session_state's answer for <name>: EMPTY (a start that failed),
-#     then from the session: working (busy), idle, WAITING (waiting; s[1] says on what), unknown or
-#     gone (both need a look). With no session (s None: codex, none recorded, or a retired
-#     <name>-done, which has no agents.tsv line of its own), herdr's word: WAITING (blocked on a
-#     prompt), working, retired (renamed by retire_agent), or herdr's own status.
-#   session_state(log, name, listing) -> (state, waitingFor) from Claude Code's own list: the newest
-#     agents.tsv (<log>) line for <name>, its session id, then that id's entry in <listing> (the
-#     text of `claude agents --json`, None when the call failed). state is busy, idle, waiting (with
-#     waitingFor, when the entry has it, on one line and cut to WHY_MAX characters), unknown (the
-#     call failed, or a status it does not know) or gone (no entry for the recorded session, or one
-#     with no status: Claude Code lists status only while the process is alive). None for an agent
-#     herdr must answer for: codex, no line, or a session of '-' (session_id's None).
-#   login_expired(log, name, projects) -> True when the last user or assistant entry in <name>'s
-#     transcript (<projects>/*/<session>.jsonl, the file cost finds) is Claude Code's "Login expired ·
-#     Please run /login": an assistant entry whose error field is authentication_failed. A prompt
-#     after it (a resume sent) clears it; Claude Code's own user entries do not (is_prompt: isMeta, a
-#     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
-#     pane and its <local-command-stdout>). A transcript that cannot be read is not
-#     expired. Never the pane.
-#   sign_blocked(worktree) -> blocked, clear or unknown: whether the signer git is set to use in
-#     <worktree> can sign its uncommitted work unprompted. blocked only when the worktree's effective git
-#     config has commit.gpgsign true, git status --porcelain is not empty and that signer cannot sign:
-#     for gpg.format openpgp (the default), gpg-agent caches no passphrase for the keygrip of the (sub)key
-#     `gpg -u` signs with (user.signingkey, else the committer's `Name <email>`, as git passes it; the
-#     newest signing subkey before the primary, or the one a trailing ! names), asked with KEYINFO of
-#     the gpg-connect-agent beside the gpg git runs (gpg.program or gpg.openpgp.program, else gpg on
-#     PATH), never one found on PATH; for ssh, user.signingkey is a public key (a key:: or ssh- literal,
-#     or a .pub path with no file at its private key path beside it) that ssh-add -L does not list (an
-#     empty or locked agent included). clear with gpgsign off or a clean tree (before any signer call),
-#     a cached key, one with no passphrase, or a listed ssh key. unknown for x509, a private ssh key file
-#     (never opened; nor is the one beside a .pub, only checked to exist), an agent ssh-add cannot reach,
-#     anything else it cannot read, and a call past SIGN_SECONDS (killed).
-#     It never signs or prompts, never runs gpg.ssh.program, and prints no key.
-#   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
-#     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
-#     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
-#     with no prompt line (an input box) under them, so a prompt quoting the dialog is none;
-#     ("waiting", "") when it waits after that choice ("Usage limit reached" with "Continuing shortly"
-#     or "limit resets"); else None. pane_text(pane) is herdr's agent read.
-#   shown_state(a, name, s, log, projects) -> agent_state, except that an idle Claude agent whose
-#     login expired is (auth, True): only the user's /login clears it, so it needs them, never idle;
-#     and a working, idle or waiting agent whose pane is on the usage-limit dialog, or a working or
-#     waiting one whose pane waits after it, is (usage-limit, False): an idle one under the waiting
-#     line is idle.
-#     For status's view; wait reads login_expired itself.
+# The readers of this project's panes and of its agents' sessions are Go, which the binary's entries
+# run (binary_run):
+#   internal/panes: the tab records STATE_DIR keeps for the panes this project opened (PaneRecords,
+#     FirstRecord), where a pane sits (Labels.PaneWhere) and an agent's state (AgentState: its session's
+#     word, else herdr's for codex, no session recorded or a retired <name>-done).
+#   internal/sessions: Claude Code's own list and each agent's transcript, by the session id SessionID
+#     reads from agents.tsv: SessionState, LoginExpired, IsPrompt and TurnSince.
+#   internal/screen: what a pane shows: Claude Code's usage-limit dialog (UsageLimit), its input box and a
+#     brief left unsent in it (InputBox, UnsentBrief), and what a stuck pane waits on (StuckKind).
+#   internal/signing: whether the signer git uses in a worktree can sign its uncommitted work
+#     unprompted (Probe), which sign_blocked runs.
 
 # bin/lib/stall.py: the one stall rule and agent-to-story mapping, shared by `wait --stall` and the readers
 # that import it. herdr gives no time an agent entered its state, so a
