@@ -101,7 +101,11 @@ is "the parent merged: only the stacked child with a builder it can tell is prom
   "1|agent prompt w:1" "$(prompts)|$(grep -o '^agent prompt w:[0-9]*' "${ROOT}/keys.log" 2>/dev/null)"
 nudge="$(cat "${ROOT}/keys.log" 2>/dev/null || true)"
 is "the nudge names the parent's PR, the child's and the base to merge in" "yes|yes|yes" \
-  "$(grep -qF "p's PR ${U}/1 has merged, and your PR ${U}/11 is stacked on it" <<< "${nudge}" && echo yes || echo no)|$(grep -qF "merge \`origin/main\` into it, keep your own changes" <<< "${nudge}" && echo yes || echo no)|$(grep -qF 'git pull --ff-only origin story/c1' <<< "${nudge}" && echo yes || echo no)"
+  "$(grep -qF "p's PR ${U}/1 has merged, and your PR ${U}/11 is stacked on it" <<< "${nudge}" && echo yes || echo no)|$(grep -qF "run \`git fetch origin\` and \`git merge origin/main\`, and keep your own changes" <<< "${nudge}" && echo yes || echo no)|$(grep -qF 'git pull --ff-only origin story/c1' <<< "${nudge}" && echo yes || echo no)"
+# If the nudge drops the go build and vet step, or names it after the push, a restacked builder pushes
+# a merge whose Go may not build (a sibling story's file redeclaring a name), and this goes red.
+is "the nudge has the builder build and vet the Go after the base merge, before the push" "yes" \
+  "$(awk '/git merge origin\/main/ { m = NR } /go build \.\/\.\.\. && go vet \.\/\.\.\./ { b = NR } /and push\./ { p = NR } END { print (m && b > m && p > b) ? "yes" : "no" }' <<< "${nudge}")"
 is "reconcile says what it did for each stacked child" "yes|yes" \
   "$(grep -qF "restacked: c1 ${U}/11 (parent p merged): told c1" <<< "${out}" && echo yes || echo "no: ${out}")|$(grep -qF "restack: c2 ${U}/12 (parent p merged) has no builder to tell, so wait --lead lists it" <<< "${out}" && echo yes || echo no)"
 is "nothing for the stories not stacked on p's PR" "" "$(grep -E 'c3|c4|c5|c6' <<< "${out}" | grep -i restack || true)"
