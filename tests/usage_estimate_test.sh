@@ -146,7 +146,8 @@ check "a malformed reading: a poll past it warns again" "${BAD}|1" "${OUT}|${RC}
 # SWARMDEV_BIN names a wrapper here. It logs each _usage-estimate call and runs the real binary, or, with
 # ${ROOT}/hang there, starts a child that would outlive it and then hangs.
 WRAP="${ROOT}/swarm-wrap"
-{ printf '#!/bin/sh\nR=%q; REAL=%q\n' "${ROOT}" "${SWARMDEV_BIN}"
+{
+  printf '#!/bin/sh\nR=%q; REAL=%q\n' "${ROOT}" "${SWARMDEV_BIN}"
   cat <<'STUB'
 if [ "$1" = _usage-estimate ]; then
   echo "$1" >> "${R}/wrap-calls"
@@ -164,9 +165,12 @@ chmod +x "${WRAP}"
 # A reading of this week, an hour ago with the reset three days off, and no logs: the reading is the base,
 # 30% of the week and 20% of Fable's limit, so the line prints at 25% wherever the week's edge falls.
 fresh 25
-python3 -c 'import datetime; n = datetime.datetime.now(datetime.timezone.utc); f = "%Y-%m-%dT%H:%M:%SZ"
-print((n - datetime.timedelta(hours=1)).strftime(f), (n + datetime.timedelta(days=3)).strftime(f), 30, 20)' > "${READING}"
-read -r at resets _ < "${READING}"
+{
+  echo "# /usage an hour ago"
+  python3 -c 'import datetime; n = datetime.datetime.now(datetime.timezone.utc); f = "%Y-%m-%dT%H:%M:%SZ"
+print((n - datetime.timedelta(hours=1)).strftime(f), (n + datetime.timedelta(days=3)).strftime(f), 30, 20)'
+} > "${READING}"
+read -r at resets _ <<< "$(grep -v '^#' "${READING}")"
 at="${at:0:16}+00:00"
 wk="$(python3 -c 'import datetime, sys; print((datetime.datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00")) - datetime.timedelta(days=7)).date())' "${resets}")"
 rm -f "${ROOT}/wrap-calls"
