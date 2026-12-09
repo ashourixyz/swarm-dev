@@ -14,6 +14,7 @@ First steps: install the plugin (`claude plugin marketplace add redscaresu/swarm
 - [docs/reference-planning.md](docs/reference-planning.md): writing an HLD or an epic, and planning either
 - [docs/reference-models.md](docs/reference-models.md): model and effort, settings, cleanup and the escalation ladder
 - [docs/reference-building.md](docs/reference-building.md): how stories are built, conducted and reviewed
+- [docs/reference-review-before-closing.md](docs/reference-review-before-closing.md): how a PR is reviewed before it closes
 - [docs/reference-logs.md](docs/reference-logs.md): logs, outcomes, `flow` and the outer loop
 - [docs/reference-merging.md](docs/reference-merging.md): merging and releases
 - [rules.md](rules.md): swarm-dev's rules, which every builder follows and every reviewer holds a PR to
