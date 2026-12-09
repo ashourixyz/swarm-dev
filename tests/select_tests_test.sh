@@ -76,6 +76,8 @@ for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' >
 for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
 echo 'echo floor' > "${G}/tests/stacked_restack_test.sh"
+# flow's ci_health row (internal/sections/flow_ci_health.go internal/cihealth/**) names this too.
+echo 'echo floor' > "${G}/tests/ci_health_limit_test.sh"
 # The guard's story-branch merge row (internal/guard/** cmd/swarm/stack_allow*.go) names this too.
 echo 'echo floor' > "${G}/tests/merge_guard_test.sh"
 # The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.

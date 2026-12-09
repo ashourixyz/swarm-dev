@@ -184,6 +184,64 @@ func TestMainPollMatchesPython(t *testing.T) {
 	}
 }
 
+// queueRun and pushRun are a merge queue's run of a workflow and the push run after it, on one commit.
+func queueRun(id int, name, path, status, conclusion string) string {
+	return `{"id": ` + Str(id) + `, "name": "` + name + `", "path": "` + path + `", "event": "merge_group", "status": "` + status +
+		`", "conclusion": ` + conclusion + `, "run_attempt": 1, "html_url": "https://github.com/o/r/actions/runs/` + Str(id) + `"}`
+}
+
+// pollJob is a job's check run in Actions run id.
+func pollJob(name, conclusion string, id, job int) string {
+	return `{"name": "` + name + `", "status": "completed", "conclusion": "` + conclusion +
+		`", "html_url": "https://github.com/o/r/actions/runs/` + Str(id) + `/job/` + Str(job) + `", "completed_at": "2026-12-09T08:42:32Z"}`
+}
+
+// The merge queue's green test must not answer the required check while the push run of the same
+// workflow still runs. There the push test waits on every shard, so it gets no check run until they
+// end. If someone drops the hold, the shard's red reads as a warning and main reads ok before the push
+// run's red test shows ("held" goes red). If the hold catches a going run of another workflow, a red
+// check main does not require holds main until the wait runs out ("other-workflow-going" goes red).
+func TestMainPollHoldsARequiredCheckWhileANewerRunOfItsWorkflowGoes(t *testing.T) {
+	const scorecard = ".github/workflows/scorecard.yml"
+	const speed = ".github/workflows/speed.yml"
+	queue, push := queueRun(500, "CI", pollFlow, "completed", `"success"`), mainRun("in_progress", "null", 1)
+	queueTest, shard := pollJob("test", "success", 500, 1), pollJob("test-shard (12)", "failure", 555, 3)
+	cases := []struct {
+		name, runs, items string
+		code              int
+		want              string
+	}{
+		{name: "held", runs: queue + ", " + push, items: queueTest + ", " + shard, code: mainGoesOn,
+			want: "timeout (test (success), held until .github/workflows/ci.yml's newer run 555 on abcdef1 finishes; CI (in_progress))"},
+		{name: "push-test-red", runs: queue + ", " + mainRun("completed", `"failure"`, 1),
+			items: queueTest + ", " + shard + ", " + pollJob("test", "failure", 555, 4), code: ciRed,
+			want: "red test (failure) https://github.com/o/r/actions/runs/555/job/4"},
+		{name: "push-test-green", runs: queue + ", " + mainRun("completed", `"success"`, 1),
+			items: queueTest + ", " + pollJob("test", "success", 555, 4), code: ciOK, want: "ok"},
+		{name: "other-workflow-going",
+			runs:  queue + ", " + queueRun(600, "Scorecard", scorecard, "completed", `"failure"`) + ", " + queueRun(700, "speed", speed, "in_progress", "null"),
+			items: queueTest + ", " + pollJob("Scorecard analysis", "failure", 600, 1), code: ciOK,
+			want: "ok\nwarning: Scorecard analysis (failure) https://github.com/o/r/actions/runs/600/job/1 is red on main, which does not require it" +
+				"\nwarning: Scorecard (failure) https://github.com/o/r/actions/runs/600 is red on main, which does not require it"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := &mainPoll{sha: pollSHA, base: "main", req: []requiredCheck{{context: "test"}}, want: []string{pollFlow}}
+			r, err := p.read(mainObjects(t, "["+c.runs+"]"), mainObjects(t, "["+c.items+"]"), 0)
+			if err != nil {
+				t.Fatalf("read: %v", err)
+			}
+			end, err := p.verdict(r, 0)
+			if err != nil {
+				t.Fatalf("verdict: %v", err)
+			}
+			if got := mainPrinted(p, r, end); end.code != c.code || got != c.want {
+				t.Errorf("exit %d, %q; want exit %d, %q", end.code, got, c.code, c.want)
+			}
+		})
+	}
+}
+
 // If nextPoll stopped doubling, passed the cap, or kept the long gap after a run started or ended,
 // this goes red. The wants are python3's next_poll on the same reads (poll 10, cap 60), each state
 // standing for what ci_state gave.
