@@ -55,11 +55,10 @@ const (
 	flowTestRunsLoadPlaces  = 2         // the median load's decimal places
 )
 
-// The years a Python datetime holds, and the microseconds in a second, as Python holds a time.
+// The years a Python datetime holds.
 const (
 	flowTestRunsMinYear = 1
 	flowTestRunsMaxYear = 9999
-	flowTestRunsMicro   = 1e6
 )
 
 // The parts of an events.tsv reap line the timeouts block reads.
@@ -299,7 +298,7 @@ func flowTestRunsCount(lines [][]string, since, until string) ([]flowTestRunsRun
 		if !ok {
 			continue
 		}
-		day, err := flowTestRunsLocalDate(t)
+		day, err := pyfmt.LocalDate(t)
 		if errors.Is(err, pyfmt.ErrDateRange) {
 			return nil, nil, err.Error() // an OverflowError, which the Python does not catch
 		}
@@ -436,23 +435,6 @@ func flowTestRunsTimeouts(store iface.Store, events, since, until string) (int, 
 		}
 	}
 	return n, ""
-}
-
-// flowTestRunsLocalDate is t.astimezone().date().isoformat(): t's instant through pyfmt.Timestamp,
-// which reads a naive time in time.Local and fails with a ValueError's text where Python's does, then
-// its day in time.Local. An instant whose year in UTC or in time.Local leaves 1..9999 fails with
-// pyfmt.ErrDateRange, Python's OverflowError, as pyfmt's timeLocalDate does. Unlike timeLocalDate it
-// does not also read a naive time at its other fold, which only fails within a day of year 1 or 9999.
-func flowTestRunsLocalDate(t pyfmt.Datetime) (string, error) {
-	ts, err := pyfmt.Timestamp(t)
-	if err != nil {
-		return "", err
-	}
-	at := time.UnixMicro(int64(math.Round(ts * flowTestRunsMicro)))
-	if !flowTestRunsInYears(at) {
-		return "", pyfmt.ErrDateRange
-	}
-	return at.In(time.Local).Format(time.DateOnly), nil
 }
 
 // flowTestRunsInYears reports whether t, in UTC and in time.Local, falls in years 1..9999, where
