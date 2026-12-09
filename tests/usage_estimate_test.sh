@@ -162,15 +162,17 @@ exec "${REAL}" "$@"
 STUB
 } > "${WRAP}"
 chmod +x "${WRAP}"
-# A reading of this week, an hour ago with the reset three days off, and no logs: the reading is the base,
-# 30% of the week and 20% of Fable's limit, so the line prints at 25% wherever the week's edge falls.
+# A reading of this week, an hour ago with the reset three days off, and turns only before it: the reading
+# is the base, 30% of the week and 20% of Fable's limit, with no spend since, so the line prints at 25%
+# wherever the week's edge falls.
 fresh 25
 {
-  echo "# /usage an hour ago"
-  python3 -c 'import datetime; n = datetime.datetime.now(datetime.timezone.utc); f = "%Y-%m-%dT%H:%M:%SZ"
-print((n - datetime.timedelta(hours=1)).strftime(f), (n + datetime.timedelta(days=3)).strftime(f), 30, 20)'
-} > "${READING}"
-read -r at resets _ <<< "$(grep -v '^#' "${READING}")"
+  turn "$(ago 5400)" b1 claude-opus-5-5 1000000                       # 4 USD before the reading
+  turn "$(ago 4800)" b2 claude-fable-5-2 1000000                      # 10 USD before it
+} > "${UC}/-proj/s1.jsonl"
+python3 -c 'import datetime; n = datetime.datetime.now(datetime.timezone.utc); f = "%Y-%m-%dT%H:%M:%SZ"
+print((n - datetime.timedelta(hours=1)).strftime(f), (n + datetime.timedelta(days=3)).strftime(f), 30, 20)' > "${READING}"
+read -r at resets _ < "${READING}"
 at="${at:0:16}+00:00"
 wk="$(python3 -c 'import datetime, sys; print((datetime.datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00")) - datetime.timedelta(days=7)).date())' "${resets}")"
 rm -f "${ROOT}/wrap-calls"
@@ -180,8 +182,15 @@ check "through the binary: the poll runs _usage-estimate once and prints its usa
   "${OUT}|${RC}|$(cat "${ROOT}/wrap-calls" 2>/dev/null)"
 
 # A _usage-estimate that hangs: within KILLs its process group after USAGE_WAIT (60 s), the child it left
-# too, and the poll warns with exit 142 and prints no usage: line.
+# too, and the poll warns with exit 142 and prints no usage: line. The same reading and turns as above, so
+# an estimate that did not hang would print one.
 fresh 25
+{
+  turn "$(ago 5400)" h1 claude-opus-5-5 1000000
+  turn "$(ago 4800)" h2 claude-fable-5-2 1000000
+} > "${UC}/-proj/s1.jsonl"
+python3 -c 'import datetime; n = datetime.datetime.now(datetime.timezone.utc); f = "%Y-%m-%dT%H:%M:%SZ"
+print((n - datetime.timedelta(hours=1)).strftime(f), (n + datetime.timedelta(days=3)).strftime(f), 30, 20)' > "${READING}"
 : > "${ROOT}/hang"
 t0="${SECONDS}"; poll SWARMDEV_BIN="${WRAP}"; took=$((SECONDS - t0))
 rm -f "${ROOT}/hang"
