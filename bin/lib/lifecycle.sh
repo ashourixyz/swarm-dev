@@ -2957,6 +2957,9 @@ close_tab() {
 }
 
 LEAD_POLL="${SWARM_LEAD_POLL:-30}"    # seconds between wait --lead's reads of the board, at least 1
+LEAD_DRIVE="${SWARM_LEAD_DRIVE:-on}"  # on: each wait --lead poll runs one tick of the drive (lead_drive); off: none
+# DRIVE_NEED: the exit of the binary's `_drive tick` when it printed a need: line (driveNeedExit in cmd/swarm/drive.go).
+DRIVE_NEED=10
 # wait --lead's own files and lead_rename's record, kept out of STATE_DIR, whose files close reads
 # as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"
@@ -2975,7 +2978,7 @@ LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protec
 LEAD_KNOWN=""                         # "<PR URL> <sha> <base> <changed>" lines this heads pass has read already, which heads_green takes
 LEAD_WORKSPACE="${LEAD_DIR}/workspace"   # "<herdr workspace id>\t<its label, refused or kept>[\t<note>]" per line (lead_rename)
 LEAD_HERDR_WAIT="${SWARM_LEAD_HERDR_WAIT:-5}"   # seconds each herdr call of lead_label may take (within)
-# usage_line's: the /usage reading the user copies in (bin/lib/usage_estimate.py says its form), the
+# usage_line's: the /usage reading the user copies in (docs/reference-models.md § Settings gives its form), the
 # seconds between its reads of the session logs, at least 0, and the seconds one read may take (within).
 USAGE_READING="${PROJECT_DIR}/.swarm/usage-reading"
 USAGE_EVERY="${SWARM_USAGE_EVERY:-600}"
@@ -5708,17 +5711,20 @@ line_holds() {
 
 # usage_line — with usage_warn_percent set, wait --lead's `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of
 # Fable's own limit, ...` line the first time either estimate reaches it in a usage week, and nothing on any
-# other poll of that week (usage_estimate.py --warn, over CLAUDE_PROJECTS and USAGE_READING, reading the time
+# other poll of that week (the binary's _usage-estimate, over CLAUDE_PROJECTS and USAGE_READING, reading the time
 # lead_wake records in LEAD_DIR once it prints the line, usage_warned). It reads the logs at most once every USAGE_EVERY seconds. A warning, never a gate: nothing
 # stops or slows on it. A read that fails, or takes over USAGE_WAIT seconds, warns on stderr and prints no line.
+# within execs a file, so the binary runs from binary_exe's path, with no frame: with none (exit 127), it warns too.
+# In a git checkout, binary_exe may build the binary first, outside USAGE_WAIT, as every binary_run does; an
+# installed copy never builds.
 usage_line() {
   local rc=0
-  within "${USAGE_WAIT}" python3 "${SWARM_HOME}/bin/lib/usage_estimate.py" "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
+  within "${USAGE_WAIT}" "$(binary_exe)" _usage-estimate "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
     --state "${LEAD_DIR}" --every "${USAGE_EVERY}" --reading "${USAGE_READING}" < /dev/null || rc=$?
   (( rc == 0 )) || echo "warning: wait --lead could not read the usage estimate (exit ${rc}), so this poll has no usage: line" >&2
 }
 
-# usage_warned — once a usage: line printed, make the time its estimate was made (usage_estimate.py's
+# usage_warned — once a usage: line printed, make the time its estimate was made (_usage-estimate's
 # LEAD_DIR/usage-pending, or now without one) LEAD_DIR/usage-warned: usage_line prints nothing more while that
 # time is inside the current usage week, whatever the reading says.
 usage_warned() {
@@ -5918,19 +5924,44 @@ lead_lock() {
   done
 }
 
-# lead_poll [quiet] — one read of the lead's queue (lead_wake): true when it printed a line. A read
-# whose lead_queue failed ends the run with lead_queue's status, which lead_exit reports.
+# lead_drive — one tick of the drive, the binary's `_drive tick` (cmd/swarm/drive.go), unless
+# SWARM_LEAD_DRIVE is off. It passes --load-held when load_hold would hold a new build; load_hold runs
+# in a subshell with its stderr dropped, so its die never ends the wait. The entry keeps the timer, the
+# lock, the forms (reconcile, unblock, collect, wake, finish, review, tidy) and the need lines, so on
+# most polls it finds no tick due and prints nothing. Its `drive:` and `need:` lines go to stdout as it
+# prints them, and its forms' output and warnings to stderr. It runs in a subshell, so a die in
+# binary_run (no binary) ends only the tick. True when the entry exited DRIVE_NEED, having printed a
+# need: line; any other failure says so on stderr, and the wait goes on.
+lead_drive() {
+  local rc=0 held=""
+  [[ "${LEAD_DRIVE}" == on ]] || return 1
+  ( load_hold drive ) 2>/dev/null || held=--load-held
+  ( binary_run _drive tick ${held:+"${held}"} ) || rc=$?
+  (( rc != DRIVE_NEED )) || return 0
+  (( rc == 0 )) || echo "warning: wait --lead: the drive's tick failed (exit ${rc}); the wait goes on" >&2
+  return 1
+}
+
+# lead_poll [quiet] — one poll: a tick of the drive (lead_drive), then one read of the lead's queue
+# (lead_wake). True when either printed a line for the lead: a need: line of the drive's, or a queue
+# item; the drive's drive: lines alone do not end the wait. A read whose lead_queue failed ends the run
+# with lead_queue's status, which lead_exit reports, unless the drive printed a need: line this poll.
 lead_poll() {
+  local need=""
   LEAD_QUEUE_RC=0
+  # Lines are printed: a failure after them adds no wait-failed: line (lead_exit).
+  if lead_drive; then need=1; LEAD_ENDED=1; fi
   ! lead_wake "$@" || return 0
+  [[ -z "${need}" ]] || return 0
   (( LEAD_QUEUE_RC == 0 )) || exit "${LEAD_QUEUE_RC}"
   return 1
 }
 
-# wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It reads the lead's
-# queue every LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset
-# while it is nearly spent: rate_backoff, never past the timeout) and returns 0 as soon as it holds an
-# item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
+# wait_lead [timeout-ms] — wait --lead: one run at a time, the newest (lead_lock). It polls every
+# LEAD_POLL seconds (longer while GitHub's REST budget is low, and until just past its reset while it is
+# nearly spent: rate_backoff, never past the timeout). Each poll runs a tick of the drive, unless
+# SWARM_LEAD_DRIVE is off (lead_drive), then reads the lead's queue, and it returns 0 as soon as the
+# drive printed a need: line or the queue holds an item that LEAD_SEEN does not (lead_wake). The PR heads behind its merge: lines, the open story PRs behind its unmerged: and conflict:
 # lines, and the base heads behind its main-red: lines are read only in a heads pass (lead_heads,
 # open_story_prs, lead_bases), on its first read, then at most once every LEAD_HEADS_EVERY seconds, and
 # on the poll after events.tsv gains a merge line (lead_events). The first read of a run reports what
@@ -5948,10 +5979,11 @@ lead_poll() {
 #     EXIT trap (lead_exit); exit <rc>, 143 for a TERM, 130 for an INT, 129 for a HUP.
 # The EXIT, USR1, TERM, INT and HUP traps (lead_traps) are set before the argument checks: by wait_command as soon as
 # its arguments name --lead, ahead of its own check of --past with --lead, and here again.
-# It edits
+# Its own bash edits
 # no board file but to retire a red base's unstarted fix-main stories once that base reads fixed (lead_bases,
 # clear_red_main) and, through a detached run, to write a red base head's fix-main story (main_red_fix), and
-# nudges no one but to submit an unsent brief (resend_pass).
+# nudges no one but to submit an unsent brief (resend_pass). Every other change is the drive's tick's, which
+# runs reconcile and unblock itself.
 wait_lead() {
   local timeout="${1:-3600000}" start left pause
   lead_traps
@@ -5960,6 +5992,7 @@ wait_lead() {
   [[ "${LEAD_POLL}" =~ ^[1-9][0-9]*$ ]] || die "SWARM_LEAD_POLL is whole seconds, at least 1, not '${LEAD_POLL}'"
   [[ "${LEAD_HEADS_EVERY}" =~ ^[1-9][0-9]*$ ]] || die "SWARM_LEAD_HEADS_EVERY is whole seconds, at least 1, not '${LEAD_HEADS_EVERY}'"
   [[ "${USAGE_EVERY}" =~ ^[0-9]+$ ]] || die "SWARM_USAGE_EVERY is whole seconds, not '${USAGE_EVERY}'"
+  [[ "${LEAD_DRIVE}" == on || "${LEAD_DRIVE}" == off ]] || die "SWARM_LEAD_DRIVE is on or off, not '${LEAD_DRIVE}'"
   lead_lock
   start=${SECONDS}
   if [[ -f "${LEAD_SEEN}" ]]; then ! lead_poll || return 0; else ! lead_poll quiet || return 0; fi

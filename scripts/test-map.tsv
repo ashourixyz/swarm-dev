@@ -183,6 +183,10 @@ internal/fixmain/** cmd/swarm/fix_main_slug*.go	tests/epic_overlap_test.sh tests
 # wait --stall through it over stub signers, and nopy_test.sh runs fx_sign_blocked_body with python3
 # stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/signing/** cmd/swarm/sign_blocked*.go	tests/agent_liveness_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A pane codex's start flags: codex_web_search's _codex-web entry and internal/codexstart. codex_test.sh starts a
+# pane codex through it on each provider and codex_web, nopy_test.sh runs fx_codex_web_body with awk stubbed, and
+# events_test.sh runs _codex-web as a read-only arm. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/codexstart/** cmd/swarm/codex_web*.go	tests/codex_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait --lead's _stuck-kinds entry: the wait --lead tests read pane screens through prompt_lines, and
 # nopy_test.sh runs fx_stuck_kinds_body with python3 stubbed. The Go row's tests are its floor.
 internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go	tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -197,6 +201,10 @@ internal/sessions/restart*.go cmd/swarm/restart_took*.go	tests/restart_test.sh t
 # nopy_test.sh runs fx_dataset_body with python3 stubbed. The Go row's tests are its floor, since a path
 # takes this row and not that one.
 internal/dataset/** cmd/swarm/dataset*.go	tests/dataset_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The drive's rules and its _drive entry: wait_lead_drive_test.sh runs wait --lead's tick of the drive,
+# through a stub of the entry and once through the real one. The Go row's tests are its floor, since a
+# path takes this row and not that one.
+internal/drive/** cmd/swarm/drive*.go	tests/wait_lead_drive_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.

@@ -1452,7 +1452,7 @@ Under `merge = agent` it refuses while Claude Code's settings have no allow rule
 
 **`swarm.sh next`**
 Print the next step, and why on the lines after it.
-Before the step it prints its front lines, `conduct <epic>` and `held <slug> ...`, from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
+Before the step it prints its front lines from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
 While a conductor works, it also starts a conductor for any ready work that has none (§ Building).
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
 It reads herdr's agent list once and answers every later agent list from it.
