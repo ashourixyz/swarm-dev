@@ -2,8 +2,9 @@
 # diff_fixtures_flow_tell_refusals.sh — tests/diff_run.sh's fixtures for flow's tell_refusals section:
 # fx_flow_tell_refusals runs it through swarm.sh flow, and fx_flow_tell_refusals_body alone through
 # flow_body (diff_fixtures_flow_body.sh). Both read tell_refusals_scene's logs under TZ=America/New_York,
-# so a time's local day differs from its UTC day. Neither makes a gh or herdr call: agents.tsv holds no
-# builder, so flow builds no outcomes rows, and FX_CALLS names none.
+# so a time's local day differs from its UTC day. fx_flow_tell_refusals_overflow runs it through
+# swarm.sh flow over a time whose local read Python fails on. None makes a gh or herdr call: agents.tsv
+# holds no builder, so flow builds no outcomes rows, and FX_CALLS names none.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -70,4 +71,18 @@ fx_flow_tell_refusals_body() {
   tell_refusals_scene
   FX_ENV=(TZ="${TELL_REFUSALS_TZ}")
   flow_body tell_refusals "${TELL_REFUSALS_SINCE}" "${TELL_REFUSALS_UNTIL}"
+}
+
+# A tell whose local day leaves years 1..9999. A naive time there raises ValueError, which day()
+# catches, so that line is no day; an aware one raises OverflowError, which it does not, so the section
+# fails with Python's text under its heading and flow exits 1. Through swarm.sh flow alone, since a
+# failing section prints differently outside the runner (flow_body's header).
+fx_flow_tell_refusals_overflow() {
+  diff_empty_project
+  local P="${ROOT}/proj"
+  printf '2026-10-01\treview\tb1\tclaude\topus\thigh\t-\n' > "${P}/.swarm/agents.tsv"
+  printf '%s\ttell:nudge\tb1\t-\t%s\n' 9999-12-31T23:30:00 "could not reach b1: a naive time past 9999 in New York" \
+    9999-12-31T23:00:00-05:00 "could not reach b1: an aware time past 9999 in UTC" > "${P}/.swarm/events.tsv"
+  FX_ENV=(TZ="${TELL_REFUSALS_TZ}" SWARM_FLOW_SECTIONS=tell_refusals)
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${TELL_REFUSALS_SINCE}" --until "${TELL_REFUSALS_UNTIL}")
 }
