@@ -89,7 +89,8 @@ finished_epics() {
   local out="" step="" epic n=0 reports=() open
   while :; do
     out="$(env -u HERDR_ENV -u SWARM_PROJECT bash "${HERE}/../bin/swarm.sh" next 2>&1)" || { echo "failed: ${out}"; break; }
-    step="${out%%$'\n'*}"
+    # The step is the first line past the idle line each report written below gets.
+    step="$(sed '/^idle: conductor .* has reported (.*), exit: collect it$/d' <<< "${out}" | sed -n 1p)"
     [[ "${step}" == "conduct "* && ${n} -lt 10 ]] || break
     epic="${step#conduct }"; echo "built ${epic}"
     : > ".swarm/conduct-${epic}.report.md"; reports+=(".swarm/conduct-${epic}.report.md"); n=$((n + 1))

@@ -69,6 +69,8 @@
 # fixture root is a new directory, so a hook writes its events.tsv line there under make test too.
 # CLAUDE_PLUGIN_ROOT=TREE, as Claude Code sets it for a hook hooks/hooks.json runs, goes in beside
 # TMPDIR and CLAUDE_CONFIG_DIR, before FX_ENV, so a fixture can set its own.
+# SWARM_LEAD_DRIVE=off goes in before FX_ENV too, so a fixture's wait --lead poll runs no tick of the
+# drive, which a base from before the drive never ran; a fixture of the drive's call sets it on.
 #
 # Each call is placed on the foreground path or in one background step, by where it starts, never by
 # when: bash and sh start each `&` job with SIGINT and SIGQUIT ignored, and the shim reads that from
@@ -810,6 +812,7 @@ run_one() {
   for v in ${FX_ENV[@]+"${FX_ENV[@]}"}; do [[ "${v}" != PATH=* ]] || base_path="${v#PATH=}"; done
   for v in ${PASS_ENV}; do [[ -z "${!v+x}" ]] || envs+=("${v}=${!v}"); done
   [[ -e "${tree}/.git" || -z "${!PASS_BIN+x}" ]] || envs+=("${PASS_BIN}=${!PASS_BIN}")
+  envs+=(SWARM_LEAD_DRIVE=off)   # before FX_ENV, which may set it on (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "CLAUDE_PLUGIN_ROOT=${tree}" ${FX_ENV[@]+"${FX_ENV[@]}"}
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
     "DIFF_RUN_MARK=${dir}:" "BASH_ENV=${meta}/bash-env" "DIFF_RUN_STARTS=${meta}/starts")

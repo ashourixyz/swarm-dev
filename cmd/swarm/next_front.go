@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/collected"
+	"github.com/redscaresu/swarm-dev/internal/drive"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/unblockscan"
@@ -20,7 +22,9 @@ const nextFrontFailed = 3
 const (
 	nextFrontStateDir     = "/.swarm/state"
 	nextFrontEvents       = "/.swarm/events.tsv"
-	nextFrontReportPrefix = "/.swarm/conduct-"
+	nextFrontSwarmDir     = "/.swarm"
+	nextFrontReportFile   = "conduct-"
+	nextFrontReportPrefix = nextFrontSwarmDir + "/" + nextFrontReportFile
 	nextFrontReportSuffix = ".report.md"
 )
 
@@ -59,7 +63,14 @@ func nextFront(c *call) int {
 	if err != nil {
 		return c.die(nextFrontFailed, "cannot read the tab records for next's front lines: "+err.Error())
 	}
-	lines, err := next.Front(next.FrontBoard{Opener: o, Records: records, Reported: c.nextFrontReported, HeldOnly: heldOnly})
+	reports, err := c.nextFrontReports()
+	if err != nil {
+		return c.die(nextFrontFailed, "cannot read the conductors' reports for next's front lines: "+err.Error())
+	}
+	lines, err := next.Front(next.FrontBoard{
+		Opener: o, Records: records, Reported: c.nextFrontReported, HeldOnly: heldOnly,
+		Reports: reports, Events: c.nextFrontEvents(),
+	})
 	if err != nil {
 		return c.die(nextFrontFailed, "cannot read the board for next's front lines: "+err.Error())
 	}
@@ -84,4 +95,53 @@ func (c *call) nextFrontReported(epic string) bool {
 		return true
 	}
 	return next.FrontReportOutstanding(events, next.FrontConductor(epic), info.ModTime().UTC().Format(nextFrontReportTime))
+}
+
+// nextFrontBacklog is the backlog's group, whose report is conduct-backlog.report.md and whose
+// conductor is conductor_name backlog (drive.BacklogConductor).
+const nextFrontBacklog = "backlog"
+
+// nextFrontReports is the conductors' reports on disk, with their times (each file's modification
+// time, read through the store): every .swarm/conduct-<group>.report.md, in the store's order. An
+// epic's file may have left the board before its conductor reports (the last story's PR deletes it),
+// so the reports are listed from .swarm, not from the board. A folder that is not there holds none,
+// and one that cannot be listed is an error. A report that cannot be stated (removed since the list)
+// is not there, as report_collected's date -r then fails.
+func (c *call) nextFrontReports() ([]collected.Report, error) {
+	dir := c.frame.project + nextFrontSwarmDir
+	entries, err := c.store.ReadDir(dir)
+	if err != nil {
+		if _, serr := c.store.Stat(dir); serr != nil {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []collected.Report
+	for _, en := range entries {
+		name := en.Name()
+		group := strings.TrimSuffix(strings.TrimPrefix(name, nextFrontReportFile), nextFrontReportSuffix)
+		if group == "" || nextFrontReportFile+group+nextFrontReportSuffix != name {
+			continue
+		}
+		info, err := c.store.Stat(dir + "/" + name)
+		if err != nil {
+			continue
+		}
+		conductor := next.FrontConductor(group)
+		if group == nextFrontBacklog {
+			conductor = drive.BacklogConductor(c.frame.project)
+		}
+		out = append(out, collected.Report{Conductor: conductor, File: dir + "/" + name, Time: info.ModTime()})
+	}
+	return out, nil
+}
+
+// nextFrontEvents is events.tsv's rows. A log that cannot be read has none, so every report counts
+// as not collected, as report_collected's awk then fails.
+func (c *call) nextFrontEvents() [][]string {
+	events, err := c.store.ReadFile(c.frame.project + nextFrontEvents)
+	if err != nil {
+		return nil
+	}
+	return next.FrontEventRows(events)
 }

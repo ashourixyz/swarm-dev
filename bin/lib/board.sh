@@ -1098,8 +1098,9 @@ for p in prs:
 
 # next_report — swarm.sh next: first the binary's _next-front lines (a `conduct <epic>` for each active
 # epic with its dependencies closed and no conductor's tab record, then a `held <slug> ...` for each
-# held story; the held ones alone while main_red names a fix-main to build), worked out from the
-# board, its state, .swarm/state and events.tsv alone and printed at once, before
+# held story; the held ones alone while main_red names a fix-main to build; then an idle: line for
+# each conductor report the lead has not collected), worked out from the board, its state,
+# .swarm/state, the report files and events.tsv alone and printed at once, before
 # report_start and the herdr read, so no deadline can cut them; a failed read of them is a warning on
 # stderr (with no binary, none and no warning). Then next_step's step (with conduct_ready's lines on a wait, then
 # conductors_queued's, after its why), its release-held: line, unlisted_prs' unlisted: lines (the last
