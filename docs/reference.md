@@ -9,6 +9,7 @@ listed below, or a part of one (a ### heading or a bold paragraph) in one of the
 - [`reference-planning.md`](reference-planning.md): [§ Writing an HLD](reference-planning.md#writing-an-hld), [§ Decomposing an HLD](reference-planning.md#decomposing-an-hld), [§ Writing an epic](reference-planning.md#writing-an-epic), [§ Scoping an epic](reference-planning.md#scoping-an-epic)
 - [`reference-models.md`](reference-models.md): [§ Model and effort](reference-models.md#model-and-effort), [§ Settings](reference-models.md#settings), [§ Cleanup, escalation and session logs](reference-models.md#cleanup-escalation-and-session-logs)
 - [`reference-building.md`](reference-building.md): [§ Building](reference-building.md#building)
+- [`reference-review-before-closing.md`](reference-review-before-closing.md): [§ Review before closing](reference-review-before-closing.md)
 - [`reference-logs.md`](reference-logs.md): [§ Logs and outcomes](reference-logs.md#logs-and-outcomes), [§ Flow and features](reference-logs.md#flow-and-features), [§ The outer loop](reference-logs.md#the-outer-loop)
 - [`reference-merging.md`](reference-merging.md): [§ Merging](reference-merging.md#merging), [§ Releases](reference-merging.md#releases)
 
