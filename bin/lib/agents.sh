@@ -1439,6 +1439,26 @@ between_turns() {
   ( binary_run _bg-running --between "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" "${sid}" ) >/dev/null
 }
 
+# turn_stopped <name> — print herdr's status for <name> and succeed when its turn is over with nothing
+# live to wake it, however Claude Code reads its session: herdr's status for it (agent_status) is done or idle, its session's log shows its turn ended, and no background task
+# is live there, a swarm.sh wait or watch included (a task no process holds the output file of has
+# ended). The session is the one agents.tsv records, as session_state reads. The binary's _turn-stopped
+# entry (cmd/swarm/turn_stopped.go, internal/bgtasks' Stopped) answers; no session, or a log it cannot
+# read, fails. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
+turn_stopped() {
+  local st
+  st="$(agent_status "$1")"
+  [[ "${st}" =~ ^(done|idle)$ ]] || return 1
+  ( binary_run _turn-stopped "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" ) || return 1
+  echo "${st}"
+}
+
+# WAIT_STOPPED: set (to anything) for the length of one wait_agent by a conductor's wait --idle
+# (wait_conductor's idle). settle then ends on a busy or unknown session read too, printing herdr's done
+# or idle, once the turn is over with nothing live (turn_stopped): Claude Code can still read the session
+# busy after a background task ended with no notice, which no read of it ever clears.
+WAIT_STOPPED=""
+
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
 # <worktree> can sign its uncommitted work unprompted, over git and gpg-agent or ssh-agent, never a pane,
 # and succeed only on blocked. The binary's _sign-blocked entry (cmd/swarm/sign_blocked.go,
@@ -1858,12 +1878,15 @@ poll_while() {
 # session read busy (or waiting, or gone) in between: two nudges are never closer than a slice.
 # On a wait --past, every read, the first and the last too, first asks past_pushed: a builder that pushed
 # past PAST_SHA ends the wait with "pushed <sha>", whatever its session says. herdr_wait asks it after each step.
+# With WAIT_STOPPED set, a busy or unknown read, the first too, ends the wait with herdr's done or idle
+# once turn_stopped says the turn is over with nothing live.
 settle() {
-  local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed
+  local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed stopped
   local pane_kind="" pane_at="" pane_line=""
   state="$(session_state "${name}")"
   if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "$(($(now_ms) + $3))")"; then echo "pushed ${pushed}"; return 0; fi
   [[ "${state}" != herdr ]] || { herdr_wait "${target}" "${name}" "$3" "${since}"; return; }
+  if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then echo "${stopped}"; return 0; fi
   err="$(mktemp "${TMPDIR:-/tmp}/swarm-wait.XXXXXX")"; deadline=$(($(now_ms) + $3))
   [[ -z "${wake}" ]] || hold=$(($(now_ms) + STALL_POLL_MS))
   while [[ ${hold} -gt 0 || ! "${state}" =~ ${SETTLED} ]]; do   # loose-match: ok SETTLED is a fixed regex
@@ -1873,6 +1896,7 @@ settle() {
     fi
     state="$(session_state "${name}")"
     if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${deadline}")"; then state="pushed ${pushed}"; rc=0; break; fi
+    if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then state="${stopped}"; rc=0; break; fi
     [[ "${state}" =~ ^(idle|unknown)$ ]] || hold=0
     if [[ "${state}" =~ ${SETTLED} ]] && [[ ${hold} -eq 0 || $(now_ms) -ge ${hold} ]]; then rc=0; break; fi   # loose-match: ok SETTLED is a fixed regex
     if [[ ${rc} -ne 0 ]]; then cat "${err}" >&2; break; fi
@@ -2052,24 +2076,29 @@ login_incident() {
     || record_incident "$1" "login: Login expired"
 }
 
-# wait_conductor <agent> <timeout-ms> [report] — a conductor is idle whenever it waits on its own
+# wait_conductor <agent> <timeout-ms> [report] [idle] — a conductor is idle whenever it waits on its own
 # builders, so idle is not settled: wait on until its report exists, it is waiting on a prompt or
-# gone, or its login expired (wait_agent's auth). A review agent is waited on the same way, with its
-# findings file as <report>: it goes idle while its waits (wait-pr, dropped-lines, wait --stall) run
-# in the background, and writes the file only once done.
+# gone, or its login expired (wait_agent's auth). With idle (a conductor's wait --idle), an idle or
+# done read also ends it, report or not, once its turn is over with no background task live
+# (turn_stopped): such a conductor writes no report until someone prompts it. Its wait_agent runs with
+# WAIT_STOPPED set, so a session Claude Code still reads busy or unknown ends it the same way, as done
+# or idle. A review agent is waited
+# on the same way, with its findings file as <report>: it goes idle while its waits (wait-pr,
+# dropped-lines, wait --stall) run in the background, and writes the file only once done.
 # <timeout-ms> is the whole wait, so a conductor that stopped without a report cannot hang it.
 # <timeout-ms> 0 (`wait --until-report`) has no deadline: each wait_agent slice is
 # SWARM_CONDUCTOR_SLICE_MS (an hour), and a slice that ran out with the session still busy (or
 # unknown, or on the usage limit) waits again. Such a return before the slice ran out is herdr's wait failing, and ends it.
 wait_conductor() {
-  local name="$1" report="${3:-}" forever="" status deadline=$((SECONDS + $2 / 1000)) poll rc ms t0
+  local name="$1" report="${3:-}" idle="${4:-}" forever="" status deadline=$((SECONDS + $2 / 1000)) poll rc ms t0
   [[ $2 -ne 0 ]] || forever=1
   while :; do
     ms=$(( (deadline - SECONDS) * 1000 > 1000 ? (deadline - SECONDS) * 1000 : 1000 ))
     [[ -z "${forever}" ]] || ms="${SWARM_CONDUCTOR_SLICE_MS:-3600000}"
-    t0="$(now_ms)"; rc=0; status="$(SWARM_WAIT_SLICE="${forever}" wait_agent "${name}" "${ms}")" || rc=$?
+    t0="$(now_ms)"; rc=0; status="$(SWARM_WAIT_SLICE="${forever}" WAIT_STOPPED="${idle}" wait_agent "${name}" "${ms}")" || rc=$?
     [[ -z "${forever}" || ${rc} -ne 1 || ! "${status}" =~ ^(busy|unknown|usage-limit)$ || $(($(now_ms) - t0)) -lt ${ms} ]] || continue
     [[ "${status}" =~ ^(idle|done)$ && ! -f "${report:-$(conductor_report "${name}")}" ]] || break
+    [[ -z "${idle}" ]] || ! turn_stopped "${name}" >/dev/null || break
     [[ -n "${forever}" || ${SECONDS} -lt ${deadline} ]] || break
     poll="${SWARM_CONDUCTOR_POLL:-30}"; [[ -n "${forever}" ]] || (( poll <= deadline - SECONDS )) || poll=$((deadline - SECONDS))
     sleep "${poll}"

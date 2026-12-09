@@ -1065,6 +1065,10 @@ The lead shows the user the report, asks about each covered and still-needed one
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
+`open` warns on stderr for each new `kind: code` story that no plan wrote, and still opens the PR.
+A story with no `kind:` counts too, since it is built as code.
+No plan wrote a story when no `/plan-epic` run's `.swarm/<epic>/lead.json` names it and the PR is not its epic's `scope-<epic>`.
+The warning skips a `fix: true` story and one whose body links the GitHub issue it was filed from.
 The lead runs it for each board edit.
 
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**

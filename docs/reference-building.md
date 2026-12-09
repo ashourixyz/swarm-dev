@@ -553,6 +553,9 @@ A conductor is idle whenever it waits on its own builders, so `wait` on one hold
 exists, its session is waiting or gone, or its login expired. `wait --until-report`, which
 `/swarm-dev:swarm` runs, does that with no timeout: an epic that takes more than an hour is not cut
 short. It takes only a conductor's name and fails on any other.
+`wait --idle` on a conductor also returns, report or not, once herdr reads it done or idle, its session log shows its turn ended and no background task is live there (a `swarm.sh watch` counts as live).
+It prints `idle`, or herdr's `done` or `idle` when Claude Code still reads the session busy or gives no state for it.
+Such a conductor writes no report until someone prompts it.
 `wait [--stall] --past <sha> <slug>` waits on a story's builder whose PR was at `<sha>`, such as a
 builder the review agent sent findings to. It ends every way `wait` ends, and also prints
 `pushed <new sha>` and exits 0 on the first poll where three things hold. The story's worktree is at
@@ -664,6 +667,11 @@ story's new PR has a new head, so it is reported. Watches that run at once share
 lead's rewrite of its waiting lines can drop an `opened` line written at the same moment, so a PR can
 be reported opened twice; `review-agent` refuses a second start while the first is still reviewing.
 The lead's bare `watch` never prints it.
+With no repos named, `watch` polls the project's own repo, when the project is one, and each repo a story's `repo:` names, as the binary's `_watch-names` entry lists them.
+A conductor's `watch --epic` or `--backlog` leaves out the repo of a story no agent builds, such as a `kind: lead` story that edits only a board kept outside any repo and so names the board's folder.
+`watch` also leaves out a repo with no clone under `repos_dir`, and watches the rest.
+It warns of each one on stderr, naming the repo and the story that names it.
+With no repo left, it exits with `watch: no repo to watch`.
 A conductor's `watch --epic` or `--backlog` also returns `merged: <slug> <PR URL>`, exit 0, when a story PR of its own has merged since a watch of the same epic, or of the backlog, saw it open.
 It prints one such line for each PR that merged, and the binary's `_watch-merged` entry decides which ones did.
 So a conductor whose next story waits on that merge wakes for it.
@@ -680,6 +688,7 @@ No agent work left is the rule the `finish:` line on a merge or handover note us
 A poll whose PR list failed for any repo cannot tell, so the watch polls on.
 Before it prints the line, it lists each repo again past the poll cache, since a shared list can be a poll old and no later poll would see a PR opened since.
 That second list also takes in the repos the epic's stories name at that moment, so a story added in another repo after the watch started is checked too.
+It leaves out a repo with no clone, since no agent can have opened a PR there, so a lead story whose repo has no clone does not hold the line.
 It reads those repos from the story files alone, since the epic's last story PR deletes the epic file.
 Each such repo is resolved once per watch, with one `gh repo view`.
 When that resolve or the second list fails, the watch says so once on stderr, until the read next succeeds, and polls on.
