@@ -1476,7 +1476,7 @@ ladder_step() {
   if step_due "$1" "${since}"; then
     # A swarm.sh of its own: step_up's die then ends only it, and set -e holds in it, which a subshell
     # called from a condition, as every caller does, would run without. As _step-up it is not logged:
-    # a refusal is no sign of life (stall.py), and step_up logs its own escalate line.
+    # a refusal is no sign of life (internal/stall), and step_up logs its own escalate line.
     rc=0; "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _step-up "$1" "$2" ${3:+"$3"} || rc=$?
   fi
   rm -rf "${lock}"

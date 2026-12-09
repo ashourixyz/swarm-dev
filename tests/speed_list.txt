@@ -26,6 +26,7 @@ retro_lists
 retro_sections
 session_state_waiting
 session_took_log
+stall_skipped
 status
 stuck_rows_blocked
 test_running_pane

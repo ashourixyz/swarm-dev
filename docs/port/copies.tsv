@@ -41,7 +41,6 @@ events_outcome	bin/lib/outcomes_join.py	py
 events_outcome	bin/lib/outcomes_rows.py	py
 events_outcome	bin/lib/retro_incidents.py	py
 events_outcome	bin/lib/retro_reaped.py	py
-events_outcome	bin/lib/stall.py	py
 events_outcome	bin/lib/touches_rows.py	py
 events_outcome	tests/agent_liveness_test.sh	test
 events_outcome	tests/codex_rate_limit_test.sh	test

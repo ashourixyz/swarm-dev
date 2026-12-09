@@ -113,7 +113,6 @@ SWARM_START_TRY	handoff	bin/lib/build.sh bin/lib/lifecycle.sh
 SWARM_STOP_GRACE	setting	bin/lib/lifecycle.sh
 SWARM_STORIES	handoff	bin/lib/flow_report.py bin/lib/reports.sh internal/sections/flow.go
 SWARM_STORY	setting	bin/lib/build.sh bin/swarm.sh
-SWARM_STORY_ROWS	handoff	bin/lib/agents.sh bin/lib/stall_py.py
 SWARM_STUCK_MINUTES	setting	bin/lib/lifecycle.sh
 SWARM_TABS	handoff	bin/lib/agents.sh bin/lib/merge.sh bin/lib/status_report.py cmd/swarm/panes_env.go
 SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh

@@ -69,12 +69,12 @@
 #     line is idle.
 #     For status's view; wait reads login_expired itself.
 
-# bin/lib/stall.py: the one stall rule and agent-to-story mapping, shared by `wait --stall` and the readers
-# that import it. herdr gives no time an agent entered its state, so a
-# builder's last sign of life stands in for it.
-#   story_for(name, stories) -> the slug whose agent is <name> (cut at 32 characters, any -doneN
-#     dropped), preferring a story not done; stories are (slug, agent name, status). None if none.
-#   sign_time(f) -> an events.tsv line's (fields) epoch when it is a sign of life, else None. A
+# The stall rule and agent-to-story mapping that `wait --stall` and its readers share live in the
+# binary's internal/stall, run through stall_py (the _stall entry, cmd/swarm/stall.go). herdr gives no
+# time an agent entered its state, so a builder's last sign of life stands in for it.
+#   stall.StoryFor -> the slug whose agent is <name> (cut at 32 characters, any -doneN dropped),
+#     preferring a story not done, over story_rows. None if none.
+#   stall.SignTime -> an events.tsv line's epoch when it is a sign of life, else none. A
 #     nudge is not one, so `nudge` and `resume` (wait's), `resend` (wait --lead's Enter on a brief left in
 #     an idle pane's input box) and `tell:nudge` (the lead's) lines are skipped, as are
 #     `tell:note` lines (a note the lead left a conductor says nothing about whether it works), and so
@@ -82,12 +82,12 @@
 #     line is the lead's board edit, whose name may be a story's slug, so it is never one either, and
 #     nor is a `usage-limit` line (wait's, about the agent) or an `incident` line, which wait and close write about the agent, not the agent itself,
 #     or a `pr-opened` or `first-green` line, which watch and wait-pr write when they see the PR open or go green.
-#   last_seen(events) -> {target: epoch} of each target's newest sign_time line, read once.
-#   stall_age(seen, slug, name, signs, now) -> minutes before now (default: the clock) of the newest
-#     of: seen[slug] or seen[name] (started, findings sent ...) and each of signs: epoch seconds (a
+#   stall.LastSeen -> each target's newest sign of life in events.tsv, read once.
+#   stall.Age -> minutes before now of the newest
+#     of: the slug's or the name's last seen (started, findings sent ...) and each of signs: epoch seconds (a
 #     worktree's last commit or edit, an agent's newest own work in its session log or its subagents'
 #     logs, the time a wait began) or ISO times (a PR's updatedAt). None when there is no sign at all.
-#   A working builder whose stall_age reaches stall_minutes is stalled?.
+#   A working builder whose age reaches stall_minutes is stalled?.
 
 # own_panes — the herdr panes this project opened (next_pane records "<pane> [name]" per tab in
 # STATE_DIR). herdr lists every project's agents; a pane id says which are this project's.
@@ -1583,7 +1583,7 @@ while i < len(es) and cap > 0:
 print(int(max(best)) if best else "")' "${wt}" "${STALL_PATHS}" "${ct}" || echo "${ct}"
 }
 
-# story_rows — one "slug<TAB>agent name<TAB>status<TAB>prs" line per story, for stall.py's story_for.
+# story_rows — one "slug<TAB>agent name<TAB>status<TAB>prs" line per story, for stall_py story.
 story_rows() {
   local f r
   while IFS= read -r f; do
@@ -1592,12 +1592,14 @@ story_rows() {
   done < <(board stories)
 }
 
-# stall_py <mode> <args...> — run stall.py: `story <name>` prints the agent's story (story_for, over
-# story_rows); `age <slug> <name> <sign>...` prints stall_age, or nothing.
+# stall_py <mode> <args...> — run the binary's _stall entry (cmd/swarm/stall.go, its rules in
+# internal/stall) over EVENTS_LOG: `story <name>` prints the agent's story (stall.StoryFor, over
+# story_rows on its stdin); `age <slug> <name> <sign>...` prints stall.Age, or nothing. With no
+# binary, binary_run's die ends the $(...) a caller runs this in, which then reads nothing.
 stall_py() {
   local rows=""
   [[ "$1" != story ]] || rows="$(story_rows)"
-  SWARM_STORY_ROWS="${rows}" python3 "${SWARM_HOME}/bin/lib/stall_py.py" "${EVENTS_LOG}" "$@"
+  binary_run _stall "${EVENTS_LOG}" "$@" <<< "${rows}"
 }
 
 # session_mtime <name> — the epoch of the newest entry in <name>'s Claude session log (its agents.tsv
@@ -1629,7 +1631,7 @@ longest_child() {
 }
 
 # agent_stalled <name> <since> <target> — when <name> is a story's builder that has shown no sign of
-# life for stall_minutes (stall.py), counting <since> (epoch: when the wait began), its worktree's last
+# life for stall_minutes (stall.Age, through stall_py), counting <since> (epoch: when the wait began), its worktree's last
 # commit or edit (story_work_time) and its newest own work across its session log and its subagents'
 # logs (session_mtime) as signs, print how many minutes and succeed. Only once the rest already
 # looks stalled is pane <target> asked whether it runs a test suite (test_running, at any age), and its
