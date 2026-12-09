@@ -58,11 +58,6 @@ const (
 	flowTellRefusalsDenied = "[Errno 13] Permission denied: "
 )
 
-// flowTellRefusalsOverflow is the text of the one error pyfmt.LocalDate gives where Python raises an
-// OverflowError, which day() does not catch; every other is a ValueError, which it does. pyfmt's
-// time tests pin the text to what python3 printed.
-const flowTellRefusalsOverflow = "date value out of range"
-
 // flowTellRefusalsKey is one row of the first block: a pane kind and a state.
 type flowTellRefusalsKey struct{ pane, state string }
 
@@ -187,7 +182,8 @@ func flowTellRefusalsCounts(lines []string, names map[string]bool, since, until 
 }
 
 // flowTellRefusalsDay is the Python's day(t): the local day of t, or "" where fromisoformat or the
-// local read raises ValueError. An OverflowError is the error.
+// local read raises ValueError. pyfmt.ErrDateRange, the one error Python raises as an OverflowError,
+// which day() does not catch, is the error.
 func flowTellRefusalsDay(t string) (string, error) {
 	d, ok := pyfmt.FromISO(t)
 	if !ok {
@@ -195,7 +191,7 @@ func flowTellRefusalsDay(t string) (string, error) {
 	}
 	day, err := pyfmt.LocalDate(d)
 	switch {
-	case err != nil && err.Error() == flowTellRefusalsOverflow:
+	case errors.Is(err, pyfmt.ErrDateRange):
 		return "", err
 	case err != nil:
 		return "", nil
