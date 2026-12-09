@@ -24,3 +24,17 @@ func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
 
 // Repr is repr(s) of a str, as numRepr writes it.
 func Repr(s string) string { return numRepr(s) }
+
+// LocalDate is t.astimezone().date().isoformat(), the day in time.Local, failing with Python's text
+// where timeLocalDate says.
+func LocalDate(t Datetime) (string, error) { return timeLocalDate(t) }
+
+// SubSeconds is (a - b).total_seconds(), or Python's TypeError text when one of a and b is naive and
+// the other aware.
+func SubSeconds(a, b Datetime) (float64, error) {
+	us, err := timeSub(a, b)
+	if err != nil {
+		return 0, err
+	}
+	return timeTotalSeconds(us), nil
+}
