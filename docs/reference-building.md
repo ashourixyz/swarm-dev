@@ -553,6 +553,9 @@ A conductor is idle whenever it waits on its own builders, so `wait` on one hold
 exists, its session is waiting or gone, or its login expired. `wait --until-report`, which
 `/swarm-dev:swarm` runs, does that with no timeout: an epic that takes more than an hour is not cut
 short. It takes only a conductor's name and fails on any other.
+`wait --idle` on a conductor also returns, report or not, once herdr reads it done or idle, its session log shows its turn ended and no background task is live there (a `swarm.sh watch` counts as live).
+It prints `idle`, or herdr's `done` or `idle` when Claude Code still reads the session busy or gives no state for it.
+Such a conductor writes no report until someone prompts it.
 `wait [--stall] --past <sha> <slug>` waits on a story's builder whose PR was at `<sha>`, such as a
 builder the review agent sent findings to. It ends every way `wait` ends, and also prints
 `pushed <new sha>` and exits 0 on the first poll where three things hold. The story's worktree is at
