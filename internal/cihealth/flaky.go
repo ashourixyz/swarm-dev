@@ -56,7 +56,7 @@ var errFlakyCreated = errors.New("cihealth: a run's createdAt is not a string")
 // WindowFunc gives the repo's completed runs created in the window (created, gh's syntax), and
 // whether that is all of them; nil and false when gh cannot list them. It adds a line to lines for
 // what it could not list, and fails with a Stop once the flaky tests may make no more gh calls.
-// cih-switch's root passes WindowRuns.
+// flow's ci_health section passes WindowRuns.
 type WindowFunc func(repo, created string, lines *[]string) ([]pyjson.Object, bool, error)
 
 // FlakyInput is what FlakyTests reads.

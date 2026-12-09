@@ -14,7 +14,6 @@
 # importer no longer imports, each row of a module whose file is gone, and a module file with no row.
 # A port that removes an importer deletes its row in the same PR. The PR that deletes the last row deletes the module's file.
 # module	importer	kind
-clock	bin/lib/flow_ci_health.py	py
 clock	bin/lib/flow_features.py	py
 clock	bin/lib/flow_merge_ins.py	py
 clock	bin/lib/gh_cache.py	py
@@ -55,11 +54,9 @@ events_outcome	tests/tell_blocked_test.sh	test
 events_outcome	tests/test_file_timeout_test.sh	test
 events_outcome	tests/wait_pr_deadline_test.sh	test
 events_outcome	tests/watch_opened_test.sh	test
-gh_cache	bin/lib/flow_ci_health.py	py
 gh_cache	bin/lib/flow_merge_ins.py	py
 gh_cache	bin/lib/report.py	py
 gh_cache	tests/flow_test.sh	test
-report	bin/lib/flow_ci_health.py	py
 report	bin/lib/flow_cost.py	py
 report	bin/lib/flow_epic_totals.py	py
 report	bin/lib/flow_features.py	py

@@ -1,8 +1,8 @@
 package report
 
 // report.py's gh runner: GH_SECONDS, GH_LIMIT, PASSES, SPENT, its gh with ERROR, LIMIT and gh_state,
-// and search_merged, over iface.CodeHost and iface.Store. Only the flow fixture section runs them yet:
-// until the switch, report.py's copy decides.
+// and search_merged, over iface.CodeHost and iface.Store. flow's ci_health section and the flow fixture
+// section call gh through them; report.py's copy runs for the .py sections.
 
 import (
 	"context"
