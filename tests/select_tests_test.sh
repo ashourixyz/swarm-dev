@@ -539,6 +539,81 @@ for skip in SWARM_SLOW_CHECK=off TEST_SH_SLOW_CHECK=1; do
     "$(seen "${out}" | cut -d'|' -f3-)|$(tail -1 <<< "${out}")" "ok||unchecked|rc 0"
 done
 
+# The Go siblings check, before --run's tests. The fixture GS is a project P cloned from a bare origin,
+# whose board (docs/, excluded from git like .claude/ and .swarm/) has stories in review; each story's
+# worktree hangs off P on story/<slug>, cut from origin/main, with one pushed commit. a and b add
+# different files to package internal/x, each declaring func helper(). The real bin/swarm.sh names the
+# refs (_go-siblings), and the stub make records the tests the run goes on to. If the check stops
+# running, stops building a sibling's branch or origin/main, stops fetching (main moves only on origin
+# here), leaves a scratch worktree or changes a worktree, stops type-checking _test.go files, or fails
+# a clean branch, a case below goes red.
+GS="${tmp}/gs"; P="${GS}/proj"; mkdir -p "${GS}/scratch" "${HOME}"
+git init -q --bare -b main "${GS}/origin.git"
+git clone -q "${GS}/origin.git" "${P}" 2>/dev/null
+mkdir -p "${P}/internal/x" "${P}/internal/y" "${P}/scripts" "${P}/tests" "${P}/.claude/swarm" "${P}/docs/stories"
+printf 'module example.com/gs\n\ngo 1.21\n' > "${P}/go.mod"
+echo 'package x' > "${P}/internal/x/x.go"
+echo 'package y' > "${P}/internal/y/y.go"
+printf '**\ttests/gs_fx_test.sh\n' > "${P}/scripts/test-map.tsv"
+echo 'echo ran' > "${P}/tests/gs_fx_test.sh"
+: > "${P}/.claude/swarm/config"
+printf '%s\n' .claude/ .swarm/ docs/ >> "${P}/.git/info/exclude"
+git -C "${P}" add -A && git -C "${P}" commit -qm base && git -C "${P}" push -q origin main 2>/dev/null
+# gs_story <slug> <file> <text> — story <slug> in review touching <file>, and its worktree with <text>
+# in <file>, committed and pushed to origin's story/<slug>.
+gs_story() {
+  printf '%s\n' --- "status: review" "kind: code" "touches: [$2]" --- "" "# $1" > "${P}/docs/stories/$1.md"
+  git -C "${P}" worktree add -q -b "story/$1" "${GS}/wt-$1" origin/main 2>/dev/null
+  printf '%s\n' "$3" > "${GS}/wt-$1/$2"
+  git -C "${GS}/wt-$1" add -A && git -C "${GS}/wt-$1" commit -qm "$1" && git -C "${GS}/wt-$1" push -q origin "story/$1" 2>/dev/null
+}
+# gs_run <slug> — select-tests.sh --run in story <slug>'s worktree, its check's lines (or "no check"),
+# whether make ran and on what, and its exit status.
+gs_run() {
+  local out rc
+  rm -f "${tmp}/make.args"
+  out="$(cd "${GS}/wt-$1" && SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" GOTOOLCHAIN=local PATH="${tmp}/bin:${PATH}" \
+    bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  out="$(grep '^select-tests: go siblings check: ' <<< "${out}" || echo "no check")"
+  printf '%s|%s|rc %s' "${out}" "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo "no make")" "${rc}"
+}
+# gs_state — git status in a's and b's worktrees, P's worktree list and the scratch folder's contents.
+gs_state() { printf '%s|' "$(git -C "${GS}/wt-a" status --porcelain)" "$(git -C "${GS}/wt-b" status --porcelain)" \
+  "$(git -C "${P}" worktree list --porcelain)" "$(ls -A "${GS}/scratch")"; }
+TAG="select-tests: go siblings check"
+gs_story a internal/x/a.go "$(printf 'package x\n\nfunc helper() {}')"
+gs_story b internal/x/b.go "$(printf 'package x\n\nfunc helper() {}')"
+before="$(gs_state)"
+out="$(gs_run a)"
+check "--run on a Go story fails before its tests, naming the open sibling's branch and the redeclared name" \
+  "$(sed -E 's/(does not build: internal\/x\/b\.go:[0-9]+:[0-9]+: helper redeclared)[^|]*/\1/' <<< "${out}")" \
+  "${TAG}: story/a merged with origin/story/b does not build: internal/x/b.go:3:6: helper redeclared|no make|rc 1"
+check "the failed check leaves both worktrees, the worktree list and the scratch folder as they were" "$(gs_state)" "${before}"
+# b merges to main on origin alone (this clone's origin/main stays behind) and leaves the board.
+git -C "${GS}/origin.git" update-ref refs/heads/main "$(git -C "${GS}/wt-b" rev-parse HEAD)"
+git -C "${GS}/origin.git" update-ref -d refs/heads/story/b
+rm -f "${P}/docs/stories/b.md"
+out="$(gs_run a)"
+check "once the sibling merged and left the board, the check fetches origin/main and fails naming it" \
+  "$(sed -E 's/(does not build: internal\/x\/b\.go:[0-9]+:[0-9]+: helper redeclared)[^|]*/\1/' <<< "${out}")" \
+  "${TAG}: story/a merged with origin/main does not build: internal/x/b.go:3:6: helper redeclared|no make|rc 1"
+check "the second failed check also leaves both worktrees, the worktree list and the scratch folder as they were" "$(gs_state)" "${before}"
+# c, in package internal/y, has no sibling (a is in internal/x), and main builds with its helper.
+gs_story c internal/y/c.go "$(printf 'package y\n\nfunc helper() {}')"
+check "a Go story with no sibling and a clean build of main passes the check and runs its tests" "$(gs_run c)" \
+  "${TAG}: story/c builds merged with origin/main|TESTS=tests/gs_fx_test.sh|rc 0"
+rm -f "${P}/docs/stories/c.md"   # c leaves the board, so it is no sibling of d below
+# d and e each add a _test.go file to internal/y declaring helperT, which go build alone never compiles.
+gs_story d internal/y/d_test.go "$(printf 'package y\n\nfunc helperT() {}')"
+gs_story e internal/y/e_test.go "$(printf 'package y\n\nfunc helperT() {}')"
+check "a name two siblings' _test.go files both declare fails the check too" \
+  "$(gs_run d | sed -E 's/(does not build: ).*helperT redeclared.*\|no make/\1helperT redeclared|no make/')" \
+  "${TAG}: story/d merged with origin/story/e does not build: helperT redeclared|no make|rc 1"
+# AGENTS.md's select-tests paragraph has the check as its own sentence: if it goes, this goes red.
+# shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
+check "AGENTS.md says --run builds the branch merged with each _go-siblings ref first" \
+  "$(grep -c '^On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints' "${REPO}/AGENTS.md" || true)" 1
+
 # --check-map, on a map with no row for any of these, then on one that lists a missing test.
 M="${tmp}/map"; mkdir -p "${M}/scripts"; git init -q "${M}"
 printf 'board/**\tnone\n' > "${M}/scripts/test-map.tsv"
