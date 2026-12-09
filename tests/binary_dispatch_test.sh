@@ -14,7 +14,8 @@
 # of that name in the cwd, as binary_find checked it, not one found on PATH. Every swarm.sh call first
 # starts the binary once as `_settings-load <copy>/bin/settings` (load_settings), before the dispatch;
 # the counts of the dispatch's starts leave that one out. With no binary to run, the command dies with
-# binary_find's line in load_settings, before main logs it. Both stub logs stay empty.
+# binary_find's line in load_settings, before main logs it, and with a binary that prints no settings it
+# dies naming that binary. Both stub logs stay empty.
 # Two forms: wrapper-fixture's Go form gets exactly its arguments, and its bash forms (a first argument
 # name or board-rel) reach the _name and _board-rel arms through the bridge (cmd/swarm/bridge.go), from
 # a binary run in a cwd outside the project, and print and exit as those arms do run directly, usage
@@ -173,6 +174,12 @@ sw "${T}" "SWARMDEV_BIN=${ROOT}/none" -- wrapper-fixture t8
 check "no binary: fails" 1 "${rc}"
 check "no binary: says binary_find's line" "swarm: binary: SWARMDEV_BIN names '${ROOT}/none', which is not a file" "${err}"
 check "no binary: stops before main logs the command" "${n}" "$(events)"
+
+# A binary that is not this copy's, which prints one word for _settings-load: load_settings stops, naming it.
+printf '#!/bin/sh\necho hello\n' > "${ROOT}/wrap/other"; chmod +x "${ROOT}/wrap/other"
+sw "${T}" "SWARMDEV_BIN=${ROOT}/wrap/other" -- config
+check "a binary that prints no settings: load_settings' line, exit 1" \
+  "1|swarm: ${ROOT}/wrap/other _settings-load printed no settings: it is not this copy's swarm binary" "${rc}|${err}"
 
 # A caller's SWARMDEV_ names: its die file and fields file stay as they were, and its settings never
 # reach the binary, whether main logs the command or not.
