@@ -6,7 +6,8 @@
 # everything. A call that says merge is refused when the check cannot run. It also blocks a cd before
 # ;, git checkout over uncommitted changes, git reset --hard, restore or clean dropping work in a swarm
 # project's main checkout and, for a swarm agent, git moving the main checkout, a kill by pattern or
-# of every process and a make test with no TESTS= where scripts/select-tests.sh runs. A block writes
+# of every process, a make test with no TESTS= where scripts/select-tests.sh runs and a merge of another
+# story's branch that its .swarm/stack/<slug> record does not name. A block writes
 # one incident line to the project's .swarm/events.tsv, with slug= and role= for an agent's call and
 # version= plugin.json's, each left out when it cannot be read, and hooks.json runs the script on Bash
 # calls.
@@ -444,6 +445,62 @@ ran() { rm -f "${ROOT}/py-ran"; call "${W}" "$1" "PATH='${ROOT}/markpy':\${PATH}
 check "make checks takes the fast path" test "$(ran "make checks")" == fast
 check "gh pr checks 271 reaches the parser" test "$(ran "gh pr checks 271")" == parser
 check "make test reaches the parser" test "$(ran "make test")" == parser
+
+# An agent's git merge or pull of another story's branch: W is on story/x, so the record the guard
+# reads is P's .swarm/stack/x, and the swarm binary (SWARMDEV_BIN, which make test builds) decides.
+# If the hook stops asking the binary, or the binary stops refusing, the refusals go red; if it stops
+# reading the record, or refuses the base or the builder's own branch, the passes do.
+check "an agent's git merge origin/story/p on story/x, with no record at all (a build from before the guard), passes" as agent "${W}" 0 "git merge origin/story/p"
+mkdir -p "${P}/.swarm/stack" && : > "${P}/.swarm/stack/x"   # a build's record with no branch in it
+out="$(said agent "${W}" "git merge origin/story/p")"
+check "an agent's git merge origin/story/p on story/x, with no branch recorded, is refused naming the Stacked line and the nudge" \
+  test "$(tail -1 <<< "${out}")|$(grep -c 'story/p is another story.s branch, and neither a Stacked line in swarm.sh status nor a restack nudge named it for story/x' <<< "${out}")" == "exit 2|1"
+check "  ... and logs guard-blocked: merge of another story's branch" test "$(last "${LOG}" outcome)" == "guard-blocked: merge of another story's branch"
+check "an agent's git pull origin story/p on story/x, with no branch recorded, blocks" as agent "${W}" 2 "git pull origin story/p"
+# Read past an if or loop condition and a wrapper too, as the make test rule reads past them.
+for c in "if git merge origin/story/p; then :; fi" "! git merge origin/story/p" "env GIT_MERGE_AUTOEDIT=no git merge origin/story/p" "timeout 60 git pull origin story/p"; do
+  check "an agent's ${c} on story/x, with no branch recorded, blocks" as agent "${W}" 2 "${c}"
+done
+check "an agent's git -C <story/x's worktree> merge origin/story/p, from the main checkout, blocks" as agent "${P}" 2 "git -C ${W} merge origin/story/p"
+WGIT="$(git -C "${W}" rev-parse --absolute-git-dir)"
+check "an agent's git --git-dir <story/x's git dir> merge origin/story/p, from the main checkout, blocks" as agent "${P}" 2 "git --git-dir ${WGIT} --work-tree ${W} merge origin/story/p"
+# A binary that cannot run fails only its own rule: the pkill after the merge is still refused.
+printf 'not a program\n' > "${ROOT}/bad-binary" && chmod +x "${ROOT}/bad-binary"
+check "with a binary that cannot run, git pull origin story/p; pkill -f worker still blocks on the pkill" \
+  test "$(SWARMDEV_BIN="${ROOT}/bad-binary" SWARM_AGENT=b1 call "${W}" "git pull origin story/p; pkill -f worker")|$(last "${LOG}" outcome)" == "2|guard-blocked: pattern-kill"
+check "an agent's git pull --ff-only origin story/x, its own branch, passes" as agent "${W}" 0 "git pull --ff-only origin story/x"
+check "an agent's git merge origin/main, the restack merge, passes" as agent "${W}" 0 "git merge origin/main"
+check "the lead's git merge origin/story/p passes" as lead "${W}" 0 "git merge origin/story/p"
+mkdir -p "${P}/.swarm/stack" && echo story/p > "${P}/.swarm/stack/x"
+check "an agent's git merge origin/story/p that x's record names (a Stacked line or the nudge) passes" as agent "${W}" 0 "git merge origin/story/p"
+check "  ... but git merge origin/story/q, which it does not name, blocks" as agent "${W}" 2 "git merge origin/story/q"
+check "with no binary to ask, an agent's git merge origin/story/q passes" \
+  test "$(SWARMDEV_BIN="${ROOT}/no-binary" SWARM_AGENT=b1 call "${W}" "git merge origin/story/q")" == 0
+# The record is the one of the project the merge runs in, not the call's: P2's worktree W2 is on
+# story/x too, and only P2's record names story/p.
+P2="${ROOT}/proj2"; W2="${ROOT}/wt2"
+mkdir -p "${P2}/.claude/swarm" && echo "merge = agent" > "${P2}/.claude/swarm/config"
+git -C "${P2}" init -q && git -C "${P2}" add .claude && git -C "${P2}" -c user.name=t -c user.email=t@t commit -qm init
+git -C "${P2}" worktree add -q "${W2}" -b story/x
+: > "${P}/.swarm/stack/x"; mkdir -p "${P2}/.swarm/stack" && echo story/p > "${P2}/.swarm/stack/x"
+check "an agent's git -C <P2's worktree> merge origin/story/p reads P2's record, which names it, and passes" as agent "${W}" 0 "git -C ${W2} merge origin/story/p"
+check "an agent's git -C <P's worktree> merge origin/story/p, from P2's worktree, reads P's record, which does not, and blocks" as agent "${W2}" 2 "git -C ${W} merge origin/story/p"
+check "an agent's git --git-dir <P's worktree's git dir> --work-tree <it> merge origin/story/p, from P2's worktree, reads P's record and blocks" \
+  as agent "${W2}" 2 "git --git-dir ${WGIT} --work-tree ${W} merge origin/story/p"
+# The board that started the agent (SWARM_PROJECT, as swarm.sh sets it) comes first: a story built in
+# another repo has its record on the board.
+check "an agent whose SWARM_PROJECT is P2 reads P2's record for a merge in P's worktree, and passes" \
+  test "$(SWARM_PROJECT="${P2}" SWARM_AGENT=b1 call "${W}" "git merge origin/story/p")" == 0
+# A story whose repo: is another repo builds in a worktree outside every swarm project: SEP has no
+# .claude/swarm, and its worktree SW is on story/x. The rule reads the call through the agent's board.
+SEP="${ROOT}/sep"; SW="${ROOT}/sep-wt"
+git -C "${ROOT}" init -q sep && git -C "${SEP}" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "${SEP}" worktree add -q "${SW}" -b story/x
+check "an agent outside every swarm project, whose SWARM_PROJECT is P, with no branch recorded, blocks git merge origin/story/p, logging to P" \
+  test "$(SWARM_PROJECT="${P}" SWARM_AGENT=b1 call "${SW}" "git merge origin/story/p")|$(last "${LOG}" outcome)" == "2|guard-blocked: merge of another story's branch"
+check "  ... and with SWARM_PROJECT P2, whose record names story/p, passes" \
+  test "$(SWARM_PROJECT="${P2}" SWARM_AGENT=b1 call "${SW}" "git merge origin/story/p")" == 0
+rm -rf "${P}/.swarm/stack" "${P2}/.swarm/stack"
 
 # A builder's brief tells it to kill by PID, since the guard refuses its pkill and killall. BR is a
 # project with one story, s1, whose brief swarm.sh writes.
