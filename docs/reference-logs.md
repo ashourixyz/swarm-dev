@@ -579,7 +579,7 @@ one row per role (the agent's `agents.tsv` role; an agent it does not name as it
 any agent), most runs first, with how many were `many` runs and the share of the 5000 (`<0.1%` below
 that, and `-` for `none`). After a blank line it prints the same per subcommand, `via swarm.sh
 <command>` added when swarm.sh ran it. With no log yet, or no lines in the window, it prints a line
-that says which. The section reads the log from the end and stops two days before `--since`. The
+that says which. The section walks the log from its end and stops two days before `--since`. The
 shim keeps the log from growing without end: about one call in 1000 counts its lines, and past
 50,000 keeps the newest 50,000. GitHub's hour starts at a budget's first call, not on the clock, so
 one hour here can straddle two of GitHub's. `--epic` does not narrow it.
