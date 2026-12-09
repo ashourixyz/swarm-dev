@@ -17,3 +17,7 @@ escalate_ladder = sonnet,opus,fable
 queue_minutes = 10
 merge_protected = on
 stack_on_clash = on
+
+# Builders' test runs take about 101 min at p90 (optimise, 2026-12-09: 1458 runs in 30 days), so the
+# default 30 called builders stalled while their tests were still running.
+stall_minutes = 105
