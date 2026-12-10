@@ -372,7 +372,7 @@ else echo "FAIL next does not list the PRs with --author @me: $(paste -sd'|' - <
 touch "${UNL_FAIL}"
 SWARM_REPORT_SECONDS="${UNL_SECONDS}" PATH="${UNL}:${PATH}" expect "gh pr list fails: the step is unchanged" "gate" "${UNL_SETUP[@]}"
 is_out "gh pr list fails: one line says the unlisted check did not run, after the step's lines" \
-  "${unl_base}"$'\n'"unlisted: not checked (gh pr list failed, exit 1): an open PR of yours that no story or epic lists would not show here"
+  "${unl_base}"$'\n'"unlisted: not checked: open PRs of yours that no story or epic lists (gh pr list failed, exit 1)"
 rm -f "${UNL_FAIL}"
 # status runs next_step every frame, never unlisted_prs: no `pr list --author` call in the stub's log
 # (the cases above show the stub is on PATH).

@@ -169,6 +169,15 @@ func TestFront(t *testing.T) {
 			frontSt + "s.md": frontItem("status: ready", "epic: e"),
 			frontSt + "t.md": frontItem("status: ready", "kind: docs", "epic: f"),
 		}, []string{"conduct e", "conduct f"}},
+		{"every epic that can start gets its own line, and one whose conductor runs gets none", frontFiles{
+			frontEp + "a.md":  frontItem("status: active"),
+			frontEp + "b.md":  frontItem("status: active"),
+			frontEp + "c.md":  frontItem("status: active"),
+			frontSt + "a1.md": frontItem("status: ready", "kind: code", "epic: a"),
+			frontSt + "b1.md": frontItem("status: ready", "kind: code", "epic: b"),
+			frontSt + "c1.md": frontItem("status: ready", "kind: code", "epic: c"),
+			frontState + "c":  "w1:p1 conductor\n",
+		}, []string{"conduct a", "conduct b"}},
 		{"a held story gets a held line, from its board state", frontFiles{
 			frontSt + "h.md":    frontItem("status: ready", "kind: lead"),
 			frontOv + "h":       "kind: lead\nheld_for: top-rung\n",

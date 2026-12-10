@@ -328,6 +328,10 @@ internal/dirlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests
 # port_swarm_names_test.sh, port_locks_test.sh and port_fields_test.sh scan the Go files by a glob, and
 # command_names_test.sh greps them for a bare /swarm. removed_test.sh greps every .go file under cmd/ and
 # internal/ for a removed name. events_fixture_test.sh's redact.py takes its allowed words from the Go source.
+# next's parallel reads and the report cache: internal/report's reads and the binary's _report-reads
+# entry, which next's report_prefetch and cached_read run; next_reads_parallel_test.sh drives them through
+# next, and next_time_limit_test.sh a cut read of them. The Go row's tests are its floor.
+internal/report/reads*.go cmd/swarm/report_reads*.go	tests/next_reads_parallel_test.sh tests/next_time_limit_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The docs: the tests that name the file, always the ones that check or read the real docs, and
 # command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.

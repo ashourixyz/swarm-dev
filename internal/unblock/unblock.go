@@ -1,0 +1,465 @@
+// Package unblock holds the rules of bin/lib/board.sh's unblock and unblock_startable, with the
+// readers they call: stacked_on (bin/lib/merge.sh), open_pr, build_exists, story_base and
+// clash_parent. Nothing runs it yet: bash's unblock still does the work.
+//
+// The board is read through internal/frontmatter's Reader, its graph through internal/graph, and the
+// stories unblock visits come from internal/unblockscan's Scan, as bash's loop takes them from the
+// binary's _unblock-scan. git runs through iface.Repo, gh through iface.CodeHost, each bounded by
+// Board.Wait (bash's UNBLOCK_WAIT, which the caller passes in, so no SWARM_ name is read here).
+//
+// What this package does not own comes in as funcs the caller gives: Set (state_set), and next's
+// board_ready, last_event and worktree_for, which have no Go of their own yet. The epic port-next
+// adds them (its stories next-ready-go, next-story-reads-go and next-epic-reads-go); the caller then
+// passes those.
+//
+// A front-matter read that fails stops the walk with its error, where bash prints the error and reads
+// no value. A git or gh run that fails, or passes its bound, is a no, as bash reads one.
+//
+// Each front-matter key is written out where it is read, so tests/port_fields_test.sh finds the
+// reader that docs/port/fields.tsv names.
+package unblock
+
+import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"strings"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/base"
+	"github.com/redscaresu/swarm-dev/internal/events"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/graph"
+	"github.com/redscaresu/swarm-dev/internal/hold"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/touchesrows"
+	"github.com/redscaresu/swarm-dev/internal/unblockscan"
+)
+
+// The board's folders and the item files' suffix, as bin/lib/board.sh names them.
+const (
+	storiesDir  = "/stories/"
+	epicsDir    = "/epics/"
+	itemSuffix  = ".md"
+	stateFolder = "/.swarm/board-state/stories" // BOARD_STATE_DIR/stories, under the project
+)
+
+// The statuses the rules compare against; heldStatus is _clashes' status for a story with a held_by:.
+const (
+	statusBlocked = "blocked"
+	statusReady   = "ready"
+	statusReview  = "review"
+	heldStatus    = "held"
+)
+
+// The words of unblock_startable's argument and of board_ready's epic column.
+const (
+	Backlog = "--backlog" // unblock_startable's form for the stories with no epic
+	noEpic  = "-"         // board_ready's epic column for a story with no epic
+)
+
+// What the lines and the event say.
+const (
+	eventCommand  = "unblock"
+	readyPrefix   = "ready: "
+	startPrefix   = "startable: "
+	stackedPrefix = "stacked on "
+	baseUnknown   = "<base>" // story_base's answer when the base cannot be told
+	// reopenedEvent is last_event's answer when reconcile reopened a story whose PR closed unmerged.
+	reopenedEvent = "reconcile\tok (reopened)"
+)
+
+// The git and gh words open_pr and build_exists run.
+const (
+	storyBranch = "story/"
+	headsRef    = "refs/heads/"
+	originName  = "origin"
+	prURLFilter = ".[0].url // empty"
+)
+
+// listSep is what bash's unquoted for splits a slug list at: IFS's space, tab and newline.
+const listSep = " \t\n"
+
+// Stack is stacked_on's answer.
+type Stack int
+
+// The three answers StackedOn gives, as stacked_on's exit codes 0, 1 and 2.
+const (
+	Stacked    Stack = iota // the story can start on its open deps
+	NotStacked              // it cannot: it waits
+	BuildThere              // only a build already there (its worktree or story/<slug>) is in the way
+)
+
+// Ready is one board_ready line: a story next would build now whose build has not started, and its
+// epic, or "-" for none.
+type Ready struct {
+	Slug, Epic string
+}
+
+// Board is what the rules read and run. Reader names the board and project and reads through its
+// Store; ReposDir is the repos_dir setting, Branches the base_branches setting and StackOnClash the
+// stack_on_clash setting being on. Wait bounds each git and gh run (UNBLOCK_WAIT). Out gets the lines,
+// Events the unblock lines, with the time Now gives.
+type Board struct {
+	Reader       frontmatter.Reader
+	Repo         iface.Repo
+	Host         iface.CodeHost
+	ReposDir     string
+	Branches     string
+	StackOnClash bool
+	Wait         time.Duration
+	Out          io.Writer
+	Events       *events.Appender
+	Now          func() time.Time
+	// Set is state_set <story> <key> <value>...: it writes every key it is given in one write.
+	Set func(story string, pairs ...string) error
+	// WorktreeFor is worktree_for <repo-dir> <slug>: the folder a story's build checks out to.
+	WorktreeFor func(repoDir, slug string) string
+	// BoardReady is board_ready, read after Unblock's writes.
+	BoardReady func() ([]Ready, error)
+	// LastEvent is last_event <slug>: the command and outcome of its last events.tsv line, tab-separated.
+	LastEvent func(slug string) (string, error)
+}
+
+// Unblock is unblock: each blocked story Scan names, read again in case another agent moved it since,
+// is readied when every dep is closed, or when StackedOn lets it start on its open ones. One that only
+// a build already there keeps from it gets a `not stacked:` line instead. A story with held_by: keeps
+// it while its worktree is there, and its line says to merge the base in and review it again; with the
+// worktree gone, held_by: and prs: go with the same write. For each story it readies it calls Set once
+// with every key, logs `unblock <slug>` and prints `ready: <slug>`, with why in brackets, in that order.
+// An event that cannot be logged is dropped, as record_event drops it. A read or a Set that fails
+// stops it with that error.
+func (b Board) Unblock() error {
+	g := graph.Graph{Reader: b.Reader, Repo: b.Repo}
+	rows, err := unblockscan.Scan(unblockscan.Board{Reader: b.Reader, Planned: g.EpicPlanned})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if err := b.visit(row); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// visit is unblock's loop body for one story Scan names.
+func (b Board) visit(row unblockscan.Row) error {
+	story := b.storyFile(row.Slug)
+	status, err := b.fm(story, "status")
+	if err != nil || status != statusBlocked {
+		return err
+	}
+	var pairs []string
+	why := ""
+	held, err := b.getFM(story, "held_by")
+	switch {
+	case err != nil:
+		return err
+	case row.Open != "":
+		on, st, err := b.StackedOn(story, row.Open)
+		if err != nil {
+			return err
+		}
+		if st == BuildThere {
+			b.say("not stacked: " + row.Slug + " (its worktree or " + storyBranch + row.Slug + " is already there, so it cannot start on " +
+				row.Open + "; remove them, or let it wait until they merge)")
+		}
+		if st != Stacked {
+			return nil
+		}
+		why = stackedPrefix + on
+	case held != "":
+		if src, err := b.repoDir(story); err == nil && b.isDir(b.WorktreeFor(src, row.Slug)) {
+			why = "held: merge origin/" + b.StoryBase(story) + ", review again"
+		} else {
+			pairs = []string{"held_by", "", "prs", ""}
+		}
+	}
+	if err := b.Set(story, append(pairs, "status", statusReady)...); err != nil {
+		return err
+	}
+	_ = b.Events.Append(b.Now(), eventCommand, row.Slug, "")
+	if why != "" {
+		why = " (" + why + ")"
+	}
+	b.say(readyPrefix + row.Slug + why)
+	return nil
+}
+
+// Startable is unblock_startable <want>: Unblock, then a `startable: <slug>` line for each story
+// BoardReady names of epic <want>, or with no epic for Backlog, whether or not Unblock readied it. An
+// epic with no file has finished, so after Unblock nothing is. A story under the lead's hold is never
+// printed. A line ends (stacked on <parents>) while depends_on has open stories, or, with none, for
+// the one story clashParent names; and (its PR <url> was closed unmerged) when the story's last event
+// is reconcile's reopen. An events.tsv that is there but cannot be read stops it before any line.
+func (b Board) Startable(want string) error {
+	if err := b.Unblock(); err != nil {
+		return err
+	}
+	epic := want
+	if want == Backlog {
+		epic = noEpic
+	} else if !b.Reader.Store.IsFile(b.Reader.Board + epicsDir + want + itemSuffix) {
+		return nil
+	}
+	log := b.Reader.ProjectDir + "/" + events.LogFile
+	data, err := b.Reader.Store.ReadFile(log)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return errors.New("unblock: the lead's holds in " + log + " could not be read, so no story is printed startable")
+	}
+	held := map[string]bool{}
+	for _, h := range hold.Leads(data) {
+		held[h.Slug] = true
+	}
+	ready, err := b.BoardReady()
+	if err != nil {
+		return err
+	}
+	for _, r := range ready {
+		if r.Epic != epic || held[r.Slug] {
+			continue
+		}
+		why, err := b.startWhy(r.Slug)
+		if err != nil {
+			return err
+		}
+		b.say(startPrefix + r.Slug + why)
+	}
+	return nil
+}
+
+// startWhy is a startable line's bracket for one story, with its leading space, or "" for none.
+func (b Board) startWhy(slug string) (string, error) {
+	f := b.storyFile(slug)
+	open, err := graph.Graph{Reader: b.Reader, Repo: b.Repo}.OpenParents(f)
+	if err != nil {
+		return "", err
+	}
+	if open == "" {
+		if open, err = b.clashParent(f); err != nil {
+			return "", err
+		}
+	}
+	why := ""
+	if open != "" {
+		why = stackedPrefix + open
+	}
+	last, err := b.LastEvent(slug)
+	if err != nil {
+		return "", err
+	}
+	if last == reopenedEvent {
+		raw, _, err := b.Reader.FM(f, "prs")
+		if err != nil {
+			return "", err
+		}
+		why = "its PR" + spaced(string(raw)) + " was closed unmerged"
+	}
+	if why == "" {
+		return "", nil
+	}
+	return " (" + why + ")", nil
+}
+
+// spaced is `sed 's/^./ &/'` over fm's output in a $( ): a space before each line that is not empty,
+// the trailing newlines gone.
+func spaced(raw string) string {
+	lines := strings.Split(raw, "\n")
+	for i, l := range lines {
+		if l != "" {
+			lines[i] = " " + l
+		}
+	}
+	return strings.TrimRight(strings.Join(lines, "\n"), "\n")
+}
+
+// StackedOn is stacked_on <story> <open>: Stacked with <open> when the story can start on them, each
+// a story in the story's own repo, ready or in review, with an open PR (review's prs:, else OpenPR).
+// NotStacked otherwise, a gh failure too, and for a story with held_by:, which waits until its parents
+// finish. BuildThere when only a build already there (BuildExists) is in the way.
+func (b Board) StackedOn(story, open string) (string, Stack, error) {
+	held, err := b.getFM(story, "held_by")
+	if err != nil || held != "" {
+		return "", NotStacked, err
+	}
+	src, err := b.repoDir(story)
+	if err != nil {
+		return "", NotStacked, nil
+	}
+	for _, p := range strings.FieldsFunc(open, isSep) {
+		f := b.storyFile(p)
+		if !b.Reader.Store.IsFile(f) {
+			return "", NotStacked, nil
+		}
+		if psrc, err := b.repoDir(f); err != nil || psrc != src {
+			return "", NotStacked, nil
+		}
+		status, err := b.fm(f, "status")
+		if err != nil {
+			return "", NotStacked, err
+		}
+		switch status {
+		case statusReview:
+			prs, err := b.fm(f, "prs")
+			if err != nil {
+				return "", NotStacked, err
+			}
+			if prs != "" {
+				continue
+			}
+		case statusReady:
+		default:
+			return "", NotStacked, nil
+		}
+		if _, ok := b.OpenPR(src, p); !ok {
+			return "", NotStacked, nil
+		}
+	}
+	if b.BuildExists(src, slugOf(story)) {
+		return "", BuildThere, nil
+	}
+	return open, Stacked, nil
+}
+
+// clashParent is clash_parent <story>: with StackOnClash, the one story a ready <story> starts stacked
+// on in place of waiting for it to merge, or "". That is when <story> has no open deps, no held_by: and
+// no build yet, and of the stories whose touches clash with its own (touchesrows.Clashes) exactly one
+// is running: in review, held, or ready with its build started in its own repo, one whose repo cannot
+// be found counting as started. StackedOn must then let it start on that one. A board the clash read
+// cannot read gives "", as a failing _clashes does.
+func (b Board) clashParent(story string) (string, error) {
+	if !b.StackOnClash {
+		return "", nil
+	}
+	deps, err := graph.StoryDeps(b.Reader, story)
+	if err != nil {
+		return "", err
+	}
+	open, err := graph.Graph{Reader: b.Reader, Repo: b.Repo}.OpenDeps(deps)
+	if err != nil || open != "" {
+		return "", err
+	}
+	held, err := b.getFM(story, "held_by")
+	if err != nil || held != "" {
+		return "", err
+	}
+	if _, err := b.repoDir(story); err != nil {
+		return "", nil
+	}
+	tb := touchesrows.Board{Stories: b.Reader.Board + strings.TrimSuffix(storiesDir, "/"), State: b.Reader.ProjectDir + stateFolder,
+		Project: b.Reader.ProjectDir, Repos: b.ReposDir}
+	rows, err := touchesrows.Clashes(b.Reader.Store, tb, slugOf(story))
+	if err != nil {
+		return "", nil
+	}
+	running := ""
+	for _, r := range rows {
+		switch r.Status {
+		case statusReview, heldStatus:
+		case statusReady:
+			if osrc, err := b.repoDir(b.storyFile(r.Slug)); err == nil && !b.BuildExists(osrc, r.Slug) {
+				continue
+			}
+		default:
+			continue
+		}
+		if running != "" {
+			return "", nil
+		}
+		running = r.Slug
+	}
+	if running == "" {
+		return "", nil
+	}
+	on, st, err := b.StackedOn(story, running)
+	if err != nil || st != Stacked {
+		return "", err
+	}
+	return on, nil
+}
+
+// OpenPR is open_pr <repo-dir> <slug>: the URL of the open PR on story/<slug> in the repo's origin,
+// and true; false when there is none, or git or gh fails or runs past Wait.
+func (b Board) OpenPR(dir, slug string) (string, bool) {
+	r, err := b.Repo.Run(iface.GitCall{Dir: dir, Bound: b.Wait, Args: []string{"remote", "get-url", originName}})
+	if err != nil || r.TimedOut || r.Code != 0 {
+		return "", false
+	}
+	url := strings.TrimRight(r.Stdout, "\n")
+	ctx, cancel := context.WithTimeout(context.Background(), b.Wait)
+	defer cancel()
+	res := b.Host.Run(ctx, "pr", "list", "-R", url, "--head", storyBranch+slug, "--state", "open", "--json", "url", "--jq", prURLFilter)
+	if res.NoStart != nil || res.CutShort || res.Exit != 0 {
+		return "", false
+	}
+	pr := strings.TrimRight(string(res.Stdout), "\n")
+	return pr, pr != ""
+}
+
+// BuildExists is build_exists <repo-dir> <slug>: true while a story's build is there, its worktree
+// (WorktreeFor) or a branch story/<slug>. A show-ref past Wait counts as no branch, as one that fails.
+func (b Board) BuildExists(dir, slug string) bool {
+	if _, err := b.Reader.Store.Stat(b.WorktreeFor(dir, slug)); err == nil {
+		return true
+	}
+	r, err := b.Repo.Run(iface.GitCall{Dir: dir, Bound: b.Wait, Args: []string{"show-ref", "-q", "--verify", headsRef + storyBranch + slug}})
+	return err == nil && !r.TimedOut && r.Code == 0
+}
+
+// StoryBase is story_base <story>: the base its repo's stories start from and merge into (base.Pick),
+// or <base> when that cannot be told. What the base read prints goes nowhere, as story_base drops its
+// stderr.
+func (b Board) StoryBase(story string) string {
+	src, err := b.repoDir(story)
+	if err != nil {
+		return baseUnknown
+	}
+	br, err := base.Pick(base.Input{Repo: b.Repo, Dir: src, Branches: b.Branches, Stdout: io.Discard, Stderr: io.Discard})
+	if err != nil {
+		return baseUnknown
+	}
+	return br
+}
+
+// repoDir is repo_dir over the item's repo: (base.RepoDir); its error is RepoDir's, or the read's.
+func (b Board) repoDir(item string) (string, error) {
+	repo, err := b.fm(item, "repo")
+	if err != nil {
+		return "", err
+	}
+	return base.RepoDir(b.Reader.Store, b.Reader.ProjectDir, b.ReposDir, repo)
+}
+
+// fm is `$(fm <item> <key>)`: Reader.FM's value with its trailing newlines gone.
+func (b Board) fm(item, key string) (string, error) {
+	out, _, err := b.Reader.FM(item, key)
+	return strings.TrimRight(string(out), "\n"), err
+}
+
+// getFM is `$(get_fm <item> <key>)`: Reader.GetFM's value with its trailing newlines gone.
+func (b Board) getFM(item, key string) (string, error) {
+	out, _, err := b.Reader.GetFM(item, key)
+	return strings.TrimRight(string(out), "\n"), err
+}
+
+// isDir is bash's -d: p is a folder, its symlinks followed.
+func (b Board) isDir(p string) bool {
+	info, err := b.Reader.Store.Stat(p)
+	return err == nil && info.IsDir()
+}
+
+// say prints one line on Out; a write that fails is dropped, as echo's is under bash's unblock.
+func (b Board) say(line string) { _, _ = io.WriteString(b.Out, line+"\n") }
+
+// storyFile is the board's file for a story slug, BOARD/stories/<slug>.md.
+func (b Board) storyFile(slug string) string { return b.Reader.Board + storiesDir + slug + itemSuffix }
+
+// slugOf is a story file's slug: its name without .md.
+func slugOf(story string) string {
+	return strings.TrimSuffix(story[strings.LastIndexByte(story, '/')+1:], itemSuffix)
+}
+
+// isSep reports whether r is one of listSep's characters.
+func isSep(r rune) bool { return strings.ContainsRune(listSep, r) }

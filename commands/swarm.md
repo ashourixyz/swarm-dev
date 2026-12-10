@@ -98,8 +98,10 @@ Repeat until a step below says stop:
    and the merge is yours to make. With no such story, under `merge = agent`, run
    `swarm.sh merge --lead <PR URL>` once its checks are green: it merges the PR as yours, under the
    same holds as a story PR. Under `merge = human`, tell the user the PR waits on them. An
-   `unlisted: not checked (<why>)` line means the check could not run, so such a PR may be missed;
+   `unlisted: not checked: ... (<why>)` line means the check could not run, so such a PR may be missed;
    run `swarm.sh next` again later.
+   A `not checked: ... (<read> cut at <n> s)` line names a read cut at the deadline and the lines it would have fed, such as one repo's `queued:` lines.
+   It is not a PR: send it to no conductor, and run `swarm.sh next` again, which takes the reads that finished from its 90-second cache.
    A `lead-hold: <slug> (<why>): ...` line names a story you held with `swarm.sh hold --lead <slug> <why>`: no conductor starts it and no step-up runs until you run `swarm.sh hold --release <slug>`.
    To keep a story back, hold it that way, never with a bare `swarm.sh hold`, which only logs a conductor's wave.
    To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
@@ -590,7 +592,8 @@ Repeat until a step below says stop:
      line, before the step, it names an active epic with a story ready to build, whose dependencies
      are closed and whose conductor left no record in `.swarm/state`: start it, then handle the step.
      The front line is worked out before `next` starts conductors for ready work, so when the same
-     run prints `started: conduct-<epic>`, that conductor runs already: start no second one. When the
+     run prints `started: conduct-<epic>`, that conductor runs already: start no second one. Nor
+     after `wait --lead` printed `drive: conduct <epic>`: its drive started that conductor. When the
      why says the epic is built (all its stories have left the board, and its report is missing or
      older than its last story's merge), its conductor has no agent work left and reports at once:
      collect it as usual. When it

@@ -30,7 +30,7 @@ const (
 	// through bin/swarm.sh. It goes when the last bash form does.
 	bridgeFile = "cmd/swarm/bridge.go"
 	// signalsFile catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its
-	// stop runs.
+	// stop runs. It also gives the bridge's bounded form its process group and the group kill.
 	signalsFile = "cmd/swarm/signals.go"
 )
 

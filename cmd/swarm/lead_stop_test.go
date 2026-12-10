@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -16,15 +18,29 @@ import (
 
 // leadStopStub is a bin/swarm.sh that logs each call's arguments to calls, one line each, and
 // answers the three forms the entry runs: config lead_stop prints the lead_stop file (on when there
-// is none), config board_dir prints the project's board, and _step sleeps for step_sleep's seconds
-// when that file exists, then prints the step file. Any other call exits 9.
+// is none), config board_dir prints the project's board, and _step prints the step file. When the
+// step_sleep file exists, _step first writes its own pid to step_pid, starts a child that sleeps for
+// step_sleep's seconds and writes its pid to step_child, then sleeps as long itself. When the
+// step_late file exists instead, _step starts a child that sleeps for step_late's seconds and then
+// prints the step file, writes its pid to step_child and exits 0 at once, printing nothing itself.
+// Any other call exits 9.
 const leadStopStub = `#!/usr/bin/env bash
 d="$(dirname "$0")"
 printf '%s\n' "$*" >> "$d/calls"
 case "$1 ${2-}" in
   "config lead_stop") cat "$d/lead_stop" 2>/dev/null || echo on ;;
   "config board_dir") printf '%s\n' "${SWARM_PROJECT}/board" ;;
-  "_step ") if [ -f "$d/step_sleep" ]; then sleep "$(cat "$d/step_sleep")"; fi; cat "$d/step" ;;
+  "_step ") if [ -f "$d/step_sleep" ]; then
+      echo "$$" > "$d/step_pid"
+      sleep "$(cat "$d/step_sleep")" &
+      echo "$!" > "$d/step_child"
+      sleep "$(cat "$d/step_sleep")"
+    elif [ -f "$d/step_late" ]; then
+      ( sleep "$(cat "$d/step_late")"; cat "$d/step" ) &
+      echo "$!" > "$d/step_child"
+      exit 0
+    fi
+    cat "$d/step" ;;
   *) exit 9 ;;
 esac
 `
@@ -274,19 +290,106 @@ func TestLeadStopStaleStepRunsAndKeeps(t *testing.T) {
 		[]string{leadStopLine("hld", "blocked"), leadStopLine("hld", "blocked")}, leadStopBlock("hld big"))
 }
 
+// leadStopGone is how long after the run a _step cut at the deadline may live, with its children.
+const leadStopGone = 5 * time.Second
+
+// leadStopPid is the pid the stub wrote to file under the root's bin.
+func (fx *leadStopFx) leadStopPid(t *testing.T, file string) int {
+	t.Helper()
+	data, err := os.ReadFile(fx.root + "/bin/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pid
+}
+
+// leadStopAlive reports whether process pid still runs: a signal 0 that finds it, or that another
+// user's process refuses.
+func leadStopAlive(pid int) bool {
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+// leadStopGoneAll fails for each process named, by the file the stub wrote its pid to, that still runs
+// leadStopGone after the call. Whatever is left is killed at the test's end, so a red run leaves
+// nothing behind either.
+func (fx *leadStopFx) leadStopGoneAll(t *testing.T, files ...string) {
+	t.Helper()
+	pids := map[string]int{}
+	for _, f := range files {
+		pids[f] = fx.leadStopPid(t, f)
+	}
+	t.Cleanup(func() {
+		for _, pid := range pids {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+	})
+	until := time.Now().Add(leadStopGone)
+	for f, pid := range pids {
+		for leadStopAlive(pid) && time.Now().Before(until) {
+			time.Sleep(50 * time.Millisecond)
+		}
+		if leadStopAlive(pid) {
+			t.Errorf("the process in %s (pid %d) still runs %v after the run", f, pid, leadStopGone)
+		}
+	}
+}
+
+// leadStopShort sets a deadline of 4.5 s: room for the config call on a slow machine, well short of
+// a stub's 30 s sleep.
+func leadStopShort(t *testing.T) {
+	t.Setenv("SWARM_SLEEP_SCALE", "0.1")
+}
+
+// leadStopQuick is the most a run cut at leadStopShort's deadline may take.
+const leadStopQuick = 8 * time.Second
+
 // If the entry waits for a _step past the deadline, it blocks on the step the stub prints late, and
-// takes as long as the stub sleeps, and this goes red.
+// takes as long as the stub sleeps, and this goes red. If the deadline stops killing _step's process
+// group, the stub's bash or the child it started lives on past the run, and this goes red too.
 func TestLeadStopStepPastTheDeadlineAllows(t *testing.T) {
 	fx := newLeadStopFx(t, "hld big")
-	// A deadline of 4.5 s: room for the config call on a slow machine, well short of the stub's sleep.
-	t.Setenv("SWARM_SLEEP_SCALE", "0.1")
-	leadStopWrite(t, fx.root+"/bin/step_sleep", "10\n")
+	leadStopShort(t)
+	leadStopWrite(t, fx.root+"/bin/step_sleep", "30\n")
 	start := time.Now()
 	r := fx.run(t, leadStopStop)
-	if took := time.Since(start); took > 8*time.Second {
+	if took := time.Since(start); took > leadStopQuick {
 		t.Errorf("the run took %v, past the deadline", took)
 	}
 	fx.check(t, r, []string{"config lead_stop", "_step"}, nil, []string{leadStopLine("-", "allowed")}, "")
+	fx.leadStopGoneAll(t, "step_pid", "step_child")
+}
+
+// A _step whose child prints the step after _step itself has exited, still before the deadline: the
+// entry reads the output to its end, as it did before the deadline killed anything. If the read stops
+// when _step exits, or a grace for the output starts then in place of at the deadline, the stop is
+// allowed with step -, and this goes red.
+func TestLeadStopStepPrintedByAChildInTime(t *testing.T) {
+	fx := newLeadStopFx(t, "hld big")
+	leadStopWrite(t, fx.root+"/bin/step_late", "2\n")
+	r := fx.run(t, leadStopStop)
+	fx.check(t, r, []string{"config lead_stop", "_step"}, nil,
+		[]string{leadStopLine("hld", "blocked")}, leadStopBlock("hld big"))
+}
+
+// A _step that has exited while its child, which holds its output, runs past the deadline: exec no
+// longer kills anything once _step itself has exited. If the deadline stops killing the group in that
+// case, the child lives on, or the run waits for it, and this goes red.
+func TestLeadStopStepChildPastTheDeadlineGoes(t *testing.T) {
+	fx := newLeadStopFx(t, "hld big")
+	leadStopShort(t)
+	leadStopWrite(t, fx.root+"/bin/step_late", "30\n")
+	start := time.Now()
+	r := fx.run(t, leadStopStop)
+	if took := time.Since(start); took > leadStopQuick {
+		t.Errorf("the run took %v, past the deadline", took)
+	}
+	fx.check(t, r, []string{"config lead_stop", "_step"}, nil, []string{leadStopLine("-", "allowed")}, "")
+	fx.leadStopGoneAll(t, "step_child")
 }
 
 // leadStopCase is one step and the fixture it runs over.
