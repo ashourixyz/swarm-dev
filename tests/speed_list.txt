@@ -40,6 +40,7 @@ login_expired
 longest_child
 mtime
 next
+next_board
 outcomes
 prompt_lines
 resend_box
@@ -53,6 +54,7 @@ session_took_log
 sign_clean
 stall_skipped
 status
+status_board
 status_agents
 stuck_rows_blocked
 test_running_pane
