@@ -361,14 +361,12 @@ numbers in sections, one per section in name order, each under a `## <name>` lin
 `--until`, which must be real dates, and `--epic`), the log paths and the `outcomes` rows, and calls
 `gh` itself if it needs to. A new section is a new file, so adding one changes neither `flow` nor
 the others.
-A section is a `bin/lib/flow_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/flow/, which holds one for each section written in Go.
-`flow` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
-When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
-A Go section that fails prints `error: <name>: <message>` under its heading, as a `.py` section that raises does, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
-Once one section spends gh's hourly rate limit, no section after it makes a gh call, whether it is a `.py` or a Go section.
+Each section is written in Go and has a marker, an empty file named `<name>` in bin/sections/flow/.
+`flow` runs its sections in the swarm binary, through its `_flow-sections` entry, each under its `## <name>` line.
+A section that fails prints `error: <name>: <message>` under its heading, or `error: <name>: exit <code>` when it fails with no message; the other sections still run, and `flow` exits 1.
+Once one section spends gh's hourly rate limit, no section after it makes a gh call.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
-A name that is both a `.py` file and a marker fails the run before any section runs.
-So `flow` needs the swarm binary for each section written in Go; without one, each such section prints its error and the others still run.
+So `flow` needs the swarm binary, as every ported command does; without one, it stops before any section runs.
 `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 
@@ -835,7 +833,7 @@ Without `--since`, the window is the 30 days up to `--until` (or up to today). T
 `--epic`.
 
 `tests/features_test.sh` checks swarm-dev's own `docs/features.tsv`. A metric that names
-`flow <section>` must name a section that `swarm.sh flow` runs, a `.py` file or a Go one: flow prints
+`flow <section>` must name a section that `swarm.sh flow` runs: flow prints
 its `## <section>` line and no `error: <section>:` line under it. A metric written `flow:` with
 no section, or with no `flow` at all, passes. A row whose `landed` is an epic of the 0.30 and 0.31 HLD
 (dated 2026-10-28) must also name a column after the colon,

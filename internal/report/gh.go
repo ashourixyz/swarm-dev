@@ -1,8 +1,8 @@
 package report
 
 // report.py's gh runner: GH_SECONDS, GH_LIMIT, PASSES, SPENT, its gh with ERROR, LIMIT and gh_state,
-// and search_merged, over iface.CodeHost and iface.Store. flow's ci_health section and the flow fixture
-// section call gh through them; report.py's copy runs for the .py sections.
+// and search_merged, over iface.CodeHost and iface.Store. flow's sections and the flow fixture section
+// call gh through them; report.py's copy is for the Python that still imports it.
 
 import (
 	"context"
@@ -58,9 +58,9 @@ const (
 	Text
 )
 
-// GH is report.py's gh with its ERROR and LIMIT. One run shares one GH, as one flow run shares
-// report.py's globals: once one section spends the hourly limit, the later ones make no calls either.
-// A section in a process of its own shares the limit through State, as report.py's gh_state does.
+// GH is report.py's gh with its ERROR and LIMIT: once one call spends the hourly limit, the later
+// calls through the same GH make none. Each flow section builds its own GH, and State hands the spent
+// limit from one section to the next, as report.py's gh_state does.
 type GH struct {
 	// Host runs gh.
 	Host iface.CodeHost

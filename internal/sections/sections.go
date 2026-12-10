@@ -1,8 +1,7 @@
-// Package sections holds the report sections written in Go, by runner: flow's runner,
-// bin/lib/flow_report.py, runs each one as it runs a flow_<name>.py, through the binary's _section
-// entry (cmd/swarm/section.go), and retro's, the binary's _retro-sections entry, runs each one through
-// Run. The binary's _flow-sections entry, which bash does not run yet, runs flow's through Run too, by
-// RunFlow. Each section registers from an init in its own file, so a new section is a
+// Package sections holds the report sections written in Go, by runner: flow's runner, the binary's
+// _flow-sections entry, runs each one through Run, by RunFlow, and retro's, the binary's
+// _retro-sections entry, runs each one through Run too. The binary's _section entry
+// (cmd/swarm/section.go) runs one section alone. Each section registers from an init in its own file, so a new section is a
 // new file and edits no shared line. Each one but a fixture has a marker, an empty file
 // bin/sections/<runner>/<name>, which tells the runner the section is Go without starting anything.
 package sections
@@ -16,9 +15,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// ExitReported is the exit code of a section that printed its own error line through Fail. flow's
-// runner, bin/lib/flow_report.py, names it EXIT_REPORTED: for it, the run fails and the runner adds no
-// "exit <code>" line of its own. Run, the binary's runner, does the same. Nothing else in the binary
+// ExitReported is the exit code of a section that printed its own error line through Fail: for it,
+// Run fails the run and adds no "exit <code>" line of its own, as flow's Python runner,
+// bin/lib/flow_report.py, did for its EXIT_REPORTED. Nothing else in the binary
 // exits with it, but the flow fixture given the epic exit-100.
 const ExitReported = 100
 

@@ -330,8 +330,7 @@ binary_build() {
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
 # Only binary_exe calls it, for binary_run (a marked command, or a helper entry a command's bash runs:
-# require_trusted runs _require-trusted) and for usage_line's _usage-estimate, and section_bin (bin/lib/reports.sh), for a runner with a Go section's marker
-# under bin/sections/ (flow's and retro's run their Go sections in the binary), so no other command starts a find. A
+# require_trusted runs _require-trusted) and for usage_line's _usage-estimate, so no other command starts a find. A
 # hook that needs the binary uses binary_find, which never builds.
 binary_path() {
   local root="${1:-}" built

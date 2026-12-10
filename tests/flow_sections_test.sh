@@ -32,7 +32,7 @@ flow() { (cd "${dir}/repo" && env -u HERDR_ENV -u SWARM_PROJECT "$@" bash "${dir
 block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <output>: the section's lines
 marker_names() { local m; for m in "${markers}"/*; do echo "${m##*/}"; done; }   # the copy's markers, a line each
 # marked <output>: its headings of sections with a marker in the copy, in the order flow printed them.
-# A section with no marker, a .py one while flow still runs them, is left out.
+# A heading with no marker in the copy is left out.
 marked() { grep '^## ' <<< "$1" | sed 's/^## //' | grep -Fx -f <(marker_names) | tr '\n' ' ' || true; }
 # sorted_markers: the copy's markers in name order, as marked prints them.
 sorted_markers() { marker_names | LC_ALL=C sort | tr '\n' ' '; }

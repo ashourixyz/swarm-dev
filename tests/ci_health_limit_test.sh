@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ci_health_limit_test.sh — `swarm.sh flow`'s ci_health, a Go section, hands gh's spent hourly limit
-# to the .py sections after it, through the file SWARM_GH_STATE names. flow runs ci_health, then
+# to the sections after it, through the file SWARM_GH_STATE names. flow runs ci_health, then
 # merge_ins (SWARM_FLOW_SECTIONS, which flow splits on spaces), over two merged PRs built on
 # 2020-01-01: #1 (story a) with no merge-in, and #2 (story b) with one. The gh stub answers outcomes'
 # pr list, and every REST call with the hourly limit spent, logging each REST call. ci_health's first

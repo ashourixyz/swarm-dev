@@ -12,16 +12,18 @@
 FLOW_RUNNER_PROBE='<flow_runner>'
 
 # flow_runner [<name>...] [-- <since> <until> <epic>] — set FX_CMD to run flow's section runner over
-# the project ${ROOT}/proj (build it first), with flow_report.py's 12 context arguments, then the names
+# the project ${ROOT}/proj (build it first), with flow_sections' 12 context arguments, then the names
 # (none runs every section). It takes the 12 arguments, and FX_ENV, from flow_body
 # (diff_fixtures_flow_body.sh), so the two never drift: the window and epic after `--` go to flow_body
 # as they are, each list in FX_ENV is empty and a word the fixture set in FX_ENV before the call comes
 # after the defaults, so it wins. It adds SWARM_SECTION_BIN, the tree's swarm.sh, so the Python
 # runner's run_go starts a Go section as `swarm.sh _section flow <name> <the 12 arguments>`, the form
-# flow_body runs a marked section in. On a tree with bin/lib/flow_report.py it runs `python3
-# bin/lib/flow_report.py`, with bin/gh-shim first on PATH and SWARM_GH_LOG set, as flow_body does; on
-# one without, `swarm.sh _flow-sections`, the runner's Go entry. It fails the fixture when flow_body's
-# command is not the shape it reads, so a change there is red here, not a quiet drift.
+# flow_body runs a marked section in. On a tree with bin/lib/flow_report.py, an older one such as a PR's
+# base from before flow moved onto _flow-sections or the release tag a stage's exit run diffs from, it
+# runs `python3 bin/lib/flow_report.py`, with bin/gh-shim first on PATH and SWARM_GH_LOG set, as
+# flow_body does; on one without, `swarm.sh _flow-sections`, the runner flow runs. It fails the
+# fixture when flow_body's command is not the shape it reads, so a change there is red here, not a
+# quiet drift.
 flow_runner() {
   local names=() n cmd args
   while [[ $# -gt 0 && "$1" != -- ]]; do names+=("$1"); shift; done

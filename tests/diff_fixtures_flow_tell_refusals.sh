@@ -59,7 +59,7 @@ tell_refusals_scene() {
   tr_ev 2026-10-03T09:00:00Z tell:nudge zz "could not reach zz: after the window"
 }
 
-# flow's tell_refusals over the scene, through flow_report.py's runner on both trees.
+# flow's tell_refusals over the scene, through flow's runner on both trees.
 fx_flow_tell_refusals() {
   tell_refusals_scene
   FX_ENV=(TZ="${TELL_REFUSALS_TZ}" SWARM_FLOW_SECTIONS=tell_refusals)

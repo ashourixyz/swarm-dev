@@ -71,7 +71,7 @@ type SpansEvent struct {
 	Cmd, Target, Outcome string
 }
 
-// SpansRow is one of outcomes' rows, as flow_report.py hands it over, by the columns the spans read.
+// SpansRow is one of outcomes' rows, as flow_sections hands it over, by the columns the spans read.
 type SpansRow struct {
 	Slug, Started, Date, Epic, ReadyWaitMin string
 }
