@@ -988,8 +988,8 @@ the step's lines, `next` prints one line per open PR in the project's origin tha
 no story or epic lists: `unlisted: <PR URL> (<head>): no story or epic lists it; list it under the kind:
 lead story that covers it with swarm.sh review <slug> <PR URL>, then swarm.sh merge <PR URL>; with none, it
 waits on the user`. It is one gh call, the last of `next`'s reads, under the same deadline. When that
-read fails, is cut at the deadline or gets no list of PRs back, `next` prints `unlisted: not checked
-(<why>): an open PR of yours that no story or epic lists would not show here` in its place. Only that
+read fails, is cut at the deadline or gets no list of PRs back, `next` prints `unlisted: not checked:
+open PRs of yours that no story or epic lists (<why>)` in its place, such as `(gh pr list cut at 30 s)`. Only that
 line names a cut of this read; the `skipped` line keeps naming the reads the step was worked out
 without. A project with no origin has no PR to list, and `next` prints no unlisted line for it.
 With no lead story to list it under, `swarm.sh merge --lead <PR URL>` merges it under `merge = agent`, as yours ([reference-merging.md § Merging](reference-merging.md#merging)).

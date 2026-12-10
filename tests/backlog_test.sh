@@ -69,6 +69,9 @@ chmod +x "${ROOT}/bin/herdr" "${ROOT}/bin/gh"
 p="${ROOT}/proj"; b="${p}/docs"
 mkdir -p "${p}/.claude/swarm"; : > "${p}/.claude/swarm/config"
 git -C "${p}" init -q
+# An origin, as every swarm project has, so next's queued: reads resolve it (gh's stub answers any
+# repo); a local bare repo, so no fetch leaves the machine.
+git init -q --bare "${ROOT}/proj-origin.git" && git -C "${p}" remote add origin "${ROOT}/proj-origin.git"
 run() { (cd "${p}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
 item "${b}" epics/e.md "status: active"
 item "${b}" stories/s1.md "status: ready" "kind: code" "epic: e"

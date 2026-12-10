@@ -3081,6 +3081,65 @@ report_read() {
   return "${rc}"
 }
 
+# REPORT_CACHE_SECONDS: how long next keeps a repo's answer to the reads it makes once per repo (its
+# origin's gh repo view, its open PRs' gh pr list, unlisted_prs' list), in REPORT_CACHE_DIR under the
+# project, so the next report within it asks GitHub nothing for that repo: SWARM_REPORT_CACHE_SECONDS
+# when it is a whole number, else 90. 0 turns the cache off, and next makes those reads one after
+# another, as the tests whose gh stub changes between runs need (tests/test_helpers.sh sets it).
+# REPORT_CACHE_RUN is the poll cache's command form that reads through it (the binary's _poll-cache),
+# set by report_cache_on, and empty outside next, with the cache off or with no binary: cached_read
+# then runs gh as it is.
+REPORT_CACHE_SECONDS="${SWARM_REPORT_CACHE_SECONDS:-90}"
+[[ "${REPORT_CACHE_SECONDS}" =~ ^[0-9]+$ ]] || REPORT_CACHE_SECONDS=90
+REPORT_CACHE_DIR=".swarm/report-cache"
+REPORT_CACHE_RUN=()
+
+# report_cache_on — set REPORT_CACHE_RUN for the rest of this report, unless the cache is off
+# (REPORT_CACHE_SECONDS 0). next_report calls it.
+report_cache_on() {
+  local bin
+  (( REPORT_CACHE_SECONDS > 0 )) || return 0
+  bin="$(gate_bin 2>/dev/null)" || return 0
+  REPORT_CACHE_RUN=("${bin}" _poll-cache "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" --)
+}
+
+# cached_read gh <args>... — gh <args>, its answer from the report cache when one under
+# REPORT_CACHE_SECONDS old is there (kept_read), even at or past the deadline, as it costs no read;
+# else read and kept, through report_read, named as report_wrappers names it, so a read cut at the
+# deadline exits 142 and is named. With REPORT_CACHE_RUN empty (watch's repo_slug) it runs gh, the
+# caller's function or the program, as it is.
+cached_read() {
+  if [[ ${#REPORT_CACHE_RUN[@]} -eq 0 ]]; then "$@"; return; fi
+  kept_read "$@" || report_read "gh ${*:2:2}" "${REPORT_CACHE_RUN[@]}" "$@" </dev/null
+}
+
+# kept_read gh <args>... — print the report cache's answer to gh <args> and succeed, when it keeps one
+# under REPORT_CACHE_SECONDS old: the binary's _report-reads kept form, which never starts gh. Fails
+# with nothing otherwise, and with REPORT_CACHE_RUN empty. It never waits on another reader's lock of
+# the same read: that is a miss too. KEPT_SECONDS bounds it all the same, as a process start on a
+# loaded machine.
+KEPT_SECONDS=2
+kept_read() {
+  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 1
+  within "${KEPT_SECONDS}" "${REPORT_CACHE_RUN[0]}" _report-reads "${PROJECT_DIR}/${REPORT_CACHE_DIR}" \
+    "${REPORT_CACHE_SECONDS}" -- "$@" </dev/null 2>/dev/null
+}
+
+# report_prefetch — run the gh reads on stdin (one a line, its words split by tabs, as read_args
+# prints them) all at once, through the binary's _report-reads, into the report cache: so a board of
+# many repos waits about its slowest read, not their sum. Within the report's deadline; one cut there
+# or failed is not kept, and the caller's own cached_read of it reads again, or is cut and named.
+# Prints nothing and returns 0. With REPORT_CACHE_RUN empty it reads nothing.
+report_prefetch() {
+  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || { cat > /dev/null; return 0; }
+  within "@${REPORT_END:?report_prefetch: no report_start}" "${REPORT_CACHE_RUN[0]}" _report-reads \
+    "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" >/dev/null 2>&1 || true
+}
+
+# read_args <word>... — the words joined by tabs on one line: a read as report_prefetch takes it, and
+# as cached_read's caller splits it back (IFS=$'\t' read -r -a), so both make the same read.
+read_args() { local IFS=$'\t'; printf '%s\n' "$*"; }
+
 # report_due <section> — succeed while the report's deadline (REPORT_END) is ahead. At or past it,
 # add <section> to the skip file, after the reads already cut there, and fail: the caller runs none of
 # the section and prints `<section>: skipped (over <REPORT_SECONDS> s)` in its place. A section that
@@ -4252,27 +4311,41 @@ watch_scope() {
 }
 
 # repo_slug <name> — the repo's owner/name, from its own origin: repos on one board need not share an
-# owner. Prints why and fails when there is no such repo, it has no GitHub origin, or the read was cut
-# at a report's deadline (report_read's 142, under next's next_reads), which says nothing of the origin.
+# owner. Under next its read goes through the report cache (cached_read). Prints why and fails when
+# there is no such repo or it has no GitHub origin; when the read was cut at a report's deadline
+# (report_read's 142, under next's next_reads), which says nothing of the origin, it says so and
+# returns 142.
 repo_slug() {
-  local src rc=0
+  local src rc=0 argv origin
   src="$(repo_dir "$1")" || { echo "watch $1: ${src}"; return 1; }
-  gh repo view "$(git -C "${src}" remote get-url origin)" --json nameWithOwner -q .nameWithOwner || rc=$?
-  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 1; }
+  # An empty origin would drop out of the split below, and gh repo view would read the working folder's.
+  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || origin=""
+  [[ -n "${origin}" ]] || { echo "no GitHub origin for ${src}"; return 1; }
+  IFS=$'\t' read -r -a argv <<< "$(origin_read "${origin}")"
+  cached_read "${argv[@]}" || rc=$?
+  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
   (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
 }
 
+# origin_read <origin URL> — repo_slug's read of the origin, as read_args prints it.
+origin_read() { read_args gh repo view "$1" --json nameWithOwner -q .nameWithOwner; }
+
 # watch_repos die|warn — set WATCH_REPOS to WATCH_NAMES resolved (repo_slug), each owner/name once: a
 # story's repo: can name the project's own repo. One that cannot be resolved stops watch (die), or for
-# next (warn) is warned of on stderr and left out.
+# next (warn) is left out: warned of on stderr, or, when its read was cut at the deadline, named on a
+# `not checked:` line on stdout, in place of its queued: lines.
 watch_repos() {
-  local name r
+  local name r rc
   WATCH_REPOS=()
   for name in "${WATCH_NAMES[@]}"; do
+    rc=0
     if [[ "$1" == die ]]; then
       r="$(repo_slug "${name}")" || die "${r}"
-    elif ! r="$(repo_slug "${name}" 2>/dev/null)"; then
-      echo "warning: ${r}, so its PRs waiting for a review are unknown" >&2; continue
+    else
+      r="$(repo_slug "${name}" 2>/dev/null)" || rc=$?
+      if (( rc == 142 )); then
+        echo "not checked: ${name}'s open PRs waiting for a review (gh repo view cut at ${REPORT_SECONDS} s)"; continue
+      elif (( rc != 0 )); then echo "warning: ${r}, so its PRs waiting for a review are unknown" >&2; continue; fi
     fi
     [[ " ${WATCH_REPOS[*]-} " == *" ${r} "* ]] || WATCH_REPOS+=("${r}")
   done
@@ -4283,7 +4356,8 @@ watch_repos() {
 # agent builds (agent_kind: a lead story's PR is the lead's), with no review agent's review on <sha>
 # (review_on_head, which counts a head merge made from a reviewed head), and
 # green by ci_gate's rule for queue_minutes or more (ci_gate age). The file
-# checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell.
+# checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell,
+# but a `not checked:` line naming the PR when next's ci_gate age was cut at the deadline (142).
 # With WATCH_SHARE set (watch_prs, and next_queued for next's queued: lines), ci_gate age's check-runs and
 # status reads go through the poll cache, so concurrent watches and next share them. Under watch_prs
 # (WATCH_ETAG) they are conditional reads too (watch_gh).
@@ -4293,24 +4367,36 @@ queued_line() {
   if review_on_head "${slug}" "$3"; then return 0; fi
   if (( ${WATCH_SHARE:-0} > 0 )); then share_dir="${PROJECT_DIR}/.swarm/poll-cache"; fi
   m="$(SWARM_POLL_CACHE="${share_dir}" SWARM_POLL_CACHE_SECONDS="${WATCH_SHARE:-0}" SWARM_GH_ETAG="${WATCH_ETAG:-}" \
-    ci_gate age "$1" "$3" 2>/dev/null)" || return 0
+    ci_gate age "$1" "$3" 2>/dev/null)" || {
+    [[ $? != 142 ]] || echo "not checked: whether $1 #$2 $4 waits for a review (ci_gate age cut at ${REPORT_SECONDS} s)"
+    return 0; }
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${m}" =~ ^[0-9]+$ ]] && (( m >= CFG_queue_minutes )); then echo "queued: $1 #$2 $4 green ${m}m with no review on ${3:0:7}"; fi
 }
 
 # queued_prs <owner/repo> <heads> — queued_line for each open, mergeable story/* PR in <heads> (empty:
 # every one), leaving out heads already sent to their conductor (watch-seen's queued <sha7>, from
-# watch or queued_sent). next's lines; warns on stderr when gh cannot list the PRs.
+# watch or queued_sent). next's lines. Its list (queued_read) goes through the report cache, so it
+# can be up to REPORT_CACHE_SECONDS old. It warns on stderr when gh cannot list the PRs, and prints a
+# `not checked:` line in place of the repo's lines when the list was cut at the deadline.
 queued_prs() {
-  local rows n sha br
-  rows="$(gh pr list -R "$1" --state open --json number,headRefOid,headRefName,mergeable \
-    -q '.[] | select((.headRefName | startswith("story/")) and .mergeable == "MERGEABLE") | "\(.number) \(.headRefOid) \(.headRefName)"')" \
-    || { echo "warning: gh cannot list $1's open PRs, so which of them wait for a review is unknown" >&2; return 0; }
+  local rows n sha br argv rc=0
+  IFS=$'\t' read -r -a argv <<< "$(queued_read "$1")"
+  rows="$(cached_read "${argv[@]}")" || rc=$?
+  if (( rc == 142 )); then echo "not checked: $1's open PRs waiting for a review (gh pr list cut at ${REPORT_SECONDS} s)"; return 0
+  elif (( rc != 0 )); then echo "warning: gh cannot list $1's open PRs, so which of them wait for a review is unknown" >&2; return 0; fi
   while read -r n sha br; do
     [[ -n "${n}" && ( -z "$2" || " $2 " == *" ${br} "* ) ]] || continue
     if grep -qx "queued ${sha:0:7}" "${STATE_DIR}/watch-seen" 2>/dev/null; then continue; fi
     queued_line "$1" "${n}" "${sha}" "${br}"
   done <<< "${rows}"
+}
+
+# queued_read <owner/repo> — queued_prs' list of the repo's open, mergeable story/* PRs, as read_args
+# prints it.
+queued_read() {
+  read_args gh pr list -R "$1" --state open --json number,headRefOid,headRefName,mergeable \
+    -q '.[] | select((.headRefName | startswith("story/")) and .mergeable == "MERGEABLE") | "\(.number) \(.headRefOid) \(.headRefName)"'
 }
 
 # queued_sent <file> — when the lead sends a conductor queued: lines (tell note), record each line's
