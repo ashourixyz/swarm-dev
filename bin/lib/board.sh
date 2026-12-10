@@ -3316,11 +3316,16 @@ delete_item() {
 # when no story or epic has the slug): delete its file (remove_item). An HLD hld_unfinished names a
 # reason for is refused before any board PR starts, and an earlier run's finish worktree and branch go
 # with it (unstart), closing a PR that would still delete it; remove_item checks it again on origin's base.
+# An epic one of whose story PRs is still open is refused too (finish_open_prs): on a board outside the repo
+# here, and on one in it by remove_item, before the board PR opens.
+# finish-port (port-board-writers) carries the bash left here into Go.
 finish_item() {
   local f="${BOARD}/hld/$1.md" why left=""
   [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "bad slug '$1'"
   if [[ -f "${BOARD}/stories/$1.md" || -f "${BOARD}/epics/$1.md" || ! -f "${f}" ]]; then
     f="$(item_file "$1")" || exit 1
+    # A board in the repo is checked in remove_item, against origin's base as the board PR has it.
+    if [[ "${f}" == "${BOARD}/epics/"* && ${BOARD_IN_REPO} != 1 ]]; then why="$(finish_open_prs "$1" 2>&1)" || die "${why#swarm: }"; fi
   else
     while IFS= read -r why; do left+=" $(basename "${why}" .md)"; done < <(hld_epics "$1")
     why="$(hld_unfinished "$1" "$(cat "${f}")" "${left}")"
@@ -3330,6 +3335,42 @@ finish_item() {
     fi
   fi
   remove_item finish "$1" "${f}"
+}
+
+# finish_open_prs <epic> [<stories dir>] — fail, saying why, while a story that counts in <epic> has an open PR:
+# each story epic_stories lists, and each story file in <stories dir> (the board PR's worktree, which holds
+# origin's base as just fetched) whose epic: names <epic> and that does not wait on it (waits_on_epic). The
+# binary's _finish-open (internal/finish) reads each one's story/<slug> PR in its repo (repo:, else the
+# project's, resolved once a repo by repo_slug) and each PR its prs: names, which reconcile points at the PR a
+# story's PR was combined into, and fails naming each open one. A repo it cannot resolve, or a read that fails,
+# fails too, since whether a PR is open is then not known. It prints its why on stderr, and never dies, so the
+# caller can undo what it started first.
+finish_open_prs() {
+  local s slug name nwo prs files args=() seen=""
+  files="$(epic_stories "$1")"
+  if [[ -n "${2:-}" ]]; then
+    for s in "$2"/*.md; do
+      [[ -f "${s}" && "${s##*/}" != README.md && "$(get_fm - epic < "${s}")" == "$1" ]] || continue
+      ! waits_on_epic "$(get_fm - kind < "${s}")" "$(get_fm - after < "${s}")" "$1" || continue
+      # The board's own file, when epic_stories has it, keeps its state's prs:.
+      grep -qxF "${BOARD}/stories/${s##*/}" <<< "${files}" || files+=$'\n'"${s}"
+    done
+  fi
+  while IFS= read -r s; do
+    [[ -n "${s}" ]] || continue
+    slug="${s##*/}"; slug="${slug%.md}"
+    name="$(get_fm "${s}" repo)"; name="${name//[\"\']/}"
+    nwo="$(awk -v n="${name:-.}" '$1 == n { print $2; exit }' <<< "${seen}")"
+    if [[ -z "${nwo}" ]]; then
+      nwo="$(repo_slug "${name}")" || { echo "swarm: finish: cannot tell the repo of story ${slug}, so whether its PR is open is not known: ${nwo}" >&2; return 1; }
+      seen+="${name:-.} ${nwo}"$'\n'
+    fi
+    # _finish-open splits the prs: value as pr_words does; - is none.
+    prs="$(get_fm "${s}" prs)"
+    args+=("${slug}" "${nwo}" "${prs:--}")
+  done <<< "${files}"
+  (( ${#args[@]} > 0 )) || return 0
+  binary_run _finish-open "$1" "${args[@]}"
 }
 
 # hld_unfinished <hld> <its text> <epics> — why finish refuses the HLD, or nothing: it is a draft (the
@@ -3376,6 +3417,16 @@ remove_item() {
     done < <(git -C "${PROJECT_DIR}" ls-tree --name-only "${ref}" -- "${rel%hld/*}epics/")
     left="$(hld_unfinished "${slug}" "$(git -C "${PROJECT_DIR}" show "${ref}:${rel}")" "${left}")"
     [[ -z "${left}" ]] || { unstart "${name}"; die "${verb}: on ${ref}, ${left}; board/${name} and its worktree are removed (an open PR on it closes), pull first"; }
+  fi
+  # An epic is checked as origin's base has it too (finish_open_prs over the worktree's stories): a story
+  # planned there and not yet pulled, whose PR is open, refuses it. As for an HLD, a refusal unstarts an
+  # earlier run's worktree too: its PR would still delete the epic.
+  if [[ "${verb}" == finish && "${f}" == "${BOARD}/epics/"* ]]; then
+    left="$(finish_open_prs "${slug}" "${wt}/${rel%epics/*}stories" 2>&1)" || {
+      unstart "${name}"
+      [[ -n "${new}" ]] || left+="; board/${name} and its worktree are removed (an open PR on it closes)"
+      die "${left#swarm: }"
+    }
   fi
   # An earlier run's worktree has the file deleted already; its PR is open, so a failure leaves it.
   [[ ! -e "${wt}/${rel}" ]] || git -C "${wt}" rm -q -- "${rel}" \

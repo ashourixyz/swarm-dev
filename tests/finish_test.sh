@@ -5,7 +5,8 @@
 # finished, since every board reader skips done/. When the board folder is a git checkout and git has
 # not committed the file's edits, the moved: line says so, and the edits are in the moved file. A
 # second record of the slug never writes over the first, and a move that fails, or a symlinked item,
-# leaves the file where it was. A board in the repo still finishes through its board PR, with no done/ folder made.
+# leaves the file where it was. A board in the repo still finishes through its board PR, with no done/ folder made,
+# but not while a story of the epic has an open PR: finish refuses, naming it, and opens no board PR.
 # The in-repo board is merge_fixture.sh's project, with a gh stub that answers pr create; the boards
 # outside the repo are each a project of their own under ${ROOT}/q*, with herdr and gh stubbed to fail.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
@@ -24,9 +25,13 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 
 # gh: pr create answers the fixture's URL; every other call is merge_fixture's stub.
 mv "${ROOT}/bin/gh" "${ROOT}/bin/gh-fixture"
-printf '#!/usr/bin/env bash\nURL="%s"; FIXTURE="%s"\n' "${URL}" "${ROOT}/bin/gh-fixture" > "${ROOT}/bin/gh"
+printf '#!/usr/bin/env bash\nURL="%s"; FIXTURE="%s"; R="%s"\n' "${URL}" "${ROOT}/bin/gh-fixture" "${ROOT}" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'STUB'
 [ "$1 $2" != "pr create" ] || { echo "${URL}"; exit 0; }
+# repo_slug's read of the origin, which the fixture answers with JSON and no -q.
+case "$*" in "repo view "*"-q .nameWithOwner"*) echo o/r; exit 0 ;; esac
+# A story's prs: PR, read for its state: ${R}/pr<n>.state.
+case "$*" in "pr view https://github.com/o/r/pull/"*" --json state") cat "${R}/pr${3##*/}.state"; exit 0 ;; esac
 exec "${FIXTURE}" "$@"
 STUB
 printf '#!/bin/sh\nexit 1\n' > "${ROOT}/bin/herdr"
@@ -125,7 +130,42 @@ is "git board, all committed: the moved: line has no note" "0|moved: ${B}/epics/
 mkdir -p "${P}/docs/epics"; printf -- '---\nstatus: active\n---\n\n# e\n' > "${P}/docs/epics/e.md"
 printf '.swarm/\n.claude/\n' > "${P}/.gitignore"
 git -C "${P}" symbolic-ref HEAD refs/heads/main; git -C "${ROOT}/origin.git" symbolic-ref HEAD refs/heads/main
+# The story x counts in e, and its PR is open: the merge queue dropped it, say. finish refuses, naming the
+# PR, and opens no board PR. Once x's branch has no open PR, finish goes on as below.
+printf -- '---\nstatus: review\nkind: code\nepic: e\nprs: [https://github.com/o/r/pull/11]\n---\n\n# x\n' > "${P}/docs/stories/x.md"
+echo '{"state":"MERGED"}' > "${ROOT}/pr11.state"
 git -C "${P}" add -A && git -C "${P}" commit -qm init && git -C "${P}" push -q -u origin main
+mkdir -p "${FX}"; echo '[{"url":"https://github.com/o/r/pull/9","headRefName":"story/x","isCrossRepository":false}]' > "${FX}/prlist.x"
+: > "${ROOT}/gh.log"
+sw "${P}" finish e
+is "an open story PR: finish exits 1 and prints no deleted: line" "1|" "${rc}|$(cat "${ROOT}/sw.out")"
+is "an open story PR: finish names it and its story" \
+  "swarm: finish: epic e has an open story PR: https://github.com/o/r/pull/9 (x); finish it once each has merged, or once the user closes one the epic no longer needs" \
+  "$(cat "${ROOT}/sw.err")"
+check "an open story PR: finish read x's open PRs on its branch" grep -q -- "^pr list -R o/r --head story/x --state open" "${ROOT}/gh.log"
+check "an open story PR: no board PR opened" test "$(grep -c '^pr create' "${ROOT}/gh.log")" -eq 0
+check "an open story PR: no board PR worktree" test ! -e "${ROOT}/proj-wt/_board-finish-e"
+# x's own PR closed, combined into #11, which its prs: names (in YAML's [ ], which pr_words takes) and which is
+# open on another branch.
+echo '[]' > "${FX}/prlist.x"; echo '{"state":"OPEN"}' > "${ROOT}/pr11.state"
+sw "${P}" finish e
+is "a combined PR in prs:, open: finish refuses, naming it" \
+  "1|swarm: finish: epic e has an open story PR: https://github.com/o/r/pull/11 (x); finish it once each has merged, or once the user closes one the epic no longer needs" \
+  "${rc}|$(cat "${ROOT}/sw.err")"
+echo '{"state":"MERGED"}' > "${ROOT}/pr11.state"
+# A story y planned into e on origin's main and not pulled here, whose PR is open: the board PR's worktree, which
+# holds origin's main as just fetched, has it, so finish refuses and removes that worktree.
+git clone -q "${ROOT}/origin.git" "${ROOT}/other-clone"
+printf -- '---\nstatus: ready\nkind: code\nepic: e\n---\n\n# y\n' > "${ROOT}/other-clone/docs/stories/y.md"
+git -C "${ROOT}/other-clone" add -A && git -C "${ROOT}/other-clone" commit -qm y && git -C "${ROOT}/other-clone" push -q origin HEAD:main
+echo '[{"url":"https://github.com/o/r/pull/12","headRefName":"story/y","isCrossRepository":false}]' > "${FX}/prlist.y"
+sw "${P}" finish e
+is "a story only origin's main has, with an open PR: finish refuses, naming it" \
+  "1|swarm: finish: epic e has an open story PR: https://github.com/o/r/pull/12 (y); finish it once each has merged, or once the user closes one the epic no longer needs" \
+  "${rc}|$(cat "${ROOT}/sw.err")"
+check "a story only origin's main has: the board PR's worktree is removed" test ! -e "${ROOT}/proj-wt/_board-finish-e"
+check "a story only origin's main has: no board PR opened" test "$(grep -c '^pr create' "${ROOT}/gh.log")" -eq 0
+echo '[]' > "${FX}/prlist.y"
 sw "${P}" finish e
 is "in the repo: finish prints the board PR and its merge --board" \
   "0|deleted: docs/epics/e.md in the board PR ${URL}|land it: swarm.sh merge --board ${URL}" "${rc}|$(paste -sd'|' - < "${ROOT}/sw.out")"

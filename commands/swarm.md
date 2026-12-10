@@ -414,6 +414,9 @@ Repeat until a step below says stop:
      A `restack: <slug> <PR URL> (parent <p> merged), exit: <exit>` line means the story is stacked on <p>, whose PR merged, and reconcile had no builder to tell.
      Start one in the story's worktree with `swarm.sh agent`, as the `kept:` arm says, with a brief that says to pull its branch (`git pull --ff-only origin story/<slug>`), merge `origin/<base>` in, keep its own changes, re-run its tests, push and reply with the PR URL.
      Once it has pushed, start the story's review agent on the new head with `swarm.sh review-agent <slug> <PR URL>`; the line goes once the PR's head moves.
+     A `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, ...), exit: <exit>` line means the merge queue dropped the story's PR and no `swarm.sh merge` waits on it, such as a PR the user queued by hand.
+     Read why with `gh pr view <PR URL>`. For a failed check, send its builder the fix as for a red check. Once the PR is green again, queue it again: with `swarm.sh merge --head <sha> <PR URL>` where you may merge it, otherwise tell the user it left the queue.
+     Never finish its epic while the PR is open: `swarm.sh finish <epic>` refuses then.
      A
      `stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`
      line names a builder with an open PR and a pending item: findings it was told, or a conflict with

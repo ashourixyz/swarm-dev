@@ -280,6 +280,13 @@ whether a builder is at work or not. For each one it prints:
   `.swarm/lead/seen`, and gets no new one until a poll reads the process list again.
 - `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` when GitHub reads the PR as
   conflicting with its base, which runs no checks on it. A PR with a `stuck:` line gets that line instead.
+- `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no swarm.sh merge waits on it), exit: find why with gh pr view <PR URL>, have its builder fix it, then queue it again`
+  when the PR's last merge-queue event is its removal, it is not in the queue now, and no live `swarm.sh merge` claims it (`.swarm/merge-waiters`).
+  `<reason>` is GitHub's, such as `failed_checks`.
+  A PR a story's `prs:` names counts as that story's on any branch, such as the PR its own PR was combined into.
+  The heads pass reads each repo's open PRs and their last queue event in one GraphQL read and writes `.swarm/lead/queue-dropped`; each poll reads that file and the claims, with no gh call.
+  A repo whose read fails keeps its rows as last read, so its lines stand, and so does every repo the pass did not name while it could not read one.
+  This covers a PR the user queued by hand, which no `swarm.sh merge` watches.
 - `stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`
   when the story's builder has sat on a pending item for N minutes on the same head. N is 60
   (`SWARM_STUCK_MINUTES` overrides it). The item is either findings told to the builder (an `events.tsv`
@@ -1106,6 +1113,13 @@ When the board folder is a git checkout and git has not committed the file's edi
 A move that fails stops the command and leaves the file where it was.
 A file that is a symlink is refused the same way, since moving the link would not keep the record.
 `reconcile` takes a merged item's file off such a board the same way.
+For an epic, `finish` first reads the open PR on each story's branch (`story/<slug>`, in the story's repo) for every story that still counts in the epic.
+It also reads the state of each PR the story's `prs:` names, since reconcile points `prs:` at the PR a story's PR was combined into, which can be on any branch.
+While one is open it refuses, naming each open PR and its story, and opens no board PR: `finish: epic <epic> has an open story PR: <PR URL> (<slug>); ...`.
+A read that fails, or a story whose repo it cannot tell, refuses too, since whether a PR is open is then not known.
+On a board in the repo it also checks the stories of origin's base as the board PR's worktree has them, just fetched, so a story planned there and not yet pulled counts too.
+That refusal removes the board PR's worktree and branch, and closes an earlier run's PR on it.
+This stops an epic being finished on the word that its last PR merged when the merge queue had dropped that PR.
 
 **`swarm.sh hold <slug> <why>`**
 Log that a conductor held a ready story back this wave, and why: what it clashes with (a story or PR) and the shared files, or the other reason.
@@ -1375,6 +1389,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
+- a story PR the merge queue dropped that no `swarm.sh merge` waits on (`queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no swarm.sh merge waits on it), exit: <exit>`)
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
