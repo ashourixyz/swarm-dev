@@ -236,6 +236,12 @@ How each kind of stop reaches an owner:
   pulls the PR's head (`git pull --ff-only origin story/<slug>`). A worktree with uncommitted changes
   is not fixed by a pull, so the builder commits and pushes them, or discards each by copying its file
   aside. The conductor starts the review agent again once the builder is idle.
+- A PR in another repo. `review-agent` reviews a PR only in the story's worktree, so it refuses a PR
+  whose owner/name differs from the one the worktree's GitHub origin names, a fork of the same name
+  included. When they differ, `gh api` reads each repo's current owner/name, so a repo that was renamed
+  or moved still matches. When gh cannot read one, `review-agent` refuses and starts nothing. It records the PR in `.swarm/unreviewed/<slug>`, under the story's epic, and the
+  copy of the conductor's report the lead's drive keeps names it under `## PRs no review agent reviewed`.
+  The conductor starts nothing for that PR and names it in its report as not reviewed.
 - A passed head. `review-agent` refuses a head its findings file already passes (as `review_pass`
   reads it) once the story has left `ready`, so a `checks finished` line after a pass never starts a
   second review that could send findings to a PR its merge is landing. A story still `ready` never

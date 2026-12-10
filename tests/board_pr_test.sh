@@ -666,6 +666,14 @@ git -C "${P}" fetch -q origin
 bpr start fm-tracked; ep fm-tracked stories/st-fm-tracked.md '---\nstatus: ready\n---\n\n# st-fm-tracked\n'
 guard_opens fm-tracked "a board PR on a base that already tracks fix-main-old.md"
 
+# --- A story whose repo: and touches name two repos would open a PR in each, and its review agent
+# reviews only its own repo's (_story-repos): open refuses it, naming both repos. A story that stays in
+# one repo, its own repo named by prefix too, opens.
+span_why() { echo "board-pr: $1 names $2 in its repo: and touches, but a story builds in one repo and its review agent reviews only that repo's PR; split it into one story per repo, each with its own repo: line"; }
+bpr start span; ep span stories/st-span.md '---\nstatus: ready\nrepo: app\ntouches: [main.go, template: base.tf]\n---\n\n# st-span\n'
+guard_refused span "a plan with a story in an app and its template repo" "$(span_why st-span "app and template")"
+bpr start span-one; ep span-one stories/st-one.md '---\nstatus: ready\nrepo: app\ntouches: [main.go, app: go.mod]\n---\n\n# st-one\n'
+guard_opens span-one "a plan whose story names only its own repo"
 # --- A new kind: code story (or one with no kind:, built as code) that no plan wrote gets a warning on stderr naming it and /plan-epic, and
 # the PR still opens. A lead story, a fix: true story, one whose body links the GitHub issue it came
 # from, one its epic's lead.json names and one in its own epic's scope-<epic> PR get none.

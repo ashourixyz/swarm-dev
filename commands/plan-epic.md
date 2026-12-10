@@ -87,6 +87,7 @@ one-repo epic; the review in step 3 is where the plan's bugs turn up.
 `touches` entries are `file:part`, the part starting with the function or section name the story changes. Write a bare file only when the story changes the whole file: a bare file clashes only with the same bare file, so a bare file hides a clash with a story that names a part.
 `repo` is the repo the story changes, by its directory name in `swarm.sh config repos_dir`; leave it
 empty for the project's own repo. It is required when the project is not a git repo.
+A story changes one repo: when the change spans two (a template repo and an app rendered from it), write one story per repo, since `board-pr open` refuses a story whose `repo` and `touches` name two repos.
 `estimate_lines` is the lead's guess at the PR's size; `easy` is true when it is under about 100 lines, adds no new command and no shared helper in `bin/swarm.sh`. A story is capped at one new command or one changed behaviour and about 300 lines; split a bigger one. A story that adds detection logic (a new alert, check or classifier) and runs over about 200 lines is split before the board PR.
 One agent story is one PR (a `lead` story may end with no PR, for example an approval); `done_when` must be able to fail; `kind` is code | docs | chore |
 lead (real cloud, credentials, or a step by the user, marked **You:**), by swarm-dev

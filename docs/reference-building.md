@@ -1136,6 +1136,7 @@ Each failure it retries logs a `review-agent <slug>` line ending `(try N of 3)`,
 An unclear start whose agent runs or cannot be listed is never tried again.
 When the command is cut off with tries left, `wait --lead` runs it again from the next try ([§ The lead](reference-lead.md#the-lead)).
 The agent never edits the PR's code.
+It refuses a PR in another repo than the story's worktree, and records it in `.swarm/unreviewed/<slug>` for the conductor's report ([§ Review before closing](reference-review-before-closing.md)).
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 
 **`swarm.sh review-agent --next <slug> <PR URL>`**
