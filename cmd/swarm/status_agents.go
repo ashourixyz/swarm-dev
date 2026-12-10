@@ -16,9 +16,16 @@ const statusAgentsArgs = 4
 // statusAgentsUsage names _status-agents' arguments in its usage line.
 const statusAgentsUsage = "_status-agents takes <state> <all> <log> <projects>"
 
-// statusAgentsLists is how many lists _status-agents reads on stdin (stdinLists), in this order:
-// herdr's agent, pane, workspace and tab lists, then the session list (`claude agents --json`).
-const statusAgentsLists = 5
+// Where each list _status-agents reads on stdin (stdinLists) sits: herdr's agent, pane, workspace and
+// tab lists, then the session list (`claude agents --json`). statusAgentsLists is how many there are.
+const (
+	statusAgentsAgents = iota
+	statusAgentsPanes
+	statusAgentsWorkspaces
+	statusAgentsTabs
+	statusAgentsSessions
+	statusAgentsLists
+)
 
 // exitStatusAgents is _status-agents' exit when it can draw no rows, as python3 exited 1 on an error
 // status_report.py did not catch.
@@ -59,8 +66,9 @@ func statusAgentsCmd(c *call, runner iface.AgentRunner, lookup lookupEnv) int {
 		State: c.args[0], All: c.args[1] == statusagents.AllFlag,
 		Log:      c.args[2], // outcome-scan: ok the third argument is agents.tsv's path, not a field of events.tsv
 		Projects: c.args[3],
-		Agents:   lists[0], Panes: lists[1], Workspaces: lists[2], Tabs: lists[3],
-		Sessions: lists[4], HasList: true, // bash always hands the session list over, "" when claude gave none
+		Agents:   lists[statusAgentsAgents], Panes: lists[statusAgentsPanes],
+		Workspaces: lists[statusAgentsWorkspaces], Tabs: lists[statusAgentsTabs],
+		Sessions: lists[statusAgentsSessions], HasList: true, // outcome-scan: ok the fifth list on stdin is claude agents --json, not a field of events.tsv; bash always hands it over, "" when claude gave none
 	}
 	in.End, _ = lookup(envReportEnd)
 	in.SkipFile, _ = lookup(envReportSkip)
