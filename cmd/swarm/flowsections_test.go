@@ -12,12 +12,9 @@ import (
 )
 
 // flowSectionsRecord is what bin/lib/flow_report.py, the Python runner the entry replaces, printed for
-// each case of flowSectionsCases, run over this test binary's flow sections with a marker each. The
-// tree's path in its lines is flowSectionsTreeMark.
+// each case of flowSectionsCases, run over this test binary's flow sections with a marker each. In its
+// lines, <tree> stands for the temp tree's path.
 const flowSectionsRecord = "../../internal/sections/testdata/flow_run.json"
-
-// flowSectionsTreeMark stands for the temp tree's path in the record.
-const flowSectionsTreeMark = "<tree>"
 
 // The test-only flow sections, which the entry runs by their markers or by name.
 const (

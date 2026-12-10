@@ -70,6 +70,8 @@ for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_
 echo 'echo floor' > "${G}/tests/conductor_wakes_test.sh"
 # The flow sections' row (internal/sections/flow_*.go and the packages they share) names these too.
 for t in flow_holds flow_panes flow_start_failures flow_tell_refusals flow_run_times flow_test_runs gh_calls incidents intervene ci_health exact_names flow time_in_state start_cold_shell; do echo 'echo floor' > "${G}/tests/${t}_test.sh"; done
+# The flow review sections' tests, which that row names too.
+for t in flow_review_loops review_yield rework flow_totals flow_merges prediction_scores; do echo 'echo floor' > "${G}/tests/${t}_test.sh"; done
 # The list-file row's tests (internal/listfile, the clash rule and merge's union), which the selector needs on disk.
 for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The clash check's rows' row (internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go) names these too.
@@ -84,6 +86,8 @@ echo 'echo floor' > "${G}/tests/ci_health_limit_test.sh"
 echo 'echo floor' > "${G}/tests/merge_guard_test.sh"
 # The stacked PR's parents row (internal/stackparents/** cmd/swarm/stack_parents*.go) names this too.
 echo 'echo floor' > "${G}/tests/fail_lines_test.sh"
+# The merge waiter's row (internal/merge/waiter_ends*.go cmd/swarm/merge_waiter*.go) names these too.
+for t in tests/merge_waiter_test.sh tests/merge_lock_test.sh tests/merge_queue_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
 for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
@@ -116,6 +120,8 @@ echo 'echo floor' > "${G}/tests/codex_test.sh"
 for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The lead-bottleneck line's row (internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go) names this too.
 echo 'echo floor' > "${G}/tests/lead_bottleneck_test.sh"
+# wait --lead's outage row (internal/leadqueue/outage*.go internal/adapter/herdr/reach*.go) names this too.
+echo 'echo floor' > "${G}/tests/wait_lead_outage_test.sh"
 # wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
 for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.

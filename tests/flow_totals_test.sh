@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# flow_totals_test.sh — flow's epic_totals section over a two-epic fixture of outcomes rows. e1 has a
-# ($1.50, 10 min to its PR #1, 30 to merge, 1 main merge), a's retry on the same PR #1 ($0.50; no
-# start_to_pr_min, as it started after #1 was created; #1 counts once), b ($2.00, 20 min, PR #2 60 to merge, 0 main merges) and g, whose PR #6 is still open
-# with 0 main merges ($0.25, 8 min), and h, with no cost, PR or minutes (no session log): $4.25 with 1
-# not in the logs, 38 (empty minutes are skipped with no note), 90, and 1 of 2 merged PRs, 50%, as #6 is left out. e2 has c (#3, 2 main
-# merges) and d (#4, minutes and main_merges empty: gh could not read it, so it is not in the share)
-# and e, dated before --since. The window: 2 of 3 merged, readable PRs, 67%. f has no epic.
+# flow_totals_test.sh — `swarm.sh flow` with SWARM_FLOW_SECTIONS=epic_totals over a two-epic fixture
+# project. Its rows are what outcomes reads: a builder line per build in .swarm/agents.tsv, each
+# story's epic on its story file, a session log written here per build (start, opus token counts
+# whose list prices make its cost, the PR gh pr create printed) and a gh stub answering outcomes'
+# `gh pr list --head story/<slug>` with each PR's state, mergedAt, createdAt and main_merges. e1 has
+# a ($1.50, 10 min to its PR #1, 30 to merge, 1 main merge), a's retry on the same PR #1 ($0.50; no
+# start_to_pr_min, as it started after #1 was created; #1 counts once), b ($2.00, 20 min, PR #2 60
+# to merge, 0 main merges) and g, whose PR #6 is still open with 0 main merges ($0.25, 8 min), and h,
+# with no cost, PR or minutes (no session log, and gh lists no PR): $4.25 with 1 not in the logs, 38
+# (empty minutes are skipped with no note), 90, and 1 of 2 merged PRs, 50%, as #6 is left out. e2
+# has c (#3, 2 main merges) and d ($1.00; gh cannot read its PR #4, so it has no PR or minutes and is
+# not in the share) and e, dated before --since. The window: 2 of 3 merged, readable PRs, 67%. f has
+# no epic. No fixture copies a real session log.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -14,24 +20,62 @@ iso="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${iso}"' EXIT
 export CLAUDE_CONFIG_DIR="${iso}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 
-LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/lib"
+SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 U=https://github.com/o/r/pull
-M=2026-10-04T12:00:00Z
-row() { # <date> <slug> <epic> <cost> <pr> <pr_state> <merged_at> <start_to_pr> <pr_to_merge> <main_merges>
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$@"
+P="${iso}/proj"
+# build <date> <slug> <session> [<start> <input tokens> <output tokens> [pull URL]] — a builder line in
+# agents.tsv and, with a start, the session's log: its worktree cwd and start, one opus turn with those
+# counts (list price: $4 per million input, $20 per million output), then the PR URL as gh pr create
+# prints it. A session of - has no log.
+build() {
+  printf '%s\tcode\t%s\tclaude\topus\thigh\t%s\n' "$1" "$2" "$3" >> "${P}/.swarm/agents.tsv"
+  [[ $# -gt 3 ]] || return 0
+  local cwd="${iso}/proj-wt/$2" log="${CLAUDE_CONFIG_DIR}/projects/p/$3.jsonl"
+  printf '{"type":"user","cwd":"%s","timestamp":"%s"}\n' "${cwd}" "$4" > "${log}"
+  printf '{"cwd":"%s","timestamp":"%s","message":{"id":"m-%s","model":"claude-opus-5-5","usage":{"input_tokens":%s,"output_tokens":%s}}}\n' \
+    "${cwd}" "$4" "$3" "$5" "$6" >> "${log}"
+  [[ -z "${7:-}" ]] || printf '{"type":"user","message":{"content":[{"type":"tool_result","content":"%s\\n"}]}}\n' "$7" >> "${log}"
 }
-ROWS="$(printf 'date\tslug\tepic\tcost_usd\tpr\tpr_state\tmerged_at\tstart_to_pr_min\tpr_to_merge_min\tmain_merges\n'
-  row 2026-10-02 a e1 1.50 "${U}/1" MERGED "${M}" 10 30 1
-  row 2026-10-02 a e1 0.50 "${U}/1" MERGED "${M}" "" 30 1
-  row 2026-10-02 b e1 2.00 "${U}/2" MERGED "${M}" 20 60 0
-  row 2026-10-03 g e1 0.25 "${U}/6" OPEN "" 8 "" 0
-  row 2026-10-03 h e1 "" "" "" "" "" "" ""
-  row 2026-10-03 c e2 3.25 "${U}/3" MERGED "${M}" 40 15 2
-  row 2026-10-03 d e2 1.00 "${U}/4" MERGED "${M}" "" "" ""
-  row 2026-09-30 e e2 9.00 "${U}/5" MERGED "${M}" 99 99 0
-  row 2026-10-03 f "" 0.75 "" "" "" "" "" "")"
+# The project: a story per slug, its epic on it (f has none), committed with no user config; then the
+# builds. gh answers each slug's PRs as outcomes' --jq prints them (url, state, mergedAt, createdAt,
+# main_merges, checks, commits, closedAt, checks still running); rework's merged search finds none, and it fails for d and for any other call.
+mkdir -p "${P}/.claude/swarm" "${P}/.swarm" "${P}/docs/stories" "${CLAUDE_CONFIG_DIR}/projects/p" "${iso}/bin" "${iso}/tmp"
+: > "${P}/.claude/swarm/config"
+for s in a:e1 b:e1 g:e1 h:e1 c:e2 d:e2 e:e2 f:; do
+  slug="${s%%:*}" epic="${s#*:}"
+  printf '%s\n' '---' 'kind: code' 'status: ready' ${epic:+"epic: ${epic}"} '---' '' "# ${slug}" > "${P}/docs/stories/${slug}.md"
+done
+export TZ=UTC GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+git -C "${P}" init -q
+git -C "${P}" add -A
+git -C "${P}" commit -qm "Add the stories"
+build 2026-10-02 a sa1 2026-10-02T10:00:00Z 125000 50000 "${U}/1"
+build 2026-10-02 a sa2 2026-10-02T10:20:00Z 25000 20000 "${U}/1"
+build 2026-10-02 b sb 2026-10-02T12:00:00Z 250000 50000 "${U}/2"
+build 2026-10-03 g sg 2026-10-03T09:00:00Z 12500 10000 "${U}/6"
+build 2026-10-03 h -
+build 2026-10-03 c sc 2026-10-03T10:00:00Z 312500 100000 "${U}/3"
+build 2026-10-03 d sd 2026-10-03T11:00:00Z 50000 40000 "${U}/4"
+build 2026-09-30 e se 2026-09-30T09:00:00Z 250000 400000 "${U}/5"
+build 2026-10-03 f sf 2026-10-03T12:00:00Z 62500 25000
+pr() { # <slug> <url> <state> <mergedAt> <createdAt> <main_merges> — one line of the stub's answer
+  printf "  '--head story/%s') printf '%s\\\\t%s\\\\t%s\\\\t%s\\\\t%s\\\\t\\\\t\\\\t%s\\\\t0\\\\n' ;;\n" "$1" "$2" "$3" "$4" "$5" "$6" "$4"
+}
+# shellcheck disable=SC2016 # the stub's own shell expands $3 and $4
+{
+  printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "pr list" ] || exit 1' 'case "$3 $4" in'
+  pr a "${U}/1" MERGED 2026-10-02T10:40:00Z 2026-10-02T10:10:00Z 1
+  pr b "${U}/2" MERGED 2026-10-02T13:20:00Z 2026-10-02T12:20:00Z 0
+  pr g "${U}/6" OPEN "" 2026-10-03T09:08:00Z 0
+  pr c "${U}/3" MERGED 2026-10-03T10:55:00Z 2026-10-03T10:40:00Z 2
+  pr e "${U}/5" MERGED 2026-09-30T12:18:00Z 2026-09-30T10:39:00Z 0
+  printf '%s\n' "  '--head story/h'|'--head story/f') ;;" "  '-R o/r') echo '[]' ;;" '  *) exit 1 ;;' 'esac'
+} > "${iso}/bin/gh"
+chmod +x "${iso}/bin/gh"
+export PATH="${iso}/bin:${PATH}" TMPDIR="${iso}/tmp"
+unset HERDR_ENV HERDR_PANE_ID
 flow() { # <since> <epic> — the epic_totals section alone, as flow runs it
-  SWARM_ROWS="${ROWS}" python3 "${LIB}/flow_report.py" "$1" 9999-12-30 "$2" x x x x x x x "" x epic_totals
+  (cd "${P}" && env -u SWARM_PROJECT SWARM_FLOW_SECTIONS=epic_totals bash "${SWARM}" flow --since "$1" ${2:+--epic "$2"})
 }
 fails=0
 check() { # <name> <output> <exact expected output>

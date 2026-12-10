@@ -33,7 +33,7 @@ def front(path, st_dir=None):
     return {k: v.strip() for k, v in out.items()}
 
 def entries(fm, project_dir, repos_dir):
-    # A (repo, file, function) per entry of fm's touches; flow's model_fit imports it to read a story's files.
+    # A (repo, file, function) per entry of fm's touches; port_touches.py imports it to read a story's files.
     repo, project = fm.get("repo", ""), os.path.basename(project_dir)
     raw, parts, cur, depth = fm.get("touches", "").strip().strip("[]"), [], "", 0
     for c in raw:

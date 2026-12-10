@@ -39,6 +39,7 @@ var statusAllowed = []statusPlace{
 	{"internal/stuckrows", "listedStatus", "prompt_lines: herdr's blocked, idle or done picks whose pane to read; the pane decides"},
 	{"internal/statusagents", "const keyStatus", "status's between-turns rows: herdr's done or idle, while a busy session's log shows its turn ended with only swarm.sh waits live (bgtasks.Between decides)"},
 	{"internal/stalls", "type herdrList", "stalls' idle: and review-idle: lines: herdr's idle or done says a story's conductor, or its review agent, has ended its turn; a review agent's session log decides how long ago"},
+	{"internal/stall", "type waitEndsList", "wait --stall's end: herdr's done or idle picks whose session log to read; bgtasks.Stopped decides, as turn_stopped's does"},
 }
 
 // The one place that may call panes.AgentState with a nil session: tidyPanes closes empty panes and
@@ -410,6 +411,7 @@ func TestAgentStatusFixtures(t *testing.T) {
 		"internal/leadqueue/bottleneck.go:5: " + m + "/internal/leadqueue const herdrKeyStatus reads agent_status",
 		"internal/panes/panes.go:8: " + m + "/internal/panes herdrState reads agent_status",
 		"internal/resend/rows.go:5: " + m + "/internal/resend statusOf reads agent_status",
+		"internal/stall/wait_ends.go:6: " + m + "/internal/stall type waitEndsList reads agent_status",
 		"internal/stalls/read.go:6: " + m + "/internal/stalls type herdrList reads agent_status",
 		"internal/statusagents/keys.go:7: " + m + "/internal/statusagents const keyStatus reads agent_status",
 		"internal/stuckrows/rows.go:6: " + m + "/internal/stuckrows listedStatus reads agent_status",

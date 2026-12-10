@@ -46,10 +46,10 @@ flow_body() {
   fi
 }
 
-# flow_body's own fixture: epic_totals, a section this epic leaves in Python and that calls no gh, over
-# two epics' builds in the window and one before it. Its stdout holds the section's header line and no
-# `## ` line, and both trees run the Python, so the run is clean; with a marker for it added to the
-# head, the head runs _section, which has no such section, and the run is red.
+# flow_body's own fixture: epic_totals, a section that calls no gh, over two epics' builds in the window
+# and one before it. Its stdout holds the section's header line and no `## ` line. A tree with
+# epic_totals' marker runs its Go through _section, and one without runs the Python, so a head whose
+# marker names no Go section, or whose Go prints otherwise, is red.
 fx_flow_body_self() {
   diff_empty_project
   local t=$'\t'
