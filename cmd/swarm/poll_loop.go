@@ -53,7 +53,7 @@ func pollLoopCmd(c *call, runner iface.AgentRunner) int {
 	}
 	a := c.args
 	nums := make([]int64, 0, 4)
-	for _, s := range []string{a[3], a[4], a[5], a[8]} {
+	for _, s := range []string{a[3], a[4], a[5], a[8]} { // outcome-scan: ok the entry's own arguments; a[4] is <slice-ms>, and no events.tsv row is read
 		n, err := strconv.ParseInt(s, 10, 64)
 		if err != nil {
 			return c.die(exitUsage, "_poll-loop: '"+s+"' is not a whole number")
