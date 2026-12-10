@@ -109,7 +109,7 @@ func requeueMode(d Deps, repo string, args []string) (int, error) {
 	}
 	w := &requeueWait{h: hostCalls{d.Host}, repo: repo, n: args[0], head: args[1], base: args[2], line: args[3],
 		logs: map[string]string{}, runs: map[string]requeueRunInfo{}, tests: map[string]*requeueTest{}}
-	for _, b := range strings.Split(args[4], "\n") {
+	for _, b := range strings.Split(args[4], "\n") { // outcome-scan: ok requeue's fifth argument, the board paths, not events.tsv's outcome
 		if b != "" {
 			w.board = append(w.board, b)
 		}
