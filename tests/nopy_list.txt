@@ -74,6 +74,7 @@ longest_child_body python3
 flow_incidents_body python3
 flow_start_failures_body python3
 flow_lead_queue_body python3
+flow_throughput_body python3
 stall_body python3
 goal_entry_body python3
 handover python3

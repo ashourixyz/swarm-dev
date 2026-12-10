@@ -21,6 +21,7 @@ flow_lead_queue
 flow_merges
 flow_predictions
 flow_tell_refusals
+flow_throughput
 flow_merge_ins
 gate_next_cached
 goal_entry
