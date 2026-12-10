@@ -563,9 +563,18 @@ swarm.sh watch             # in the background: returns when a story PR needs th
 
 `wait` returns when the agent's Claude session reports `idle`, `waiting` (printed with what it
 waits on, such as `waiting: permission prompt`) or `gone` (its session has no entry in `claude agents
---json`, or one with no status: the process exited), which can be early. herdr's `agent wait` is only the wake-up, in
+--json`, or one with no status: the process exited), which can be early. herdr is only the wake-up, in
 STALL_POLL_MS slices (a minute); after each wake or slice `wait` reads the session once, and never
-herdr's word for it. A session Claude Code gives no state for (`unknown`, or the list call failed)
+herdr's word for it.
+With herdr's socket (`HERDR_SOCKET_PATH`), one process of the binary waits through the slices on herdr's event stream.
+It starts no process in a slice where herdr gives no word, and each read it makes says the full read would end nothing.
+Those reads are Claude Code's session file (busy), the pane's record (changed under `stall_minutes` ago), the pane's screen (no usage limit) and, on `wait --stall`, the story still on the board and the builder's age under `stall_minutes`.
+herdr's `agent.get` must also still name the agent in its pane.
+At the end of any other slice `wait` reads the session and runs its checks as before.
+The binary reads the pane's screen each slice and keeps the pane's clock by the same checksum `wait` keeps.
+When `wait` then reads that same screen, it takes the binary's time for the pane's last change, so a change the binary saw, even one changed back, is not timed from the slice that handed back.
+With no socket, on `wait --past`, or when the stream fails, herdr's `agent wait` wakes every slice instead.
+A session Claude Code gives no state for (`unknown`, or the list call failed)
 is waited on, said once on stderr. At the timeout `wait` prints the last state and exits 1, and so
 it does at once when herdr's wait fails other than by timing out and the session has not settled.
 A conductor is idle whenever it waits on its own builders, so `wait` on one holds until its report
