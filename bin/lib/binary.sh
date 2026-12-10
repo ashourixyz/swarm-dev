@@ -370,10 +370,11 @@ BINARY_EXE_PATH=""
 # lookup), and 0. Or binary_path's why on stderr and 1. binary_run runs it, and so does a caller that
 # needs the file itself: usage_line (bin/lib/lifecycle.sh) hands it to within, which execs a file and
 # so cannot run binary_run, a shell function. Such a run gets no frame. Once BINARY_EXE_PATH is set, it
-# prints that and checks nothing again.
+# prints that while the file is still executable (a builtin test) and checks nothing else; a binary gone
+# since is looked for again, so the call stops with binary_find's line.
 binary_exe() {
   local bin
-  if [[ -n "${BINARY_EXE_PATH}" ]]; then printf '%s\n' "${BINARY_EXE_PATH}"; return 0; fi
+  if [[ -n "${BINARY_EXE_PATH}" && -x "${BINARY_EXE_PATH}" ]]; then printf '%s\n' "${BINARY_EXE_PATH}"; return 0; fi
   bin="$(binary_path "${SWARM_HOME}")" || return 1
   [[ "${bin}" == */* ]] || bin="./${bin}"
   printf '%s\n' "${bin}"

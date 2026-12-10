@@ -11,7 +11,7 @@
 # under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, the Go fixture section with a 3 in <memory>/fixture-exit
 # prints its error and fails the run while every section still runs, in name order, and a .py section imports
 # bin/lib's report.py, not the project's. A full run makes no gh call. In the copy,
-# a missing binary (SWARMDEV_BIN naming no file) changes only the sections with a marker in bin/sections/retro/
+# a binary gone after load_settings (SWARMDEV_BIN naming no file by then) changes only the sections with a marker in bin/sections/retro/
 # (findings, incidents, memories and reaped), each printing the binary's line as its error; given the fixture's
 # marker bin/sections/retro/fixture, the Go fixture section runs through the binary (SWARMDEV_BIN,
 # which make test sets) in name order and prints the context, the findings_open lines and
@@ -151,6 +151,8 @@ block() { sed -n "/^## $1\$/,/^\$/p" <<< "$2" | sed '1d;/^$/d'; }   # <name> <ou
 missing="${ROOT}/no-such-binary"
 withbin="$(retro_c)" && rc=0 || rc=$?
 check "with no fixture marker and every section passing, retro exits 0" "${rc}" 0
+# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the sections.
+load_only_bin "${missing}"
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
 # withbin with each marked section's lines replaced by the binary's line, as the missing binary should leave it.
 # A marked section's lines run to the next heading, blank ones inside it too (incidents and reaped print one).
@@ -189,6 +191,7 @@ check "a Go section's exit 3 is its error, under its heading" "$(block fixture "
 check "the sections after a failing Go section still run" "$(block zz_ctx "${out}" | sed -n 1p)" "tag = v0.1.0"
 check "retro exits 1 when a Go section failed" "${rc}" 1
 
+load_only_bin "${missing}"
 out="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
 check "with no binary, the Go section prints the binary's line as its error" "$(block fixture "${out}")" \
   "error: fixture: binary: SWARMDEV_BIN names '${missing}', which is not a file"

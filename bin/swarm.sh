@@ -1109,7 +1109,8 @@ codex_story_prompt() {
   [[ -n "${done_when}" ]] || return 1
   from_review="$(story_items "$2" 'From review')"
   [[ -z "${from_review}" ]] || from_review=$'\n\nIts From review:\n'"${from_review}"
-  # The binary prints the list (cmd/swarm/declines.go). With no binary, its die ends only this $(...):
+  # The binary prints the list (cmd/swarm/declines.go). With no binary (one gone since load_settings ran
+  # it), its die ends only this $(...):
   # the prompt goes out with no list, and stderr has the binary's line.
   [[ -z "${SWARM_PR:-}" ]] \
     || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"

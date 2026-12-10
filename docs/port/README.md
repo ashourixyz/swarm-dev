@@ -132,7 +132,7 @@ A git checkout also runs one `find`, once a call, to see whether the binary is o
 With no binary, `binary_run` dies, and the subshell keeps that from ending the patch gate.
 `load_settings` in `bin/swarm.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
 Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.
-It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again.
+It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again while the file is there.
 A site that runs under `within`, which execs what it is given, passes the binary's path instead: `gate_bin` in `bin/lib/merge.sh` prints it, and ci_gate's sites run `"$(gate_bin)" _ci-gate <args>`.
 `queue_merge` runs `_ci-gate queued` from that path in the background too, so its PID is the binary's and a signal its trap passes on reaches it.
 The `ci_gate` wrapper uses `gate_bin` as well: with no binary it prints `error <why>` and exits 3, as a failed read does, where `binary_run`'s die would exit 1, which head and main read as red.

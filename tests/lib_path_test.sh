@@ -31,6 +31,8 @@ check() { # <name> <want> <got>
 run() { (cd "${R}" && env -u HERDR_ENV CLAUDE_PROJECTS_DIR="${C}" bash "${SWARM}" "$@"); }
 
 # No binary: binary_run's die ends the $(...) alone, so the close it is part of goes on with nothing copied.
+# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
+load_only_bin "${dir}/no-such-binary"
 code=0; out="$(SWARMDEV_BIN="${dir}/no-such-binary" run _archive story-a 2>&1)" || code=$?
 check "_archive with no binary exits 0" 0 "${code}"
 check "_archive with no binary prints nothing" "" "${out}"
