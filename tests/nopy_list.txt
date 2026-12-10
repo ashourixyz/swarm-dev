@@ -103,3 +103,4 @@ flow_test_runs_body python3
 flow_reviewers_body python3
 flow_panes_body python3
 flow_cost_body python3
+config_body python3 awk sed perl

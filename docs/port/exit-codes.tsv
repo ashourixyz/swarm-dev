@@ -71,8 +71,8 @@ codex-review	143	TERM or HUP: it stops codex and exits	bin/swarm.sh:codex_review
 conduct	0	the conductor started	bin/swarm.sh:main	tests/conduct_preflight_test.sh,tests/env_allowlist_test.sh
 conduct	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none
 conduct	1	bad epic name, missing epic file, name clash or a refused start; says why	bin/lib/build.sh:start_conductor	tests/conduct_preflight_test.sh,tests/conduct_backlog_test.sh,tests/workspace_labels_test.sh
-config	0	printed the config or one key	bin/swarm.sh:main	tests/removed_test.sh
-config	1	the key asked for is not a known one; says which	bin/swarm.sh:show_config	none
+config	0	printed the config or one key	cmd/swarm/config.go:configShow	tests/removed_test.sh
+config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:configShow	none
 cost	0	prints that cost moved into flow's cost section	bin/swarm.sh:main	tests/removed_test.sh
 dataset	0	dataset.jsonl was written, or no finished story left it as it was	bin/swarm.sh:main	tests/dataset_test.sh
 dataset	1	extra argument, no agents log, outcomes failed or gh down; says why	bin/lib/reports.sh:dataset_report	tests/dataset_test.sh

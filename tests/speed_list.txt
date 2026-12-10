@@ -4,7 +4,7 @@
 archive_session
 bg_running_monitor
 codex_declines
-config
+config_show
 flow_incidents
 dataset
 dropped_entry_scan
