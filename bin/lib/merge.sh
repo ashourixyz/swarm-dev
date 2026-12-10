@@ -2874,12 +2874,14 @@ main_red() {
   [[ -z "${pick}" ]] || echo "${pick}"
 }
 
-# queue_merge <n> <owner/repo> <head> <base> — merge's path for a base with a merge queue: enqueue the
+# queue_merge <n> <owner/repo> <head> <base> [requeued] — merge's path for a base with a merge queue: enqueue the
 # head with --auto pinned by --match-head-commit (the queue picks the method), wait up to
 # MERGE_CI_SECONDS for it to merge (ci_gate queued, which reads the head on every poll) and log merge
 # ok, setting QUEUE_OID for merge_pr's wait for CI on the base. The PR is read back
 # however gh exits, since an error can follow an enqueue GitHub made, and a PR already queued is
-# waited on again. A dequeue fails naming the checks red on the merge group's commit, and a PR that
+# waited on again. A dequeue fails naming the checks red on the merge group's commit, unless it was a
+# flake (queue_flake): then the same head is enqueued once more, with requeued, and a second dequeue
+# fails as the first would have. A PR that
 # conflicts with no queue entry fails at once with the conflict refusal, auto-merge off (unconfirmed
 # when auto-merge would not turn off). A head that
 # moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
@@ -2961,7 +2963,10 @@ queue_merge() {
   case ${rc} in
     0) oid="${why#merged }"
        [[ "${oid}" =~ ^[0-9a-f]{40}$ ]] || merge_fail "unconfirmed (MERGED, no merge commit): the merge queue merged #$1; check it by hand" ;;
-    1) merge_fail "${why}" ;;
+    1) if [[ -z "${5:-}" ]] && queue_flake "$1" "$2" "$3" "$4" "${bin}" "${why}"; then
+         queue_merge "$1" "$2" "$3" "$4" requeued; return
+       fi
+       merge_fail "${why}" ;;
     4) [[ -n "${ran}" ]] || merge_fail "gh pr merge --auto failed: ${err##*$'\n'}; ${why#*$'\n'}"
        merge_fail "unconfirmed (${why%%$'\n'*}): gh pr merge --auto ran, but #$1 never read as queued; ${why#*$'\n'}; check it by hand" ;;
     5) merge_fail "${why%%$'\n'*}; ${why#*$'\n'}: review the new head" ;;
@@ -2974,6 +2979,31 @@ queue_merge() {
   record_event merge "${MERGE_TARGET}" ok
   echo "merged: #$1 through the merge queue (head ${3:0:7}, merge commit ${oid:0:7}); waiting for CI on $4"
   QUEUE_OID="${oid}"
+}
+
+# A dequeue queue_flake may requeue: GitHub's reason for a check that failed on the merge group.
+QUEUE_FLAKY="dequeued (failed_checks):"
+REQUEUE_SECONDS=300   # how long queue_flake's reads of the merge group's checks, logs and the PR's files may take
+
+# queue_flake <n> <owner/repo> <head> <base> <bin> <dequeue line> — succeed when the merge
+# queue dropped #<n> on checks that failed only on tests the PR leaves alone and that passed on its
+# head (the binary's `_ci-gate requeue`): log `merge requeued (flake: <tests>)`, say so, and take
+# merge's lock again for the caller's enqueue. A release never requeues: it keeps the lock
+# (QUEUE_FREE empty) and joins only an empty queue. Any other dequeue, a requeue that says no and
+# one that fails return 1, after a `not requeued: <why>` line when requeue gave one.
+queue_flake() {
+  local out rc=0 lock
+  [[ -n "${QUEUE_FREE}" && "$6" == "${QUEUE_FLAKY}"* ]] || return 1   # loose-match: ok a prefix of dequeued's own fixed line, QUEUE_FLAKY quoted
+  out="$(within "${REQUEUE_SECONDS}" "$5" _ci-gate requeue "$2" "$1" "$3" "$4" "$6" < /dev/null)" || rc=$?
+  if (( rc != 0 )) || [[ "${out}" != "flake "* ]]; then
+    out="${out#no }"; echo "not requeued: ${out:-requeue exited ${rc}}"; return 1
+  fi
+  record_event merge "${MERGE_TARGET}" "requeued (flake: ${out#flake })"
+  echo "requeued: #$1 at ${3:0:7}, once: the merge queue's run failed only on ${out#flake }, which #$1 does not change and which passed on its head"
+  merge_lock "$2" "$4"; lock="${MERGE_LOCK}"
+  # shellcheck disable=SC2064 # the path is fixed now
+  trap "rm -rf '${lock}'" EXIT
+  QUEUE_FREE="${lock}"
 }
 
 # queue_rc <status> <ci_gate's output> — ci_gate queued's status, or 0 when it printed a merge (merged

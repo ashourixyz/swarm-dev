@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	// A runner such as bin/lib/flow_report.py or bin/lib/retro_report.py runs it for a section that
+	// A runner such as bin/lib/flow_report.py runs it for a section that
 	// has a marker under bin/sections/<runner>/, with no frame: it starts the binary itself.
 	register("_section", entry{run: runSection})
 }

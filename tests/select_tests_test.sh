@@ -98,6 +98,8 @@ for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > 
 echo 'echo floor' > "${G}/tests/name_cut_test.sh"
 # upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.
 for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# upgrade's _upgrade-closed row (internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go) names this too.
+echo 'echo floor' > "${G}/tests/upgrade_reads_test.sh"
 # The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
 echo 'echo floor' > "${G}/tests/review_held_test.sh"
 # delete_item's _finish-safe row (internal/finishsafe/** cmd/swarm/finish_safe*.go) names this too.
@@ -116,10 +118,14 @@ for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue
 echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
 # restart's _restart-took row (internal/sessions/restart*.go cmd/swarm/restart_took*.go) names this too.
 echo 'echo floor' > "${G}/tests/restart_test.sh"
+# stalls' row (internal/stalls/** cmd/swarm/stalls*.go cmd/swarm/review_idle.go) names this too.
+echo 'echo floor' > "${G}/tests/review_idle_test.sh"
 # dataset's _dataset row (internal/dataset/** cmd/swarm/dataset*.go) names this too.
 echo 'echo floor' > "${G}/tests/dataset_test.sh"
 # outcomes' row reader's row (internal/outcomesrows/** cmd/swarm/outcomesrows*.go) names these too.
 for t in tests/outcomes_test.sh tests/subagent_cost_test.sh tests/cost_test.sh tests/model_fit_test.sh tests/flow_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# outcomes' join and retro's runner's row (internal/outcomesjoin/** internal/recurring/** ...) names this too.
+echo 'echo floor' > "${G}/tests/recurring_kinds_test.sh"
 # The drive's row (internal/drive/** cmd/swarm/drive*.go) names this one.
 echo 'echo floor' > "${G}/tests/wait_lead_drive_test.sh"
 echo 'echo floor' > "${G}/tests/diff_run_test.sh"

@@ -166,7 +166,8 @@ type droppedRange struct {
 // checks --own's file at the head; reads every merge's sides before it scans any, so a merge it
 // cannot check stops the check before a line of another is read; and with a merge to scan, takes
 // the merge base of base and head. Then it scans each merge, and keeps the lines the head has not
-// put back (droppedMissing) and does not extend or hold as the PR's own edit (droppedExtended).
+// put back (droppedMissing), does not extend or hold as the PR's own edit (droppedExtended), and the
+// PR's own commits did not remove (droppedOwnCut).
 func droppedCheck(repo iface.Repo, args []string) ([]string, error) {
 	a, err := droppedParse(args)
 	if err != nil {
@@ -218,7 +219,20 @@ func droppedCheck(repo iface.Repo, args []string) ([]string, error) {
 		}
 		found = append(found, entries...)
 	}
-	return droppedExtended(droppedMissing(found), found, &droppedOwn{git: r.git, base: a.base, head: a.head})
+	own := &droppedOwn{git: r.git, base: a.base, head: a.head}
+	kept, cleared, err := droppedExtended(droppedMissing(found), found, own)
+	if err != nil {
+		return nil, err
+	}
+	left, err := droppedOwnCut(kept, cleared, own)
+	if err != nil {
+		return nil, err
+	}
+	lines := make([]string, len(left))
+	for i, e := range left {
+		lines[i] = e.line
+	}
+	return lines, nil
 }
 
 // droppedFile is a file as the remerge diff names it: the remerged file's name and its name in the

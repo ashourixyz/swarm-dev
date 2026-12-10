@@ -3,8 +3,8 @@ package idleslots
 // This file holds flow_idle_slots.py's spans: the ok lines of events.tsv (:100-106), the events
 // each story and conductor has (:141-160), each conductor's runs (:162-171), each build's start and
 // end (:173-191), when a close sent a story back to ready (:193-198), whether a build ran since a
-// time (:200-203), and the spans a story waited ready before a build (:205-222). Nothing runs it
-// yet: flow_idle_slots.py is the copy that runs.
+// time (:200-203), and the spans a story waited ready before a build (:205-222). section.go runs
+// it.
 
 import (
 	"fmt"

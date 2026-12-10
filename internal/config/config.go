@@ -91,8 +91,9 @@ func (c *Config) set(name, value, where string) {
 
 // Defaults returns every key at its default, as load_config leaves them with no config file.
 func Defaults() Config {
-	settings := make([]Setting, len(keys))
-	for i, k := range keys {
+	ks := keys()
+	settings := make([]Setting, len(ks))
+	for i, k := range ks {
 		settings[i] = Setting{Name: k.name, Value: k.def, Source: defaultSource}
 	}
 	return Config{Settings: settings}
@@ -162,11 +163,12 @@ func isBlank(line string) bool {
 // passes. A name with no setting file is an unknown key.
 func check(name, value, home string) (string, string) {
 	bad := func(rule string) string { return fmt.Sprintf("%s must be %s, not '%s'", name, rule, value) }
-	i := slices.IndexFunc(keys, func(k key) bool { return k.name == name })
+	ks := keys()
+	i := slices.IndexFunc(ks, func(k key) bool { return k.name == name })
 	if i < 0 {
 		return value, fmt.Sprintf("unknown key '%s' (known: %s)", name, strings.Join(Keys(), " "))
 	}
-	switch c := keys[i].check; {
+	switch c := ks[i].check; {
 	case c == checkPositive:
 		if !positiveRE.MatchString(value) {
 			return value, bad("a positive whole number")

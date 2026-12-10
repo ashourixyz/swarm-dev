@@ -30,6 +30,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/report"
+	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
 // driveUsage is the entry's usage line.
@@ -423,7 +424,7 @@ func (d driveTick) reports(rows [][]string) ([]drive.Report, []string, error) {
 			continue
 		}
 		kept := d.path(driveReportDir, epic[r.File]+"-"+r.Time.UTC().Format(driveKeptLayout)+boardFileExt)
-		if why := d.keep(r.File, kept); why != "" {
+		if why := d.keep(r.File, kept, d.unreviewed(epic[r.File], r.Time)); why != "" {
 			needs = append(needs, "report: "+full[r.File]+" reported in "+r.File+", but it could not be kept, so it was not collected: "+why)
 			continue
 		}
@@ -632,13 +633,40 @@ func (d driveTick) run(a drive.Action) bool {
 	return why == ""
 }
 
-// keep copies the report file to kept, and says why it could not, or "".
-func (d driveTick) keep(file, kept string) string {
+// keep copies the report file to kept, with extra after it, and says why it could not, or "".
+func (d driveTick) keep(file, kept, extra string) string {
 	data, err := d.c.store.ReadFile(file)
 	if err != nil {
 		return "it could not be read: " + err.Error()
 	}
-	return d.write(kept, data)
+	return d.write(kept, append(data, extra...))
+}
+
+// unreviewed is the section a kept report of epic (driveBacklog for the backlog's), written at at,
+// gains for the PRs review-agent recorded in .swarm/unreviewed/ as ones no review agent reviews
+// (review.UnreviewedSection): every record of the conductor's group made by at, until the lead
+// deletes its file. A record file that cannot be read is warned of and left out, so the report is
+// still kept.
+func (d driveTick) unreviewed(epic string, at time.Time) string {
+	group := epic
+	if epic == driveBacklog {
+		group = review.NoEpic
+	}
+	files, err := d.c.store.Glob(filepath.Join(d.c.frame.project, unreviewedDir), "*")
+	if err != nil {
+		d.warn("the records in " + unreviewedDir + " could not be listed, so the report of " + epic + " names none: " + err.Error())
+		return ""
+	}
+	var records []review.Unreviewed
+	for _, f := range files {
+		data, err := d.c.store.ReadFile(f)
+		if err != nil {
+			d.warn("the record " + f + " could not be read, so the report of " + epic + " leaves it out: " + err.Error())
+			continue
+		}
+		records = append(records, review.ParseUnreviewed(filepath.Base(f), string(data))...)
+	}
+	return review.UnreviewedSection(records, group, at)
 }
 
 // write makes path hold data, its folder made first, and says why it could not, or "".
