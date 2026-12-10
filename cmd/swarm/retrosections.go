@@ -11,8 +11,7 @@ import (
 )
 
 func init() {
-	// Bash's retro_report is to run it in place of bin/lib/retro_report.py, through binary_run, once
-	// every retro section is Go. Until then nothing runs it.
+	// Bash's retro_report runs it through binary_run, in place of bin/lib/retro_report.py.
 	register("_retro-sections", entry{needsFrame: true, run: retroSections})
 }
 
