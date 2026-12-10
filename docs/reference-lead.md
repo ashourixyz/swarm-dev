@@ -537,6 +537,13 @@ The kinds and their exits:
   Such a new stop wakes the lead with its line again, as any new stop does.
   Each resume's text ends with its time, so two resumed turns never read the same.
   Like `api-error`, it comes only while no `swarm.sh wait` naming the agent runs, since that wait resumes it as an API error.
+- `outage`: the turn ended on an `API Error:` line for a network error, such as `ENOTFOUND`, `ECONNRESET`, `ETIMEDOUT`, `Can't reach the API server` or `Request timed out`, and the network answers.
+  The binary's `_stuck-kinds` checks the network by connecting to the agents' API host, once a poll and only when a pane shows such a stop.
+  The host comes from `ANTHROPIC_BASE_URL`, then Bedrock's, Vertex's or Foundry's settings, else `api.anthropic.com`.
+  With `HTTPS_PROXY` set, and `NO_PROXY` not naming that host, it connects to the proxy instead.
+  While the network does not answer, the same stop reads `api-error`, since a resume then would end on the same error.
+  `wait --lead` resumes an `outage` stop as it does a `sleep` stop: once per stop, with the same exits.
+  Its file says the last turn ended on a network error.
 - `manual`: the footer under the input box says manual mode. Exit, for a ready story's builder:
   `herdr pane close <pane> then` the restart or hold a `no-agent:` line names (restart refuses a
   builder herdr still lists). For any other agent: `the user turns manual mode off in pane <pane>`.
