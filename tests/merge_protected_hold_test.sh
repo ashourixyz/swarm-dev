@@ -11,7 +11,8 @@
 # internal/release/, internal/agentenv/, internal/layers/ and .claude-plugin/ hold too, in any case of
 # letters, but not internal/guardian/ or internal/layersx/; in o/r they merge, unless plugin.json names
 # no repository, which holds them
-# saying plugin_repo could not answer. On merge_fixture.sh, whose gh stub answers
+# saying plugin_repo could not answer. A protected-path check that cannot run (the binary failing on
+# it) holds a PR that changes none of the paths, saying so. On merge_fixture.sh, whose gh stub answers
 # compare/main...<head> with ${FX}/compare.main, else the PR's files.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
@@ -182,5 +183,20 @@ fresh; changes hooks/x.sh; norepo_merge "${URL}"
 held_s "o/r, plugin.json naming no repository: a story PR changing hooks/x.sh" hooks/x.sh
 fresh; changes bin/x.sh; norepo_merge "${URL}"
 is "o/r, plugin.json naming no repository: a story PR changing bin/x.sh merges" "${OK}" "$(events | paste -sd'|' -)"
+
+# --- When the protected-path check cannot run, the PR is held though it changes no protected path, the
+# line saying so: whether it changes one is unknown (fails closed). SWARMDEV_BIN is a script that exits
+# 1 on _reader protected (protected_paths), or on _reader unlifted (protected_unlifted), and runs the
+# real binary for every other call, as swarm.sh's own start runs the binary too.
+REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
+for form in protected unlifted; do
+  # shellcheck disable=SC2016 # the script expands $1 and $2 when it runs
+  printf '#!/bin/sh\n[ "$1 $2" != "_reader %s" ] || exit 1\nexec "%s" "$@"\n' "${form}" "${REAL_BIN}" > "${ROOT}/fail-${form}"
+  chmod +x "${ROOT}/fail-${form}"
+  fresh; changes bin/x.sh; merge SWARMDEV_BIN="${ROOT}/fail-${form}" "${URL}"
+  refused "the binary failing on _reader ${form}: a story PR changing bin/x.sh" \
+    "held: s (the protected-path check on its files at ${H1:0:7} exited 1, so whether it changes a path only the user merges is unknown); the user merges it"
+  check "the binary failing on _reader ${form}: events.tsv has merge s held:" logged '^merge s held: s (the protected-path check'
+done
 
 finish "merge protected hold"

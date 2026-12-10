@@ -42,8 +42,8 @@ func init() {
 const nextFrontHeldOnly = "--held-only"
 
 // nextFront is the _next-front entry, which next_report runs as `binary_run _next-front
-// [--held-only]`. It prints next.Front's lines, one a line, and exits 0: none when no epic or story
-// needs one. An epic's
+// [--held-only]`. It prints next.Front's lines (conduct, held, idle and lead lines), one a line, and
+// exits 0: none when no epic or story needs one. An epic's
 // after-only check that needs the board's history goes to bash's _epic-planned form, as _unblock-scan's
 // does. A board or tab record it cannot read exits nextFrontFailed with one line. With any other
 // argument, or more than one, it exits exitUsage with one line.

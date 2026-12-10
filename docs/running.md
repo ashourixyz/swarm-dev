@@ -305,6 +305,9 @@ runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<v
 It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
 A builder with no session to resume starts fresh from a handover brief.
+Its log gets a `moved:` line for each agent as it moves.
+An agent whose state read gives no answer for 5 rounds is left on a `not moved: <agent> (<why>)` line, and the rest still move.
+A conductor left that way has its builders left with it.
 
 swarm-dev's rules, [rules.md](../rules.md), ship with the plugin, so a project gets new rules with
 `claude plugin update`. They reach the agents started after the update. `swarm.sh upgrade` resumes

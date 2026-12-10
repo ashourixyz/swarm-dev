@@ -32,11 +32,12 @@ func tidyLists(agents string, ids ...string) (string, string) {
 	return `{"result":{"agents":[` + agents + `]}}`, `{"result":{"panes":[` + strings.Join(ps, ",") + `]}}`
 }
 
-// tidyRun runs _tidy-panes with own as the project's panes.
-func tidyRun(t *testing.T, own string, args ...string) result {
+// tidyRun runs _tidy-panes <state> <me> with own as the project's panes and the two lists on stdin,
+// as tidy_panes hands them over.
+func tidyRun(t *testing.T, own, state, agents, panes, me string) result {
 	t.Helper()
 	t.Setenv(envOwn, own)
-	return runFixture(t, handoff("", ""), "", append([]string{"_tidy-panes"}, args...)...)
+	return runFixture(t, handoff("", ""), agents+stdinListsSep+panes, "_tidy-panes", state, me)
 }
 
 // The panes tidy lists, and the ones it must never list. If the -done check moved before herdr's
@@ -151,10 +152,11 @@ func TestTidyPanesAgentName(t *testing.T) {
 // If the entry ran with a wrong number of arguments, or with no panes handed over, it must stop in
 // one line rather than guess: dropping either check, or listing a pane in its place, goes red.
 func TestTidyPanesRefusals(t *testing.T) {
-	for _, args := range [][]string{{}, {"/s", "{}", "{}"}, {"/s", "{}", "{}", "w:1", "extra"}} {
-		got := tidyRun(t, "w:2", args...)
+	t.Setenv(envOwn, "w:2")
+	for _, args := range [][]string{{}, {"/s"}, {"/s", "{}", "{}", "w:1"}} {
+		got := runFixture(t, handoff("", ""), "{}\x00{}", append([]string{"_tidy-panes"}, args...)...)
 		// Written out here, not taken from tidy_panes.go, so a change there goes red.
-		want := "swarm: _tidy-panes takes <state> <agents> <panes> <me>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
+		want := "swarm: _tidy-panes takes <state> <me>, and was given " + strconv.Itoa(len(args)) + " argument(s)\n"
 		if got.code != exitUsage || got.stdout != "" || got.stderr != want {
 			t.Errorf("_tidy-panes %q: code %d, stdout %q, stderr %q; want %d, nothing, %q",
 				args, got.code, got.stdout, got.stderr, exitUsage, want)
@@ -165,10 +167,20 @@ func TestTidyPanesRefusals(t *testing.T) {
 	if err := os.Unsetenv(envOwn); err != nil {
 		t.Fatal(err)
 	}
-	got := runFixture(t, handoff("", ""), "", "_tidy-panes", state, agents, panes, "w:1")
+	got := runFixture(t, handoff("", ""), agents+stdinListsSep+panes, "_tidy-panes", state, "w:1")
 	want := "swarm: _tidy-panes: SWARM_OWN is not set, so this project's panes are not known\n"
 	if got.code != 1 || got.stdout != "" || got.stderr != want {
 		t.Errorf("_tidy-panes with no panes handed over: code %d, stdout %q, stderr %q; want 1, nothing, %q",
 			got.code, got.stdout, got.stderr, want)
+	}
+	// A stdin that holds one list, or three, is no pair to read, so tidy closes nothing: if the entry
+	// took the first part as the agents and went on, it would list w:2 and exit 0.
+	t.Setenv(envOwn, "w:2")
+	for _, in := range []string{agents, agents + stdinListsSep + panes + stdinListsSep + panes} {
+		got = runFixture(t, handoff("", ""), in, "_tidy-panes", state, "w:1")
+		if prefix := "swarm: _tidy-panes: stdin held "; got.code != 1 || got.stdout != "" || !strings.HasPrefix(got.stderr, prefix) {
+			t.Errorf("_tidy-panes with stdin %q: code %d, stdout %q, stderr %q; want 1, nothing, a line starting %q",
+				in, got.code, got.stdout, got.stderr, prefix)
+		}
 	}
 }

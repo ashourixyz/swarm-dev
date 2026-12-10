@@ -17,11 +17,15 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// tidyPanesArgs is how many arguments _tidy-panes takes: <state> <agents> <panes> <me>.
-const tidyPanesArgs = 4
+// tidyPanesArgs is how many arguments _tidy-panes takes: <state> <me>.
+const tidyPanesArgs = 2
 
 // tidyPanesUsage names _tidy-panes' arguments in its usage line.
-const tidyPanesUsage = "_tidy-panes takes <state> <agents> <panes> <me>"
+const tidyPanesUsage = "_tidy-panes takes <state> <me>"
+
+// tidyPanesLists is how many lists _tidy-panes reads on stdin (stdinLists): herdr's agent list, then
+// its pane list.
+const tidyPanesLists = 2
 
 // The reasons tidy gives for a pane it may close, by the agent state that makes it closable.
 const (
@@ -65,10 +69,12 @@ type tidyInput struct {
 }
 
 // tidyPanesEntry is the _tidy-panes entry, which bash's tidy_panes runs as
-// `binary_run _tidy-panes <state> <agents> <panes> <me>`, with own_panes' ids in the variable
-// ownPanes reads. It prints tidyPanes' panes one per line, as tidy_panes.py printed them:
+// `binary_run _tidy-panes <state> <me>`, with herdr's agent and pane lists on stdin (stdinLists) and
+// own_panes' ids in the variable ownPanes reads. The lists come on stdin, never as arguments: past
+// 131,072 bytes Linux refuses one argument, and tidy is the command that shrinks them. It prints
+// tidyPanes' panes one per line, as tidy_panes.py printed them:
 // <pane>\t<name>\t<reason>\t<tab>, and a pane it keeps and names with a fifth field, keep. It writes
-// nothing. Where tidyPanes fails, or the ids were not
+// nothing. Where tidyPanes fails, stdin does not hold the two lists, or the ids were not
 // handed over, it prints no pane and exits 1 with one line, so tidy_panes dies with its own line.
 // With any other number of arguments it exits exitUsage.
 func tidyPanesEntry(c *call) int {
@@ -79,9 +85,13 @@ func tidyPanesEntry(c *call) int {
 	if !ok {
 		return c.die(1, "_tidy-panes: "+envOwn+" is not set, so this project's panes are not known")
 	}
+	lists, err := stdinLists(c.stdin, tidyPanesLists)
+	if err != nil {
+		return c.die(1, "_tidy-panes: "+err.Error())
+	}
 	origin := &tidyOrigin{repo: git.Repo{}, store: c.store, project: c.frame.project, board: c.frame.board,
 		bases: c.frame.setting(tidyBasesKey)}
-	in := tidyInput{State: c.args[0], Agents: c.args[1], Panes: c.args[2], Me: c.args[3], Own: own, Origin: origin}
+	in := tidyInput{State: c.args[0], Agents: lists[0], Panes: lists[1], Me: c.args[1], Own: own, Origin: origin}
 	closable, err := tidyPanes(c.store, in)
 	if err != nil {
 		return c.die(1, "_tidy-panes: "+err.Error())
