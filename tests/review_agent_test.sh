@@ -1126,11 +1126,21 @@ check "with the head the review passed, h2 goes to review with its PR, logged as
 # line and drop the others, so the story could finish without them.
 check "review --head naming one PR while prs: lists another refuses, naming it, and leaves prs: as it was" "1|yes|${PRB}" \
   "$(set +e; o="$(from_pane h2 "SWARM_PROJECT=${p} ${SWARM} review h2 --head ${HEAD_SHA} https://github.com/o/svc/pull/13")"; echo "$?|$(has "h2 also has ${PRB}, which this review did not cover; h2 is unchanged" "${o}")")|$(fm_of h2 prs)"
-# The grants step as the brief writes it: merge only when grants prints a merge line.
+# The grants step as the brief writes it: merge only when grants prints a merge line. Read from
+# outside: h2's story file, its state file (.swarm/board-state/stories/h2, where a status change goes
+# while the story file stays as committed) and events.tsv are as they were before it, so nothing moved h2.
+# h2_files — a checksum of each of those three files, or absent.
+h2_files() {
+  local f
+  for f in "${b}/stories/h2.md" "${p}/.swarm/board-state/stories/h2" "${p}/.swarm/events.tsv"; do
+    if [[ -f "${f}" ]]; then cksum < "${f}"; else echo absent; fi
+  done | paste -sd'|' -
+}
+before="$(h2_files)"
 g="$(from_pane h2 "${h_grants}")"
 if grep -qx merge <<< "${g}"; then from_pane h2 "${h_merge}" > /dev/null || true; fi
-check "merge = human with no grant: grants prints none, no gh pr merge runs, and h2 stays in review" "none|0|review" \
-  "${g}|$(grep -c '^pr merge' "${MX}/gh.log" || true)|$(fm_of h2 status)"
+check "merge = human with no grant: grants prints none, no gh pr merge runs, and h2's story file, state file and events.tsv are unchanged" "none|0|${before}" \
+  "${g}|$(grep -c '^pr merge' "${MX}/gh.log" || true)|$(h2_files)"
 echo "merge = agent" > "${p}/.claude/swarm/config"
 # The pass as the brief orders it: the review file first, so the conductor's wait returns on it before
 # the merge's reconcile retires review-h1 (a wait on a retired name has no agent to wait on).
