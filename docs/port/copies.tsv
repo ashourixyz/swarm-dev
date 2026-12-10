@@ -48,7 +48,6 @@ gh_cache	bin/lib/flow_merge_ins.py	py
 gh_cache	bin/lib/report.py	py
 gh_cache	tests/flow_test.sh	test
 report	bin/lib/flow_cost.py	py
-report	bin/lib/flow_epic_totals.py	py
 report	bin/lib/flow_features.py	py
 report	bin/lib/flow_merge_ins.py	py
 report	bin/lib/flow_model_fit.py	py
