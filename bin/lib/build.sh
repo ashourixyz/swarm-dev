@@ -58,7 +58,7 @@ wait_pr_rule() {
 # stop_rule <epic> — when a conductor stops: only once no agent work is left in its scope (what
 # agent_work_left counts), which the finish: line on a merge or handover note says (conductor_note). It
 # then closes the review agents it left and writes its report. A story blocked only on the lead's work
-# (lead_blocked) holds nothing: it is listed for the user. With merge = agent a broken base stops it too.
+# (lead_held) holds nothing: it is listed for the user. With merge = agent a broken base stops it too.
 stop_rule() {
   local scope="of this epic" fin="epic $1"
   [[ "$1" != backlog ]] || { scope="with no \`epic:\`"; fin="the backlog"; }

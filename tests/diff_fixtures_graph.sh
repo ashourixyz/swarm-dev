@@ -5,7 +5,8 @@
 # money_why and the readers under them) must print the same lines, write the same files and log the
 # same events on it, and tests/speed_list.txt times fx_status_board and fx_next_board, so a port that
 # starts a process per story shows there. fx_status_board_unreadable adds a story no one can read,
-# which holds every PR, so it gets a board of its own.
+# which holds every PR, so it gets a board of its own. fx_reader_graph_body runs each graph form of the
+# binary's _reader on the board directly, for tests/nopy_list.txt.
 # The project has no origin and runs outside herdr, so no fixture makes a gh or herdr call: FX_CALLS
 # names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
@@ -98,4 +99,42 @@ fx_status_board_unreadable() {
   # shellcheck disable=SC2016 # the script expands $1 and $2 when it runs
   printf '%s\n' 'chmod 000 "$1"; bash "$2" status --all; rc=$?; chmod 644 "$1"; exit "${rc}"' > "${ROOT}/unreadable.sh"
   FX_CWD="${ROOT}/proj"; FX_CMD=(bash "${ROOT}/unreadable.sh" "${f}" "${TREE}/bin/swarm.sh")
+}
+
+# READER_GRAPH_BODY: fx_reader_graph_body's command, run as bash -c with the binary and the board as $1
+# and $2. Each form gets arguments from the board, and the script exits 1 unless each one exits 0 and
+# prints one line for each argument. costs-money answers by its exit alone: 0 on rev-money, 1 on rev-none.
+# It counts lines with read, writes no file, and starts no program but the binary.
+# shellcheck disable=SC2016 # the inner bash expands $1, $2 and the rest
+READER_GRAPH_BODY='
+bin="$1"; s="$2/stories"; e="$2/epics"
+lines() { local out n=-1 want=$(($# - 1)); out="$("${bin}" _reader "$@" 2> /dev/null; echo "rc=$?")"
+  [[ "${out}" == *rc=0 ]] || exit 1
+  while IFS= read -r _; do n=$((n + 1)); done <<< "${out}"; [[ ${n} -eq ${want} ]] || exit 1; }
+lines blocked-why "${s}/waits-open.md" "${s}/hand-step.md" "${s}/by-hand.md" "${s}/dep-done.md" "${s}/ew-story.md" "${s}/waits-lead.md" "${s}/waits-loop.md"
+lines open-deps "core-open core-done" "" "operator:x" "e-split e-after"
+lines open-parents "${s}/waits-open.md" "${s}/rev-stacked.md"
+lines open-item "${s}/core-open.md" "${s}/core-done.md" "${e}/e-split.md" "${e}/e-after.md" "${e}/e-loop-a.md"
+lines has-child-epics e-split e-loop-a
+lines epic-after-only "${e}/e-after.md" "${e}/e-core.md"
+lines money-walk rev-money rev-stacked rev-none
+lines money-why rev-unknown rev-none
+lines costs-value "${s}/rev-money.md" "${s}/rev-unknown.md" "${s}/rev-none.md"
+"${bin}" _reader costs-money "${s}/rev-money.md" 2> /dev/null || exit 1
+! "${bin}" _reader costs-money "${s}/rev-none.md" 2> /dev/null || exit 1
+'
+
+# The body: every graph form of _reader on the board, run as the tree's binary (reader_plugin_bin) with
+# the frame set here, never through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE
+# check), so tests/nopy_list.txt can bar python3, awk, sed and perl for it. Its stdout and stderr are
+# dropped, and it exits 1 when a form fails or prints the wrong number of lines. A tree with no
+# cmd/swarm/reader_graph.go runs nothing, so both trees match and the run shows only whether a form
+# starts a program it must not.
+fx_reader_graph_body() {
+  local p
+  graph_board "${ROOT}/proj"
+  if [[ ! -f "${TREE}/cmd/swarm/reader_graph.go" ]]; then FX_CMD=(true); return 0; fi
+  p="$(cd "${ROOT}/proj" && pwd -P)"
+  FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
+  FX_CMD=(bash -c "${READER_GRAPH_BODY}" _ "$(reader_plugin_bin)" "${p}/docs")
 }
