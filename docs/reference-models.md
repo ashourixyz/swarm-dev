@@ -285,6 +285,19 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to that wake's event-to-action time.
   A binary that cannot answer holds nothing, and `off` leaves every watch as it was.
   Any other value stops `swarm.sh` with the file and line.
+- `watch_poll` (default `60`): a whole number of seconds from 1: how long `swarm.sh watch` waits between polls.
+  One poll reads each watched repo's open PRs with one GraphQL query: up to 100 PRs, each with its head, its mergeable state and its check run counts.
+  GitHub prices that query at 2 points of the GraphQL budget, whatever the number of PRs (`rateLimit(dryRun: true) { cost }` on the query prints the price).
+  A PR head that has finished its checks and waits for a review adds REST reads of its own each poll, through the poll cache, and `escalate_ladder` adds a scan of red heads.
+  A watch costs about `2 × repos × 3600 / watch_poll` points an hour, and the budget is 5,000 an hour for the whole GitHub login.
+  The sum runs over every watch the login has going, one for each conductor and the lead's: 54 watches of one repo each cost about 6,500 points an hour at 60 and about 2,200 at 180.
+  When a GraphQL read fails, or the budget runs low, a repo's poll falls back to REST reads: its list of open PRs, a mergeable read of each PR and a check-runs read of each head.
+  Those are conditional reads, so a reply GitHub finds unchanged counts nothing against the REST budget, which is a separate 5,000 an hour.
+  While GitHub's budget runs low a watch's pause is 2 or 4 times `watch_poll`, so the setting scales that pause too.
+  Concurrent watches share a REST read up to `watch_poll` minus 1 seconds old.
+  A longer poll means a change (a PR opened, a check finished, a conflict) reaches a conductor that much later.
+  `swarm.sh config watch_poll` prints the value in force.
+  Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
   A file in the Makefile's `SLOW` gets three times the limit.
