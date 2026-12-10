@@ -407,6 +407,7 @@ func TestAgentStatusFixtures(t *testing.T) {
 	wantAllowed := []string{
 		"internal/herdrwait/herdrwait.go:5: " + m + "/internal/herdrwait agentStatus reads agent_status",
 		"internal/herdrwait/herdrwait.go:12: " + m + "/internal/herdrwait paneEvent reads agent_status",
+		"internal/leadqueue/bottleneck.go:5: " + m + "/internal/leadqueue const herdrKeyStatus reads agent_status",
 		"internal/panes/panes.go:8: " + m + "/internal/panes herdrState reads agent_status",
 		"internal/resend/rows.go:5: " + m + "/internal/resend statusOf reads agent_status",
 		"internal/stalls/read.go:6: " + m + "/internal/stalls type herdrList reads agent_status",
