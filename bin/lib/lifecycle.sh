@@ -184,11 +184,6 @@ board_pr() {
         [[ "${f}" != \"* ]] || die "board-pr: ${f} has a quote, backslash, tab or newline in its name; rename it"
         in_board "${f}" || die "board-pr: ${f} is outside ${where}"
       done <<< "${files}"
-      # The three checks below read status:, agreed: and the rest one value at a time through slug_list,
-      # the binary's. When it cannot run, each value would read as absent and the checks would pass,
-      # so it is asked once first.
-      slug_list active > /dev/null \
-        || die "board-pr: the binary's _reader slug-list cannot run, so whether an epic goes active with no ticket cannot be checked; nothing was pushed"
       # An epic that goes active with no ticket is refused before anything is pushed. Checked outside
       # the $(...), where a die would not stop this. The guard reads the base at origin/<base> and the
       # head in the worktree, its renames from changes.

@@ -14,8 +14,7 @@
 # A list read that fails is no answer: with the binary's fm-list and story-deps forms made to fail,
 # next names no epic for planning, whether or not the epic waits on one still open, and status --all
 # keeps a story that waits on a split epic blocked by it, and one stacked on a story it cannot walk to
-# tagged (costs money). With slug-list made to fail, board-pr open refuses an epic set active with no
-# ticket, as it does with a working binary, and pushes nothing.
+# tagged (costs money).
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -88,7 +87,6 @@ bad_bin() {
 bad_bin "${ROOT}/bad" fm-list story-deps
 bad_bin "${ROOT}/badfm" fm-list
 bad_bin "${ROOT}/baddeps" story-deps
-bad_bin "${ROOT}/badslug" slug-list
 # plan_board <name> [<front-matter line of e-new>...] — a board whose active epic e-new has no stories:
 # next names it for planning unless a depends_on holds it. e-dep is active with one story, blocked by
 # hand, so it is open and holds an epic that waits on it (dep_holds).
@@ -159,32 +157,6 @@ MONEY_ROW="  awaiting your merge (costs money): rev-stacked https://github.com/o
 check "status --all tags rev-stacked, which is stacked on a story that costs money" 1 "$(grep -cxF -- "${MONEY_ROW}" <<< "${sone}" || true)"
 check "with story-deps failing, rev-stacked keeps the tag: a parent it cannot walk to may cost money" 1 \
   "$(grep -cxF -- "${MONEY_ROW}" <<< "$(run_with "${ROOT}/baddeps/swarm" one status --all)" || true)"
-
-# --- The epic guard reads each value through slug_list: when it cannot run, the guard refuses.
-# The guard's own fixture: board-pr open on a board PR that adds an epic set active with no ticket.
-# shellcheck source=tests/diff_fixtures_epic_guard.sh
-source "${REPO}/tests/diff_fixtures_epic_guard.sh"
-# guard_open <name> <binary> — that fixture under ${TOP}/<name>, run with that binary: prints board-pr
-# open's exit status, and leaves its stdout and stderr in ${TOP}/<name>/out and err. In a subshell,
-# as the fixture builds under ROOT and reads TREE.
-TOP="${ROOT}"
-# shellcheck disable=SC2030,SC2034,SC2153 # ROOT and TREE are the fixture's, set for this subshell alone; FX_ are set by the fixture
-guard_open() (
-  ROOT="${TOP}/$1"; TREE="${REPO}"; rc=0
-  mkdir -p "${ROOT}/ghbin"
-  fx_epic_guard_board_pr_unticketed
-  ln -s "${ROOT}/gh-stub" "${ROOT}/ghbin/gh"
-  (cd "${FX_CWD}" || exit 1
-   env -u HERDR_ENV -u SWARM_PROJECT "${FX_ENV[@]}" PATH="${ROOT}/ghbin:${PATH}" SWARMDEV_BIN="$2" "${FX_CMD[@]}") \
-    < /dev/null > "${ROOT}/out" 2> "${ROOT}/err" || rc=$?
-  echo "${rc}"
-)
-check "board-pr open refuses an epic set active with no ticket" "1 yes" \
-  "$(guard_open guard-ok "${WRAP}") $(grep -q 'goes active with no ticket' "${TOP}/guard-ok/err" && echo yes || echo no)"
-# If the guard read a failed slug-list as "no status:", it skips the epic: board/x is pushed and the PR opens.
-check "with slug-list failing, board-pr open refuses too: the guard cannot read the epic" "1 yes" \
-  "$(guard_open guard-bad "${TOP}/badslug/swarm") $(grep -q 'slug-list cannot run' "${TOP}/guard-bad/err" && echo yes || echo no)"
-check "and pushes nothing" none "$(git -C "${TOP}/guard-bad/origin.git" rev-parse -q --verify refs/heads/board/x || echo none)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

@@ -1052,7 +1052,7 @@ idle_now() {
 # of the binary (fm_list_each), and for those with none, staged_draft and story_deps in one start each,
 # however many there are.
 idle_epic_lines() {
-  local f slug st v deps exit plannable named="" current i n=0 files=() sts=() want=() parents=() waits=() wdeps=() staged=$'\n'
+  local f slug st v deps exit plannable named="" current i n=0 files=() sts=() wanted=() parents=() waits=() wdeps=() staged=$'\n'
   if [[ "${1:-}" == "plan-epic "* ]]; then named="${1#plan-epic }"; named="${named%% *}"; fi
   plannable="$(plannable_epics)"; current="$(idle_stage)"
   while IFS= read -r f; do
@@ -1061,7 +1061,7 @@ idle_epic_lines() {
     st="$(fm "${f}" status)"
     [[ "${slug}" != "${named}" ]] || continue
     case "${st}" in
-      draft|later) [[ -z "$(fm "${f}" unasked_plan)" ]] || continue; want+=("${f}") ;;
+      draft|later) [[ -z "$(fm "${f}" unasked_plan)" ]] || continue; wanted+=("${f}") ;;
       active) ;;
       *) continue ;;
     esac
@@ -1069,9 +1069,9 @@ idle_epic_lines() {
   done < <(board epics)
   # The draft and later epics' parent: in one start of the binary; those with none wait (waits). A
   # read that fails leaves none waiting, so no draft or later epic gets a line.
-  if [[ ${#want[@]} -gt 0 ]] && list_lines fm_list_each parent "${want[@]}"; then
+  if [[ ${#wanted[@]} -gt 0 ]] && list_lines fm_list_each parent "${wanted[@]}"; then
     parents=("${LIST_LINES[@]}")
-    for i in "${!want[@]}"; do [[ -n "${parents[i]-}" ]] || waits+=("${want[i]}"); done
+    for i in "${!wanted[@]}"; do [[ -n "${parents[i]-}" ]] || waits+=("${wanted[i]}"); done
   fi
   # One staged_draft for every epic that waits, one start of the binary for their HLDs, and one story_deps.
   if [[ ${#waits[@]} -gt 0 ]]; then
@@ -1422,7 +1422,9 @@ blocking_leads() {
 by_hand_blocked() {
   local deps
   [[ "$(fm "$1" status)" == blocked ]] || return 1
-  if [[ $# -gt 1 ]]; then deps="$2"; else deps="$(item_deps "$1")" || return 1; fi
+  if [[ $# -gt 1 ]]; then deps="$2"
+  else deps="$(item_deps "$1")" || return 1
+  fi
   [[ -z "${deps// /}" ]]
 }
 
@@ -1435,7 +1437,9 @@ by_hand_blocked() {
 lead_blocked() {
   local open p f deps
   [[ "$(fm "$1" status)" == blocked ]] || return 1
-  if [[ $# -gt 1 ]]; then deps="$2"; else deps="$(item_deps "$1")" || return 1; fi
+  if [[ $# -gt 1 ]]; then deps="$2"
+  else deps="$(item_deps "$1")" || return 1
+  fi
   open="$(open_deps "${deps}")"
   [[ -n "${open}" ]] || return 1
   for p in ${open}; do
@@ -2135,7 +2139,8 @@ stage_of() {
 first_slug() {
   local v=""
   if [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; then v="$1"
-  elif [[ -n "$1" ]]; then read -r v _ <<< "$(slug_list "$1")" || true; fi
+  elif [[ -n "$1" ]]; then read -r v _ <<< "$(slug_list "$1")" || true
+  fi
   echo "${v:--}"
 }
 
@@ -2791,7 +2796,8 @@ story_deps() { binary_run _reader story-deps "$@"; }
 # failed is not "no depends_on".
 item_deps() {
   if [[ "${1%/*}" == "${BOARD}/stories" ]] && board_snap_list s D "$1"; then printf '%s\n' "${BOARD_SNAP_LIST}"
-  else story_deps "$1"; fi
+  else story_deps "$1"
+  fi
 }
 
 # epic_deps <story> — the depends_on slugs of the story's epic (fm_list), less the epic's parent:,
@@ -2825,7 +2831,8 @@ fm_list_each() { binary_run _reader fm-list "$@"; }
 # status it returns.
 epic_list() {
   if [[ "${1%/*}" == "${BOARD}/epics" ]] && board_snap_list e "L_$2" "$1"; then printf '%s\n' "${BOARD_SNAP_LIST}"
-  else fm_list "$1" "$2"; fi
+  else fm_list "$1" "$2"
+  fi
 }
 
 # slug_list <value> — a front-matter value's slugs, space-separated, YAML brackets, quotes, a
