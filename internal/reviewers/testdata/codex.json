@@ -1,0 +1,438 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "tz": "America/New_York"
+ },
+ "cases": [
+  {
+   "name": "review_yield's v to z",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "events": "2026-10-02T10:00:00Z\tcodex-review\tmain\tw:1\tok ~~ slug=w role=review codex=reviewed version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:1\tok ~~ slug=w role=review codex=reviewed version=0.30.0\n2026-10-02T10:00:00Z\treap\tcodex-x\tw:2\ttimed out after 10 min ~~ slug=x role=review version=0.30.0\n2026-10-02T10:00:01Z\tcodex-review\tmain\tw:2\tcodex skipped: timed out after 10 min ~~ version=0.30.0\n2026-10-03T10:00:00Z\treap\tcodex-x\tw:5\ttimed out after 10 min ~~ slug=x role=review version=0.30.0\n2026-10-03T10:00:01Z\tcodex-review\tmain\tw:5\tcodex skipped: timed out after 10 min ~~ slug=x role=review codex=skipped version=0.30.0\n2026-10-06T10:00:00Z\tcodex-review\tmain\tw:5\tok ~~ slug=x role=review codex=reviewed version=0.30.0\n2026-10-02T10:00:00Z\tincident\tcodex-y\tw:3\tcodex-unreachable ~~ slug=y role=review version=0.30.0\n2026-10-02T10:00:09Z\tcodex-review\tmain\tw:3\tok ~~ slug=y role=review codex=fallback version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:3\tok ~~ slug=y role=review codex=reviewed version=0.30.0\n2026-10-02T10:00:00Z\tincident\tcodex-z\tw:4\tcodex-limit: usage limit ~~ slug=z role=review version=0.30.0\n2026-10-02T10:00:09Z\tcodex-review\tmain\tw:4\tok ~~ version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:4\tok ~~ version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:6\tok ~~ role=conduct codex=reviewed version=0.30.0\n2026-10-01T10:00:00Z\tcodex-review\tmain\tw:7\tok ~~ slug=v role=code codex=reviewed version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:8\tfailed (exit 1) ~~ slug=v role=review codex=skipped version=0.30.0\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "w",
+     "pr": "https://github.com/o/r/pull/11",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "x",
+     "pr": "https://github.com/o/r/pull/12",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "y",
+     "pr": "https://github.com/o/r/pull/13",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "z",
+     "pr": "https://github.com/o/r/pull/14",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "v",
+     "pr": "https://github.com/o/r/pull/15",
+     "merged_at": "",
+     "started": "2026-10-01T09:00:00Z",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "v",
+     "pr": "https://github.com/o/r/pull/16",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "2026-10-03T09:00:00Z",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\nv\thttps://github.com/o/r/pull/16\t2026-10-05\tskipped\nx\thttps://github.com/o/r/pull/12\t2026-10-05\tskipped,skipped\nz\thttps://github.com/o/r/pull/14\t2026-10-05\tfallback\n",
+   "error": ""
+  },
+  {
+   "name": "review_yield's v to z in an empty window",
+   "since": "2026-10-06",
+   "until": "2026-10-10",
+   "events": "2026-10-02T10:00:00Z\tcodex-review\tmain\tw:1\tok ~~ slug=w role=review codex=reviewed version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:1\tok ~~ slug=w role=review codex=reviewed version=0.30.0\n2026-10-02T10:00:00Z\treap\tcodex-x\tw:2\ttimed out after 10 min ~~ slug=x role=review version=0.30.0\n2026-10-02T10:00:01Z\tcodex-review\tmain\tw:2\tcodex skipped: timed out after 10 min ~~ version=0.30.0\n2026-10-03T10:00:00Z\treap\tcodex-x\tw:5\ttimed out after 10 min ~~ slug=x role=review version=0.30.0\n2026-10-03T10:00:01Z\tcodex-review\tmain\tw:5\tcodex skipped: timed out after 10 min ~~ slug=x role=review codex=skipped version=0.30.0\n2026-10-06T10:00:00Z\tcodex-review\tmain\tw:5\tok ~~ slug=x role=review codex=reviewed version=0.30.0\n2026-10-02T10:00:00Z\tincident\tcodex-y\tw:3\tcodex-unreachable ~~ slug=y role=review version=0.30.0\n2026-10-02T10:00:09Z\tcodex-review\tmain\tw:3\tok ~~ slug=y role=review codex=fallback version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:3\tok ~~ slug=y role=review codex=reviewed version=0.30.0\n2026-10-02T10:00:00Z\tincident\tcodex-z\tw:4\tcodex-limit: usage limit ~~ slug=z role=review version=0.30.0\n2026-10-02T10:00:09Z\tcodex-review\tmain\tw:4\tok ~~ version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:4\tok ~~ version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:6\tok ~~ role=conduct codex=reviewed version=0.30.0\n2026-10-01T10:00:00Z\tcodex-review\tmain\tw:7\tok ~~ slug=v role=code codex=reviewed version=0.30.0\n2026-10-03T10:00:00Z\tcodex-review\tmain\tw:8\tfailed (exit 1) ~~ slug=v role=review codex=skipped version=0.30.0\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "w",
+     "pr": "https://github.com/o/r/pull/11",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "x",
+     "pr": "https://github.com/o/r/pull/12",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "y",
+     "pr": "https://github.com/o/r/pull/13",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "z",
+     "pr": "https://github.com/o/r/pull/14",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "v",
+     "pr": "https://github.com/o/r/pull/15",
+     "merged_at": "",
+     "started": "2026-10-01T09:00:00Z",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "v",
+     "pr": "https://github.com/o/r/pull/16",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "2026-10-03T09:00:00Z",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\nnone\n",
+   "error": ""
+  },
+  {
+   "name": "a run before the PR's first build",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "events": "2026-10-03T02:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=s codex=reviewed\n2026-10-03T12:00:00Z\tcodex-review\tmain\tp:1\tcodex skipped: x ~~ slug=s codex=skipped\n2026-10-05T12:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=s codex=reviewed\n",
+   "rows": [
+    {
+     "date": "2026-10-03",
+     "slug": "s",
+     "pr": "https://github.com/o/r/pull/20",
+     "merged_at": "",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-04",
+     "slug": "s",
+     "pr": "https://github.com/o/r/pull/20",
+     "merged_at": "2026-10-04T12:00:00Z",
+     "started": "2026-10-04T01:00:00Z",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\ns\thttps://github.com/o/r/pull/20\t2026-10-04\tskipped\n",
+   "error": ""
+  },
+  {
+   "name": "a pending slug on another pane",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "events": "2026-10-02T10:00:00Z\treap\tcodex-a\tp:1\ttimed out after 10 min ~~ slug=a\n2026-10-02T10:00:01Z\tcodex-review\tmain\tp:2\tok\n2026-10-02T10:00:02Z\tcodex-review\tmain\tp:1\tcodex skipped: timed out after 10 min\n2026-10-02T11:00:00Z\treap\tcodex-b\tp:3\ttimed out after 10 min ~~ slug=b\n2026-10-02T11:00:01Z\tcodex-review\tmain\tp:3\tok ~~ codex=reviewed\n2026-10-02T11:00:02Z\tcodex-review\tmain\tp:3\tok\n2026-10-02T12:00:00Z\tcodex-review\tmain\tp:4\tok ~~ slug=b codex=skipped\n2026-10-02T13:00:00Z\treap\tcodex-c\tp:5\tkilled ~~ slug=c\n2026-10-02T13:00:01Z\tincident\tcodex-c\tp:5\tcodex-unreachable later ~~ slug=c\n2026-10-02T13:00:02Z\tincident\tother\tp:5\tcodex-limit: usage ~~ slug=c\n2026-10-02T13:00:03Z\tincident\tcodex-c\tp:5\tcodex-limit: usage\n2026-10-02T13:00:04Z\tcodex-review\tmain\tp:5\tok\n2026-10-02T13:00:05Z\tcodex-review\tmain\tp:6\tok ~~ slug=c codex=skipped\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "a",
+     "pr": "https://github.com/o/r/pull/21",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "b",
+     "pr": "https://github.com/o/r/pull/22",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "c",
+     "pr": "https://github.com/o/r/pull/23",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\na\thttps://github.com/o/r/pull/21\t2026-10-05\tskipped\nb\thttps://github.com/o/r/pull/22\t2026-10-05\tskipped\nc\thttps://github.com/o/r/pull/23\t2026-10-05\tskipped\n",
+   "error": ""
+  },
+  {
+   "name": "a merge near local midnight",
+   "since": "2026-10-05",
+   "until": "2026-10-05",
+   "events": "2026-10-04T12:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=m codex=skipped\n2026-10-04T12:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=n codex=skipped\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "m",
+     "pr": "https://github.com/o/r/pull/24",
+     "merged_at": "2026-10-06T03:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "n",
+     "pr": "https://github.com/o/r/pull/25",
+     "merged_at": "2026-10-05T03:30:00Z",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\nm\thttps://github.com/o/r/pull/24\t2026-10-05\tskipped\n",
+   "error": ""
+  },
+  {
+   "name": "build dates as strptime reads them",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "events": "2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d1 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d1 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d2 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d2 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d3 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d3 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d4 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d4 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d5 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d5 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d6 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d6 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d7 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d7 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d8 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d8 codex=skipped\n2026-10-05T03:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d9 codex=reviewed\n2026-10-05T05:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=d9 codex=skipped\n",
+   "rows": [
+    {
+     "date": "2026-10-5",
+     "slug": "d1",
+     "pr": "https://github.com/o/r/pull/30",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "２０２６-10-05",
+     "slug": "d2",
+     "pr": "https://github.com/o/r/pull/31",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-05 ",
+     "slug": "d3",
+     "pr": "https://github.com/o/r/pull/32",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-02-30",
+     "slug": "d4",
+     "pr": "https://github.com/o/r/pull/33",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "0001-01-01",
+     "slug": "d5",
+     "pr": "https://github.com/o/r/pull/34",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "9999-12-31",
+     "slug": "d6",
+     "pr": "https://github.com/o/r/pull/35",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10- 5",
+     "slug": "d7",
+     "pr": "https://github.com/o/r/pull/36",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-1٥-01",
+     "slug": "d8",
+     "pr": "https://github.com/o/r/pull/37",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "26-10-05",
+     "slug": "d9",
+     "pr": "https://github.com/o/r/pull/38",
+     "merged_at": "2026-10-06T12:00:00Z",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\nd1\thttps://github.com/o/r/pull/30\t2026-10-06\tskipped\nd2\thttps://github.com/o/r/pull/31\t2026-10-06\tskipped\nd7\thttps://github.com/o/r/pull/36\t2026-10-06\tskipped\n",
+   "error": ""
+  },
+  {
+   "name": "a merge whose local day is year 0",
+   "since": "0001-01-01",
+   "until": "2026-10-10",
+   "events": "",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "y0",
+     "pr": "https://github.com/o/r/pull/40",
+     "merged_at": "0001-01-01T00:00:00Z",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "",
+   "error": "date value out of range"
+  },
+  {
+   "name": "no events file",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "missing": true,
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "e",
+     "pr": "https://github.com/o/r/pull/41",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\nnone\n",
+   "error": ""
+  },
+  {
+   "name": "lines of other widths, CRLF and a bad byte",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "events_hex": "323032362d31302d30325431303a30303a30305a09636f6465782d726576696577096d61696e09703a31096f6b207e7e20736c75673d6620636f6465783d736b69707065640d0a323032362d31302d30325431303a30303a30315a09636f6465782d726576696577096d61696e09703a31096f6b207e7e20736c75673d6620636f6465783d72657669657765640965787472610a323032362d31302d30325431303a30303a30325a09636f6465782d72657669657709703a31096f6b207e7e20736c75673d6620636f6465783d72657669657765640a323032362d31302d30325431303a30303a30335a09636f6465782d726576696577096d61696e09703a31096f6b207e7e20736c75673d6620636f6465783d66616c6cff6261636b0d323032362d31302d30325431303a30303a30345a09636f6465782d726576696577096d61696e09703a31096f6b207e7e20736c75673d6620636f6465783d736b6970706564",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "f",
+     "pr": "https://github.com/o/r/pull/42",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\nf\thttps://github.com/o/r/pull/42\t2026-10-05\tskipped,fallback,skipped\n",
+   "error": ""
+  },
+  {
+   "name": "ties by day and slug keep the rows' order",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "events": "2026-10-02T10:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=t codex=skipped\n2026-10-02T10:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=b codex=skipped\n2026-10-02T10:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=a codex=skipped\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "t",
+     "pr": "https://github.com/o/r/pull/51",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "t",
+     "pr": "https://github.com/o/r/pull/50",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "b",
+     "pr": "https://github.com/o/r/pull/52",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "a",
+     "pr": "o/r#53",
+     "merged_at": "",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "a",
+     "pr": "https://github.com/o/r/pull/53",
+     "merged_at": "2026-10-04T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "t",
+     "pr": "https://github.com/o/r/pull/51",
+     "merged_at": "2026-10-03T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "t",
+     "pr": "https://github.com/o/r/pull/49",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\nt\thttps://github.com/o/r/pull/51\t2026-10-03\tskipped\na\to/r#53\t2026-10-04\tskipped\nb\thttps://github.com/o/r/pull/52\t2026-10-05\tskipped\nt\thttps://github.com/o/r/pull/50\t2026-10-05\tskipped\nt\thttps://github.com/o/r/pull/49\t2026-10-05\tskipped\n",
+   "error": ""
+  },
+  {
+   "name": "an empty codex=, a time that does not parse, a mergedAt that does not parse",
+   "since": "2026-10-01",
+   "until": "2026-10-10",
+   "events": "2026-10-02T10:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=g codex=\n2026-10-02\tcodex-review\tmain\tp:1\tok ~~ slug=g codex=reviewed\nbad\tcodex-review\tmain\tp:1\tok ~~ slug=g codex=reviewed\n2026-10-02T10:00:00Z\tcodex-review\tmain\tp:1\tok ~~ slug=h codex=skipped\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "g",
+     "pr": "https://github.com/o/r/pull/60",
+     "merged_at": "2026-10-05T12:00:00Z",
+     "started": "",
+     "epic": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "h",
+     "pr": "https://github.com/o/r/pull/61",
+     "merged_at": "yesterday",
+     "started": "",
+     "epic": ""
+    }
+   ],
+   "out": "\nmerged_without_codex\tpr\tmerged\trounds\ng\thttps://github.com/o/r/pull/60\t2026-10-05\t\n",
+   "error": ""
+  }
+ ]
+}
