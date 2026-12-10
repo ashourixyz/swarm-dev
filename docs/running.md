@@ -42,6 +42,7 @@ in the [reference](reference.md).
    judged by the checks it requires, and any other red check prints a `warning:` line. A required
    check that fails in GitHub Actions is rerun once; if it passes then, merge prints a `flaky:`
    line. If main is still red, the swarm writes a story to fix it and builds that first.
+   A PR the merge queue drops only on a flaky test it does not change goes back in the queue once.
 
 Your own Claude session is the lead. It runs `/swarm-dev:swarm`, watches the agents, and does the
 stories no agent may: real cloud, credentials and anything hard to undo. Your steps in those are
