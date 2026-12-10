@@ -1234,6 +1234,7 @@ A read of GitHub that fails ends the reads: the releases left unread name their 
 A detached run's starter prints that block from the log too.
 After the block, it prints the lead-notes report, `swarm.sh _scar-review --notes - --upgrade` over the block: the lead's memory notes and `CLAUDE.md` lines that name swarm-dev, each covered, unclear or still needed ([reference-lead.md](reference-lead.md#commands)).
 It names each one by its id alone, so no note's text goes into the log, and it prints nothing when no note or line names swarm-dev and no script is there to list.
+A note can also be `check`, with the docs lines changed since the agents' old version that name a command, flag or setting key it quotes.
 It lists the lead's scripts too, each with the command that now does its job when it does a known one.
 The starter prints it from the log too.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
@@ -1637,6 +1638,7 @@ Before it moves any agent, and before its closed check, it prints a `will move:`
 Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
 After those, it prints the lead's notes on swarm-dev, each covered, unclear or still needed by those releases (`swarm.sh _scar-review`, in [reference-lead.md](reference-lead.md#commands)), when any note names swarm-dev.
 It lists the lead's own scripts there too, with the swarm-dev command that now does each known one's job.
+A note can also be `check` there, beside the docs lines changed since the agents' old version that name a command, flag or setting key it quotes.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**
