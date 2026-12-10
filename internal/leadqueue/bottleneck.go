@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 	"github.com/redscaresu/swarm-dev/internal/sessiontail"
 )
@@ -28,17 +29,16 @@ const bottleneckGap = 5 * time.Minute
 // BottleneckExit is the line's exit: what the lead does about it.
 const BottleneckExit = "hand the work to an agent: a story through /plan-epic, or a task agent"
 
-// The events.tsv fields the line reads: time, command, pane and outcome. An outcome's key=value
-// fields follow bottleneckTail.
+// The events.tsv fields the line reads: time, command and pane, then the outcome and its role=
+// field through eventsoutcome.
 const (
-	bottleneckColTime    = 0
-	bottleneckColCmd     = 1
-	bottleneckColPane    = 3
-	bottleneckColOutcome = 4
-	bottleneckTail       = " ~~ "
-	bottleneckLeadStop   = "lead-stop" // the lead's Stop hook's line, written at each of its turn ends
-	bottleneckLeadRole   = "role=lead"
-	bottleneckStopped    = "allowed" // a lead-stop outcome whose turn ended; "blocked" goes on working
+	bottleneckColTime  = 0
+	bottleneckColCmd   = 1
+	bottleneckColPane  = 3
+	bottleneckLeadStop = "lead-stop" // the lead's Stop hook's line, written at each of its turn ends
+	bottleneckRoleKey  = "role"
+	bottleneckLeadRole = "lead"
+	bottleneckStopped  = "allowed" // a lead-stop outcome whose turn ended; "blocked" goes on working
 )
 
 // bottleneckStarts are the commands whose ok line starts work for an agent: a builder (story, a
@@ -80,8 +80,8 @@ type BottleneckInput struct {
 
 // event is one events.tsv line that Bottleneck reads.
 type event struct {
-	at                 time.Time
-	cmd, pane, outcome string
+	at                       time.Time
+	cmd, pane, outcome, role string // outcome is without its key=value tail
 }
 
 // herdrKeyStatus is herdr's agent status key: idleAgents counts the agents it reads idle or done.
@@ -105,7 +105,7 @@ type herdrAgent struct {
 func LeadPane(events, caller string) string {
 	pane := caller
 	for _, e := range bottleneckEvents(events) {
-		if e.cmd == bottleneckLeadStop && hasField(e.outcome, bottleneckLeadRole) {
+		if e.cmd == bottleneckLeadStop && e.role == bottleneckLeadRole {
 			pane = e.pane
 		}
 	}
@@ -242,15 +242,10 @@ func bottleneckEvents(text string) []event {
 		if err != nil {
 			continue
 		}
-		evs = append(evs, event{at: at, cmd: f[bottleneckColCmd], pane: f[bottleneckColPane], outcome: f[bottleneckColOutcome]})
+		evs = append(evs, event{at: at, cmd: f[bottleneckColCmd], pane: f[bottleneckColPane],
+			outcome: eventsoutcome.Outcome(f), role: eventsoutcome.Fields(f)[bottleneckRoleKey]})
 	}
 	return evs
-}
-
-// hasField reports whether outcome's key=value tail holds field.
-func hasField(outcome, field string) bool {
-	_, tail, ok := strings.Cut(outcome, bottleneckTail)
-	return ok && strings.Contains(" "+tail+" ", " "+field+" ")
 }
 
 // herdrAgents is herdr's agent list's entries, each field "" where it is missing or no string. A list

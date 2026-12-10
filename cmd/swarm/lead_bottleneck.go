@@ -52,7 +52,7 @@ func leadBottleneck(c *call) int {
 		return c.die(exitUsage, "_lead-bottleneck takes <step> <idle> <agents> <projects> <caller>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	step, idle, agents, projects, caller := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4]
+	step, idle, agents, projects, caller := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4] // outcome-scan: ok the fifth argument is the caller's pane, not a field of events.tsv
 	events, err := leadTail(c.store, filepath.Join(c.frame.project, ".swarm", "events.tsv"), leadEventsTail)
 	if err != nil {
 		return c.die(exitLeadBottleneck, "_lead-bottleneck: "+err.Error())
