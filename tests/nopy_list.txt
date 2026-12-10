@@ -90,6 +90,7 @@ flow_time_in_state_body python3
 flow_ci_health_body python3
 flow_epic_totals_body python3
 codex_web_body awk
+flow_features_body python3
 flow_holds_body python3
 flow_merges_body python3
 flow_merge_ins_body python3
