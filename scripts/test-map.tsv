@@ -94,6 +94,12 @@ internal/base/** cmd/swarm/base*.go cmd/swarm/reader_repodir.go	tests/config_tes
 # and doc_check_test.sh reads own-dir --list. It comes before the _reader row, which would take
 # reader_protected.go, and the internal/merge row, which would take protected.go.
 internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_protected_hold_test.sh tests/grants_test.sh tests/merge_rules_test.sh tests/merge_protected_setting_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The board's HLD readers (internal/hld) and their _reader forms: grants_test.sh, merge_rules_test.sh,
+# merge_rules_who_test.sh and board_pr_test.sh drive item_hld and hld_grants through swarm.sh grants,
+# merge and board-pr; next_test.sh, plan_hld_test.sh and idle_epic_test.sh drive hld_due, epics_last and
+# staged_draft through next; no_agent_test.sh counts granted_merge's starts; nopy_test.sh runs
+# fx_reader_hld_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor.
+internal/hld/** cmd/swarm/reader_hld*.go	tests/grants_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/board_pr_test.sh tests/next_test.sh tests/plan_hld_test.sh tests/idle_epic_test.sh tests/no_agent_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plugin_repo's Go (internal/plugin's Repo) and the _reader entry: merge_protected_hold_test.sh,
 # grants_test.sh and merge_rules_test.sh drive plugin_repo through swarm.sh merge and grants, nopy_test.sh
 # runs fx_reader_plugin_body with python3, awk, sed and perl stubbed, and events_test.sh checks _reader's
