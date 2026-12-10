@@ -26,7 +26,7 @@ var protectedNotChecked = []string{"internal/layers/", ".claude-plugin/"}
 var shortList = []string{ifaceDir, clockDir}
 
 // isProtected reports whether the package at the module-relative path rel is one of the four or a
-// package below one, matched as OWN_PROTECTED matches a path: a prefix with its trailing slash, so
+// package below one, matched as merge.OwnDir matches a path: a prefix with its trailing slash, so
 // internal/merge/x is protected and internal/guardian is not. It ignores the case of letters, as
 // protected_hold does, so a rule cannot leave the check by spelling its package internal/Merge.
 func isProtected(rel string) bool {
@@ -155,7 +155,7 @@ func TestRealTreeProtected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("protected packages, matched as OWN_PROTECTED matches them: %s", strings.Join(protectedDirs, " "))
+	t.Logf("protected packages, matched as merge.OwnDir matches them: %s", strings.Join(protectedDirs, " "))
 	t.Logf("module packages a protected package may import beside the four (the short list): %s", strings.Join(shortList, " "))
 	if pkgs := protectedPackages(records, module); len(pkgs) == 0 {
 		t.Log("protected packages in the tree: none exists yet, so the rule has nothing to check")
