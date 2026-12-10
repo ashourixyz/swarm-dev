@@ -1227,6 +1227,7 @@ One network read is left out on purpose: `git remote set-head origin --auto`, wh
 It writes `refs/remotes/origin/HEAD`, and cutting it mid-write would leave a stale ref lock.
 A `git fetch` cut at the deadline can leave the same kind of lock: a `.lock` file under the repo's `.git/refs/` that fails later fetches of that ref, builds' and merges' included.
 Deleting the file clears it.
+Each git run of a base pick (`swarm.sh base`, and the pick a build start, a merge or a stacked check makes) also stops after 5 minutes, that set-head included, and the pick then fails with `git ran past 300 s` in its line.
 A read cut off there, or due after it, counts as a failed read, so its section shows what it shows when that read fails, and a last line such as `skipped (over 30 s): herdr agent list, gh pr list` names it.
 Each run reads the board's story, epic and HLD files, and their board state, once at its start, so an edit made to them during the run shows on the next run.
 A board-state change any swarm.sh makes during the run shows on the next run too, as a file edit does.
