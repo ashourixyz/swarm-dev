@@ -74,6 +74,11 @@ internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/nopy_test.sh 
 # roles docs/features.tsv names, restart_test.sh and outcomes_test.sh two of its bash callers, and nopy_test.sh
 # runs fx_policy_body with python3, awk, sed and perl stubbed. Its floor is the Go row's.
 internal/policy/** cmd/swarm/policy*.go	tests/roles_test.sh tests/config_test.sh tests/fallback_reviewer_test.sh tests/features_test.sh tests/restart_test.sh tests/outcomes_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# plugin_repo's Go (internal/plugin's Repo) and the _reader entry: merge_protected_hold_test.sh,
+# grants_test.sh and merge_rules_test.sh drive plugin_repo through swarm.sh merge and grants, nopy_test.sh
+# runs fx_reader_plugin_body with python3, awk, sed and perl stubbed, and events_test.sh checks _reader's
+# bin/readonly/ file. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/plugin/repo*.go internal/plugin/testdata/repo/** cmd/swarm/reader*.go	tests/merge_protected_hold_test.sh tests/grants_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The merge-rule check and its entry (merge_allowed's and merge_rule_stop's Go): nopy_test.sh runs
 # fx_merge_rule_body with python3, awk, sed, perl and curl stubbed. conduct_preflight_test.sh and
 # init_test.sh drive it through bash, and CI's full run covers them. The Go row's tests are its floor,

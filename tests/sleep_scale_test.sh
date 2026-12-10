@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # sleep_scale_test.sh — make test runs the files side by side, so each one exports HOME or
 # CLAUDE_CONFIG_DIR under a root of its own from mktemp (a grep over tests/*_test.sh). And
-# SWARM_SLEEP_SCALE scales swarm.sh's fixed sleeps: at 0.01 a start_agent retry (3 s) and a
-# deliver_prompt wait (5 s) each finish in under a second; a scale of 0, one that rounds a 1 s sleep
-# to 0 or one that is not a number is refused at startup, before any command runs. board's reader
-# stopping early prints no write error. Then make test itself: a failing file fails it and its output
+# SWARM_SLEEP_SCALE scales swarm.sh's fixed sleeps: swarm.sh agent's start retries (3 s, 6 s) and
+# its brief's wait (5 s) sleep that times the scale, and never under a tenth of a second; a scale of
+# 0, one that rounds a 1 s sleep to 0 or one that is not a number is refused at startup, before any
+# command runs. swarm.sh next stopping early on the board's stories prints no write error. Then make test itself: a failing file fails it and its output
 # comes whole after its phase, a SERIAL file runs after the parallel ones, and xargs stopping early
 # fails the run and leaves no job (nor anything a job started) running, BSD xargs's exit 1 still runs
 # the SERIAL phase, a job with no result fails it, an interrupt stops each test with a TERM and leaves
@@ -40,48 +40,54 @@ for t in "${REPO}"/tests/*_test.sh; do
 done
 check "every tests/*_test.sh exports HOME or CLAUDE_CONFIG_DIR under its own mktemp root" "" "${unrooted}"
 
-# timed <case> — run one case with agents.sh sourced and its helpers stubbed, at SWARM_SLEEP_SCALE
-# 0.01; print "<herdr calls>|<under a second?>". herdr fails its first call and takes the second.
-# Case nap prints 1 when nap 1 took at least 100 ms; case floor prints scaled 20 at a scale of 0.001.
-timed() (
-  PROJECT_DIR="${ROOT}/p"; BOARD="${PROJECT_DIR}/board"; export SWARM_SLEEP_SCALE=0.01
-  mkdir -p "${PROJECT_DIR}"; : > "${ROOT}/calls"
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=/dev/null # not followed: binary.sh unsets SWARMDEV_BIN in its own subshells
-  source "${REPO}/bin/lib/binary.sh"   # binary_run, which a codex start's flags (codex_web_search) need
-  # shellcheck disable=SC2030,SC2034 # binary_run reads them, in timed's own subshell
-  local SWARM_HOME="${REPO}" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""
-  die() { echo "die: $*"; exit 1; }
-  json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-  # The binary's policy entry, stubbed; every other entry runs the real binary_run.
-  local real; real="$(declare -f binary_run)"; eval "binary_run_real${real#binary_run}"
-  binary_run() { if [[ "$1" == policy ]]; then echo "codex gpt-5 high"; else binary_run_real "$@"; fi; }
-  agent_name() { echo "$1"; }
-  free_agent_name() { :; }
-  next_pane() { echo w:1; }
-  clean_env() { :; }
-  record_agent() { :; }
-  herdr() {
-    echo "$*" >> "${ROOT}/calls"
-    [[ $(wc -l < "${ROOT}/calls") -ge 2 ]] || return 1
-    echo '{"result":{"agent":{"agent_status":"working"}}}'
-  }
-  echo brief > "${ROOT}/brief"
-  local t0
-  t0="$(now_ms)"
-  case "$1" in
-    start) deliver_prompt() { :; }; start_agent tab a "${ROOT}" builder "${ROOT}/brief" >/dev/null ;;
-    deliver) deliver_prompt a "${ROOT}/brief" w:1 ;;
-    nap) nap 1; echo "$(( $(now_ms) - t0 >= 100 ))"; return ;;
-    floor) SWARM_SLEEP_SCALE=0.001 scaled 20; return ;;
-  esac
-  echo "$(wc -l < "${ROOT}/calls" | tr -d ' ')|$( (( $(now_ms) - t0 < 1000 )) && echo yes || echo "no, $(( $(now_ms) - t0 )) ms")"
-)
-check "at SWARM_SLEEP_SCALE=0.01 a start_agent retry finishes in under a second" "2|yes" "$(timed start)"
-check "at SWARM_SLEEP_SCALE=0.01 a deliver_prompt wait finishes in under a second" "2|yes" "$(timed deliver)"
-check "at SWARM_SLEEP_SCALE=0.01 nap 1 still sleeps a tenth of a second, so no poll loop is near busy" "1" "$(timed nap)"
-check "scaled holds to a tenth of a second: merge's 20 s CI poll at a scale of 0.001 is 0.1 s" "0.100" "$(timed floor)"
+# swarm.sh agent, run from outside with herdr, claude and sleep stubbed on PATH. The herdr stub logs
+# each call in herdr.log, and the sleep stub logs each sleep's seconds in sleeps before it sleeps them.
+# With N in startnf, the next N `agent start` calls fail as pane_not_found. With silent present,
+# `agent prompt` exits 0 and prints nothing, so the agent's brief goes out with no status and
+# deliver_prompt waits a scaled 5 s before it reads the agent.
+A="$(cd "${ROOT}" && pwd -P)/agent"; AP="${A}/proj"; AB="${A}/stub-bin"
+mkdir -p "${AB}" "${AP}/.claude/swarm" "${A}/home"; : > "${AP}/.claude/swarm/config"; git -C "${AP}" init -q
+cp "${REPO}/tests/claude_stub.sh" "${AB}/claude"
+printf '#!/bin/sh\necho "$*" >> "%s/sleeps"\nexec "%s" "$@"\n' "${A}" "$(command -v sleep)" > "${AB}/sleep"
+printf '#!/bin/sh\nexit 1\n' > "${AB}/gh"
+printf '#!/bin/sh\nH="%s"\n' "${A}" > "${AB}/herdr"
+cat >> "${AB}/herdr" <<'EOF'
+echo "$*" >> "$H/herdr.log"
+take() { k=$(cat "$H/$1" 2>/dev/null || echo 0); [ "$k" -gt 0 ] || return 1; echo $((k - 1)) > "$H/$1"; }
+case "$1 $2" in
+  "--version ") echo "herdr 0.9.5" ;;
+  "workspace list") echo '{"result":{"workspaces":[]}}' ;;
+  "workspace create") echo '{"result":{"workspace":{"workspace_id":"w"},"tab":{"tab_id":"t0"}}}' ;;
+  "tab create") echo '{"result":{"root_pane":{"pane_id":"w:1"}}}' ;;
+  "pane split") echo '{"result":{"pane":{"pane_id":"w:2"}}}' ;;
+  "agent start") if take startnf; then echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; fi ;;
+  "agent prompt") [ -e "$H/silent" ] || echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "agent get") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "tab list") echo '{"result":{"tabs":[]}}' ;;
+  "pane list") echo '{"result":{"panes":[]}}' ;;
+  "agent list") echo '{"result":{"agents":[]}}' ;;
+esac
+EOF
+chmod +x "${AB}/claude" "${AB}/sleep" "${AB}/gh" "${AB}/herdr"
+echo brief > "${A}/brief.md"
+# start <name> <scale> [<knob> <n>]... — swarm.sh agent <name>, a conductor in a tab of its own, at
+# SWARM_SLEEP_SCALE <scale>, with each stub <knob> set to its <n>; print "<exit>|<agent starts>|<the
+# seconds it slept>".
+start() {
+  local name="$1" scale="$2" rc=0; shift 2
+  rm -f "${A}/startnf" "${A}/silent"; : > "${A}/sleeps"; : > "${A}/herdr.log"
+  while [[ $# -gt 1 ]]; do echo "$2" > "${A}/$1"; shift 2; done
+  (cd "${AP}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${AB}:${PATH}" HOME="${A}/home" \
+    CLAUDE_PROJECTS_DIR="${A}/projects" SWARM_SLEEP_SCALE="${scale}" \
+    bash "${REPO}/bin/swarm.sh" agent "tab-${name}" "${name}" "${AP}" conduct "${A}/brief.md" > "${A}/out" 2>&1) || rc=$?
+  echo "${rc}|$(grep -c '^agent start ' "${A}/herdr.log" || true)|$(tr '\n' ' ' < "${A}/sleeps" | sed 's/ $//')"
+}
+check "start_agent's retries are scaled: two pane_not_found refusals at SWARM_SLEEP_SCALE=0.1 nap 0.3 s and 0.6 s (3 s and 6 s unscaled), then the third start takes" \
+  "0|3|0.300 0.600" "$(start retry 0.1 startnf 2)"
+check "deliver_prompt's wait is scaled: a brief herdr sends with no status at SWARM_SLEEP_SCALE=0.1 waits 0.5 s (5 s unscaled) before the agent is read" \
+  "0|1|0.500" "$(start deliver 0.1 silent 1)"
+check "a scaled sleep holds to a tenth of a second: that 5 s wait at SWARM_SLEEP_SCALE=0.001 sleeps 0.1 s, not 0.005 s" \
+  "0|1|0.100" "$(start floor 0.001 silent 1)"
 # scale <value> — taken or refused: swarm.sh run outside any project, so a scale it takes stops it next,
 # at the project lookup.
 scale() {
@@ -98,12 +104,18 @@ check "SWARM_SLEEP_SCALE=0 stops swarm.sh at startup, saying why, before merge c
   "${rc}|$([[ "${o}" == *"SWARM_SLEEP_SCALE: '0' is not a number of at least 0.001"* ]] && echo yes || echo "no: ${o}")|$([[ -e "${ROOT}/gh.log" ]] && echo "gh ran" || echo "no gh")"
 
 # board's reader stopping early, with SIGPIPE ignored (as under ptywatch.py's python), prints nothing:
-# a write error in a report's output was a flake the parallel runs showed.
-mkdir -p "${ROOT}/b/stories"; for i in $(seq 1 200); do : > "${ROOT}/b/stories/s${i}.md"; done
-o="$( (trap '' PIPE; PROJECT_DIR="${ROOT}/b"; BOARD="${ROOT}/b"
-  # shellcheck source=bin/lib/board.sh
-  source "${REPO}/bin/lib/board.sh"; board stories | { read -r _; }) 2>&1)"
-check "board's reader stopping early, SIGPIPE ignored, prints no write error" "" "${o}"
+# a write error in a report's output was a flake the parallel runs showed. swarm.sh next stops reading
+# the board's stories at the first escalated one, a-first here. The board_dir is deep and the names
+# long, so the stories after it fill more than a pipe's 64 KB and board is still writing when next stops.
+seg="$(printf 'd%.0s' $(seq 1 150))"; long="$(printf 'x%.0s' $(seq 1 200))"; NB="${ROOT}/next"
+mkdir -p "${NB}/${seg}/${seg}/${seg}/stories" "${NB}/${seg}/${seg}/${seg}/epics" "${NB}/.claude/swarm" "${NB}/bin"
+echo "board_dir = ${seg}/${seg}/${seg}" > "${NB}/.claude/swarm/config"; git -C "${NB}" init -q
+printf '#!/bin/sh\nexit 1\n' > "${NB}/bin/gh"; chmod +x "${NB}/bin/gh"
+printf -- '---\nkind: lead\nstatus: ready\nescalated_from: code\n---\n' > "${NB}/${seg}/${seg}/${seg}/stories/a-first.md"
+for i in $(seq 1 110); do printf -- '---\nkind: code\nstatus: done\n---\n' > "${NB}/${seg}/${seg}/${seg}/stories/s${i}-${long}.md"; done
+o="$( (trap '' PIPE; cd "${NB}" && env -u SWARM_PROJECT -u HERDR_ENV PATH="${NB}/bin:${PATH}" bash "${REPO}/bin/swarm.sh" next 2>&1 > "${NB}/out") )"
+check "swarm.sh next stops at the escalated story, SIGPIPE ignored, and board prints no write error" "escalated a-first|" \
+  "$(head -1 "${NB}/out")|${o}"
 
 # mk <file>... — make test over these files, $JOBS (2) at a time, SERIAL from $SERIAL: its output,
 # then its exit on the last line. ms — the time in milliseconds.
