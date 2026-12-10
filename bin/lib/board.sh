@@ -1131,7 +1131,8 @@ for p in prs:
 # next_report — swarm.sh next: first the binary's _next-front lines (a `conduct <epic>` for each active
 # epic with its dependencies closed and no conductor's tab record, then a `held <slug> ...` for each
 # held story; the held ones alone while main_red names a fix-main to build; then an idle: line for
-# each conductor report the lead has not collected), worked out from the board, its state,
+# each conductor report the lead has not collected; then a `lead <slug> is ready and holds <epics>`
+# line for each ready lead story that holds an epic open), worked out from the board, its state,
 # .swarm/state, the report files and events.tsv alone and printed at once, before
 # report_start and the herdr read, so no deadline can cut them; a failed read of them is a warning on
 # stderr (with no binary, none and no warning). Then next_step's step (with conduct_ready's lines on a wait, then
@@ -2090,24 +2091,14 @@ costs_lifted() {
 # front matter; split on spaces and commas) lists the PR in any spelling: owner and repo in any case,
 # the number with leading zeros. Fails when a story or its state file cannot be read. A story file
 # gone between the board's list and its read (a merge deleted it) is no such story: it lists the board
-# again, once, and reads it again; a story file on that list that is gone by its read fails.
-pr_stories() {
-  local rows
-  rows="$(stories_prs)" || { [[ $? -eq ${ITEM_GONE} ]] && rows="$(stories_prs)"; } || return 1
-  awk -v k="$1" 'function canon(u) { u = tolower(u); gsub(/[][,"\047]/, "", u); sub(/\/pull\/0+/, "/pull/", u); return u }
-    BEGIN { k = canon(k) }
-    { for (j = 2; j <= NF; j++) { m = split($j, u, ","); for (i = 1; i <= m; i++) if (canon(u[i]) == k) { print $1; next } } }' <<< "${rows}"
-}
+# again, once, and reads it again; a story file on that list that is gone by its read fails. The
+# binary's _reader pr-stories reads it (cmd/swarm/reader_storyprs.go, the rules in internal/storyprs).
+pr_stories() { binary_run _reader pr-stories "$1"; }
 
-# stories_prs — "<slug> <prs: value>" for each story on the board (get_fm_or_gone), failing as
-# get_fm_or_gone does at the first story it cannot read: with ITEM_GONE for one that is gone.
-stories_prs() {
-  local f v
-  while IFS= read -r f; do
-    v="$(get_fm_or_gone "${f}" prs)" || return
-    f="${f##*/}"; printf '%s %s\n' "${f%.md}" "${v}"
-  done < <(board stories)
-}
+# stories_prs — "<slug> <prs: value>" for each story on the board (get_fm_or_gone), failing at the
+# first story it cannot read: with ITEM_GONE for one that is gone, else 1. The binary's _reader
+# stories-prs reads it (cmd/swarm/reader_storyprs.go, the rules in internal/storyprs).
+stories_prs() { binary_run _reader stories-prs; }
 
 # GRANTS: the values an HLD's grants: may hold.
 GRANTS="epics stories merge release"
@@ -3347,11 +3338,16 @@ delete_item() {
 # when no story or epic has the slug): delete its file (remove_item). An HLD hld_unfinished names a
 # reason for is refused before any board PR starts, and an earlier run's finish worktree and branch go
 # with it (unstart), closing a PR that would still delete it; remove_item checks it again on origin's base.
+# An epic one of whose story PRs is still open is refused too (finish_open_prs): on a board outside the repo
+# here, and on one in it by remove_item, before the board PR opens.
+# finish-port (port-board-writers) carries the bash left here into Go.
 finish_item() {
   local f="${BOARD}/hld/$1.md" why left=""
   [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "bad slug '$1'"
   if [[ -f "${BOARD}/stories/$1.md" || -f "${BOARD}/epics/$1.md" || ! -f "${f}" ]]; then
     f="$(item_file "$1")" || exit 1
+    # A board in the repo is checked in remove_item, against origin's base as the board PR has it.
+    if [[ "${f}" == "${BOARD}/epics/"* && ${BOARD_IN_REPO} != 1 ]]; then why="$(finish_open_prs "$1" 2>&1)" || die "${why#swarm: }"; fi
   else
     while IFS= read -r why; do left+=" $(basename "${why}" .md)"; done < <(hld_epics "$1")
     why="$(hld_unfinished "$1" "$(cat "${f}")" "${left}")"
@@ -3361,6 +3357,42 @@ finish_item() {
     fi
   fi
   remove_item finish "$1" "${f}"
+}
+
+# finish_open_prs <epic> [<stories dir>] — fail, saying why, while a story that counts in <epic> has an open PR:
+# each story epic_stories lists, and each story file in <stories dir> (the board PR's worktree, which holds
+# origin's base as just fetched) whose epic: names <epic> and that does not wait on it (waits_on_epic). The
+# binary's _finish-open (internal/finish) reads each one's story/<slug> PR in its repo (repo:, else the
+# project's, resolved once a repo by repo_slug) and each PR its prs: names, which reconcile points at the PR a
+# story's PR was combined into, and fails naming each open one. A repo it cannot resolve, or a read that fails,
+# fails too, since whether a PR is open is then not known. It prints its why on stderr, and never dies, so the
+# caller can undo what it started first.
+finish_open_prs() {
+  local s slug name nwo prs files args=() seen=""
+  files="$(epic_stories "$1")"
+  if [[ -n "${2:-}" ]]; then
+    for s in "$2"/*.md; do
+      [[ -f "${s}" && "${s##*/}" != README.md && "$(get_fm - epic < "${s}")" == "$1" ]] || continue
+      ! waits_on_epic "$(get_fm - kind < "${s}")" "$(get_fm - after < "${s}")" "$1" || continue
+      # The board's own file, when epic_stories has it, keeps its state's prs:.
+      grep -qxF "${BOARD}/stories/${s##*/}" <<< "${files}" || files+=$'\n'"${s}"
+    done
+  fi
+  while IFS= read -r s; do
+    [[ -n "${s}" ]] || continue
+    slug="${s##*/}"; slug="${slug%.md}"
+    name="$(get_fm "${s}" repo)"; name="${name//[\"\']/}"
+    nwo="$(awk -v n="${name:-.}" '$1 == n { print $2; exit }' <<< "${seen}")"
+    if [[ -z "${nwo}" ]]; then
+      nwo="$(repo_slug "${name}")" || { echo "swarm: finish: cannot tell the repo of story ${slug}, so whether its PR is open is not known: ${nwo}" >&2; return 1; }
+      seen+="${name:-.} ${nwo}"$'\n'
+    fi
+    # _finish-open splits the prs: value as pr_words does; - is none.
+    prs="$(get_fm "${s}" prs)"
+    args+=("${slug}" "${nwo}" "${prs:--}")
+  done <<< "${files}"
+  (( ${#args[@]} > 0 )) || return 0
+  binary_run _finish-open "$1" "${args[@]}"
 }
 
 # hld_unfinished <hld> <its text> <epics> — why finish refuses the HLD, or nothing: it is a draft (the
@@ -3412,6 +3444,16 @@ remove_item() {
     done < <(within "${w}" git -C "${PROJECT_DIR}" ls-tree --name-only "${ref}" -- "${rel%hld/*}epics/")
     left="$(hld_unfinished "${slug}" "$(within "${w}" git -C "${PROJECT_DIR}" show "${ref}:${rel}")" "${left}")"
     [[ -z "${left}" ]] || { unstart "${name}"; die "${verb}: on ${ref}, ${left}; board/${name} and its worktree are removed (an open PR on it closes), pull first"; }
+  fi
+  # An epic is checked as origin's base has it too (finish_open_prs over the worktree's stories): a story
+  # planned there and not yet pulled, whose PR is open, refuses it. As for an HLD, a refusal unstarts an
+  # earlier run's worktree too: its PR would still delete the epic.
+  if [[ "${verb}" == finish && "${f}" == "${BOARD}/epics/"* ]]; then
+    left="$(finish_open_prs "${slug}" "${wt}/${rel%epics/*}stories" 2>&1)" || {
+      unstart "${name}"
+      [[ -n "${new}" ]] || left+="; board/${name} and its worktree are removed (an open PR on it closes)"
+      die "${left#swarm: }"
+    }
   fi
   # An earlier run's worktree has the file deleted already; its PR is open, so a failure leaves it.
   [[ ! -e "${wt}/${rel}" ]] || within "${w}" git -C "${wt}" rm -q -- "${rel}" \
@@ -3615,7 +3657,7 @@ state_write() {
 get_fm() { get_fm_or_gone "$1" "$2" || gone_ok $?; }
 
 # get_fm_or_gone <file> <key> — get_fm, but failing with ITEM_GONE for a <file> that is gone
-# (item_read), so pr_stories can list the board again. During a report it answers from the board's
+# (item_read), which get_fm reads as no value. During a report it answers from the board's
 # snapshot when it can (board_snap_read), starting no process.
 get_fm_or_gone() {
   board_snap_read G "$1" "$2" && return 0

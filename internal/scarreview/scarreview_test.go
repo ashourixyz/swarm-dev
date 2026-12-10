@@ -121,3 +121,91 @@ func TestReadManifest(t *testing.T) {
 		t.Errorf("Draft: %q %q", title, body)
 	}
 }
+
+// If a command counts as named by a word that only holds it (review-finished, finish-<slug>), by prose
+// ("the builds finish"), or by a code span that starts with another word, or a flag counts without its
+// command, a check line names a docs line about something else: this goes red. So it does if a code
+// span that starts with the command, swarm.sh <cmd>, a slash command's short form, or a setting key
+// stops counting.
+func TestTermNames(t *testing.T) {
+	w := Words{Settings: []string{"queue_minutes", "merge"}}
+	note := "Run `swarm.sh finish <slug>`, then swarm.sh merge --release --upgrade. Use /swarm-dev:swarm. Set queue_minutes."
+	var got []string
+	for _, q := range quoted(note, w) {
+		got = append(got, q.show)
+	}
+	want := "swarm.sh merge --release|swarm.sh merge --upgrade|/swarm-dev:swarm|swarm.sh finish|swarm.sh merge|queue_minutes"
+	if strings.Join(got, "|") != want {
+		t.Errorf("quoted = %q, want %q", strings.Join(got, "|"), want)
+	}
+	terms := quoted(note, w)
+	for line, named := range map[string]string{
+		"- `finish <slug>` moves the epic to `done/`.": "swarm.sh finish",
+		"- `finish` too.": "swarm.sh finish",
+		"run swarm.sh finish once the last story merges":     "swarm.sh finish",
+		"- `merge --release` refuses it: see swarm.sh merge": "swarm.sh merge --release",
+		"- run `/swarm` again":                               "/swarm-dev:swarm",
+		"- queue_minutes defaults to 5":                      "queue_minutes",
+		"- when the builds finish, review-finished is set":   "",
+		"- `finish-<slug>` is its pane":                      "",
+		"- `swarm.sh review-finished` and `the finish`":      "",
+		"- --release alone":                                  "",
+		"- my_queue_minutes_x":                               "",
+		"- see .claude/swarm/config":                         "",
+	} {
+		if got, _ := namedTerm(terms, line); got != named {
+			t.Errorf("namedTerm(%q) = %q, want %q", line, got, named)
+		}
+	}
+}
+
+// If NewDocLines counts a line the older doc held (after trimming), or a blank line, as new, or loses a
+// line's number, a check line points at text that did not change: this goes red.
+func TestNewDocLines(t *testing.T) {
+	got := NewDocLines("docs/a.md", []byte("# A\n  kept  \n\nadded\n"), []byte("kept\n# A\n"))
+	if len(got) != 1 || got[0] != (Change{Where: "docs/a.md:4", Line: "added", New: true}) {
+		t.Errorf("NewDocLines = %+v, want only docs/a.md:4", got)
+	}
+	if got := NewDocLines("AGENTS.md", []byte("x\n"), nil); len(got) != 1 || got[0].Where != "AGENTS.md:1" {
+		t.Errorf("a doc the older version lacked: %+v, want every line new", got)
+	}
+}
+
+// If a check result stops naming the further lines, or the count past them, the lead reads one line
+// of several, and if a release line that names the command alone hides the changed docs lines, the
+// lead reads none: this goes red. So it does if a PR number two items share still counts on a doc line, or
+// stops counting on a release line, which says the change shipped.
+func TestCheckLineAndSharedNumbers(t *testing.T) {
+	it := Item{ID: "memory:a.md", Source: SourceMemory, Name: "A", Text: "swarm.sh finish"}
+	var changes []Change
+	for _, w := range []string{"x.md:1", "x.md:2", "y.md:3", "y.md:9"} {
+		changes = append(changes, Change{Where: w, Line: "`finish` " + w, New: true})
+	}
+	r := Review([]Item{it}, changes, "o/r", Words{})[0]
+	if got := resultLine(r, true); got != "  check: memory:a.md: read x.md:1, x.md:2, y.md:3 (and 1 more), as both name swarm.sh finish: `finish` x.md:1" {
+		t.Errorf("check line: %q", got)
+	}
+	items := []Item{
+		{ID: "memory:a.md", Text: "swarm-dev o/r#9 and o/r#9 again"},
+		{ID: "memory:b.md", Text: "swarm-dev https://github.com/o/r/pull/9"},
+		{ID: "memory:c.md", Text: "swarm-dev o/r#9 and o/r#12"},
+	}
+	doc := DocChanges("AGENTS.md", []byte("PRs https://github.com/o/r/pull/9 and https://github.com/o/r/pull/12\n"), "o/r")
+	var got []string
+	for _, r := range Review(items, doc, "o/r", Words{}) {
+		got = append(got, string(r.Verdict)+" "+r.Shared)
+	}
+	if strings.Join(got, "|") != "still needed |still needed |unclear https://github.com/o/r/pull/12" {
+		t.Errorf("a doc line naming a shared number: %q, want only c unclear, by the number it alone names", got)
+	}
+	both := []Change{{Where: "w", Line: "v1: - swarm.sh finish moves the epic", Release: true}, {Where: "x.md:1", Line: "`finish` moves it", New: true}}
+	if r := Review([]Item{it}, both, "o/r", Words{})[0]; r.Verdict != Check || r.By.Where != "x.md:1" {
+		t.Errorf("a release line and a changed docs line both naming the command: %+v, want check by x.md:1", r)
+	}
+	rel := []Change{{Where: "https://github.com/o/r/pull/9", Line: "v1: - fix (https://github.com/o/r/pull/9)", Release: true}}
+	for _, r := range Review(items[:2], rel, "o/r", Words{}) {
+		if r.Verdict != Covered {
+			t.Errorf("%s against a release line naming its PR: %s, want covered", r.Item.ID, r.Verdict)
+		}
+	}
+}
