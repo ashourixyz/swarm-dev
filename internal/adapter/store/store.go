@@ -503,6 +503,12 @@ func (Files) RemoveDir(path string) error {
 	return nil
 }
 
+// RemoveAll deletes path and everything under it, as rm -rf does: nil when nothing is at path, and a
+// symlink is removed, never followed. It returns the os error for anything it cannot remove.
+func (Files) RemoveAll(path string) error {
+	return os.RemoveAll(path)
+}
+
 // Alive reports whether process pid runs, as the Python ci_gate's alive does: a signal 0 that finds it, or
 // is refused because another user owns it. It is false for a pid of 0 or less, which kill would
 // take as a process group, and for one past the largest pid_t, which Python's os.kill refuses with

@@ -435,7 +435,8 @@ fi
 # reads them from disk in name order, which is CONFIG_KEYS' order, refuses a bad file with one line naming
 # it, and prints four lines a setting: its key, default, check and row. load_settings sets CFG_<key> (the
 # value), SRC_<key> (where it came from), CHECK_<key> (how load_config checks a value) and ROW_<key>
-# (what `config --table` prints) from them. A check is `positive`, `non-negative`, `one of <word>...`,
+# (its table row; the binary's config entry, cmd/swarm/config.go, prints the table from the files) from them.
+# A check is `positive`, `non-negative`, `one of <word>...`,
 # or `code` for a key load_config's case has an arm for. A new setting needs no change here.
 # It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
 # the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
@@ -571,44 +572,10 @@ STATE_DIR="${PROJECT_DIR}/.swarm/state"
 PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
 PANES_PER_TAB=4
 
-show_config() {
-  local key v
-  if [[ "${1:-}" == --table ]]; then
-    printf '%s\n' '| Key | Default | What it does |' '|---|---|---|'
-    for key in ${CONFIG_KEYS}; do v="ROW_${key}"; printf '%s\n' "${!v}"; done
-    return
-  fi
-  if [[ -n "${1:-}" ]]; then
-    case "$1" in
-      board_dir) echo "${BOARD}" ;;
-      repos_dir) echo "${REPOS_DIR}" ;;
-      project) echo "${PROJECT_DIR}" ;;
-      *) [[ " ${CONFIG_KEYS} " == *" $1 "* ]] || die "unknown key '$1' (known: project ${CONFIG_KEYS})"
-         v="CFG_$1"; echo "${!v}" ;;
-    esac
-    return
-  fi
-  echo "project = ${PROJECT_DIR}"
-  for key in ${CONFIG_KEYS}; do
-    v="CFG_${key}"; local s="SRC_${key}"
-    case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; esac
-    echo "${key} = ${!v}    (${!s})"
-  done
-}
-
 # repo_dir <name> — where a story's repo is: the project itself when <name> is empty or the
-# project's own name, else <repos_dir>/<name>. Fails, printing why, when there is no such repo.
-repo_dir() {
-  local name="$1" dir
-  if [[ -z "${name}" || ( "${name}" == "$(basename "${PROJECT_DIR}")" && ${PROJECT_IS_GIT} == 1 ) ]]; then
-    [[ ${PROJECT_IS_GIT} == 1 ]] || { echo "no repo: named, and the project ${PROJECT_DIR} is not a git repo"; return 1; }
-    echo "${PROJECT_DIR}"; return
-  fi
-  [[ "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "bad repo '${name}'"; return 1; }
-  dir="${REPOS_DIR}/${name}"
-  [[ -e "${dir}/.git" ]] || { echo "no repo at ${dir}"; return 1; }
-  echo "${dir}"
-}
+# project's own name, else <repos_dir>/<name>. Fails, printing why on stdout, when there is no such
+# repo. The rule is the binary's (internal/base's RepoDir, through cmd/swarm/reader_repodir.go).
+repo_dir() { binary_run _reader repo-dir "$1"; }
 
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
@@ -617,27 +584,8 @@ worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 # base_branches entry origin has, or origin's default branch when the list is empty. Each is asked
 # of origin itself, not the clone's cached refs, which a single-branch clone or a changed default
 # would get wrong. A listed branch origin has but that will not fetch stops it, never falling back
-# to the next. Never a guess.
-base_for() {
-  local src="$1" b head branches heads
-  if [[ -n "${CFG_base_branches// /}" ]]; then
-    heads="$(git -C "${src}" ls-remote --heads origin)" || die "${src}: cannot list origin's branches"
-    read -r -a branches <<< "${CFG_base_branches}"
-    for b in "${branches[@]}"; do
-      awk -v r="refs/heads/${b}" '$2 == r { f = 1 } END { exit !f }' <<< "${heads}" || continue
-      git -C "${src}" fetch -q origin "+refs/heads/${b}:refs/remotes/origin/${b}" || die "${src}: cannot fetch ${b}"
-      echo "${b}"; return
-    done
-    die "${src}: origin has none of base_branches (${CFG_base_branches})"
-  fi
-  if ! git -C "${src}" remote set-head origin --auto >/dev/null 2>&1 \
-     || ! head="$(git -C "${src}" symbolic-ref -q --short refs/remotes/origin/HEAD)"; then
-    die "${src}: cannot tell origin's default branch"
-  fi
-  b="${head#origin/}"
-  git -C "${src}" fetch -q origin "+refs/heads/${b}:refs/remotes/origin/${b}" || die "${src}: cannot fetch ${b}"
-  echo "${b}"
-}
+# to the next. Never a guess. The rule is the binary's (internal/base's Pick, through cmd/swarm/base.go).
+base_for() { binary_run _base "$1"; }
 
 # The model and effort for each role. This is the one place the policy lives
 # (docs/reference-models.md § Model and effort explains the reasoning). ROLE_GROUPS lists every role policy
@@ -930,13 +878,11 @@ dispatch() {
     wait-pr) wait_pr "$@" ;;
     board-pr) board_pr "$@" ;;
     findings) findings "${1:?repo}" "${2:?pr}" ;;
-    config) show_config "${1:-}" ;;
     init)   case "$*" in
               "") init_project ;;
               --auto-mode-done) auto_mode_done ;;
               *) die "usage: swarm.sh init [--auto-mode-done]" ;;
             esac ;;
-    base)   src="$(repo_dir "${1:-}")" || die "${src}"; base_for "${src}" ;;
     codex-review) codex_review "${1:-}" ;;
     review-agent) require_herdr
             case "${1:-}" in
@@ -944,7 +890,6 @@ dispatch() {
               --recheck) review_recheck "${2:-}" "${3:-}" "${4:-}" "${@:5}" ;;
               *) review_agent "${1:-}" "${2:-}" ;;
             esac ;;
-    _base)  base_for "${1:?repo dir}" ;;                          # test hook: the base branch for a repo
     _role)  role="$(story_role "${1:?slug}")" || die "${role}"; echo "${role}" ;;   # test hook: the role a story is built as
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _step-work) next_step ;;                                      # the binary's _step (cmd/swarm/step_cache.go) on a miss: next's step without the gh calls next_report adds

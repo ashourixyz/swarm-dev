@@ -3783,14 +3783,10 @@ release_path() {
 }
 
 # plugin_repo — this plugin's GitHub repo, owner/name in lower case, from plugin.json's repository: a
-# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git.
-plugin_repo() {
-  python3 -c 'import json, re, sys
-r = json.load(sys.stdin).get("repository")
-u = r.get("url") if isinstance(r, dict) else r
-m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/*$", u if isinstance(u, str) else "")
-sys.exit(m is None or print(m.group(1).lower()))' < "${SWARM_HOME}/.claude-plugin/plugin.json" 2>/dev/null
-}
+# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git. The
+# binary's _reader plugin-repo reads it (cmd/swarm/reader_plugin.go, the rules in internal/plugin's
+# Repo). It fails, printing nothing on stdout, when plugin.json cannot be read or names no GitHub repo.
+plugin_repo() { binary_run _reader plugin-repo; }
 
 # plugin_own <owner/repo> — true when <owner/repo>, lower-cased, is this plugin's own repo (plugin_repo,
 # as release_docs compares them); false for any other repo, and when plugin_repo cannot answer, so a
@@ -4902,7 +4898,7 @@ stacked_lines() {
 # test): status_reads routes every herdr, gh and claude call, and git's fetch and ls-remote, through
 # report_read, its own and those of the functions it calls; the pane reads of the binary's _status-agents
 # entry (one herdr agent read per agent) take the deadline and the skip file from the environment and keep
-# to them the same way. A read cut there, or due after it, fails as it would on an error, and
+# to them the same way, and base_for's fetch and ls-remote, in the binary's _base, take them as arguments. A read cut there, or due after it, fails as it would on an error, and
 # report_skipped's line, printed last, names it. The Stacked, Waiting on you and Next (with its idle:
 # lines) sections each start only before the deadline (report_due): one due at or past it is not run,
 # its heading reads `<section>: skipped (over N s)`, and the last line names it after the reads cut.
@@ -5029,10 +5025,14 @@ status_report() {
 # purpose, as a KILL mid-write would leave a stale ref lock. A fetch KILLed at the deadline mid-update
 # can leave such a <ref>.lock behind, which fails that ref's later fetches (builds' and merges' too)
 # until it is removed. A call that already runs under within execs the program itself and keeps its
-# own wait.
-# shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git
+# own wait. base_for's git runs in the binary, out of this git's reach, so base_for is defined here too:
+# it hands the binary the deadline and the skip file, and the binary runs fetch and ls-remote within
+# the time left and names a cut one as this git does (internal/base's Report), leaving set-head to its
+# own bound.
+# shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git, base_for
 status_reads() {
   report_wrappers
+  base_for() { binary_run _base "$1" "${REPORT_END:?base_for: no report_start}" "${REPORT_SKIP_FILE:-}"; }
   git() {
     local i=1
     # The subcommand is the first word past git's own options; -C and -c take a value.

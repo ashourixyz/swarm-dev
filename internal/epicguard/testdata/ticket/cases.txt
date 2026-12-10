@@ -1,0 +1,1400 @@
+# cases.txt: the epic ticket cases. record.sh runs bin/lib/board.sh's epic_unticketed or
+# draft_lead_why on each and writes expected.tsv; ticket_test.go runs the Go on each and compares.
+#
+# A case starts with a line "== <name> ==". Its settings follow, one a line, then its files:
+#   fn: unticketed (the default) or draft
+#   board: the board's folder in the repository, board by default, . for the root
+#   today: the day the clock reads, 2026-12-10 by default
+#   lead_epics: on (off by default)
+#   paths: the paths epic_unticketed checks, space-separated; for draft, the epic file
+#   changed: every path the PR changes, space-separated; with no line, paths
+#   from: <path> <old path>, a rename the reader names
+#   fail: <base|head|from> <path>, a read the reader fails as one that cannot be read
+# A line "-- <base|head> <path> --" starts a file at that end, and the lines after it, up to the next
+# such line or case, are its bytes, each with a newline, and each <NUL> in them a NUL byte. A draft
+# case reads its head files as the board as it is. A "#" line is a comment only before a case's
+# first file.
+
+== new-no-ticket ==
+# An epic the PR adds as active, with no ticket.
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: active
+---
+# A
+
+== lead-epics-on ==
+# lead_epics = on skips the guard.
+lead_epics: on
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: active
+---
+# A
+
+== not-epic-paths ==
+# A story, the epics README, an epic in a subfolder, another board's epic and a file at the root are
+# not checked.
+paths: board/stories/s.md board/epics/README.md board/epics/sub/x.md docs/epics/a.md top.md
+-- head board/stories/s.md --
+---
+status: active
+---
+-- head board/epics/README.md --
+status: active
+-- head board/epics/sub/x.md --
+---
+status: active
+---
+-- head docs/epics/a.md --
+---
+status: active
+---
+-- head top.md --
+---
+status: active
+---
+
+== head-absent ==
+# An epic the PR deletes is not going active.
+paths: board/epics/gone.md
+-- base board/epics/gone.md --
+---
+status: draft
+---
+
+== head-unreadable ==
+fail: head board/epics/a.md
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: active
+---
+
+== head-draft ==
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: draft
+---
+
+== status-in-body ==
+# raw_status reads the first status: line anywhere, front matter or not.
+paths: board/epics/a.md
+-- head board/epics/a.md --
+# A
+status: active
+
+== already-active ==
+paths: board/epics/a.md
+-- base board/epics/a.md --
+---
+status: active
+---
+# A
+-- head board/epics/a.md --
+---
+status: active
+---
+# A, renamed in place
+
+== base-not-active ==
+# Any status at the base but active: draft, done, split, a typo.
+paths: board/epics/a.md board/epics/b.md board/epics/c.md board/epics/d.md
+-- base board/epics/a.md --
+---
+status: draft
+---
+-- base board/epics/b.md --
+---
+status: done
+---
+-- base board/epics/c.md --
+---
+status: split
+---
+-- base board/epics/d.md --
+---
+status: actve
+---
+-- head board/epics/a.md --
+---
+status: active
+---
+-- head board/epics/b.md --
+---
+status: active
+---
+-- head board/epics/c.md --
+---
+status: active
+---
+-- head board/epics/d.md --
+---
+status: active
+---
+
+== base-unreadable ==
+fail: base board/epics/a.md
+paths: board/epics/a.md
+-- base board/epics/a.md --
+---
+status: active
+---
+-- head board/epics/a.md --
+---
+status: active
+---
+
+== from-not-asked-at-base ==
+# The reader is asked for a rename only for an epic absent at the base.
+fail: from board/epics/a.md
+paths: board/epics/a.md
+-- base board/epics/a.md --
+---
+status: active
+---
+-- head board/epics/a.md --
+---
+status: active
+---
+
+== rename-heading-kept ==
+# A renamed active epic that keeps its heading stays active.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+from: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: active
+---
+# The title
+-- head board/epics/new.md --
+---
+status: active
+---
+# The title
+
+== rename-heading-changed ==
+# The laundering case: a new epic git pairs with a deleted active one carries no active over.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+from: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: active
+---
+# The old title
+-- head board/epics/new.md --
+---
+status: active
+---
+# A new title
+
+== rename-no-heading ==
+# Two epics with no heading do not keep one.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+from: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: active
+---
+-- head board/epics/new.md --
+---
+status: active
+---
+
+== rename-heading-in-front-matter ==
+# A "# " line inside the front matter is a YAML comment, not a heading.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+from: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+# The title
+status: active
+---
+-- head board/epics/new.md --
+---
+# The title
+status: active
+---
+
+== rename-from-not-epic ==
+# A rename from a story, the epics README or a subfolder reads as a new epic.
+paths: board/epics/a.md board/epics/b.md board/epics/c.md
+changed: board/epics/a.md board/stories/a.md board/epics/b.md board/epics/README.md board/epics/c.md board/epics/sub/c.md
+from: board/epics/a.md board/stories/a.md
+from: board/epics/b.md board/epics/README.md
+from: board/epics/c.md board/epics/sub/c.md
+-- base board/stories/a.md --
+---
+status: active
+---
+# The title
+-- base board/epics/README.md --
+status: active
+# The title
+-- base board/epics/sub/c.md --
+---
+status: active
+---
+# The title
+-- head board/epics/a.md --
+---
+status: active
+---
+# The title
+-- head board/epics/b.md --
+---
+status: active
+---
+# The title
+-- head board/epics/c.md --
+---
+status: active
+---
+# The title
+
+== rename-from-unknown ==
+fail: from board/epics/new.md
+paths: board/epics/new.md
+-- head board/epics/new.md --
+---
+status: active
+---
+
+== rename-old-unreadable ==
+fail: base board/epics/old.md
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+from: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: active
+---
+# The title
+-- head board/epics/new.md --
+---
+status: active
+---
+# The title
+
+== rename-old-absent ==
+# A rename the reader names from a path the base does not have.
+paths: board/epics/new.md
+from: board/epics/new.md board/epics/old.md
+-- head board/epics/new.md --
+---
+status: active
+---
+# The title
+
+== rename-old-draft ==
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+from: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: draft
+---
+# The title
+-- head board/epics/new.md --
+---
+status: active
+---
+# The title
+
+== agreed-window ==
+# agreed: today and 7 days ago are tickets; 8 days ago, tomorrow, a bad shape, a day that is not
+# one, and none are not.
+paths: board/epics/today.md board/epics/seven.md board/epics/eight.md board/epics/tomorrow.md board/epics/shape.md board/epics/no-day.md board/epics/none.md
+-- head board/epics/today.md --
+---
+status: active
+agreed: 2026-12-10
+---
+-- head board/epics/seven.md --
+---
+status: active
+agreed: 2026-12-03
+---
+-- head board/epics/eight.md --
+---
+status: active
+agreed: 2026-12-02
+---
+-- head board/epics/tomorrow.md --
+---
+status: active
+agreed: 2026-12-11
+---
+-- head board/epics/shape.md --
+---
+status: active
+agreed: 2026-12-9
+---
+-- head board/epics/no-day.md --
+---
+status: active
+agreed: 2026-11-31
+---
+-- head board/epics/none.md --
+---
+status: active
+agreed:
+---
+
+== agreed-value-forms ==
+# The date is read as slug_list reads it: quotes, brackets and a # comment go.
+paths: board/epics/quoted.md board/epics/comment.md board/epics/bracket.md board/epics/body.md
+-- head board/epics/quoted.md --
+---
+status: active
+agreed: "2026-12-09"
+---
+-- head board/epics/comment.md --
+---
+status: active
+agreed: 2026-12-09 # the user, in chat
+---
+-- head board/epics/bracket.md --
+---
+status: active
+agreed: [2026-12-09]
+---
+-- head board/epics/body.md --
+---
+status: active
+---
+agreed: 2026-12-09
+
+== agreed-across-year ==
+# The window crosses a year end: 2027-01-03 back 7 days is 2026-12-27.
+today: 2027-01-03
+paths: board/epics/in.md board/epics/out.md
+-- head board/epics/in.md --
+---
+status: active
+agreed: 2026-12-27
+---
+-- head board/epics/out.md --
+---
+status: active
+agreed: 2026-12-26
+---
+
+== agreed-across-leap-day ==
+# 2028-03-01 back 7 days is 2028-02-23, past 2028-02-29.
+today: 2028-03-01
+paths: board/epics/leap.md board/epics/in.md board/epics/out.md
+-- head board/epics/leap.md --
+---
+status: active
+agreed: 2028-02-29
+---
+-- head board/epics/in.md --
+---
+status: active
+agreed: 2028-02-23
+---
+-- head board/epics/out.md --
+---
+status: active
+agreed: 2028-02-22
+---
+
+== agreed-base-had-it ==
+# A date the base copy already had is stale; a new one is a ticket.
+paths: board/epics/stale.md board/epics/fresh.md
+-- base board/epics/stale.md --
+---
+status: draft
+agreed: 2026-12-09
+---
+-- base board/epics/fresh.md --
+---
+status: draft
+agreed: 2026-11-01
+---
+-- head board/epics/stale.md --
+---
+status: active
+agreed: 2026-12-09
+---
+-- head board/epics/fresh.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== agreed-rename-laundered ==
+# A rename compares agreed: with the old copy under any heading.
+paths: board/epics/new.md board/epics/kept.md
+changed: board/epics/new.md board/epics/old.md board/epics/kept.md board/epics/was-kept.md
+from: board/epics/new.md board/epics/old.md
+from: board/epics/kept.md board/epics/was-kept.md
+-- base board/epics/old.md --
+---
+status: active
+agreed: 2026-12-09
+---
+# The old title
+-- base board/epics/was-kept.md --
+---
+status: draft
+agreed: 2026-12-09
+---
+# Kept
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+# A new title
+-- head board/epics/kept.md --
+---
+status: active
+agreed: 2026-12-09
+---
+# Kept
+
+== agreed-reused-deleted ==
+# A new epic carrying the agreed: of an epic the PR deletes has no ticket, and its line names it.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: draft
+agreed: 2026-12-09
+---
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== agreed-reused-other-date ==
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: draft
+agreed: 2026-12-08
+---
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== agreed-reused-rename-old-path ==
+# A renamed epic's old path reads as deleted: a new epic carrying its date has no ticket.
+paths: board/epics/c.md board/epics/y.md
+changed: board/epics/c.md board/epics/y.md board/epics/x.md
+from: board/epics/y.md board/epics/x.md
+-- base board/epics/x.md --
+---
+status: active
+agreed: 2026-12-09
+---
+# X
+-- head board/epics/y.md --
+---
+status: active
+agreed: 2026-12-09
+---
+# X
+-- head board/epics/c.md --
+---
+status: active
+agreed: 2026-12-09
+---
+# C
+
+== agreed-reused-not-epic ==
+# A deleted story, the epics README or an epic in a subfolder with the same date is no epic.
+paths: board/epics/new.md
+changed: board/epics/new.md board/stories/s.md board/epics/README.md board/epics/sub/x.md
+-- base board/stories/s.md --
+---
+agreed: 2026-12-09
+---
+-- base board/epics/README.md --
+agreed: 2026-12-09
+-- base board/epics/sub/x.md --
+---
+agreed: 2026-12-09
+---
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== agreed-reused-kept-epic ==
+# An epic still at the head, with the same date, is not deleted; one on neither end is skipped.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/other.md board/epics/never.md
+-- base board/epics/other.md --
+---
+status: draft
+agreed: 2026-12-09
+---
+-- head board/epics/other.md --
+---
+status: draft
+agreed: 2026-12-09
+---
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== agreed-reused-head-unreadable ==
+fail: head board/epics/old.md
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== agreed-reused-base-unreadable ==
+fail: base board/epics/old.md
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+agreed: 2026-12-09
+---
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== agreed-reused-then-parent ==
+# A refused agreed: still lets a parent: or an hld: ticket it.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+agreed: 2026-12-09
+---
+-- base board/epics/p.md --
+---
+status: active
+---
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+parent: p
+---
+
+== parent-status ==
+# A parent active or split at the base is a ticket; draft, done and absent are not.
+paths: board/epics/a.md board/epics/b.md board/epics/c.md board/epics/d.md board/epics/e.md
+-- base board/epics/pa.md --
+---
+status: active
+---
+-- base board/epics/ps.md --
+---
+status: split
+---
+-- base board/epics/pd.md --
+---
+status: draft
+---
+-- base board/epics/pdone.md --
+---
+status: done
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: pa
+---
+-- head board/epics/b.md --
+---
+status: active
+parent: [ps] # the umbrella
+---
+-- head board/epics/c.md --
+---
+status: active
+parent: pd
+---
+-- head board/epics/d.md --
+---
+status: active
+parent: pdone
+---
+-- head board/epics/e.md --
+---
+status: active
+parent: pnone
+---
+
+== parent-self ==
+# An epic's parent: cannot be itself, even split at the base.
+paths: board/epics/a.md
+-- base board/epics/a.md --
+---
+status: split
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: a
+---
+
+== parent-bad-slug ==
+# A parent: that is not a lower-case slug is no ticket, even when such a file is active.
+paths: board/epics/a.md board/epics/b.md
+-- base board/epics/Upper.md --
+---
+status: active
+---
+-- base board/epics/-dash.md --
+---
+status: active
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: Upper
+---
+-- head board/epics/b.md --
+---
+status: active
+parent: -dash
+---
+
+== parent-added-by-pr ==
+# A parent the PR adds is no ticket: it must be active at the base.
+paths: board/epics/a.md board/epics/p.md
+-- head board/epics/p.md --
+---
+status: active
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: p
+---
+
+== parent-changed-at-head ==
+# A parent the PR changes must be active or split at the head too: still active, set draft, deleted.
+paths: board/epics/a.md board/epics/b.md board/epics/c.md
+changed: board/epics/a.md board/epics/b.md board/epics/c.md board/epics/p1.md board/epics/p2.md board/epics/p3.md
+-- base board/epics/p1.md --
+---
+status: active
+---
+-- base board/epics/p2.md --
+---
+status: active
+---
+-- base board/epics/p3.md --
+---
+status: active
+---
+-- head board/epics/p1.md --
+---
+status: split
+---
+-- head board/epics/p2.md --
+---
+status: draft
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: p1
+---
+-- head board/epics/b.md --
+---
+status: active
+parent: p2
+---
+-- head board/epics/c.md --
+---
+status: active
+parent: p3
+---
+
+== parent-unchanged-head-not-read ==
+# A parent the PR leaves alone is read at the base only: the merge keeps the base's copy.
+paths: board/epics/a.md
+fail: head board/epics/p.md
+-- base board/epics/p.md --
+---
+status: active
+---
+-- head board/epics/p.md --
+---
+status: draft
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: p
+---
+
+== parent-in-paths ==
+# With no changed line, the paths are the changed paths: a parent among them is read at the head.
+paths: board/epics/a.md board/epics/p.md
+-- base board/epics/p.md --
+---
+status: active
+---
+-- head board/epics/p.md --
+---
+status: draft
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: p
+---
+
+== parent-base-unreadable ==
+fail: base board/epics/p.md
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: active
+parent: p
+---
+
+== parent-head-unreadable ==
+fail: head board/epics/p.md
+paths: board/epics/a.md
+changed: board/epics/a.md board/epics/p.md
+-- base board/epics/p.md --
+---
+status: active
+---
+-- head board/epics/a.md --
+---
+status: active
+parent: p
+---
+
+== hld-tickets ==
+# An HLD agreed with epics in its grants at both ends is a ticket; one draft at the base, one with
+# no epics grant, one that drops it at the head, one that grants it at the head only, and one that
+# is absent are not.
+paths: board/epics/a.md board/epics/b.md board/epics/c.md board/epics/d.md board/epics/e.md board/epics/f.md
+-- base board/hld/good.md --
+---
+status: agreed
+grants: [stories, epics]
+---
+-- head board/hld/good.md --
+---
+status: agreed
+grants: [stories, epics]
+---
+-- base board/hld/draft.md --
+---
+status: draft
+grants: [epics]
+---
+-- head board/hld/draft.md --
+---
+status: agreed
+grants: [epics]
+---
+-- base board/hld/stories.md --
+---
+status: agreed
+grants: [stories]
+---
+-- head board/hld/stories.md --
+---
+status: agreed
+grants: [stories]
+---
+-- base board/hld/dropped.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/hld/dropped.md --
+---
+status: agreed
+grants: [merge]
+---
+-- base board/hld/added.md --
+---
+status: agreed
+---
+-- head board/hld/added.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: good
+---
+-- head board/epics/b.md --
+---
+status: active
+hld: draft
+---
+-- head board/epics/c.md --
+---
+status: active
+hld: stories
+---
+-- head board/epics/d.md --
+---
+status: active
+hld: dropped
+---
+-- head board/epics/e.md --
+---
+status: active
+hld: added
+---
+-- head board/epics/f.md --
+---
+status: active
+hld: missing
+---
+
+== hld-slash ==
+# An hld: with a / is not read, even when that file would grant epics.
+paths: board/epics/a.md
+-- base board/hld/sub/x.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/hld/sub/x.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: sub/x
+---
+
+== hld-bad-grant ==
+# A grant that is not epics, stories, merge or release fails, naming the HLD, the end and the line.
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---
+status: agreed
+grants: [epics, deploy]
+---
+-- head board/hld/h.md --
+---
+status: agreed
+grants: [epics, deploy]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== hld-block-list ==
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---
+status: agreed
+title: x
+grants:
+
+  - epics
+---
+-- head board/hld/h.md --
+---
+status: agreed
+title: x
+grants:
+
+  - epics
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== hld-bad-grant-at-head ==
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/hld/h.md --
+---
+status: agreed
+grants: [epics
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== hld-draft-bad-grant ==
+# The status is read before the grants: a draft's bad grants: is not read.
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---
+status: draft
+grants: [deploy]
+---
+-- head board/hld/h.md --
+---
+status: draft
+grants: [deploy]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== hld-unreadable ==
+fail: head board/hld/h.md
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== two-lines ==
+# Two epics with no ticket give a line each.
+paths: board/epics/a.md board/epics/b.md
+-- head board/epics/a.md --
+---
+status: active
+---
+-- head board/epics/b.md --
+---
+status: active
+---
+
+== error-after-lines ==
+# A read error after two lines fails with its own line alone.
+fail: head board/epics/c.md
+paths: board/epics/a.md board/epics/b.md board/epics/c.md
+-- head board/epics/a.md --
+---
+status: active
+---
+-- head board/epics/b.md --
+---
+status: active
+---
+
+== board-at-root ==
+# A board at the repository's root: its paths have no folder before epics/ and hld/.
+board: .
+paths: epics/a.md epics/b.md board/epics/c.md
+-- base hld/h.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head hld/h.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head epics/a.md --
+---
+status: active
+---
+-- head epics/b.md --
+---
+status: active
+hld: h
+---
+-- head board/epics/c.md --
+---
+status: active
+---
+
+== board-in-docs ==
+board: docs
+paths: docs/epics/a.md board/epics/b.md
+-- head docs/epics/a.md --
+---
+status: active
+---
+-- head board/epics/b.md --
+---
+status: active
+---
+
+== nul-status ==
+# bash's $( ) drops a NUL byte, so an epic whose status: line ends in one is active.
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: active<NUL>
+---
+
+== nul-mid-line ==
+# A NUL inside a line is dropped before the line is read: in the key, in the date, in the status.
+paths: board/epics/a.md board/epics/b.md
+-- head board/epics/a.md --
+---
+status: active
+agr<NUL>eed: 2026-12-1<NUL>0
+---
+-- head board/epics/b.md --
+---
+status: act<NUL>ive
+---
+
+== nul-base-and-parent ==
+# The base copy and the parent are read as $( ) hands them back too.
+paths: board/epics/a.md board/epics/c.md
+-- base board/epics/a.md --
+---
+status: active<NUL>
+---
+-- base board/epics/p.md --
+---
+status: sp<NUL>lit
+---
+-- head board/epics/a.md --
+---
+status: active
+---
+-- head board/epics/c.md --
+---
+status: active
+parent: p
+---
+
+== nul-rename ==
+# A renamed epic's old copy is read as $( ) hands it back: active, under the same heading.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+from: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+status: active<NUL>
+---
+# The<NUL> title
+-- head board/epics/new.md --
+---
+status: active
+---
+# The title
+
+== nul-reused ==
+# A deleted epic's copy is read with its NULs dropped, one in the agreed: key too.
+paths: board/epics/new.md
+changed: board/epics/new.md board/epics/old.md
+-- base board/epics/old.md --
+---
+agr<NUL>eed: 2026-12-0<NUL>9
+---
+-- head board/epics/new.md --
+---
+status: active
+agreed: 2026-12-09
+---
+
+== nul-hld ==
+# An HLD is read from its file: a NUL at the end of its status: line is dropped from the value.
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---
+status: agreed<NUL>
+grants: [epics]
+---
+-- head board/hld/h.md --
+---
+status: agreed<NUL>
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== nul-hld-mid-value ==
+# macOS's awk, which recorded this row, cuts the HLD's status: line at the NUL: "ag" is not agreed.
+# gawk's bash reads "agreed" here; the Go refuses as macOS does, the stricter of the two.
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---
+status: ag<NUL>reed
+grants: [epics]
+---
+-- head board/hld/h.md --
+---
+status: ag<NUL>reed
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== nul-hld-delimiter ==
+# macOS's awk reads "---" and a NUL as a front-matter delimiter, so this HLD's status is draft there.
+paths: board/epics/a.md
+-- base board/hld/h.md --
+---<NUL>
+status: draft
+grants: [epics]
+---
+status: agreed
+grants: [epics]
+---
+-- head board/hld/h.md --
+---<NUL>
+status: draft
+grants: [epics]
+---
+status: agreed
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: active
+hld: h
+---
+
+== draft-stage ==
+# A draft with a stage: is never the lead's, whatever its tickets.
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/p.md --
+---
+status: active
+---
+-- head board/epics/a.md --
+---
+status: draft
+stage: v0.40.0
+parent: p
+---
+
+== draft-stage-beats-lead-epics ==
+fn: draft
+lead_epics: on
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: draft
+stage: "v0.40.0"
+---
+
+== draft-lead-epics ==
+fn: draft
+lead_epics: on
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: draft
+---
+
+== draft-parent-active ==
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/p.md --
+---
+status: active
+---
+-- head board/epics/a.md --
+---
+status: draft
+parent: p
+---
+
+== draft-parent-split ==
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/p.md --
+---
+status: split
+---
+-- head board/epics/a.md --
+---
+status: draft
+parent: [p]
+---
+
+== draft-parent-draft ==
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/p.md --
+---
+status: draft
+---
+-- head board/epics/a.md --
+---
+status: draft
+parent: p
+---
+
+== draft-hld-grants ==
+# A parent that is no ticket falls through to the hld:.
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/p.md --
+---
+status: draft
+---
+-- head board/hld/h.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: draft
+parent: p
+hld: h
+---
+
+== draft-hld-no-grant ==
+fn: draft
+paths: board/epics/a.md
+-- head board/hld/h.md --
+---
+status: agreed
+grants: [stories]
+---
+-- head board/epics/a.md --
+---
+status: draft
+hld: h
+---
+
+== draft-hld-draft ==
+fn: draft
+paths: board/epics/a.md
+-- head board/hld/h.md --
+---
+status: draft
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: draft
+hld: h
+---
+
+== draft-hld-bad-grant ==
+# A bad grants: is a read error here: nothing, so the user agrees the epic.
+fn: draft
+paths: board/epics/a.md
+-- head board/hld/h.md --
+---
+status: agreed
+grants: [epics, deploy]
+---
+-- head board/epics/a.md --
+---
+status: draft
+hld: h
+---
+
+== draft-hld-unreadable ==
+# An HLD path that is a folder cannot be read.
+fn: draft
+paths: board/epics/a.md
+-- head board/hld/h.md/keep --
+-- head board/epics/a.md --
+---
+status: draft
+hld: h
+---
+
+== draft-hld-slash ==
+fn: draft
+paths: board/epics/a.md
+-- head board/hld/sub/x.md --
+---
+status: agreed
+grants: [epics]
+---
+-- head board/epics/a.md --
+---
+status: draft
+hld: sub/x
+---
+
+== draft-epic-unreadable ==
+# An epic path that is a folder cannot be read: nothing.
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/a.md/keep --
+
+== draft-none ==
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: draft
+---
+
+== draft-nul ==
+# The draft is read as cat through $( ), and its parent's status: line from the file.
+fn: draft
+paths: board/epics/a.md
+-- head board/epics/p.md --
+---
+status: active<NUL>
+---
+-- head board/epics/a.md --
+---
+status: draft
+pa<NUL>rent: p
+---
+
+== draft-nul-stage ==
+# A stage: of only a NUL is no stage.
+fn: draft
+lead_epics: on
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---
+status: draft
+stage: <NUL>
+---
+
+== draft-nul-delimiter ==
+# The same delimiter opens a draft's front matter, so its stage: counts, whatever lead_epics says.
+fn: draft
+lead_epics: on
+paths: board/epics/a.md
+-- head board/epics/a.md --
+---<NUL>
+status: draft
+stage: v1.0.0
+---

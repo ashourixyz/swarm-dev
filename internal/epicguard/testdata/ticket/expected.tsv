@@ -1,0 +1,79 @@
+new-no-ticket	0	a
+lead-epics-on	0	
+not-epic-paths	0	
+head-absent	0	
+head-unreadable	1	cannot read board/epics/a.md at the head
+head-draft	0	
+status-in-body	0	a
+already-active	0	
+base-not-active	0	a\nb\nc\nd
+base-unreadable	1	cannot read board/epics/a.md at the base
+from-not-asked-at-base	0	
+rename-heading-kept	0	
+rename-heading-changed	0	new
+rename-no-heading	0	new
+rename-heading-in-front-matter	0	new
+rename-from-not-epic	0	a\nb\nc
+rename-from-unknown	1	cannot tell what board/epics/new.md was renamed from
+rename-old-unreadable	1	cannot read board/epics/old.md at the base
+rename-old-absent	0	new
+rename-old-draft	0	new
+agreed-window	0	eight\ntomorrow\nshape\nno-day\nnone
+agreed-value-forms	0	body
+agreed-across-year	0	out
+agreed-across-leap-day	0	out
+agreed-base-had-it	0	stale
+agreed-rename-laundered	0	new\nkept
+agreed-reused-deleted	0	new\t: the agreed: date it carries is old's, an epic this PR deletes
+agreed-reused-other-date	0	
+agreed-reused-rename-old-path	0	c\t: the agreed: date it carries is x's, an epic this PR deletes
+agreed-reused-not-epic	0	
+agreed-reused-kept-epic	0	
+agreed-reused-head-unreadable	1	cannot read board/epics/old.md at the head
+agreed-reused-base-unreadable	1	cannot read board/epics/old.md at the base
+agreed-reused-then-parent	0	
+parent-status	0	c\nd\ne
+parent-self	0	a
+parent-bad-slug	0	a\nb
+parent-added-by-pr	0	a\np
+parent-changed-at-head	0	b\nc
+parent-unchanged-head-not-read	0	
+parent-in-paths	0	a
+parent-base-unreadable	1	cannot read board/epics/p.md at the base
+parent-head-unreadable	1	cannot read board/epics/p.md at the head
+hld-tickets	0	b\nc\nd\ne\nf
+hld-slash	0	a
+hld-bad-grant	1	board/hld/h.md at the base, line 3: grants must be epics, stories, merge or release
+hld-block-list	1	board/hld/h.md at the base, line 4: grants must be a one-line [..] list
+hld-bad-grant-at-head	1	board/hld/h.md at the head, line 3: grants must be a one-line [..] list
+hld-draft-bad-grant	0	a
+hld-unreadable	1	cannot read board/hld/h.md at the head
+two-lines	0	a\nb
+error-after-lines	1	cannot read board/epics/c.md at the head
+board-at-root	0	a
+board-in-docs	0	a
+nul-status	0	a
+nul-mid-line	0	b
+nul-base-and-parent	0	
+nul-rename	0	
+nul-reused	0	new\t: the agreed: date it carries is old's, an epic this PR deletes
+nul-hld	0	
+nul-hld-mid-value	0	a
+nul-hld-delimiter	0	a
+draft-stage	0	
+draft-stage-beats-lead-epics	0	
+draft-lead-epics	0	lead_epics = on
+draft-parent-active	0	parent p is active
+draft-parent-split	0	parent p is split
+draft-parent-draft	0	
+draft-hld-grants	0	hld h grants epics
+draft-hld-no-grant	0	
+draft-hld-draft	0	
+draft-hld-bad-grant	0	
+draft-hld-unreadable	0	
+draft-hld-slash	0	
+draft-epic-unreadable	0	
+draft-none	0	
+draft-nul	0	parent p is active
+draft-nul-stage	0	lead_epics = on
+draft-nul-delimiter	0	
