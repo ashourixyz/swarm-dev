@@ -359,24 +359,16 @@ merge_grant() {
 
 # pr_contents <owner/repo> <ref> <path> [wait] — <path> at <ref> (a branch or a SHA), its bytes on stdout,
 # through gh's contents API, both URL-quoted; fails 1 when it is absent there (HTTP 404) and 2 on any
-# other failure, with gh's error on stderr and nothing on stdout (gh prints the error's JSON body
-# there). With <wait>, the read stops after that many seconds (within) and fails 2, saying so on
-# stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref:
-# merge_read, pr_hld and release_check read through it (ci_gate's expected reads in the binary have their own).
+# other failure, with gh's error on stderr and nothing on stdout. With <wait>, the read stops after that
+# many seconds (at least 1) and fails 2, saying so on stderr: without it a hung gh hangs the caller. The
+# binary's _reader contents reads it (cmd/swarm/reader_contents.go, the rules in internal/merge's
+# Contents) and exits 3 (absent) for an absent file. Every other non-zero exit is 2, binary_run's own
+# die (exit 1, no binary to run) included, so a reader that cannot run never reads as an absent file.
+# The shell's reader of a file at a PR's ref: merge_read, pr_hld and release_check read through it
+# (ci_gate's expected reads in the binary have their own).
 pr_contents() {
-  local q out err rc=0 run=()
-  [[ -z "${4:-}" ]] || run=(within "$4")
-  # Quoted, so a # or ? in a name, or a + or & in a ref, is read as itself.
-  q="$(python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1]) + "?ref=" + u.quote(sys.argv[2], safe=""))' "$3" "$2")" || return 2
-  # The bytes go to a file, printed only on success; gh's stderr into err, to tell a 404 from the rest.
-  out="$(mktemp)" || return 2
-  err="$(${run[@]+"${run[@]}"} gh api -H "Accept: application/vnd.github.raw" "repos/$1/contents/${q}" </dev/null 2>&1 > "${out}")" || rc=$?
-  if [[ ${rc} -eq 0 ]]; then cat "${out}" || rc=2; rm -f "${out}"; return "${rc}"; fi
-  rm -f "${out}"
-  [[ ${rc} -ne 142 || -z "${4:-}" ]] || err="gh api took over $4s"
-  [[ "${err}" != *"HTTP 404"* ]] || return 1
-  [[ -z "${err}" ]] || printf '%s\n' "${err}" >&2
-  return 2
+  local rc=0 absent=3   # _reader contents' exit for an absent file (readerContentsExitAbsent)
+  ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
 }
 
 # merge_read base|head <path> — epic_unticketed's reader for merge (epic_guard): <path> at the PR's base

@@ -82,6 +82,13 @@ internal/policy/** cmd/swarm/policy*.go	tests/roles_test.sh tests/config_test.sh
 # sed and perl stubbed. It comes before the _reader row, which would take reader_repodir.go. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 internal/base/** cmd/swarm/base*.go cmd/swarm/reader_repodir.go	tests/config_test.sh tests/board_pr_test.sh tests/board_state_readers_test.sh tests/close_test.sh tests/events_test.sh tests/init_test.sh tests/merge_board_note_test.sh tests/merge_rules_gates_test.sh tests/merge_rules_who_test.sh tests/review_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/status_section_budget_test.sh tests/watch_opened_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# pr_contents's Go (internal/merge's Contents) and _reader's contents form, which bash's pr_contents runs:
+# pr_contents_test.sh runs the form from outside and the three readers through it (merge --board,
+# grants, merge --release), grants_test.sh and the merge rules tests reach it through swarm.sh grants and
+# merge --release, and nopy_test.sh runs fx_reader_contents_body with python3, awk, sed and perl stubbed.
+# It comes before the _reader row, which would take reader_contents.go, and the internal/merge/** row,
+# which would take contents.go. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/merge/contents*.go internal/merge/testdata/contents/** cmd/swarm/reader_contents*.go	tests/pr_contents_test.sh tests/grants_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh tests/merge_release_queue_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plugin_repo's Go (internal/plugin's Repo) and the _reader entry: merge_protected_hold_test.sh,
 # grants_test.sh and merge_rules_test.sh drive plugin_repo through swarm.sh merge and grants, nopy_test.sh
 # runs fx_reader_plugin_body with python3, awk, sed and perl stubbed, and events_test.sh checks _reader's

@@ -1,8 +1,9 @@
 package merge
 
-// Contents, the Go copy of merge.sh's pr_contents: one file at a ref on GitHub, its bytes exactly as gh
-// gave them. merge_read, pr_hld and release_check read through pr_contents, and their ports read
-// through this.
+// Contents, which merge.sh's pr_contents runs through the binary's _reader contents
+// (cmd/swarm/reader_contents.go): one file at a ref on GitHub, its bytes exactly as gh gave them.
+// merge_read, pr_hld and release_check read through pr_contents, and their ports read through this.
+// Its rules are the Python and cat pr_contents ran before it, recorded in testdata/contents/.
 
 import (
 	"cmp"
