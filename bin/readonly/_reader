@@ -1,0 +1,1 @@
+writes nothing: it prints what a reader form reads, such as plugin-repo's owner/name from plugin.json
