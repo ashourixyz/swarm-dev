@@ -43,15 +43,15 @@ fx_reader_hld_body() {
   hld_body_item "${b}/epics/e.md" "status: active" "hld: a"
   hld_body_item "${b}/stories/s.md" "status: review" "epic: e"
   hld_body_item "${b}/stories/t.md" "status: review"
-  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${b}")
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${b}" SWARMDEV_BOARD_IN_REPO=1)
   # Each form's stdout, then a "." so the comparison counts its last empty lines.
   # shellcheck disable=SC2016 # the inner bash expands its arguments
   FX_CMD=(bash -c 'x="$1" b="$2" n="$3"
     [[ "$("${x}" _reader item-hld "" "" "${b}/stories/s.md" "${b}/stories/t.md" 2> /dev/null; echo .)" == "${b}/hld/a.md${n}${n}." ]] &&
     [[ "$("${x}" _reader item-grants "${b}/stories/s.md" "${b}/stories/t.md" 2> /dev/null; echo .)" == "merge${n}${n}." ]] &&
     [[ "$("${x}" _reader hld-grants "${b}/hld/a.md" "${b}/hld/n.md" 2> /dev/null; echo .)" == "merge${n}${n}." ]] &&
-    [[ "$("${x}" _reader hld-due 1 "${b}/hld/a.md" "${b}/hld/n.md" 2> /dev/null; echo .)" == "${n}plan${n}." ]] &&
+    [[ "$("${x}" _reader hld-due "${b}/hld/a.md" "${b}/hld/n.md" 2> /dev/null; echo .)" == "${n}plan${n}." ]] &&
     [[ "$("${x}" _reader epics-last "${b}/hld/a.md" "${b}/hld/n.md" 2> /dev/null; echo .)" == "yes${n}no${n}." ]] &&
     [[ "$("${x}" _reader hld-epics a n 2> /dev/null; echo .)" == "e${n}${n}." ]] &&
-    [[ "$("${x}" _reader hld-resuming 0 "${b}/epics/e.md" 2> /dev/null; echo .)" == "no${n}." ]]' _ "$(hld_bin)" "${b}" $'\n')
+    [[ "$("${x}" _reader hld-resuming "${b}/epics/e.md" 2> /dev/null; echo .)" == "no${n}." ]]' _ "$(hld_bin)" "${b}" $'\n')
 }

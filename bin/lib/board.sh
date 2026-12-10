@@ -1465,7 +1465,7 @@ plannable_epics() {
     while IFS= read -r r && [[ ${i} -lt ${#files[@]} ]]; do
       [[ "${r}" != yes ]] || resuming+="${files[i]}"$'\n'
       i=$((i + 1))
-    done < <(binary_run _reader hld-resuming 0 "${files[@]}")
+    done < <(binary_run _reader hld-resuming "${files[@]}")
   fi
   for f in "${files[@]}"; do
     held="$(epic_holding_deps "${f}")" || continue
@@ -2528,7 +2528,7 @@ hld_epics() { binary_run _reader hld-epics "$1"; }
 # (no story names one in epic:, no epic in parent:, and the events log has no conduct or finish line
 # for one, or for an epic the marker lists) that is plan again, which overwrites them. The binary's
 # _reader hld-due (internal/hld's PlanBoard.Due) reads them all in one start.
-hld_due() { binary_run _reader hld-due "${BOARD_IN_REPO}" "$@"; }
+hld_due() { binary_run _reader hld-due "$@"; }
 
 # hlds_due — `<plan|finish> <file>` for each HLD on the board that hld_due says is due, in board
 # order: one start of the binary for them all, and none for a board with no HLD.

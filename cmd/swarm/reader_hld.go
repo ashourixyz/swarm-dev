@@ -23,24 +23,19 @@ const (
 	readerHLDResuming = "hld-resuming"
 )
 
-// The words a yes-or-no form prints for each file, the in-repo argument's two values, as bash's
-// BOARD_IN_REPO holds them, and the end of a board file's name.
+// The words a yes-or-no form prints for each file, and the end of a board file's name.
 const (
-	readerHLDYes    = "yes"
-	readerHLDNo     = "no"
-	readerHLDInRepo = "1"
-	readerHLDOut    = "0"
-	readerHLDExt    = ".md"
+	readerHLDYes = "yes"
+	readerHLDNo  = "no"
+	readerHLDExt = ".md"
 )
 
 // readerHLDForm is one form over the board's HLDs: lead is how many arguments come before its files,
-// inRepo says the one lead argument is 0 or 1 (BOARD_IN_REPO), and line is its answer for one file,
-// given those arguments.
+// and line is its answer for one file, given those arguments.
 type readerHLDForm struct {
-	lead   int
-	inRepo bool
-	use    string // the arguments, as its usage line names them
-	line   func(c *call, lead []string, file string) (string, error)
+	lead int
+	use  string // the arguments, as its usage line names them
+	line func(c *call, lead []string, file string) (string, error)
 }
 
 // readerHLDForms is the table of the forms reader_hld.go registers, by name.
@@ -48,10 +43,10 @@ var readerHLDForms = map[string]readerHLDForm{
 	readerItemHLD:     {lead: 2, use: "<epics dir> <hld dir> <item>...", line: readerHLDItem},
 	readerItemGrants:  {use: "<item>...", line: readerHLDItemGrants},
 	readerHLDGrants:   {use: "<hld file>...", line: readerHLDFileGrants},
-	readerHLDDue:      {lead: 1, inRepo: true, use: "<in-repo 0|1> <hld file>...", line: readerHLDFileDue},
+	readerHLDDue:      {use: "<hld file>...", line: readerHLDFileDue},
 	readerEpicsLast:   {use: "<hld file>...", line: readerHLDFileEpicsLast},
 	readerHLDEpics:    {use: "<hld name>...", line: readerHLDNameEpics},
-	readerHLDResuming: {lead: 1, inRepo: true, use: "<in-repo 0|1> <epic file>...", line: readerHLDEpicResuming},
+	readerHLDResuming: {use: "<epic file>...", line: readerHLDEpicResuming},
 }
 
 func init() {
@@ -66,17 +61,14 @@ func init() {
 // of its lines after "swarm: ", and the file gets the answer bash gave. A grants: that dies (its
 // *hld.DieError) goes on stderr as die prints it, the file gets an empty line, the run goes on to the
 // next file, and it exits 1 after the last; with one file that is bash's die, its partial grants
-// aside, which every caller drops. Else it exits 0. Too few arguments, or an in-repo argument that is
-// not 0 or 1, exits exitUsage with one line; a stdout that fails to take the lines exits 1.
+// aside, which every caller drops. Else it exits 0. Too few arguments exits exitUsage with one line;
+// a stdout that fails to take the lines exits 1.
 func readerHLD(c *call, name string) int {
 	f := readerHLDForms[name]
 	if len(c.args) <= f.lead {
 		return c.die(exitUsage, "_reader "+name+" takes "+f.use+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	lead, files := c.args[:f.lead], c.args[f.lead:]
-	if f.inRepo && lead[0] != readerHLDInRepo && lead[0] != readerHLDOut {
-		return c.die(exitUsage, "_reader "+name+": the in-repo argument is "+strconv.Quote(lead[0])+", not 0 or 1")
-	}
 	var out strings.Builder
 	code := 0
 	for _, file := range files {
@@ -104,9 +96,10 @@ func readerHLDReader(c *call) frontmatter.Reader {
 	return frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
 }
 
-// readerHLDPlan is the frame's board for the planning reads, in the repo when inRepo is 1.
-func readerHLDPlan(c *call, inRepo string) hld.PlanBoard {
-	return hld.PlanBoard{Reader: readerHLDReader(c), InRepo: inRepo == readerHLDInRepo}
+// readerHLDPlan is the frame's board for the planning reads, in the project's repo or outside it as
+// the frame says (bash's BOARD_IN_REPO).
+func readerHLDPlan(c *call) hld.PlanBoard {
+	return hld.PlanBoard{Reader: readerHLDReader(c), InRepo: c.frame.boardInRepo}
 }
 
 // readerHLDBool is a yes-or-no form's word for b.
@@ -143,21 +136,21 @@ func readerHLDFileGrants(c *call, _ []string, file string) (string, error) {
 }
 
 // readerHLDFileDue is hld-due's line: hld.PlanBoard.Due over the file, plan, finish or "".
-func readerHLDFileDue(c *call, lead []string, file string) (string, error) {
-	return readerHLDPlan(c, lead[0]).Due(file)
+func readerHLDFileDue(c *call, _ []string, file string) (string, error) {
+	return readerHLDPlan(c).Due(file)
 }
 
 // readerHLDFileEpicsLast is epics-last's line: yes when ## Epics is the HLD's last section
 // (hld.PlanBoard.EpicsLast over the board's epics), else no.
 func readerHLDFileEpicsLast(c *call, _ []string, file string) (string, error) {
-	last, err := readerHLDPlan(c, readerHLDInRepo).EpicsLast(file)
+	last, err := readerHLDPlan(c).EpicsLast(file)
 	return readerHLDBool(last), err
 }
 
 // readerHLDNameEpics is hld-epics' line: the slug of each epic on the board whose hld: is the name
 // (hld.PlanBoard.Epics), space-separated in board order, or "" for none.
 func readerHLDNameEpics(c *call, _ []string, name string) (string, error) {
-	epics, err := readerHLDPlan(c, readerHLDInRepo).Epics(name, false)
+	epics, err := readerHLDPlan(c).Epics(name, false)
 	slugs := make([]string, 0, len(epics))
 	for _, e := range epics {
 		slugs = append(slugs, readerHLDSlug(e))
@@ -167,8 +160,8 @@ func readerHLDNameEpics(c *call, _ []string, name string) (string, error) {
 
 // readerHLDEpicResuming is hld-resuming's line: yes when a rerun of an interrupted /plan-hld will
 // overwrite the epic (hld.PlanBoard.Resuming), else no; always no in the repo.
-func readerHLDEpicResuming(c *call, lead []string, epic string) (string, error) {
-	resuming, err := readerHLDPlan(c, lead[0]).Resuming(epic)
+func readerHLDEpicResuming(c *call, _ []string, epic string) (string, error) {
+	resuming, err := readerHLDPlan(c).Resuming(epic)
 	return readerHLDBool(resuming), err
 }
 

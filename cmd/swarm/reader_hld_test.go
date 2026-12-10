@@ -52,19 +52,19 @@ func readerHLDBoard(t *testing.T) string {
 	return root
 }
 
-// readerHLDRun runs `_reader <args>` on the project at project, its board in docs/, and gives the exit
-// code, stdout and stderr.
-func readerHLDRun(project string, args ...string) (int, string, string) {
+// readerHLDRun runs `_reader <args>` on the project at project, its board in docs/ and in the
+// project's repo when inRepo is set, as the frame says, and gives the exit code, stdout and stderr.
+func readerHLDRun(project string, inRepo bool, args ...string) (int, string, string) {
 	var out, errs strings.Builder
 	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{},
-		frame: frame{project: project, board: project + "/docs"}}
+		frame: frame{project: project, board: project + "/docs", boardInRepo: inRepo}}
 	return run(entries, append([]string{"_reader"}, args...), c), out.String(), errs.String()
 }
 
 // Each form prints one line for each file it is given, in their order, an empty line (or no) for a
 // file with no answer, since bash pairs the lines with the files it passed. If a form dropped an empty
-// answer's line, read its lead arguments wrong (item-hld's epics and hld dirs, hld-due's and
-// hld-resuming's in-repo), or answered from another of internal/hld's reads, a row goes red.
+// answer's line, read item-hld's epics and hld dirs wrong, ignored the frame's board-in-repo (which
+// hld-due and hld-resuming read), or answered from another of internal/hld's reads, a row goes red.
 func TestReaderHLDForms(t *testing.T) {
 	root := readerHLDBoard(t)
 	b := root + "/docs"
@@ -73,35 +73,36 @@ func TestReaderHLDForms(t *testing.T) {
 	out := root + "/out"
 	for _, tc := range []struct {
 		name, project string
+		inRepo        bool
 		args          []string
 		want          string
 	}{
-		{"item-hld: a story's epic, a parent's, a draft's and none", root,
+		{"item-hld: a story's epic, a parent's, a draft's and none", root, true,
 			[]string{"item-hld", "", "", s("s1"), s("s2"), s("s3"), s("s4")}, h("a") + "\n" + h("a") + "\n\n\n"},
-		{"item-hld reads epics in the dir it is given", root,
+		{"item-hld reads epics in the dir it is given", root, true,
 			[]string{"item-hld", root + "/view/epics", "", s("s1")}, h("n") + "\n"},
-		{"item-hld reads HLDs in the dir it is given", root,
+		{"item-hld reads HLDs in the dir it is given", root, true,
 			[]string{"item-hld", "", root + "/view/hld", s("s1")}, "\n"},
-		{"item-grants: the grants over each story, none under a draft or no HLD", root,
+		{"item-grants: the grants over each story, none under a draft or no HLD", root, true,
 			[]string{"item-grants", s("s1"), s("s3"), s("s4"), s("s2")}, "merge release\n\n\nmerge release\n"},
-		{"hld-grants: one line a file, space-separated", root,
+		{"hld-grants: one line a file, space-separated", root, true,
 			[]string{"hld-grants", h("a"), h("n")}, "merge release\n\n"},
-		{"hld-due in the repo: an epic names a, d is a draft, p is planned, n is not", root,
-			[]string{"hld-due", "1", h("a"), h("d"), h("p"), h("n")}, "\n\nfinish\nplan\n"},
-		{"hld-due outside the repo: the marker's epics are a rerun's", out,
-			[]string{"hld-due", "0", out + "/docs/hld/r.md"}, "plan\n"},
-		{"hld-due in the repo: no rerun", out,
-			[]string{"hld-due", "1", out + "/docs/hld/r.md"}, "\n"},
-		{"epics-last: a ends on ## Epics and its links, n has no ## Epics", root,
+		{"hld-due in the repo: an epic names a, d is a draft, p is planned, n is not", root, true,
+			[]string{"hld-due", h("a"), h("d"), h("p"), h("n")}, "\n\nfinish\nplan\n"},
+		{"hld-due outside the repo: the marker's epics are a rerun's", out, false,
+			[]string{"hld-due", out + "/docs/hld/r.md"}, "plan\n"},
+		{"hld-due in the repo: no rerun", out, true,
+			[]string{"hld-due", out + "/docs/hld/r.md"}, "\n"},
+		{"epics-last: a ends on ## Epics and its links, n has no ## Epics", root, true,
 			[]string{"epics-last", h("a"), h("n")}, "yes\nno\n"},
-		{"hld-epics: the slugs naming each HLD", root,
+		{"hld-epics: the slugs naming each HLD", root, true,
 			[]string{"hld-epics", "a", "d", "n"}, "e\nx\n\n"},
-		{"hld-resuming outside the repo", out,
-			[]string{"hld-resuming", "0", out + "/docs/epics/r1.md"}, "yes\n"},
-		{"hld-resuming in the repo", out,
-			[]string{"hld-resuming", "1", out + "/docs/epics/r1.md"}, "no\n"},
+		{"hld-resuming outside the repo", out, false,
+			[]string{"hld-resuming", out + "/docs/epics/r1.md"}, "yes\n"},
+		{"hld-resuming in the repo", out, true,
+			[]string{"hld-resuming", out + "/docs/epics/r1.md"}, "no\n"},
 	} {
-		code, got, errs := readerHLDRun(tc.project, tc.args...)
+		code, got, errs := readerHLDRun(tc.project, tc.inRepo, tc.args...)
 		if code != 0 || got != tc.want || errs != "" {
 			t.Errorf("%s: code %d, stdout %q, stderr %q; want 0, %q, nothing", tc.name, code, got, errs, tc.want)
 		}
@@ -128,7 +129,7 @@ func TestReaderHLDGrantsDie(t *testing.T) {
 		{"item-grants over a story under bad", []string{"item-grants", root + "/docs/stories/s1.md", root + "/docs/stories/sb.md"},
 			"merge release\n\n", bad},
 	} {
-		code, out, errs := readerHLDRun(root, tc.args...)
+		code, out, errs := readerHLDRun(root, true, tc.args...)
 		if code != 1 || out != tc.out || errs != tc.errs {
 			t.Errorf("%s: code %d, stdout %q, stderr %q; want 1, %q, %q", tc.name, code, out, errs, tc.out, tc.errs)
 		}
@@ -149,7 +150,7 @@ func TestReaderHLDUnreadable(t *testing.T) {
 	}
 	defer func() { _ = os.Chmod(f, 0o644) }()
 	for _, form := range []string{"hld-grants", "epics-last"} {
-		code, out, errs := readerHLDRun(root, form, f, root+"/docs/hld/n.md")
+		code, out, errs := readerHLDRun(root, true, form, f, root+"/docs/hld/n.md")
 		want := map[string]string{"hld-grants": "\n\n", "epics-last": "no\nno\n"}[form]
 		if code != 0 || out != want || !strings.HasPrefix(errs, "swarm: ") || !strings.Contains(errs, "permission denied") {
 			t.Errorf("%s: code %d, stdout %q, stderr %q; want 0, %q, a swarm: line naming the permission", form, code, out, errs, want)
@@ -157,9 +158,8 @@ func TestReaderHLDUnreadable(t *testing.T) {
 	}
 }
 
-// If a form ran with no file to read, or took an in-repo argument other than bash's 0 or 1 (and read
-// the board as outside the repo), it would print nothing bash can pair: each stops in one line with
-// exitUsage instead.
+// If a form ran with no file to read, or item-hld with no epics or hld dir before its items, it would
+// print nothing bash can pair: each stops in one line with exitUsage instead.
 func TestReaderHLDRefusals(t *testing.T) {
 	root := readerHLDBoard(t)
 	for _, tc := range []struct {
@@ -168,11 +168,10 @@ func TestReaderHLDRefusals(t *testing.T) {
 	}{
 		{[]string{"hld-grants"}, "swarm: _reader hld-grants takes <hld file>..., and was given 0 argument(s)\n"},
 		{[]string{"item-hld", "", ""}, "swarm: _reader item-hld takes <epics dir> <hld dir> <item>..., and was given 2 argument(s)\n"},
-		{[]string{"hld-due", "1"}, "swarm: _reader hld-due takes <in-repo 0|1> <hld file>..., and was given 1 argument(s)\n"},
-		{[]string{"hld-due", "yes", root + "/docs/hld/a.md"}, "swarm: _reader hld-due: the in-repo argument is \"yes\", not 0 or 1\n"},
-		{[]string{"hld-resuming", "", root + "/docs/epics/e.md"}, "swarm: _reader hld-resuming: the in-repo argument is \"\", not 0 or 1\n"},
+		{[]string{"hld-due"}, "swarm: _reader hld-due takes <hld file>..., and was given 0 argument(s)\n"},
+		{[]string{"hld-resuming"}, "swarm: _reader hld-resuming takes <epic file>..., and was given 0 argument(s)\n"},
 	} {
-		code, out, errs := readerHLDRun(root, tc.args...)
+		code, out, errs := readerHLDRun(root, true, tc.args...)
 		if code != exitUsage || out != "" || errs != tc.want {
 			t.Errorf("%v: code %d, stdout %q, stderr %q; want %d, nothing, %q", tc.args, code, out, errs, exitUsage, tc.want)
 		}
