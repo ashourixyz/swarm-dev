@@ -17,9 +17,13 @@
 # A new test that reaches inside gets its row in the same PR. A row stays when its test stops reaching or does not exist yet, because the list is the record.
 # agreed by the user on 2026-11-20: every mark and owner as proposed (story port-tests-agree).
 internal/config/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/epicguard/stagegate_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/events/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/frontmatter/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/merge/protected_bash_test.go	text	rewrite-from-outside	retired-with: port-board-readers	port-board-readers
 internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/policy/policy_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/release/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/agent_liveness_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/agent_state_test.sh	py,text	rewrite-from-outside	a Go check fails a read of herdr's agent status outside the allowlisted places, so a Claude agent's state still comes from its session	helpers-panes
 tests/bg_running_test.sh	lib	rewrite-from-outside		port-wait-pr
@@ -155,7 +159,7 @@ tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside		port-tell
 tests/review_head_test.sh	lib	rewrite-from-outside		port-merge
 tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-reports
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews
-tests/roles_test.sh	text	rewrite-from-outside	a Go test fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers
+tests/roles_test.sh	text	rewrite-from-outside	TestRolesCheckEveryRoleStarted in cmd/swarm/roles_check_test.go fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers
 tests/select_tests_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/skill_test.sh	text	rewrite-from-outside	skill_test reads the command names from the Go dispatch table as well as the bash, and fails when it finds none; the Go-table read moves to port-frame, and the markers stand in for the table until then (agreed by the user on 2026-11-22)	port-frame
 tests/sleep_scale_test.sh	lib	rewrite-from-outside		port-board-readers

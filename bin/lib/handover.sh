@@ -7,6 +7,10 @@
 # / holds every path: its prefix is not "//".
 path_within() { [[ "$2" == / || "$1" == "$2" || "${1#"$2"/}" != "$1" ]]; }   # loose-match: ok both quoted, so exact text
 
+# HANDOVER_WAIT: how long, in seconds, each git, gh and herdr call of handover_report may run
+# (SWARM_HANDOVER_WAIT sets another). One killed there fails as one that fails does.
+HANDOVER_WAIT=60
+
 # handover_report <dir> [--memory <dir>] — write into <dir>, a new or empty folder outside the project's
 # repo, the board's repo and the memory folder: swarm/ (the records swarm.sh writes in the project's .swarm/,
 # without session logs, agent session ids or what belongs to this machine (pane records, launch wrappers,
@@ -17,7 +21,8 @@ path_within() { [[ "$2" == / || "$1" == "$2" || "${1#"$2"/}" != "$1" ]]; }   # l
 # memory folder goes in memory/ only when --memory names it; nothing is ever pushed or published.
 handover_report() {
   local usage="usage: swarm.sh handover <dir> [--memory <dir>]" out="" memory="" made="" bdir top spec \
-    common pcommon ocommon entries sdir tmp commit p paths=() branch prs="" prs_err="" agents="" agents_err="" rc=0
+    common pcommon ocommon entries sdir tmp commit p paths=() branch prs="" prs_err="" agents="" agents_err="" rc=0 \
+    w="${SWARM_HANDOVER_WAIT:-${HANDOVER_WAIT}}"
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --memory) [[ -n "${2:-}" ]] || die "${usage}"; memory="$2"; shift 2 ;;
@@ -32,13 +37,14 @@ handover_report() {
   fi
   # The board as it sits in the main checkout, whose uncommitted edits are the ones another machine lacks.
   bdir="$(main_checkout "${BOARD}" 2>/dev/null)" || die "handover: the board ${BOARD} is not in a git repo"
-  top="$(git -C "${bdir}" rev-parse --show-toplevel)" || die "handover: no checkout holds the board ${bdir}"
+  top="$(within "${w}" git -C "${bdir}" rev-parse --show-toplevel)" || die "handover: no checkout holds the board ${bdir}"
   spec="${bdir#"${top}"}"; spec="${spec#/}"; spec="${spec:-.}"
-  commit="$(git -C "${top}" rev-parse -q --verify HEAD)" || die "handover: ${top} has no commit for the board patch to be against"
-  branch="$(git -C "${top}" rev-parse --abbrev-ref HEAD)"
-  common="$(git -C "${top}" rev-parse --path-format=absolute --git-common-dir)"
+  commit="$(within "${w}" git -C "${top}" rev-parse -q --verify HEAD)" || die "handover: ${top} has no commit for the board patch to be against"
+  branch="$(within "${w}" git -C "${top}" rev-parse --abbrev-ref HEAD)" || die "handover: cannot read the branch of ${top}"
+  common="$(within "${w}" git -C "${top}" rev-parse --path-format=absolute --git-common-dir)" \
+    || die "handover: cannot read the git folder of ${top}"
   # A project that is no git repo has none, and is then never the board's repo.
-  pcommon="$(git -C "${PROJECT_DIR}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || pcommon=""
+  pcommon="$(within "${w}" git -C "${PROJECT_DIR}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || pcommon=""
   if [[ -e "${out}" ]]; then
     # A folder ls cannot list may hold anything, so it is not taken as empty.
     [[ -d "${out}" ]] && entries="$(ls -A "${out}" 2>/dev/null)" && [[ -z "${entries}" ]] \
@@ -49,7 +55,7 @@ handover_report() {
   out="$(cd "${out}" && pwd -P)"
   # Inside the project's repo or the board's (any worktree of either), the handover could be committed and
   # pushed; inside .swarm/ or the memory folder, it would copy itself.
-  ocommon="$(git -C "${out}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || ocommon=""
+  ocommon="$(within "${w}" git -C "${out}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || ocommon=""
   if [[ -n "${ocommon}" && ( "${ocommon}" == "${common}" || "${ocommon}" == "${pcommon}" ) ]] || path_within "${out}" "${PROJECT_DIR}"; then
     [[ -z "${made}" ]] || rmdir "${out}"
     die "handover: ${out} is inside the project's repo, where it could be committed; name a folder outside it"
@@ -81,21 +87,21 @@ handover_report() {
   # --no-color, --no-ext-diff, --no-textconv and --unified=3 are set, as diff.noprefix would drop the a/
   # and b/ that RESTORE.md's git apply expects, color.diff = always would add escapes, a diff.external or
   # textconv driver would write something else than a patch, and diff.context = 0 hunks git apply refuses.
-  { GIT_INDEX_FILE="${tmp}/index" git -C "${top}" read-tree HEAD \
-      && GIT_INDEX_FILE="${tmp}/index" git -C "${top}" ls-files -z --cached --others --exclude-standard -- "${paths[@]}" \
+  { GIT_INDEX_FILE="${tmp}/index" within "${w}" git -C "${top}" read-tree HEAD \
+      && GIT_INDEX_FILE="${tmp}/index" within "${w}" git -C "${top}" ls-files -z --cached --others --exclude-standard -- "${paths[@]}" \
         > "${tmp}/files" \
-      && { [[ ! -s "${tmp}/files" ]] || GIT_LITERAL_PATHSPECS=1 GIT_INDEX_FILE="${tmp}/index" git -C "${top}" add -A \
+      && { [[ ! -s "${tmp}/files" ]] || GIT_LITERAL_PATHSPECS=1 GIT_INDEX_FILE="${tmp}/index" within "${w}" git -C "${top}" add -A \
         --pathspec-from-file="${tmp}/files" --pathspec-file-nul; } \
-      && GIT_INDEX_FILE="${tmp}/index" git -C "${top}" diff --cached --binary --no-renames --no-color --no-ext-diff --no-textconv \
+      && GIT_INDEX_FILE="${tmp}/index" within "${w}" git -C "${top}" diff --cached --binary --no-renames --no-color --no-ext-diff --no-textconv \
         --unified=3 --src-prefix=a/ --dst-prefix=b/ \
         HEAD -- "${paths[@]}" > "${out}/board.patch"
   } || { rm -rf "${tmp}"; die "handover: cannot write the board patch from ${top}"; }
   rm -rf "${tmp}"
-  prs="$(cd "${PROJECT_DIR}" && within 60 gh pr list --state open --limit 200 --json number,title,headRefName,isDraft,url 2>/dev/null)" \
+  prs="$(cd "${PROJECT_DIR}" && within "${w}" gh pr list --state open --limit 200 --json number,title,headRefName,isDraft,url 2>/dev/null)" \
     || { prs=""; prs_err="gh pr list failed in ${PROJECT_DIR}"; }
   if [[ "${HERDR_ENV:-}" != 1 ]]; then
     agents_err="not inside a herdr pane, so herdr's agent list was not asked"
-  elif ! agents="$(herdr agent list 2>/dev/null)"; then
+  elif ! agents="$(within "${w}" herdr agent list </dev/null 2>/dev/null)"; then
     agents=""; agents_err="herdr gave no agent list"
   fi
   # The last argument is the board's checkout again when the board is in the project's repo, else the

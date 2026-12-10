@@ -43,7 +43,8 @@ check() { # <name> <want> <got>
 has() { if grep -qF -- "$1" <<< "$2"; then echo yes; else echo "no, got: $2"; fi; }
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 
-# start <role> [names] — start_agent for agent a1 with role <role>, policy $POLICY (claude opus high)
+# start <role> [names] — start_agent for agent a1 with role <role>, policy $POLICY (claude opus high),
+# or a policy read that fails while POLICY_FAIL is set,
 # and the story names <names>, in project $PROJ (${ROOT}/p), in a subshell with agents.sh sourced and
 # its helpers stubbed, from START_CWD when set, where FAKE_SECRET is lead-secret: free_agent_name refuses while namefail
 # exists, a pane opens as w:1 (logged as "pane opened"), clean_env writes the SWARM_RESUME it would
@@ -65,8 +66,19 @@ started() (
     source "${REPO}/bin/lib/binary.sh"   # binary_run, which a codex start's flags (codex_web_search) need
     # shellcheck disable=SC2034 # binary_run reads them
     local BOARD="${PROJECT_DIR}/docs" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""
+    # shellcheck disable=SC2329 # binary_run calls it
+    board_rel() { :; }
+    # shellcheck disable=SC2034 # binary_run reads it
+    BOARD_IN_REPO=0
     die() { echo "swarm: $*" >&2; exit 1; }
-    policy() { echo "${POLICY:-claude opus high}"; }
+    # The binary's policy entry, stubbed; every other entry runs the real binary_run.
+    local real; real="$(declare -f binary_run)"; eval "binary_run_real${real#binary_run}"
+    # POLICY_FAIL set: the policy read fails, as a binary with no policy entry does.
+    binary_run() {
+      if [[ "$1" != policy ]]; then binary_run_real "$@"; return; fi
+      [[ -z "${POLICY_FAIL:-}" ]] || { echo "swarm: the binary has no command 'policy'" >&2; return 2; }
+      echo "${POLICY:-claude opus high}"
+    }
     agent_name() { printf '%s' "$1"; }
     require_trusted() { :; }; require_claude() { :; }; record_agent() { :; }; nap() { :; }
     free_agent_name() { [[ ! -e "${ROOT}/namefail" ]] || die "$1 is working, so its name is not free"; }
@@ -235,6 +247,11 @@ check "a herdr older than 0.9.2 fails the start, saying so, before a pane opens"
   "${start_rc}|$(has "swarm: swarm.sh needs herdr 0.9.2 or later, or a restart brings agents back without their guards, and herdr --version says 'herdr 0.9.1'." "${start_out}")|$(order)"
 HERDR_VERSION=unknown start code
 check "a herdr that names no version fails the start too" "1|yes|" "${start_rc}|$(has "herdr --version says 'herdr unknown'" "${start_out}")|$(order)"
+
+# --- A policy read that fails: refused before any pane opens, never a start with no model.
+POLICY_FAIL=1 start code
+check "a policy read that fails fails the start, saying so, before a pane opens" "1|yes|" \
+  "${start_rc}|$(has "a1: swarm.sh policy code gave no model and effort (see above); nothing was started" "${start_out}")|$(order)"
 
 # --- claude's version must lead its --version output: a warning that names another version first is
 # no version, and herdr's own name before its version is allowed.

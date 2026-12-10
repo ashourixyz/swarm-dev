@@ -72,13 +72,16 @@ chmod +x "${ROOT}/nosnap/awk" "${ROOT}/herdr/herdr"
 
 # sw <project> <command>... — swarm.sh <command> run in <project> as a user runs it, with its stderr,
 # outside herdr, the counting wrappers first on PATH (logging to COUNT_LOG when it is set). With
-# NOSNAP=1 the snapshot's read fails (nosnap); with HERDR_EDIT it runs inside the herdr stub.
+# NOSNAP=1 the snapshot's read fails (nosnap); with HERDR_EDIT it runs inside the herdr stub. A
+# command that fails ends its output with its exit status and adds that line to sw-fails, which the
+# check after the from-outside sections wants empty; the file does not stop there under set -e.
 sw() {
   local pre="${ROOT}/count:${ROOT}/bin" in=(-u HERDR_ENV)
   [[ -z "${NOSNAP:-}" ]] || pre="${ROOT}/nosnap:${pre}"
   [[ -z "${HERDR_EDIT:-}" ]] || { pre="${ROOT}/herdr:${pre}"; in=(HERDR_ENV=1); }
   # shellcheck disable=SC2031 # PATH is the test's own here
-  (cd "$1" && env -u HERDR_PANE_ID "${in[@]}" SWARM_REPORT_SECONDS=3600 PATH="${pre}:${PATH}" bash "${SWARM}" "${@:2}" 2>&1)
+  (cd "$1" && env -u HERDR_PANE_ID "${in[@]}" SWARM_REPORT_SECONDS=3600 PATH="${pre}:${PATH}" bash "${SWARM}" "${@:2}" 2>&1) \
+    || { local rc=$?; echo "swarm.sh ${*:2} in ${1##*/} exited ${rc}" | tee -a "${ROOT}/sw-fails"; }
 }
 # project <dir> — make <dir> a git project with one commit, as status and next need.
 project() {
@@ -171,7 +174,7 @@ is "status on a board of names the snapshot leaves out leaves the caller's stdin
 # shellcheck source=/dev/null disable=SC2030,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${B}" PROJECT_DIR="${E}"
   die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
   . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
 
 # KEYS — every key named in a line of the fixture's files, those swarm.sh writes, and one no file has.
@@ -270,7 +273,7 @@ wput stories/README.md '# stories'
 # shellcheck source=/dev/null disable=SC2030,SC2031,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
 ws() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${W}/docs" PROJECT_DIR="${W}"
   die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
   . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
 # walks — epic_stories for every epic of W, one with none and "": "<epic>: <names>" lines.
 walks() {
@@ -385,6 +388,8 @@ is "open_deps: a done story is not open, so its blocked story is unblock's" \
 is "costs_tag: costs: money, a block list's Money and a story stacked on one cost money; costs: none does not" \
   "  awaiting your merge (costs money): k https://github.com/o/r/pull/9|  awaiting your merge (costs money): m https://github.com/o/r/pull/7|  awaiting your merge: n https://github.com/o/r/pull/8|  awaiting your merge (costs money): q https://github.com/o/r/pull/10|" \
   "$(grep '^  awaiting your merge' <<< "${go}" | tr '\n' '|' || true)"
+
+is "every swarm.sh command the from-outside checks ran exited 0" "" "$(cat "${ROOT}/sw-fails" 2>/dev/null || true)"
 
 # --- status's basename, sed, awk and head runs on 20 and 60 stories.
 # board <n> — a project of <n> stories, in <n>/4 epics under an agreed HLD: ready, blocked on the one

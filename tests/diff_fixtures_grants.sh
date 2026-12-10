@@ -1,0 +1,200 @@
+# shellcheck shell=bash
+# diff_fixtures_grants.sh — tests/diff_run.sh's fixtures for swarm.sh grants <PR URL>: the same command
+# on both trees, against a gh stub, on a PR that touches one path. Each PR is listed by story s, under
+# epic e, under agreed HLD a, which grants merge: the tree prints HLD a and merge when the PR is under
+# it, and none when a protected path (protected_paths) puts it under no HLD.
+# In the plugin's own repo (plugin_repo, read from the tree's own .claude-plugin/plugin.json): one PR
+# per protected entry, one in another letter case, and paths that only look like one. In a foreign repo
+# (o/r): an own-repo directory and .github/. With a plugin.json that names no repository, so
+# plugin_repo cannot answer: an own-repo directory in o/r, held as protected_paths fails closed.
+# Then the board PRs that plan an HLD (plan_hld, plan_head, draft_epics) and the PRs no story lists.
+# diff_fixtures_go_paths.sh keeps its own grants fixture (fx_go_paths_grants) on merge_fixture.sh's
+# project. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
+# header says what a fixture sets.
+# shellcheck disable=SC2034,SC2153 # diff_run.sh reads the FX_ settings, and sets ROOT and TREE
+
+# GRANTS_HEAD: every PR's head SHA. GRANTS_PLANNED: the date a plan PR's head sets as planned:, fixed,
+# since plan_head reads only its form.
+GRANTS_HEAD=1111111111111111111111111111111111111111
+GRANTS_PLANNED=2026-01-02
+
+# grants_item <file> <front-matter line>... — a board item with that front matter and a title.
+grants_item() {
+  local f="$1" t; t="$(basename "$1" .md)"; shift
+  { echo ---; printf '%s\n' "$@"; echo ---; echo; echo "# ${t}"; } > "${f}"
+}
+
+# grants_project <repo> — the project under ${ROOT}/proj, its board in docs/ and its origin <repo>,
+# with HLD a (agreed, grants merge) over epic e, and the gh stub as FX_GH. The stub answers repo view
+# with <repo>, pr view <n> from ${FX}/pr.<n>, and an api call from ${FX}/<its repos/ path, / and ? as
+# _>, else a 404, so a call is answered by what it asks for, never by its order.
+grants_project() {
+  P="${ROOT}/proj"; FX="${ROOT}/fx"
+  mkdir -p "${P}/.claude/swarm" "${P}/docs/hld" "${P}/docs/epics" "${P}/docs/stories" "${FX}" "${ROOT}/bin"
+  git -C "${P}" init -q; git -C "${P}" remote add origin "https://github.com/$1.git"
+  echo "{\"nameWithOwner\":\"$1\"}" > "${FX}/origin"
+  printf '#!/usr/bin/env bash\nFX="%s"\n' "${FX}" > "${ROOT}/bin/gh"
+  cat >> "${ROOT}/bin/gh" <<'STUB'
+case "$1 $2" in
+  "repo view") cat "${FX}/origin" ;;
+  "pr view") cat "${FX}/pr.$3" ;;
+  *) p=""; for a in "$@"; do case "${a}" in repos/*|/repos/*) p="${a#/}" ;; esac; done
+     p="${p//\//_}"; p="${p//\?/_}"
+     if [ -n "${p}" ] && [ -e "${FX}/${p}" ]; then cat "${FX}/${p}"; else echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi ;;
+esac
+STUB
+  chmod +x "${ROOT}/bin/gh"
+  grants_item "${P}/docs/hld/a.md" "title: A" "status: agreed" "grants: [merge]"
+  grants_item "${P}/docs/epics/e.md" "status: active" "hld: a"
+  FX_CWD="${P}"; FX_GH="${ROOT}/bin/gh"; FX_CALLS=("gh pr view")
+}
+
+# grants_pr <repo> <n> <status>:<path>... — PR #<n> of <repo> at GRANTS_HEAD changes those files, and
+# the command is the tree's swarm.sh grants on it.
+grants_pr() {
+  local repo="$1" n="$2" l="" f; shift 2
+  for f in "$@"; do l+="${l:+,}{\"filename\":\"${f#*:}\",\"status\":\"${f%%:*}\"}"; done
+  echo "{\"headRefOid\":\"${GRANTS_HEAD}\",\"changedFiles\":$#,\"baseRefName\":\"main\"}" > "${FX}/pr.${n}"
+  echo "[${l}]" > "${FX}/repos_${repo//\//_}_pulls_${n}_files_per_page=100"
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" grants "https://github.com/${repo}/pull/${n}")
+}
+
+# grants_at <repo> <path> — the file the stub answers for <path> at the PR's head.
+grants_at() { local p="$2"; echo "${FX}/repos_${1//\//_}_contents_${p//\//_}_ref=${GRANTS_HEAD}"; }
+
+# grants_own — the plugin's own repo: the tree's plugin.json repository, in lower case, as plugin_repo
+# reads it.
+grants_own() {
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' \
+    < "${TREE}/.claude-plugin/plugin.json"
+}
+
+# grants_listed <repo> <path> — a project in <repo> where story s lists PR #7 of <repo>, which changes
+# <path>.
+grants_listed() {
+  grants_project "$1"
+  grants_item "${P}/docs/stories/s.md" "status: review" "epic: e" "prs: https://github.com/$1/pull/7"
+  grants_pr "$1" 7 "modified:$2"
+}
+
+# grants_in_own <path> — grants_listed in the plugin's own repo.
+grants_in_own() { grants_listed "$(grants_own)" "$1"; }
+
+# The protected entries in the plugin's own repo: each PR is held, so none.
+fx_grants_claude() { grants_in_own .claude/settings.json; }
+fx_grants_github() { grants_in_own .github/workflows/ci.yml; }
+fx_grants_hooks() { grants_in_own hooks/x.sh; }
+fx_grants_makefile() { grants_in_own Makefile; }
+fx_grants_gnumakefile() { grants_in_own GNUmakefile; }
+fx_grants_makefile_lower() { grants_in_own makefile; }
+fx_grants_guard() { grants_in_own internal/guard/x.go; }
+fx_grants_merge() { grants_in_own internal/merge/x.go; }
+fx_grants_release() { grants_in_own internal/release/x.go; }
+fx_grants_agentenv() { grants_in_own internal/agentenv/x.go; }
+fx_grants_layers() { grants_in_own internal/layers/x.go; }
+fx_grants_plugin() { grants_in_own .claude-plugin/marketplace.json; }
+# grants reads the paths in their case (the merge hold reads any case): Hooks/ is not hooks/, so HLD a.
+fx_grants_hooks_case() { grants_in_own Hooks/x.sh; }
+# Paths that only look like a protected entry: each PR is under HLD a.
+fx_grants_guardian() { grants_in_own internal/guardian/x; }
+fx_grants_layersx() { grants_in_own internal/layersx/y; }
+fx_grants_sub_makefile() { grants_in_own sub/Makefile; }
+fx_grants_docs_hooks() { grants_in_own docs/hooks/x; }
+# The speed line's PR: a code file and story s's own file in the plugin's repo, so grants also reads
+# the story at the head. Under HLD a.
+fx_grants_paths() {
+  local own; own="$(grants_own)"
+  grants_listed "${own}" bin/x.sh
+  grants_pr "${own}" 7 modified:bin/x.sh modified:docs/stories/s.md
+  grants_item "$(grants_at "${own}" docs/stories/s.md)" "status: review" "epic: e" "prs: https://github.com/${own}/pull/7"
+}
+
+# In a foreign repo an own-repo directory is no one's, so HLD a; .github/ is held there too, so none.
+fx_grants_foreign_own_dir() { grants_listed o/r internal/merge/x.go; }
+fx_grants_foreign_github() { grants_listed o/r .github/workflows/ci.yml; }
+
+# grants_tree_bin — the swarm binary the tree's swarm.sh runs: binary_path's answer, which builds it in
+# a git checkout, with SWARMDEV_BIN dropped there, as diff_run.sh passes it only to a tree with no .git.
+grants_tree_bin() (
+  [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN
+  # shellcheck source=bin/lib/binary.sh disable=SC1091 # the tree under test's copy
+  . "${TREE}/bin/lib/binary.sh"
+  binary_path "${TREE}"
+)
+
+# With a plugin.json that names no repository, plugin_repo cannot answer, so internal/merge/ in o/r is
+# held (fails closed): none. The command runs from ${ROOT}/plugin, whose bin/ links to the tree's and
+# whose plugin.json is that one, fixed, so a release PR's version bump changes nothing here. The binary
+# is the tree's own (grants_tree_bin), since the copy has no source to build one from.
+fx_grants_norepo_own_dir() {
+  local bin
+  grants_listed o/r internal/merge/x.go
+  mkdir -p "${ROOT}/plugin/.claude-plugin"
+  ln -s "${TREE}/bin" "${ROOT}/plugin/bin"
+  echo '{"name":"swarm-dev","version":"0.0.0"}' > "${ROOT}/plugin/.claude-plugin/plugin.json"
+  bin="$(grants_tree_bin)"
+  FX_ENV=("SWARMDEV_BIN=${bin}")
+  FX_CMD=(bash "${ROOT}/plugin/bin/swarm.sh" grants https://github.com/o/r/pull/7)
+}
+
+# grants_hld <file> <front-matter line>... — an HLD whose last section, ## Epics, holds ${EPICS}.
+grants_hld() {
+  local f="$1"; shift
+  { echo ---; printf '%s\n' "$@"; echo ---
+    printf '\n# Plan\n\n## Design\nthe design\n\n## Epics\n%s' "${EPICS:-}"; } > "${f}"
+}
+
+# grants_plan <grants> <epic status> — the board PR #8 of o/r that plans HLD plan (agreed, grants:
+# <grants>, not yet planned): it adds epic p-one (hld: plan, <epic status>) and sets plan's planned:
+# and its ## Epics link, at the head. No story lists it.
+grants_plan() {
+  local at
+  grants_project o/r
+  grants_hld "${P}/docs/hld/plan.md" "title: Plan" "status: agreed" "grants: $1"
+  grants_pr o/r 8 added:docs/epics/p-one.md modified:docs/hld/plan.md
+  grants_item "$(grants_at o/r docs/epics/p-one.md)" "status: $2" "hld: plan"
+  at="$(grants_at o/r docs/hld/plan.md)"
+  EPICS=$'- [p-one](../epics/p-one.md)\n' grants_hld "${at}" "title: Plan" "status: agreed" "planned: ${GRANTS_PLANNED}" "grants: $1"
+}
+
+# A plan PR whose epic is a draft, under an HLD without the epics grant: under plan, so plan and merge.
+fx_grants_plan() { grants_plan '[merge]' draft; }
+# An active epic under the epics grant: plan, epics and merge.
+fx_grants_plan_epics_grant() { grants_plan '[epics, merge]' active; }
+# An active epic without the epics grant waits on the user's /epic (draft_epics): none.
+fx_grants_plan_active_epic() { grants_plan '[merge]' active; }
+# The head changes the HLD's text above ## Epics (plan_head's hld_top compare): none.
+fx_grants_plan_text() {
+  grants_plan '[merge]' draft
+  perl -pi -e 's/^the design$/another design/' "$(grants_at o/r docs/hld/plan.md)"
+}
+# The head has two planned: lines: none.
+fx_grants_plan_two_planned() {
+  grants_plan '[merge]' draft
+  perl -ni -e 'print; print if /^planned:/' "$(grants_at o/r docs/hld/plan.md)"
+}
+# The plan PR also deletes epic old, which the board has (no HLD over it): plan_hld takes only added
+# epics, so none.
+fx_grants_plan_deletes_epic() {
+  grants_plan '[merge]' draft
+  grants_item "${P}/docs/epics/old.md" "status: active"
+  grants_pr o/r 8 added:docs/epics/p-one.md removed:docs/epics/old.md modified:docs/hld/plan.md
+}
+# Story s, under HLD a, lists a PR that changes code and HLD a's own file, which is no plan: none.
+fx_grants_hld_no_plan() {
+  grants_listed o/r bin/x.sh
+  grants_pr o/r 7 modified:bin/x.sh modified:docs/hld/a.md
+}
+# No story lists PR #9, which changes story s's file and code outside the board: none.
+fx_grants_unlisted() {
+  grants_project o/r
+  grants_item "${P}/docs/stories/s.md" "status: ready" "epic: e"
+  grants_pr o/r 9 modified:docs/stories/s.md modified:bin/x.sh
+  grants_item "$(grants_at o/r docs/stories/s.md)" "status: ready" "epic: e"
+}
+# A PR in x/y, outside the board's repo, that no story lists: none, its files unread.
+fx_grants_other_repo() {
+  grants_project o/r
+  grants_pr x/y 7 modified:bin/x.sh
+  FX_CALLS=("gh repo view")
+}

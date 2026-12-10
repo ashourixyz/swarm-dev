@@ -15,7 +15,8 @@ WAIT_PR_RETRY=60        # wait-pr's pause after a transient gh error, longer tha
 WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next one ends it
 WAIT_PR_POLL_MAX=120    # the most seconds between wait-pr's reads, which double from MERGE_POLL while every pending check stays queued (SWARM_WAIT_PR_POLL_MAX)
 WAIT_PR_EDGE=2          # seconds a longer wait-pr pause leaves before the deadline for one more read: SECONDS counts whole seconds, so one second of room can be gone when the pause ends
-WATCH_POLL=60           # seconds between watch's polls, scaled (nap); its poll-cache max age is one under it
+# CFG_watch_poll is set from bin/settings/ by load_settings; a caller that sources this file without it (a test) polls at the default, the watch_poll file's.
+WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age is one under it
 MAIN_CI_OK=0            # ci_gate main's exit codes, as internal/merge names them (ciOK, ciRed, ciCovered)
 MAIN_CI_RED=1
 MAIN_CI_COVERED=4
@@ -572,8 +573,10 @@ costs_note() {
 # judged on <rc> and <out>, pinned_files' exit and output; a list it could not read holds the PR too,
 # saying why, so the user can tell a passing error, which the next swarm.sh merge reads past, from a
 # hold that stands (a PR of over 300 files, the most the compare lists, or of no file). A hold on an
-# own-repo path in a repo own_repo cannot place says so (own_unknown). Either hold is recorded on the
-# item in review (protected_note), and a pass drops the record; either merge line carries
+# own-repo path in a repo own_repo cannot place says so (own_unknown). A check that could not run
+# (protected_paths or protected_unlifted exiting non-zero: the binary failed) holds the PR too, saying
+# so, as whether it changes such a path is then unknown (it fails closed). Each hold is recorded on the
+# item in review (protected_note), and a pass drops the record; each merge line carries
 # hold=protected. --board changes only board paths, never a protected path. --release changes
 # .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
 # its route never calls this. With merge = human and merge_protected = off it does not run: merge_grant
@@ -581,17 +584,21 @@ costs_note() {
 # protected_unlifted's. With merge_protected = on, a PR that changes a protected path is not held: it
 # prints the first one and the setting, logs that line as a merge line with no hold= field and drops
 # the record, and merge_pr goes on to its other holds. With merge_protected = code, the same goes only
-# for a PR whose protected paths are all under OWN_CODE, in any case of letters; a PR with any other
-# protected path is held as with off, its held: line naming the first path outside OWN_CODE. A list it
-# could not read still holds the PR.
+# for a PR whose protected paths are all under the code directories (_reader unlifted), in any case of
+# letters; a PR with any other protected path is held as with off, its held: line naming the first
+# path outside them. A list it could not read, or a check that could not run, still holds the PR.
 protected_hold() {
-  local why held
+  local why held="" rc=0
   if [[ $1 -ne 0 ]]; then
     protected_note "unreadable: ${2%%$'\n'*}"
     merge_fail "held: ${MERGE_TARGET} (its files at ${head:0:7} could not be read: $2, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
   fi
-  why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)"
-  held="$(protected_unlifted <<< "${why}")"
+  why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)" || rc=$?
+  [[ ${rc} -ne 0 ]] || held="$(protected_unlifted <<< "${why}")" || rc=$?
+  if [[ ${rc} -ne 0 ]]; then
+    protected_note "unreadable: the protected-path check could not run"
+    merge_fail "held: ${MERGE_TARGET} (the protected-path check on its files at ${head:0:7} exited ${rc}, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
+  fi
   why="${why%%$'\n'*}"; held="${held%%$'\n'*}"
   # shellcheck disable=SC2154 # assigned in another file
   if [[ -n "${why}" && -z "${held}" ]]; then
@@ -604,12 +611,14 @@ protected_hold() {
   [[ -z "${held}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${held}, which only the user merges$(own_unknown "${repo}" "${held}"); the user merges it" hold=protected
 }
 
-# own_unknown <owner/repo> <path> — protected_hold's note when <path> is under OWN_PROTECTED, in any case
-# of letters, and own_repo cannot answer for <owner/repo>, so protected_paths held it whatever the repo
-# (it fails closed); else nothing.
+# own_unknown <owner/repo> <path> — protected_hold's note when <path> is under one of the own-repo
+# directories, in any case of letters (the binary's _reader own-dir), and own_repo cannot answer for
+# <owner/repo>, so protected_paths held it whatever the repo (it fails closed); else nothing. A binary
+# that fails leaves the note out, and the hold it explains stands.
 own_unknown() {
-  local rc=0
-  grep -iqE "^(${OWN_PROTECTED})" <<< "$2" || return 0   # loose-match: ok a constant regex of literal paths
+  local rc=0 under
+  under="$(binary_run _reader own-dir <<< "$2")" || return 0
+  [[ -n "${under}" ]] || return 0
   own_repo "$1" || rc=$?
   [[ ${rc} -ne 2 ]] || echo " (plugin_repo could not answer whether $1 is this plugin's own repo, so its own paths are held in every repo)"
 }
@@ -3783,14 +3792,10 @@ release_path() {
 }
 
 # plugin_repo — this plugin's GitHub repo, owner/name in lower case, from plugin.json's repository: a
-# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git.
-plugin_repo() {
-  python3 -c 'import json, re, sys
-r = json.load(sys.stdin).get("repository")
-u = r.get("url") if isinstance(r, dict) else r
-m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/*$", u if isinstance(u, str) else "")
-sys.exit(m is None or print(m.group(1).lower()))' < "${SWARM_HOME}/.claude-plugin/plugin.json" 2>/dev/null
-}
+# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git. The
+# binary's _reader plugin-repo reads it (cmd/swarm/reader_plugin.go, the rules in internal/plugin's
+# Repo). It fails, printing nothing on stdout, when plugin.json cannot be read or names no GitHub repo.
+plugin_repo() { binary_run _reader plugin-repo; }
 
 # plugin_own <owner/repo> — true when <owner/repo>, lower-cased, is this plugin's own repo (plugin_repo,
 # as release_docs compares them); false for any other repo, and when plugin_repo cannot answer, so a
@@ -4902,7 +4907,7 @@ stacked_lines() {
 # test): status_reads routes every herdr, gh and claude call, and git's fetch and ls-remote, through
 # report_read, its own and those of the functions it calls; the pane reads of the binary's _status-agents
 # entry (one herdr agent read per agent) take the deadline and the skip file from the environment and keep
-# to them the same way. A read cut there, or due after it, fails as it would on an error, and
+# to them the same way, and base_for's fetch and ls-remote, in the binary's _base, take them as arguments. A read cut there, or due after it, fails as it would on an error, and
 # report_skipped's line, printed last, names it. The Stacked, Waiting on you and Next (with its idle:
 # lines) sections each start only before the deadline (report_due): one due at or past it is not run,
 # its heading reads `<section>: skipped (over N s)`, and the last line names it after the reads cut.
@@ -4968,9 +4973,12 @@ status_report() {
     workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
     tabs="$(herdr tab list 2>/dev/null)" || tabs=""
     # The binary's _status-agents entry (cmd/swarm/status_agents.go) draws the Agents rows. Its pane reads, one per
-    # agent, keep to the same deadline and name themselves in the same skip file.
-    SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" SWARM_WORKSPACES="${workspaces}" SWARM_TABS="${tabs}" \
-      SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" binary_run _status-agents "${STATE_DIR}" "${agents}" "${panes}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}"
+    # agent, keep to the same deadline and name themselves in the same skip file. The five lists go on
+    # stdin with a NUL between each two, never as arguments or variables: Linux refuses either past
+    # 131,072 bytes.
+    SWARM_OWN="$(own_panes)" SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" \
+      binary_run _status-agents "${STATE_DIR}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" \
+      < <(printf '%s\0%s\0%s\0%s\0%s' "${agents}" "${panes}" "${workspaces}" "${tabs}" "${sessions}")
     upgrade_status
   fi
   status_time agents
@@ -5029,10 +5037,14 @@ status_report() {
 # purpose, as a KILL mid-write would leave a stale ref lock. A fetch KILLed at the deadline mid-update
 # can leave such a <ref>.lock behind, which fails that ref's later fetches (builds' and merges' too)
 # until it is removed. A call that already runs under within execs the program itself and keeps its
-# own wait.
-# shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git
+# own wait. base_for's git runs in the binary, out of this git's reach, so base_for is defined here too:
+# it hands the binary the deadline and the skip file, and the binary runs fetch and ls-remote within
+# the time left and names a cut one as this git does (internal/base's Report), leaving set-head to its
+# own bound.
+# shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git, base_for
 status_reads() {
   report_wrappers
+  base_for() { binary_run _base "$1" "${REPORT_END:?base_for: no report_start}" "${REPORT_SKIP_FILE:-}"; }
   git() {
     local i=1
     # The subcommand is the first word past git's own options; -C and -c take a value.

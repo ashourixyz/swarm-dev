@@ -114,10 +114,21 @@ fx_status_agents_body() {
     sa_bin > /dev/null 2>&1 || true
     # A deadline long past: the waiting agent's pane read never starts, so the run calls no herdr, as the
     # base makes no call, and with no skip file it records nothing.
-    FX_ENV=("SWARM_OWN=w1:p1 w1:p3" "SWARM_SESSIONS=$(cat "${ROOT}/sessions.json")" SWARM_REPORT_END=1)
-    # shellcheck disable=SC2016 # the inner bash expands $@
-    FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _status-agents "${P}/.swarm/state" \
-      "${agents}" "${panes}" "" "${P}/.swarm/agents.tsv" "${ROOT}/projects")
+    # A tree with cmd/swarm/stdin_lists.go takes the five lists on stdin, a NUL between each two (no
+    # workspace or tab list here); an older one takes the agent and pane lists as arguments.
+    if [[ -f "${TREE}/cmd/swarm/stdin_lists.go" ]]; then
+      printf '%s\0%s\0\0\0%s' "${agents}" "${panes}" "$(cat "${ROOT}/sessions.json")" > "${ROOT}/lists.in"
+      FX_STDIN="${ROOT}/lists.in"
+      FX_ENV=("SWARM_OWN=w1:p1 w1:p3" SWARM_REPORT_END=1)
+      # shellcheck disable=SC2016 # the inner bash expands $@
+      FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _status-agents "${P}/.swarm/state" \
+        "" "${P}/.swarm/agents.tsv" "${ROOT}/projects")
+    else
+      FX_ENV=("SWARM_OWN=w1:p1 w1:p3" "SWARM_SESSIONS=$(cat "${ROOT}/sessions.json")" SWARM_REPORT_END=1)
+      # shellcheck disable=SC2016 # the inner bash expands $@
+      FX_CMD=(bash -c 'bash "$@" > /dev/null 2>&1; exit 0' _ "${TREE}/bin/swarm.sh" _status-agents "${P}/.swarm/state" \
+        "${agents}" "${panes}" "" "${P}/.swarm/agents.tsv" "${ROOT}/projects")
+    fi
   else
     FX_ENV=()
     FX_CMD=(true)

@@ -2,9 +2,10 @@
 # fixture fx_<name> in a tests/diff_fixtures_<area>.sh file, and a name with none is red. A port epic
 # adds the commands it ports, each on a line of its own.
 archive_session
+base_pick
 bg_running_monitor
 codex_declines
-config
+config_show
 flow_incidents
 dataset
 dropped_entry_scan
@@ -29,6 +30,7 @@ flow_throughput
 flow_merge_ins
 gate_next_cached
 goal_entry
+grants_paths
 flow_gh_calls
 handover
 herdr_events_idle
@@ -40,7 +42,9 @@ login_expired
 longest_child
 mtime
 next
+next_board
 outcomes
+policy_roles
 prompt_lines
 resend_box
 resend_delivery
@@ -53,6 +57,7 @@ session_took_log
 sign_clean
 stall_skipped
 status
+status_board
 status_agents
 stuck_rows_blocked
 test_running_pane

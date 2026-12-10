@@ -88,7 +88,7 @@ clean() { git -C "${P}" status --porcelain; }
 # bs sets what binary_run reads: the plugin root, no config keys and no die file.
 # shellcheck source=/dev/null disable=SC2317,SC2329,SC2034   # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export PATH="${ROOT}/bin:${PATH}" BOARD="${P}/board" PROJECT_DIR="${P}"; die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
   . "${SWARM%/*}/lib/binary.sh"; . "${SWARM%/*}/lib/board.sh"; "$@"); }
 v() { bs get_fm "${P}/board/stories/$1.md" "$2"; }   # <slug> <key>: as swarm.sh reads it
 

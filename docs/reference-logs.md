@@ -31,6 +31,7 @@ The stall rule skips those lines, because none is a sign of life.
   A holder file that names no command, as one an older swarm.sh wrote, gives `stale (pid <p>)`.
   `board-lock` is no command of its own: the write that broke the lock logs its own line too.
 - `close`: A `close` that ends a build with no open or merged PR on `story/<slug>` writes `idle-no-pr`, unless its cause is `stalled`, `paused`, `cleared-on-error` or `impossible`; the waits on that builder write none, so one stuck builder is one incident.
+  A close of a story under the lead's hold (`hold --lead`) writes none either.
   A `close` with a cause is logged the same way as a `tell` (below), as `close:<cause>`, and one with no cause as plain `close`.
   A close with an unknown cause is refused and logged as plain `close`, and the word that was given never reaches the log.
   The `close` that hands its story to the lead writes one more line of its own (§ Model and effort).
@@ -45,6 +46,10 @@ The stall rule skips those lines, because none is a sign of life.
   A step-up resume writes a `drive step-up started` line before it runs, so a tick killed in one still counts it.
   The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.
   The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
+- `hold`: `swarm.sh hold <slug> <why>`, a conductor's, writes one `hold` line, target the slug, outcome `ok (<why>)`.
+  `hold --lead <slug> <why>` writes one with outcome `lead (<why>)`, and `hold --release <slug>` one with outcome `released`.
+  A story is under the lead's hold while its last `lead` or `released` line is a `lead` one, so a conductor's `ok` line never lifts it.
+  The last-line read for a reopen skips the lead's two kinds, so a lead hold drops no reopen mark.
 - `incident`: Something that went wrong is an `incident` line, its outcome `<kind>: <detail>`, which `flow`'s `incidents` section counts.
   An incident on an agent (`api-error`, `model-error`, `auto-denied`, `stalled`, `wait-timeout`, `login`, `stale-blocked`, `sign-blocked`, `sign-clear`, `idle-no-pr`, `codex-limit`, `codex-unreachable`) ends in a `slug=<slug> role=<role>` tail.
   `role=` is the agent's role in `.swarm/agents.tsv`, and is absent when the agent has no line there.
@@ -1232,6 +1237,7 @@ A credential file's type (`.pem`, `.key`, `.env` and the like) is skipped whatev
 The lead's memory folder goes in `memory/` only when `--memory <dir>` names it.
 Of that folder, it copies only the notes (the `*.md` files at any depth) and lists every other file as skipped.
 Nothing is pushed or published.
+Each git, gh and herdr call it makes stops after 60 seconds (`SWARM_HANDOVER_WAIT`), and then counts as a call that failed.
 
 **`swarm.sh intervene <kind> <cause> "<one line>"`**
 Log a time a person had to step in: `lead-hand` (the lead acted by hand where a command should have) or `user-caught` (the user found a problem first), and why, a cause from `INTERVENE_CAUSES` in `bin/swarm.sh`.
