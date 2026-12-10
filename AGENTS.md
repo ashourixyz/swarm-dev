@@ -176,6 +176,7 @@ Moving work:
 - `swarm.sh merge [--board|--lead|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
 - `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default).
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
+- `swarm.sh hold --lead <slug> <why>`: keep a story out of every conductor's start and every step-up until `swarm.sh hold --release <slug>`; a close of its builder then counts no attempt.
 - `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.
 
 Records:
@@ -227,6 +228,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also makes a folder only where none is, as mkdir(2) does
                       the store also writes a file whole and renames a file over another
                       the store also lists a folder, and copies a file's mode and times to another
+                      the store also removes a tree as rm -rf does, and makes a folder at 0700 and a file at 0600 whatever the umask
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)

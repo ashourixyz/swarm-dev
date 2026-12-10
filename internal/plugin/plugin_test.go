@@ -77,8 +77,9 @@ func readCase(t *testing.T, file string) []byte {
 	return b
 }
 
-// TestCasesAreTheFiles: the table and testdata/ name the same files. If someone adds a case file
-// with no row, or a row whose file is gone, this goes red.
+// TestCasesAreTheFiles: the table and testdata/ name the same files; a folder there, such as
+// repo/ with Repo's cases, is no case of Version's. If someone adds a case file with no row, or a row
+// whose file is gone, this goes red.
 func TestCasesAreTheFiles(t *testing.T) {
 	entries, err := os.ReadDir(testdata)
 	if err != nil {
@@ -86,7 +87,9 @@ func TestCasesAreTheFiles(t *testing.T) {
 	}
 	var files, rows []string
 	for _, e := range entries {
-		files = append(files, e.Name())
+		if !e.IsDir() {
+			files = append(files, e.Name())
+		}
 	}
 	for _, c := range cases {
 		rows = append(rows, c.file)

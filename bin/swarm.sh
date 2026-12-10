@@ -23,6 +23,8 @@
 #   swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr-url> <text>  log one review finding that was fixed (or, --declined, declined for <reason>: out-of-scope, nit, wrong or deferred, with --because the builder's own reason in one line; or, --filed, a declined out-of-scope or deferred one filed as a story, so next stops offering it), by its kind and the reviewer that raised it: codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic, or escaped for a defect found after its PR merged, and with --round the review round it came from, 0 for a plan or board PR (the outer loop)
 #   swarm.sh intervene <kind> <cause> "<one line>"          log a time a person had to step in, as an incident line: lead-hand (the lead acted by hand where a command should have) or user-caught (the user found a problem first), and why, one of INTERVENE_CAUSES
 #   swarm.sh hold <slug> <why>                              log that a conductor held a ready story back this wave, and why (what it clashes with and the shared files, or the other reason), as a hold line with outcome ok (<why>); refused for a story whose PR was closed unmerged, which is the lead's
+#   swarm.sh hold --lead <slug> <why>                       the lead's hold: keep a story on the board out of unblock --startable, story, restart and step-up until hold --release, logged as a hold line with outcome lead (<why>); a close of its builder counts no attempt and starts no step-up, and next and status list it as a lead-hold: line
+#   swarm.sh hold --release <slug>                          lift the lead's hold on a story, logged as a hold line with outcome released; refused for a story under none
 #   swarm.sh lessons [--all]                                moved: prints that recurring kinds are in outcomes' recurring block
 #   swarm.sh next                                           the chain's next step, read from the board (resumable)
 #   swarm.sh status [--all]                                 agents that need a look, stacked builds whose parent moved or merged, what waits on you, and the next step
@@ -433,7 +435,8 @@ fi
 # reads them from disk in name order, which is CONFIG_KEYS' order, refuses a bad file with one line naming
 # it, and prints four lines a setting: its key, default, check and row. load_settings sets CFG_<key> (the
 # value), SRC_<key> (where it came from), CHECK_<key> (how load_config checks a value) and ROW_<key>
-# (what `config --table` prints) from them. A check is `positive`, `non-negative`, `one of <word>...`,
+# (its table row; the binary's config entry, cmd/swarm/config.go, prints the table from the files) from them.
+# A check is `positive`, `non-negative`, `one of <word>...`,
 # or `code` for a key load_config's case has an arm for. A new setting needs no change here.
 # It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
 # the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
@@ -569,44 +572,10 @@ STATE_DIR="${PROJECT_DIR}/.swarm/state"
 PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
 PANES_PER_TAB=4
 
-show_config() {
-  local key v
-  if [[ "${1:-}" == --table ]]; then
-    printf '%s\n' '| Key | Default | What it does |' '|---|---|---|'
-    for key in ${CONFIG_KEYS}; do v="ROW_${key}"; printf '%s\n' "${!v}"; done
-    return
-  fi
-  if [[ -n "${1:-}" ]]; then
-    case "$1" in
-      board_dir) echo "${BOARD}" ;;
-      repos_dir) echo "${REPOS_DIR}" ;;
-      project) echo "${PROJECT_DIR}" ;;
-      *) [[ " ${CONFIG_KEYS} " == *" $1 "* ]] || die "unknown key '$1' (known: project ${CONFIG_KEYS})"
-         v="CFG_$1"; echo "${!v}" ;;
-    esac
-    return
-  fi
-  echo "project = ${PROJECT_DIR}"
-  for key in ${CONFIG_KEYS}; do
-    v="CFG_${key}"; local s="SRC_${key}"
-    case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; esac
-    echo "${key} = ${!v}    (${!s})"
-  done
-}
-
 # repo_dir <name> — where a story's repo is: the project itself when <name> is empty or the
-# project's own name, else <repos_dir>/<name>. Fails, printing why, when there is no such repo.
-repo_dir() {
-  local name="$1" dir
-  if [[ -z "${name}" || ( "${name}" == "$(basename "${PROJECT_DIR}")" && ${PROJECT_IS_GIT} == 1 ) ]]; then
-    [[ ${PROJECT_IS_GIT} == 1 ]] || { echo "no repo: named, and the project ${PROJECT_DIR} is not a git repo"; return 1; }
-    echo "${PROJECT_DIR}"; return
-  fi
-  [[ "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "bad repo '${name}'"; return 1; }
-  dir="${REPOS_DIR}/${name}"
-  [[ -e "${dir}/.git" ]] || { echo "no repo at ${dir}"; return 1; }
-  echo "${dir}"
-}
+# project's own name, else <repos_dir>/<name>. Fails, printing why on stdout, when there is no such
+# repo. The rule is the binary's (internal/base's RepoDir, through cmd/swarm/reader_repodir.go).
+repo_dir() { binary_run _reader repo-dir "$1"; }
 
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
@@ -615,27 +584,8 @@ worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 # base_branches entry origin has, or origin's default branch when the list is empty. Each is asked
 # of origin itself, not the clone's cached refs, which a single-branch clone or a changed default
 # would get wrong. A listed branch origin has but that will not fetch stops it, never falling back
-# to the next. Never a guess.
-base_for() {
-  local src="$1" b head branches heads
-  if [[ -n "${CFG_base_branches// /}" ]]; then
-    heads="$(git -C "${src}" ls-remote --heads origin)" || die "${src}: cannot list origin's branches"
-    read -r -a branches <<< "${CFG_base_branches}"
-    for b in "${branches[@]}"; do
-      awk -v r="refs/heads/${b}" '$2 == r { f = 1 } END { exit !f }' <<< "${heads}" || continue
-      git -C "${src}" fetch -q origin "+refs/heads/${b}:refs/remotes/origin/${b}" || die "${src}: cannot fetch ${b}"
-      echo "${b}"; return
-    done
-    die "${src}: origin has none of base_branches (${CFG_base_branches})"
-  fi
-  if ! git -C "${src}" remote set-head origin --auto >/dev/null 2>&1 \
-     || ! head="$(git -C "${src}" symbolic-ref -q --short refs/remotes/origin/HEAD)"; then
-    die "${src}: cannot tell origin's default branch"
-  fi
-  b="${head#origin/}"
-  git -C "${src}" fetch -q origin "+refs/heads/${b}:refs/remotes/origin/${b}" || die "${src}: cannot fetch ${b}"
-  echo "${b}"
-}
+# to the next. Never a guess. The rule is the binary's (internal/base's Pick, through cmd/swarm/base.go).
+base_for() { binary_run _base "$1"; }
 
 # The model and effort for each role. This is the one place the policy lives
 # (docs/reference-models.md § Model and effort explains the reasoning). ROLE_GROUPS lists every role policy
@@ -816,13 +766,33 @@ intervene() {
 # ok (<why>). Its only line, as intervene's (target !), so a slug that is not a ready story logs nothing.
 # A story whose last event is reconcile's reopen is refused: a hold line after it would drop the
 # (its PR <url> was closed unmerged) mark unblock --startable reads from that event.
+# hold --lead <slug> <why> and hold --release <slug> are the lead's hold, which the binary's _hold
+# (cmd/swarm/hold.go) logs and reads; last_event skips its lines, so they drop no reopen mark.
 hold() {
+  case "${1:-}" in
+    --lead) binary_run _hold --lead "${2:-}" "${*:3}"; return ;;
+    --release) [[ $# -eq 2 ]] || die "hold --release: takes one slug (swarm.sh hold --release <slug>)"
+      binary_run _hold --release "$2"; return ;;
+  esac
+  set -- "${1:-}" "${*:2}"
   [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "hold: bad slug '$1': swarm.sh hold <slug> <why>"
   [[ -f "${BOARD}/stories/$1.md" && "$(get_fm "${BOARD}/stories/$1.md" status)" == ready ]] || die "hold: $1 is not a ready story on the board"
   [[ "$(last_event "$1")" != $'reconcile\tok (reopened)' ]] || die "hold: $1's PR was closed unmerged; it is the lead's: list it in your report"
   [[ -n "${2//[[:space:]]/}" ]] || die "hold: say why: swarm.sh hold $1 '<why>'"
   append_event hold "$1" "ok ($2)" || die "hold: could not write ${EVENTS_LOG}; nothing was logged"
   echo "logged: hold $1: $2"
+}
+
+# under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
+# LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
+# cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
+LEAD_HOLD_WHY=""; LEAD_HOLD_NONE=4
+under_lead_hold() {
+  local rc=0
+  LEAD_HOLD_WHY="$(binary_run _hold --why "$1" 2>/dev/null)" || rc=$?
+  [[ ${rc} == 0 || ${rc} == "${LEAD_HOLD_NONE}" ]] \
+    || die "$2: the lead's holds in ${EVENTS_LOG} could not be read (exit ${rc}), so whether $1 is held is not known; nothing was done"
+  [[ ${rc} == 0 ]]
 }
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
@@ -885,7 +855,7 @@ dispatch() {
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
     intervene) intervene "$@" ;;
-    hold)   hold "${1:-}" "${*:2}" ;;
+    hold)   hold "$@" ;;
     lessons) [[ $# -eq 0 || ( $# -eq 1 && "$1" == --all ) ]] || die "usage: swarm.sh lessons [--all]"
             moved lessons "outcomes' recurring block" "outcomes [--since YYYY-MM-DD]" ;;
     features) moved features "flow's features section" "flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]" ;;
@@ -908,13 +878,11 @@ dispatch() {
     wait-pr) wait_pr "$@" ;;
     board-pr) board_pr "$@" ;;
     findings) findings "${1:?repo}" "${2:?pr}" ;;
-    config) show_config "${1:-}" ;;
     init)   case "$*" in
               "") init_project ;;
               --auto-mode-done) auto_mode_done ;;
               *) die "usage: swarm.sh init [--auto-mode-done]" ;;
             esac ;;
-    base)   src="$(repo_dir "${1:-}")" || die "${src}"; base_for "${src}" ;;
     codex-review) codex_review "${1:-}" ;;
     review-agent) require_herdr
             case "${1:-}" in
@@ -922,7 +890,6 @@ dispatch() {
               --recheck) review_recheck "${2:-}" "${3:-}" "${4:-}" "${@:5}" ;;
               *) review_agent "${1:-}" "${2:-}" ;;
             esac ;;
-    _base)  base_for "${1:?repo dir}" ;;                          # test hook: the base branch for a repo
     _role)  role="$(story_role "${1:?slug}")" || die "${role}"; echo "${role}" ;;   # test hook: the role a story is built as
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _step-work) next_step ;;                                      # the binary's _step (cmd/swarm/step_cache.go) on a miss: next's step without the gh calls next_report adds

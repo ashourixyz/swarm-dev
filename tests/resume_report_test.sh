@@ -65,6 +65,10 @@ started() (
     source "${REPO}/bin/lib/binary.sh"   # binary_run, which a codex start's flags (codex_web_search) need
     # shellcheck disable=SC2034 # binary_run reads them
     local BOARD="${PROJECT_DIR}/docs" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""
+    # shellcheck disable=SC2329 # binary_run calls it
+    board_rel() { :; }
+    # shellcheck disable=SC2034 # binary_run reads it
+    BOARD_IN_REPO=0
     die() { echo "swarm: $*" >&2; exit 1; }
     policy() { echo "${POLICY:-claude opus high}"; }
     agent_name() { printf '%s' "$1"; }

@@ -1,0 +1,324 @@
+{
+ "version_gt": [
+  {
+   "a": "0.10.0",
+   "b": "0.9.0",
+   "want": true,
+   "why": "a two-digit minor is above a one-digit one: the fields compare as numbers, not text"
+  },
+  {
+   "a": "0.9.0",
+   "b": "0.10.0",
+   "want": false,
+   "why": "the reverse of 0.10.0 over 0.9.0"
+  },
+  {
+   "a": "1.2.3",
+   "b": "1.2.3",
+   "want": false,
+   "why": "equal is not above"
+  },
+  {
+   "a": "01.2.3",
+   "b": "1.2.2",
+   "want": true,
+   "why": "a leading zero reads as the number without it"
+  },
+  {
+   "a": "1.2.3",
+   "b": "01.2.3",
+   "want": false,
+   "why": "a leading zero is equal to the number without it"
+  },
+  {
+   "a": "1.08.0",
+   "b": "1.7.0",
+   "want": true,
+   "why": "08 reads as decimal 8, as 10# makes it"
+  },
+  {
+   "a": "1.2",
+   "b": "1.1.9",
+   "want": true,
+   "why": "a missing third field: field 1 decides before it is read"
+  },
+  {
+   "a": "1.2.0",
+   "b": "1.2",
+   "want": false,
+   "why": "a missing third field on b: bash dies on the unset element, so not above"
+  },
+  {
+   "a": "1.2.1",
+   "b": "1.2",
+   "want": false,
+   "why": "a missing third field on b is not read as 0: bash dies there under set -u"
+  },
+  {
+   "a": "1.2.3.9",
+   "b": "1.2.3",
+   "want": false,
+   "why": "a fourth field is never read"
+  },
+  {
+   "a": "1.2.3",
+   "b": "1.2.3.9",
+   "want": false,
+   "why": "a fourth field on b is never read either"
+  },
+  {
+   "a": "1.2.3.9",
+   "b": "1.2.3.1",
+   "want": false,
+   "why": "two fourth fields are never read"
+  },
+  {
+   "a": "x.0.0",
+   "b": "1.0.0",
+   "want": false,
+   "why": "a field of letters is neither above nor below, and the rest are equal"
+  },
+  {
+   "a": "1.0.0",
+   "b": "x.0.0",
+   "want": false,
+   "why": "the same with the letters on b"
+  },
+  {
+   "a": "1.x.5",
+   "b": "1.0.0",
+   "want": true,
+   "why": "a field of letters is passed over, so the next field decides"
+  },
+  {
+   "a": "1.2.x",
+   "b": "1.2.0",
+   "want": false,
+   "why": "a last field of letters leaves nothing to decide"
+  },
+  {
+   "a": "1e2.0.0",
+   "b": "1.0.0",
+   "want": false,
+   "why": "1e2 is not digits"
+  },
+  {
+   "a": ".1.0",
+   "b": "0.0.0",
+   "want": true,
+   "why": "an empty first field reads as 0"
+  },
+  {
+   "a": "1..3",
+   "b": "1.1.2",
+   "want": false,
+   "why": "an empty middle field reads as 0, below 1, in bash 3.2; bash 5 fails on it and lets field 2 decide",
+   "bash": "3.2"
+  },
+  {
+   "a": "1.2.3.",
+   "b": "1.2.2",
+   "want": true,
+   "why": "one trailing dot makes no field"
+  },
+  {
+   "a": "1.2.",
+   "b": "1.2.9223372036854775808",
+   "want": false,
+   "why": "one trailing dot makes no third field, so it is missing, not 0 above a field that wraps negative"
+  },
+  {
+   "a": "1.2\n.9",
+   "b": "1.2.0",
+   "want": false,
+   "why": "only the first line is read, so the third field is missing"
+  },
+  {
+   "a": "",
+   "b": "",
+   "want": false,
+   "why": "two empty versions: field 0 is missing"
+  },
+  {
+   "a": "1.2.3",
+   "b": "",
+   "want": false,
+   "why": "an empty b: field 0 is missing"
+  },
+  {
+   "a": "2.0.0",
+   "b": "10.0.0",
+   "want": false,
+   "why": "a major of 2 is below 10"
+  },
+  {
+   "a": "99999999999999999999.0.0",
+   "b": "1.0.0",
+   "want": true,
+   "why": "a 20-digit field wraps as bash's 64-bit arithmetic does, here to a positive number"
+  },
+  {
+   "a": "9223372036854775808.0.0",
+   "b": "1.0.0",
+   "want": false,
+   "why": "2^63 wraps to a negative number"
+  }
+ ],
+ "stage_of": [
+  {
+   "in": "v1.2.3",
+   "want": "1.2.3",
+   "why": "a plain version"
+  },
+  {
+   "in": "\"v1.2.3\"",
+   "want": "1.2.3",
+   "why": "double quotes come off"
+  },
+  {
+   "in": "'v1.2.3'",
+   "want": "1.2.3",
+   "why": "single quotes come off"
+  },
+  {
+   "in": "\"v1.2.3'",
+   "want": "bad",
+   "why": "mismatched quotes stay, so it is bad"
+  },
+  {
+   "in": "'v1.2.3",
+   "want": "bad",
+   "why": "an opening quote with no match"
+  },
+  {
+   "in": "\"",
+   "want": "bad",
+   "why": "one double quote alone"
+  },
+  {
+   "in": "v1.2.3 # the stage",
+   "want": "1.2.3",
+   "why": "a # comment after a blank comes off"
+  },
+  {
+   "in": "v1.2.3#the stage",
+   "want": "1.2.3",
+   "why": "a # with no blank before it comes off too"
+  },
+  {
+   "in": "v1.2.3\t# the stage",
+   "want": "1.2.3",
+   "why": "a tab before the # comes off with the comment"
+  },
+  {
+   "in": "\"v1.2.3\" # the stage",
+   "want": "1.2.3",
+   "why": "a comment after the quotes, then the quotes"
+  },
+  {
+   "in": "v1.2.3\r",
+   "want": "1.2.3",
+   "why": "a trailing CR is whitespace"
+  },
+  {
+   "in": "v1.2.3 ",
+   "want": "1.2.3",
+   "why": "a trailing blank comes off"
+  },
+  {
+   "in": "\"\"",
+   "want": "-",
+   "why": "a quoted empty value names no stage"
+  },
+  {
+   "in": "",
+   "want": "-",
+   "why": "an empty value names no stage"
+  },
+  {
+   "in": "   ",
+   "want": "-",
+   "why": "blanks alone name no stage"
+  },
+  {
+   "in": "# only a comment",
+   "want": "-",
+   "why": "a comment alone names no stage"
+  },
+  {
+   "in": "\"v1.2.3 # x\"",
+   "want": "bad",
+   "why": "a # inside quotes cuts the closing quote off, so it is bad"
+  },
+  {
+   "in": "\"#\"",
+   "want": "bad",
+   "why": "a quoted # leaves one quote"
+  },
+  {
+   "in": "v1.2.3-rc1",
+   "want": "bad",
+   "why": "a suffix after the version"
+  },
+  {
+   "in": "v1.2",
+   "want": "bad",
+   "why": "two fields"
+  },
+  {
+   "in": "v1.2.3.4",
+   "want": "bad",
+   "why": "four fields"
+  },
+  {
+   "in": "v1..3",
+   "want": "bad",
+   "why": "an empty field"
+  },
+  {
+   "in": "\" v1.2.3\"",
+   "want": "bad",
+   "why": "a blank inside the quotes before the v"
+  },
+  {
+   "in": "\"v1.2.3 \"",
+   "want": "bad",
+   "why": "a blank inside the quotes after the version"
+  },
+  {
+   "in": "\tv1.2.3",
+   "want": "bad",
+   "why": "a tab before the v: fm_text strips spaces only"
+  },
+  {
+   "in": " v1.2.3",
+   "want": "bad",
+   "why": "a blank before the v"
+  },
+  {
+   "in": "x",
+   "want": "bad",
+   "why": "not a version"
+  },
+  {
+   "in": "1.2.3",
+   "want": "bad",
+   "why": "no v"
+  },
+  {
+   "in": "V1.2.3",
+   "want": "bad",
+   "why": "a capital V"
+  },
+  {
+   "in": "\"'v1.2.3'\"",
+   "want": "bad",
+   "why": "only one pair of quotes comes off"
+  },
+  {
+   "in": "v01.002.3",
+   "want": "01.002.3",
+   "why": "leading zeros are kept as written"
+  }
+ ]
+}

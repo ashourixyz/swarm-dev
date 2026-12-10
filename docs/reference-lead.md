@@ -1099,6 +1099,7 @@ The lead runs it for each board edit.
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
 Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
+Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
 A second record of the slug goes to `<slug>.2.md`, so none is written over.
@@ -1123,6 +1124,27 @@ It dies, writing nothing, on:
 - one whose PR was closed unmerged (its last event is reconcile's reopen): that story is the lead's, and a `hold` line would drop the mark `unblock --startable` prints for it
 
 The conductor runs it for each `startable:` story it does not start, other than a closed-unmerged one: at most once per wave for a story, and in a later wave only when the reason changed.
+
+**`swarm.sh hold --lead <slug> <why>`, `swarm.sh hold --release <slug>`**
+The lead's hold: keep a story back from every build until the lead lifts it.
+`hold --lead` takes any story on the board, ready or not, and a why that is not blank.
+It writes one `hold` line with outcome `lead (<why>)` and prints what it held.
+While the hold stands:
+
+- `unblock --startable` prints no `startable:` line for the story, whatever `hold` line a conductor logs after the lead's
+- `swarm.sh story` and `swarm.sh restart` refuse it, starting nothing
+- `swarm.sh step-up` refuses it, so no ladder trigger steps it up
+- `swarm.sh close` of its builder pauses the build: it counts no attempt, logs no `idle-no-pr` incident and starts no rung, even with `escalate_ladder` set, and it needs no cause with goal on
+- `next` and `status` print a `lead-hold: <slug> (<why>): no conductor starts it and no step-up runs; swarm.sh hold --release <slug> lifts it` line after the step
+
+A builder already running when the hold starts goes on until the lead closes it.
+The paused close clears the build the way a `paused` close does.
+It keeps a worktree that holds work origin does not have.
+With a PR open, the story goes to review, as with any close.
+`hold --release` writes one `hold` line with outcome `released`, and the next `unblock --startable` prints the story once it is ready.
+It is refused for a story under no lead hold.
+Both refuse, writing nothing, when `events.tsv` cannot be read or written.
+A start, close or step-up that cannot read the holds stops, doing nothing.
 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
@@ -1352,6 +1374,7 @@ Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>`
 That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
 An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
 Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.
+Each git and gh call it makes to find a parent's open PR, or a story's branch, stops after 60 seconds (`SWARM_UNBLOCK_WAIT`), and then counts as a call that failed.
 It then lets go of any lock it holds and exits 1 with `swarm: unblock: stopped after <N>s at <what it was reading>`: a story's file, or the board read it was in.
 Run it again.
 If it stops at the same place again, the read it names is the one that hangs.

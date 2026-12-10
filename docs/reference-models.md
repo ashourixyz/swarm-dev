@@ -343,6 +343,7 @@ attempt, while a close that counts a build as failed raises `attempts:` and clea
 before, and the next `swarm.sh story` build is on Fable once `attempts:` reaches `escalate_after`.
 The Fable rung is an `escalate` build, though, so a close that counts it as failed hands the story to
 the lead, as after any failed escalate build, whatever `attempts:` says.
+A story under the lead's hold (`swarm.sh hold --lead`) is never stepped up: `step-up` refuses it, and a close of its builder counts no attempt and starts no rung.
 Nothing is closed when the ladder is empty, when the build is at or above the ladder's top rung, when
 the story is not `ready`, not of a kind an agent builds, held for review as a stacked child
 (`held_by:`), or has no worktree, when a PR on `story/<slug>` has merged or is set to auto-merge (the

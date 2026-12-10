@@ -203,6 +203,18 @@ type Store interface {
 	MakeDir(path string) error
 	// RemoveDir deletes the folder path when it is empty, never a file, returning the os error.
 	RemoveDir(path string) error
+	// RemoveAll deletes path and everything under it, as rm -rf does: nil when nothing is there, and
+	// a symlink removed, never followed. Otherwise it returns the os error.
+	RemoveAll(path string) error
+	// MakePrivateDir makes the folder path at 0700 whatever the umask, short of one that takes the
+	// owner's read bit: a mkdir, then a chmod that follows no symlink. A folder already there is kept
+	// and set to 0700. It makes no parent: it fails with the os error when the parent is missing, and
+	// with an error wrapping fs.ErrExist when a file or symlink is at path.
+	MakePrivateDir(path string) error
+	// WritePrivate makes path hold data at mode 0600 whatever the umask: it removes the file or
+	// symlink at path, then makes path afresh with O_CREAT|O_EXCL and a chmod. So an old file's mode,
+	// a symlink's target and a hard link's other name are never written through.
+	WritePrivate(path string, data []byte) error
 	// Alive reports whether process pid runs, one another user owns too; false for a pid of 0 or
 	// less, which would name a process group.
 	Alive(pid int) bool
