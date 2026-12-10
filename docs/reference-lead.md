@@ -1124,6 +1124,27 @@ It dies, writing nothing, on:
 
 The conductor runs it for each `startable:` story it does not start, other than a closed-unmerged one: at most once per wave for a story, and in a later wave only when the reason changed.
 
+**`swarm.sh hold --lead <slug> <why>`, `swarm.sh hold --release <slug>`**
+The lead's hold: keep a story back from every build until the lead lifts it.
+`hold --lead` takes any story on the board, ready or not, and a why that is not blank.
+It writes one `hold` line with outcome `lead (<why>)` and prints what it held.
+While the hold stands:
+
+- `unblock --startable` prints no `startable:` line for the story, whatever `hold` line a conductor logs after the lead's
+- `swarm.sh story` and `swarm.sh restart` refuse it, starting nothing
+- `swarm.sh step-up` refuses it, so no ladder trigger steps it up
+- `swarm.sh close` of its builder pauses the build: it counts no attempt, logs no `idle-no-pr` incident and starts no rung, even with `escalate_ladder` set, and it needs no cause with goal on
+- `next` and `status` print a `lead-hold: <slug> (<why>): no conductor starts it and no step-up runs; swarm.sh hold --release <slug> lifts it` line after the step
+
+A builder already running when the hold starts goes on until the lead closes it.
+The paused close clears the build the way a `paused` close does.
+It keeps a worktree that holds work origin does not have.
+With a PR open, the story goes to review, as with any close.
+`hold --release` writes one `hold` line with outcome `released`, and the next `unblock --startable` prints the story once it is ready.
+It is refused for a story under no lead hold.
+Both refuse, writing nothing, when `events.tsv` cannot be read or written.
+A start, close or step-up that cannot read the holds stops, doing nothing.
+
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
 It prints one numbered line per finding, worst first by the minutes it cost: `<n>. <kind>: <what and its numbers>. Fix: <fix>.`
