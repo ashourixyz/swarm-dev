@@ -36,7 +36,7 @@ epic	agreed	bin/lib/board.sh:epic_agreed_reused bin/lib/board.sh:epic_ticket_agr
 epic	check	bin/lib/build.sh:story_brief
 epic	depends_on	bin/lib/board.sh:story_deps bin/lib/lifecycle.sh:keys_meet_base
 epic	hld	bin/lib/board.sh:draft_lead_why bin/lib/board.sh:epic_unticketed bin/lib/board.sh:hld_epics bin/lib/board.sh:hld_resuming bin/lib/board.sh:item_hld bin/lib/board.sh:remove_item bin/lib/board.sh:stage_gate bin/lib/board.sh:staged_draft
-epic	parent	bin/lib/board.sh:draft_lead_why bin/lib/board.sh:epic_holding_deps bin/lib/board.sh:epic_ticket_parent bin/lib/board.sh:has_child_epics bin/lib/board.sh:hld_resumable bin/lib/board.sh:idle_epic_lines bin/lib/board.sh:item_hld bin/lib/board.sh:release_stage bin/lib/board.sh:unblocked_epic bin/lib/build.sh:start_conductor bin/lib/flow_reviewers.py:parent_of
+epic	parent	bin/lib/board.sh:draft_lead_why bin/lib/board.sh:epic_holding_deps bin/lib/board.sh:epic_ticket_parent bin/lib/board.sh:has_child_epics bin/lib/board.sh:hld_resumable bin/lib/board.sh:idle_epic_lines bin/lib/board.sh:item_hld bin/lib/board.sh:release_stage bin/lib/board.sh:unblocked_epic bin/lib/build.sh:start_conductor internal/reviewers/splits.go:splitParentOf
 epic	protected	bin/lib/board.sh:protected_holds bin/lib/board.sh:protected_update
 epic	prs	bin/lib/board.sh:costs_tag bin/lib/board.sh:merge_rows bin/lib/board.sh:reconcile_board bin/lib/board.sh:review_heads bin/lib/board.sh:unlisted_prs bin/lib/lifecycle.sh:key_moves bin/lib/merge.sh:merge_pr
 epic	stage	bin/lib/board.sh:draft_lead_why bin/lib/board.sh:epic_was_active bin/lib/board.sh:idle_epic_lines bin/lib/board.sh:idle_stage bin/lib/board.sh:release_stage bin/lib/board.sh:stage_gate bin/lib/board.sh:stage_rows bin/lib/board.sh:staged_draft

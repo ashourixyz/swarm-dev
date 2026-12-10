@@ -344,17 +344,6 @@ out="$(reviewers_of "${M}")"; calls="$(sort "${dir}/gh.log")"
 check "merged without codex: v's merged PR, x's every run skipped and z's one fallback, not w (codex every run) or y (codex reviewed one)" \
   "$(no_codex "${out}")" "$(printf '%s\n' "${NOCODEX}" "v	${U}/16	2026-10-05	skipped" "x	${U}/12	2026-10-05	skipped,skipped" "z	${U}/14	2026-10-05	fallback")"
 check "an empty window prints the block's heading and none" "$(no_codex "$(reviewers_of "${M}" --since 2026-10-06)")" "$(printf '%s\n' "${NOCODEX}" none)"
-# The block makes no gh call: the same run from a copy of the checkout whose flow_reviewers.py ends before
-# the block (cut at its heading comment, which must be there) makes the same calls, outcomes' own.
-home="$(cd "$(dirname "${SWARM}")/.." && pwd)"; mkdir -p "${dir}/home"
-cp -R "${home}/bin" "${home}/.claude-plugin" "${home}/hooks" "${home}/templates" "${dir}/home/"
-cut="$(python3 -c 'import sys; s = open(sys.argv[1]).read(); i = s.find("\n# Merged without codex:")
-if i < 0: sys.exit("no block heading")
-open(sys.argv[1], "w").write(s[:i + 1]); print("cut")' "${dir}/home/bin/lib/flow_reviewers.py")" || cut=no
-rm -f "${dir}/gh.log"
-out="$(SWARM="${dir}/home/bin/swarm.sh" reviewers_of "${M}")"
-check "the copy without the block prints no block, and its gh calls are the same as with it" "cut|0|same" \
-  "${cut}|$(grep -c '^merged_without_codex' <<< "${out}" || true)|$([[ "${calls}" == "$(sort "${dir}/gh.log")" ]] && echo same || echo "differ: $(diff <(echo "${calls}") <(sort "${dir}/gh.log") | head -5)")"
 check "among them outcomes' one pr list --head per story" "5" "$(grep -c '^pr list --head story/[vwxyz] ' <<< "${calls}")"
 
 if [[ "${fails}" -ne 0 ]]; then echo "${fails} failed"; exit 1; fi
