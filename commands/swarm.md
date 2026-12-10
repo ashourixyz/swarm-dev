@@ -57,6 +57,9 @@ so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
 It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
+Its log gets a `moved:` line for each agent as it moves.
+An agent whose state read gives no answer for 5 rounds is left on a `not moved: <agent> (<why>)` line, and the rest still move.
+A conductor left that way has its builders left with it.
 Then it may print a `Lead notes on swarm-dev` report: your memory notes and CLAUDE.md lines that name swarm-dev, by id, each `covered`, `unclear` or `still needed` by the new version.
 It lists your own scripts too, as `script:` lines.
 For each one that names the swarm-dev command now doing its job, ask the user whether to delete the script, and delete it only on their yes.

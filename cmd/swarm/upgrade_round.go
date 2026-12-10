@@ -1,0 +1,143 @@
+package main
+
+import (
+	"errors"
+	"io/fs"
+	"path"
+	"strconv"
+	"strings"
+
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/upgraderound"
+)
+
+// The forms of _upgrade-round, its first argument.
+const (
+	upgradeRoundStories    = "stories"
+	upgradeRoundUnanswered = "unanswered"
+)
+
+// upgradeRoundUnansweredArgs is how many arguments the unanswered form takes after its name: <dir>
+// <name> <round-ms>.
+const upgradeRoundUnansweredArgs = 3
+
+// The board's story files, as bash's `board stories` lists them, and the front-matter key read.
+const (
+	upgradeRoundStoriesDir = "stories"
+	upgradeRoundStoryGlob  = "*.md"
+	upgradeRoundStoryExt   = ".md"
+	upgradeRoundReadme     = "README.md"
+	upgradeRoundEpicKey    = "epic"
+)
+
+// upgradeRoundMark starts the file in the run's folder that holds when an agent first read unknown,
+// in milliseconds since the epoch: unanswered-<name>.
+const upgradeRoundMark = "unanswered-"
+
+// upgradeRoundUsage is the line each refusal of a bad call ends with.
+const upgradeRoundUsage = "_upgrade-round takes stories, or unanswered <dir> <name> <round-ms>"
+
+func init() {
+	// bash's upgrade_reread runs the stories form once a round, and upgrade_unanswered the unanswered form.
+	register("_upgrade-round", entry{needsFrame: true, run: upgradeRound})
+}
+
+// upgradeRound is the _upgrade-round entry. `_upgrade-round stories` prints the round's table of the
+// board's stories (upgraderound.Rows): slug, builder, review agent and epic, tab-separated, one line
+// a story, sorted by slug. A story gone since the list was made is left out; one that cannot be read
+// fails with 1 and one line, as a table that missed it could give an agent the wrong epic.
+// `_upgrade-round unanswered <dir> <name> <round-ms>` is the bound on <name>, which has just read
+// unknown: the first time, it writes the time to <dir>/unanswered-<name> and prints nothing; later, it
+// prints the reason once upgraderound.Unanswered says the bound has passed. Either form exits 0, 1 with
+// one line when a file cannot be read or written, and exitUsage with one line for a bad call.
+func upgradeRound(c *call) int {
+	if len(c.args) == 1 && c.args[0] == upgradeRoundStories {
+		return upgradeRoundTable(c)
+	}
+	if len(c.args) == 1+upgradeRoundUnansweredArgs && c.args[0] == upgradeRoundUnanswered {
+		return upgradeRoundBound(c, c.args[1], c.args[2], c.args[3])
+	}
+	return c.die(exitUsage, upgradeRoundUsage+", and was given "+strconv.Quote(strings.Join(c.args, " ")))
+}
+
+// upgradeRoundTable is the stories form.
+func upgradeRoundTable(c *call) int {
+	dir := c.frame.board + "/" + upgradeRoundStoriesDir
+	items, err := c.store.Glob(dir, upgradeRoundStoryGlob)
+	if err != nil {
+		return c.die(1, "_upgrade-round: cannot list "+dir+": "+err.Error())
+	}
+	r := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
+	stories := make([]upgraderound.Story, 0, len(items))
+	for _, item := range items {
+		if path.Base(item) == upgradeRoundReadme {
+			continue
+		}
+		epic, _, err := r.FM(item, upgradeRoundEpicKey)
+		if err != nil {
+			return c.die(1, "_upgrade-round: cannot read "+item+": "+err.Error())
+		}
+		if !r.Store.IsFile(item) {
+			continue // gone since the list was made
+		}
+		stories = append(stories, upgraderound.Story{
+			Slug: strings.TrimSuffix(path.Base(item), upgradeRoundStoryExt),
+			Epic: strings.TrimRight(string(epic), "\n"),
+		})
+	}
+	var b strings.Builder
+	for _, row := range upgraderound.Rows(stories) {
+		b.WriteString(row.Slug + "\t" + row.Builder + "\t" + row.Review + "\t" + row.Epic + "\n")
+	}
+	if _, err := c.stdout.Write([]byte(b.String())); err != nil {
+		return 1
+	}
+	return 0
+}
+
+// upgradeRoundBound is the unanswered form, for <name> in the run's folder <dir>.
+func upgradeRoundBound(c *call, dir, name, roundArg string) int {
+	if !upgradeRoundName(name) {
+		return c.die(exitUsage, "_upgrade-round: "+strconv.Quote(name)+" is no agent name; "+upgradeRoundUsage)
+	}
+	roundMs, err := strconv.ParseInt(roundArg, 10, 64)
+	if err != nil || roundMs <= 0 {
+		return c.die(exitUsage, "_upgrade-round: <round-ms> is a whole number above 0, not "+strconv.Quote(roundArg)+"; "+upgradeRoundUsage)
+	}
+	mark := dir + "/" + upgradeRoundMark + name
+	now := clock.Real().UnixMilli()
+	data, err := c.store.ReadFile(mark)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return c.die(1, "_upgrade-round: cannot read "+mark+": "+err.Error())
+	}
+	first, perr := strconv.ParseInt(strings.TrimSpace(string(data)), 10, 64)
+	if err != nil || perr != nil {
+		// The first unknown read, or a mark that holds no time: the bound starts now.
+		if werr := c.store.WriteLine(mark, strconv.FormatInt(now, 10)); werr != nil {
+			return c.die(1, "_upgrade-round: cannot write "+mark+": "+werr.Error())
+		}
+		return 0
+	}
+	if over, why := upgraderound.Unanswered(first, now, roundMs); over {
+		if _, err := c.stdout.Write([]byte(why + "\n")); err != nil {
+			return 1
+		}
+	}
+	return 0
+}
+
+// upgradeRoundName reports whether name is an agent name, as bash's agent_name gives them: lower-case
+// letters, digits, _ and -, so it names a file in the run's folder and nothing outside it.
+func upgradeRoundName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		ch := name[i]
+		if (ch < 'a' || ch > 'z') && (ch < '0' || ch > '9') && ch != '_' && ch != '-' {
+			return false
+		}
+	}
+	return true
+}
