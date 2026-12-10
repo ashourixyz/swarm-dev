@@ -1,0 +1,4 @@
+intro
+---
+# After a rule
+---
