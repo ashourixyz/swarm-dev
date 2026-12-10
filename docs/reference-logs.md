@@ -44,6 +44,7 @@ The stall rule skips those lines, because none is a sign of life.
   It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
   A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
   A step-up resume writes a `drive step-up started` line before it runs, so a tick killed in one still counts it.
+  A conductor start writes target `conduct`, with `on=<epic>`, and `swarm.sh conduct` writes its own `conduct` line too.
   The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.
   The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
 - `hold`: `swarm.sh hold <slug> <why>`, a conductor's, writes one `hold` line, target the slug, outcome `ok (<why>)`.

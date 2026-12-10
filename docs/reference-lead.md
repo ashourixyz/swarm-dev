@@ -114,6 +114,7 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
 - `conduct <epic>`: an active epic with a ready story an agent builds, whose `depends_on`, less its `parent:`, has nothing open (as `unblock` reads it).
   It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
   Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
+  Every such epic gets its own line, not only the first, and the drive's tick starts their conductors (below).
 - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
 - `idle: conductor <name> has reported (<time>), exit: collect it`: a conductor's report that the lead has not collected, after the held lines.
   It is any `.swarm/conduct-<epic>.report.md`, the backlog's too, and `<time>` is the file's modification time in UTC, as `events.tsv` writes times.
@@ -246,10 +247,20 @@ It then does the steps a lead's `/loop` did by hand:
   `swarm.sh merge` still applies every rule it has, and the tick waits for it, CI on main included.
 - `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
 - `swarm.sh step-up --resume <slug>` for a failed step-up that `stalls` lists, one story a tick and at most 3 times a story.
+- `swarm.sh conduct <epic>` for an epic that `next` names in a `conduct <epic>` line, one epic a tick.
+  It starts the epic it tried longest ago, one never tried first, so an epic whose start keeps failing does not hold up the rest.
+  It starts none while herdr cannot list its agents, or while a running conductor with no report, its turn ended, shows its pane stopped on an expired login or an API error, as `next` starts none then.
+  A pane read that fails or is cut short stops every start too, since it could hide such a stop.
+  It says `need: conduct: no conductor started: <conductor> stopped on an API error, which would stop a new one too` (or `on an expired login`) instead.
+  It starts none for an epic whose conductor's last report is newer than every story and epic file, the board's two folders and the board state of the epic and its stories, as `next` starts none then.
+  It says `need: conduct: no conductor started for epic <epic>: no story or epic changed after <report>, so a new one would stop as the last did; read it` instead.
+  It starts conductors while a red main's fix-main waits too, as every conductor builds a fix-main first.
 - `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
 
 It never acts on a `kind: lead` story or epic, never releases or edits code, and merges only a held review pass's PR, as above.
 While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
+Nor does it start a conductor: it says `need: load: over max_load, so no conductor is started for epic <epic>` for each epic that waits.
+With `max_load = off`, `load_hold` holds nothing, so the tick always starts one.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
 Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
@@ -1414,6 +1425,8 @@ Wait until the lead's queue gains one of these, and print each new one:
   It logs `drive step-up started on=<slug>` before each resume, so a tick killed in one still counts it.
   After three resumes since the first failure it stops, and says `need: step-up: <slug>'s step-up failed to start, and the drive's 3 resumes did not start it, exit: swarm.sh step-up --resume <slug> once the cause is fixed`.
   While load is over `max_load` it resumes nothing and says `need: load: over max_load, so <slug>'s failed step-up is not resumed`.
+- once its poll runs the drive, a conductor for an epic that `next` names in a `conduct <epic>` line, one epic a tick (`drive: conduct <epic>`).
+  While load is over `max_load` it starts none and says `need: load: over max_load, so no conductor is started for epic <epic>`.
 - any other line [§ The lead](reference-lead.md#the-lead) lists
 
 A PR `swarm.sh merge` held for a protected path is `merge: <slug> <PR URL> (held: changes <path>; exit: the user merges it)`.

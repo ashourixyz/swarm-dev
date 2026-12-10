@@ -85,16 +85,13 @@ type FrontRecords struct {
 // still counts. Epics and stories come in the store's order. Its error is a read that failed.
 func Front(b FrontBoard) ([]string, error) {
 	var lines []string
-	for _, e := range b.Opener.Epics() {
-		if b.HeldOnly {
-			break
-		}
-		ok, err := frontConductless(b, e)
+	if !b.HeldOnly {
+		epics, err := FrontConducts(b)
 		if err != nil {
 			return nil, err
 		}
-		if ok {
-			lines = append(lines, "conduct "+frontSlug(e))
+		for _, e := range epics {
+			lines = append(lines, "conduct "+e)
 		}
 	}
 	for _, s := range b.Opener.Stories() {
@@ -111,6 +108,23 @@ func Front(b FrontBoard) ([]string, error) {
 		lines = append(lines, "idle: conductor "+r.Conductor+" has reported ("+r.Time.UTC().Format(frontTimeLayout)+"), exit: collect it")
 	}
 	return lines, nil
+}
+
+// FrontConducts is the epic of each of Front's conduct lines, every one that qualifies and not only
+// the first, in the store's order, whatever HeldOnly says: the epics the drive starts a conductor for.
+// Its error is a read that failed.
+func FrontConducts(b FrontBoard) ([]string, error) {
+	var epics []string
+	for _, e := range b.Opener.Epics() {
+		ok, err := frontConductless(b, e)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			epics = append(epics, frontSlug(e))
+		}
+	}
+	return epics, nil
 }
 
 // frontTimeLayout is an idle line's report time: events.tsv's time column, UTC to the second, so the
