@@ -1,0 +1,555 @@
+{
+  "board-base-folder": {
+    "answers": [
+      {
+        "call": "base board/epics",
+        "end": "ok",
+        "out": "tree origin/main:board/epics\n\na.md\nb.md\n"
+      }
+    ],
+    "gh": []
+  },
+  "board-bytes": {
+    "answers": [
+      {
+        "call": "base board/epics/x.md",
+        "end": "ok",
+        "out": "---\r\nstatus: active\u0000\r\n---\r\nno newline"
+      },
+      {
+        "call": "head board/epics/x.md",
+        "end": "ok",
+        "out": "---\r\nstatus: draft\u0000\r\n\n\n"
+      }
+    ],
+    "gh": []
+  },
+  "board-changed": {
+    "answers": [
+      {
+        "call": "base board/epics/a.md",
+        "end": "ok",
+        "out": "---\nstatus: draft\n---\n# A\n"
+      },
+      {
+        "call": "head board/epics/a.md",
+        "end": "ok",
+        "out": "---\nstatus: active\n---\n# A\n"
+      },
+      {
+        "call": "ref",
+        "end": "ok",
+        "out": "origin/main"
+      }
+    ],
+    "gh": []
+  },
+  "board-deleted": {
+    "answers": [
+      {
+        "call": "base board/epics/d.md",
+        "end": "ok",
+        "out": "---\nstatus: active\n---\n"
+      },
+      {
+        "call": "head board/epics/d.md",
+        "end": "absent",
+        "out": ""
+      }
+    ],
+    "gh": []
+  },
+  "board-gitlink": {
+    "answers": [
+      {
+        "call": "base board/epics/sub.md",
+        "end": "fail",
+        "out": ""
+      },
+      {
+        "call": "base board/epics/a.md",
+        "end": "ok",
+        "out": "x\n"
+      }
+    ],
+    "gh": []
+  },
+  "board-head-not-files": {
+    "answers": [
+      {
+        "call": "head board/epics/dir.md",
+        "end": "fail",
+        "out": ""
+      },
+      {
+        "call": "head board/epics/dangling.md",
+        "end": "fail",
+        "out": ""
+      },
+      {
+        "call": "head board/epics/link.md",
+        "end": "ok",
+        "out": "---\nstatus: active\n---\n"
+      },
+      {
+        "call": "head board/epics/missing.md",
+        "end": "absent",
+        "out": ""
+      }
+    ],
+    "gh": []
+  },
+  "board-new": {
+    "answers": [
+      {
+        "call": "base board/epics/n.md",
+        "end": "absent",
+        "out": ""
+      },
+      {
+        "call": "head board/epics/n.md",
+        "end": "ok",
+        "out": "---\nstatus: active\n---\n"
+      }
+    ],
+    "gh": []
+  },
+  "board-no-base": {
+    "answers": [
+      {
+        "call": "base board/epics/a.md",
+        "end": "fail",
+        "out": ""
+      },
+      {
+        "call": "ref",
+        "end": "ok",
+        "out": "origin/nope"
+      }
+    ],
+    "gh": []
+  },
+  "board-renames": {
+    "answers": [
+      {
+        "call": "from board/epics/new.md",
+        "end": "ok",
+        "out": "board/epics/old.md"
+      },
+      {
+        "call": "from board/epics/old.md",
+        "end": "ok",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/copy.md",
+        "end": "ok",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/m.md",
+        "end": "ok",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/none.md",
+        "end": "ok",
+        "out": ""
+      }
+    ],
+    "gh": []
+  },
+  "merge-base-404": {
+    "answers": [
+      {
+        "call": "base board/epics/n.md",
+        "end": "absent",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/n.md?ref=main"
+    ]
+  },
+  "merge-base-500": {
+    "answers": [
+      {
+        "call": "base board/epics/a.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/a.md?ref=main"
+    ]
+  },
+  "merge-board-route": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "absent",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/n.md",
+        "end": "ok",
+        "out": "board/epics/o.md"
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api --paginate --slurp repos/o/r/pulls/7/files?per_page=100"
+    ]
+  },
+  "merge-both-ends": {
+    "answers": [
+      {
+        "call": "base board/epics/a.md",
+        "end": "ok",
+        "out": "---\nstatus: draft\n---\n"
+      },
+      {
+        "call": "head board/epics/a.md",
+        "end": "ok",
+        "out": "---\nstatus: active\n---\n"
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/a.md?ref=main",
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/a.md?ref=0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-bytes": {
+    "answers": [
+      {
+        "call": "base board/epics/x.md",
+        "end": "ok",
+        "out": "---\r\nstatus: active\u0000\r\nno newline"
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/x.md?ref=main"
+    ]
+  },
+  "merge-entry-not-object": {
+    "answers": [
+      {
+        "call": "from board/epics/n.md",
+        "end": "ok",
+        "out": "board/epics/o.md"
+      },
+      {
+        "call": "from board/epics/m.md",
+        "end": "fail",
+        "out": ""
+      },
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-files-empty-object": {
+    "answers": [
+      {
+        "call": "from board/epics/n.md",
+        "end": "ok",
+        "out": ""
+      },
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-from": {
+    "answers": [
+      {
+        "call": "from board/epics/copy.md",
+        "end": "ok",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/e.md",
+        "end": "ok",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/z.md",
+        "end": "ok",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/n.md",
+        "end": "ok",
+        "out": "board/epics/o.md"
+      },
+      {
+        "call": "from board/epics/x.md",
+        "end": "ok",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-gone-not-string": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-head-500": {
+    "answers": [
+      {
+        "call": "head board/epics/a.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/a.md?ref=0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-head-kept": {
+    "answers": [
+      {
+        "call": "head board/epics/a.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/a.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-head-removed": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "absent",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-head-renamed-away": {
+    "answers": [
+      {
+        "call": "head board/epics/old.md",
+        "end": "absent",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/new.md",
+        "end": "ok",
+        "out": "board/epics/old.md"
+      },
+      {
+        "call": "from board/epics/old.md",
+        "end": "ok",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/old.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-list-any-case": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "absent",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-list-fails": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      },
+      {
+        "call": "from board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-list-transient": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "absent",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-list-transient-thrice": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-list-url-word": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-list-word-inside": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-no-files-key": {
+    "answers": [
+      {
+        "call": "from board/epics/n.md",
+        "end": "fail",
+        "out": ""
+      },
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567",
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-quoted-base": {
+    "answers": [
+      {
+        "call": "base board/epics/d.md",
+        "end": "ok",
+        "out": "base\n"
+      },
+      {
+        "call": "head board/epics/d.md",
+        "end": "absent",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=release%2F1.x",
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/release%2F1.x...0123456789abcdef0123456789abcdef01234567"
+    ]
+  },
+  "merge-ref": {
+    "answers": [
+      {
+        "call": "ref",
+        "end": "ok",
+        "out": "origin/main"
+      },
+      {
+        "call": "ref",
+        "end": "ok",
+        "out": "origin/main"
+      }
+    ],
+    "gh": []
+  },
+  "merge-ref-no-branch": {
+    "answers": [
+      {
+        "call": "ref",
+        "end": "fail",
+        "out": "cannot fetch origin/nope (fatal: couldn't find remote ref refs/heads/nope)"
+      }
+    ],
+    "gh": []
+  },
+  "merge-ref-no-origin": {
+    "answers": [
+      {
+        "call": "ref",
+        "end": "fail",
+        "out": "cannot fetch origin/main (fatal: './no-such-remote' does not appear to be a git repository)"
+      }
+    ],
+    "gh": []
+  },
+  "merge-removed-no-filename": {
+    "answers": [
+      {
+        "call": "head board/epics/d.md",
+        "end": "fail",
+        "out": ""
+      }
+    ],
+    "gh": [
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567",
+      "api repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567"
+    ]
+  }
+}
