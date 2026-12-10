@@ -3,7 +3,7 @@
 # holds a reviewed story PR that changes .github/workflows/x.yml for the user, and gh merges nothing; on,
 # it merges that PR once, printing and logging the protected path and the setting. On lifts only that
 # hold: a PR whose own merge of the base dropped a base line, and a costs: money story's PR, are still
-# held. Code, in the plugin's own repo, merges a PR whose protected paths are all under OWN_CODE
+# held. Code, in the plugin's own repo, merges a PR whose protected paths are all under the code dirs
 # (internal/merge/x.go), saying so, and holds one that also changes .github/workflows/ci.yml (naming it),
 # or that changes .claude-plugin/plugin.json or Hooks/x.sh, as off does; off and on hold and merge those
 # four PRs as they did before code. A value other than off, on or code fails, naming the key, the values
@@ -92,8 +92,8 @@ check "merge_protected on, dropped base line: events.tsv has the dropped-lines h
 
 # --- In the plugin's own repo (plugin.json's repository, read as merge_protected_hold_test.sh reads it),
 # four PRs under each of off, on and code. Code merges the PR that changes only GO, which is under
-# OWN_CODE, and holds the other three as off does: the held: line of the PR that changes GO then CI names
-# CI, the first path outside OWN_CODE. Off holds all four, naming each one's first path, and on merges all
+# the code dirs, and holds the other three as off does: the held: line of the PR that changes GO then CI names
+# CI, the first path outside the code dirs. Off holds all four, naming each one's first path, and on merges all
 # four, naming it, as they did before code.
 OWN_REPO="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' < "${REPO}/.claude-plugin/plugin.json")"
 OWN_URL="https://github.com/${OWN_REPO}/pull/7"

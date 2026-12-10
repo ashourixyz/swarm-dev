@@ -77,6 +77,9 @@ type FrontRecords struct {
 //   - `idle: conductor <name> has reported (<time>), exit: collect it` for each of Reports that the
 //     lead has not collected (collected.Uncollected over Events), in the order given, its time in UTC
 //     as events.tsv writes it. HeldOnly keeps these: collecting a report starts no build.
+//   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` for each
+//     ready lead story that holds an epic open (frontLeads), the epics that wait on it directly or
+//     through other epics. HeldOnly keeps these too: the lead's own steps start no build.
 //
 // An epic with no story ready to build gets no conduct line: a conductor would start nothing, and
 // next_step names its plan, its report or the gate itself.
@@ -85,16 +88,13 @@ type FrontRecords struct {
 // still counts. Epics and stories come in the store's order. Its error is a read that failed.
 func Front(b FrontBoard) ([]string, error) {
 	var lines []string
-	for _, e := range b.Opener.Epics() {
-		if b.HeldOnly {
-			break
-		}
-		ok, err := frontConductless(b, e)
+	if !b.HeldOnly {
+		epics, err := FrontConducts(b)
 		if err != nil {
 			return nil, err
 		}
-		if ok {
-			lines = append(lines, "conduct "+frontSlug(e))
+		for _, e := range epics {
+			lines = append(lines, "conduct "+e)
 		}
 	}
 	for _, s := range b.Opener.Stories() {
@@ -110,7 +110,28 @@ func Front(b FrontBoard) ([]string, error) {
 	for _, r := range collected.Uncollected(b.Reports, b.Events) {
 		lines = append(lines, "idle: conductor "+r.Conductor+" has reported ("+r.Time.UTC().Format(frontTimeLayout)+"), exit: collect it")
 	}
-	return lines, nil
+	leads, err := frontLeads(b.Opener)
+	if err != nil {
+		return nil, err
+	}
+	return append(lines, leads...), nil
+}
+
+// FrontConducts is the epic of each of Front's conduct lines, every one that qualifies and not only
+// the first, in the store's order, whatever HeldOnly says: the epics the drive starts a conductor for.
+// Its error is a read that failed.
+func FrontConducts(b FrontBoard) ([]string, error) {
+	var epics []string
+	for _, e := range b.Opener.Epics() {
+		ok, err := frontConductless(b, e)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			epics = append(epics, frontSlug(e))
+		}
+	}
+	return epics, nil
 }
 
 // frontTimeLayout is an idle line's report time: events.tsv's time column, UTC to the second, so the

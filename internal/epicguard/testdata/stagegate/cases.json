@@ -1,0 +1,787 @@
+{
+ "cases": [
+  {
+   "name": "skip-not-epics",
+   "why": "paths that are not a board epic are never read: README.md, a subfolder, another suffix, another folder, a bare .md and an empty line",
+   "head": {
+    "board/epics/README.md": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n",
+    "board/epics/sub/x.md": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n",
+    "board/epics/x.txt": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n",
+    "board/stories/s.md": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n",
+    "other/epics/y.md": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n",
+    "board/epics/.md": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/README.md",
+    "board/epics/sub/x.md",
+    "board/epics/x.txt",
+    "board/stories/s.md",
+    "other/epics/y.md",
+    "board/epics/.md",
+    ""
+   ]
+  },
+  {
+   "name": "head-absent",
+   "why": "an epic absent at the head (the PR deletes it) is passed over",
+   "paths": [
+    "board/epics/gone.md"
+   ]
+  },
+  {
+   "name": "head-fails",
+   "why": "a head read that fails refuses with the path",
+   "fail": [
+    "head board/epics/a.md"
+   ],
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "not-active",
+   "why": "an epic not active at the head is passed over, its bad stage: unread",
+   "head": {
+    "board/epics/a.md": "---\nstatus: draft\nstage: v1.2\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "no-stage",
+   "why": "an active epic with no stage: passes, a stage: line below the front matter included, and the base is never asked for a ref",
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\n---\n# The epic\n",
+    "board/epics/b.md": "---\nstatus: active\n---\n# The epic\nstage: v9.0.0\n"
+   },
+   "paths": [
+    "board/epics/a.md",
+    "board/epics/b.md"
+   ]
+  },
+  {
+   "name": "quoted-empty-stage",
+   "why": "stage: \"\" names no stage, so it passes",
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: \"\"\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "bad-stage-new",
+   "why": "a new active epic with a stage: that is not v<x.y.z> is refused with the line as written, and no ref is asked",
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v1.2  # soon\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "bad-stage-kept",
+   "why": "an epic already active with a bad stage, still bad, goes on: both read as bad",
+   "base": {
+    "board/epics/a.md": "---\nstatus: active\nstage: vbad1\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: vbad2\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "same-stage-active",
+   "why": "an epic already active at the base at the same stage goes on, its quotes off, and no ref is asked",
+   "base": {
+    "board/epics/a.md": "---\nstatus: active\nstage: \"v0.31.0\"\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "moved-stage",
+   "why": "an active epic the PR moves to another stage counts as going active there",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v0.30.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "base-not-active",
+   "why": "an epic at the base that is not active goes active at the head",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/epics/a.md": "---\nstatus: draft\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "rename-kept-heading",
+   "why": "a renamed epic that keeps its heading carries its base copy's active over",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/epics/old.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "renames": {
+    "board/epics/new.md": "board/epics/old.md"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "rename-new-heading",
+   "why": "a rename whose heading changed does not carry active over, so a new epic cannot launder an old one's",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/epics/old.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The old epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "renames": {
+    "board/epics/new.md": "board/epics/old.md"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "rename-no-heading",
+   "why": "a rename with no heading at either end carries nothing over",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/epics/old.md": "---\nstatus: active\nstage: v0.31.0\n---\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n"
+   },
+   "renames": {
+    "board/epics/new.md": "board/epics/old.md"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "rename-from-not-epic",
+   "why": "a rename from a path that is not a board epic carries nothing over, and that path is never read",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/stories/old.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "renames": {
+    "board/epics/new.md": "board/stories/old.md"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "rename-old-absent",
+   "why": "a rename whose old path is absent at the base carries nothing over",
+   "tags": [
+    "v0.29.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "renames": {
+    "board/epics/new.md": "board/epics/old.md"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "from-fails",
+   "why": "a rename lookup that fails refuses with the path",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "fail": [
+    "from board/epics/new.md"
+   ],
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "base-fails",
+   "why": "a base read that fails refuses with the path",
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "fail": [
+    "base board/epics/a.md"
+   ],
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "base-fails-old-path",
+   "why": "a base read of a rename's old path that fails refuses with that path",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "renames": {
+    "board/epics/new.md": "board/epics/old.md"
+   },
+   "fail": [
+    "base board/epics/old.md"
+   ],
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-tag-reached",
+   "why": "a minor stage passes once the base has the tag before it",
+   "tags": [
+    "v0.30.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-tag-above",
+   "why": "a tag above the one before the stage passes too",
+   "tags": [
+    "v0.32.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-tag-below",
+   "why": "a minor stage above the newest tag's next is refused, naming the newest tag",
+   "tags": [
+    "v0.29.0",
+    "v0.29.5"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-no-tag",
+   "why": "with no tag, the refusal says none was found",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-numeric-tags",
+   "why": "tags compare as numbers: v0.10.0 is the newest, above v0.8.0, and 0.9.0, the minor before v0.10.0, is below it",
+   "tags": [
+    "v0.8.0",
+    "v0.10.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.10.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-tag-off-base",
+   "why": "a tag on a commit the base does not contain does not count",
+   "tags": [
+    "v0.29.0"
+   ],
+   "side_tags": [
+    "v0.30.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-tag-names",
+   "why": "only tags named exactly v<x.y.z> count: not -rc1, two fields or a # suffix",
+   "tags": [
+    "v0.29.0",
+    "v0.30.0-rc1",
+    "v0.31",
+    "v9.9.9#x",
+    "V9.0.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-same-stage-active",
+   "why": "an epic at the base already active at the same stage lets another go",
+   "tags": [
+    "v0.29.0"
+   ],
+   "tree": {
+    "board/epics/other.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-same-stage-changed",
+   "why": "a same-stage active epic the PR changes does not count",
+   "tags": [
+    "v0.29.0"
+   ],
+   "tree": {
+    "board/epics/other.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ],
+   "changed": [
+    "board/epics/new.md",
+    "board/epics/other.md"
+   ]
+  },
+  {
+   "name": "minor-same-stage-done",
+   "why": "a same-stage epic that is not active does not count",
+   "tags": [
+    "v0.29.0"
+   ],
+   "tree": {
+    "board/epics/other.md": "---\nstatus: done\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-same-stage-tab",
+   "why": "a status: with a tab before active reads as active in the row, as awk splits it",
+   "tags": [
+    "v0.29.0"
+   ],
+   "tree": {
+    "board/epics/other.md": "---\nstatus:\tactive\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-rows-not-epics",
+   "why": "files under epics/ that are not epics never count: README.md, a subfolder, another suffix",
+   "tags": [
+    "v0.29.0"
+   ],
+   "tree": {
+    "board/epics/README.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n",
+    "board/epics/sub/x.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n",
+    "board/epics/x.txt": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-ticket",
+   "why": "a minor stage under an hld: whose ticket passes is next's to open",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/hld/plan.md": "---\nstatus: agreed\ngrants: [epics]\n---\n# The plan\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\nhld: plan\n---\n# The epic\n",
+    "board/hld/plan.md": "---\nstatus: agreed\ngrants: [epics]\n---\n# The plan\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-no-ticket",
+   "why": "an hld: whose ticket fails leaves the /swarm-dev:epic exit",
+   "tags": [
+    "v0.29.0"
+   ],
+   "base": {
+    "board/hld/plan.md": "---\nstatus: draft\ngrants: [epics]\n---\n# The plan\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\nhld: plan\n---\n# The epic\n",
+    "board/hld/plan.md": "---\nstatus: agreed\ngrants: [epics]\n---\n# The plan\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "minor-hld-slash",
+   "why": "an hld: with a / is no name, so no ticket is asked",
+   "tags": [
+    "v0.29.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\nhld: a/plan\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "zero-zero",
+   "why": "v0.0.0 has nothing before it, so it always passes",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "zero-one",
+   "why": "v0.1.0's stage before is 0.0.0, which no tag still reaches",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.1.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-no-tag",
+   "why": "a major stage needs a real tag: with none it is refused below the highest v0 stage, and a granting hld: gives no ticket",
+   "tree": {
+    "board/epics/old.md": "---\nstatus: done\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "base": {
+    "board/hld/plan.md": "---\nstatus: agreed\ngrants: [epics]\n---\n# The plan\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v1.0.0\nhld: plan\n---\n# The epic\n",
+    "board/hld/plan.md": "---\nstatus: agreed\ngrants: [epics]\n---\n# The plan\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-tag-reached",
+   "why": "a major stage passes once the base's tag reaches the highest v0 stage an epic carries, whatever its status",
+   "tags": [
+    "v0.31.0"
+   ],
+   "tree": {
+    "board/epics/a.md": "---\nstatus: done\nstage: v0.30.0\n---\n# The epic\n",
+    "board/epics/b.md": "---\nstatus: draft\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-tag-below",
+   "why": "a major stage is refused while a v0 stage an epic carries is above the newest tag",
+   "tags": [
+    "v0.30.0"
+   ],
+   "tree": {
+    "board/epics/b.md": "---\nstatus: draft\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-no-epics",
+   "why": "a major stage with no v0 stage at the base compares with 0.0.0, and any tag reaches it",
+   "tags": [
+    "v0.0.1"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-leading-zero",
+   "why": "a stage whose major is 00 is not a v0 stage, as the major compares as text",
+   "tags": [
+    "v0.30.0"
+   ],
+   "tree": {
+    "board/epics/a.md": "---\nstatus: done\nstage: v0.30.0\n---\n# The epic\n",
+    "board/epics/b.md": "---\nstatus: draft\nstage: v00.40.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-two",
+   "why": "v2.0.0 counts v1 stages only",
+   "tags": [
+    "v1.5.0"
+   ],
+   "tree": {
+    "board/epics/a.md": "---\nstatus: done\nstage: v1.5.0\n---\n# The epic\n",
+    "board/epics/b.md": "---\nstatus: draft\nstage: v0.99.0\n---\n# The epic\n",
+    "board/epics/c.md": "---\nstatus: draft\nstage: v2.1.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v2.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-same-stage-active",
+   "why": "a major stage passes with no tag when an epic at the base is active at it",
+   "tree": {
+    "board/epics/other.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "major-same-stage-changed",
+   "why": "that active epic does not count when the PR changes it",
+   "tree": {
+    "board/epics/other.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v1.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ],
+   "changed": [
+    "board/epics/other.md"
+   ]
+  },
+  {
+   "name": "ref-once",
+   "why": "the ref is asked once for two staged epics, and the first refusal ends the check before a third is read",
+   "tags": [
+    "v0.31.0"
+   ],
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n",
+    "board/epics/b.md": "---\nstatus: active\nstage: v0.33.0\n---\n# The epic\n",
+    "board/epics/c.md": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md",
+    "board/epics/b.md",
+    "board/epics/c.md"
+   ]
+  },
+  {
+   "name": "ref-fails",
+   "why": "a ref the reader cannot name refuses with the reader's line",
+   "ref_fail": "cannot fetch origin/main (the fetch timed out after 30s)",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "ref-fails-silent",
+   "why": "a ref that fails with nothing printed says it cannot name the base",
+   "ref_fail": "",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "list-fails",
+   "why": "a base git cannot list refuses with the ref",
+   "ref": "origin/nope",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "show-fails",
+   "why": "an epic at the base git cannot show (a submodule entry) refuses with its path",
+   "gitlinks": [
+    "board/epics/sub.md"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "board-at-root",
+   "why": "a board at the repo's root has its epics under epics/, and board/epics/ is no epic there",
+   "board_rel": "",
+   "tags": [
+    "v0.29.0"
+   ],
+   "tree": {
+    "epics/other.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n",
+    "board/epics/x.md": "---\nstatus: active\nstage: v1.2\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/x.md",
+    "epics/new.md"
+   ]
+  },
+  {
+   "name": "nul-head",
+   "why": "a NUL after active at the head is dropped, as $( ) drops it, so the epic is still checked",
+   "tags": [
+    "v0.29.0"
+   ],
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\u0000\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "nul-base",
+   "why": "a NUL inside active at the base is dropped too, so the epic already active goes on",
+   "base": {
+    "board/epics/a.md": "---\nstatus: act\u0000ive\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/a.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/a.md"
+   ]
+  },
+  {
+   "name": "nul-rows",
+   "why": "a NUL inside active in an epic git shows at the base is dropped, so that epic counts at its stage",
+   "tags": [
+    "v0.29.0"
+   ],
+   "tree": {
+    "board/epics/other.md": "---\nstatus: act\u0000ive\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v0.31.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  },
+  {
+   "name": "overflow-stage",
+   "why": "a major past 2^63-1 wraps negative, as bash's arithmetic does, so neither stage rule runs and P is empty",
+   "head": {
+    "board/epics/new.md": "---\nstatus: active\nstage: v9223372036854775808.0.0\n---\n# The epic\n"
+   },
+   "paths": [
+    "board/epics/new.md"
+   ]
+  }
+ ]
+}

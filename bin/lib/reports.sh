@@ -166,7 +166,7 @@ GH_FRESH=""
 # read from close's copy of the session log once Claude Code deleted it.
 # shellcheck disable=SC2120 # another file's callers pass it
 outcomes_report() {
-  local since="" rows meta="" slug text kind from src prs story_epic got asked finished built
+  local since="" rows meta="" slug text kind from src prs story_epic got asked finished built esc
   [[ -z "${1:-}" || ( "$1" == --since && "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ) ]] \
     || die "usage: swarm.sh outcomes [--since YYYY-MM-DD]"
   [[ -z "${1:-}" ]] || since="$2"
@@ -175,7 +175,9 @@ outcomes_report() {
   # pulls (the github pull URLs its session log names, or - when there is no log to read), then the
   # columns the report prints after attempts as they are: started to drop_at, then subagent_cost_usd and
   # subagent_cost_by_model, which it prints last.
-  rows="$(SWARM_ESCALATE_MODEL="$(policy escalate | cut -d' ' -f2)" binary_run _outcomes-rows "${AGENTS_LOG}" "${EVENTS_LOG}" "${since:-0000-00-00}" \
+  esc="$(binary_run policy escalate)" || die "outcomes: swarm.sh policy escalate could not be read (see above)"
+  read -r _ esc _ <<< "${esc}"
+  rows="$(SWARM_ESCALATE_MODEL="${esc}" binary_run _outcomes-rows "${AGENTS_LOG}" "${EVENTS_LOG}" "${since:-0000-00-00}" \
     "${CLAUDE_PROJECTS}" "${BUILDER_ROLES}" "${SESSIONS_DIR}")" || die "outcomes: reading the logs failed"
   # Per slug: kind (an escalated story's kind: lead is its escalated_from:), risk, every PR of
   # story/<slug> (newest first, as `url state mergedAt createdAt main_merges checks commits closedAt` joined by commas, where

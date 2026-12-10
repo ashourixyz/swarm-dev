@@ -38,6 +38,7 @@ func stepUpFixture(t *testing.T) driveFixture {
 		".swarm/briefs/x.step-up": marker,
 		".swarm/briefs/y.step-up": marker,
 		".swarm/state/tab1":       "w1:p2 builder\n",
+		".swarm/state/e":          "w1:p3 conductor\n",
 	}, driveRow(at, "step-up:failed", "x", "w8E:p2", "ok (start failed) ~~ version=0.40.0"),
 		driveRow(at, "step-up:failed", "y", "w8E:p2", "ok (start failed) ~~ version=0.40.0"),
 		driveRow(time.Now(), "tidy", "-", "-", "ok"))
@@ -125,7 +126,7 @@ func TestStallsFailedStepUpLine(t *testing.T) {
 		}
 		var out, errs strings.Builder
 		c := &call{stdout: &out, stderr: &errs, frame: f.frame(), store: store.Files{}}
-		if code := stallsCmd(c, driveHost{t}, stallsRepo{}, driveHerdr{list: tc.herdr}); code != 0 || out.String() != tc.want {
+		if code := stallsCmd(c, driveHost{t: t}, stallsRepo{}, driveHerdr{list: tc.herdr}); code != 0 || out.String() != tc.want {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want %q", name, code, out.String(), errs.String(), tc.want)
 		}
 	}

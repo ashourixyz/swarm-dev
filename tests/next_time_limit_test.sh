@@ -191,8 +191,8 @@ check "a slow herdr agent read: next asks herdr for no conductor start" "0" "$(s
 
 # --- A no-agent step while a conductor works decides its starts as a wait does. n1, in e1, started
 # and its builder closed with no agent since. The repo's origin read (conductors_queued's) is slow and
-# uses the deadline up: the cut origin read is said to be cut, not missing, and b1's conductor is not
-# started, but named, never skipped silently.
+# uses the deadline up: the cut origin read is said to be cut, not missing, on a not checked: line in
+# place of the repo's queued: lines, and b1's conductor is not started, but named, never skipped silently.
 printf -- '---\nstatus: ready\nkind: code\nepic: e1\n---\n' > "${p}/docs/stories/n1.md"
 mkdir -p "${p}-wt/n1"; echo "w:9 n1" >> "${p}/.swarm/state/tab"
 printf '2026-10-26T10:00:00Z\tstory\tn1\t-\tok\n2026-10-26T10:30:00Z\tclose\tn1\t-\tok\n' >> "${p}/.swarm/events.tsv"
@@ -204,8 +204,8 @@ check "a no-agent step after a slow origin read: next's step comes first" "no-ag
 check "a slow origin read is cut, not waited for" "not waited for" "$(waited origin)"
 check "a slow origin read: next names it skipped" "gh repo view" "$(named "gh repo view")"
 check "a slow origin read: next says the read was cut, not that the origin is missing" \
-  "the read of ${p}'s GitHub origin was cut at the report's deadline, so its PRs waiting for a review are unknown" \
-  "$(grep -o "the read of .*GitHub origin.*" <<< "${ERR}" || grep 'GitHub origin' <<< "${ERR}" || echo "(none)")"
+  "not checked: proj's open PRs waiting for a review (gh repo view cut at ${ORIGIN_LIMIT} s) (conduct-e1)" \
+  "$(grep '^not checked: ' <<< "${OUT}" || grep 'GitHub origin' <<< "${ERR}" || echo "(none)")"
 check "a no-agent step after a slow origin read: next starts no conductor, names it and says to run next again" "said" "$(fail_closed)"
 
 # --- A conductor start slower than the deadline. Every read is fast and the deadline is twice what the

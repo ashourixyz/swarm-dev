@@ -93,6 +93,15 @@ project "${p}" "stall_minutes = 0"
 check "stall_minutes must be a positive whole number" "yes" "$(fails_with 'config:1: stall_minutes must be' run "${p}" config)"
 project "${p}" "stall_minutes = 45"
 check "stall_minutes is read" "45" "$(run "${p}" config stall_minutes)"
+# watch_poll: if its file is dropped, its check loosened, or its value no longer read, one of these goes red.
+check "watch_poll ships at 60" "60" "$(project "${p}"; run "${p}" config watch_poll)"
+project "${p}" "watch_poll = 180"
+check "watch_poll is read" "180" "$(run "${p}" config watch_poll)"
+for v in 0 -1 abc 2.5; do
+  project "${p}" "watch_poll = ${v}"
+  check "watch_poll = ${v} is refused, naming file and line" "yes" \
+    "$(fails_with "${p}/.claude/swarm/config:1: watch_poll must be a positive whole number" run "${p}" config)"
+done
 check "codex_minutes ships on, at 10" "10" "$(project "${p}"; run "${p}" config codex_minutes)"
 for v in 0 abc; do
   project "${p}" "codex_minutes = ${v}"

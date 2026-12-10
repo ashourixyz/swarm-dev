@@ -171,7 +171,8 @@ func TestScarReviewReportsEachVerdict(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q", code, errs)
 	}
 	want := []string{
-		"Lead notes on swarm-dev, read on this machine against 9.9.0 and the release notes since 9.8.0:",
+		"Lead notes on swarm-dev, read on this machine against 9.9.0 and the release notes since 9.8.0; " +
+			"no check lines, as this machine holds no install of 9.8.0 to find the docs lines that changed:",
 		"  covered: memory:covered.md (Slow local tests): by https://github.com/o/r/pull/80, as both name https://github.com/o/r/issues/77: " +
 			"v9.9.0: - Local tests run in the binary (https://github.com/o/r/pull/80), which closes https://github.com/o/r/issues/77.",
 		`  unclear: user-claude:2 "- Set queue_minutes to 5 by hand.": may be covered by https://github.com/o/r/pull/81, as both name queue_minutes: ` +
@@ -179,7 +180,7 @@ func TestScarReviewReportsEachVerdict(t *testing.T) {
 		`  unclear: user-claude:4 "- Retry swarm.sh merge on a network failure: see o/r#90.": may be covered by AGENTS.md:2, as both name https://github.com/o/r/pull/90: ` +
 			"- A merge retries its read (https://github.com/o/r/pull/90).",
 		"  still needed: memory:needed.md (Restart idle reviewers)",
-		"Lead notes: 1 covered, 2 unclear, 1 still needed, of 4 that name swarm-dev (memory notes left out, with no swarm-dev word: 1). " +
+		"Lead notes: 1 covered, 2 unclear, 0 to check, 1 still needed, of 4 that name swarm-dev (memory notes left out, with no swarm-dev word: 1). " +
 			"Delete a covered one: swarm.sh _scar-review delete <id>. Draft an issue for a still-needed one: swarm.sh _scar-review issue <id>.",
 	}
 	if got := strings.Split(strings.TrimSuffix(out, "\n"), "\n"); strings.Join(got, "\n") != strings.Join(want, "\n") {
@@ -194,10 +195,105 @@ func TestScarReviewReportsEachVerdict(t *testing.T) {
 	}
 }
 
+// scarReviewWrite writes each file of files, its path under root, making its folders.
+func scarReviewWrite(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for p, body := range files {
+		p = filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// If a note that quotes swarm.sh finish, and cites no PR, stops being listed check beside the changed
+// docs line that names `finish`, the lead's notes on behaviour the docs now cover are all still needed.
+// If a docs line the older version held already counts as changed, a note whose command no changed
+// line names (swarm.sh tidy) is listed check too. If two notes that share only a PR number are unclear
+// for that alone, a PR they both cite as history reads as a fix. If a flag stops being matched with its
+// command, or a word such as review-finished or prose "finish" counts as the command, the line names
+// the wrong thing. If the review takes a folder beside the install as the old version when its
+// plugin.json names another, or stops taking the notes' from as --since, or --since takes a path, it
+// compares the wrong docs. Each goes red here.
+func TestScarReviewChecksNotesByBehaviour(t *testing.T) {
+	f := scarReviewSetup(t)
+	agents := "# AGENTS.md\n- A merge retries its read (https://github.com/o/r/pull/90).\n- `swarm.sh tidy` closes empty panes.\n"
+	scarReviewWrite(t, f.root, map[string]string{
+		"9.8.0/.claude-plugin/plugin.json": `{"version": "9.8.0"}`,
+		"9.8.0/AGENTS.md":                  agents,
+		"9.8.0/docs/running.md":            "# Running\nNothing here names a PR.\n",
+		"9.7.0/.claude-plugin/plugin.json": `{"version": "9.6.0"}`,
+		"9.7.0/AGENTS.md":                  "# AGENTS.md\n",
+		"plugin/AGENTS.md":                 agents + "- When builds finish, review-finished is logged.\n",
+		"plugin/docs/running.md": "# Running\nNothing here names a PR.\n- `finish <slug>` moves the epic file to `done/`.\n" +
+			"- `swarm.sh merge --release` refuses a patch with no fix.\n",
+	})
+	scarReviewWrite(t, f.memory, map[string]string{
+		"finish.md":  "---\nname: Finish emptied epics by hand\n---\nOnce an epic's stories are gone, run `swarm.sh finish <slug>` myself.\n",
+		"tidy.md":    "---\nname: Tidy hourly\n---\nRun swarm.sh tidy by hand each hour.\n",
+		"share-a.md": "---\nname: Slow retry\n---\nswarm-dev retries slowly; see o/r#90.\n",
+		"share-b.md": "---\nname: Docs PR\n---\nswarm-dev's docs PR was o/r#90.\n",
+		"release.md": "---\nname: Patch releases\n---\nswarm.sh merge --release refuses a patch: bump by hand.\n",
+	})
+	code, out, errs := f.run(t, "", "--since", "9.8.0")
+	if code != 0 || errs != "" {
+		t.Fatalf("exit %d, stderr %q", code, errs)
+	}
+	want := []string{
+		"Lead notes on swarm-dev, read on this machine against 9.9.0's docs alone (no release notes were given); " +
+			"check lines name the docs lines changed since 9.8.0:",
+		"  check: memory:finish.md (Finish emptied epics by hand): read docs/running.md:3, as both name swarm.sh finish: " +
+			"- `finish <slug>` moves the epic file to `done/`.",
+		"  check: memory:release.md (Patch releases): read docs/running.md:4, as both name swarm.sh merge --release: " +
+			"- `swarm.sh merge --release` refuses a patch with no fix.",
+		`  check: user-claude:4 "- Retry swarm.sh merge on a network failure: see o/r#90.": read docs/running.md:4, as both name swarm.sh merge: ` +
+			"- `swarm.sh merge --release` refuses a patch with no fix.",
+		"  still needed: memory:covered.md (Slow local tests)",
+		"  still needed: memory:needed.md (Restart idle reviewers)",
+		"  still needed: memory:share-a.md (Slow retry)",
+		"  still needed: memory:share-b.md (Docs PR)",
+		"  still needed: memory:tidy.md (Tidy hourly)",
+		`  still needed: user-claude:2 "- Set queue_minutes to 5 by hand."`,
+		"Lead notes: 0 covered, 0 unclear, 3 to check, 6 still needed, of 9 that name swarm-dev (memory notes left out, with no swarm-dev word: 1). " +
+			"Delete a covered one: swarm.sh _scar-review delete <id>. Draft an issue for a still-needed one: swarm.sh _scar-review issue <id>.",
+	}
+	if got := strings.TrimSuffix(out, "\n"); got != strings.Join(want, "\n") {
+		t.Errorf("report:\n%s\nwant:\n%s", got, strings.Join(want, "\n"))
+	}
+
+	code, out, _ = f.run(t, scarReviewNotesFix, "--notes", "-", "--upgrade")
+	for _, line := range []string{
+		"Lead notes on swarm-dev, read on this machine against 9.9.0 and the release notes since 9.8.0; check lines name the docs lines changed since 9.8.0:\n",
+		"\n  covered: memory:covered.md: by https://github.com/o/r/pull/80",
+		"\n  check: memory:finish.md: read docs/running.md:3, as both name swarm.sh finish: ",
+	} {
+		if code != 0 || !strings.Contains(out, line) {
+			t.Errorf("--notes with no --since: exit %d, stdout %q; want %q, the notes' from taken as --since", code, out, line)
+		}
+	}
+
+	for _, since := range []string{"9.7.0", "9.6.0"} {
+		code, out, _ = f.run(t, "", "--since", since)
+		if code != 0 || !strings.Contains(out, "; no check lines, as this machine holds no install of "+since+" to find the docs lines that changed:\n") ||
+			strings.Contains(out, "  check: ") {
+			t.Errorf("--since %s, a folder whose plugin.json names another version or no folder: exit %d, stdout %q; want no check lines, saying why", since, code, out)
+		}
+	}
+	for _, args := range [][]string{{"--since", "../9.8.0"}, {"--since"}, {"--since", "9.8.0", "delete", "memory:tidy.md"}} {
+		if code, _, errs := f.run(t, "", args...); code != exitUsage || !strings.Contains(errs, scarReviewUsage) {
+			t.Errorf("%q: exit %d, stderr %q; want it refused with the usage", args, code, errs)
+		}
+	}
+}
+
 // If --upgrade prints a note's name or a line's text, upgrade's log keeps a copy of the lead's private
 // notes; if it stops printing nothing when no note or line names swarm-dev, an upgrade prints an empty
-// report in the middle of its block; if the report stops saying it read no release notes, a report
-// against the docs alone reads as one against a release. Each goes red here.
+// report in the middle of its block; if the report stops saying it read no release notes, or why it has
+// no check lines, a report against the docs alone reads as one against a release, or as one where no
+// note matched a changed docs line. Each goes red here.
 func TestScarReviewUpgradeFormAndNoNotes(t *testing.T) {
 	f := scarReviewSetup(t)
 	code, out, _ := f.run(t, scarReviewNotesFix, "--notes", "-", "--upgrade")
@@ -219,8 +315,9 @@ func TestScarReviewUpgradeFormAndNoNotes(t *testing.T) {
 		t.Errorf("--if-any with no swarm-dev note: exit %d, stdout %q; want 0 and nothing", code, out)
 	}
 	code, out, _ = f.run(t, "")
-	if code != 0 || !strings.HasPrefix(out, "Lead notes on swarm-dev, read on this machine against 9.9.0's docs alone (no release notes were given):\n") ||
-		!strings.Contains(out, "Lead notes: 0 covered, 0 unclear, 0 still needed, of 0 that name swarm-dev (memory notes left out, with no swarm-dev word: 1). ") {
+	if code != 0 || !strings.HasPrefix(out, "Lead notes on swarm-dev, read on this machine against 9.9.0's docs alone (no release notes were given); "+
+		"no check lines, as no older version was named (--since <version>):\n") ||
+		!strings.Contains(out, "Lead notes: 0 covered, 0 unclear, 0 to check, 0 still needed, of 0 that name swarm-dev (memory notes left out, with no swarm-dev word: 1). ") {
 		t.Errorf("no notes and no release notes: exit %d, stdout %q", code, out)
 	}
 }

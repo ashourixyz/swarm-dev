@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,16 +16,21 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/drive"
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
 // driveStub is the bin/swarm.sh the drive's tests run each form through. It logs each call's
 // arguments, one line a call, to bin/log beside it. A close then logs each kept report it finds
 // under .swarm/drive/reports/ as `kept <file>`, and writes the ok close line swarm.sh's main writes
-// to events.tsv. A form named on a line of bin/block waits there until bin/release exists.
+// to events.tsv. A form named on a line of bin/block waits there until bin/release exists. A call
+// whose first two arguments are a line of bin/fail exits 1.
 const driveStub = `#!/usr/bin/env bash
 dir="$(dirname "$0")"
 echo "$*" >> "$dir/log"
+if [ -f "$dir/fail" ] && grep -qxF -- "$1 $2" "$dir/fail"; then exit 1; fi
 if [ "$1" = close ]; then
   for f in "$SWARM_PROJECT"/.swarm/drive/reports/*.md; do
     if [ -f "$f" ]; then echo "kept $(basename "$f")" >> "$dir/log"; fi
@@ -46,27 +53,83 @@ const driveAgo = 2 * time.Hour
 // driveIdleList is herdr's agent list with conductor conduct-e idle in pane w1:p1.
 const driveIdleList = `{"result":{"agents":[{"name":"conduct-e","pane_id":"w1:p1","agent_status":"idle"}]}}`
 
-// driveHerdr is a herdr whose agent list is list.
+// driveRepo is a git where each checkout's origin is github.com/o/<the folder's name>, but bare has
+// no origin, and every other call gives nothing.
+type driveRepo struct {
+	stallsRepo
+	bare string
+}
+
+func (r driveRepo) Run(call iface.GitCall) (iface.GitResult, error) {
+	if call.Args[0] != "remote" {
+		return iface.GitResult{}, nil
+	}
+	if call.Dir == r.bare {
+		return iface.GitResult{Code: 2, Stderr: "error: No such remote 'origin'\n"}, nil
+	}
+	return iface.GitResult{Stdout: "https://github.com/o/" + filepath.Base(call.Dir) + ".git\n"}, nil
+}
+
+// driveNoAgents is herdr's agent list with no agent in it.
+const driveNoAgents = `{"result":{"agents":[]}}`
+
+// herdrList is the fixture's herdr agent list, driveNoAgents when it sets none.
+func (f driveFixture) herdrList() string {
+	if f.herdr == "" {
+		return driveNoAgents
+	}
+	return f.herdr
+}
+
+// driveHerdr is a herdr whose agent list is list, and whose every pane shows pane, or whose pane read
+// is cut short when cut is set.
 type driveHerdr struct {
 	iface.AgentRunner
-	list string
+	list, pane string
+	cut        bool
 }
 
 func (h driveHerdr) Agents(time.Duration) ([]byte, error) { return []byte(h.list), nil }
 
-// driveHost is a gh the tick must not read: no fixture story has a findings file.
-type driveHost struct{ t *testing.T }
+func (h driveHerdr) ReadPane(string, time.Duration) (string, bool, error) {
+	if h.cut {
+		return "", true, errors.New("herdr agent read was cut short")
+	}
+	return h.pane, false, nil
+}
+
+// driveHost is a gh whose one read is the open PR list the tick reads before it collects a report,
+// which gives prs[<owner/repo>] (none for a repo prs does not name). Any other gh call fails the test:
+// no fixture story has a findings file.
+type driveHost struct {
+	t   *testing.T
+	prs map[string]string
+}
+
+// driveOpenList is the gh pr list call the tick reads a repo's open PRs with, past its -R <repo>.
+var driveOpenList = []string{"--state", "open", "--limit", stallsPRLimit, "--json", "url,headRefName,isCrossRepository"}
 
 func (h driveHost) Run(_ context.Context, args ...string) iface.GhResult {
+	if len(args) > 3 && args[0] == "pr" && args[1] == "list" && args[2] == "-R" && slices.Equal(args[4:], driveOpenList) {
+		if list, ok := h.prs[args[3]]; ok {
+			return iface.GhResult{Stdout: []byte(list)}
+		}
+		return iface.GhResult{Stdout: []byte("[]")}
+	}
 	h.t.Errorf("gh was run: %q", args)
 	return iface.GhResult{Exit: 1}
 }
 
 // driveFixture is a project and the plugin root whose bin/swarm.sh is driveStub.
 type driveFixture struct {
-	t          *testing.T
-	home, proj string
-	herdr      string // herdr's agent list
+	t           *testing.T
+	home, proj  string
+	herdr       string            // herdr's agent list, "" for one that lists no agent (driveNoAgents)
+	pane        string            // what every pane herdr reads shows
+	paneCut     bool              // every pane read is cut short
+	prs         map[string]string // gh's open PR list of each owner/repo, none for a repo it does not name
+	bare        string            // a checkout with no origin (driveRepo)
+	boardInRepo bool              // the board is in the project's repo, so a finish PR opens there
 }
 
 // driveRow is an events.tsv line at at.
@@ -106,8 +169,9 @@ func newDriveFixture(t *testing.T, files map[string]string, rows ...string) driv
 
 // frame is the fixture's frame, as bin/swarm.sh hands it over.
 func (f driveFixture) frame() frame {
-	return frame{home: f.home, project: f.proj, board: filepath.Join(f.proj, "docs"),
-		settings: []setting{{key: "queue_minutes", value: "30"}, {key: "tidy_minutes", value: "60"}}}
+	return frame{home: f.home, project: f.proj, board: filepath.Join(f.proj, "docs"), boardInRepo: f.boardInRepo,
+		settings: []setting{{key: "queue_minutes", value: "30"}, {key: "tidy_minutes", value: "60"},
+			{key: reposDirKey, value: filepath.Join(f.home, "repos")}}}
 }
 
 // driveRun is what one tick left.
@@ -122,7 +186,7 @@ func (f driveFixture) tick(args ...string) driveRun {
 	f.t.Helper()
 	var out, errs bytes.Buffer
 	c := &call{args: append([]string{driveTickArg}, args...), stdout: &out, stderr: &errs, frame: f.frame(), store: store.Files{}}
-	code := driveCmd(c, driveHost{f.t}, stallsRepo{}, driveHerdr{list: f.herdr})
+	code := driveCmd(c, driveHost{t: f.t, prs: f.prs}, driveRepo{bare: f.bare}, driveHerdr{list: f.herdrList(), pane: f.pane, cut: f.paneCut})
 	if b, err := os.ReadFile(f.pidFile()); err == nil && strings.TrimSpace(string(b)) == strconv.Itoa(os.Getpid()) {
 		f.t.Errorf("the tick left its pid in %s", f.pidFile())
 	}
@@ -155,14 +219,15 @@ func drivePinAfter(t *testing.T, d time.Duration) {
 }
 
 // driveBoard is a board with conductor conduct-r's report nobody collected, epic f active with its
-// stories all gone, and epic e active with story s ready, whose conductor conduct-e runs in pane w1:p1.
+// stories all gone, and epic e active with story s ready, whose conductor conduct-e runs in pane w1:p1,
+// in the tab named for e.
 func driveBoard() map[string]string {
 	return map[string]string{
 		".swarm/conduct-r.report.md": "r merged everything\n",
 		"docs/epics/f.md":            "---\nstatus: active\n---\n\n# f\n",
 		"docs/epics/e.md":            "---\nstatus: active\n---\n\n# e\n",
 		"docs/stories/s.md":          "---\nstatus: ready\nepic: e\nkind: code\n---\n\n# s\n",
-		".swarm/state/tab1":          "w1:p1 conductor\n",
+		".swarm/state/e":             "w1:p1 conductor\n",
 	}
 }
 
@@ -216,6 +281,155 @@ func TestDriveTickRunsEachFormOnce(t *testing.T) {
 
 // drive10Minutes is drive.TickMinutes as a duration, written out so a change there goes red here.
 const drive10Minutes = 10 * time.Minute
+
+// driveEpicsBoard is a board with active epics a, b and c, each with a ready story, where c's conductor
+// runs (its tab record, in the tab named for c). Its tidy ran now, so no tidy is due.
+func driveEpicsBoard(t *testing.T) driveFixture {
+	t.Helper()
+	files := map[string]string{".swarm/state/c": "w1:p9 conductor\n"}
+	for _, e := range []string{"a", "b", "c"} {
+		files["docs/epics/"+e+".md"] = "---\nstatus: active\n---\n\n# " + e + "\n"
+		files["docs/stories/"+e+"1.md"] = "---\nstatus: ready\nepic: " + e + "\nkind: code\n---\n\n# " + e + "1\n"
+	}
+	return newDriveFixture(t, files, driveRow(time.Now(), "tidy", "-", "-", "ok"))
+}
+
+// driveConducts is the conduct forms the stub logged.
+func (f driveFixture) driveConducts() []string {
+	var out []string
+	for _, l := range f.log() {
+		if strings.HasPrefix(l, "conduct ") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// If the drive started no conductor for an epic next names, started two in one tick, started one for
+// an epic whose conductor runs, started the same epic again once its conductor's tab record is there,
+// or did not log the start, a row here goes red.
+func TestDriveStartsOneConductorATick(t *testing.T) {
+	f := driveEpicsBoard(t)
+	r := f.tick()
+	if got := f.driveConducts(); !slices.Equal(got, []string{"conduct a"}) || r.stdout != "drive: conduct a\n" {
+		t.Errorf("the first tick started %q and printed %q (stderr %q); want conduct a alone", got, r.stdout, r.stderr)
+	}
+	events, err := os.ReadFile(filepath.Join(f.proj, ".swarm", "events.tsv"))
+	if err != nil || !regexp.MustCompile(`(?m)\tdrive\tconduct\t[^\t]+\tok ~~ on=a$`).Match(events) {
+		t.Errorf("events.tsv holds %q (%v); want a drive conduct ok line on a", events, err)
+	}
+	// start_conductor writes a's tab record; the stub does not.
+	if err := os.WriteFile(filepath.Join(f.proj, ".swarm", "state", "a"), []byte("w1:p5 conductor\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	drivePinAfter(t, drive10Minutes+time.Minute)
+	r = f.tick()
+	if got := f.driveConducts(); !slices.Equal(got, []string{"conduct a", "conduct b"}) || r.stdout != "drive: conduct b\n" {
+		t.Errorf("the next tick left %q started and printed %q (stderr %q); want conduct b after conduct a", got, r.stdout, r.stderr)
+	}
+	f.unlocked()
+}
+
+// If --load-held stopped holding a conductor start, or held it with no need line for each epic, an
+// overloaded machine would take a new conductor or the lead would not know why none started: this goes red.
+func TestDriveLoadHeldStartsNoConductor(t *testing.T) {
+	f := driveEpicsBoard(t)
+	r := f.tick(driveLoadHeld)
+	want := "need: load: over max_load, so no conductor is started for epic a\n" +
+		"need: load: over max_load, so no conductor is started for epic b\n"
+	if got := f.driveConducts(); len(got) != 0 || r.code != driveNeedExit || r.stdout != want {
+		t.Errorf("with --load-held: started %q, exit %d, stdout %q, stderr %q; want none, exit %d, %q", got, r.code, r.stdout, r.stderr, driveNeedExit, want)
+	}
+	f.unlocked()
+}
+
+// If an epic whose start failed last tick came first again, the epics after it would never start; if
+// a conductor started for an epic whose collected report is newer than every board change, it would
+// stop as the last did, tick after tick; if one started while a running conductor's pane shows it
+// stopped on an API error or an expired login, or one whose pane read was cut short, it would stop the
+// same way; if a stopped conductor that has reported (the backlog's, or one whose name is cut) held
+// every start, the board would wait on a conductor that is done. Each goes red.
+func TestDriveConductorStartPassesOver(t *testing.T) {
+	f := driveEpicsBoard(t)
+	if err := os.WriteFile(filepath.Join(f.home, "bin", "fail"), []byte("conduct a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.tick()
+	drivePinAfter(t, drive10Minutes+time.Minute)
+	f.tick()
+	if got := f.driveConducts(); !slices.Equal(got, []string{"conduct a", "conduct b"}) {
+		t.Errorf("after a's start failed the ticks started %q; want conduct a, then conduct b", got)
+	}
+
+	g := driveEpicsBoard(t)
+	report := filepath.Join(g.proj, ".swarm", "conduct-a.report.md")
+	at := time.Now().Add(-time.Hour)
+	if err := os.WriteFile(report, []byte("a stopped\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(report, at, at); err != nil {
+		t.Fatal(err)
+	}
+	// The folders as old as their files: a story added or removed since the report would make it newer.
+	past := time.Now().Add(-driveAgo)
+	for _, dir := range []string{"stories", "epics"} {
+		if err := os.Chtimes(filepath.Join(g.proj, "docs", dir), past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	collected := driveRow(time.Now().Add(-30*time.Minute), "close", "conduct-a", "-", "ok")
+	if err := os.WriteFile(filepath.Join(g.proj, ".swarm", "events.tsv"), []byte(collected+driveRow(time.Now(), "tidy", "-", "-", "ok")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := g.tick()
+	want := "need: conduct: no conductor started for epic a: no story or epic changed after " + report +
+		", so a new one would stop as the last did; read it\ndrive: conduct b\n"
+	if got := g.driveConducts(); !slices.Equal(got, []string{"conduct b"}) || r.stdout != want {
+		t.Errorf("with a's collected report newest: started %q, stdout %q, stderr %q; want conduct b, %q", got, r.stdout, r.stderr, want)
+	}
+	f.unlocked()
+	g.unlocked()
+	apiError := "❯ Read the brief and follow it.\n⏺ API Error: 500 Internal server error\n"
+	for kind, pane := range map[string]string{
+		"stopped on an API error, which would stop a new one too":                                           apiError,
+		"stopped on an expired login, which would stop a new one too":                                       "❯ Read the brief and follow it.\n⏺ Login expired · Please run /login\n",
+		"'s pane could not be read, so whether it stopped on an expired login or an API error is not known": "",
+	} {
+		h := driveEpicsBoard(t)
+		h.herdr = `{"result":{"agents":[{"name":"conduct-c","pane_id":"w1:p9","agent_status":"idle"}]}}`
+		h.pane, h.paneCut = pane, pane == ""
+		r := h.tick()
+		sep := " "
+		if strings.HasPrefix(kind, "'") {
+			sep = ""
+		}
+		want := "need: conduct: no conductor started: conduct-c" + sep + kind + "\n"
+		if got := h.driveConducts(); len(got) != 0 || r.stdout != want {
+			t.Errorf("with conduct-c's pane %q: started %q, stdout %q, stderr %q; want none, %q", pane, got, r.stdout, r.stderr, want)
+		}
+		h.unlocked()
+	}
+	// The backlog's conductor, and one whose epic's name is cut, write their reports under their group.
+	long := "a-very-long-epic-name-that-is-cut-short"
+	for _, group := range []string{"backlog", long} {
+		h := driveEpicsBoard(t)
+		name := drive.BacklogConductor(h.proj)
+		if group != "backlog" {
+			name = next.FrontConductor(group)
+		}
+		report := filepath.Join(h.proj, ".swarm", "conduct-"+group+".report.md")
+		if err := os.WriteFile(report, []byte("done\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		h.herdr = `{"result":{"agents":[{"name":"` + name + `","pane_id":"w1:p9","agent_status":"idle"}]}}`
+		h.pane = apiError
+		h.tick()
+		if got := h.driveConducts(); !slices.Equal(got, []string{"conduct a"}) {
+			t.Errorf("with %s reported and stopped on an API error: started %q; want conduct a", name, got)
+		}
+		h.unlocked()
+	}
+}
 
 // If the tick stops reading when a tidy last ran, or a not-due tick runs anything (reconcile and
 // unblock too), this goes red.
@@ -491,6 +705,164 @@ func TestDriveReportCollectedUnderFullName(t *testing.T) {
 	f.unlocked()
 }
 
+// driveHeldBoard is a board in the project's repo (o/proj) where conductor conduct-r has reported,
+// with story r1 of epic r still on it, in repo o/app, and story x1 of another epic, in o/proj. Its
+// tidy ran now, so no tidy is due.
+func driveHeldBoard(t *testing.T) driveFixture {
+	t.Helper()
+	files := map[string]string{
+		".swarm/conduct-r.report.md": "r is done\n",
+		"docs/epics/r.md":            "---\nstatus: active\n---\n\n# r\n",
+		"docs/stories/r1.md":         "---\nstatus: blocked\nepic: r\nrepo: app\nkind: code\n---\n\n# r1\n",
+		"docs/stories/x1.md":         "---\nstatus: blocked\nepic: x\nkind: code\n---\n\n# x1\n",
+		".swarm/state/tab1":          "w1:p1 conductor\n",
+	}
+	f := newDriveFixture(t, files, driveRow(time.Now(), "tidy", "-", "-", "ok"))
+	f.boardInRepo = true
+	return f
+}
+
+// driveConductorR is herdr's agent list with conduct-r in the project's pane w1:p1, in status.
+func driveConductorR(status string) string {
+	return `{"result":{"agents":[{"name":"conduct-r","pane_id":"w1:p1","agent_status":"` + status + `"}]}}`
+}
+
+// drivePRs is gh pr list's JSON for open PRs of repo on heads, numbered from 1.
+func drivePRs(repo string, heads ...string) string {
+	var prs []string
+	for i, h := range heads {
+		prs = append(prs, fmt.Sprintf(`{"url":"https://github.com/%s/pull/%d","headRefName":%q,"isCrossRepository":false}`, repo, i+1, h))
+	}
+	return "[" + strings.Join(prs, ",") + "]"
+}
+
+// driveCloseRows are the drive's close lines in f's events.tsv, each as its outcome and on= field.
+func driveCloseRows(t *testing.T, f driveFixture) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(f.proj, ".swarm", "events.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if row := strings.Split(l, "\t"); len(row) > 3 && row[1] == driveEvent && row[2] == driveCloseCmd {
+			out = append(out, eventsoutcome.Outcome(row)+" on="+eventsoutcome.Fields(row)[driveOnField])
+		}
+	}
+	return out
+}
+
+// driveIdleLine is what next's front lines say for f's uncollected conduct-r report, or "".
+func driveIdleLine(t *testing.T, f driveFixture) string {
+	t.Helper()
+	var out, errs bytes.Buffer
+	c := &call{stdout: &out, stderr: &errs, frame: f.frame(), store: store.Files{}}
+	if code := nextFront(c); code != 0 {
+		t.Fatalf("_next-front: exit %d, stderr %q", code, errs.String())
+	}
+	for _, l := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(l, "idle: conductor conduct-r has reported (") {
+			return l
+		}
+	}
+	return ""
+}
+
+// If the drive stops closing a reported conductor whose epic holds nothing open, it never collects
+// one. If it matches a PR in the wrong repo (r1's branch in the project's repo, where r1's PRs are not,
+// or the finish branch in r1's repo, where no finish PR opens), counts another epic's story PR as its
+// own, or reads the project's PRs for a board outside any repo (a notes vault, with no origin), it
+// holds a conductor open on nothing. If it stops logging the close, or next keeps its idle: line,
+// the lead is told to collect it again. Each case goes red.
+func TestDriveCollectsAConductorHoldingNothing(t *testing.T) {
+	cases := []struct {
+		name        string
+		prs         map[string]string
+		boardInRepo bool
+	}{
+		{"PRs in other repos", map[string]string{"o/proj": drivePRs("o/proj", "story/r1", "story/x1"), "o/app": drivePRs("o/app", "board/finish-r")}, true},
+		{"a board outside any repo", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := driveHeldBoard(t)
+			f.herdr, f.prs, f.boardInRepo = driveConductorR("idle"), tc.prs, tc.boardInRepo
+			if !tc.boardInRepo {
+				f.bare = f.proj
+			}
+			r := f.tick()
+			if got := f.log(); !slices.Contains(got, "close conduct-r") {
+				t.Errorf("a reported conductor holding nothing open: the tick ran %q, stdout %q, stderr %q; want close conduct-r", got, r.stdout, r.stderr)
+			}
+			if got, want := driveCloseRows(t, f), []string{"ok on=conduct-r"}; !slices.Equal(got, want) {
+				t.Errorf("events.tsv's drive close lines are %q; want %q", got, want)
+			}
+			if l := driveIdleLine(t, f); l != "" {
+				t.Errorf("next still says %q after the drive collected the report", l)
+			}
+			f.unlocked()
+		})
+	}
+}
+
+// If the drive closes a reported conductor while a story of its epic has an open PR (on its branch, or
+// the PR its prs: names), its epic's finish PR is open, or its pane runs a turn (working, or blocked on
+// a prompt), the conductor stops watching work still in flight. If it does when herdr or gh cannot be
+// read, or a prs: word cannot be read as a PR, an unread hold counts as none. If
+// next's idle: line for it goes, the lead is no longer told to collect it. Each case goes red.
+func TestDriveLeavesAConductorHoldingWorkOpen(t *testing.T) {
+	cases := []struct {
+		name, herdr string
+		prs         map[string]string
+		r1          string // r1's front matter in place of driveHeldBoard's, "" to keep it
+	}{
+		{"its story's PR", driveConductorR("idle"), map[string]string{"o/app": drivePRs("o/app", "story/r1")}, ""},
+		{"its finish PR", driveConductorR("idle"), map[string]string{"o/proj": drivePRs("o/proj", "board/finish-r")}, ""},
+		{"a running turn", driveConductorR("working"), nil, ""},
+		{"a turn blocked on a prompt", driveConductorR("blocked"), nil, ""},
+		{"herdr unread", "herdr is down", nil, ""},
+		{"gh unread", driveConductorR("idle"), map[string]string{"o/app": "not a PR list"}, ""},
+		{"the PR its prs: names", driveConductorR("idle"), map[string]string{"o/lib": drivePRs("o/lib", "combined")},
+			"status: review\nepic: r\nrepo: app\nprs: [https://github.com/o/lib/pull/1]\nkind: code"},
+		{"a prs: word that is no PR URL", driveConductorR("idle"), nil, "status: review\nepic: r\nrepo: app\nprs: soon\nkind: code"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := driveHeldBoard(t)
+			f.herdr, f.prs = tc.herdr, tc.prs
+			if tc.r1 != "" {
+				if err := os.WriteFile(filepath.Join(f.proj, "docs", "stories", "r1.md"), []byte("---\n"+tc.r1+"\n---\n\n# r1\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			r := f.tick()
+			if got := f.log(); slices.Contains(got, "close conduct-r") || len(driveCloseRows(t, f)) != 0 {
+				t.Errorf("a reported conductor holding %s: the tick ran %q and logged %q; want no close", tc.name, got, driveCloseRows(t, f))
+			}
+			if strings.Contains(r.stdout, "conduct-r") {
+				t.Errorf("a reported conductor holding %s: the tick printed %q; want nothing about it", tc.name, r.stdout)
+			}
+			if kept, _ := filepath.Glob(filepath.Join(f.proj, ".swarm", "drive", "reports", "*")); len(kept) != 0 {
+				t.Errorf("a reported conductor holding %s: the tick kept %q; want no copy until it collects", tc.name, kept)
+			}
+			if l := driveIdleLine(t, f); l == "" {
+				t.Errorf("a reported conductor holding %s: next has no idle: line for its report", tc.name)
+			}
+			f.unlocked()
+		})
+	}
+}
+
+// driveHolderGh is the holder's gh: every repo has no open PR.
+const driveHolderGh = "#!/bin/sh\necho '[]'\n"
+
+// driveHolderGit is the holder's git, which the adapter runs as git -C <dir> <args>: the fixture
+// project's origin is on GitHub, and every other call is the real git's.
+const driveHolderGit = `#!/bin/sh
+if [ "$3 $4 $5" = "remote get-url origin" ]; then echo https://github.com/o/r.git; exit 0; fi
+PATH=/usr/bin:/bin exec git "$@"
+`
+
 // driveStartHolder runs a tick of f as its own process, the test binary run as the command, and waits
 // until the stub logs form, where bin/block holds it by its command, the form's first word. It returns
 // the process, a channel closed once the process has ended, and its stdout and stderr, to read only
@@ -506,7 +878,14 @@ func driveStartHolder(t *testing.T, f driveFixture, form string) (*exec.Cmd, cha
 	if err := os.MkdirAll(fake, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(fake, "herdr"), []byte("#!/bin/sh\necho '"+f.herdr+"'\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(fake, "herdr"), []byte("#!/bin/sh\necho '"+f.herdrList()+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Before it collects a report it reads the project's open PRs: its origin through git, then gh.
+	if err := os.WriteFile(filepath.Join(fake, "gh"), []byte(driveHolderGh), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fake, "git"), []byte(driveHolderGit), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(os.Args[0], "_drive", driveTickArg)
@@ -630,7 +1009,7 @@ func TestDriveArguments(t *testing.T) {
 	for _, args := range [][]string{nil, {"tock"}, {driveTickArg, "--load"}, {driveTickArg, driveLoadHeld, "x"}} {
 		var out, errs bytes.Buffer
 		c := &call{args: args, stdout: &out, stderr: &errs, frame: f.frame(), store: store.Files{}}
-		if code := driveCmd(c, driveHost{t}, stallsRepo{}, driveHerdr{}); code != exitUsage || errs.String() != "swarm: "+driveUsage+"\n" {
+		if code := driveCmd(c, driveHost{t: t}, stallsRepo{}, driveHerdr{}); code != exitUsage || errs.String() != "swarm: "+driveUsage+"\n" {
 			t.Errorf("_drive %q: exit %d, stderr %q; want %d and the usage line", args, code, errs.String(), exitUsage)
 		}
 	}

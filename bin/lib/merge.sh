@@ -15,7 +15,8 @@ WAIT_PR_RETRY=60        # wait-pr's pause after a transient gh error, longer tha
 WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next one ends it
 WAIT_PR_POLL_MAX=120    # the most seconds between wait-pr's reads, which double from MERGE_POLL while every pending check stays queued (SWARM_WAIT_PR_POLL_MAX)
 WAIT_PR_EDGE=2          # seconds a longer wait-pr pause leaves before the deadline for one more read: SECONDS counts whole seconds, so one second of room can be gone when the pause ends
-WATCH_POLL=60           # seconds between watch's polls, scaled (nap); its poll-cache max age is one under it
+# CFG_watch_poll is set from bin/settings/ by load_settings; a caller that sources this file without it (a test) polls at the default, the watch_poll file's.
+WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age is one under it
 MAIN_CI_OK=0            # ci_gate main's exit codes, as internal/merge names them (ciOK, ciRed, ciCovered)
 MAIN_CI_RED=1
 MAIN_CI_COVERED=4
@@ -599,8 +600,10 @@ costs_note() {
 # judged on <rc> and <out>, pinned_files' exit and output; a list it could not read holds the PR too,
 # saying why, so the user can tell a passing error, which the next swarm.sh merge reads past, from a
 # hold that stands (a PR of over 300 files, the most the compare lists, or of no file). A hold on an
-# own-repo path in a repo own_repo cannot place says so (own_unknown). Either hold is recorded on the
-# item in review (protected_note), and a pass drops the record; either merge line carries
+# own-repo path in a repo own_repo cannot place says so (own_unknown). A check that could not run
+# (protected_paths or protected_unlifted exiting non-zero: the binary failed) holds the PR too, saying
+# so, as whether it changes such a path is then unknown (it fails closed). Each hold is recorded on the
+# item in review (protected_note), and a pass drops the record; each merge line carries
 # hold=protected. --board changes only board paths, never a protected path. --release changes
 # .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
 # its route never calls this. With merge = human and merge_protected = off it does not run: merge_grant
@@ -608,17 +611,21 @@ costs_note() {
 # protected_unlifted's. With merge_protected = on, a PR that changes a protected path is not held: it
 # prints the first one and the setting, logs that line as a merge line with no hold= field and drops
 # the record, and merge_pr goes on to its other holds. With merge_protected = code, the same goes only
-# for a PR whose protected paths are all under OWN_CODE, in any case of letters; a PR with any other
-# protected path is held as with off, its held: line naming the first path outside OWN_CODE. A list it
-# could not read still holds the PR.
+# for a PR whose protected paths are all under the code directories (_reader unlifted), in any case of
+# letters; a PR with any other protected path is held as with off, its held: line naming the first
+# path outside them. A list it could not read, or a check that could not run, still holds the PR.
 protected_hold() {
-  local why held
+  local why held="" rc=0
   if [[ $1 -ne 0 ]]; then
     protected_note "unreadable: ${2%%$'\n'*}"
     merge_fail "held: ${MERGE_TARGET} (its files at ${head:0:7} could not be read: $2, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
   fi
-  why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)"
-  held="$(protected_unlifted <<< "${why}")"
+  why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)" || rc=$?
+  [[ ${rc} -ne 0 ]] || held="$(protected_unlifted <<< "${why}")" || rc=$?
+  if [[ ${rc} -ne 0 ]]; then
+    protected_note "unreadable: the protected-path check could not run"
+    merge_fail "held: ${MERGE_TARGET} (the protected-path check on its files at ${head:0:7} exited ${rc}, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
+  fi
   why="${why%%$'\n'*}"; held="${held%%$'\n'*}"
   # shellcheck disable=SC2154 # assigned in another file
   if [[ -n "${why}" && -z "${held}" ]]; then
@@ -631,12 +638,14 @@ protected_hold() {
   [[ -z "${held}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${held}, which only the user merges$(own_unknown "${repo}" "${held}"); the user merges it" hold=protected
 }
 
-# own_unknown <owner/repo> <path> — protected_hold's note when <path> is under OWN_PROTECTED, in any case
-# of letters, and own_repo cannot answer for <owner/repo>, so protected_paths held it whatever the repo
-# (it fails closed); else nothing.
+# own_unknown <owner/repo> <path> — protected_hold's note when <path> is under one of the own-repo
+# directories, in any case of letters (the binary's _reader own-dir), and own_repo cannot answer for
+# <owner/repo>, so protected_paths held it whatever the repo (it fails closed); else nothing. A binary
+# that fails leaves the note out, and the hold it explains stands.
 own_unknown() {
-  local rc=0
-  grep -iqE "^(${OWN_PROTECTED})" <<< "$2" || return 0   # loose-match: ok a constant regex of literal paths
+  local rc=0 under
+  under="$(binary_run _reader own-dir <<< "$2")" || return 0
+  [[ -n "${under}" ]] || return 0
   own_repo "$1" || rc=$?
   [[ ${rc} -ne 2 ]] || echo " (plugin_repo could not answer whether $1 is this plugin's own repo, so its own paths are held in every repo)"
 }
@@ -3108,6 +3117,65 @@ report_read() {
   return "${rc}"
 }
 
+# REPORT_CACHE_SECONDS: how long next keeps a repo's answer to the reads it makes once per repo (its
+# origin's gh repo view, its open PRs' gh pr list, unlisted_prs' list), in REPORT_CACHE_DIR under the
+# project, so the next report within it asks GitHub nothing for that repo: SWARM_REPORT_CACHE_SECONDS
+# when it is a whole number, else 90. 0 turns the cache off, and next makes those reads one after
+# another, as the tests whose gh stub changes between runs need (tests/test_helpers.sh sets it).
+# REPORT_CACHE_RUN is the poll cache's command form that reads through it (the binary's _poll-cache),
+# set by report_cache_on, and empty outside next, with the cache off or with no binary: cached_read
+# then runs gh as it is.
+REPORT_CACHE_SECONDS="${SWARM_REPORT_CACHE_SECONDS:-90}"
+[[ "${REPORT_CACHE_SECONDS}" =~ ^[0-9]+$ ]] || REPORT_CACHE_SECONDS=90
+REPORT_CACHE_DIR=".swarm/report-cache"
+REPORT_CACHE_RUN=()
+
+# report_cache_on — set REPORT_CACHE_RUN for the rest of this report, unless the cache is off
+# (REPORT_CACHE_SECONDS 0). next_report calls it.
+report_cache_on() {
+  local bin
+  (( REPORT_CACHE_SECONDS > 0 )) || return 0
+  bin="$(gate_bin 2>/dev/null)" || return 0
+  REPORT_CACHE_RUN=("${bin}" _poll-cache "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" --)
+}
+
+# cached_read gh <args>... — gh <args>, its answer from the report cache when one under
+# REPORT_CACHE_SECONDS old is there (kept_read), even at or past the deadline, as it costs no read;
+# else read and kept, through report_read, named as report_wrappers names it, so a read cut at the
+# deadline exits 142 and is named. With REPORT_CACHE_RUN empty (watch's repo_slug) it runs gh, the
+# caller's function or the program, as it is.
+cached_read() {
+  if [[ ${#REPORT_CACHE_RUN[@]} -eq 0 ]]; then "$@"; return; fi
+  kept_read "$@" || report_read "gh ${*:2:2}" "${REPORT_CACHE_RUN[@]}" "$@" </dev/null
+}
+
+# kept_read gh <args>... — print the report cache's answer to gh <args> and succeed, when it keeps one
+# under REPORT_CACHE_SECONDS old: the binary's _report-reads kept form, which never starts gh. Fails
+# with nothing otherwise, and with REPORT_CACHE_RUN empty. It never waits on another reader's lock of
+# the same read: that is a miss too. KEPT_SECONDS bounds it all the same, as a process start on a
+# loaded machine.
+KEPT_SECONDS=2
+kept_read() {
+  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 1
+  within "${KEPT_SECONDS}" "${REPORT_CACHE_RUN[0]}" _report-reads "${PROJECT_DIR}/${REPORT_CACHE_DIR}" \
+    "${REPORT_CACHE_SECONDS}" -- "$@" </dev/null 2>/dev/null
+}
+
+# report_prefetch — run the gh reads on stdin (one a line, its words split by tabs, as read_args
+# prints them) all at once, through the binary's _report-reads, into the report cache: so a board of
+# many repos waits about its slowest read, not their sum. Within the report's deadline; one cut there
+# or failed is not kept, and the caller's own cached_read of it reads again, or is cut and named.
+# Prints nothing and returns 0. With REPORT_CACHE_RUN empty it reads nothing.
+report_prefetch() {
+  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || { cat > /dev/null; return 0; }
+  within "@${REPORT_END:?report_prefetch: no report_start}" "${REPORT_CACHE_RUN[0]}" _report-reads \
+    "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" >/dev/null 2>&1 || true
+}
+
+# read_args <word>... — the words joined by tabs on one line: a read as report_prefetch takes it, and
+# as cached_read's caller splits it back (IFS=$'\t' read -r -a), so both make the same read.
+read_args() { local IFS=$'\t'; printf '%s\n' "$*"; }
+
 # report_due <section> — succeed while the report's deadline (REPORT_END) is ahead. At or past it,
 # add <section> to the skip file, after the reads already cut there, and fail: the caller runs none of
 # the section and prints `<section>: skipped (over <REPORT_SECONDS> s)` in its place. A section that
@@ -3810,14 +3878,10 @@ release_path() {
 }
 
 # plugin_repo — this plugin's GitHub repo, owner/name in lower case, from plugin.json's repository: a
-# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git.
-plugin_repo() {
-  python3 -c 'import json, re, sys
-r = json.load(sys.stdin).get("repository")
-u = r.get("url") if isinstance(r, dict) else r
-m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/*$", u if isinstance(u, str) else "")
-sys.exit(m is None or print(m.group(1).lower()))' < "${SWARM_HOME}/.claude-plugin/plugin.json" 2>/dev/null
-}
+# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git. The
+# binary's _reader plugin-repo reads it (cmd/swarm/reader_plugin.go, the rules in internal/plugin's
+# Repo). It fails, printing nothing on stdout, when plugin.json cannot be read or names no GitHub repo.
+plugin_repo() { binary_run _reader plugin-repo; }
 
 # plugin_own <owner/repo> — true when <owner/repo>, lower-cased, is this plugin's own repo (plugin_repo,
 # as release_docs compares them); false for any other repo, and when plugin_repo cannot answer, so a
@@ -4284,32 +4348,48 @@ watch_scope() {
 
 # repo_slug <name> — the repo's owner/name, from its own origin: repos on one board need not share an
 # owner. The name is kept (repo_name) while that origin URL is unchanged, so each watch poll does not
-# ask gh again. Prints why and fails when there is no such repo, it has no GitHub origin, or the read
-# was cut at a report's deadline (report_read's 142, under next's next_reads), which says nothing of the
-# origin; none of those is kept.
+# ask gh again. Under next the read of a repo with an origin goes through the report cache (cached_read).
+# Prints why and fails when there is no such repo or it has no GitHub origin; when the read was cut at a
+# report's deadline (report_read's 142, under next's next_reads), which says nothing of the origin, it
+# says so and returns 142. None of those is kept.
 repo_slug() {
-  local src origin own rc=0
+  local src rc=0 argv origin own
   src="$(repo_dir "$1")" || { echo "watch $1: ${src}"; return 1; }
-  origin="$(git -C "${src}" remote get-url origin)" || true
+  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || origin=""
   if own="$(repo_name get "${origin}")"; then echo "${own}"; return 0; fi
-  own="$(gh repo view "${origin}" --json nameWithOwner -q .nameWithOwner)" || rc=$?
-  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 1; }
+  if [[ -z "${origin}" ]]; then
+    # An empty origin would drop out of origin_read's split, leaving gh repo view to read the working
+    # folder's repo: gh is asked of "" itself, uncached, as before the cache.
+    own="$(gh repo view "" --json nameWithOwner -q .nameWithOwner)" || rc=$?
+  else
+    IFS=$'\t' read -r -a argv <<< "$(origin_read "${origin}")"
+    own="$(cached_read "${argv[@]}")" || rc=$?
+  fi
+  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
   (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
   repo_name put "${origin}" "${own}"
   echo "${own}"
 }
 
+# origin_read <origin URL> — repo_slug's read of the origin, as read_args prints it.
+origin_read() { read_args gh repo view "$1" --json nameWithOwner -q .nameWithOwner; }
+
 # watch_repos die|warn — set WATCH_REPOS to WATCH_NAMES resolved (repo_slug), each owner/name once: a
 # story's repo: can name the project's own repo. One that cannot be resolved stops watch (die), or for
-# next (warn) is warned of on stderr and left out.
+# next (warn) is left out: warned of on stderr, or, when its read was cut at the deadline, named on a
+# `not checked:` line on stdout, in place of its queued: lines.
 watch_repos() {
-  local name r
+  local name r rc
   WATCH_REPOS=()
   for name in "${WATCH_NAMES[@]}"; do
+    rc=0
     if [[ "$1" == die ]]; then
       r="$(repo_slug "${name}")" || die "${r}"
-    elif ! r="$(repo_slug "${name}" 2>/dev/null)"; then
-      echo "warning: ${r}, so its PRs waiting for a review are unknown" >&2; continue
+    else
+      r="$(repo_slug "${name}" 2>/dev/null)" || rc=$?
+      if (( rc == 142 )); then
+        echo "not checked: ${name}'s open PRs waiting for a review (gh repo view cut at ${REPORT_SECONDS} s)"; continue
+      elif (( rc != 0 )); then echo "warning: ${r}, so its PRs waiting for a review are unknown" >&2; continue; fi
     fi
     [[ " ${WATCH_REPOS[*]-} " == *" ${r} "* ]] || WATCH_REPOS+=("${r}")
   done
@@ -4320,7 +4400,8 @@ watch_repos() {
 # agent builds (agent_kind: a lead story's PR is the lead's), with no review agent's review on <sha>
 # (review_on_head, which counts a head merge made from a reviewed head), and
 # green by ci_gate's rule for queue_minutes or more (ci_gate age). The file
-# checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell.
+# checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell,
+# but a `not checked:` line naming the PR when next's ci_gate age was cut at the deadline (142).
 # With WATCH_SHARE set (watch_prs, and next_queued for next's queued: lines), ci_gate age's check-runs and
 # status reads go through the poll cache, so concurrent watches and next share them. Under watch_prs
 # (WATCH_ETAG) they are conditional reads too (watch_gh).
@@ -4330,24 +4411,36 @@ queued_line() {
   if review_on_head "${slug}" "$3"; then return 0; fi
   if (( ${WATCH_SHARE:-0} > 0 )); then share_dir="${PROJECT_DIR}/.swarm/poll-cache"; fi
   m="$(SWARM_POLL_CACHE="${share_dir}" SWARM_POLL_CACHE_SECONDS="${WATCH_SHARE:-0}" SWARM_GH_ETAG="${WATCH_ETAG:-}" \
-    ci_gate age "$1" "$3" 2>/dev/null)" || return 0
+    ci_gate age "$1" "$3" 2>/dev/null)" || {
+    [[ $? != 142 ]] || echo "not checked: whether $1 #$2 $4 waits for a review (ci_gate age cut at ${REPORT_SECONDS} s)"
+    return 0; }
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${m}" =~ ^[0-9]+$ ]] && (( m >= CFG_queue_minutes )); then echo "queued: $1 #$2 $4 green ${m}m with no review on ${3:0:7}"; fi
 }
 
 # queued_prs <owner/repo> <heads> — queued_line for each open, mergeable story/* PR in <heads> (empty:
 # every one), leaving out heads already sent to their conductor (watch-seen's queued <sha7>, from
-# watch or queued_sent). next's lines; warns on stderr when gh cannot list the PRs.
+# watch or queued_sent). next's lines. Its list (queued_read) goes through the report cache, so it
+# can be up to REPORT_CACHE_SECONDS old. It warns on stderr when gh cannot list the PRs, and prints a
+# `not checked:` line in place of the repo's lines when the list was cut at the deadline.
 queued_prs() {
-  local rows n sha br
-  rows="$(gh pr list -R "$1" --state open --json number,headRefOid,headRefName,mergeable \
-    -q '.[] | select((.headRefName | startswith("story/")) and .mergeable == "MERGEABLE") | "\(.number) \(.headRefOid) \(.headRefName)"')" \
-    || { echo "warning: gh cannot list $1's open PRs, so which of them wait for a review is unknown" >&2; return 0; }
+  local rows n sha br argv rc=0
+  IFS=$'\t' read -r -a argv <<< "$(queued_read "$1")"
+  rows="$(cached_read "${argv[@]}")" || rc=$?
+  if (( rc == 142 )); then echo "not checked: $1's open PRs waiting for a review (gh pr list cut at ${REPORT_SECONDS} s)"; return 0
+  elif (( rc != 0 )); then echo "warning: gh cannot list $1's open PRs, so which of them wait for a review is unknown" >&2; return 0; fi
   while read -r n sha br; do
     [[ -n "${n}" && ( -z "$2" || " $2 " == *" ${br} "* ) ]] || continue
     if grep -qx "queued ${sha:0:7}" "${STATE_DIR}/watch-seen" 2>/dev/null; then continue; fi
     queued_line "$1" "${n}" "${sha}" "${br}"
   done <<< "${rows}"
+}
+
+# queued_read <owner/repo> — queued_prs' list of the repo's open, mergeable story/* PRs, as read_args
+# prints it.
+queued_read() {
+  read_args gh pr list -R "$1" --state open --json number,headRefOid,headRefName,mergeable \
+    -q '.[] | select((.headRefName | startswith("story/")) and .mergeable == "MERGEABLE") | "\(.number) \(.headRefOid) \(.headRefName)"'
 }
 
 # queued_sent <file> — when the lead sends a conductor queued: lines (tell note), record each line's
@@ -4935,7 +5028,7 @@ stacked_lines() {
 # test): status_reads routes every herdr, gh and claude call, and git's fetch and ls-remote, through
 # report_read, its own and those of the functions it calls; the pane reads of the binary's _status-agents
 # entry (one herdr agent read per agent) take the deadline and the skip file from the environment and keep
-# to them the same way. A read cut there, or due after it, fails as it would on an error, and
+# to them the same way, and base_for's fetch and ls-remote, in the binary's _base, take them as arguments. A read cut there, or due after it, fails as it would on an error, and
 # report_skipped's line, printed last, names it. The Stacked, Waiting on you and Next (with its idle:
 # lines) sections each start only before the deadline (report_due): one due at or past it is not run,
 # its heading reads `<section>: skipped (over N s)`, and the last line names it after the reads cut.
@@ -5001,9 +5094,12 @@ status_report() {
     workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
     tabs="$(herdr tab list 2>/dev/null)" || tabs=""
     # The binary's _status-agents entry (cmd/swarm/status_agents.go) draws the Agents rows. Its pane reads, one per
-    # agent, keep to the same deadline and name themselves in the same skip file.
-    SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" SWARM_WORKSPACES="${workspaces}" SWARM_TABS="${tabs}" \
-      SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" binary_run _status-agents "${STATE_DIR}" "${agents}" "${panes}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}"
+    # agent, keep to the same deadline and name themselves in the same skip file. The five lists go on
+    # stdin with a NUL between each two, never as arguments or variables: Linux refuses either past
+    # 131,072 bytes.
+    SWARM_OWN="$(own_panes)" SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" \
+      binary_run _status-agents "${STATE_DIR}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" \
+      < <(printf '%s\0%s\0%s\0%s\0%s' "${agents}" "${panes}" "${workspaces}" "${tabs}" "${sessions}")
     upgrade_status
   fi
   status_time agents
@@ -5062,10 +5158,14 @@ status_report() {
 # purpose, as a KILL mid-write would leave a stale ref lock. A fetch KILLed at the deadline mid-update
 # can leave such a <ref>.lock behind, which fails that ref's later fetches (builds' and merges' too)
 # until it is removed. A call that already runs under within execs the program itself and keeps its
-# own wait.
-# shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git
+# own wait. base_for's git runs in the binary, out of this git's reach, so base_for is defined here too:
+# it hands the binary the deadline and the skip file, and the binary runs fetch and ls-remote within
+# the time left and names a cut one as this git does (internal/base's Report), leaving set-head to its
+# own bound.
+# shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git, base_for
 status_reads() {
   report_wrappers
+  base_for() { binary_run _base "$1" "${REPORT_END:?base_for: no report_start}" "${REPORT_SKIP_FILE:-}"; }
   git() {
     local i=1
     # The subcommand is the first word past git's own options; -C and -c take a value.

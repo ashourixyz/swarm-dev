@@ -112,6 +112,7 @@ func busy() Inputs {
 		Woken:       []string{"conduct-ops"},
 		Lead:        []LeadItem{{Slug: "owner-call", Status: "ready"}, {Slug: "later-call", Status: "blocked"}},
 		Note:        note,
+		Conducts:    []Conduct{{Epic: "web-next"}},
 	}
 }
 
@@ -124,6 +125,7 @@ func TestPlanActionsAndNeeds(t *testing.T) {
 		"swarm.sh finish old-epic",
 		"swarm.sh review child --head abc123 " + prURL,
 		"swarm.sh tell conduct-web note " + note,
+		"swarm.sh conduct web-next",
 		"swarm.sh tidy --yes",
 	})
 	if acts[0].File != ".swarm/drive/conduct-api.md" {
@@ -149,23 +151,70 @@ func TestPlanTidyFollowsCollect(t *testing.T) {
 	sameLines(t, "collect tick", commands(acts), []string{"swarm.sh close conduct-api", "swarm.sh tidy --yes"})
 }
 
-// If the load hold dropped more than the wake, an overloaded machine would stop collecting and
-// finishing too; if it dropped the wake silently, the lead would not know why a conductor sat idle.
-func TestLoadHoldsTheWakeOnly(t *testing.T) {
+// If the load hold dropped more than the wake and the conductor start, an overloaded machine would
+// stop collecting and finishing too; if it dropped either silently, the lead would not know why a
+// conductor sat idle or never started.
+func TestLoadHoldsTheWakeAndTheStartOnly(t *testing.T) {
 	calm, calmNeeds := Plan(busy())
 	in := busy()
 	in.OverLoad = true
 	loaded, needs := Plan(in)
 	var want []Action
 	for _, a := range calm {
-		if a.Kind != KindWake {
+		if a.Kind != KindWake && a.Kind != KindConduct {
 			want = append(want, a)
 		}
 	}
 	sameLines(t, "actions under load", commands(loaded), commands(want))
 	// The hold need takes the wake's place, before conduct-ops's still-idle line.
 	wantNeeds := slices.Insert(slices.Clone(calmNeeds), len(calmNeeds)-1, "load: over max_load, so conductor conduct-web is not woken")
+	wantNeeds = append(wantNeeds, "load: over max_load, so no conductor is started for epic web-next")
 	sameLines(t, "needs under load", needs, wantNeeds)
+}
+
+// If a tick started every epic's conductor at once, a board with many epics would load the machine in
+// one go; if an epic whose start keeps failing came first every tick, or two failing ones took turns,
+// the epics after them would never start; if a kind: lead epic or a stale one started, the drive would
+// take an owner's step or start a conductor that stops as the last did; if one started while a running
+// conductor stopped on an expired login or an API error, it would stop the same way; if any of these
+// went without its need line, the lead would not know why an epic has no conductor. Each row goes red.
+func TestPlanConductsOnePerTick(t *testing.T) {
+	abc := []Conduct{{Epic: "a"}, {Epic: "b"}, {Epic: "c"}}
+	stale := []Conduct{{Epic: "a", Report: ".swarm/conduct-a.report.md", Stale: true}, {Epic: "b"}}
+	staleNeed := "conduct: no conductor started for epic a: no story or epic changed after .swarm/conduct-a.report.md, " +
+		"so a new one would stop as the last did; read it"
+	stop := "conduct-x stopped on an expired login, which would stop a new one too"
+	for _, c := range []struct {
+		name     string
+		cs       []Conduct
+		tried    map[string]time.Time
+		lead     []LeadItem
+		overLoad bool
+		stop     string
+		acts     []string
+		needs    []string
+	}{
+		{"three epics start one, the first", abc, nil, nil, false, "", []string{"swarm.sh conduct a"}, nil},
+		{"one tried last tick waits its turn", abc, map[string]time.Time{"a": t0}, nil, false, "", []string{"swarm.sh conduct b"}, nil},
+		{"two that keep failing let the third start", abc, map[string]time.Time{"a": t0, "b": t0.Add(time.Minute)}, nil, false, "",
+			[]string{"swarm.sh conduct c"}, nil},
+		{"with every one tried, the one tried longest ago", abc, map[string]time.Time{"a": t0.Add(time.Minute), "b": t0, "c": t0.Add(time.Hour)},
+			nil, false, "", []string{"swarm.sh conduct b"}, nil},
+		{"a kind: lead epic never starts", abc, nil, []LeadItem{{Slug: "a", Status: "active"}}, false, "", []string{"swarm.sh conduct b"}, nil},
+		{"a stale one gets a need line, the next starts", stale, nil, nil, false, "", []string{"swarm.sh conduct b"}, []string{staleNeed}},
+		{"over max_load none starts, and each says so", abc, nil, nil, true, "", nil, []string{
+			"load: over max_load, so no conductor is started for epic a",
+			"load: over max_load, so no conductor is started for epic b",
+			"load: over max_load, so no conductor is started for epic c",
+		}},
+		{"a stopped conductor stops every start, in one line", abc, nil, nil, false, stop, nil, []string{"conduct: no conductor started: " + stop}},
+	} {
+		in := Inputs{Now: t0, Last: Times{Tidy: t0}, TidyMinutes: 30, Conducts: c.cs, ConductTried: c.tried, Lead: c.lead,
+			OverLoad: c.overLoad, ConductStop: c.stop}
+		acts, needs := Plan(in)
+		sameLines(t, c.name+": actions", commands(acts), c.acts)
+		sameLines(t, c.name+": needs", needs, c.needs)
+	}
 }
 
 // If Plan acted on a kind: lead story or epic, the drive would take an owner's decision for them.
@@ -199,9 +248,9 @@ func TestNewNeeds(t *testing.T) {
 	sameLines(t, "a need that came back", fresh, []string{a})
 }
 
-// If a kind were added that releases or edits code, an action could carry a kind outside the seven,
+// If a kind were added that releases or edits code, an action could carry a kind outside the eight,
 // or a merge could run with no pinned head, the drive could take a step only a person may take.
-func TestKindsAreTheSeven(t *testing.T) {
+func TestKindsAreTheEight(t *testing.T) {
 	var names []string
 	for _, k := range Kinds() {
 		names = append(names, string(k))
@@ -209,7 +258,7 @@ func TestKindsAreTheSeven(t *testing.T) {
 			t.Errorf("kind %q has no command", k)
 		}
 	}
-	sameLines(t, "kinds", names, []string{"close", "tell", "finish", "review", "tidy", "step-up", "merge"})
+	sameLines(t, "kinds", names, []string{"close", "tell", "finish", "review", "tidy", "step-up", "merge", "conduct"})
 	for _, k := range []Kind{"release", "edit", ""} {
 		if args := (Action{Kind: k, Target: "x"}).Args(); args != nil {
 			t.Errorf("kind %q gives command %q, want none", k, args)

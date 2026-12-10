@@ -1,0 +1,125 @@
+unblock	exit	0
+unblock	out	ready: all-done
+unblock	out	not stacked: built-wt (its worktree or story/built-wt is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+unblock	out	not stacked: built (its worktree or story/built is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+unblock	out	ready: chain-b (stacked on all-done)
+unblock	out	ready: ep-unblocked
+unblock	out	ready: held-gone
+unblock	out	ready: held-wt (held: merge origin/main, review again)
+unblock	out	ready: on-pr (stacked on dep-pr)
+unblock	out	ready: on-review (stacked on dep-review)
+unblock	state	all-done	status: ready\nstatus@base: blocked
+unblock	state	chain-b	status: ready\nstatus@base: blocked
+unblock	state	ep-unblocked	status: ready\nstatus@base: blocked
+unblock	state	held-gone	held_by:\nheld_by@base: parent-x\nprs:\nprs@base: https://github.com/o/r/pull/15\nstatus: ready\nstatus@base: blocked
+unblock	state	held-wt	status: ready\nstatus@base: blocked
+unblock	state	on-pr	status: ready\nstatus@base: blocked
+unblock	state	on-review	status: ready\nstatus@base: blocked
+unblock	event	all-done	ok
+unblock	event	chain-b	ok
+unblock	event	ep-unblocked	ok
+unblock	event	held-gone	ok
+unblock	event	held-wt	ok
+unblock	event	on-pr	ok
+unblock	event	on-review	ok
+gh-fail	exit	0
+gh-fail	out	ready: all-done
+gh-fail	out	ready: ep-unblocked
+gh-fail	out	ready: held-gone
+gh-fail	out	ready: held-wt (held: merge origin/main, review again)
+gh-fail	out	ready: on-review (stacked on dep-review)
+gh-fail	state	all-done	status: ready\nstatus@base: blocked
+gh-fail	state	ep-unblocked	status: ready\nstatus@base: blocked
+gh-fail	state	held-gone	held_by:\nheld_by@base: parent-x\nprs:\nprs@base: https://github.com/o/r/pull/15\nstatus: ready\nstatus@base: blocked
+gh-fail	state	held-wt	status: ready\nstatus@base: blocked
+gh-fail	state	on-review	status: ready\nstatus@base: blocked
+gh-fail	event	all-done	ok
+gh-fail	event	ep-unblocked	ok
+gh-fail	event	held-gone	ok
+gh-fail	event	held-wt	ok
+gh-fail	event	on-review	ok
+epic	exit	0
+epic	out	ready: all-done
+epic	out	not stacked: built-wt (its worktree or story/built-wt is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+epic	out	not stacked: built (its worktree or story/built is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+epic	out	ready: chain-b (stacked on all-done)
+epic	out	ready: ep-unblocked
+epic	out	ready: held-gone
+epic	out	ready: held-wt (held: merge origin/main, review again)
+epic	out	ready: on-pr (stacked on dep-pr)
+epic	out	ready: on-review (stacked on dep-review)
+epic	out	startable: ep-ready
+epic	out	startable: ep-reopen (its PR https://github.com/o/r/pull/16 was closed unmerged)
+epic	out	startable: ep-stacked (stacked on dep-nopr)
+epic	out	startable: ep-unblocked
+epic	state	all-done	status: ready\nstatus@base: blocked
+epic	state	chain-b	status: ready\nstatus@base: blocked
+epic	state	ep-unblocked	status: ready\nstatus@base: blocked
+epic	state	held-gone	held_by:\nheld_by@base: parent-x\nprs:\nprs@base: https://github.com/o/r/pull/15\nstatus: ready\nstatus@base: blocked
+epic	state	held-wt	status: ready\nstatus@base: blocked
+epic	state	on-pr	status: ready\nstatus@base: blocked
+epic	state	on-review	status: ready\nstatus@base: blocked
+epic	event	all-done	ok
+epic	event	chain-b	ok
+epic	event	ep-unblocked	ok
+epic	event	held-gone	ok
+epic	event	held-wt	ok
+epic	event	on-pr	ok
+epic	event	on-review	ok
+backlog	exit	0
+backlog	out	ready: all-done
+backlog	out	not stacked: built-wt (its worktree or story/built-wt is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+backlog	out	not stacked: built (its worktree or story/built is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+backlog	out	ready: chain-b (stacked on all-done)
+backlog	out	ready: ep-unblocked
+backlog	out	ready: held-gone
+backlog	out	ready: held-wt (held: merge origin/main, review again)
+backlog	out	ready: on-pr (stacked on dep-pr)
+backlog	out	ready: on-review (stacked on dep-review)
+backlog	out	startable: all-done
+backlog	out	startable: bl-clash (stacked on bl-rev)
+backlog	out	startable: chain-b (stacked on all-done)
+backlog	out	startable: dep-nopr
+backlog	out	startable: dep-other
+backlog	out	startable: dep-pr
+backlog	out	startable: held-gone
+backlog	out	startable: on-pr (stacked on dep-pr)
+backlog	out	startable: on-review (stacked on dep-review)
+backlog	state	all-done	status: ready\nstatus@base: blocked
+backlog	state	chain-b	status: ready\nstatus@base: blocked
+backlog	state	ep-unblocked	status: ready\nstatus@base: blocked
+backlog	state	held-gone	held_by:\nheld_by@base: parent-x\nprs:\nprs@base: https://github.com/o/r/pull/15\nstatus: ready\nstatus@base: blocked
+backlog	state	held-wt	status: ready\nstatus@base: blocked
+backlog	state	on-pr	status: ready\nstatus@base: blocked
+backlog	state	on-review	status: ready\nstatus@base: blocked
+backlog	event	all-done	ok
+backlog	event	chain-b	ok
+backlog	event	ep-unblocked	ok
+backlog	event	held-gone	ok
+backlog	event	held-wt	ok
+backlog	event	on-pr	ok
+backlog	event	on-review	ok
+gone	exit	0
+gone	out	ready: all-done
+gone	out	not stacked: built-wt (its worktree or story/built-wt is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+gone	out	not stacked: built (its worktree or story/built is already there, so it cannot start on dep-pr; remove them, or let it wait until they merge)
+gone	out	ready: chain-b (stacked on all-done)
+gone	out	ready: ep-unblocked
+gone	out	ready: held-gone
+gone	out	ready: held-wt (held: merge origin/main, review again)
+gone	out	ready: on-pr (stacked on dep-pr)
+gone	out	ready: on-review (stacked on dep-review)
+gone	state	all-done	status: ready\nstatus@base: blocked
+gone	state	chain-b	status: ready\nstatus@base: blocked
+gone	state	ep-unblocked	status: ready\nstatus@base: blocked
+gone	state	held-gone	held_by:\nheld_by@base: parent-x\nprs:\nprs@base: https://github.com/o/r/pull/15\nstatus: ready\nstatus@base: blocked
+gone	state	held-wt	status: ready\nstatus@base: blocked
+gone	state	on-pr	status: ready\nstatus@base: blocked
+gone	state	on-review	status: ready\nstatus@base: blocked
+gone	event	all-done	ok
+gone	event	chain-b	ok
+gone	event	ep-unblocked	ok
+gone	event	held-gone	ok
+gone	event	held-wt	ok
+gone	event	on-pr	ok
+gone	event	on-review	ok

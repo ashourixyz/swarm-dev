@@ -305,6 +305,9 @@ runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<v
 It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
 A builder with no session to resume starts fresh from a handover brief.
+Its log gets a `moved:` line for each agent as it moves.
+An agent whose state read gives no answer for 5 rounds is left on a `not moved: <agent> (<why>)` line, and the rest still move.
+A conductor left that way has its builders left with it.
 
 swarm-dev's rules, [rules.md](../rules.md), ship with the plugin, so a project gets new rules with
 `claude plugin update`. They reach the agents started after the update. `swarm.sh upgrade` resumes
@@ -382,7 +385,9 @@ claude plugin update swarm-dev@swarm-dev-pre
   command in its text), it prints every test file. `--run` runs the list through `make test`, four files at a time,
   and never runs every test file. When a changed file would put every test file on the list, `--run` prints a line
   naming that file and saying CI's full run covers it. It still runs the tests that file's own row lists, and the
-  tests for the other changed files. When none of them has a test, it runs nothing and exits 0. `--known` prints the list `--run` runs. To run every test file locally, run `make test`.
+  tests for the other changed files. When none of them has a test, it runs nothing and exits 0. `--known` prints the list `--run` runs.
+  When that list is over half of the `tests/*_test.sh` files, `--run` runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, then the three changed files that pulled in the most, and exits 0.
+  The environment variable `SELECT_TESTS_LOCAL_LIMIT_PCT` sets the percent, which a test uses. To run every test file locally, run `make test`.
   A test's text, for these matches, takes in the text of each helper under `tests/` it names, such as a fixture it sources; `tests/test_helpers.sh`, which every test sources, is left out.
   `--functions` prints, instead, the functions the branch changed in `bin/swarm.sh` and `bin/lib/*.sh`:
   `<file>:<function>`, or `bin/swarm.sh:arm <command>` for a dispatch arm. For a changed `bin/lib/*.py`
