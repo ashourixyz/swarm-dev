@@ -90,6 +90,7 @@ flow_ci_health_body python3
 codex_web_body awk
 flow_holds_body python3
 flow_merges_body python3
+flow_merge_ins_body python3
 flow_idle_slots_body python3
 flow_test_runs_body python3
 flow_panes_body python3
