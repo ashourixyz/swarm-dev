@@ -9,7 +9,6 @@ MERGE_READ_WAIT=3       # seconds between those reads (SWARM_MERGE_READ_WAIT)
 MERGE_GRAPHQL_SECONDS=120  # how long merge's GraphQL read of its head's checks may take before it reads them by REST (head_green)
 MERGE_UPDATE_READS=20   # reads of a PR's head after merge asks GitHub to merge its base in, MERGE_READ_WAIT apart
 MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the new head's CI before merge refuses (base_rounds; at most 3)
-GONE_READS=3            # merge_files' reads of the PR's files (a story PR's pinned compare, a --board PR's files API), MERGE_READ_WAIT apart, after a transient gh error
 WAIT_PR_GRACE=300       # how long wait-pr gives a head with no check runs for them to appear (SWARM_WAIT_PR_GRACE)
 WAIT_PR_RETRY=60        # wait-pr's pause after a transient gh error, longer than a poll (SWARM_WAIT_PR_RETRY)
 WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next one ends it
@@ -44,7 +43,7 @@ PARENT_READ_WAIT=30     # how long a release's read of its merge commit's first 
 REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 [[ "${REPORT_SECONDS}" =~ ^[1-9][0-9]*$ ]] || REPORT_SECONDS=30
 BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take before a red main is cleared (clear_red_main)
-BASE_MOVED_WAIT=60      # how long each compare read of base_moved's, merge_base_update's and pinned_files', and each contents read of merge_read's, may take, retries included (SWARM_BASE_MOVED_WAIT, for tests)
+BASE_MOVED_WAIT=60      # how long each compare read of base_moved's, merge_base_update's and pinned_files', and each contents read of the epic guard's, may take, retries included (SWARM_BASE_MOVED_WAIT, for tests)
 PULL_FORWARD_WAIT=120   # how long pull_forward's fetch into a builder's worktree, and its tell to the builder, may each take
 DROPPED_FETCH_WAIT=120  # how long dropped-lines' fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests)
 DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which the binary's _dropped-lines check reads
@@ -201,7 +200,7 @@ queue_main() {
 # net_error <text> — succeed when <text>, gh's error line or ci_gate's line naming one, is a failure on
 # the network: it names one of NET_ERRORS, as whole words in any case, and no HTTP status. A 404, a 422
 # or a 403 rate limit names its status, so none of them is one. Every word holding a / (a URL, a repo
-# path) is taken out first, as merge_files does, so a repo named timeout makes no error a network one.
+# path) is taken out first, as the epic guard does, so a repo named timeout makes no error a network one.
 net_error() {
   local t
   t="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "$1")"
@@ -368,90 +367,10 @@ merge_grant() {
 # On a failure gh's error is on stderr and nothing is on stdout (gh prints the error's JSON body there).
 # With <wait>, the read stops after that many seconds (at least 1, as within) and fails 2, saying so on
 # stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref:
-# merge_read and release_check read through it (ci_gate's expected reads and the grant read in the binary have their own).
+# release_check reads through it (the epic guard's merge reader, ci_gate's expected reads and the grant read in the binary have their own).
 pr_contents() {
   local rc=0 absent=3   # _reader contents' exit for an absent file (readerContentsExitAbsent)
   ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
-}
-
-# merge_read base|head <path> — epic_unticketed's reader for merge (epic_guard): <path> at the PR's base
-# branch or head SHA (merge_pr's locals base, head, repo and n), through pr_contents; fails 1 when it
-# is absent and 2 on any other failure. The contents read stops after BASE_MOVED_WAIT on either route,
-# and a cut-off one fails 2: epic_guard's line names the file and the ref, and the next swarm.sh merge
-# reads past it. The file list read below (merge_files) is bounded the same way on either route. At
-# the head a 404 is absent only for a path the PR removes or
-# renames away (merge_gone): one it keeps there means gh cannot read the head (a fork's), where every
-# epic would read as deleted. merge_read from <path> is merge_from's answer. merge_read ref fetches the
-# base into the project's clone, with the tags on it (git follows them), and prints origin/<base>;
-# stage_gate asks it once a merge, and only for an epic going active with a stage:. The fetch stops
-# after BASE_MOVED_WAIT, as the contents reads do, and never prompts for a credential. A failed fetch
-# prints git's reason (its first line), a cut-off one says it timed out, and either fails 2.
-merge_read() {
-  local ref="${head}" gone err lim rc=0
-  [[ "$1" != from ]] || { merge_from "$2"; return; }
-  if [[ "$1" == ref ]]; then
-    lim="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-    err="$(within "${lim}" env GIT_TERMINAL_PROMPT=0 git -C "${PROJECT_DIR}" fetch -q origin "+refs/heads/${base}:refs/remotes/origin/${base}" </dev/null 2>&1)" || rc=$?
-    [[ ${rc} -ne 142 ]] || { echo "cannot fetch origin/${base} (the fetch timed out after ${lim}s)"; return 2; }
-    [[ ${rc} -eq 0 ]] || { err="${err%%$'\n'*}"; echo "cannot fetch origin/${base} (${err:-git fetch failed})"; return 2; }
-    echo "origin/${base}"; return 0
-  fi
-  [[ "$1" == head ]] || ref="${base}"
-  # gh's error is left out: epic_guard's line names the file and the ref it could not read.
-  pr_contents "${repo}" "${ref}" "$2" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" 2>/dev/null || rc=$?
-  [[ ${rc} -eq 1 && "$1" == head ]] || return "${rc}"
-  gone="$(merge_gone)" || return 2
-  grep -qxF -- "$2" <<< "${gone}" || return 2
-  return 1
-}
-
-# merge_files — the files PR <n> changes as gh lists them, a JSON list of {filename, status,
-# previous_filename, ...}, read once per merge into the file merge_pr's local flist names and printed
-# from there after (merge_read runs in epic_unticketed's subshell, so a file, not a variable, carries
-# the one list): merge_gone and merge_from look their answers up in it. On the story route (merge_pr's
-# local only empty) they are read at the pinned head (compare <base>...<head>, its locals base and
-# head, the base URL-quoted whole as pinned_files quotes it), as the guard's list is, so a push after
-# the pin cannot change what a path's 404 there, or its old name, reads as; with --board, the PR's
-# files API, every page. As pinned_files' read is, every read falls within one BASE_MOVED_WAIT, and
-# only a transient gh error (WAIT_PR_TRANSIENT, its URL words taken out) is read again, up to
-# GONE_READS reads in all, MERGE_READ_WAIT apart; any other failure, or the deadline, fails it.
-merge_files() {
-  local i out err rc deadline q
-  [[ ! -s "${flist}" ]] || { cat "${flist}"; return; }
-  q="$(python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1], safe=""))' "${base}")" || return 1
-  deadline="@$(($(date +%s) + ${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}))"
-  err="$(mktemp)" || return 1
-  for ((i = 1; ; i++)); do
-    rc=0
-    if [[ -z "${only}" ]]; then
-      out="$(within "${deadline}" gh api "repos/${repo}/compare/${q}...${head}" </dev/null 2> "${err}")" || rc=$?
-    else
-      out="$(within "${deadline}" gh api --paginate --slurp "repos/${repo}/pulls/${n}/files?per_page=100" </dev/null 2> "${err}")" || rc=$?
-    fi
-    [[ ${rc} -ne 0 ]] || break
-    if [[ ${rc} -eq 142 || ${i} -ge ${GONE_READS} ]] \
-      || ! grep -qiwE "${WAIT_PR_TRANSIENT}" <<< "$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' "${err}")"; then
-      rm -f "${err}"; return 1
-    fi
-    sleep "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}"
-  done
-  rm -f "${err}"
-  if [[ -z "${only}" ]]; then json "json.dumps(d['files'])" <<< "${out}" > "${flist}" || return 1
-  else json "json.dumps([f for page in d for f in page])" <<< "${out}" > "${flist}" || return 1; fi
-  cat "${flist}"
-}
-
-# merge_gone — each path PR <n> removes, and each renamed file's old path, one a line (merge_files);
-# fails when gh cannot list them.
-merge_gone() {
-  merge_files | json "'\n'.join(p for f in d for p in (f['filename'] if f.get('status') == 'removed' else '', f.get('previous_filename') or '') if p)"
-}
-
-# merge_from <path> — the old path PR <n> renamed <path> from (its previous_filename, on a file whose
-# status is renamed: a copy leaves its source in place), or nothing (merge_files); fails when gh
-# cannot list the files.
-merge_from() {
-  merge_files | P="$1" json "next((f['previous_filename'] for f in d if f.get('status') == 'renamed' and f.get('filename') == e['P'] and f.get('previous_filename')), '')"
 }
 
 # unticketed_why <line> — epic_unticketed's failure line as merge says it: a read error at the
@@ -470,23 +389,25 @@ unticketed_why() {
 # with every changed path for its parent: check and its deleted-epic check (a refusal for an agreed:
 # that a deleted epic had names that epic). Then stage_gate's refusal of one set active above the
 # stage the base allows, whatever lead_epics says, on every changed epic at once, so the base is fetched
-# once. A failure that printed no reason refuses all the same. The line starts --board: on that route
-# only.
+# once. Both read the PR through merge's reader, from merge_pr's locals repo, n, base, head, only and
+# flist, the file that keeps the PR's file list, so a merge lists the files at most once. A failure
+# that printed no reason refuses all the same. The line starts --board: on that route only.
 epic_guard() {
-  local p s why clause list pre="${only:+${only}: }"
+  local p s why clause list pre="${only:+${only}: }" rd
   list="$(board_epics <<< "${files}")"
   [[ -n "${list}" ]] || return 0
+  rd=(merge "${repo}" "${n}" "${base}" "${head}" "${only}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" "${flist}")
   while IFS= read -r p; do
     s="$(basename "${p}" .md)"
     # Outside the $(...), where a merge_fail would not stop this.
-    why="$(epic_unticketed merge_read "${p}" "${files}")" \
+    why="$(epic_unticketed "${rd[@]}" "${p}" "${files}")" \
       || merge_fail "${pre}$(unticketed_why "${why:-cannot check ${p}}"), so whether ${url} sets ${s} active with no ticket is unknown; commit it as status: draft first, then run /swarm-dev:epic ${s}"
     [[ -n "${why}" ]] || continue
     # After a tab, the clause naming the deleted epic whose agreed: it carries.
     clause=""; [[ "${why}" != *$'\t'* ]] || clause="${why#*$'\t'}"
     merge_fail "${pre}${url} sets ${s} active with no ticket (agreed: within the last ${AGREED_MAX_AGE} days, parent:, hld: of an agreed HLD granting epics, or lead_epics = on)${clause}; commit it as status: draft first, then run /swarm-dev:epic ${s}"
   done <<< "${list}"
-  why="$(stage_gate merge_read "${list}" "${files}")" \
+  why="$(stage_gate "${rd[@]}" "${list}" "${files}")" \
     || merge_fail "${pre}$(unticketed_why "${why:-cannot check the stages}"), so whether ${url} sets an epic active above the stage ${base} allows is unknown"
   [[ -z "${why}" ]] || merge_fail "${pre}${why}"
 }
@@ -516,17 +437,44 @@ story_elsewhere() {
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" != "${own}" ]]
 }
 
+# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and origin_repo have read,
+# kept in .swarm/repo-names as "<origin URL> <owner/name>" lines, the name as gh gave it. get prints the
+# name of that URL's last line and fails when it has none. So a repo's name is read from gh once, and
+# again only once its origin URL changes, as origin_nwo (board.sh) keeps the project's. put appends one
+# line in one short write, so two runs that add a repo each at once keep both lines, where a rewrite of
+# the file would keep only the later one. A line still being written has no newline yet, and get never
+# reads a last line with none. put writes nothing for a name that is not owner/name, a URL with a space
+# in it, or a project with no .swarm folder. Nor does it for an empty URL, a repo with no origin, and
+# it never fails. Callers put only an answer gh gave in full: a cut or failed
+# read is never kept, so the next call asks gh again.
+repo_name() {
+  local f="${PROJECT_DIR}/.swarm/repo-names" url own got=""
+  if [[ "$1" == get ]]; then
+    [[ -n "$2" && "$2" != *[[:space:]]* && -r "${f}" ]] || return 1
+    while read -r url own; do
+      if [[ "${url}" == "$2" && "${own}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then got="${own}"; fi
+    done < "${f}"
+    [[ -n "${got}" ]] || return 1
+    echo "${got}"; return 0
+  fi
+  [[ -n "$2" && "$2" != *[[:space:]]* && "${3:-}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && -d "${f%/*}" ]] || return 0
+  { printf '%s %s\n' "$2" "$3" >> "${f}"; } 2>/dev/null || true
+}
+
 # origin_repo — the project's origin as gh names it, owner/name in lower case: the board's repo, and
-# the project's for --release. Read within BASE_MOVED_WAIT. Fails with nothing printed when the project
-# has no origin, and with gh's reason when gh cannot name it.
+# the project's for --release. Read within BASE_MOVED_WAIT, and kept (repo_name) while the origin URL
+# is unchanged. Fails with nothing printed when the project has no origin, and with gh's reason when gh
+# cannot name it.
 origin_repo() {
   local origin own rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
   origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 1
+  if own="$(repo_name get "${origin}")"; then tr '[:upper:]' '[:lower:]' <<< "${own}"; return 0; fi
   own="$(within "${limit}" gh repo view "${origin}" --json nameWithOwner </dev/null 2>&1)" || rc=$?
   [[ ${rc} -ne 142 ]] || { echo "gh did not say within ${limit}s which GitHub repo ${origin} is"; return 1; }
   [[ ${rc} -eq 0 ]] || { echo "gh repo view failed (${own##*$'\n'})"; return 1; }
-  own="$(json "d['nameWithOwner'].lower()" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
-  echo "${own}"
+  own="$(json "d['nameWithOwner']" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
+  repo_name put "${origin}" "${own}"
+  tr '[:upper:]' '[:lower:]' <<< "${own}"
 }
 
 # merge_hold <pr-url> — stop merge when pr_held holds the PR for the user (a story's costs:). The
@@ -750,8 +698,8 @@ merged_state() {
   echo "${state:-unreadable} ${oid}"
 }
 
-# merge_fail <why> [key=value...] — merge's one line for a refusal, then stop; merge_files' cache
-# (merge_pr's local flist), when the guard made one, goes with it. main logs nothing for merge. A hold for
+# merge_fail <why> [key=value...] — merge's one line for a refusal, then stop; the epic guard's kept file
+# list (merge_pr's local flist), when the guard made one, goes with it. main logs nothing for merge. A hold for
 # the user passes hold=<kind> (money, protected or dropped-lines), which the line carries in its field tail
 # (append_event) for flow's merges section; no other refusal passes a field.
 merge_fail() { record_event merge "${MERGE_TARGET}" "$1" "${@:2}"; [[ -z "${flist:-}" ]] || rm -f "${flist}"; merge_release; die "merge: $1"; }
@@ -2995,19 +2943,23 @@ REQUEUE_SECONDS=300   # how long queue_flake's reads of the merge group's checks
 
 # queue_flake <n> <owner/repo> <head> <base> <bin> <dequeue line> — succeed when the merge
 # queue dropped #<n> on checks that failed only on tests the PR leaves alone and that passed on its
-# head (the binary's `_ci-gate requeue`): log `merge requeued (flake: <tests>)`, say so, and take
+# head, or on tests alone when every file the PR changes is on the board's paths (board_paths) and
+# none is a README.md, since CI runs no test for such a PR (the binary's `_ci-gate requeue`): log
+# `merge requeued (flake: <tests>)`, say so, and take
 # merge's lock again for the caller's enqueue. A release never requeues: it keeps the lock
 # (QUEUE_FREE empty) and joins only an empty queue. Any other dequeue, a requeue that says no and
 # one that fails return 1, after a `not requeued: <why>` line when requeue gave one.
 queue_flake() {
-  local out rc=0 lock
+  local out rc=0 lock tests how
   [[ -n "${QUEUE_FREE}" && "$6" == "${QUEUE_FLAKY}"* ]] || return 1   # loose-match: ok a prefix of dequeued's own fixed line, QUEUE_FLAKY quoted
-  out="$(within "${REQUEUE_SECONDS}" "$5" _ci-gate requeue "$2" "$1" "$3" "$4" "$6" < /dev/null)" || rc=$?
-  if (( rc != 0 )) || [[ "${out}" != "flake "* ]]; then
-    out="${out#no }"; echo "not requeued: ${out:-requeue exited ${rc}}"; return 1
-  fi
-  record_event merge "${MERGE_TARGET}" "requeued (flake: ${out#flake })"
-  echo "requeued: #$1 at ${3:0:7}, once: the merge queue's run failed only on ${out#flake }, which #$1 does not change and which passed on its head"
+  out="$(within "${REQUEUE_SECONDS}" "$5" _ci-gate requeue "$2" "$1" "$3" "$4" "$6" "$(board_paths)" < /dev/null)" || rc=$?
+  case "${rc} ${out}" in
+    "0 flake "*) tests="${out#flake }"; how="which #$1 does not change and which passed on its head" ;;
+    "0 board-flake "*) tests="${out#board-flake }"; how="which #$1 cannot have broken: it changes only the board's files, and CI runs no test on its head" ;;
+    *) out="${out#no }"; echo "not requeued: ${out:-requeue exited ${rc}}"; return 1 ;;
+  esac
+  record_event merge "${MERGE_TARGET}" "requeued (flake: ${tests})"
+  echo "requeued: #$1 at ${3:0:7}, once: the merge queue's run failed only on ${tests}, ${how}"
   merge_lock "$2" "$4"; lock="${MERGE_LOCK}"
   # shellcheck disable=SC2064 # the path is fixed now
   trap "rm -rf '${lock}'" EXIT
@@ -4318,10 +4270,25 @@ watch_scope() {
 # there is no such repo or it has no GitHub origin; when the read was cut at a report's deadline
 # (report_read's 142, under next's next_reads), which says nothing of the origin, it says so and
 # returns 142.
+# The name gh gives is kept (repo_name) while that origin URL is unchanged, and a kept name is printed
+# with no read at all, so each watch poll does not ask gh again. A read that failed or was cut keeps
+# no name, and nor does a repo with no origin URL to keep it under.
 repo_slug() {
-  local src rc=0 argv origin
+  local src rc=0 argv origin own
   src="$(repo_dir "$1")" || { echo "watch $1: ${src}"; return 1; }
   origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || origin=""
+  if own="$(repo_name get "${origin}")"; then echo "${own}"; return 0; fi
+  own="$(repo_slug_read)" || rc=$?
+  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
+  (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
+  repo_name put "${origin}" "${own}"
+  echo "${own}"
+}
+
+# repo_slug_read — repo_slug's read of gh, for its caller's origin (repo_slug's locals origin, argv and
+# rc): what gh printed, with the read's status. repo_slug runs it in a command substitution, to keep
+# the name it prints.
+repo_slug_read() {
   if [[ -z "${origin}" ]]; then
     # An empty origin would drop out of origin_read's split, leaving gh repo view to read the working
     # folder's repo: gh is asked of "" itself, uncached, as before the cache.
@@ -4330,8 +4297,7 @@ repo_slug() {
     IFS=$'\t' read -r -a argv <<< "$(origin_read "${origin}")"
     cached_read "${argv[@]}" || rc=$?
   fi
-  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
-  (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
+  return "${rc}"
 }
 
 # origin_read <origin URL> — repo_slug's read of the origin, as read_args prints it.
@@ -4655,6 +4621,7 @@ epic_pr() {
 # updates watch_prs's epic_known (the repo names resolved so far, the start's included) and epic_extra
 # (the owner/names resolved since), so each name costs one gh repo view, a GraphQL read, per watch. A
 # resolve or a list that fails fails it, said once on stderr (epic_say) until that read next succeeds.
+# A name .swarm/repo-names keeps for the repo's origin URL (repo_name) costs no gh repo view at all.
 epic_unlisted() {
   local e="$1" h="$2" r rows n sha br age name names
   shift 2

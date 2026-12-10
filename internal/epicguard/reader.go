@@ -25,12 +25,13 @@ import (
 // has the four methods the guard's rules read a PR through. Base and Head give a file's bytes at the
 // PR's base and at its head, From the old path a rename moved a file from, and Ref the base's name.
 // The bash readers took their state from their caller's locals (wt, changes, base, head, repo, n and
-// only); here each is a field. Nothing calls them yet.
+// only); here each is a field. The binary's epic guard forms read through them
+// (cmd/swarm/reader_epicguard.go).
 
 // ErrReaderAbsent is what Base and Head give for a file that is not there at that end: the bash
 // reader's exit 1. Any other error is a read that failed, its exit 2, so a caller that checks only
 // errors.Is(err, ErrReaderAbsent) never reads a failed read as a missing file. It wraps
-// errStageAbsent, so StageGate reads it as a StageReader's absent.
+// errStageAbsent, which is ErrAbsent, so StageGate and the ticket rules both read it as absent.
 var ErrReaderAbsent = fmt.Errorf("%w", errStageAbsent)
 
 const (
@@ -151,9 +152,20 @@ func (r BoardPRReader) git(args ...string) (string, error) {
 	return res.Stdout, nil
 }
 
+// ReaderKept keeps a MergeReader's file list between runs, as merge_files kept it in the file merge_pr's
+// local flist names. Load gives the answer Keep was last handed, or nothing when none was. Keep takes
+// gh's answer once it reads as the PR's files. An error from either fails the read, as merge_files
+// failed when it could not read or write its file.
+type ReaderKept interface {
+	Load() ([]byte, error)
+	Keep(answer []byte) error
+}
+
 // MergeReader is merge_read: merge's reader of a PR on GitHub, the base at its base branch and the
 // head at its pinned head, through merge.Contents. Use it through a pointer: it keeps the PR's file
 // list once read, as merge_files keeps it in merge_pr's flist, so a merge reads the list at most once.
+// With Kept set, the list outlasts the run too, so one merge that runs the guard's forms many times
+// still reads it at most once.
 type MergeReader struct {
 	Host       iface.CodeHost
 	Repo       iface.Repo
@@ -175,6 +187,8 @@ type MergeReader struct {
 	ReadWait time.Duration
 	// Sleep naps; clock.Sleep when nil.
 	Sleep func(time.Duration)
+	// Kept keeps the file list between runs; nil keeps it for this run alone.
+	Kept ReaderKept
 
 	files  any  // the file list as gh gave it, once read
 	listed bool // whether files holds it
@@ -327,12 +341,22 @@ func (r *MergeReader) entries() ([]any, error) {
 
 // list is merge_files: the PR's files as gh lists them, read once and kept. A story PR's are the
 // compare of <base>...<head>'s files value; a --board PR's are every page of the PR files API, joined.
-// A transient gh error (readerTransient, past the words holding a /) is read again after ReadWait, up
-// to readerFileReads reads in all, every read within Wait of the first. Any other failure, the last
-// read, the deadline, or an answer Python cannot take apart fails it, and nothing is kept.
+// An answer Kept holds from an earlier run is read in place of gh. A transient gh error
+// (readerTransient, past the words holding a /) is read again after ReadWait, up to readerFileReads
+// reads in all, every read within Wait of the first. Any other failure, the last read, the deadline,
+// an answer Python cannot take apart, or a Kept that fails fails it, and nothing is kept.
 func (r *MergeReader) list() (any, error) {
 	if r.listed {
 		return r.files, nil
+	}
+	if r.Kept != nil {
+		kept, err := r.Kept.Load()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read the files PR %s changes, as kept: %w", r.PR, err)
+		}
+		if len(kept) > 0 {
+			return r.listFrom(kept)
+		}
 	}
 	args := []string{"api", "--paginate", "--slurp", "repos/" + r.GHRepo + "/pulls/" + r.PR + "/files?per_page=100"}
 	if !r.Board {
@@ -356,7 +380,20 @@ func (r *MergeReader) list() (any, error) {
 		}
 		r.nap()
 	}
-	files, err := readerFiles(res.Stdout, r.Board)
+	files, err := r.listFrom(res.Stdout)
+	if err != nil || r.Kept == nil {
+		return files, err
+	}
+	if err := r.Kept.Keep(res.Stdout); err != nil {
+		r.files, r.listed = nil, false
+		return nil, fmt.Errorf("cannot keep the files PR %s changes: %w", r.PR, err)
+	}
+	return files, nil
+}
+
+// listFrom takes gh's answer apart as the PR's files (readerFiles) and keeps them for this run.
+func (r *MergeReader) listFrom(answer []byte) (any, error) {
+	files, err := readerFiles(answer, r.Board)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the files PR %s changes: %w", r.PR, err)
 	}

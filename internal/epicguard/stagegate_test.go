@@ -20,7 +20,7 @@ import (
 )
 
 // The fixtures: cases.json holds each case's board and git, written by hand; expected.json holds what
-// bin/lib/board.sh's stage_gate gave on each, which the -stage-record run writes.
+// bin/lib/board.sh's stage_gate gave on each, which the -stage-record run writes from stageBashTag's.
 const (
 	stageCasesJSON    = "testdata/stagegate/cases.json"
 	stageExpectedJSON = "testdata/stagegate/expected.json"
@@ -35,6 +35,26 @@ const (
 // Run it only to add a case, under macOS's bash 3.2, and read the diff:
 // go test ./internal/epicguard/ -run TestStageGate -stage-record
 var stageRecord = flag.Bool("stage-record", false, "record expected.json from bin/lib/board.sh's stage_gate")
+
+// stageBashTag is the last release whose bin/ holds the epic guard's bash: stage_gate, hld_ticket and
+// their helpers in board.sh, and merge_read in merge.sh. Since then those run the binary, so a
+// recording reads that release's bin/ (stageBashRoot), never the checkout's.
+const stageBashTag = "v0.43.0"
+
+// stageBashRoot is a new folder holding stageBashTag's bin/ from the checkout's git, the root a
+// recorder sources the bash from.
+func stageBashRoot(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	ctx, cancel := context.WithTimeout(context.Background(), stageRecordBound)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "bash", "-c", `set -o pipefail; git -C "$1" archive "$2" bin | tar -x -C "$3"`,
+		"stageBashRoot", "../..", stageBashTag, dir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("cannot read %s's bin/: %v\n%s", stageBashTag, err, out)
+	}
+	return dir
+}
 
 // stageCase is one case: the base's git at Ref (Tree committed, Tags on that commit, SideTags on a
 // commit it does not contain, Gitlinks as submodule entries git lists and cannot show), the reader's
@@ -320,10 +340,7 @@ printf '%s\n%s' "${rc}" "${out}"`
 // stageRecordAll runs the bash on every case and writes expected.json.
 func stageRecordAll(t *testing.T, cases []stageCase) {
 	t.Helper()
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := stageBashRoot(t)
 	expected := map[string]stageAnswer{}
 	for _, c := range cases {
 		expected[c.Name] = stageBash(t, root, c)

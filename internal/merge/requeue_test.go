@@ -37,6 +37,15 @@ const requeueFails = "FAILS "
 // requeueLineKey is the answers' key for the dequeue line requeueRun passes, when not requeueTestLine.
 const requeueLineKey = "the dequeue line"
 
+// requeueBoardKey is the answers' key for the board paths requeueRun passes, when not requeueTestBoard.
+const requeueBoardKey = "the board paths"
+
+// requeueTestBoard is the board's paths as merge.sh's board_paths gives them for board_dir = board.
+const requeueTestBoard = "board/stories/\nboard/epics/\nboard/hld/\nboard/Board.base\nboard/.obsidian/\nboard/retros/*.md"
+
+// requeueTestCompare is the answers' key for the compare that lists the PR's files.
+const requeueTestCompare = "api repos/o/r/compare/main..." + requeueTestHead
+
 func (h *requeueHost) Run(_ context.Context, args ...string) iface.GhResult {
 	call := strings.Join(args, " ")
 	h.calls = append(h.calls, call)
@@ -97,7 +106,7 @@ func requeueFlake() map[string]string {
 			"\x1b[31mFAIL tests/a_test.sh 136s\x1b[0m", "---- tests/a_test.sh", "FAIL a case inside it"),
 		"api --allow-escape-sequences repos/o/r/actions/jobs/12/logs":                                                   requeueLog("##[error]Process completed with exit code 1."),
 		"api -H Accept: application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=" + requeueTestGroup: requeueCI,
-		"api repos/o/r/compare/main..." + requeueTestHead:                                                               `{"files":[{"filename":"bin/x.sh","status":"modified"}]}`,
+		requeueTestCompare: `{"files":[{"filename":"bin/x.sh","status":"modified"}]}`,
 		"api --paginate " + commit + requeueTestHead + "/check-runs?per_page=100": `{"total_count":2,"check_runs":[` +
 			requeueJobRun("go-checks", "success", "20") + "," + requeueJobRun("test-shard (1)", "success", "21") + "]}",
 		"api --paginate " + commit + requeueTestHead + "/status?per_page=100":                        `{"total_count":0,"statuses":[]}`,
@@ -132,6 +141,19 @@ func requeueOldGhAnswers() map[string]string {
 	return a
 }
 
+// requeueBoardFlake is requeueFlake for a board-only PR: it changes a story and a retro, and its head
+// has no check run, as CI's board-only gate skips the tests, so any read of the head fails.
+func requeueBoardFlake() map[string]string {
+	a := requeueFlake()
+	a[requeueTestCompare] = `{"files":[{"filename":"board/stories/s.md","status":"removed"},{"filename":"board/retros/v1.0.0.md","previous_filename":"board/stories/r.md","status":"renamed"}]}`
+	for k := range a {
+		if strings.Contains(k, requeueTestHead) && k != requeueTestCompare {
+			delete(a, k)
+		}
+	}
+	return a
+}
+
 // requeueRun runs requeue on answers, edited by edit, and gives its exit and line.
 func requeueRun(t *testing.T, answers map[string]string, edit func(map[string]string)) (int, string) {
 	t.Helper()
@@ -142,9 +164,13 @@ func requeueRun(t *testing.T, answers map[string]string, edit func(map[string]st
 	if !ok {
 		line = requeueTestLine
 	}
+	board, ok := answers[requeueBoardKey]
+	if !ok {
+		board = requeueTestBoard
+	}
 	var out bytes.Buffer
 	code := runMode(modes, Deps{Host: &requeueHost{answers: answers}, Stdout: &out},
-		[]string{"requeue", requeueTestRepo, "7", requeueTestHead, "main", line})
+		[]string{"requeue", requeueTestRepo, "7", requeueTestHead, "main", line, board})
 	return code, strings.TrimSpace(out.String())
 }
 
@@ -160,6 +186,9 @@ func TestRequeueSaysFlake(t *testing.T) {
 		{"a test file", requeueFlake(), "flake tests/a_test.sh"},
 		{"a Go package", requeueGoFlake(), "flake " + requeueTestMod + "/cmd/swarm"},
 		{"a gh older than --allow-escape-sequences", requeueOldGhAnswers(), "flake tests/a_test.sh"},
+		// If a board-only PR is judged as a code PR again, this goes red: its head runs no test, so
+		// the merge queue's first flaky test would drop it for good.
+		{"a board-only PR whose head ran no test", requeueBoardFlake(), "board-flake tests/a_test.sh"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -175,7 +204,10 @@ func TestRequeueSaysFlake(t *testing.T) {
 // would requeue a PR whose own change, or a failure that is no test's, broke the queue's run.
 func TestRequeueSaysNo(t *testing.T) {
 	group := "api --paginate repos/o/r/commits/" + requeueTestGroup + "/check-runs?per_page=100"
-	compare := "api repos/o/r/compare/main..." + requeueTestHead
+	compare := requeueTestCompare
+	noOK := func(a map[string]string) {
+		a["api --allow-escape-sequences repos/o/r/actions/jobs/21/logs"] = requeueLog("ok   tests/b_test.sh 3s")
+	}
 	cases := []struct {
 		name    string
 		answers map[string]string
@@ -191,9 +223,33 @@ func TestRequeueSaysNo(t *testing.T) {
 		{"the PR changes the failing Go package's folder", requeueGoFlake(), func(a map[string]string) {
 			a[compare] = `{"files":[{"filename":"cmd/swarm/x.go","status":"modified"}]}`
 		}, "no #7 changes cmd/swarm, which failed"},
-		{"the file did not pass on the head", requeueFlake(), func(a map[string]string) {
-			a["api --allow-escape-sequences repos/o/r/actions/jobs/21/logs"] = requeueLog("ok   tests/b_test.sh 3s")
+		{"the file did not pass on the head", requeueFlake(), noOK, "no tests/a_test.sh did not pass on the head 1111111"},
+		// The board-only cases: if a PR with a file off the board, a board README or no board at all
+		// reads as board-only, or a board-only PR skips a check of the merge group, this goes red.
+		{"a board file beside a code file", requeueFlake(), func(a map[string]string) {
+			noOK(a)
+			a[compare] = `{"files":[{"filename":"board/stories/s.md","status":"modified"},{"filename":"bin/x.sh","status":"modified"}]}`
 		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		{"a code file renamed onto the board", requeueFlake(), func(a map[string]string) {
+			noOK(a)
+			a[compare] = `{"files":[{"filename":"board/stories/s.md","previous_filename":"bin/x.sh","status":"renamed"}]}`
+		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		{"a board README", requeueFlake(), func(a map[string]string) {
+			noOK(a)
+			a[compare] = `{"files":[{"filename":"board/stories/README.md","status":"modified"}]}`
+		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		{"a board file with no board paths", requeueFlake(), func(a map[string]string) {
+			noOK(a)
+			a[compare] = `{"files":[{"filename":"board/stories/s.md","status":"modified"}]}`
+			a[requeueBoardKey] = ""
+		}, "no tests/a_test.sh did not pass on the head 1111111"},
+		{"a board-only PR whose red job names no test", requeueBoardFlake(), func(a map[string]string) {
+			a[group] = `{"total_count":2,"check_runs":[` + requeueJobRun("test-shard (2)", "failure", "11") + "," +
+				requeueJobRun("shellcheck", "failure", "12") + "]}"
+		}, "no shellcheck is red and names no failing test"},
+		{"a board-only PR whose compare may be cut short", requeueBoardFlake(), func(a map[string]string) {
+			a[compare] = `{"files":[` + strings.Repeat(`{"filename":"board/stories/s.md"},`, compareFiles-1) + `{"filename":"board/stories/t.md"}]}`
+		}, fmt.Sprintf("no the compare of main with 1111111 lists %d files, so it may not list them all", compareFiles)},
 		{"a red job that names no test and needs none", requeueFlake(), func(a map[string]string) {
 			a[group] = `{"total_count":2,"check_runs":[` + requeueJobRun("test-shard (2)", "failure", "11") + "," +
 				requeueJobRun("shellcheck", "failure", "12") + "]}"

@@ -493,3 +493,71 @@ func TestPollCksumIsPosixCksum(t *testing.T) {
 		}
 	}
 }
+
+// The last entries of a session log: a background shell launched, then the reply that ended the
+// turn; and a tool call that has no result yet.
+const (
+	pollLogTurnOver = `{"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test","run_in_background":true}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Command running in background with ID: b1"}]}}
+{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"The tests run in the background."}]}}
+`
+	pollLogMidTool = `{"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test"}}]}}
+`
+)
+
+// If someone dropped the session log from a wait --idle's quiet reads, the first case goes red: a
+// builder whose turn is over, its background shell keeping the session busy, must hand back to bash
+// after the first slice, which then ends the wait idle. If someone read any log as a turn over, the
+// second goes red: one mid tool call stays quiet to the deadline.
+func TestPollLoopIdleWaitReadsTheLog(t *testing.T) {
+	cases := []struct {
+		name, log string
+		quiet     bool
+	}{
+		{"the log ends the turn", pollLogTurnOver, false},
+		{"the log ends on a tool call", pollLogMidTool, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := pollSetup(t)
+			s.write(t, "sess-poll.jsonl", c.log)
+			h := pollHerdrWorking()
+			l := s.loop(h, time.Now())
+			l.Watch.Log = func() string { return filepath.Join(s.dir, "sess-poll.jsonl") }
+			_, _, err := pollRun(t, l)
+			if err != nil {
+				t.Fatalf("Run gave %v, want nil", err)
+			}
+			subs := h.count("events.subscribe")
+			if c.quiet && (subs < 3 || time.Now().Before(l.Deadline)) {
+				t.Errorf("Run ran %d slices, want a run of many slices to the deadline", subs)
+			}
+			if !c.quiet && subs != 1 {
+				t.Errorf("Run ran %d slices, want it to hand back after the first", subs)
+			}
+		})
+	}
+}
+
+// If someone found a wait --idle's session log once, as the wait began, this goes red: a log that is
+// not there on the first slice and ends the turn by the third hands back to bash then.
+func TestPollLoopIdleWaitFindsALateLog(t *testing.T) {
+	s := pollSetup(t)
+	h := pollHerdrWorking()
+	l := s.loop(h, time.Now())
+	looks := 0
+	l.Watch.Log = func() string {
+		looks++
+		if looks < 3 {
+			return ""
+		}
+		s.write(t, "sess-poll.jsonl", pollLogTurnOver)
+		return filepath.Join(s.dir, "sess-poll.jsonl")
+	}
+	if _, _, err := pollRun(t, l); err != nil {
+		t.Fatalf("Run gave %v, want nil", err)
+	}
+	if subs := h.count("events.subscribe"); subs != 3 {
+		t.Errorf("Run ran %d slices, want it to hand back after the third, once the log is there", subs)
+	}
+}

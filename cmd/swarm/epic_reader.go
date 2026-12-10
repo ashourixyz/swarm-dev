@@ -7,7 +7,7 @@ import (
 )
 
 // This file builds the epic guard's two readers over the real git and gh, for the binary's forms of
-// bash's epic_unticketed and stage_gate. Nothing calls them yet.
+// bash's epic_unticketed and stage_gate (reader_epicguard.go).
 
 // epicReaderBoard is bash's board_read for board-pr open, over its worktree wt, the base branch and
 // board_changes' lines, which board_pr holds in its locals wt, base and changes. git runs in wt, and

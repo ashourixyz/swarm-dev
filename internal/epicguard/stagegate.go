@@ -48,8 +48,10 @@ const (
 )
 
 // errStageAbsent is what a StageReader returns for a file that is not there at that end: bash's
-// reader exit 1. Any other error is a read that failed, exit 2.
-var errStageAbsent = errors.New("absent")
+// reader exit 1. Any other error is a read that failed, exit 2. It is the ticket rules' ErrAbsent, so
+// one reader serves the gate and the tickets alike, as one bash reader served stage_gate and
+// epic_unticketed.
+var errStageAbsent = ErrAbsent
 
 // StageReader reads the board as a board PR changes it, as bash's merge_read and board_read do.
 type StageReader interface {

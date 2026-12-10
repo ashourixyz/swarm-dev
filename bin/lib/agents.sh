@@ -1480,6 +1480,11 @@ turn_stopped() {
 # busy after a background task ended with no notice, which no read of it ever clears.
 WAIT_STOPPED=""
 
+# WAIT_IDLE: `idle` for the length of one wait_agent by a builder's wait --idle (wait_command), else
+# empty. settle then ends on a busy or unknown read too, printing idle, once turn_idle says the turn is
+# over, as tell reads it: background shells, a test run among them, keep the session busy long after.
+WAIT_IDLE=""
+
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
 # <worktree> can sign its uncommitted work unprompted, over git and gpg-agent or ssh-agent, never a pane,
 # and succeed only on blocked. The binary's _sign-blocked entry (cmd/swarm/sign_blocked.go,
@@ -1808,7 +1813,8 @@ herdr_events() {
 # and every read it makes without a process says a pass would end nothing: Claude Code's session file
 # says busy, pane_check's file says the pane changed under stall_minutes ago, the pane shows no usage
 # limit, and on a wait --stall (<since>) WAIT_STORY is on the board and the builder's age is under
-# stall_minutes, and the pane still holds the agent <name>. Succeeds when a pass is due, printing the
+# stall_minutes, and the pane still holds the agent <name>. On a wait --idle (WAIT_IDLE), the session's
+# log must not end the turn either (turn_over's read). Succeeds when a pass is due, printing the
 # loop's clock for the pane, `<epoch> <cksum line>`: when the pane last changed, by pane_check's file
 # and the loop's reads of the screen, and the checksum of the screen it last read; nothing when it read
 # none. pane_check takes the time when the screen it reads has that checksum.
@@ -1819,7 +1825,7 @@ poll_loop() {
   local out="" rc=1
   if [[ -z "${PAST_SHA}" && -S "${HERDR_SOCKET_PATH:-}" ]]; then
     out="$( (binary_run _poll-loop "${HERDR_SOCKET_PATH}" "$1" "$2" "$3" "${STALL_POLL_MS}" "$4" "${5:--}" "${WAIT_STORY:--}" \
-      "${CFG_stall_minutes}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/sessions") 2>/dev/null)" && rc=0
+      "${CFG_stall_minutes}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/sessions" "${WAIT_IDLE:--}") 2>/dev/null)" && rc=0
   fi
   if [[ ${rc} -eq 0 ]]; then [[ ! "${out}" =~ ^[0-9]+\ [0-9]+\ [0-9]+$ ]] || echo "${out}"; return 0; fi
   [[ "${out}" =~ ^[0-9]+(\ [0-9]+\ [0-9]+\ [0-9]+)?$ ]] || out="$3"
@@ -1973,16 +1979,20 @@ poll_while() {
 # once turn_stopped says the turn is over with nothing live. With <since> (a wait --stall), a busy or
 # unknown read, the first too, ends it on wait_ends' line: `ended: ...` for an agent closed or retired
 # or a story gone from the board, or herdr's done or idle once the turn is over with nothing live.
+# With WAIT_IDLE set (a builder's wait --idle), a busy read, the first too, ends the wait with idle once
+# turn_idle says the turn is over as tell reads it, background shells live or not; after a nudge
+# (wake), only once a whole slice has passed, so the turn's end before the nudge never counts.
 settle() {
   local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed stopped ms
-  local pane_kind="" pane_at="" pane_line="" pane_seen="" pane_sum="" crc len
+  local pane_kind="" pane_at="" pane_line="" pane_seen="" pane_sum="" crc len idle_at=0
   state="$(session_state "${name}")"
   if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "$(($(now_ms) + $3))")"; then echo "pushed ${pushed}"; return 0; fi
   [[ "${state}" != herdr ]] || { herdr_wait "${target}" "${name}" "$3" "${since}"; return; }
   if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then echo "${stopped}"; return 0; fi
   if [[ -n "${since}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(wait_ends "${name}" "${target}")"; then echo "${stopped}"; return 0; fi
+  if [[ -n "${WAIT_IDLE}" && -z "${wake}" && "${state}" == busy ]] && turn_idle "${name}"; then echo idle; return 0; fi
   err="$(mktemp "${TMPDIR:-/tmp}/swarm-wait.XXXXXX")"; deadline=$(($(now_ms) + $3))
-  [[ -z "${wake}" ]] || hold=$(($(now_ms) + STALL_POLL_MS))
+  [[ -z "${wake}" ]] || { hold=$(($(now_ms) + STALL_POLL_MS)); idle_at=${hold}; }
   while [[ ${hold} -gt 0 || ! "${state}" =~ ${SETTLED} ]]; do   # loose-match: ok SETTLED is a fixed regex
     t0="$(now_ms)"; end=$((t0 + STALL_POLL_MS < deadline ? t0 + STALL_POLL_MS : deadline))
     pane_seen=""; pane_sum=""; crc=""; len=""
@@ -1998,6 +2008,9 @@ settle() {
     if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${deadline}")"; then state="pushed ${pushed}"; rc=0; break; fi
     if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then state="${stopped}"; rc=0; break; fi
     if [[ -n "${since}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(wait_ends "${name}" "${target}")"; then state="${stopped}"; rc=0; break; fi
+    if [[ -n "${WAIT_IDLE}" && "${state}" == busy ]] && { [[ ${idle_at} -eq 0 ]] || [[ $(now_ms) -ge ${idle_at} ]]; } && turn_idle "${name}"; then
+      state=idle; rc=0; break
+    fi
     [[ "${state}" =~ ^(idle|unknown)$ ]] || hold=0
     if [[ "${state}" =~ ${SETTLED} ]] && [[ ${hold} -eq 0 || $(now_ms) -ge ${hold} ]]; then rc=0; break; fi   # loose-match: ok SETTLED is a fixed regex
     if [[ ${rc} -ne 0 ]]; then cat "${err}" >&2; break; fi
@@ -2539,15 +2552,22 @@ TELL_LIST_TRIES=5
 # session log ends on a reply that ended the turn (turn_over, as upgrade_state reads a conductor for a
 # note's wake), as a builder at its prompt with a test running in the background does, or herdr reads
 # it done or idle with only swarm.sh waits live (between_turns), as a builder on its own wait-pr does.
+# Those last two are turn_idle's, which a builder's wait --idle asks too.
 # herdr's status comes from <list>, the agent list the caller read, so a busy agent herdr reads working
 # costs no herdr call more.
 tell_state() {
   local s
   s="$(read_state "$1")"
-  [[ "${s}" != busy ]] || ! { api_stopped "$1" "$2" || turn_over "$(recorded_session "$1")" \
-    || between_turns "$1" "$(list_field "$1" agent_status <<< "$3")"; } || s=idle
+  [[ "${s}" != busy ]] || ! { api_stopped "$1" "$2" || turn_idle "$1" "$(list_field "$1" agent_status <<< "$3")"; } || s=idle
   echo "${s}"
 }
+
+# turn_idle <name> [<herdr status>] — succeed when <name>'s turn is over, though background shells may
+# keep its session busy: its session log ends on a reply that ended the turn (turn_over over
+# recorded_session), or herdr reads it done or idle with only swarm.sh waits live (between_turns, given
+# <herdr status> or reading agent_status). tell_state and a builder's wait --idle (settle, WAIT_IDLE)
+# both ask it, so a nudge's wait and its tell agree.
+turn_idle() { turn_over "$(recorded_session "$1")" || between_turns "$1" "${2:-}"; }
 
 # tell_queue <slug> <name> <kind> <file> <pane from> <born> [queued] — queue <file> for <name>, busy
 # in <pane>, as TELL_QUEUE/<name>.<kind>, replacing one of that kind not yet sent, queued or on its way
