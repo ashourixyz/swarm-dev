@@ -1377,6 +1377,17 @@ stop_kind() {
 }
 api_stopped() { stop_kind "$1" "$2" > /dev/null; }
 
+# outage_stopped <target> — succeed when <target>'s pane shows its turn ended on a network error and the
+# agents' API answers: the binary's _stuck-kinds reads it as outage (leadqueue.OutageKind), whatever
+# herdr's status. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
+outage_stopped() {
+  local f rc=1
+  f="$(mktemp "${TMPDIR:-/tmp}/swarm-outage.XXXXXX")" || return 1
+  pane_text "$1" > "${f}"
+  [[ "$(binary_run _stuck-kinds "${f}" 2>/dev/null)" != outage* ]] || rc=0
+  rm -f "${f}"; return "${rc}"
+}
+
 # MODEL_ERROR_CHARS: how much of a model-error stop's line `stuck: model error (<line>)` keeps.
 MODEL_ERROR_CHARS=200
 # model_stuck <line> — wait's line for a model-error stop (pane_stop), its line cut to MODEL_ERROR_CHARS.
@@ -1730,6 +1741,46 @@ WAIT_STUCK=4
 # WAIT_NOT_IDLE: the exit code of `wait --idle` when the wait ended 0 on anything but idle or done.
 # shellcheck disable=SC2034 # read in another file
 WAIT_NOT_IDLE=5
+# WAIT_ENDED: the exit code of `wait --stall` when it ends because its agent was closed or retired,
+# or its story left the board: the line it prints starts `ended: ` (wait_ends).
+WAIT_ENDED=6
+# WAIT_HELD: the exit code of `wait --stall` when another wait --stall on the same agent, run from the
+# same pane, still runs: the line it prints starts `already waiting: ` and names that wait's pid.
+WAIT_HELD=7
+
+# WAIT_STORY: the slug of the story a wait --stall's agent builds, read once as the wait began
+# (stall_py story), so the wait can tell once it has left the board; empty on any other wait.
+WAIT_STORY=""
+# WAIT_CLAIM: the agent a wait --stall holds the claim on (wait_claim), for its EXIT trap to release.
+WAIT_CLAIM=""
+
+# wait_ends <name> <target> — on a wait --stall, print the line the wait ends on and succeed, or fail
+# printing nothing while it waits on: the binary's _wait-ends check (cmd/swarm/wait_ends.go, its rules
+# internal/stall's WaitEnds), over one read of herdr's agent list. `ended: ...` when herdr lists no
+# agent of that name in pane <target> (closed, or retired as its -done name) or WAIT_STORY left the
+# board; herdr's done or idle when the agent's turn is over with nothing live, as turn_stopped reads it.
+# In a subshell, so a die in binary_run (no binary) ends only it, and the wait goes on.
+wait_ends() {
+  ( binary_run _wait-ends check "$1" "$2" "${WAIT_STORY:--}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" ) 2>/dev/null
+}
+
+# wait_claim <name> — make this run (its pid, $$) the one wait --stall on <name> from the caller's pane
+# (HERDR_PANE_ID), through the binary's _wait-ends claim, and set an EXIT trap that releases it. When
+# another such wait still runs, print its `already waiting: ...` line and fail with WAIT_HELD. A claim
+# that cannot be made is said on stderr, and the wait runs unclaimed.
+wait_claim() {
+  local out rc=0
+  out="$(binary_run _wait-ends claim "$1" "${HERDR_PANE_ID:--}" "$$")" || rc=$?
+  if [[ ${rc} -ne 0 && "${out}" == "already waiting: "* ]]; then echo "${out}"; return "${WAIT_HELD}"; fi
+  [[ ${rc} -eq 0 ]] || return 0
+  WAIT_CLAIM="$1"
+  trap 'wait_release' EXIT
+}
+
+# wait_release — the EXIT trap wait_claim sets: drop this run's claim on WAIT_CLAIM, if it still holds it.
+wait_release() {
+  [[ -z "${WAIT_CLAIM}" ]] || ( binary_run _wait-ends release "${WAIT_CLAIM}" "${HERDR_PANE_ID:--}" "$$" ) >/dev/null 2>&1 || true
+}
 
 # timed_out <stderr file> — true when herdr's failed agent wait only timed out.
 timed_out() { grep -q '"timeout"' "$1"; }
@@ -1816,7 +1867,9 @@ past_pushed() {
 # pane_quiet). A step that fails other than by timing out ends the stepping, and the last step, for
 # what is left of <timeout-ms>, then fails as one unbroken wait does: 1, with herdr's stderr from the
 # step that failed (why) and the last. On a wait --past, after every step, the last too, a builder that
-# pushed past PAST_SHA (past_pushed) ends it first, with "pushed <sha>".
+# pushed past PAST_SHA (past_pushed) ends it first, with "pushed <sha>". With <since>, after each step
+# that timed out, wait_ends' line (`ended: ...`, or herdr's done or idle) ends it before any stall check,
+# and so does it after a last step that failed or timed out, in place of that failure.
 herdr_wait() {
   local target="$1" name="$2" left="$3" since="${4:-}" err min state rc end why="" pane_kind="" pane_at="" pane_line="" out pushed
   end=$(($(now_ms) + left))
@@ -1827,6 +1880,7 @@ herdr_wait() {
     [[ ${rc} -ne 0 ]] || { rm -f "${err}"; echo "${out}"; return 0; }
     [[ ${rc} -eq 1 ]] || { why="$(cat "${err}")"; left=$((end - $(now_ms))); break; }
     left=$((left - STALL_POLL_MS))
+    if [[ -n "${since}" ]] && out="$(wait_ends "${name}" "${target}")"; then rm -f "${err}"; echo "${out}"; return 0; fi
     if [[ -n "${since}" ]] && min="$(agent_stalled "${name}" "${since}" "${target}")"; then
       rm -f "${err}"; stalled_state "${min}"; return
     fi
@@ -1835,6 +1889,7 @@ herdr_wait() {
   done
   rc=0; out="$(herdr_step "${target}" "${left}" "${err}")" || rc=1
   if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${end}")"; then rm -f "${err}"; echo "pushed ${pushed}"; return 0; fi
+  if [[ ${rc} -ne 0 && -n "${since}" ]] && pushed="$(wait_ends "${name}" "${target}")"; then rm -f "${err}"; echo "${pushed}"; return 0; fi
   [[ -z "${out}" ]] || echo "${out}"
   [[ ${rc} -eq 0 ]] || { [[ -z "${why}" ]] || echo "${why}" >&2; cat "${err}" >&2; }
   rm -f "${err}"; return "${rc}"
@@ -1882,7 +1937,9 @@ poll_while() {
 # On a wait --past, every read, the first and the last too, first asks past_pushed: a builder that pushed
 # past PAST_SHA ends the wait with "pushed <sha>", whatever its session says. herdr_wait asks it after each step.
 # With WAIT_STOPPED set, a busy or unknown read, the first too, ends the wait with herdr's done or idle
-# once turn_stopped says the turn is over with nothing live.
+# once turn_stopped says the turn is over with nothing live. With <since> (a wait --stall), a busy or
+# unknown read, the first too, ends it on wait_ends' line: `ended: ...` for an agent closed or retired
+# or a story gone from the board, or herdr's done or idle once the turn is over with nothing live.
 settle() {
   local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed stopped
   local pane_kind="" pane_at="" pane_line=""
@@ -1890,6 +1947,7 @@ settle() {
   if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "$(($(now_ms) + $3))")"; then echo "pushed ${pushed}"; return 0; fi
   [[ "${state}" != herdr ]] || { herdr_wait "${target}" "${name}" "$3" "${since}"; return; }
   if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then echo "${stopped}"; return 0; fi
+  if [[ -n "${since}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(wait_ends "${name}" "${target}")"; then echo "${stopped}"; return 0; fi
   err="$(mktemp "${TMPDIR:-/tmp}/swarm-wait.XXXXXX")"; deadline=$(($(now_ms) + $3))
   [[ -z "${wake}" ]] || hold=$(($(now_ms) + STALL_POLL_MS))
   while [[ ${hold} -gt 0 || ! "${state}" =~ ${SETTLED} ]]; do   # loose-match: ok SETTLED is a fixed regex
@@ -1900,6 +1958,7 @@ settle() {
     state="$(session_state "${name}")"
     if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${deadline}")"; then state="pushed ${pushed}"; rc=0; break; fi
     if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then state="${stopped}"; rc=0; break; fi
+    if [[ -n "${since}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(wait_ends "${name}" "${target}")"; then state="${stopped}"; rc=0; break; fi
     [[ "${state}" =~ ^(idle|unknown)$ ]] || hold=0
     if [[ "${state}" =~ ${SETTLED} ]] && [[ ${hold} -eq 0 || $(now_ms) -ge ${hold} ]]; then rc=0; break; fi   # loose-match: ok SETTLED is a fixed regex
     if [[ ${rc} -ne 0 ]]; then cat "${err}" >&2; break; fi
@@ -1939,6 +1998,11 @@ settle() {
 # by the `longest-running: ...` line, which says the step-up closed the pane the PID was read in. Any wait returns WAIT_STUCK with "stuck: no output ..." on a busy agent's pane quiet
 # for stall_minutes (settle), without a nudge. SWARM_WAIT_STARTED (epoch) overrides when
 # the wait began, for tests.
+# With --stall, only one wait --stall on an agent runs from one pane (wait_claim): a second prints
+# `already waiting: ...`, naming the first one's pid, and returns WAIT_HELD at once. It reads the
+# builder's story once as it begins (WAIT_STORY), and a wait that settle or herdr_wait ended on
+# wait_ends' `ended: ...` line (its agent closed or retired, or its story left the board) prints that
+# line and returns WAIT_ENDED; so does one that settled idle, waiting or gone, read once more then.
 # An agent whose turn stopped on an API error (settle's "api error", or idle and pane_check's) is sent
 # API_RESUME_MSG and waited on again, logged as a resume (not a nudge: the API failed, the builder did not stop short), up to API_RESUMES stops in a row (a turn that
 # ends otherwise resets the count); the next one, or a resume not taken up, returns "stuck: api error"
@@ -1972,10 +2036,20 @@ wait_agent() {
   deadline=$(($(now_ms) + timeout)); began="${SWARM_WAIT_STARTED:-$(date +%s)}"
   [[ -z "${stall}" ]] || since="${began}"
   target="$(own_target "${name}")" || return 1
+  if [[ -n "${stall}" ]]; then
+    wait_claim "${name}" || return
+    WAIT_STORY="$(stall_py story "${name}")" || WAIT_STORY=""
+  fi
   while :; do
     t0="$(now_ms)"; rc=0; status="$(settle "${target}" "${name}" "${timeout}" "${since}" "${wake}")" || rc=$?
     # wait --past: the builder pushed past PAST_SHA (settle's past_pushed), so there is nothing more to wait on.
     if [[ "${status}" == "pushed "* ]]; then echo "${status}"; return 0; fi
+    # wait --stall: its agent was closed or retired, or its story left the board (wait_ends), read
+    # again on a settled session too: retire_agent renames only a finished agent, so its session is
+    # idle or gone by then, and its name may already be another agent's.
+    if [[ -n "${stall}" && ${rc} -eq 0 && "${status}" =~ ^(idle|waiting|gone) ]] && out="$(wait_ends "${name}" "${target}")" \
+      && [[ "${out}" == "ended: "* ]]; then status="${out}"; fi
+    if [[ "${status}" == "ended: "* ]]; then echo "${status}"; return "${WAIT_ENDED}"; fi
     if [[ "${status}" == stalled:* ]]; then
       # stalled_state's second line: agent_stalled's reads, passed on as read.
       [[ "${status}" != *$'\n'* ]] || { read -r -a reads <<< "${status#*$'\n'}"; status="${status%%$'\n'*}"; }
@@ -2239,7 +2313,9 @@ tell_gone() {
 # retries, and counts a permission prompt as taken up). <kind> says why (findings, nudge or resume;
 # main logs it as tell:<kind>). A header line comes first, so findings that begin with '-' are never
 # read as a flag. Only an idle agent is told (tell_state): one mid-turn (findings sent then would be
-# counted as taken up at once) has the tell queued for its next idle instead (tell_queue), and a tell
+# counted as taken up at once) has the tell queued for its next idle instead (tell_queue), except a resume
+# to one whose pane shows its turn ended on a network error while the network answers (outage_stopped),
+# which goes at once; a tell
 # sent at once replaces a queued one of its kind (tell_unqueue). The newer of two tells of a kind is
 # the one that read the agent's state later (born, time.time_ns): under the queue's lock, a tell is
 # the older when a tell of its kind that read the state after it has since gone, or is queued or on
@@ -2319,7 +2395,11 @@ tell_agent() {
   state="$(tell_state "${name}" "${pane}" "${list}")"
   case "${state}" in
     idle|herdr:idle|herdr:done) ;;
-    busy|herdr:working) tell_queue "$1" "${name}" "${kind}" "${f}" "${pane} ${qfrom:-$(tell_from "$1")}" "${born}" "${qpane}"; return ;;
+    # A resume to an agent whose turn ended on a network error goes now once the network answers
+    # (outage_stopped): its state can still read busy then, as two did after the 2026-12-08 outage.
+    busy|herdr:working) if [[ "${kind}" != resume ]] || ! outage_stopped "${pane}"; then
+        tell_queue "$1" "${name}" "${kind}" "${f}" "${pane} ${qfrom:-$(tell_from "$1")}" "${born}" "${qpane}"; return
+      fi ;;
     waiting*|herdr:blocked) rc=0; found="$(pane_clear "${pane}")" || rc=$?
       if [[ ${rc} -ne 0 ]]; then
         if [[ "${state}" == herdr:blocked ]]; then event_fields "state=${state}"; else event_fields "state=waiting:$(waiting_for "${state}")"; fi

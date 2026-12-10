@@ -1,0 +1,1137 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "reviewers": "codex lead split-critic escaped"
+ },
+ "cases": [
+  {
+   "name": "the critic's fix beside the escaped split-gap",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "--until 2026-10-03 keeps the split and its later escaped split-gap",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "",
+   "since": "0000-00-00",
+   "until": "2026-10-03",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "--since 2026-10-04 leaves out the split made before it",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "",
+   "since": "2026-10-04",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic big, the parent, by gh's branch",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic big-a, a child, by its parent",
+   "tree": {
+    "proj/docs/epics/big-a.md": "2d2d2d0a7374617475733a206163746976650a706172656e743a206269670a2d2d2d0a",
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic other prints no split",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "other",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/other.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic big-a after its file is deleted, by its last version in git",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs/epics"
+   ],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big-a.md"
+     ],
+     "stdout": "613664383365376162396632393739303665316438333333376366303030303034313761333335310a",
+     "stderr": "",
+     "code": 0
+    },
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "show",
+      "a6d83e7ab9f297906e1d83337cf00000417a3351^:./epics/big-a.md"
+     ],
+     "stdout": "2d2d2d0a7374617475733a206163746976650a706172656e743a206269670a2d2d2d0a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic big-a never on the board and not in git has no parent",
+   "tree": {
+    "proj/docs/x.md": "780a",
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big-a.md"
+     ],
+     "stdout": "",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic big-a with no git repo has no parent",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big-a.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic big when gh fails",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit: gh could not name the epic of 1 split board PR(s) with no .swarm/<epic>/split-pr, so --epic may leave splits out.\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "",
+     "stderr": "6e6f20737563682050520a",
+     "code": 1
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "gh names a branch that is not a split's",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "73746f72792f780a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "gh's branch with CRLF and spaces",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "2020626f6172642f73636f70652d6269670d0a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "a clean split shows with 0 fixed, 0 declined, 0 escaped",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a",
+    "proj/.swarm/clean/split-pr": "323032362d31302d30330968747470733a2f2f6769746875622e636f6d2f6f2f722f70756c6c2f31300a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\nhttps://github.com/o/r/pull/10\t0\t0\t0\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic clean finds the recorded split with gh failing",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a",
+    "proj/.swarm/clean/split-pr": "323032362d31302d30330968747470733a2f2f6769746875622e636f6d2f6f2f722f70756c6c2f31300a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "clean",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\nhttps://github.com/o/r/pull/10\t0\t0\t0\n\nsplit: gh could not name the epic of 1 split board PR(s) with no .swarm/<epic>/split-pr, so --epic may leave splits out.\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "",
+     "stderr": "6e6f20737563682050520a",
+     "code": 1
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/clean.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "--since 2026-10-04 leaves out the clean split dated 2026-10-03",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a",
+    "proj/.swarm/clean/split-pr": "323032362d31302d30330968747470733a2f2f6769746875622e636f6d2f6f2f722f70756c6c2f31300a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "",
+   "since": "2026-10-04",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "a split with a record takes the record's epic and day over gh's and its rows'",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30310973706c69742d6f72646572096f2f722331300974096465636c696e65640973706c69742d6372697469630a323032362d31302d30320973706c69742d6761700968747470733a2f2f6769746875622e636f6d2f4f2f522f70756c6c2f31300974096573636170656409657363617065640a",
+    "proj/.swarm/clean/split-pr": "323032362d31302d30350968747470733a2f2f6769746875622e636f6d2f6f2f722f70756c6c2f31302065787472610a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "clean",
+   "since": "2026-10-04",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\nhttps://github.com/o/r/pull/10\t0\t1\t1\n"
+   },
+   "gh_calls": [],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/clean.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "damaged records are skipped",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a",
+    "proj/.swarm/.hidden/split-pr": "323032362d31302d30330968747470733a2f2f6769746875622e636f6d2f6f2f722f70756c6c2f31310a",
+    "proj/.swarm/empty/split-pr": "",
+    "proj/.swarm/bytes/split-pr": "323032362d31302d30ff330968747470733a2f2f6769746875622e636f6d2f6f2f722f70756c6c2f31330a",
+    "proj/.swarm/one/split-pr": "323032362d31302d30330a",
+    "proj/.swarm/spaced/split-pr": "c2a0323032362d31302d3033e2808368747470733a2f2f6769746875622e636f6d2f6f2f722f70756c6c2f3132e380800a"
+   },
+   "dirs": [
+    "proj/.swarm/folder/split-pr",
+    "proj/docs"
+   ],
+   "epic": "",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\nhttps://github.com/o/r/pull/12\t0\t0\t0\nhttps://github.com/o/r/pull/13\t0\t0\t0\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "gh's answer comes from the cache",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a",
+    "cache/o--r/head/9.json": "22626f6172642f73636f70652d62696722"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": true,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {
+    "cache/o--r/head/9.json": "22626f6172642f73636f70652d62696722"
+   }
+  },
+  {
+   "name": "gh's answer is written to the cache",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": true,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {
+    "cache/o--r/head/9.json": "22626f6172642f73636f70652d62696722"
+   }
+  },
+  {
+   "name": "a damaged cache record is read from gh again",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a",
+    "cache/o--r/head/9.json": "7b226e6f74223a20226120737472696e67227d"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": true,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {
+    "cache/o--r/head/9.json": "22626f6172642f73636f70652d62696722"
+   }
+  },
+  {
+   "name": "a PR with no number is read from gh uncached",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096e6f742d612d707209740966697865640973706c69742d6372697469630a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": true,
+   "want": {
+    "text": "\nsplit: gh could not name the epic of 1 split board PR(s) with no .swarm/<epic>/split-pr, so --epic may leave splits out.\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "",
+      "-R",
+      "not-a-pr",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "",
+     "stderr": "6e6f20737563682050520a",
+     "code": 1
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "--epic with no splits reads no git",
+   "tree": {},
+   "dirs": [
+    "proj/.swarm",
+    "proj/docs"
+   ],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "a quoted parent past a line break",
+   "tree": {
+    "proj/docs/epics/big-a.md": "2d2d2d0a706172656e743a0a202027626967270a7374617475733a20780a2d2d2d0a",
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "a parent after the front matter is no parent",
+   "tree": {
+    "proj/docs/epics/big-a.md": "2d2d2d0a7374617475733a20780a2d2d2d0a706172656e743a206269670a",
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "a file without front matter has no parent",
+   "tree": {
+    "proj/docs/epics/big-a.md": "706172656e743a206269670a",
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "a parent: with no slug is passed for the next one",
+   "tree": {
+    "proj/docs/epics/big-a.md": "2d2d2d0a706172656e743a2021780a706172656e743a2022626967220a2d2d2d0a",
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": "\nsplit\tcritic_fixed\tcritic_declined\tescaped_split_gaps\no/r#9\t1\t0\t1\n"
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652d6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [],
+   "cache_after": {}
+  },
+  {
+   "name": "a deleted epic's last version in git that is not UTF-8",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs/epics"
+   ],
+   "epic": "big-a",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "error": "'utf-8' codec can't decode byte 0xff in position 15: invalid start byte",
+    "printed": ""
+   },
+   "gh_calls": [],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big-a.md"
+     ],
+     "stdout": "613366366432376535306139326239366130666237343931343835313062643839316161333661640a",
+     "stderr": "",
+     "code": 0
+    },
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "show",
+      "a3f6d27e50a92b96a0fb749148510bd891aa36ad^:./epics/big-a.md"
+     ],
+     "stdout": "2d2d2d0a706172656e743a20626967ff0a2d2d2d0a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "gh's answer that is not UTF-8",
+   "tree": {
+    "proj/.swarm/findings.tsv": "323032362d31302d30330973706c69742d6f72646572096f2f72233909740966697865640973706c69742d6372697469630a323032362d31302d30340973706c69742d676170096f2f7223390974096573636170656409657363617065640a323032362d31302d303209766163756f7573096f2f722331097409666978656409636f6465780a323032362d31302d30320973706c69742d676170096f2f722331097409666978656409636f6465780a"
+   },
+   "dirs": [
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "error": "'utf-8' codec can't decode byte 0xff in position 12: invalid start byte",
+    "printed": ""
+   },
+   "gh_calls": [
+    {
+     "args": [
+      "pr",
+      "view",
+      "9",
+      "-R",
+      "o/r",
+      "--json",
+      "headRefName",
+      "--jq",
+      ".headRefName"
+     ],
+     "stdout": "626f6172642f73636f70652dff6269670a",
+     "stderr": "",
+     "code": 0
+    }
+   ],
+   "git_calls": [
+    {
+     "dir": "<root>/proj/docs",
+     "args": [
+      "log",
+      "--diff-filter=D",
+      "-1",
+      "--format=%H",
+      "--",
+      "./epics/big.md"
+     ],
+     "stdout": "",
+     "stderr": "666174616c3a206e6f74206120676974207265706f7369746f727920286f7220616e79206f662074686520706172656e74206469726563746f72696573293a202e6769740a",
+     "code": 128
+    }
+   ],
+   "cache_after": {}
+  },
+  {
+   "name": "no findings file and no records",
+   "tree": {},
+   "dirs": [
+    "proj/.swarm",
+    "proj/docs"
+   ],
+   "epic": "big",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "cache": false,
+   "want": {
+    "text": ""
+   },
+   "gh_calls": [],
+   "git_calls": [],
+   "cache_after": {}
+  }
+ ]
+}

@@ -1,0 +1,5411 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "source": "bin/lib/flow_review_loops.py:1-164"
+ },
+ "cases": [
+  {
+   "name": "the test's main fixtures",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code code-risky code-sonnet escalate",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "s-loop",
+     "epic": "e1",
+     "pr": "",
+     "pr_state": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-held",
+     "epic": "e2",
+     "pr": "https://github.com/o/r/pull/2",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-epic",
+     "epic": "e4",
+     "pr": "https://github.com/o/r/pull/4",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/5",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/5",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/6",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-two",
+     "epic": "e6",
+     "pr": "https://github.com/o/r/pull/7",
+     "pr_state": "CLOSED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-two",
+     "epic": "e6",
+     "pr": "https://github.com/o/r/pull/8",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-same",
+     "epic": "e7",
+     "pr": "https://github.com/o/r/pull/10",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-same",
+     "epic": "e7",
+     "pr": "https://github.com/o/r/pull/10",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-nopr",
+     "epic": "e8",
+     "pr": "https://github.com/o/r/pull/11",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-nopr",
+     "epic": "e8",
+     "pr": "",
+     "pr_state": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/12",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/12",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/13",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-mm",
+     "epic": "e10",
+     "pr": "https://github.com/o/r/pull/14",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-mm",
+     "epic": "e10",
+     "pr": "https://github.com/o/r/pull/15",
+     "pr_state": "OPEN"
+    }
+   ],
+   "events": [
+    "2026-10-01T10:00:00Z\tstory\ts-loop\t-\tok\n",
+    "2026-10-01T11:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T11:10:00Z\ttell:findings\ts-loop\t-\tok\n",
+    "2026-10-01T12:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T12:20:00Z\ttell:findings\ts-loop\t-\tok\n",
+    "2026-10-01T13:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T13:30:00Z\tescalate\ts-loop\t-\tok (findings-3: opus -> fable)\n",
+    "2026-10-01T13:30:00Z\ttell:findings\ts-loop\t-\ttell: s-loop was not told: these were findings round 3 of its build, so it was stepped up\n",
+    "2026-10-01T15:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T15:15:00Z\treview\ts-loop\t-\tok (https://github.com/o/r/pull/1)\n",
+    "2026-10-01T15:16:00Z\tmerge\ts-loop\t-\tok\n",
+    "2026-10-01T10:00:00Z\treview-agent\ts-held\t-\tok\n",
+    "2026-10-01T10:05:00Z\ttell:findings\ts-held\t-\tok\n",
+    "2026-10-01T11:00:00Z\treview-agent\ts-held\t-\tok\n",
+    "2026-10-01T11:20:00Z\ttell:findings\ts-held\t-\tok\n",
+    "2026-10-01T11:30:00Z\tstep-up:resume\ts-held\t-\tstep-up: s-held's opus builder is closed, but the fable builder did not start (see above)\n",
+    "2026-10-01T12:00:00Z\tescalated\ts-held\t-\tok (attempts 2, 1 PRs)\n",
+    "2026-10-01T09:00:00Z\tstory\ts-retry\t-\tok\n",
+    "2026-10-01T09:30:00Z\tescalate\ts-retry\t-\tok (no-pr: sonnet -> opus)\n",
+    "2026-10-01T10:00:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-01T10:30:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-01T10:40:00Z\ttell:findings\ts-retry\t-\tok\n",
+    "2026-10-02T11:00:00Z\tescalate\ts-retry\t-\tok (attempt 2)\n",
+    "2026-10-02T11:00:00Z\tstory\ts-retry\t-\tok\n",
+    "2026-10-02T12:00:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-02T12:05:00Z\treview\ts-retry\t-\tok (https://github.com/o/r/pull/3)\n",
+    "2026-10-01T14:00:00Z\treview-agent\ts-part\t-\tok\n",
+    "2026-10-01T14:10:00Z\ttell:findings\ts-part\t-\ttell: s-part was not told: its step-up failed partway, after its builder was closed; list it for the lead\n",
+    "2026-10-01T16:00:00Z\tstory\ts-rb\t-\tok\n",
+    "2026-10-01T16:10:00Z\treview-agent\ts-rb\t-\tok\n",
+    "2026-10-01T16:20:00Z\ttell:findings\ts-rb\t-\ttell: s-rb was not told: its step-up failed partway, after its builder was closed; list it for the lead\n",
+    "2026-10-01T16:30:00Z\tescalate\ts-rb\t-\tok (findings-3: opus -> fable)\n",
+    "2026-10-01T16:40:00Z\tescalated\ts-rb\t-\tok (attempts 1, 1 PRs)\n",
+    "2026-10-01T17:00:00Z\tescalate\ts-rb\t-\tok (attempt 2)\n",
+    "2026-10-01T17:00:00Z\tstory\ts-rb\t-\tok\n",
+    "2026-10-01T17:10:00Z\treview-agent\ts-rb\t-\tok\n",
+    "2026-10-01T17:20:00Z\treview\ts-rb\t-\tok (https://github.com/o/r/pull/6)\n",
+    "2026-10-01T18:00:00Z\tstory\ts-two\t-\tok\n",
+    "2026-10-01T18:10:00Z\treview-agent\ts-two\t-\tok\n",
+    "2026-10-01T18:30:00Z\treview\te6\t-\tok (https://github.com/o/r/pull/7)\n",
+    "2026-10-01T19:00:00Z\tstory\ts-two\t-\tok\n",
+    "2026-10-01T19:10:00Z\treview-agent\ts-two\t-\tok\n",
+    "2026-10-01T19:15:00Z\treview\te6\t-\tok (https://github.com/o/r/pull/8)\n",
+    "2026-10-01T13:00:00Z\treview-agent\ts-epic\t-\tok\n",
+    "2026-10-01T13:20:00Z\treview\te4\t-\tok (https://github.com/o/r/pull/4 https://github.com/o/r/pull/9)\n",
+    "2026-10-01T08:00:00Z\tstory\ts-same\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-same\t-\tok\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-same\t-\tok\n",
+    "2026-10-02T08:00:00Z\tstory\ts-same\t-\tok\n",
+    "2026-10-02T08:10:00Z\treview-agent\ts-same\t-\tok\n",
+    "2026-10-02T08:30:00Z\ttell:findings\ts-same\t-\tok\n",
+    "2026-10-01T09:00:00Z\tstory\ts-nopr\t-\tok\n",
+    "2026-10-01T09:10:00Z\treview-agent\ts-nopr\t-\tok\n",
+    "2026-10-01T09:15:00Z\ttell:findings\ts-nopr\t-\tok\n",
+    "2026-10-02T09:00:00Z\tstory\ts-nopr\t-\tok\n",
+    "2026-10-02T09:10:00Z\treview-agent\ts-nopr\t-\tok\n",
+    "2026-10-01T20:00:00Z\tstep-up\ts-ref\t-\tstep-up: escalate_ladder is empty (off), so there is no next model; nothing was closed\n",
+    "2026-10-01T20:10:00Z\treview-agent\ts-ref\t-\tok\n",
+    "2026-10-01T20:20:00Z\ttell:findings\ts-ref\t-\tok\n",
+    "2026-10-01T21:00:00Z\tescalate\ts-nor\t-\tok (no-pr: sonnet -> opus)\n",
+    "2026-10-01T06:00:00Z\tstory\ts-esc\t-\tok\n",
+    "2026-10-01T06:10:00Z\treview-agent\ts-esc\t-\tok\n",
+    "2026-10-01T06:20:00Z\ttell:findings\ts-esc\t-\tok\n",
+    "2026-10-04T23:50:00Z\tescalate\ts-esc\t-\tok (attempt 2)\n",
+    "2026-10-04T23:50:00Z\tstory\ts-esc\t-\tok\n",
+    "2026-10-05T00:10:00Z\treview-agent\ts-esc\t-\tok\n",
+    "2026-10-05T00:20:00Z\ttell:findings\ts-esc\t-\tok\n",
+    "2026-10-01T05:00:00Z\tstory\ts-agent\t-\tok\n",
+    "2026-10-01T05:10:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T05:20:00Z\ttell:findings\ts-agent\t-\tok\n",
+    "2026-10-01T05:30:00Z\tagent\ts-agent\t-\tok\n",
+    "2026-10-01T05:40:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T05:50:00Z\ttell:findings\ts-agent\t-\tok\n",
+    "2026-10-01T06:00:00Z\tescalate\ts-agent\t-\tok (attempt 2)\n",
+    "2026-10-01T06:00:00Z\tstory\ts-agent\t-\tok\n",
+    "2026-10-01T06:10:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T06:20:00Z\tmerge\ts-agent\t-\tok\n",
+    "2026-10-01T03:00:00Z\tstory\ts-mm\t-\tok\n",
+    "2026-10-01T03:10:00Z\treview-agent\ts-mm\t-\tok\n",
+    "2026-10-01T03:20:00Z\tmerge\ts-mm\t-\tok\n",
+    "2026-10-01T04:00:00Z\tstory\ts-mm\t-\tok\n",
+    "2026-10-01T04:10:00Z\treview-agent\ts-mm\t-\tok\n",
+    "2026-10-01T04:20:00Z\ttell:findings\ts-mm\t-\tok\n"
+   ],
+   "agents": [
+    "2026-10-01\tcode\ts-loop\tclaude\topus\txhigh\ta1\n",
+    "2026-10-01\treview\treview-s-loop\tclaude\topus\thigh\ta2\n",
+    "2026-10-01\tescalate\ts-loop\tclaude\tfable\txhigh\ta3\n",
+    "2026-10-01\tcode-risky\ts-held\tclaude\topus\txhigh\ta4\n",
+    "2026-10-01\tcode\ts-retry\tclaude\tsonnet\thigh\ta5\n",
+    "2026-10-01\tescalate\ts-retry\tclaude\topus\txhigh\ta6\n",
+    "2026-10-02\tescalate\ts-retry\tclaude\tfable\txhigh\ta7\n",
+    "2026-10-01\tcode\ts-epic\tclaude\topus\thigh\ta8\n",
+    "2026-10-01\tcode\ts-part\tclaude\topus\thigh\ta9\n",
+    "2026-10-01\tcode\ts-rb\tclaude\topus\thigh\tb1\n",
+    "2026-10-01\tescalate\ts-rb\tclaude\tfable\txhigh\tb2\n",
+    "2026-10-01\tescalate\ts-rb\tclaude\tfable\txhigh\tb3\n",
+    "2026-10-01\tcode\ts-two\tclaude\topus\thigh\tc1\n",
+    "2026-10-01\tcode\ts-two\tclaude\topus\thigh\tc2\n",
+    "2026-10-01\tcode\ts-same\tclaude\topus\thigh\td1\n",
+    "2026-10-02\tcode\ts-same\tclaude\topus\thigh\td2\n",
+    "2026-10-01\tcode\ts-nopr\tclaude\topus\thigh\te1\n",
+    "2026-10-02\tcode\ts-nopr\tclaude\topus\thigh\te2\n",
+    "2026-10-01\tcode\ts-ref\tclaude\topus\thigh\tf1\n",
+    "2026-10-01\tcode\ts-nor\tclaude\tsonnet\thigh\tg1\n",
+    "2026-10-01\tescalate\ts-nor\tclaude\topus\txhigh\tg2\n",
+    "2026-10-01\tcode\ts-esc\tclaude\topus\thigh\th1\n",
+    "2026-10-04\tescalate\ts-esc\tclaude\tfable\txhigh\th2\n",
+    "2026-10-01\tcode\ts-agent\tclaude\topus\thigh\ti1\n",
+    "2026-10-01\tcode-sonnet\ts-agent\tclaude\tsonnet\thigh\ti2\n",
+    "2026-10-01\tescalate\ts-agent\tclaude\tfable\txhigh\ti3\n",
+    "2026-10-01\tcode\ts-mm\tclaude\topus\thigh\tj1\n",
+    "2026-10-01\tcode\ts-mm\tclaude\topus\thigh\tj2\n"
+   ],
+   "findings": [
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "wrong",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/2",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/2",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/5",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/5",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/3",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/11",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/11",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "1"
+    ]
+   ],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-loop",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T11:00:00+00:00",
+          "end": "2026-10-01T11:10:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T12:00:00+00:00",
+          "end": "2026-10-01T12:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T13:00:00+00:00",
+          "end": "2026-10-01T13:30:00+00:00",
+          "steps": [
+           [
+            "findings-3",
+            "opus",
+            "fable",
+            "ok"
+           ]
+          ]
+         },
+         {
+          "model": "fable",
+          "start": "2026-10-01T15:00:00+00:00",
+          "end": "2026-10-01T15:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/1",
+        "in": true,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "declined",
+          1
+         ],
+         [
+          1,
+          "fixed",
+          2
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ],
+         [
+          3,
+          "declined",
+          2
+         ],
+         [
+          3,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-held",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T10:00:00+00:00",
+          "end": "2026-10-01T10:05:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T11:00:00+00:00",
+          "end": "2026-10-01T11:20:00+00:00",
+          "steps": [
+           [
+            "?",
+            "opus",
+            "fable",
+            "failed"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": true,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/2",
+        "in": true,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-retry",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T10:30:00+00:00",
+          "end": "2026-10-01T10:40:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [
+         [
+          "no-pr",
+          "sonnet",
+          "opus",
+          "ok"
+         ]
+        ],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-02T12:00:00+00:00",
+          "end": "2026-10-02T12:05:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/3",
+        "in": true,
+        "t0": "2026-10-02T11:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-part",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T14:00:00+00:00",
+          "end": "2026-10-01T14:10:00+00:00",
+          "steps": [
+           [
+            "findings",
+            "?",
+            "?",
+            "failed"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "partway",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T14:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-rb",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T16:10:00+00:00",
+          "end": "2026-10-01T16:20:00+00:00",
+          "steps": [
+           [
+            "findings",
+            "?",
+            "?",
+            "failed"
+           ],
+           [
+            "findings-3",
+            "opus",
+            "fable",
+            "ok"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": true,
+        "merged": false,
+        "last": "partway",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/5",
+        "in": true,
+        "t0": "2026-10-01T16:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          2
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-01T17:10:00+00:00",
+          "end": "2026-10-01T17:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/6",
+        "in": true,
+        "t0": "2026-10-01T17:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-two",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T18:10:00+00:00",
+          "end": "2026-10-01T18:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/7",
+        "in": true,
+        "t0": "2026-10-01T18:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T19:10:00+00:00",
+          "end": "2026-10-01T19:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/8",
+        "in": true,
+        "t0": "2026-10-01T19:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-epic",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T13:00:00+00:00",
+          "end": "2026-10-01T13:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/4",
+        "in": true,
+        "t0": "2026-10-01T13:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "e4",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": null,
+          "end": "2026-10-01T13:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/9",
+        "in": false,
+        "t0": "2026-10-01T13:20:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-same",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/10",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-02T08:10:00+00:00",
+          "end": "2026-10-02T08:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/10",
+        "in": true,
+        "t0": "2026-10-02T08:00:00+00:00",
+        "base": 0,
+        "off": 1,
+        "found": [
+         [
+          2,
+          "declined",
+          1
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-nopr",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:10:00+00:00",
+          "end": "2026-10-01T09:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/11",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "declined",
+          1
+         ],
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-02T09:10:00+00:00",
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-02T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-ref",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T20:10:00+00:00",
+          "end": "2026-10-01T20:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T20:10:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-nor",
+      "loops": [
+       {
+        "rounds": [],
+        "pre": [
+         [
+          "no-pr",
+          "sonnet",
+          "opus",
+          "ok"
+         ]
+        ],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T21:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-esc",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T06:10:00+00:00",
+          "end": "2026-10-01T06:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T06:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-05T00:10:00+00:00",
+          "end": "2026-10-05T00:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "fable",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-04T23:50:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-agent",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T05:10:00+00:00",
+          "end": "2026-10-01T05:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/12",
+        "in": true,
+        "t0": "2026-10-01T05:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "sonnet",
+          "start": "2026-10-01T05:40:00+00:00",
+          "end": "2026-10-01T05:50:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "sonnet",
+        "pr": "https://github.com/o/r/pull/12",
+        "in": true,
+        "t0": "2026-10-01T05:30:00+00:00",
+        "base": 1,
+        "off": 1,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-01T06:10:00+00:00",
+          "end": "2026-10-01T06:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "merge",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/13",
+        "in": true,
+        "t0": "2026-10-01T06:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-mm",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T03:10:00+00:00",
+          "end": "2026-10-01T03:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "merge",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/14",
+        "in": true,
+        "t0": "2026-10-01T03:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T04:10:00+00:00",
+          "end": "2026-10-01T04:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/15",
+        "in": true,
+        "t0": "2026-10-01T04:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {
+     "s-loop": "e1",
+     "s-held": "e2",
+     "s-epic": "e4",
+     "s-rb": "e5",
+     "s-two": "e6",
+     "s-same": "e7",
+     "s-nopr": "e8",
+     "s-agent": "e9",
+     "s-mm": "e10"
+    },
+    "merged": [
+     "o/r#13",
+     "o/r#14",
+     "o/r#4",
+     "o/r#6",
+     "o/r#8"
+    ]
+   }
+  },
+  {
+   "name": "the main fixtures from 2026-10-02",
+   "tz": "UTC",
+   "since": "2026-10-02",
+   "until": "9999-12-30",
+   "roles": "code code-risky code-sonnet escalate",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "s-loop",
+     "epic": "e1",
+     "pr": "",
+     "pr_state": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-held",
+     "epic": "e2",
+     "pr": "https://github.com/o/r/pull/2",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-epic",
+     "epic": "e4",
+     "pr": "https://github.com/o/r/pull/4",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/5",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/5",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/6",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-two",
+     "epic": "e6",
+     "pr": "https://github.com/o/r/pull/7",
+     "pr_state": "CLOSED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-two",
+     "epic": "e6",
+     "pr": "https://github.com/o/r/pull/8",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-same",
+     "epic": "e7",
+     "pr": "https://github.com/o/r/pull/10",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-same",
+     "epic": "e7",
+     "pr": "https://github.com/o/r/pull/10",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-nopr",
+     "epic": "e8",
+     "pr": "https://github.com/o/r/pull/11",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-nopr",
+     "epic": "e8",
+     "pr": "",
+     "pr_state": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/12",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/12",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/13",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-mm",
+     "epic": "e10",
+     "pr": "https://github.com/o/r/pull/14",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-mm",
+     "epic": "e10",
+     "pr": "https://github.com/o/r/pull/15",
+     "pr_state": "OPEN"
+    }
+   ],
+   "events": [
+    "2026-10-01T10:00:00Z\tstory\ts-loop\t-\tok\n",
+    "2026-10-01T11:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T11:10:00Z\ttell:findings\ts-loop\t-\tok\n",
+    "2026-10-01T12:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T12:20:00Z\ttell:findings\ts-loop\t-\tok\n",
+    "2026-10-01T13:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T13:30:00Z\tescalate\ts-loop\t-\tok (findings-3: opus -> fable)\n",
+    "2026-10-01T13:30:00Z\ttell:findings\ts-loop\t-\ttell: s-loop was not told: these were findings round 3 of its build, so it was stepped up\n",
+    "2026-10-01T15:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T15:15:00Z\treview\ts-loop\t-\tok (https://github.com/o/r/pull/1)\n",
+    "2026-10-01T15:16:00Z\tmerge\ts-loop\t-\tok\n",
+    "2026-10-01T10:00:00Z\treview-agent\ts-held\t-\tok\n",
+    "2026-10-01T10:05:00Z\ttell:findings\ts-held\t-\tok\n",
+    "2026-10-01T11:00:00Z\treview-agent\ts-held\t-\tok\n",
+    "2026-10-01T11:20:00Z\ttell:findings\ts-held\t-\tok\n",
+    "2026-10-01T11:30:00Z\tstep-up:resume\ts-held\t-\tstep-up: s-held's opus builder is closed, but the fable builder did not start (see above)\n",
+    "2026-10-01T12:00:00Z\tescalated\ts-held\t-\tok (attempts 2, 1 PRs)\n",
+    "2026-10-01T09:00:00Z\tstory\ts-retry\t-\tok\n",
+    "2026-10-01T09:30:00Z\tescalate\ts-retry\t-\tok (no-pr: sonnet -> opus)\n",
+    "2026-10-01T10:00:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-01T10:30:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-01T10:40:00Z\ttell:findings\ts-retry\t-\tok\n",
+    "2026-10-02T11:00:00Z\tescalate\ts-retry\t-\tok (attempt 2)\n",
+    "2026-10-02T11:00:00Z\tstory\ts-retry\t-\tok\n",
+    "2026-10-02T12:00:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-02T12:05:00Z\treview\ts-retry\t-\tok (https://github.com/o/r/pull/3)\n",
+    "2026-10-01T14:00:00Z\treview-agent\ts-part\t-\tok\n",
+    "2026-10-01T14:10:00Z\ttell:findings\ts-part\t-\ttell: s-part was not told: its step-up failed partway, after its builder was closed; list it for the lead\n",
+    "2026-10-01T16:00:00Z\tstory\ts-rb\t-\tok\n",
+    "2026-10-01T16:10:00Z\treview-agent\ts-rb\t-\tok\n",
+    "2026-10-01T16:20:00Z\ttell:findings\ts-rb\t-\ttell: s-rb was not told: its step-up failed partway, after its builder was closed; list it for the lead\n",
+    "2026-10-01T16:30:00Z\tescalate\ts-rb\t-\tok (findings-3: opus -> fable)\n",
+    "2026-10-01T16:40:00Z\tescalated\ts-rb\t-\tok (attempts 1, 1 PRs)\n",
+    "2026-10-01T17:00:00Z\tescalate\ts-rb\t-\tok (attempt 2)\n",
+    "2026-10-01T17:00:00Z\tstory\ts-rb\t-\tok\n",
+    "2026-10-01T17:10:00Z\treview-agent\ts-rb\t-\tok\n",
+    "2026-10-01T17:20:00Z\treview\ts-rb\t-\tok (https://github.com/o/r/pull/6)\n",
+    "2026-10-01T18:00:00Z\tstory\ts-two\t-\tok\n",
+    "2026-10-01T18:10:00Z\treview-agent\ts-two\t-\tok\n",
+    "2026-10-01T18:30:00Z\treview\te6\t-\tok (https://github.com/o/r/pull/7)\n",
+    "2026-10-01T19:00:00Z\tstory\ts-two\t-\tok\n",
+    "2026-10-01T19:10:00Z\treview-agent\ts-two\t-\tok\n",
+    "2026-10-01T19:15:00Z\treview\te6\t-\tok (https://github.com/o/r/pull/8)\n",
+    "2026-10-01T13:00:00Z\treview-agent\ts-epic\t-\tok\n",
+    "2026-10-01T13:20:00Z\treview\te4\t-\tok (https://github.com/o/r/pull/4 https://github.com/o/r/pull/9)\n",
+    "2026-10-01T08:00:00Z\tstory\ts-same\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-same\t-\tok\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-same\t-\tok\n",
+    "2026-10-02T08:00:00Z\tstory\ts-same\t-\tok\n",
+    "2026-10-02T08:10:00Z\treview-agent\ts-same\t-\tok\n",
+    "2026-10-02T08:30:00Z\ttell:findings\ts-same\t-\tok\n",
+    "2026-10-01T09:00:00Z\tstory\ts-nopr\t-\tok\n",
+    "2026-10-01T09:10:00Z\treview-agent\ts-nopr\t-\tok\n",
+    "2026-10-01T09:15:00Z\ttell:findings\ts-nopr\t-\tok\n",
+    "2026-10-02T09:00:00Z\tstory\ts-nopr\t-\tok\n",
+    "2026-10-02T09:10:00Z\treview-agent\ts-nopr\t-\tok\n",
+    "2026-10-01T20:00:00Z\tstep-up\ts-ref\t-\tstep-up: escalate_ladder is empty (off), so there is no next model; nothing was closed\n",
+    "2026-10-01T20:10:00Z\treview-agent\ts-ref\t-\tok\n",
+    "2026-10-01T20:20:00Z\ttell:findings\ts-ref\t-\tok\n",
+    "2026-10-01T21:00:00Z\tescalate\ts-nor\t-\tok (no-pr: sonnet -> opus)\n",
+    "2026-10-01T06:00:00Z\tstory\ts-esc\t-\tok\n",
+    "2026-10-01T06:10:00Z\treview-agent\ts-esc\t-\tok\n",
+    "2026-10-01T06:20:00Z\ttell:findings\ts-esc\t-\tok\n",
+    "2026-10-04T23:50:00Z\tescalate\ts-esc\t-\tok (attempt 2)\n",
+    "2026-10-04T23:50:00Z\tstory\ts-esc\t-\tok\n",
+    "2026-10-05T00:10:00Z\treview-agent\ts-esc\t-\tok\n",
+    "2026-10-05T00:20:00Z\ttell:findings\ts-esc\t-\tok\n",
+    "2026-10-01T05:00:00Z\tstory\ts-agent\t-\tok\n",
+    "2026-10-01T05:10:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T05:20:00Z\ttell:findings\ts-agent\t-\tok\n",
+    "2026-10-01T05:30:00Z\tagent\ts-agent\t-\tok\n",
+    "2026-10-01T05:40:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T05:50:00Z\ttell:findings\ts-agent\t-\tok\n",
+    "2026-10-01T06:00:00Z\tescalate\ts-agent\t-\tok (attempt 2)\n",
+    "2026-10-01T06:00:00Z\tstory\ts-agent\t-\tok\n",
+    "2026-10-01T06:10:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T06:20:00Z\tmerge\ts-agent\t-\tok\n",
+    "2026-10-01T03:00:00Z\tstory\ts-mm\t-\tok\n",
+    "2026-10-01T03:10:00Z\treview-agent\ts-mm\t-\tok\n",
+    "2026-10-01T03:20:00Z\tmerge\ts-mm\t-\tok\n",
+    "2026-10-01T04:00:00Z\tstory\ts-mm\t-\tok\n",
+    "2026-10-01T04:10:00Z\treview-agent\ts-mm\t-\tok\n",
+    "2026-10-01T04:20:00Z\ttell:findings\ts-mm\t-\tok\n"
+   ],
+   "agents": [
+    "2026-10-01\tcode\ts-loop\tclaude\topus\txhigh\ta1\n",
+    "2026-10-01\treview\treview-s-loop\tclaude\topus\thigh\ta2\n",
+    "2026-10-01\tescalate\ts-loop\tclaude\tfable\txhigh\ta3\n",
+    "2026-10-01\tcode-risky\ts-held\tclaude\topus\txhigh\ta4\n",
+    "2026-10-01\tcode\ts-retry\tclaude\tsonnet\thigh\ta5\n",
+    "2026-10-01\tescalate\ts-retry\tclaude\topus\txhigh\ta6\n",
+    "2026-10-02\tescalate\ts-retry\tclaude\tfable\txhigh\ta7\n",
+    "2026-10-01\tcode\ts-epic\tclaude\topus\thigh\ta8\n",
+    "2026-10-01\tcode\ts-part\tclaude\topus\thigh\ta9\n",
+    "2026-10-01\tcode\ts-rb\tclaude\topus\thigh\tb1\n",
+    "2026-10-01\tescalate\ts-rb\tclaude\tfable\txhigh\tb2\n",
+    "2026-10-01\tescalate\ts-rb\tclaude\tfable\txhigh\tb3\n",
+    "2026-10-01\tcode\ts-two\tclaude\topus\thigh\tc1\n",
+    "2026-10-01\tcode\ts-two\tclaude\topus\thigh\tc2\n",
+    "2026-10-01\tcode\ts-same\tclaude\topus\thigh\td1\n",
+    "2026-10-02\tcode\ts-same\tclaude\topus\thigh\td2\n",
+    "2026-10-01\tcode\ts-nopr\tclaude\topus\thigh\te1\n",
+    "2026-10-02\tcode\ts-nopr\tclaude\topus\thigh\te2\n",
+    "2026-10-01\tcode\ts-ref\tclaude\topus\thigh\tf1\n",
+    "2026-10-01\tcode\ts-nor\tclaude\tsonnet\thigh\tg1\n",
+    "2026-10-01\tescalate\ts-nor\tclaude\topus\txhigh\tg2\n",
+    "2026-10-01\tcode\ts-esc\tclaude\topus\thigh\th1\n",
+    "2026-10-04\tescalate\ts-esc\tclaude\tfable\txhigh\th2\n",
+    "2026-10-01\tcode\ts-agent\tclaude\topus\thigh\ti1\n",
+    "2026-10-01\tcode-sonnet\ts-agent\tclaude\tsonnet\thigh\ti2\n",
+    "2026-10-01\tescalate\ts-agent\tclaude\tfable\txhigh\ti3\n",
+    "2026-10-01\tcode\ts-mm\tclaude\topus\thigh\tj1\n",
+    "2026-10-01\tcode\ts-mm\tclaude\topus\thigh\tj2\n"
+   ],
+   "findings": [
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "wrong",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/2",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/2",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/5",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/5",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/3",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/11",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/11",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "1"
+    ]
+   ],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-loop",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T11:00:00+00:00",
+          "end": "2026-10-01T11:10:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T12:00:00+00:00",
+          "end": "2026-10-01T12:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T13:00:00+00:00",
+          "end": "2026-10-01T13:30:00+00:00",
+          "steps": [
+           [
+            "findings-3",
+            "opus",
+            "fable",
+            "ok"
+           ]
+          ]
+         },
+         {
+          "model": "fable",
+          "start": "2026-10-01T15:00:00+00:00",
+          "end": "2026-10-01T15:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/1",
+        "in": false,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "declined",
+          1
+         ],
+         [
+          1,
+          "fixed",
+          2
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ],
+         [
+          3,
+          "declined",
+          2
+         ],
+         [
+          3,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-held",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T10:00:00+00:00",
+          "end": "2026-10-01T10:05:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T11:00:00+00:00",
+          "end": "2026-10-01T11:20:00+00:00",
+          "steps": [
+           [
+            "?",
+            "opus",
+            "fable",
+            "failed"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": true,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/2",
+        "in": false,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-retry",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T10:30:00+00:00",
+          "end": "2026-10-01T10:40:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [
+         [
+          "no-pr",
+          "sonnet",
+          "opus",
+          "ok"
+         ]
+        ],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-02T12:00:00+00:00",
+          "end": "2026-10-02T12:05:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/3",
+        "in": true,
+        "t0": "2026-10-02T11:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-part",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T14:00:00+00:00",
+          "end": "2026-10-01T14:10:00+00:00",
+          "steps": [
+           [
+            "findings",
+            "?",
+            "?",
+            "failed"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "partway",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T14:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-rb",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T16:10:00+00:00",
+          "end": "2026-10-01T16:20:00+00:00",
+          "steps": [
+           [
+            "findings",
+            "?",
+            "?",
+            "failed"
+           ],
+           [
+            "findings-3",
+            "opus",
+            "fable",
+            "ok"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": true,
+        "merged": false,
+        "last": "partway",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/5",
+        "in": false,
+        "t0": "2026-10-01T16:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          2
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-01T17:10:00+00:00",
+          "end": "2026-10-01T17:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/6",
+        "in": false,
+        "t0": "2026-10-01T17:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-two",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T18:10:00+00:00",
+          "end": "2026-10-01T18:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/7",
+        "in": false,
+        "t0": "2026-10-01T18:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T19:10:00+00:00",
+          "end": "2026-10-01T19:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/8",
+        "in": false,
+        "t0": "2026-10-01T19:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-epic",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T13:00:00+00:00",
+          "end": "2026-10-01T13:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/4",
+        "in": false,
+        "t0": "2026-10-01T13:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "e4",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": null,
+          "end": "2026-10-01T13:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/9",
+        "in": false,
+        "t0": "2026-10-01T13:20:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-same",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/10",
+        "in": false,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-02T08:10:00+00:00",
+          "end": "2026-10-02T08:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/10",
+        "in": true,
+        "t0": "2026-10-02T08:00:00+00:00",
+        "base": 0,
+        "off": 1,
+        "found": [
+         [
+          2,
+          "declined",
+          1
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-nopr",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:10:00+00:00",
+          "end": "2026-10-01T09:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/11",
+        "in": false,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "declined",
+          1
+         ],
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-02T09:10:00+00:00",
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-02T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-ref",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T20:10:00+00:00",
+          "end": "2026-10-01T20:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T20:10:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-nor",
+      "loops": [
+       {
+        "rounds": [],
+        "pre": [
+         [
+          "no-pr",
+          "sonnet",
+          "opus",
+          "ok"
+         ]
+        ],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T21:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-esc",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T06:10:00+00:00",
+          "end": "2026-10-01T06:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T06:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-05T00:10:00+00:00",
+          "end": "2026-10-05T00:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "fable",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-04T23:50:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-agent",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T05:10:00+00:00",
+          "end": "2026-10-01T05:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/12",
+        "in": false,
+        "t0": "2026-10-01T05:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "sonnet",
+          "start": "2026-10-01T05:40:00+00:00",
+          "end": "2026-10-01T05:50:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "sonnet",
+        "pr": "https://github.com/o/r/pull/12",
+        "in": false,
+        "t0": "2026-10-01T05:30:00+00:00",
+        "base": 1,
+        "off": 1,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-01T06:10:00+00:00",
+          "end": "2026-10-01T06:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "merge",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/13",
+        "in": false,
+        "t0": "2026-10-01T06:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-mm",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T03:10:00+00:00",
+          "end": "2026-10-01T03:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "merge",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/14",
+        "in": false,
+        "t0": "2026-10-01T03:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T04:10:00+00:00",
+          "end": "2026-10-01T04:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/15",
+        "in": false,
+        "t0": "2026-10-01T04:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {
+     "s-loop": "e1",
+     "s-held": "e2",
+     "s-epic": "e4",
+     "s-rb": "e5",
+     "s-two": "e6",
+     "s-same": "e7",
+     "s-nopr": "e8",
+     "s-agent": "e9",
+     "s-mm": "e10"
+    },
+    "merged": [
+     "o/r#13",
+     "o/r#14",
+     "o/r#4",
+     "o/r#6",
+     "o/r#8"
+    ]
+   }
+  },
+  {
+   "name": "the main fixtures on 2026-10-04",
+   "tz": "UTC",
+   "since": "2026-10-04",
+   "until": "2026-10-04",
+   "roles": "code code-risky code-sonnet escalate",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "s-loop",
+     "epic": "e1",
+     "pr": "",
+     "pr_state": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-held",
+     "epic": "e2",
+     "pr": "https://github.com/o/r/pull/2",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-epic",
+     "epic": "e4",
+     "pr": "https://github.com/o/r/pull/4",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/5",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/5",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-rb",
+     "epic": "e5",
+     "pr": "https://github.com/o/r/pull/6",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-two",
+     "epic": "e6",
+     "pr": "https://github.com/o/r/pull/7",
+     "pr_state": "CLOSED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-two",
+     "epic": "e6",
+     "pr": "https://github.com/o/r/pull/8",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-same",
+     "epic": "e7",
+     "pr": "https://github.com/o/r/pull/10",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-same",
+     "epic": "e7",
+     "pr": "https://github.com/o/r/pull/10",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-nopr",
+     "epic": "e8",
+     "pr": "https://github.com/o/r/pull/11",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-nopr",
+     "epic": "e8",
+     "pr": "",
+     "pr_state": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/12",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/12",
+     "pr_state": "OPEN"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-agent",
+     "epic": "e9",
+     "pr": "https://github.com/o/r/pull/13",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-mm",
+     "epic": "e10",
+     "pr": "https://github.com/o/r/pull/14",
+     "pr_state": "MERGED"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-mm",
+     "epic": "e10",
+     "pr": "https://github.com/o/r/pull/15",
+     "pr_state": "OPEN"
+    }
+   ],
+   "events": [
+    "2026-10-01T10:00:00Z\tstory\ts-loop\t-\tok\n",
+    "2026-10-01T11:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T11:10:00Z\ttell:findings\ts-loop\t-\tok\n",
+    "2026-10-01T12:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T12:20:00Z\ttell:findings\ts-loop\t-\tok\n",
+    "2026-10-01T13:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T13:30:00Z\tescalate\ts-loop\t-\tok (findings-3: opus -> fable)\n",
+    "2026-10-01T13:30:00Z\ttell:findings\ts-loop\t-\ttell: s-loop was not told: these were findings round 3 of its build, so it was stepped up\n",
+    "2026-10-01T15:00:00Z\treview-agent\ts-loop\t-\tok\n",
+    "2026-10-01T15:15:00Z\treview\ts-loop\t-\tok (https://github.com/o/r/pull/1)\n",
+    "2026-10-01T15:16:00Z\tmerge\ts-loop\t-\tok\n",
+    "2026-10-01T10:00:00Z\treview-agent\ts-held\t-\tok\n",
+    "2026-10-01T10:05:00Z\ttell:findings\ts-held\t-\tok\n",
+    "2026-10-01T11:00:00Z\treview-agent\ts-held\t-\tok\n",
+    "2026-10-01T11:20:00Z\ttell:findings\ts-held\t-\tok\n",
+    "2026-10-01T11:30:00Z\tstep-up:resume\ts-held\t-\tstep-up: s-held's opus builder is closed, but the fable builder did not start (see above)\n",
+    "2026-10-01T12:00:00Z\tescalated\ts-held\t-\tok (attempts 2, 1 PRs)\n",
+    "2026-10-01T09:00:00Z\tstory\ts-retry\t-\tok\n",
+    "2026-10-01T09:30:00Z\tescalate\ts-retry\t-\tok (no-pr: sonnet -> opus)\n",
+    "2026-10-01T10:00:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-01T10:30:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-01T10:40:00Z\ttell:findings\ts-retry\t-\tok\n",
+    "2026-10-02T11:00:00Z\tescalate\ts-retry\t-\tok (attempt 2)\n",
+    "2026-10-02T11:00:00Z\tstory\ts-retry\t-\tok\n",
+    "2026-10-02T12:00:00Z\treview-agent\ts-retry\t-\tok\n",
+    "2026-10-02T12:05:00Z\treview\ts-retry\t-\tok (https://github.com/o/r/pull/3)\n",
+    "2026-10-01T14:00:00Z\treview-agent\ts-part\t-\tok\n",
+    "2026-10-01T14:10:00Z\ttell:findings\ts-part\t-\ttell: s-part was not told: its step-up failed partway, after its builder was closed; list it for the lead\n",
+    "2026-10-01T16:00:00Z\tstory\ts-rb\t-\tok\n",
+    "2026-10-01T16:10:00Z\treview-agent\ts-rb\t-\tok\n",
+    "2026-10-01T16:20:00Z\ttell:findings\ts-rb\t-\ttell: s-rb was not told: its step-up failed partway, after its builder was closed; list it for the lead\n",
+    "2026-10-01T16:30:00Z\tescalate\ts-rb\t-\tok (findings-3: opus -> fable)\n",
+    "2026-10-01T16:40:00Z\tescalated\ts-rb\t-\tok (attempts 1, 1 PRs)\n",
+    "2026-10-01T17:00:00Z\tescalate\ts-rb\t-\tok (attempt 2)\n",
+    "2026-10-01T17:00:00Z\tstory\ts-rb\t-\tok\n",
+    "2026-10-01T17:10:00Z\treview-agent\ts-rb\t-\tok\n",
+    "2026-10-01T17:20:00Z\treview\ts-rb\t-\tok (https://github.com/o/r/pull/6)\n",
+    "2026-10-01T18:00:00Z\tstory\ts-two\t-\tok\n",
+    "2026-10-01T18:10:00Z\treview-agent\ts-two\t-\tok\n",
+    "2026-10-01T18:30:00Z\treview\te6\t-\tok (https://github.com/o/r/pull/7)\n",
+    "2026-10-01T19:00:00Z\tstory\ts-two\t-\tok\n",
+    "2026-10-01T19:10:00Z\treview-agent\ts-two\t-\tok\n",
+    "2026-10-01T19:15:00Z\treview\te6\t-\tok (https://github.com/o/r/pull/8)\n",
+    "2026-10-01T13:00:00Z\treview-agent\ts-epic\t-\tok\n",
+    "2026-10-01T13:20:00Z\treview\te4\t-\tok (https://github.com/o/r/pull/4 https://github.com/o/r/pull/9)\n",
+    "2026-10-01T08:00:00Z\tstory\ts-same\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-same\t-\tok\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-same\t-\tok\n",
+    "2026-10-02T08:00:00Z\tstory\ts-same\t-\tok\n",
+    "2026-10-02T08:10:00Z\treview-agent\ts-same\t-\tok\n",
+    "2026-10-02T08:30:00Z\ttell:findings\ts-same\t-\tok\n",
+    "2026-10-01T09:00:00Z\tstory\ts-nopr\t-\tok\n",
+    "2026-10-01T09:10:00Z\treview-agent\ts-nopr\t-\tok\n",
+    "2026-10-01T09:15:00Z\ttell:findings\ts-nopr\t-\tok\n",
+    "2026-10-02T09:00:00Z\tstory\ts-nopr\t-\tok\n",
+    "2026-10-02T09:10:00Z\treview-agent\ts-nopr\t-\tok\n",
+    "2026-10-01T20:00:00Z\tstep-up\ts-ref\t-\tstep-up: escalate_ladder is empty (off), so there is no next model; nothing was closed\n",
+    "2026-10-01T20:10:00Z\treview-agent\ts-ref\t-\tok\n",
+    "2026-10-01T20:20:00Z\ttell:findings\ts-ref\t-\tok\n",
+    "2026-10-01T21:00:00Z\tescalate\ts-nor\t-\tok (no-pr: sonnet -> opus)\n",
+    "2026-10-01T06:00:00Z\tstory\ts-esc\t-\tok\n",
+    "2026-10-01T06:10:00Z\treview-agent\ts-esc\t-\tok\n",
+    "2026-10-01T06:20:00Z\ttell:findings\ts-esc\t-\tok\n",
+    "2026-10-04T23:50:00Z\tescalate\ts-esc\t-\tok (attempt 2)\n",
+    "2026-10-04T23:50:00Z\tstory\ts-esc\t-\tok\n",
+    "2026-10-05T00:10:00Z\treview-agent\ts-esc\t-\tok\n",
+    "2026-10-05T00:20:00Z\ttell:findings\ts-esc\t-\tok\n",
+    "2026-10-01T05:00:00Z\tstory\ts-agent\t-\tok\n",
+    "2026-10-01T05:10:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T05:20:00Z\ttell:findings\ts-agent\t-\tok\n",
+    "2026-10-01T05:30:00Z\tagent\ts-agent\t-\tok\n",
+    "2026-10-01T05:40:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T05:50:00Z\ttell:findings\ts-agent\t-\tok\n",
+    "2026-10-01T06:00:00Z\tescalate\ts-agent\t-\tok (attempt 2)\n",
+    "2026-10-01T06:00:00Z\tstory\ts-agent\t-\tok\n",
+    "2026-10-01T06:10:00Z\treview-agent\ts-agent\t-\tok\n",
+    "2026-10-01T06:20:00Z\tmerge\ts-agent\t-\tok\n",
+    "2026-10-01T03:00:00Z\tstory\ts-mm\t-\tok\n",
+    "2026-10-01T03:10:00Z\treview-agent\ts-mm\t-\tok\n",
+    "2026-10-01T03:20:00Z\tmerge\ts-mm\t-\tok\n",
+    "2026-10-01T04:00:00Z\tstory\ts-mm\t-\tok\n",
+    "2026-10-01T04:10:00Z\treview-agent\ts-mm\t-\tok\n",
+    "2026-10-01T04:20:00Z\ttell:findings\ts-mm\t-\tok\n"
+   ],
+   "agents": [
+    "2026-10-01\tcode\ts-loop\tclaude\topus\txhigh\ta1\n",
+    "2026-10-01\treview\treview-s-loop\tclaude\topus\thigh\ta2\n",
+    "2026-10-01\tescalate\ts-loop\tclaude\tfable\txhigh\ta3\n",
+    "2026-10-01\tcode-risky\ts-held\tclaude\topus\txhigh\ta4\n",
+    "2026-10-01\tcode\ts-retry\tclaude\tsonnet\thigh\ta5\n",
+    "2026-10-01\tescalate\ts-retry\tclaude\topus\txhigh\ta6\n",
+    "2026-10-02\tescalate\ts-retry\tclaude\tfable\txhigh\ta7\n",
+    "2026-10-01\tcode\ts-epic\tclaude\topus\thigh\ta8\n",
+    "2026-10-01\tcode\ts-part\tclaude\topus\thigh\ta9\n",
+    "2026-10-01\tcode\ts-rb\tclaude\topus\thigh\tb1\n",
+    "2026-10-01\tescalate\ts-rb\tclaude\tfable\txhigh\tb2\n",
+    "2026-10-01\tescalate\ts-rb\tclaude\tfable\txhigh\tb3\n",
+    "2026-10-01\tcode\ts-two\tclaude\topus\thigh\tc1\n",
+    "2026-10-01\tcode\ts-two\tclaude\topus\thigh\tc2\n",
+    "2026-10-01\tcode\ts-same\tclaude\topus\thigh\td1\n",
+    "2026-10-02\tcode\ts-same\tclaude\topus\thigh\td2\n",
+    "2026-10-01\tcode\ts-nopr\tclaude\topus\thigh\te1\n",
+    "2026-10-02\tcode\ts-nopr\tclaude\topus\thigh\te2\n",
+    "2026-10-01\tcode\ts-ref\tclaude\topus\thigh\tf1\n",
+    "2026-10-01\tcode\ts-nor\tclaude\tsonnet\thigh\tg1\n",
+    "2026-10-01\tescalate\ts-nor\tclaude\topus\txhigh\tg2\n",
+    "2026-10-01\tcode\ts-esc\tclaude\topus\thigh\th1\n",
+    "2026-10-04\tescalate\ts-esc\tclaude\tfable\txhigh\th2\n",
+    "2026-10-01\tcode\ts-agent\tclaude\topus\thigh\ti1\n",
+    "2026-10-01\tcode-sonnet\ts-agent\tclaude\tsonnet\thigh\ti2\n",
+    "2026-10-01\tescalate\ts-agent\tclaude\tfable\txhigh\ti3\n",
+    "2026-10-01\tcode\ts-mm\tclaude\topus\thigh\tj1\n",
+    "2026-10-01\tcode\ts-mm\tclaude\topus\thigh\tj2\n"
+   ],
+   "findings": [
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "wrong",
+     "3"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/2",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/2",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/5",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/5",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/10",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/3",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/11",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ],
+    [
+     "2026-10-02",
+     "bug",
+     "https://github.com/o/r/pull/11",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "1"
+    ]
+   ],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-loop",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T11:00:00+00:00",
+          "end": "2026-10-01T11:10:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T12:00:00+00:00",
+          "end": "2026-10-01T12:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T13:00:00+00:00",
+          "end": "2026-10-01T13:30:00+00:00",
+          "steps": [
+           [
+            "findings-3",
+            "opus",
+            "fable",
+            "ok"
+           ]
+          ]
+         },
+         {
+          "model": "fable",
+          "start": "2026-10-01T15:00:00+00:00",
+          "end": "2026-10-01T15:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/1",
+        "in": false,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "declined",
+          1
+         ],
+         [
+          1,
+          "fixed",
+          2
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ],
+         [
+          3,
+          "declined",
+          2
+         ],
+         [
+          3,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-held",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T10:00:00+00:00",
+          "end": "2026-10-01T10:05:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T11:00:00+00:00",
+          "end": "2026-10-01T11:20:00+00:00",
+          "steps": [
+           [
+            "?",
+            "opus",
+            "fable",
+            "failed"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": true,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/2",
+        "in": false,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-retry",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T10:30:00+00:00",
+          "end": "2026-10-01T10:40:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [
+         [
+          "no-pr",
+          "sonnet",
+          "opus",
+          "ok"
+         ]
+        ],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-02T12:00:00+00:00",
+          "end": "2026-10-02T12:05:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/3",
+        "in": false,
+        "t0": "2026-10-02T11:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-part",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T14:00:00+00:00",
+          "end": "2026-10-01T14:10:00+00:00",
+          "steps": [
+           [
+            "findings",
+            "?",
+            "?",
+            "failed"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "partway",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T14:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-rb",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T16:10:00+00:00",
+          "end": "2026-10-01T16:20:00+00:00",
+          "steps": [
+           [
+            "findings",
+            "?",
+            "?",
+            "failed"
+           ],
+           [
+            "findings-3",
+            "opus",
+            "fable",
+            "ok"
+           ]
+          ]
+         }
+        ],
+        "pre": [],
+        "held": true,
+        "merged": false,
+        "last": "partway",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/5",
+        "in": false,
+        "t0": "2026-10-01T16:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          2
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-01T17:10:00+00:00",
+          "end": "2026-10-01T17:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/6",
+        "in": false,
+        "t0": "2026-10-01T17:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-two",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T18:10:00+00:00",
+          "end": "2026-10-01T18:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/7",
+        "in": false,
+        "t0": "2026-10-01T18:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T19:10:00+00:00",
+          "end": "2026-10-01T19:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/8",
+        "in": false,
+        "t0": "2026-10-01T19:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-epic",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T13:00:00+00:00",
+          "end": "2026-10-01T13:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/4",
+        "in": false,
+        "t0": "2026-10-01T13:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "e4",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": null,
+          "end": "2026-10-01T13:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/9",
+        "in": false,
+        "t0": "2026-10-01T13:20:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-same",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/10",
+        "in": false,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-02T08:10:00+00:00",
+          "end": "2026-10-02T08:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/10",
+        "in": false,
+        "t0": "2026-10-02T08:00:00+00:00",
+        "base": 0,
+        "off": 1,
+        "found": [
+         [
+          2,
+          "declined",
+          1
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-nopr",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:10:00+00:00",
+          "end": "2026-10-01T09:15:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/11",
+        "in": false,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "declined",
+          1
+         ],
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-02T09:10:00+00:00",
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-02T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-ref",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T20:10:00+00:00",
+          "end": "2026-10-01T20:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T20:10:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-nor",
+      "loops": [
+       {
+        "rounds": [],
+        "pre": [
+         [
+          "no-pr",
+          "sonnet",
+          "opus",
+          "ok"
+         ]
+        ],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T21:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-esc",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T06:10:00+00:00",
+          "end": "2026-10-01T06:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T06:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-05T00:10:00+00:00",
+          "end": "2026-10-05T00:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "fable",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-04T23:50:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-agent",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T05:10:00+00:00",
+          "end": "2026-10-01T05:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/12",
+        "in": false,
+        "t0": "2026-10-01T05:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "sonnet",
+          "start": "2026-10-01T05:40:00+00:00",
+          "end": "2026-10-01T05:50:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "sonnet",
+        "pr": "https://github.com/o/r/pull/12",
+        "in": false,
+        "t0": "2026-10-01T05:30:00+00:00",
+        "base": 1,
+        "off": 1,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "fable",
+          "start": "2026-10-01T06:10:00+00:00",
+          "end": "2026-10-01T06:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "merge",
+        "verdict": "",
+        "model": "fable",
+        "pr": "https://github.com/o/r/pull/13",
+        "in": false,
+        "t0": "2026-10-01T06:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-mm",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T03:10:00+00:00",
+          "end": "2026-10-01T03:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "merge",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/14",
+        "in": false,
+        "t0": "2026-10-01T03:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T04:10:00+00:00",
+          "end": "2026-10-01T04:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/15",
+        "in": false,
+        "t0": "2026-10-01T04:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {
+     "s-loop": "e1",
+     "s-held": "e2",
+     "s-epic": "e4",
+     "s-rb": "e5",
+     "s-two": "e6",
+     "s-same": "e7",
+     "s-nopr": "e8",
+     "s-agent": "e9",
+     "s-mm": "e10"
+    },
+    "merged": [
+     "o/r#13",
+     "o/r#14",
+     "o/r#4",
+     "o/r#6",
+     "o/r#8"
+    ]
+   }
+  },
+  {
+   "name": "the decline-only fixtures",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "s-restart",
+     "epic": "e1",
+     "pr": "https://github.com/o/r/pull/25",
+     "pr_state": "open"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-restart",
+     "epic": "e1",
+     "pr": "https://github.com/o/r/pull/25",
+     "pr_state": "open"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-open",
+     "epic": "e1",
+     "pr": "https://github.com/o/r/pull/27",
+     "pr_state": "open"
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-open",
+     "epic": "e1",
+     "pr": "https://github.com/o/r/pull/27",
+     "pr_state": "open"
+    }
+   ],
+   "events": [
+    "2026-10-01T07:00:00Z\tstory\ts-dec\t-\tok\n",
+    "2026-10-01T07:10:00Z\treview-agent\ts-dec\t-\tok\n",
+    "2026-10-01T07:20:00Z\ttell:findings\ts-dec\t-\tok\n",
+    "2026-10-01T07:30:00Z\tdecline-only\ts-dec\t-\tok (round 1)\n",
+    "2026-10-01T07:30:00Z\treview\ts-dec\t-\tok (https://github.com/o/r/pull/21)\n",
+    "2026-10-01T07:31:00Z\tmerge\ts-dec\t-\tok\n",
+    "2026-10-01T07:00:00Z\tstory\ts-nodec\t-\tok\n",
+    "2026-10-01T07:10:00Z\treview-agent\ts-nodec\t-\tok\n",
+    "2026-10-01T07:20:00Z\ttell:findings\ts-nodec\t-\tok\n",
+    "2026-10-01T07:30:00Z\treview\ts-nodec\t-\tok (https://github.com/o/r/pull/22)\n",
+    "2026-10-01T07:31:00Z\tmerge\ts-nodec\t-\tok\n",
+    "2026-10-01T07:00:00Z\tstory\ts-sent\t-\tok\n",
+    "2026-10-01T07:10:00Z\treview-agent\ts-sent\t-\tok\n",
+    "2026-10-01T07:20:00Z\ttell:findings\ts-sent\t-\tmay or may not have the brief: herdr sent it the brief, but no turn started; the findings count as delivered, a findings round of its build, so do not send them again\n",
+    "2026-10-01T07:30:00Z\tdecline-only\ts-sent\t-\tok (round 1)\n",
+    "2026-10-01T07:30:00Z\treview\ts-sent\t-\tok (https://github.com/o/r/pull/23)\n",
+    "2026-10-01T07:31:00Z\tmerge\ts-sent\t-\tok\n",
+    "2026-10-01T07:00:00Z\tstory\ts-dec2\t-\tok\n",
+    "2026-10-01T07:10:00Z\treview-agent\ts-dec2\t-\tok\n",
+    "2026-10-01T07:20:00Z\ttell:findings\ts-dec2\t-\tok\n",
+    "2026-10-01T07:22:00Z\treview-agent:next\ts-dec2\t-\tok (round 2)\n",
+    "2026-10-01T07:25:00Z\ttell:findings\ts-dec2\t-\tmay or may not have the brief: herdr sent it the brief, but no turn started; the findings count as delivered, a findings round of its build, so do not send them again\n",
+    "2026-10-01T07:30:00Z\tdecline-only\ts-dec2\t-\tok (round 2)\n",
+    "2026-10-01T07:30:00Z\treview\ts-dec2\t-\tok (https://github.com/o/r/pull/24)\n",
+    "2026-10-01T07:31:00Z\tmerge\ts-dec2\t-\tok\n",
+    "2026-10-01T07:00:00Z\tstory\ts-restart\t-\tok\n",
+    "2026-10-01T07:10:00Z\treview-agent\ts-restart\t-\tok\n",
+    "2026-10-01T07:20:00Z\ttell:findings\ts-restart\t-\tok\n",
+    "2026-10-01T07:40:00Z\tagent\ts-restart\t-\tok\n",
+    "2026-10-01T07:41:00Z\treview-agent\ts-restart\t-\tok\n",
+    "2026-10-01T07:45:00Z\ttell:findings\ts-restart\t-\tmay or may not have the brief: herdr sent it the brief, but no turn started; the findings count as delivered, a findings round of its build, so do not send them again\n",
+    "2026-10-01T07:50:00Z\tdecline-only\ts-restart\t-\tok (round 2)\n",
+    "2026-10-01T07:50:00Z\treview\ts-restart\t-\tok (https://github.com/o/r/pull/25)\n",
+    "2026-10-01T07:51:00Z\tmerge\ts-restart\t-\tok\n",
+    "2026-10-01T07:00:00Z\tstory\ts-pad\t-\tok\n",
+    "2026-10-01T07:10:00Z\treview-agent\ts-pad\t-\tok\n",
+    "2026-10-01T07:20:00Z\ttell:findings\ts-pad\t-\tok\n",
+    "2026-10-01T07:22:00Z\treview-agent:next\ts-pad\t-\tok (round 2)\n",
+    "2026-10-01T07:25:00Z\ttell:findings\ts-pad\t-\tmay or may not have the brief: herdr sent it the brief, but no turn started; the findings count as delivered, a findings round of its build, so do not send them again\n",
+    "2026-10-01T07:30:00Z\tdecline-only\ts-pad\t-\tok (round 2)\n",
+    "2026-10-01T07:30:00Z\treview\ts-pad\t-\tok (https://github.com/o/r/pull/26)\n",
+    "2026-10-01T07:40:00Z\tagent\ts-pad\t-\tok\n",
+    "2026-10-01T07:41:00Z\treview-agent\ts-pad\t-\tok\n",
+    "2026-10-01T07:45:00Z\ttell:findings\ts-pad\t-\tok\n",
+    "2026-10-01T07:50:00Z\treview\ts-pad\t-\tok (https://github.com/o/r/pull/26)\n",
+    "2026-10-01T07:51:00Z\tmerge\ts-pad\t-\tok\n",
+    "2026-10-01T07:00:00Z\tstory\ts-open\t-\tok\n",
+    "2026-10-01T07:10:00Z\treview-agent\ts-open\t-\tok\n",
+    "2026-10-01T07:20:00Z\ttell:findings\ts-open\t-\tmay or may not have the brief: herdr sent it the brief, but no turn started; the findings count as delivered, a findings round of its build, so do not send them again\n",
+    "2026-10-01T07:40:00Z\tagent\ts-open\t-\tok\n",
+    "2026-10-01T07:41:00Z\treview-agent\ts-open\t-\tok\n",
+    "2026-10-01T07:45:00Z\ttell:findings\ts-open\t-\tok\n",
+    "2026-10-01T07:50:00Z\tdecline-only\ts-open\t-\tok (round 2)\n",
+    "2026-10-01T07:50:00Z\treview\ts-open\t-\tok (https://github.com/o/r/pull/27)\n",
+    "2026-10-01T07:51:00Z\tmerge\ts-open\t-\tok\n"
+   ],
+   "agents": [
+    "2026-10-01\tcode\ts-dec\tclaude\topus\thigh\tk1\n",
+    "2026-10-01\tcode\ts-nodec\tclaude\topus\thigh\tk2\n",
+    "2026-10-01\tcode\ts-sent\tclaude\topus\thigh\tk3\n",
+    "2026-10-01\tcode\ts-dec2\tclaude\topus\thigh\tk4\n",
+    "2026-10-01\tcode\ts-restart\tclaude\topus\thigh\tk5\n",
+    "2026-10-01\tcode\ts-restart\tclaude\topus\thigh\tk6\n",
+    "2026-10-01\tcode\ts-pad\tclaude\topus\thigh\tk7\n",
+    "2026-10-01\tcode\ts-pad\tclaude\topus\thigh\tk8\n",
+    "2026-10-01\tcode\ts-open\tclaude\topus\thigh\tk9\n",
+    "2026-10-01\tcode\ts-open\tclaude\topus\thigh\tk10\n"
+   ],
+   "findings": [],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-dec",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:10:00+00:00",
+          "end": "2026-10-01T07:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/21",
+        "in": true,
+        "t0": "2026-10-01T07:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-nodec",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:10:00+00:00",
+          "end": "2026-10-01T07:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": "2026-10-01T07:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/22",
+        "in": true,
+        "t0": "2026-10-01T07:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-sent",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:10:00+00:00",
+          "end": "2026-10-01T07:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/23",
+        "in": true,
+        "t0": "2026-10-01T07:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-dec2",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:10:00+00:00",
+          "end": "2026-10-01T07:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/24",
+        "in": true,
+        "t0": "2026-10-01T07:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-restart",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:10:00+00:00",
+          "end": "2026-10-01T07:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/25",
+        "in": true,
+        "t0": "2026-10-01T07:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:41:00+00:00",
+          "end": "2026-10-01T07:50:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/25",
+        "in": true,
+        "t0": "2026-10-01T07:40:00+00:00",
+        "base": 1,
+        "off": 1,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-pad",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:10:00+00:00",
+          "end": "2026-10-01T07:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/26",
+        "in": true,
+        "t0": "2026-10-01T07:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:41:00+00:00",
+          "end": "2026-10-01T07:45:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": "2026-10-01T07:50:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/26",
+        "in": true,
+        "t0": "2026-10-01T07:40:00+00:00",
+        "base": 2,
+        "off": 2,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-open",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:10:00+00:00",
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/27",
+        "in": true,
+        "t0": "2026-10-01T07:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T07:41:00+00:00",
+          "end": "2026-10-01T07:45:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/27",
+        "in": true,
+        "t0": "2026-10-01T07:40:00+00:00",
+        "base": 1,
+        "off": 1,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {
+     "s-restart": "e1",
+     "s-open": "e1"
+    },
+    "merged": []
+   }
+  },
+  {
+   "name": "the verdict fixtures",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01T08:00:00Z\tstory\ts-vheld\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vheld\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-vheld\t-\tok ~~ round=1 verdict=findings\n",
+    "2026-10-01T08:22:00Z\treview-agent:next\ts-vheld\t-\tok (round 2) ~~ round=2\n",
+    "2026-10-01T08:30:00Z\theld\ts-vheld\t-\tok (top-rung: findings round 2 on opus)\n",
+    "2026-10-01T08:30:00Z\treview-finished\ts-vheld\t-\tok ~~ round=2 verdict=held\n",
+    "2026-10-01T08:00:00Z\tstory\ts-vnone\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vnone\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-vnone\t-\tok ~~ round=1 verdict=findings\n",
+    "2026-10-01T08:22:00Z\treview-agent:next\ts-vnone\t-\tok (round 2) ~~ round=2\n",
+    "2026-10-01T08:30:00Z\theld\ts-vnone\t-\tok (top-rung: findings round 2 on opus)\n",
+    "2026-10-01T08:00:00Z\tstory\ts-vpass\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vpass\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-vpass\t-\tok ~~ round=1 verdict=findings\n",
+    "2026-10-01T08:22:00Z\treview-agent:next\ts-vpass\t-\tok (round 2) ~~ round=2\n",
+    "2026-10-01T08:30:00Z\treview-finished\ts-vpass\t-\tok ~~ round=2 verdict=pass\n",
+    "2026-10-01T08:30:00Z\treview\ts-vpass\t-\tok (https://github.com/o/r/pull/31) ~~ round=2 verdict=pass\n",
+    "2026-10-01T08:31:00Z\tmerge\ts-vpass\t-\tok\n",
+    "2026-10-01T08:00:00Z\tstory\ts-vdec\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vdec\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-vdec\t-\tok ~~ round=1 verdict=findings\n",
+    "2026-10-01T08:30:00Z\tdecline-only\ts-vdec\t-\tok (round 1) ~~ round=1 verdict=decline-only\n",
+    "2026-10-01T08:30:00Z\treview-finished\ts-vdec\t-\tok ~~ round=1 verdict=decline-only\n",
+    "2026-10-01T08:30:00Z\treview\ts-vdec\t-\tok (https://github.com/o/r/pull/32) ~~ round=1 verdict=decline-only\n",
+    "2026-10-01T08:31:00Z\tmerge\ts-vdec\t-\tok\n",
+    "2026-10-01T08:00:00Z\tstory\ts-vagain\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vagain\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-vagain\t-\tok ~~ round=1 verdict=findings\n",
+    "2026-10-01T08:25:00Z\theld\ts-vagain\t-\tok (top-rung: findings round 2 on opus)\n",
+    "2026-10-01T08:25:00Z\treview-finished\ts-vagain\t-\tok ~~ round=2 verdict=held\n",
+    "2026-10-01T08:40:00Z\treview-agent\ts-vagain\t-\tok ~~ round=2\n",
+    "2026-10-01T08:00:00Z\tstory\ts-vopen\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vopen\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\treview-finished\ts-vopen\t-\tok ~~ round=1 verdict=pass\n",
+    "2026-10-01T08:20:00Z\treview\ts-vopen\t-\tok (https://github.com/o/r/pull/34) ~~ round=1 verdict=pass\n",
+    "2026-10-01T08:00:00Z\tstory\ts-vfix\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vfix\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\treview-finished\ts-vfix\t-\tok ~~ round=1 verdict=pass\n",
+    "2026-10-01T08:20:00Z\treview\ts-vfix\t-\tok (https://github.com/o/r/pull/35) ~~ round=1 verdict=pass\n",
+    "2026-10-01T08:21:00Z\tmerge\ts-vfix\t-\tok\n",
+    "2026-10-01T08:00:00Z\tstory\ts-vheldm\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-vheldm\t-\tok ~~ round=1\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-vheldm\t-\tok ~~ round=1 verdict=findings\n",
+    "2026-10-01T08:25:00Z\theld\ts-vheldm\t-\tok (top-rung: findings round 2 on opus)\n",
+    "2026-10-01T08:25:00Z\treview-finished\ts-vheldm\t-\tok ~~ round=2 verdict=held\n",
+    "2026-10-01T08:40:00Z\tmerge\ts-vheldm\t-\tok\n"
+   ],
+   "agents": [
+    "2026-10-01\tcode\ts-vheld\tclaude\topus\thigh\tv1\n",
+    "2026-10-01\tcode\ts-vnone\tclaude\topus\thigh\tv2\n",
+    "2026-10-01\tcode\ts-vpass\tclaude\topus\thigh\tv3\n",
+    "2026-10-01\tcode\ts-vdec\tclaude\topus\thigh\tv4\n",
+    "2026-10-01\tcode\ts-vagain\tclaude\topus\thigh\tv5\n",
+    "2026-10-01\tcode\ts-vopen\tclaude\topus\thigh\tv6\n",
+    "2026-10-01\tcode\ts-vfix\tclaude\topus\thigh\tv7\n",
+    "2026-10-01\tcode\ts-vheldm\tclaude\topus\thigh\tv8\n"
+   ],
+   "findings": [
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/35",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "1"
+    ]
+   ],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-vheld",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "held",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-vnone",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-vpass",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": "2026-10-01T08:30:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "pass",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/31",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-vdec",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "decline-only",
+        "verdict": "decline-only",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/32",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-vagain",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:40:00+00:00",
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-vopen",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "pass",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/34",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-vfix",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "pass",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/35",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-vheldm",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": "2026-10-01T08:40:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "merge",
+        "verdict": "held",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {},
+    "merged": []
+   }
+  },
+  {
+   "name": "the deferred and four-plus fixtures",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01T09:00:00Z\tstory\ts-r1\t-\tok\n",
+    "2026-10-01T09:20:00Z\treview-agent\ts-r1\t-\tok\n",
+    "2026-10-01T09:21:00Z\treview\ts-r1\t-\tok (https://github.com/o/r/pull/42)\n",
+    "2026-10-01T09:22:00Z\tmerge\ts-r1\t-\tok\n",
+    "2026-10-01T09:00:00Z\tstory\ts-r3\t-\tok\n",
+    "2026-10-01T09:02:00Z\treview-agent\ts-r3\t-\tok\n",
+    "2026-10-01T09:03:00Z\ttell:findings\ts-r3\t-\tok\n",
+    "2026-10-01T09:04:00Z\treview-agent\ts-r3\t-\tok\n",
+    "2026-10-01T09:05:00Z\ttell:findings\ts-r3\t-\tok\n",
+    "2026-10-01T09:20:00Z\treview-agent\ts-r3\t-\tok\n",
+    "2026-10-01T09:21:00Z\treview\ts-r3\t-\tok (https://github.com/o/r/pull/41)\n",
+    "2026-10-01T09:22:00Z\tmerge\ts-r3\t-\tok\n",
+    "2026-10-01T09:00:00Z\tstory\ts-r4\t-\tok\n",
+    "2026-10-01T09:02:00Z\treview-agent\ts-r4\t-\tok\n",
+    "2026-10-01T09:03:00Z\ttell:findings\ts-r4\t-\tok\n",
+    "2026-10-01T09:04:00Z\treview-agent\ts-r4\t-\tok\n",
+    "2026-10-01T09:05:00Z\ttell:findings\ts-r4\t-\tok\n",
+    "2026-10-01T09:06:00Z\treview-agent\ts-r4\t-\tok\n",
+    "2026-10-01T09:07:00Z\ttell:findings\ts-r4\t-\tok\n",
+    "2026-10-01T09:20:00Z\treview-agent\ts-r4\t-\tok\n",
+    "2026-10-01T09:21:00Z\treview\ts-r4\t-\tok (https://github.com/o/r/pull/43)\n",
+    "2026-10-01T09:22:00Z\tmerge\ts-r4\t-\tok\n",
+    "2026-10-01T09:00:00Z\tstory\ts-r5\t-\tok\n",
+    "2026-10-01T09:02:00Z\treview-agent\ts-r5\t-\tok\n",
+    "2026-10-01T09:03:00Z\ttell:findings\ts-r5\t-\tok\n",
+    "2026-10-01T09:04:00Z\treview-agent\ts-r5\t-\tok\n",
+    "2026-10-01T09:05:00Z\ttell:findings\ts-r5\t-\tok\n",
+    "2026-10-01T09:06:00Z\treview-agent\ts-r5\t-\tok\n",
+    "2026-10-01T09:07:00Z\ttell:findings\ts-r5\t-\tok\n",
+    "2026-10-01T09:08:00Z\treview-agent\ts-r5\t-\tok\n",
+    "2026-10-01T09:09:00Z\ttell:findings\ts-r5\t-\tok\n",
+    "2026-10-01T09:20:00Z\treview-agent\ts-r5\t-\tok\n",
+    "2026-10-01T09:21:00Z\treview\ts-r5\t-\tok (https://github.com/o/r/pull/44)\n",
+    "2026-10-01T09:22:00Z\tmerge\ts-r5\t-\tok\n"
+   ],
+   "agents": [
+    "2026-10-01\tcode\ts-r1\tclaude\topus\thigh\tg-s-r1\n",
+    "2026-10-01\tcode\ts-r3\tclaude\topus\thigh\tg-s-r3\n",
+    "2026-10-01\tcode\ts-r4\tclaude\topus\thigh\tg-s-r4\n",
+    "2026-10-01\tcode\ts-r5\tclaude\topus\thigh\tg-s-r5\n"
+   ],
+   "findings": [
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/41",
+     "the cap is never read",
+     "declined",
+     "codex",
+     "deferred",
+     "1"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/41",
+     "the round count resets on a kept close",
+     "declined",
+     "codex",
+     "deferred",
+     "1"
+    ]
+   ],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-r1",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:20:00+00:00",
+          "end": "2026-10-01T09:21:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/42",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-r3",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:02:00+00:00",
+          "end": "2026-10-01T09:03:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:04:00+00:00",
+          "end": "2026-10-01T09:05:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:20:00+00:00",
+          "end": "2026-10-01T09:21:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/41",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "declined",
+          2
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "slug": "s-r4",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:02:00+00:00",
+          "end": "2026-10-01T09:03:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:04:00+00:00",
+          "end": "2026-10-01T09:05:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:06:00+00:00",
+          "end": "2026-10-01T09:07:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:20:00+00:00",
+          "end": "2026-10-01T09:21:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/43",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-r5",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:02:00+00:00",
+          "end": "2026-10-01T09:03:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:04:00+00:00",
+          "end": "2026-10-01T09:05:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:06:00+00:00",
+          "end": "2026-10-01T09:07:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:08:00+00:00",
+          "end": "2026-10-01T09:09:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T09:20:00+00:00",
+          "end": "2026-10-01T09:21:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/44",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {},
+    "merged": []
+   }
+  },
+  {
+   "name": "the time forms strptime reads and refuses",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01t10:00:00z\tstory\ts-tf\t-\tok\n",
+    "2026-10-1T10:5:0Z\treview-agent\ts-tf\t-\tok\n",
+    "2026-10- 1T 11:00:00Z\ttell:findings\ts-tf\t-\tok\n",
+    "2026-10-01T11:10:60Z\ttell:findings\ts-tf\t-\tok\n",
+    "2023-02-29T11:20:00Z\ttell:findings\ts-tf\t-\tok\n",
+    "0000-10-01T11:30:00Z\ttell:findings\ts-tf\t-\tok\n",
+    "2026-10-01T24:00:00Z\ttell:findings\ts-tf\t-\tok\n",
+    "٢٠٢٦-10-01T12:00:00Z\treview-agent\ts-tf\t-\tok\n",
+    "2026-10-01T12:30:00Z \ttell:findings\ts-tf\t-\tok\n",
+    "2026-10-01T12:40:00Z\ttell:findings\ts-tf\t-\n",
+    "2024-02-29T13:00:00Z\treview\ts-tf\t-\tok (https://github.com/o/r/pull/5)\textra\n"
+   ],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-tf",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T12:00:00+00:00",
+          "end": "2024-02-29T13:00:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/5",
+        "in": true,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {},
+    "merged": []
+   }
+  },
+  {
+   "name": "the window reads each line's local day",
+   "tz": "Asia/Tokyo",
+   "since": "2026-10-01",
+   "until": "2026-10-01",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01T09:00:00Z\tstory\ts-late\t-\tok\n",
+    "2026-10-01T20:00:00Z\treview-agent\ts-late\t-\tok\n",
+    "2026-10-01T21:00:00Z\ttell:findings\ts-late\t-\tok\n",
+    "2026-09-30T14:00:00Z\tstory\ts-early\t-\tok\n",
+    "2026-09-30T15:30:00Z\treview-agent\ts-early\t-\tok\n",
+    "2026-09-30T16:00:00Z\ttell:findings\ts-early\t-\tok\n"
+   ],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-late",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T20:00:00+00:00",
+          "end": "2026-10-01T21:00:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "?",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-early",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-09-30T15:30:00+00:00",
+          "end": "2026-09-30T16:00:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "?",
+        "pr": "",
+        "in": true,
+        "t0": "2026-09-30T14:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {},
+    "merged": []
+   }
+  },
+  {
+   "name": "a review agent in year 1 in Los Angeles",
+   "tz": "America/Los_Angeles",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01T09:00:00Z\tstory\ts-y1\t-\tok\n",
+    "0001-01-01T00:00:00Z\treview-agent\ts-y1\t-\tok\n"
+   ],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "date value out of range"
+   }
+  },
+  {
+   "name": "a review in year 1 in Los Angeles is never put in its local day",
+   "tz": "America/Los_Angeles",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01T09:00:00Z\tstory\ts-y1\t-\tok\n",
+    "0001-01-01T00:00:00Z\treview\ts-y1\t-\tok\n"
+   ],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-y1",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": null,
+          "end": "0001-01-01T00:00:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {},
+    "merged": []
+   }
+  },
+  {
+   "name": "a row with no epic",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [
+    {
+     "slug": "a",
+     "pr": "https://github.com/o/r/pull/1"
+    }
+   ],
+   "events": [],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "'epic'"
+   }
+  },
+  {
+   "name": "a row with no pr",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [
+    {
+     "slug": "a",
+     "epic": "e"
+    },
+    {
+     "slug": "b",
+     "epic": "e"
+    }
+   ],
+   "events": [],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "'pr'"
+   }
+  },
+  {
+   "name": "a row with no slug after a full one",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [
+    {
+     "slug": "a",
+     "epic": "e",
+     "pr": ""
+    },
+    {
+     "epic": "e",
+     "pr": ""
+    }
+   ],
+   "events": [],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "'slug'"
+   }
+  },
+  {
+   "name": "the forms of review, step-up, agent and decline-only lines",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code\u001cescalate",
+   "rows": [
+    {
+     "slug": "s-ep",
+     "epic": "e1",
+     "pr": "https://github.com/o/r/pull/4",
+     "pr_state": "OPEN",
+     "merged_at": "2026-10-02T00:00:00Z"
+    },
+    {
+     "slug": "s-ep2",
+     "epic": "e1",
+     "pr": "o/r#7",
+     "pr_state": "MERGED"
+    },
+    {
+     "slug": "s-long-story-slug-that-runs-past-thirty-two",
+     "epic": "e2",
+     "pr": "",
+     "pr_state": ""
+    }
+   ],
+   "events": [
+    "2026-10-01T08:00:00Z\tstory\ts-fm\t-\tok\n",
+    "2026-10-01T08:05:00Z\tescalate\ts-fm\t-\tok (Findings-3: opus -> fable)\n",
+    "2026-10-01T08:06:00Z\tclose\ts-fm\t-\tclose: its step-up failed partway\n",
+    "2026-10-01T08:07:00Z\tstep-up\ts-fm\t-\tstep-up: s-fm's opus builder is closed, but nothing else\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-fm\t-\tok\n",
+    "2026-10-01T08:20:00Z\treview\ts-fm\t-\tokay (https://github.com/o/r/pull/9)\n",
+    "2026-10-01T08:30:00Z\treview-agent\ts-fm\t-\tok\n",
+    "2026-10-01T08:35:00Z\treview-finished\ts-fm\t-\tok ~~ round=2\n",
+    "2026-10-01T08:40:00Z\treview\ts-fm\t-\tok (https://github.com/o/r/pull/1)/pull/2)\n",
+    "2026-10-01T08:41:00Z\tdecline-only\ts-fm\t-\tok (round ٥)\n",
+    "2026-10-01T08:42:00Z\tescalated\ts-fm\t-\tokay\n",
+    "2026-10-01T08:50:00Z\tmerge\thttps://github.com/O/R/pull/1\t-\tok\n",
+    "2026-10-01T08:51:00Z\tmerge\thttps://github.com/o/r/pull/99\t-\tok\n",
+    "2026-10-01T09:00:00Z\treview-agent\ts-ep\t-\tok\n",
+    "2026-10-01T09:05:00Z\treview-agent\ts-ep2\t-\tok\n",
+    "2026-10-01T09:10:00Z\treview\te1\t-\tok (https://github.com/o/r/pull/4 and https://github.com/O/R/pull/7)\n",
+    "2026-10-01T09:11:00Z\treview\te1\t-\tok (not a url)\n",
+    "2026-10-01T10:00:00Z\tstory\ts-long-story-slug-that-runs-past-thirty-two\t-\tok\n",
+    "2026-10-01T10:10:00Z\treview-agent\ts-long-story-slug-that-runs-past-thirty-two\t-\tok\n",
+    "2026-10-01T10:20:00Z\tagent\ts-long-story-slug-that-runs-past\t-\tok\n",
+    "2026-10-01T10:30:00Z\tagent\ts-nobody\t-\tok\n",
+    "2026-10-01T10:40:00Z\treview-agent:next\ts-nobody\t-\tok\n",
+    "2026-10-01T10:50:00Z\tdecline-only\ts-nobody\t-\tok (round 3)\n",
+    "2026-10-01T11:00:00Z\tescalate\ts-nobody\t-\tok (attempt ٣)\n"
+   ],
+   "agents": [
+    "2026-10-01\tcode\ts-fm\tclaude\topus\thigh\ta1\n",
+    "2026-10-01\tescalate\ts-fm\tclaude\tfable\txhigh\ta2\n",
+    "2026-10-01\treview\ts-fm\tclaude\tsonnet\thigh\ta3\n",
+    "2026-10-01\tcode\ts-fm\tclaude\thaiku\thigh\n",
+    "2026-10-01\tcode\ts-long-story-slug-that-runs-past\tclaude\topus\thigh\ta4\n",
+    "2026-10-01\tcode\ts-long-story-slug-that-runs-past\tclaude\tsonnet\thigh\ta5\n"
+   ],
+   "findings": [],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-fm",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": "2026-10-01T08:30:00+00:00",
+          "end": "2026-10-01T08:40:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": null,
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": null,
+          "steps": []
+         },
+         {
+          "model": "opus",
+          "start": null,
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [
+         [
+          "?",
+          "?",
+          "?",
+          "failed"
+         ],
+         [
+          "?",
+          "opus",
+          "?",
+          "failed"
+         ]
+        ],
+        "held": true,
+        "merged": true,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "opus",
+        "pr": "https://github.com/o/r/pull/1",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-ep",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T09:00:00+00:00",
+          "end": "2026-10-01T09:10:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/4",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-ep2",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T09:05:00+00:00",
+          "end": "2026-10-01T09:10:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/O/R/pull/7",
+        "in": true,
+        "t0": "2026-10-01T09:05:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "e1",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": null,
+          "end": "2026-10-01T09:11:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T09:11:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-long-story-slug-that-runs-past-thirty-two",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "opus",
+          "start": "2026-10-01T10:10:00+00:00",
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "",
+        "verdict": "",
+        "model": "opus",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-nobody",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": null,
+          "end": null,
+          "steps": []
+         },
+         {
+          "model": "?",
+          "start": null,
+          "end": null,
+          "steps": []
+         },
+         {
+          "model": "?",
+          "start": null,
+          "end": null,
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "decline-only",
+        "verdict": "",
+        "model": "?",
+        "pr": "",
+        "in": false,
+        "t0": "2026-10-01T10:30:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {
+     "s-ep": "e1",
+     "s-ep2": "e1",
+     "s-long-story-slug-that-runs-past-thirty-two": "e2"
+    },
+    "merged": [
+     "o/r#4",
+     "o/r#7"
+    ]
+   }
+  },
+  {
+   "name": "the lines after a merge count for no loop until the next start",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01T08:00:00Z\tstory\ts-after\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-after\t-\tok\n",
+    "2026-10-01T08:20:00Z\treview\ts-after\t-\tok (https://github.com/o/r/pull/1)\n",
+    "2026-10-01T08:21:00Z\tmerge\ts-after\t-\tok\n",
+    "2026-10-01T08:30:00Z\treview-agent\ts-after\t-\tok\n",
+    "2026-10-01T08:40:00Z\ttell:findings\ts-after\t-\tok\n",
+    "2026-10-01T08:45:00Z\tescalated\ts-after\t-\tok\n",
+    "2026-10-01T08:50:00Z\tescalate\ts-after\t-\tok (findings-2: opus -> fable)\n",
+    "2026-10-01T09:00:00Z\tstory\ts-after\t-\tok\n",
+    "2026-10-01T09:10:00Z\treview-agent\ts-after\t-\tok\n",
+    "2026-10-01T09:20:00Z\ttell:findings\ts-after\t-\tok\n",
+    "2026-10-01T10:00:00Z\tstory\ts-notok\t-\tok\n",
+    "2026-10-01T10:10:00Z\treview-agent\ts-notok\t-\tok\n",
+    "2026-10-01T10:20:00Z\tmerge\ts-notok\t-\tok (queued)\n",
+    "2026-10-01T10:30:00Z\treview-agent\ts-notok\t-\tok\n",
+    "2026-10-01T10:40:00Z\ttell:findings\ts-notok\t-\tok\n"
+   ],
+   "agents": [],
+   "findings": [],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-after",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": true,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/1",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       },
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T09:10:00+00:00",
+          "end": "2026-10-01T09:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "?",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     },
+     {
+      "slug": "s-notok",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T10:10:00+00:00",
+          "end": "2026-10-01T10:20:00+00:00",
+          "steps": []
+         },
+         {
+          "model": "?",
+          "start": "2026-10-01T10:30:00+00:00",
+          "end": "2026-10-01T10:40:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "?",
+        "pr": "",
+        "in": true,
+        "t0": "2026-10-01T10:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": []
+       }
+      ]
+     }
+    ],
+    "epic_of": {},
+    "merged": []
+   }
+  },
+  {
+   "name": "finding rounds Python reads as numbers and those it skips",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [
+    {
+     "slug": "s-fr",
+     "epic": "e",
+     "pr": "https://github.com/o/r/pull/1"
+    }
+   ],
+   "events": [
+    "2026-10-01T08:00:00Z\tstory\ts-fr\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-fr\t-\tok\n",
+    "2026-10-01T08:20:00Z\ttell:findings\ts-fr\t-\tok\n",
+    "2026-10-01T09:00:00Z\tstory\ts-fr\t-\tok\n",
+    "2026-10-01T09:10:00Z\treview-agent\ts-fr\t-\tok\n",
+    "2026-10-01T09:20:00Z\treview\ts-fr\t-\tok (https://github.com/o/r/pull/1)\n"
+   ],
+   "agents": [],
+   "findings": [
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "١"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "declined",
+     "codex",
+     "nit",
+     "2"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "7"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "0"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "x"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     ""
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/2",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "²"
+    ],
+    [
+     "2026-10-01",
+     "bug",
+     "o/r#1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "2"
+    ]
+   ],
+   "want": {
+    "error": "",
+    "stories": [
+     {
+      "slug": "s-fr",
+      "loops": [
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T08:10:00+00:00",
+          "end": "2026-10-01T08:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "tell",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/1",
+        "in": true,
+        "t0": "2026-10-01T08:00:00+00:00",
+        "base": 0,
+        "off": 0,
+        "found": [
+         [
+          1,
+          "fixed",
+          1
+         ]
+        ]
+       },
+       {
+        "rounds": [
+         {
+          "model": "?",
+          "start": "2026-10-01T09:10:00+00:00",
+          "end": "2026-10-01T09:20:00+00:00",
+          "steps": []
+         }
+        ],
+        "pre": [],
+        "held": false,
+        "merged": false,
+        "last": "review",
+        "verdict": "",
+        "model": "?",
+        "pr": "https://github.com/o/r/pull/1",
+        "in": true,
+        "t0": "2026-10-01T09:00:00+00:00",
+        "base": 0,
+        "off": 1,
+        "found": [
+         [
+          2,
+          "declined",
+          1
+         ],
+         [
+          2,
+          "fixed",
+          1
+         ],
+         [
+          7,
+          "fixed",
+          1
+         ]
+        ]
+       }
+      ]
+     }
+    ],
+    "epic_of": {
+     "s-fr": "e"
+    },
+    "merged": []
+   }
+  },
+  {
+   "name": "a superscript finding round on a PR a build has",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "roles": "code",
+   "rows": [],
+   "events": [
+    "2026-10-01T08:00:00Z\tstory\ts-sup\t-\tok\n",
+    "2026-10-01T08:10:00Z\treview-agent\ts-sup\t-\tok\n",
+    "2026-10-01T08:20:00Z\treview\ts-sup\t-\tok (https://github.com/o/r/pull/1)\n"
+   ],
+   "agents": [],
+   "findings": [
+    [
+     "2026-10-01",
+     "bug",
+     "https://github.com/o/r/pull/1",
+     "x",
+     "fixed",
+     "codex",
+     "",
+     "²"
+    ]
+   ],
+   "want": {
+    "error": "invalid literal for int() with base 10: '²'"
+   }
+  }
+ ]
+}

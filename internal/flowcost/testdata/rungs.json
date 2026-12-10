@@ -1,0 +1,1463 @@
+{
+ "recorded": {
+  "python": "3.14.7"
+ },
+ "cases": [
+  {
+   "name": "cost_test's s-a to s-i",
+   "tz": "UTC",
+   "since": "2026-09-15",
+   "until": "9999-12-30",
+   "events": "2026-09-01T10:00:00Z\tescalate\ts-old\t-\tok (no-pr: sonnet -> opus)\n2026-10-01T10:00:00Z\tescalate\ts-a\t-\tok (findings-3: sonnet -> opus)\n2026-10-01T11:00:00Z\tescalate\ts-b\t-\tok (stalled: opus -> fable)\n2026-10-01T11:30:00Z\tescalate\ts-c\t-\tstep-up: s-c's builder is on fable, at or above escalate_ladder's top rung\n2026-10-01T12:00:00Z\tescalate\ts-d\t-\tok (ci-red-2: opus -> fable)\n2026-10-02T09:00:00Z\theld\ts-b\t-\tok (top-rung: findings round 2 on fable)\n2026-10-01T13:00:00Z\tescalate\ts-e\t-\tok (findings-3: opus -> fable)\n2026-10-02T12:00:00Z\tstory\ts-e\t-\tok\n2026-10-02T13:00:00Z\tescalate\ts-e\t-\tok (findings-3: opus -> fable)\n2026-10-02T15:00:00Z\theld\ts-e\t-\tok (top-rung: findings round 2 on fable)\n2026-10-03T08:00:00Z\tescalate\ts-f\t-\tok (no-pr: sonnet -> opus)\n2026-10-03T09:00:00Z\tescalated\ts-f\t-\tok (attempts 1, 0 PRs)\n2026-10-03T09:30:00Z\tstory\ts-f\t-\tok\n2026-10-03T10:00:00Z\tescalate\ts-f\t-\tok (no-pr: sonnet -> opus)\n2026-10-03T12:00:00Z\tescalate\ts-h\t-\tok (ci-red-2: opus -> fable)\n2026-10-03T14:00:00Z\tescalate\ts-i\t-\tok (no-pr: opus -> fable)\n2026-10-04T00:03:00Z\tescalate\ts-g\t-\tok (stalled: opus -> fable)\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "s-a",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:findings-3",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-a",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-b",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-b",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-c",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-d",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:ci-red-2",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-d",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-e",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:findings-3",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-e",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-e",
+     "model": "opus",
+     "attempts": "2",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:findings-3",
+     "started": "2026-10-02T12:00:00Z"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-e",
+     "model": "fable",
+     "attempts": "2",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": "2026-10-02T13:00:00Z"
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "sonnet",
+     "attempts": "2",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "opus",
+     "attempts": "2",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-h",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:ci-red-2",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-h",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-g",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-g",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": "2026-10-03T23:58:00Z"
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-i",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-i",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-01T10:00:00Z",
+     "slug": "s-a",
+     "trigger": "findings-3",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-01T11:00:00Z",
+     "slug": "s-b",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-01T12:00:00Z",
+     "slug": "s-d",
+     "trigger": "ci-red-2",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-01T13:00:00Z",
+     "slug": "s-e",
+     "trigger": "findings-3",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-02T13:00:00Z",
+     "slug": "s-e",
+     "trigger": "findings-3",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-03T08:00:00Z",
+     "slug": "s-f",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-03T10:00:00Z",
+     "slug": "s-f",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-03T12:00:00Z",
+     "slug": "s-h",
+     "trigger": "ci-red-2",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-03T14:00:00Z",
+     "slug": "s-i",
+     "trigger": "no-pr",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-04T00:03:00Z",
+     "slug": "s-g",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-01T10:00:00Z": "1"
+    },
+    {
+     "2026-10-01T11:00:00Z": "1"
+    },
+    {
+     "2026-10-01T12:00:00Z": "1"
+    },
+    {
+     "2026-10-02T13:00:00Z": "2",
+     "2026-10-01T13:00:00Z": "1"
+    },
+    {
+     "2026-10-02T13:00:00Z": "2",
+     "2026-10-01T13:00:00Z": "1"
+    },
+    {
+     "2026-10-03T10:00:00Z": "2",
+     "2026-10-03T08:00:00Z": "1"
+    },
+    {
+     "2026-10-03T10:00:00Z": "2",
+     "2026-10-03T08:00:00Z": "1"
+    },
+    {
+     "2026-10-03T12:00:00Z": "1"
+    },
+    {
+     "2026-10-03T14:00:00Z": "1"
+    },
+    {
+     "2026-10-04T00:03:00Z": "1"
+    }
+   ],
+   "ended": [
+    "merged",
+    "lead",
+    "failed",
+    "failed",
+    "lead",
+    "lead",
+    "merged",
+    "open",
+    "open",
+    "merged"
+   ],
+   "reach": [
+    {
+     "model": "sonnet",
+     "builds": 4,
+     "share": 36
+    },
+    {
+     "model": "opus",
+     "builds": 10,
+     "share": 91
+    },
+    {
+     "model": "fable",
+     "builds": 7,
+     "share": 64
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "cost_test's fixture with --until",
+   "tz": "UTC",
+   "since": "2026-09-15",
+   "until": "2026-10-01",
+   "events": "2026-09-01T10:00:00Z\tescalate\ts-old\t-\tok (no-pr: sonnet -> opus)\n2026-10-01T10:00:00Z\tescalate\ts-a\t-\tok (findings-3: sonnet -> opus)\n2026-10-01T11:00:00Z\tescalate\ts-b\t-\tok (stalled: opus -> fable)\n2026-10-01T11:30:00Z\tescalate\ts-c\t-\tstep-up: s-c's builder is on fable, at or above escalate_ladder's top rung\n2026-10-01T12:00:00Z\tescalate\ts-d\t-\tok (ci-red-2: opus -> fable)\n2026-10-02T09:00:00Z\theld\ts-b\t-\tok (top-rung: findings round 2 on fable)\n2026-10-01T13:00:00Z\tescalate\ts-e\t-\tok (findings-3: opus -> fable)\n2026-10-02T12:00:00Z\tstory\ts-e\t-\tok\n2026-10-02T13:00:00Z\tescalate\ts-e\t-\tok (findings-3: opus -> fable)\n2026-10-02T15:00:00Z\theld\ts-e\t-\tok (top-rung: findings round 2 on fable)\n2026-10-03T08:00:00Z\tescalate\ts-f\t-\tok (no-pr: sonnet -> opus)\n2026-10-03T09:00:00Z\tescalated\ts-f\t-\tok (attempts 1, 0 PRs)\n2026-10-03T09:30:00Z\tstory\ts-f\t-\tok\n2026-10-03T10:00:00Z\tescalate\ts-f\t-\tok (no-pr: sonnet -> opus)\n2026-10-03T12:00:00Z\tescalate\ts-h\t-\tok (ci-red-2: opus -> fable)\n2026-10-03T14:00:00Z\tescalate\ts-i\t-\tok (no-pr: opus -> fable)\n2026-10-04T00:03:00Z\tescalate\ts-g\t-\tok (stalled: opus -> fable)\n",
+   "rows": [
+    {
+     "date": "2026-10-01",
+     "slug": "s-a",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:findings-3",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-a",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-b",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-b",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-c",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-d",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:ci-red-2",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-d",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-e",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:findings-3",
+     "started": ""
+    },
+    {
+     "date": "2026-10-01",
+     "slug": "s-e",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-e",
+     "model": "opus",
+     "attempts": "2",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:findings-3",
+     "started": "2026-10-02T12:00:00Z"
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "s-e",
+     "model": "fable",
+     "attempts": "2",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": "2026-10-02T13:00:00Z"
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "sonnet",
+     "attempts": "2",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-f",
+     "model": "opus",
+     "attempts": "2",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-h",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:ci-red-2",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-h",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-g",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-g",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": "2026-10-03T23:58:00Z"
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-i",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "s-i",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-01T10:00:00Z",
+     "slug": "s-a",
+     "trigger": "findings-3",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-01T11:00:00Z",
+     "slug": "s-b",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-01T12:00:00Z",
+     "slug": "s-d",
+     "trigger": "ci-red-2",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-01T13:00:00Z",
+     "slug": "s-e",
+     "trigger": "findings-3",
+     "from": "opus",
+     "to": "fable"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-01T10:00:00Z": "1"
+    },
+    {
+     "2026-10-01T11:00:00Z": "1"
+    },
+    {
+     "2026-10-01T12:00:00Z": "1"
+    },
+    {
+     "2026-10-02T13:00:00Z": "2",
+     "2026-10-01T13:00:00Z": "1"
+    }
+   ],
+   "ended": [
+    "merged",
+    "lead",
+    "failed",
+    "failed"
+   ],
+   "reach": [
+    {
+     "model": "sonnet",
+     "builds": 2,
+     "share": 40
+    },
+    {
+     "model": "opus",
+     "builds": 4,
+     "share": 80
+    },
+    {
+     "model": "fable",
+     "builds": 3,
+     "share": 60
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "a step-up with no row yet",
+   "tz": "UTC",
+   "since": "2026-09-15",
+   "until": "9999-12-30",
+   "events": "2026-09-01T10:00:00Z\tescalate\ts-old\t-\tok (no-pr: sonnet -> opus)\n2026-10-01T10:00:00Z\tescalate\ts-a\t-\tok (findings-3: sonnet -> opus)\n2026-10-01T11:00:00Z\tescalate\ts-b\t-\tok (stalled: opus -> fable)\n2026-10-01T11:30:00Z\tescalate\ts-c\t-\tstep-up: s-c's builder is on fable, at or above escalate_ladder's top rung\n2026-10-01T12:00:00Z\tescalate\ts-d\t-\tok (ci-red-2: opus -> fable)\n2026-10-02T09:00:00Z\theld\ts-b\t-\tok (top-rung: findings round 2 on fable)\n2026-10-01T13:00:00Z\tescalate\ts-e\t-\tok (findings-3: opus -> fable)\n2026-10-02T12:00:00Z\tstory\ts-e\t-\tok\n2026-10-02T13:00:00Z\tescalate\ts-e\t-\tok (findings-3: opus -> fable)\n2026-10-02T15:00:00Z\theld\ts-e\t-\tok (top-rung: findings round 2 on fable)\n2026-10-03T08:00:00Z\tescalate\ts-f\t-\tok (no-pr: sonnet -> opus)\n2026-10-03T09:00:00Z\tescalated\ts-f\t-\tok (attempts 1, 0 PRs)\n2026-10-03T09:30:00Z\tstory\ts-f\t-\tok\n2026-10-03T10:00:00Z\tescalate\ts-f\t-\tok (no-pr: sonnet -> opus)\n2026-10-03T12:00:00Z\tescalate\ts-h\t-\tok (ci-red-2: opus -> fable)\n2026-10-03T14:00:00Z\tescalate\ts-i\t-\tok (no-pr: opus -> fable)\n2026-10-04T00:03:00Z\tescalate\ts-g\t-\tok (stalled: opus -> fable)\n",
+   "rows": [],
+   "ups": [
+    {
+     "at": "2026-10-01T10:00:00Z",
+     "slug": "s-a",
+     "trigger": "findings-3",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-01T11:00:00Z",
+     "slug": "s-b",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-01T12:00:00Z",
+     "slug": "s-d",
+     "trigger": "ci-red-2",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-01T13:00:00Z",
+     "slug": "s-e",
+     "trigger": "findings-3",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-02T13:00:00Z",
+     "slug": "s-e",
+     "trigger": "findings-3",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-03T08:00:00Z",
+     "slug": "s-f",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-03T10:00:00Z",
+     "slug": "s-f",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-03T12:00:00Z",
+     "slug": "s-h",
+     "trigger": "ci-red-2",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-03T14:00:00Z",
+     "slug": "s-i",
+     "trigger": "no-pr",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-04T00:03:00Z",
+     "slug": "s-g",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    }
+   ],
+   "paired": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {},
+    {}
+   ],
+   "ended": [
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open"
+   ],
+   "reach": [],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "a step-up logged after midnight whose rung started the day before",
+   "tz": "America/New_York",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "events": "2026-10-04T00:10:00-04:00\tescalate\tm-1\t-\tok (stalled: opus -> fable)\n2026-10-04T00:10:00-04:00\tescalate\tm-2\t-\tok (stalled: opus -> fable)\n2026-10-04T03:00:00Z\tescalate\tm-3\t-\tok (stalled: opus -> fable)\n",
+   "rows": [
+    {
+     "date": "2026-10-03",
+     "slug": "m-1",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    },
+    {
+     "date": "2026-10-03",
+     "slug": "m-1",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "m-2",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "m-2",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "m-3",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "m-3",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-04T00:10:00-04:00",
+     "slug": "m-1",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-04T00:10:00-04:00",
+     "slug": "m-2",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    },
+    {
+     "at": "2026-10-04T03:00:00Z",
+     "slug": "m-3",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-04T00:10:00-04:00": "1"
+    },
+    {},
+    {
+     "2026-10-04T03:00:00Z": "1"
+    }
+   ],
+   "ended": [
+    "merged",
+    "open",
+    "merged"
+   ],
+   "reach": [
+    {
+     "model": "opus",
+     "builds": 3,
+     "share": 100
+    },
+    {
+     "model": "fable",
+     "builds": 3,
+     "share": 100
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "two step-ups of one trigger",
+   "tz": "UTC",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "events": "2026-10-05T08:00:00Z\tescalate\tt-1\t-\tok (no-pr: sonnet -> opus)\n2026-10-05T09:00:00Z\tstory\tt-1\t-\tok\n2026-10-05T10:00:00Z\tescalate\tt-1\t-\tok (no-pr: sonnet -> opus)\n",
+   "rows": [
+    {
+     "date": "2026-10-05",
+     "slug": "t-1",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-05",
+     "slug": "t-1",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-05",
+     "slug": "t-1",
+     "model": "sonnet",
+     "attempts": "2",
+     "pr_state": "",
+     "story_merged": "true",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-05",
+     "slug": "t-1",
+     "model": "opus",
+     "attempts": "2",
+     "pr_state": "MERGED",
+     "story_merged": "true",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-05T08:00:00Z",
+     "slug": "t-1",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-05T10:00:00Z",
+     "slug": "t-1",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-05T10:00:00Z": "2",
+     "2026-10-05T08:00:00Z": "1"
+    },
+    {
+     "2026-10-05T10:00:00Z": "2",
+     "2026-10-05T08:00:00Z": "1"
+    }
+   ],
+   "ended": [
+    "failed",
+    "merged"
+   ],
+   "reach": [
+    {
+     "model": "sonnet",
+     "builds": 2,
+     "share": 100
+    },
+    {
+     "model": "opus",
+     "builds": 2,
+     "share": 100
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "a last row closed by a step-up",
+   "tz": "UTC",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "events": "2026-10-06T08:00:00Z\tescalate\tu-1\t-\tok (findings-3: sonnet -> opus)\n2026-10-06T09:00:00Z\tescalate\tu-1\t-\tok (stalled: opus -> fable)\n",
+   "rows": [
+    {
+     "date": "2026-10-06",
+     "slug": "u-1",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:findings-3",
+     "started": ""
+    },
+    {
+     "date": "2026-10-06",
+     "slug": "u-1",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "CLOSED",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:stalled",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-06T08:00:00Z",
+     "slug": "u-1",
+     "trigger": "findings-3",
+     "from": "sonnet",
+     "to": "opus"
+    },
+    {
+     "at": "2026-10-06T09:00:00Z",
+     "slug": "u-1",
+     "trigger": "stalled",
+     "from": "opus",
+     "to": "fable"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-06T08:00:00Z": "1"
+    },
+    {}
+   ],
+   "ended": [
+    "open",
+    "open"
+   ],
+   "reach": [
+    {
+     "model": "sonnet",
+     "builds": 1,
+     "share": 100
+    },
+    {
+     "model": "opus",
+     "builds": 1,
+     "share": 100
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "an unknown model",
+   "tz": "UTC",
+   "since": "2026-10-01",
+   "until": "2026-10-20",
+   "events": "2026-10-07T08:00:00Z\tescalate\tk-1\t-\tok (no-pr: mystery -> opus)\n",
+   "rows": [
+    {
+     "date": "2026-10-07",
+     "slug": "k-1",
+     "model": "mystery",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-07",
+     "slug": "k-1",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-07",
+     "slug": "k-2",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-07",
+     "slug": "k-3",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-07",
+     "slug": "k-4",
+     "model": "gpt-5",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-07",
+     "slug": "k-5",
+     "model": "claude-x",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-09-20",
+     "slug": "k-6",
+     "model": "haiku",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-02",
+     "slug": "k-6",
+     "model": "opus",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-08",
+     "slug": "k-7",
+     "model": "sonnet",
+     "attempts": "1",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:x",
+     "started": ""
+    },
+    {
+     "date": "2026-10-25",
+     "slug": "k-7",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-10-09",
+     "slug": "k-8",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    },
+    {
+     "date": "2026-09-01",
+     "slug": "k-9",
+     "model": "fable",
+     "attempts": "1",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-07T08:00:00Z",
+     "slug": "k-1",
+     "trigger": "no-pr",
+     "from": "mystery",
+     "to": "opus"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-07T08:00:00Z": "1"
+    }
+   ],
+   "ended": [
+    "open"
+   ],
+   "reach": [
+    {
+     "model": "haiku",
+     "builds": 1,
+     "share": 12
+    },
+    {
+     "model": "sonnet",
+     "builds": 3,
+     "share": 38
+    },
+    {
+     "model": "opus",
+     "builds": 2,
+     "share": 25
+    },
+    {
+     "model": "fable",
+     "builds": 1,
+     "share": 12
+    },
+    {
+     "model": "claude-x",
+     "builds": 1,
+     "share": 12
+    },
+    {
+     "model": "gpt-5",
+     "builds": 1,
+     "share": 12
+    },
+    {
+     "model": "mystery",
+     "builds": 1,
+     "share": 12
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "lines that count and lines that do not",
+   "tz": "UTC",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "events": "2026-10-10T08:00:00Z\tescalate\tl-1\tok (no-pr: sonnet -> opus)\n2026-10-10T08:01:00Z\tescalate\tl-1\t-\tfailed (no-pr: sonnet -> opus)\n2026-10-10T08:02:00\tescalate\tl-1\t-\tok (no-pr: sonnet -> opus)\n2026-10-10T08:03:00Z\tescalate\tl-1\t-\tok (no-pr: sonnet->opus)\n2026-10-10T08:04:00Z\tescalate\tl-2\t-\tok (no-pr: sonnet -> opus) ~~ pane=w:1\n2026-10-10T08:05:00Z\theld\tl-2\t-\tok ~~ x=1\n",
+   "rows": [
+    {
+     "date": "2026-10-10",
+     "slug": "l-2",
+     "model": "sonnet",
+     "attempts": "١",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-10",
+     "slug": "l-2",
+     "model": "opus",
+     "attempts": "١",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-10T08:04:00Z",
+     "slug": "l-2",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-10T08:04:00Z": "١"
+    }
+   ],
+   "ended": [
+    "lead"
+   ],
+   "reach": [
+    {
+     "model": "sonnet",
+     "builds": 1,
+     "share": 100
+    },
+    {
+     "model": "opus",
+     "builds": 1,
+     "share": 100
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "",
+   "reach_error": ""
+  },
+  {
+   "name": "an attempts digit int() refuses",
+   "tz": "UTC",
+   "since": "2026-10-01",
+   "until": "2026-10-31",
+   "events": "2026-10-11T08:00:00Z\tescalate\te-1\t-\tok (no-pr: sonnet -> opus)\n",
+   "rows": [
+    {
+     "date": "2026-10-11",
+     "slug": "e-1",
+     "model": "sonnet",
+     "attempts": "²",
+     "pr_state": "",
+     "story_merged": "false",
+     "closes": "1",
+     "close_cause": "step-up:no-pr",
+     "started": ""
+    },
+    {
+     "date": "2026-10-11",
+     "slug": "e-1",
+     "model": "opus",
+     "attempts": "²",
+     "pr_state": "OPEN",
+     "story_merged": "false",
+     "closes": "0",
+     "close_cause": "",
+     "started": ""
+    }
+   ],
+   "ups": [
+    {
+     "at": "2026-10-11T08:00:00Z",
+     "slug": "e-1",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    }
+   ],
+   "paired": [
+    {
+     "2026-10-11T08:00:00Z": "²"
+    }
+   ],
+   "ended": [],
+   "reach": [
+    {
+     "model": "sonnet",
+     "builds": 1,
+     "share": 100
+    },
+    {
+     "model": "opus",
+     "builds": 1,
+     "share": 100
+    }
+   ],
+   "stepups_error": "",
+   "ended_error": "invalid literal for int() with base 10: '²'",
+   "reach_error": ""
+  },
+  {
+   "name": "a step-up in year 1 whose day before is out of range",
+   "tz": "UTC",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "events": "0001-01-01T10:00:00+00:00\tescalate\te-2\t-\tok (no-pr: sonnet -> opus)\n",
+   "rows": [],
+   "ups": [
+    {
+     "at": "0001-01-01T10:00:00+00:00",
+     "slug": "e-2",
+     "trigger": "no-pr",
+     "from": "sonnet",
+     "to": "opus"
+    }
+   ],
+   "paired": [],
+   "ended": [],
+   "reach": [],
+   "stepups_error": "",
+   "ended_error": "date value out of range",
+   "reach_error": ""
+  },
+  {
+   "name": "a step-up whose local day is out of range",
+   "tz": "America/New_York",
+   "since": "0000-00-00",
+   "until": "9999-12-30",
+   "events": "0001-01-01T02:00:00+00:00\tescalate\te-3\t-\tok (no-pr: sonnet -> opus)\n",
+   "rows": [],
+   "ups": [],
+   "paired": [],
+   "ended": [],
+   "reach": [],
+   "stepups_error": "date value out of range",
+   "ended_error": "",
+   "reach_error": ""
+  }
+ ]
+}
