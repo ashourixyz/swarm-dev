@@ -29,6 +29,7 @@ flow_throughput
 flow_merge_ins
 gate_next_cached
 goal_entry
+grants_paths
 flow_gh_calls
 handover
 herdr_events_idle
