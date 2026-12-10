@@ -48,11 +48,11 @@ fx_merge_readers_protected() { readers_protected hooks/x.sh; }
 fx_merge_readers_protected_case() { readers_protected Hooks/x.sh; }
 # A path outside every protected list: merged, with no protected path line.
 fx_merge_readers_unprotected() { readers_protected bin/x.sh; }
-# merge_protected = code, in the plugin's own repo, a PR changing internal/merge/x.go, under OWN_CODE:
+# merge_protected = code, in the plugin's own repo, a PR changing internal/merge/x.go, under the code dirs:
 # merged, saying the path was merged under the setting.
 fx_merge_readers_code() { readers_own internal/merge/x.go "merge_protected = code"; }
 # merge_protected = code, in the plugin's own repo, a PR changing .claude-plugin/plugin.json, which
-# OWN_CODE leaves out: held.
+# the code dirs leave out: held.
 fx_merge_readers_plugin_dir() { readers_own .claude-plugin/plugin.json "merge_protected = code"; }
 
 # A story PR in o/r changing internal/merge/x.go, run from a copy of the tree whose plugin.json names no
