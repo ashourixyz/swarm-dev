@@ -1053,7 +1053,7 @@ project. Anywhere else it prints nothing. It never blocks a message.
 **`/swarm-dev:swarm`**
 Run everything after the design, stopping when a decision is yours.
 
-**`swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--upgrade]`, `swarm.sh _scar-review [--memory <dir>] delete|issue <id>`**
+**`swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--since <version>] [--upgrade]`, `swarm.sh _scar-review [--memory <dir>] delete|issue <id>`**
 The upgrade scar review: it finds the lead's notes that work around a swarm-dev gap a newer version closed.
 A lead that keeps a swarm running gathers such notes, and a note keeps steering the lead after a release fixes its gap.
 It reads, on this machine only, the memory notes in Claude Code's folder for the project (`--memory <dir>` names another), the user's `CLAUDE.md` (in `CLAUDE_CONFIG_DIR`, else `~/.claude`) and the project's `CLAUDE.md`.
@@ -1063,7 +1063,15 @@ It reads only the regular `*.md` files in the memory folder, never `MEMORY.md`, 
 Each one gets a verdict against the installed version's `AGENTS.md` and `docs/*.md` and, with `--notes`, the release notes `swarm.sh upgrade` prints (`-` reads them on stdin).
 `covered`: a release note names a PR or issue the note names; the line names that PR.
 `unclear`: a doc line names a PR or issue it names (a doc may name a PR as history), or a release note names a `swarm.sh` command or setting key it names; the line names that doc line or PR.
+A PR or issue that two or more notes or lines name does not count on a doc line, since notes that cite one PR say nothing about whether a doc covers either.
+`check`: a docs line that changed since the older version names a `swarm.sh` command, a flag of one, a swarm-dev slash command or a setting key with an underscore that the note quotes; the line names up to three such docs lines as `<file>:<n>`, for the lead to read and decide.
+A `check` wins over an `unclear` that rests only on a release note's command or setting key, since `check` names the docs lines to read.
 `still needed`: nothing in the installed version names it.
+The older version is `--since <version>`, or else the version the `--notes` start from.
+It reads that version's docs from its install beside this one in Claude Code's plugin cache, and only when that install's `plugin.json` names that version.
+A changed line is one the older version's same doc does not hold, once both are trimmed.
+A command counts as named by `swarm.sh <cmd>` or by a code span that starts with it, such as `` `finish <slug>` ``, never by a word that only holds it, such as `review-finished`; a flag counts when its command is named on the same line.
+With no older version named, or no install of it on this machine, the report's first line says so and lists no `check` lines.
 It matches only the exact PR or issue number on the plugin's repo.
 The report prints one line per note or line, by id (`memory:<file>`, `user-claude:<n>` or `project-claude:<n>`), then a `Lead notes:` line with the counts and how many memory notes it left out.
 It writes nothing and runs no gh.
@@ -1084,6 +1092,7 @@ Taking out a line moves the line numbers below it, so run the report again befor
 A no sends nothing.
 Nothing a note holds leaves the machine but the issue a yes files.
 The lead shows the user the report, asks about each covered and still-needed one, and runs `delete` or `issue` with the user's answer on stdin (`echo y | swarm.sh _scar-review delete <id>`); the lead never answers for the user.
+For a `check` one, the lead reads the docs lines it names, tells the user whether they cover the note, and asks whether to delete it.
 
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.

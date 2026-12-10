@@ -58,9 +58,10 @@ so each keeps its context. It runs detached, prints its pid and its log
 It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
 Then it may print a `Lead notes on swarm-dev` report: your memory notes and CLAUDE.md lines that name swarm-dev, by id, each `covered`, `unclear` or `still needed` by the new version.
+A `check` one names the docs lines changed since the old version that name a command, flag or setting key it quotes: read those lines, tell the user whether they cover the note, and ask whether to delete it.
 It lists your own scripts too, as `script:` lines.
 For each one that names the swarm-dev command now doing its job, ask the user whether to delete the script, and delete it only on their yes.
-Run `swarm.sh _scar-review` to see each one's text, and show that to the user. For each covered one, ask whether to delete it, and run `echo y | swarm.sh _scar-review delete <id>` only on their yes. For each still-needed one, ask whether to file an issue, show them the draft (`swarm.sh _scar-review issue <id> </dev/null`), and run `echo y | swarm.sh _scar-review issue <id>` only on their yes.
+Run `swarm.sh _scar-review --since <old>` to see each one's text, with `<old>` the version the `What changed from` line starts from, and show that to the user. For each covered one, ask whether to delete it, and run `echo y | swarm.sh _scar-review delete <id>` only on their yes. For each still-needed one, ask whether to file an issue, show them the draft (`swarm.sh _scar-review issue <id> </dev/null`), and run `echo y | swarm.sh _scar-review issue <id>` only on their yes.
 It ends a few minutes after those 2 hours at most, however long a herdr call takes.
 To stop it sooner, send its pid a TERM: it ends within seconds and its log's last line names the agents it had not moved.
 Only one runs per project: a second prints the running one and starts nothing. While it runs,
