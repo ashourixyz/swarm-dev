@@ -332,29 +332,59 @@ else echo "FAIL next_step makes ${n} git log call(s) when release_due is not due
 n="$(step_git_logs "${STAGE}" "${REVIEW}" "echo x > bin/x" "${FIX}")"
 if [[ "${n}" == 1 ]]; then echo "ok   next_step reads the stages with one git log call once a release is due"
 else echo "FAIL next_step makes ${n} git log call(s) once a release is due, not 1"; fails=$((fails + 1)); fi
-# The stages read the epic: of every story merged since the tag (first_slug). A bare slug starts no
-# binary for it, or next_step's starts would grow with each merge since the tag. BIN_LOG's swarm notes
-# each start of the binary, then runs make test's. A parent: in brackets is no bare word, so it is the
-# one `_reader slug-list` start, with one story merged since the tag and with three.
+# The stages read each epic's parent: from the report's snapshot and the epic: of every story merged
+# since the tag (first_slug), and next starts `_reader slug-list` for neither, or its starts would
+# grow with each child epic and each merge since the tag. The snapshot reads every epic's parent: in
+# one `_reader fm-list parent` start, however the value is written, and a bare slug is its own.
+# BIN_LOG's swarm notes each start of the binary, then runs make test's. CHILD's parent: is in
+# brackets, a value only slug_list can read. next_step alone (the Stop hook's _step) takes no
+# snapshot, so there the bracketed parent: is the one start, with three stories merged too.
 BIN_LOG="${STUB_BIN}/bin-log"; BIN_CALLS="${STUB_BIN}/bin-calls"; mkdir -p "${BIN_LOG}"
-# shellcheck disable=SC2016 # the $1 and $2 are the wrapper's own
-printf '#!/bin/sh\necho "$1 $2" >> "%s"\nexec "%s" "$@"\n' "${BIN_CALLS}" "${SWARMDEV_BIN:?run this test through make test, which builds the binary}" > "${BIN_LOG}/swarm"
+# shellcheck disable=SC2016 # the $1, $2 and $3 are the wrapper's own
+printf '#!/bin/sh\necho "$1 $2 $3" >> "%s"\nexec "%s" "$@"\n' "${BIN_CALLS}" "${SWARMDEV_BIN:?run this test through make test, which builds the binary}" > "${BIN_LOG}/swarm"
 chmod +x "${BIN_LOG}/swarm"
-step_slug_starts() { # <setup>... — how many `_reader slug-list` starts `swarm.sh _step` makes on release_repo's fixture
+step_starts() { # <next|_step> <form and its first argument, a regex> <setup>... — how many such `_reader` starts that command makes on release_repo's fixture
+  local cmd="$1" what="$2"; shift 2
   release_repo "$@"; rm -f "${BIN_CALLS}"
-  (cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" SWARMDEV_BIN="${BIN_LOG}/swarm" bash "${SWARM}" _step > /dev/null)
-  grep -c '^_reader slug-list$' "${BIN_CALLS}" || true
+  (cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" SWARMDEV_BIN="${BIN_LOG}/swarm" bash "${SWARM}" "${cmd}" > /dev/null)
+  grep -c -E "^_reader ${what}" "${BIN_CALLS}" || true
   rm -rf "${rdir}"
 }
 CHILD="item epics/c1.md 'status: done' 'parent: [e1]'"   # done, so no arm before the release plans or builds it
 MERGED="item stories/m1.md 'status: ready' 'kind: code' 'epic: e1'"
-n="$(step_slug_starts "${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${COMMIT}" "git rm -q docs/stories/m1.md" "echo x > bin/x" "${COMMIT}")"
-if [[ "${n}" == 1 ]]; then echo "ok   next_step starts _reader slug-list once, for the bracketed parent:, with one story merged since the tag"
-else echo "FAIL next_step starts _reader slug-list ${n} time(s) with one story merged since the tag, not 1"; fails=$((fails + 1)); fi
-n="$(step_slug_starts "${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${MERGED//m1/m2}" "${MERGED//m1/m3}" "${COMMIT}" \
-  "git rm -q docs/stories/m1.md docs/stories/m2.md docs/stories/m3.md" "echo x > bin/x" "${COMMIT}")"
-if [[ "${n}" == 1 ]]; then echo "ok   next_step starts _reader slug-list once with three stories merged since the tag too"
-else echo "FAIL next_step starts _reader slug-list ${n} time(s) with three stories merged since the tag, not 1"; fails=$((fails + 1)); fi
+ONE=("${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${COMMIT}" "git rm -q docs/stories/m1.md" "echo x > bin/x" "${COMMIT}")
+THREE=("${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${MERGED//m1/m2}" "${MERGED//m1/m3}" "${COMMIT}" \
+  "git rm -q docs/stories/m1.md docs/stories/m2.md docs/stories/m3.md" "echo x > bin/x" "${COMMIT}")
+n="$(step_starts next 'fm-list parent$' "${ONE[@]}")"
+if [[ "${n}" -ge 1 ]]; then echo "ok   next reads the epics' parent: through _reader fm-list, which the wrapper logs"
+else echo "FAIL next starts _reader fm-list parent ${n} time(s), not at least once"; fails=$((fails + 1)); fi
+n="$(step_starts next 'slug-list ' "${ONE[@]}")"
+if [[ "${n}" == 0 ]]; then echo "ok   next starts no _reader slug-list for a bracketed parent: and one story merged since the tag"
+else echo "FAIL next starts _reader slug-list ${n} time(s) with one story merged since the tag, not 0"; fails=$((fails + 1)); fi
+n="$(step_starts next 'slug-list ' "${THREE[@]}")"
+if [[ "${n}" == 0 ]]; then echo "ok   next starts no _reader slug-list with three stories merged since the tag either"
+else echo "FAIL next starts _reader slug-list ${n} time(s) with three stories merged since the tag, not 0"; fails=$((fails + 1)); fi
+n="$(step_starts _step 'slug-list ' "${THREE[@]}")"
+if [[ "${n}" == 1 ]]; then echo "ok   next_step alone starts _reader slug-list once, for the bracketed parent:, with three stories merged since the tag"
+else echo "FAIL next_step alone starts _reader slug-list ${n} time(s) with three stories merged since the tag, not 1"; fails=$((fails + 1)); fi
+# A parent: or epic: that slug_list cannot read may name a staged epic, so the release is held. A
+# story of the staged epic, its epic: in brackets, merged since the tag in a fix PR: read right it is
+# staged work, and next names no release. BAD_SLUG's swarm fails _reader slug-list: read as "no epic",
+# the story is no staged work, and the fix would go out as the patch v1.2.1.
+BAD_SLUG="${STUB_BIN}/bad-slug"; mkdir -p "${BAD_SLUG}"
+# shellcheck disable=SC2016 # the $1, $2 and $@ are the wrapper's own
+printf '#!/bin/sh\ncase "$1 $2" in "_reader slug-list") echo "swarm: _reader slug-list: made to fail" >&2; exit 2 ;; esac\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${BAD_SLUG}/swarm"
+chmod +x "${BAD_SLUG}/swarm"
+STAGED_FIX=("${STAGE}" "${REVIEW}" "item stories/s0.md 'status: ready' 'kind: code' 'epic: [e1]'" "${COMMIT}" \
+  "git rm -q docs/stories/s0.md" "echo x > bin/x" "${FIX}")
+expect_release "a merged story whose epic: is in brackets is staged work: no release step" "gate" 0 "${STAGED_FIX[@]}"
+has_line "its release-held: line names the stage" "${HELD}"
+release_repo "${STAGED_FIX[@]}"
+out="$(cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" SWARMDEV_BIN="${BAD_SLUG}/swarm" bash "${SWARM}" next 2> /dev/null)"; record_step "${out}"; rm -rf "${rdir}"
+if [[ "${out%%$'\n'*}" == "gate" ]]; then echo "ok   with slug-list failing, the same story's epic: cannot be read: no release step"
+else echo "FAIL with slug-list failing, a merged story's epic: cannot be read: want 'gate', got '${out%%$'\n'*}'"; fails=$((fails + 1)); fi
+has_line "with slug-list failing, the release-held: line says what could not be read" \
+  "release-held: an epic's parent: or a merged story's epic: could not be read, so no release is named"
 # status shows the release-held: line next prints. gh is the stub that lists the fix.
 release_repo "${STAGE}" "${REVIEW}" "echo x > bin/x" "${FIX}"
 out="$(cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" bash "${SWARM}" status 2> /dev/null)"

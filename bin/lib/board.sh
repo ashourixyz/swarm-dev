@@ -317,7 +317,16 @@ board() {
 # does not count in it (the epic goes, and reads as done, without it); it stays on the board and is
 # listed with the lead's stories. An after: that does not name its own epic is ignored. after_story
 # reads a story file with it, stories_finished and epic_deleted_here a deleted one.
-waits_on_epic() { may_wait_on_epic "$@" && slugs_name "$(slug_list "$2")" "$3"; }
+# An after: that is one bare word is its own slug (bare_word), so it starts no binary.
+waits_on_epic() {
+  may_wait_on_epic "$@" || return 1
+  if bare_word "$2"; then [[ "$2" == "$3" ]]; else slugs_name "$(slug_list "$2")" "$3"; fi
+}
+
+# bare_word <value> — true for a value that is one bare word (letters, digits, . _ and -). It is its
+# own slug list, since slug_list changes only a #, whitespace, brackets, commas and quotes, so a reader
+# of one value starts no binary for it (waits_on_epic, first_slug).
+bare_word() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; }
 
 # may_wait_on_epic <kind> <after> <epic> — waits_on_epic's test before it reads <after>'s slugs: kind
 # lead, an epic, and an after: value. An empty after: names no slug, so it starts no binary for one.
@@ -333,7 +342,16 @@ slugs_name() {
 }
 
 # after_story <story-file> — true for a story waits_on_epic holds for (kind and after: state-aware).
-after_story() { waits_on_epic "$(get_fm "$1" kind)" "$(get_fm "$1" after)" "$(fm "$1" epic)"; }
+# During a report the snapshot's index answers (board_snap_index): such a story has an epic: and
+# counts in none. That starts no binary, however its after: is written.
+after_story() {
+  local n e
+  if board_snap_live && [[ "${1%/*}" == "${BOARD}/stories" && -e "$1" ]] && board_snap_var s "${1##*/}"; then
+    n="${BOARD_SNAP_VAR}__I"
+    if [[ -n "${!n+x}" ]]; then e="$(fm "$1" epic)"; [[ -n "${e}" && -z "${!n}" ]]; return; fi
+  fi
+  waits_on_epic "$(get_fm "$1" kind)" "$(get_fm "$1" after)" "$(fm "$1" epic)"
+}
 
 # epic_stories <epic> — the story files that count in <epic>, any status: those naming it, but an
 # after_story. Every test of an epic's stories reads them here, taken whole first (a loop that returns
@@ -1779,10 +1797,14 @@ board_excludes() {
 #                      epic: chain) deleted since the tag (a story's PR deletes its file), or kept on
 #                      the board at status: done when it was not done at the tag; or no staged work
 #                      merged but a change since the tag is no fix, or non_fix_change failed: the
-#                      release-held: line then ends `; no patch: <that change, or the failure>`
-# and, unless release, the release-held: line next prints. One git log call.
+#                      release-held: line then ends `; no patch: <that change, or the failure>`; or
+#                      an epic's parent: or a merged story's epic: could not be read (first_slug), so
+#                      a staged epic may be missed: the release-held: line then says that
+# and, unless release, the release-held: line next prints. One git log call. The board's epics'
+# parent: comes from the report's snapshot when there is one (board_snap_lists), which starts no
+# binary however it is written.
 release_stage() {
-  local tag="${1#v}" pre f p c="" e v kind txt here="" map="" stories="" s="" open="" bad="" badl="" work="" held patch fixes rc nopatch=""
+  local tag="${1#v}" pre f p q c="" e v kind txt here="" map="" stories="" s="" open="" bad="" badl="" work="" held patch fixes rc nopatch="" unread=""
   [[ ${BOARD_IN_REPO} == 1 && "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
   pre="$(board_rel)"
   # map: "<epic> <stage> <parent>" a line, the epics here first, so a slug's first line wins; here:
@@ -1791,10 +1813,16 @@ release_stage() {
   while IFS='|' read -r e v p; do
     here+="${e} $(stage_of "${v}")"$'\n'
     [[ "$(stage_of "${v}")" != bad ]] || badl+="${e}"$'\t'"${v}"$'\n'
-    map+="${e} $(stage_of "${v}") $(first_slug "${p}")"$'\n'
+    q="$(first_slug "${p}")" || unread=1
+    map+="${e} $(stage_of "${v}") ${q}"$'\n'
   done < <(
     while IFS= read -r f; do
-      printf '%s|%s|%s\n' "$(basename "${f}" .md)" "$(get_fm "${f}" stage)" "$(get_fm "${f}" parent)"
+      # The parent: as the snapshot of the report holds it, already a slug list, which starts no
+      # binary however the file writes it. With no snapshot, as in the _step of the Stop hook, the
+      # value as the file writes it. Keep apostrophes out of this comment: bash 3.2 reads one in a
+      # comment inside a process substitution as an open quote.
+      if board_snap_list e L_parent "${f}"; then p="${BOARD_SNAP_LIST}"; else p="$(get_fm "${f}" parent)"; fi
+      printf '%s|%s|%s\n' "$(basename "${f}" .md)" "$(get_fm "${f}" stage)" "${p}"
     done < <(board epics)
     # The epics origin/<base> has that this checkout deleted or changed, in an edit not pushed yet,
     # or not committed: the base still ships its copy, so that copy holds its stage too.
@@ -1815,12 +1843,19 @@ release_stage() {
     txt="$(git -C "${PROJECT_DIR}" show "${c}^:${p}" 2>/dev/null)" || continue
     if [[ "${kind}" == epics ]]; then
       v="$(stage_of "$(fm_text stage <<< "${txt}")")"; [[ "${v}" != bad ]] || v=-   # a deleted one's malformed stage is ignored
-      map+="${e%.md} ${v} $(first_slug "$(fm_text parent <<< "${txt}")")"$'\n'
+      q="$(first_slug "$(fm_text parent <<< "${txt}")")" || unread=1
+      map+="${e%.md} ${v} ${q}"$'\n'
     else
-      stories+="$(first_slug "$(fm_text epic <<< "${txt}")")"$'\n'
+      q="$(first_slug "$(fm_text epic <<< "${txt}")")" || unread=1
+      stories+="${q}"$'\n'
     fi
   done < <(git -C "${PROJECT_DIR}" log -z --first-parent --diff-merges=first-parent --no-renames --diff-filter=D --name-only \
     --format=%H "refs/tags/$1..origin/$2" -- "${pre}epics/" "${pre}stories/" 2>/dev/null)
+  # A parent: or epic: that could not be read may name a staged epic, so no release is named.
+  if [[ -n "${unread}" ]]; then
+    printf '%s\n' held "release-held: an epic's parent: or a merged story's epic: could not be read, so no release is named"
+    return 0
+  fi
   while read -r e v _; do
     [[ "${v}" =~ ^[0-9] ]] || continue
     version_gt "${v}" "${tag}" || continue
@@ -1838,7 +1873,8 @@ release_stage() {
   if [[ -z "${work}" ]]; then
     while IFS= read -r f; do
       [[ "$(get_fm "${f}" status)" == "done" ]] || continue
-      staged_chain "$(first_slug "$(get_fm "${f}" epic)")" "${tag}" "${map}" || continue
+      q="$(first_slug "$(get_fm "${f}" epic)")" || { work=1; break; }   # an epic: it cannot read may be staged
+      staged_chain "${q}" "${tag}" "${map}" || continue
       [[ "$(git -C "${PROJECT_DIR}" show "refs/tags/$1:${pre}stories/$(basename "${f}")" 2>/dev/null | fm_text status)" == "done" ]] || { work=1; break; }
     done < <(board stories)
   fi
@@ -2133,13 +2169,15 @@ stage_of() {
 
 # first_slug <value> — the first slug slug_list finds in a front-matter value, or - for none. An
 # empty value names no slug, and a value that is one bare word (letters, digits, . _ and -) is its own
-# slug, since slug_list changes only a #, whitespace, brackets, commas and quotes. Neither starts the
-# binary: release_stage reads every epic's parent: with it, and the epic: of every story merged since
-# the tag, so its starts would grow with each merge.
+# slug, since slug_list changes only a #, whitespace, brackets, commas and quotes (bare_word). Neither
+# starts the binary: release_stage reads every epic's parent: with it, and the epic: of every story
+# merged since the tag, so its starts would grow with each merge. It fails, printing nothing, when
+# slug_list cannot read the value: a read that failed is not "no slug", so release_stage holds the release.
 first_slug() {
   local v=""
-  if [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; then v="$1"
-  elif [[ -n "$1" ]]; then read -r v _ <<< "$(slug_list "$1")" || true
+  if bare_word "$1"; then v="$1"
+  elif [[ -n "$1" ]]; then v="$(slug_list "$1")" || return 1
+    read -r v _ <<< "${v}" || true
   fi
   echo "${v:--}"
 }

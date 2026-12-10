@@ -8,9 +8,12 @@
 # (its ready story may be a copy, which sorts first), and read the lead stories' after: values through
 # one `_reader fm-list after` start (board_snap_index's batch).
 # status --all reads each blocked story's deps and its epic's one story at a time (blocked_why), from
-# the lists the report's snapshot read once (board_snap_lists): on both boards it must start
-# `_reader story-deps` and `_reader fm-list` the same number of times, and print a blocked row for
-# every blocked story.
+# the lists the report's snapshot read once (board_snap_lists), and whether a lead story waits on its
+# epic from the snapshot's index (after_story): on both boards it must start `_reader story-deps`,
+# `fm-list` and `slug-list` the same number of times, and print a blocked row for every blocked story.
+# The second board's copy of the after: story writes its after: in brackets, a value only slug_list
+# can read. Outside a report, next_step alone (the Stop hook's _step) starts the binary for an after:
+# in brackets and not for a bare one.
 # A list read that fails is no answer: with the binary's fm-list and story-deps forms made to fail,
 # next names no epic for planning, whether or not the epic waits on one still open, and status --all
 # keeps a story that waits on a split epic blocked by it, and one stacked on a story it cannot walk to
@@ -50,6 +53,9 @@ for f in "${ROOT}/two/docs/stories"/*.md; do
   [[ "${f##*/}" != README.md ]] || continue
   cp "${f}" "${f%.md}-copy.md"
 done
+# The copy of the lead story that waits on its epic writes that in brackets.
+sed -i.bak 's/^after: e-after$/after: [e-after]/' "${ROOT}/two/docs/stories/after-lead-copy.md" && rm -f "${ROOT}/two/docs/stories/after-lead-copy.md.bak"
+check "the second board's copy of after-lead writes its after: in brackets" 1 "$(grep -c -x 'after: \[e-after\]' "${ROOT}/two/docs/stories/after-lead-copy.md" || true)"
 check "the second board has twice the first one's stories" \
   "$(( $(find "${ROOT}/one/docs/stories" -name '*.md' ! -name README.md | wc -l) * 2 ))" "$(find "${ROOT}/two/docs/stories" -name '*.md' ! -name README.md | wc -l | tr -d ' ')"
 
@@ -121,8 +127,8 @@ status_on() {
   run_with "${WRAP}" "$1" status --all
   mv "${ROOT}/starts" "${ROOT}/starts.status.$1"
 }
-# list_starts <board> — how many of that run's starts are the two forms a loop reads in one start.
-list_starts() { grep -c -E '^_reader (story-deps|fm-list) ' "${ROOT}/starts.status.$1" || true; }
+# list_starts <board> — how many of that run's starts are the three list forms.
+list_starts() { grep -c -E '^_reader (story-deps|fm-list|slug-list) ' "${ROOT}/starts.status.$1" || true; }
 sone="$(status_on one)"
 stwo="$(status_on two)"
 blocked="$(grep -l '^status: blocked' "${ROOT}/one/docs/stories"/*.md | wc -l | tr -d ' ')"
@@ -130,12 +136,29 @@ check "status --all has a blocked row for each of the first board's blocked stor
   "${blocked}" "$(grep -c '^  blocked: ' <<< "${sone}" || true)"
 check "and for each of the second board's, twice as many" \
   "$((blocked * 2))" "$(grep -c '^  blocked: ' <<< "${stwo}" || true)"
-check "status --all starts _reader story-deps or fm-list on the first board" yes \
+check "status --all starts the list readers on the first board" yes \
   "$([[ "$(list_starts one)" -gt 0 ]] && echo yes || echo no)"
-# If a reader of one story's list (blocked_why, epic_deps, has_child_epics) ran the binary itself in
-# a report, the second board's count is higher: it has twice the blocked stories.
-check "status --all starts _reader story-deps and fm-list as many times on the board with twice the stories" \
+# If a reader of one story's list (blocked_why, epic_deps, has_child_epics, after_story) ran the
+# binary itself in a report, the second board's count is higher: it has twice the blocked stories,
+# and an after: in brackets.
+check "status --all starts _reader story-deps, fm-list and slug-list as many times on the board with twice the stories" \
   "$(list_starts one)" "$(list_starts two)"
+# next_step alone (the Stop hook's _step) takes no snapshot, so it asks waits_on_epic about each lead
+# story with an after:. On a board whose one active epic has two of them, one after: bare and one in
+# brackets, only the bracketed one starts the binary. If waits_on_epic ran it for a bare after: too,
+# this counts 2.
+ab="${ROOT}/afterb"
+mkdir -p "${ab}/.claude/swarm" "${ab}/.swarm" "${ab}/docs/stories" "${ab}/docs/epics"
+git -C "${ab}" init -q
+: > "${ab}/.claude/swarm/config"
+printf '# the board\n' > "${ab}/docs/stories/README.md"
+graph_item "${ab}/docs/epics" e-only "status: active"
+graph_item "${ab}/docs/stories" a1 "status: blocked" "kind: lead" "epic: e-only" "after: e-only"
+graph_item "${ab}/docs/stories" a2 "status: blocked" "kind: lead" "epic: e-only" "after: [e-only]"
+: > "${ROOT}/starts"
+run_with "${WRAP}" afterb _step > /dev/null
+check "next_step alone starts _reader slug-list for the after: in brackets, and not for the bare one" \
+  "_reader slug-list [e-only]" "$(grep '^_reader slug-list ' "${ROOT}/starts" | sort -u | tr '\n' ';' | sed 's/;$//')"
 
 check "next names e-new for planning when it waits on nothing" "plan-epic e-new" "$(run_with "${WRAP}" free next | sed -n 1p)"
 check "next names no epic while e-new waits on an open epic" 0 "$(names_plan "$(run_with "${WRAP}" held next)")"
