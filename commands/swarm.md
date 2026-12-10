@@ -44,6 +44,8 @@ outside the board changed, and otherwise commits with the brief's trailers, push
 PR's URL. Run it again to push more edits to the same PR. Once the PR has merged or closed, `open`
 refuses, and `swarm.sh board-pr done <name>` removes the worktree and the branch, here and on origin;
 run `start` again for the next edit. `done` also clears a start you abandoned with nothing committed.
+`open` warns, and still opens the PR, for a new code story (`kind: code`, or no `kind:`) that no `/plan-epic` run wrote.
+Plan such work with `/plan-epic`. A fix filed from an issue needs no plan: give it `fix: true`, or link the issue in its body.
 
 First run `swarm.sh version`. If it prints a WARNING, show it to the user word for word, then carry on:
 an old version still runs.
@@ -53,8 +55,12 @@ When the user has updated the plugin while a conductor runs, run `swarm.sh upgra
 epic, it moves every agent the project started). It moves them to the new version with `--resume`,
 so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
-It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
+Then it may print a `Lead notes on swarm-dev` report: your memory notes and CLAUDE.md lines that name swarm-dev, by id, each `covered`, `unclear` or `still needed` by the new version.
+It lists your own scripts too, as `script:` lines.
+For each one that names the swarm-dev command now doing its job, ask the user whether to delete the script, and delete it only on their yes.
+Run `swarm.sh _scar-review` to see each one's text, and show that to the user. For each covered one, ask whether to delete it, and run `echo y | swarm.sh _scar-review delete <id>` only on their yes. For each still-needed one, ask whether to file an issue, show them the draft (`swarm.sh _scar-review issue <id> </dev/null`), and run `echo y | swarm.sh _scar-review issue <id>` only on their yes.
 It ends a few minutes after those 2 hours at most, however long a herdr call takes.
 To stop it sooner, send its pid a TERM: it ends within seconds and its log's last line names the agents it had not moved.
 Only one runs per project: a second prints the running one and starts nothing. While it runs,
@@ -397,8 +403,9 @@ Repeat until a step below says stop:
      `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` line means an open PR of
      a ready or in-review story an agent builds conflicts with its base, so its checks will never run.
      Send its builder a file asking it to pull its branch first (`git pull --ff-only origin story/<slug>`),
-     since the PR's head may be GitHub's merge of the base, then merge the base in and push, with
-     `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background. With `--idle` the
+     since the PR's head may be GitHub's merge of the base, then merge the base in and push.
+     Put in it the line `swarm.sh _stack-text push <base>` prints, which tells the builder to push a clean merge at once and leave its testing to CI.
+     Send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background. With `--idle` the
      wait exits 0 only when it prints `idle` or `done`, once the builder's turn is over. A wait that times out or prints anything but `idle` or `done` (`stuck:`, `auth`, `waiting`, `gone`) sends nothing: deal with what it printed, then send the file again the same way. If no builder is open, start one in the
      story's worktree with `swarm.sh agent`, as the `kept:` arm says. If the story has no worktree, add
      one on the PR's branch first: `git -C <repo> fetch origin story/<slug>`, then

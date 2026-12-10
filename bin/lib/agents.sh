@@ -1,39 +1,18 @@
 # shellcheck shell=bash
 
-# bin/lib/panes.py: the one reader of this project's panes in Python, which the python snippets here and in
-# merge.sh import. status and tidy read them through its Go copy, internal/panes (the binary's _status-agents
-# and _tidy-panes entries), so the two views agree.
-#   pane_records(state, keep) yields (tab label, pane, recorded name) for each pane in keep (own_panes
-#     and still live), from the tab records in STATE_DIR, skipping *.tmp; a pane's first record wins.
-#   agent_state(a, name, s=None) -> (state, needs_a_look), where a is herdr's agent in the pane (None
-#     for an empty pane) and s is session_state's answer for <name>: EMPTY (a start that failed),
-#     then from the session: working (busy), idle, WAITING (waiting; s[1] says on what), unknown or
-#     gone (both need a look). With no session (s None: codex, none recorded, or a retired
-#     <name>-done, which has no agents.tsv line of its own), herdr's word: WAITING (blocked on a
-#     prompt), working, retired (renamed by retire_agent), or herdr's own status.
-#   session_state(log, name, listing) -> (state, waitingFor) from Claude Code's own list: the newest
-#     agents.tsv (<log>) line for <name>, its session id, then that id's entry in <listing> (the
-#     text of `claude agents --json`, None when the call failed). state is busy, idle, waiting (with
-#     waitingFor, when the entry has it, on one line and cut to WHY_MAX characters), unknown (the
-#     call failed, or a status it does not know) or gone (no entry for the recorded session, or one
-#     with no status: Claude Code lists status only while the process is alive). None for an agent
-#     herdr must answer for: codex, no line, or a session of '-' (session_id's None).
-#   login_expired(log, name, projects) -> True when the last user or assistant entry in <name>'s
-#     transcript (<projects>/*/<session>.jsonl, the file cost finds) is Claude Code's "Login expired ·
-#     Please run /login": an assistant entry whose error field is authentication_failed. A prompt
-#     after it (a resume sent) clears it; Claude Code's own user entries do not (is_prompt: isMeta, a
-#     <task-notification>, "[Request interrupted by user]", a slash command such as /login run in its
-#     pane and its <local-command-stdout>). A transcript that cannot be read is not
-#     expired. Never the pane.
-#   usage_limit(text) -> ("dialog", <option>) when the pane text, after its last reply (⏺ or ●), ends on
-#     Claude Code's live usage-limit dialog: its option lines ("Stop and wait for limit to reset" /
-#     "<option>. Wait here, then continue automatically") among the last USAGE_TAIL non-empty lines,
-#     with no prompt line (an input box) under them, so a prompt quoting the dialog is none;
-#     ("waiting", "") when it waits after that choice ("Usage limit reached" with "Continuing shortly"
-#     or "limit resets"); else None.
-#   status's view has no Python reader of its own: the binary's _status-agents entry (internal/statusagents)
-#     shows an idle Claude agent whose login expired as auth, and an agent whose pane is on the usage-limit
-#     screen as usage-limit. wait reads login_expired itself.
+# The readers of this project's panes and of its agents' sessions are Go, which the binary's entries
+# run (binary_run):
+#   internal/panes: the tab records STATE_DIR keeps for the panes this project opened (PaneRecords,
+#     FirstRecord), where a pane sits (Labels.PaneWhere) and an agent's state (AgentState: its session's
+#     word, else herdr's for codex, no session recorded or a retired <name>-done).
+#   internal/sessions: Claude Code's own list and each agent's transcript, by the session id SessionID
+#     reads from agents.tsv: SessionState, LoginExpired, IsPrompt and TurnSince.
+#   internal/screen: what a pane shows: Claude Code's usage-limit dialog (UsageLimit), its input box and a
+#     brief left unsent in it (InputBox, UnsentBrief), and what a stuck pane waits on (StuckKind).
+#   internal/signing: whether the signer git uses in a worktree can sign its uncommitted work
+#     unprompted (Probe), which sign_blocked runs.
+#   internal/statusagents: status's Agents rows (the binary's _status-agents entry), which show an idle
+#     Claude agent whose login expired as auth, and one whose pane is on the usage-limit screen as usage-limit.
 
 # The stall rule and agent-to-story mapping that `wait --stall` and its readers share live in the
 # binary's internal/stall, run through stall_py (the _stall entry, cmd/swarm/stall.go). herdr gives no
@@ -881,9 +860,12 @@ recorded_session() {
   ( binary_run _session-id "${AGENTS_LOG}" "$1" ) 2>/dev/null || true
 }
 
-# claude_agents [err-file] — Claude Code's own list of its sessions, as JSON; fails when it cannot be
-# read. Its errors go to <err-file>, else nowhere.
-claude_agents() { claude agents --json 2>"${1:-/dev/null}"; }
+# claude_agents [err-file] [seconds] — Claude Code's own list of its sessions, as JSON; fails when it
+# cannot be read. Its errors go to <err-file>, else nowhere. With <seconds>, the read runs within them
+# (within, bin/lib/merge.sh), and a read the deadline cuts off fails with within's 142.
+claude_agents() {
+  if [[ -n "${2:-}" ]]; then within "$2" claude agents --json 2>"${1:-/dev/null}"; else claude agents --json 2>"${1:-/dev/null}"; fi
+}
 
 # session_state <name> [listing] — the state Claude Code reports for <name>'s session (the binary's
 # _session-state entry, cmd/swarm/session_state.go, over one claude_agents call, its listing on stdin,
@@ -1460,6 +1442,26 @@ between_turns() {
   ( binary_run _bg-running --between "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" "${sid}" ) >/dev/null
 }
 
+# turn_stopped <name> — print herdr's status for <name> and succeed when its turn is over with nothing
+# live to wake it, however Claude Code reads its session: herdr's status for it (agent_status) is done or idle, its session's log shows its turn ended, and no background task
+# is live there, a swarm.sh wait or watch included (a task no process holds the output file of has
+# ended). The session is the one agents.tsv records, as session_state reads. The binary's _turn-stopped
+# entry (cmd/swarm/turn_stopped.go, internal/bgtasks' Stopped) answers; no session, or a log it cannot
+# read, fails. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
+turn_stopped() {
+  local st
+  st="$(agent_status "$1")"
+  [[ "${st}" =~ ^(done|idle)$ ]] || return 1
+  ( binary_run _turn-stopped "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}" "${st}" ) || return 1
+  echo "${st}"
+}
+
+# WAIT_STOPPED: set (to anything) for the length of one wait_agent by a conductor's wait --idle
+# (wait_conductor's idle). settle then ends on a busy or unknown session read too, printing herdr's done
+# or idle, once the turn is over with nothing live (turn_stopped): Claude Code can still read the session
+# busy after a background task ended with no notice, which no read of it ever clears.
+WAIT_STOPPED=""
+
 # sign_blocked <worktree> — print blocked, clear or unknown for whether the signer git is set to use in
 # <worktree> can sign its uncommitted work unprompted, over git and gpg-agent or ssh-agent, never a pane,
 # and succeed only on blocked. The binary's _sign-blocked entry (cmd/swarm/sign_blocked.go,
@@ -1879,12 +1881,15 @@ poll_while() {
 # session read busy (or waiting, or gone) in between: two nudges are never closer than a slice.
 # On a wait --past, every read, the first and the last too, first asks past_pushed: a builder that pushed
 # past PAST_SHA ends the wait with "pushed <sha>", whatever its session says. herdr_wait asks it after each step.
+# With WAIT_STOPPED set, a busy or unknown read, the first too, ends the wait with herdr's done or idle
+# once turn_stopped says the turn is over with nothing live.
 settle() {
-  local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed
+  local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed stopped
   local pane_kind="" pane_at="" pane_line=""
   state="$(session_state "${name}")"
   if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "$(($(now_ms) + $3))")"; then echo "pushed ${pushed}"; return 0; fi
   [[ "${state}" != herdr ]] || { herdr_wait "${target}" "${name}" "$3" "${since}"; return; }
+  if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then echo "${stopped}"; return 0; fi
   err="$(mktemp "${TMPDIR:-/tmp}/swarm-wait.XXXXXX")"; deadline=$(($(now_ms) + $3))
   [[ -z "${wake}" ]] || hold=$(($(now_ms) + STALL_POLL_MS))
   while [[ ${hold} -gt 0 || ! "${state}" =~ ${SETTLED} ]]; do   # loose-match: ok SETTLED is a fixed regex
@@ -1894,6 +1899,7 @@ settle() {
     fi
     state="$(session_state "${name}")"
     if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${deadline}")"; then state="pushed ${pushed}"; rc=0; break; fi
+    if [[ -n "${WAIT_STOPPED}" && "${state}" =~ ^(busy|unknown)$ ]] && stopped="$(turn_stopped "${name}")"; then state="${stopped}"; rc=0; break; fi
     [[ "${state}" =~ ^(idle|unknown)$ ]] || hold=0
     if [[ "${state}" =~ ${SETTLED} ]] && [[ ${hold} -eq 0 || $(now_ms) -ge ${hold} ]]; then rc=0; break; fi   # loose-match: ok SETTLED is a fixed regex
     if [[ ${rc} -ne 0 ]]; then cat "${err}" >&2; break; fi
@@ -2073,24 +2079,29 @@ login_incident() {
     || record_incident "$1" "login: Login expired"
 }
 
-# wait_conductor <agent> <timeout-ms> [report] — a conductor is idle whenever it waits on its own
+# wait_conductor <agent> <timeout-ms> [report] [idle] — a conductor is idle whenever it waits on its own
 # builders, so idle is not settled: wait on until its report exists, it is waiting on a prompt or
-# gone, or its login expired (wait_agent's auth). A review agent is waited on the same way, with its
-# findings file as <report>: it goes idle while its waits (wait-pr, dropped-lines, wait --stall) run
-# in the background, and writes the file only once done.
+# gone, or its login expired (wait_agent's auth). With idle (a conductor's wait --idle), an idle or
+# done read also ends it, report or not, once its turn is over with no background task live
+# (turn_stopped): such a conductor writes no report until someone prompts it. Its wait_agent runs with
+# WAIT_STOPPED set, so a session Claude Code still reads busy or unknown ends it the same way, as done
+# or idle. A review agent is waited
+# on the same way, with its findings file as <report>: it goes idle while its waits (wait-pr,
+# dropped-lines, wait --stall) run in the background, and writes the file only once done.
 # <timeout-ms> is the whole wait, so a conductor that stopped without a report cannot hang it.
 # <timeout-ms> 0 (`wait --until-report`) has no deadline: each wait_agent slice is
 # SWARM_CONDUCTOR_SLICE_MS (an hour), and a slice that ran out with the session still busy (or
 # unknown, or on the usage limit) waits again. Such a return before the slice ran out is herdr's wait failing, and ends it.
 wait_conductor() {
-  local name="$1" report="${3:-}" forever="" status deadline=$((SECONDS + $2 / 1000)) poll rc ms t0
+  local name="$1" report="${3:-}" idle="${4:-}" forever="" status deadline=$((SECONDS + $2 / 1000)) poll rc ms t0
   [[ $2 -ne 0 ]] || forever=1
   while :; do
     ms=$(( (deadline - SECONDS) * 1000 > 1000 ? (deadline - SECONDS) * 1000 : 1000 ))
     [[ -z "${forever}" ]] || ms="${SWARM_CONDUCTOR_SLICE_MS:-3600000}"
-    t0="$(now_ms)"; rc=0; status="$(SWARM_WAIT_SLICE="${forever}" wait_agent "${name}" "${ms}")" || rc=$?
+    t0="$(now_ms)"; rc=0; status="$(SWARM_WAIT_SLICE="${forever}" WAIT_STOPPED="${idle}" wait_agent "${name}" "${ms}")" || rc=$?
     [[ -z "${forever}" || ${rc} -ne 1 || ! "${status}" =~ ^(busy|unknown|usage-limit)$ || $(($(now_ms) - t0)) -lt ${ms} ]] || continue
     [[ "${status}" =~ ^(idle|done)$ && ! -f "${report:-$(conductor_report "${name}")}" ]] || break
+    [[ -z "${idle}" ]] || ! turn_stopped "${name}" >/dev/null || break
     [[ -n "${forever}" || ${SECONDS} -lt ${deadline} ]] || break
     poll="${SWARM_CONDUCTOR_POLL:-30}"; [[ -n "${forever}" ]] || (( poll <= deadline - SECONDS )) || poll=$((deadline - SECONDS))
     sleep "${poll}"

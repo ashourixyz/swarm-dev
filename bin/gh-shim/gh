@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gh, as swarm.sh puts it first on its own PATH and every agent's: runs the real gh (the next gh on
 # PATH outside any gh-shim folder) with the same arguments, stdin and exit code (a conditional read
-# aside, below), then appends one line to SWARM_GH_LOG (unset: none): time; agent (SWARM_GH_CALLER,
+# aside, below; it refuses, with exit 1, to run itself or another shim, below), then appends one line to SWARM_GH_LOG (unset: none): time; agent (SWARM_GH_CALLER,
 # else SWARM_AGENT, else -); via (SWARM_GH_VIA, `swarm.sh <command>` when swarm.sh made the call, else
 # -); the subcommand (`pr view`, `api graphql`, `api <path>` with each segment holding a digit as :id);
 # the budget it spends (graphql or rest, or none for one that spends neither: config, auth token,
@@ -48,6 +48,7 @@ CLOCK_RE='(^|[^A-Za-z0-9_])(now|env|[$]ENV)([^A-Za-z0-9_]|$)'   # jq's clock and
 RATE_RE='^[0-9]{1,12}$'                        # an X-RateLimit- count or epoch as the shim keeps one
 RATE_CORE=core                                 # X-RateLimit-Resource's name for REST's budget
 RATE_GRAPHQL=graphql                           # the first word of SWARM_GH_RATE's GraphQL line, which the shim keeps
+SHIM_DEPTH_MAX=4                               # how many shims may run inside one another before the next refuses
 
 real=""
 IFS=: read -r -a dirs <<< "${PATH}"
@@ -57,6 +58,19 @@ for d in ${dirs[@]+"${dirs[@]}"}; do
   real="${d}/gh"; break
 done
 [[ -n "${real}" ]] || { echo "gh: command not found (no gh on PATH besides swarm-dev's gh-shim)" >&2; exit 127; }
+# The gh found must not be this shim: a copy outside a gh-shim folder (a temp copy of the repo's) that is
+# on PATH finds itself, and would start itself over and over until the user's process cap. Refuse by
+# identity, naming the PATH entry. SWARM_GH_SHIM_DEPTH, which each shim raises for what it starts, stops
+# one shim that finds another, which the identity check cannot see.
+if [[ "${real}" -ef "${BASH_SOURCE[0]}" ]]; then
+  echo "gh: the next gh on PATH, ${real%/gh}, is this shim itself (${BASH_SOURCE[0]}); put the real gh on PATH after it" >&2; exit 1
+fi
+depth="${SWARM_GH_SHIM_DEPTH:-0}"
+[[ "${depth}" =~ ^[0-9]{1,3}$ ]] || depth=0
+if (( depth >= SHIM_DEPTH_MAX )); then
+  echo "gh: shims are running inside one another ${depth} deep; the gh found, ${real}, is another shim. Put the real gh on PATH" >&2; exit 1
+fi
+export SWARM_GH_SHIM_DEPTH=$((depth + 1))
 every="${SWARM_GH_TRIM_EVERY:-1000}" keep="${SWARM_GH_LOG_KEEP:-50000}"
 [[ "${every}" =~ ^[1-9][0-9]*$ ]] || every=1000
 [[ "${keep}" =~ ^[1-9][0-9]*$ ]] || keep=50000

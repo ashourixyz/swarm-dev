@@ -408,8 +408,23 @@ A commit that only moves the edit's new line, in one hunk that only removes it a
 An earlier merge of the PR's that undid an edit counts as such a commit, though a merge's own changes are never an edit that clears a line.
 A dropped line that clears by extending itself with one of those edits made in it, or a longer line that extends that, uses up that edit too.
 A resolution that kept the PR's line and lost the base's edit still prints.
-So does a line that only a merge changed, which no commit of the PR's own touched, as all eight of [#1068](https://github.com/redscaresu/swarm-dev/pull/1068)'s were, and a line the PR's commits deleted outright.
+So does a line that only a merge changed, which no commit of the PR's own touched, as all eight of [#1068](https://github.com/redscaresu/swarm-dev/pull/1068)'s were.
 The same limits apply as for an extended line: a line of fewer than three words never clears, and each head line the PR added stands in for one dropped line.
+A line that a commit of the PR's own removed does not count either, for the copies that commit removed.
+The commit must be an ordinary one, not a merge, and its parent must hold at least as many copies of the line as the base side of the merge that dropped it.
+So a copy the base added that the PR's side never held still prints.
+That covers a stacked build whose own commit deleted or rewrote its parent's lines before the parent's squash reached the base, and whose merge of the base kept that change, as on [#1083](https://github.com/ashourixyz/swarm-dev/pull/1083).
+It also covers a builder who puts a dropped line back and then removes it in a commit of its own, as on [#1649](https://github.com/ashourixyz/swarm-dev/pull/1649).
+So a change to a base line that a merge's resolution made can be made again in an ordinary commit, where the PR's own diff shows it.
+A removal that a later commit or merge undid, by adding the line back, clears nothing.
+Nor does a removal whose copy an edit of the PR's own already cleared, so one rewrite never clears two dropped copies.
+A removal made before the merge clears a line only where the merge base of the merge's two parents has no copy of it, as for an edit: the count above already lets the PR remove a copy that merge base has, and a copy the PR added and took out again cannot be told from one the base added.
+It also clears no more copies than the PR's side of the merge held fewer than the base's side, so removing an extra copy of the PR's own never clears a copy the merge lost.
+A removal after the merge must come after it in the PR's history, so a removal on another branch that the merge does not hold clears nothing.
+The file is read only under the head's name for it, or the merge's where the head has no such file, and only since the file was last made there.
+So a removal from a file the PR renamed is not seen, and another file at that name, before or after, never stands for it.
+A merge counts as a merge by its own parents, so a merge's resolution never passes as the PR's own removal.
+A line that only a merge's resolution rewrote still prints, since the base's own change to it may be lost.
 When
 `dropped-lines` prints lines, `merge` holds the PR for you, with the count and the first
 line: `held: <slug> (dropped base lines: <n>, first <file>: <text>); the builder restores them in a
@@ -748,6 +763,21 @@ unconfirmed (`stopped by SIGTERM` for a signal), naming anything it could not un
 hand; running `merge` again enqueues it again. A PR that never reads as queued after gh failed on
 the enqueue is a refusal instead. If the queue cannot be read (three tries), `merge` refuses and merges nothing: on a
 base with a queue, a direct merge would enqueue the PR with nothing watching its head.
+A dequeue for failed checks (GitHub's reason `failed_checks`) that was a flake goes back in the queue once, at the same head.
+It was a flake when every red check on the merge group's commit is an Actions job whose log names failing tests, none of which the PR changes, and each of which passed on the PR's head.
+A failing test is a file `scripts/test.sh` prints as `FAIL <file> <n>s` or `TIMEOUT <file> after <n>s`, or a Go package `go test` prints as `FAIL <package> <time>`.
+A Go package counts as changed when the PR changes any file under its folder, and a package that did not build is never a flake.
+A red job whose log names no failing test passes only when its workflow says it `needs:` a red job of the same run that names one, as CI's `test` needs `test-shard`.
+`merge` then logs `merge requeued (flake: <tests>)`, takes the merge lock again and enqueues the same head, and a second dequeue fails as the first would have.
+When the check finds no flake, `merge` prints `not requeued: <why>` and fails as before, and so does any other dequeue, without that line.
+A release never requeues: it joins only an empty queue.
+A PR with no queue entry that GitHub reads as DIRTY (a conflict with the base) never joins the queue, so the first read that shows it ends the wait.
+`merge` turns auto-merge off and refuses with `#<pr> conflicts with <base> (GitHub reads it DIRTY), and the merge queue never takes a PR that conflicts (<what the stop did>), which only the builder can resolve: merge origin/<base> in, push, and merge the new head`.
+The review agent nudges the builder, as it does for any refusal with that ending.
+When `merge` cannot turn auto-merge off, a push could merge unreviewed, so it logs the conflict as unconfirmed instead, with what is left to do by hand, and asks for no push.
+GitHub normally adds a PR waiting for auto-merge within seconds when it reads CLEAN, HAS_HOOKS or UNSTABLE, as nothing holds it back.
+If such a PR reads so, with no queue entry, for 5 minutes in a row, `merge` turns auto-merge off and logs it as unconfirmed: `error auto-merge is on and GitHub reads #<pr> as <state>, but has not added it to the merge queue in 300 seconds`.
+In any other state (BLOCKED, say) it waits up to the bound above.
 Each enqueue first takes the project's merge lock (`.swarm/merge-<owner>-<repo>-<base>.lock`, § Merging), and a story or board merge frees it once it has enqueued.
 `merge --release` goes through the queue too, but joins it only while it is empty: a PR queued with the release could land in the same push, and the release workflow would tag that push's commit.
 It takes the lock, runs the release check again if the base moved, and reads the queue's entries just before it enqueues.
@@ -1145,6 +1175,8 @@ the run; its conductor hears it was skipped. All of them are named once, on one 
 <names>` line. When that first read of herdr's list fails, upgrade says the closed check did not
 run; when Claude Code's list cannot be read, it says the check skipped no agent for a gone session.
 Either way a session found gone later in the run is still skipped.
+Each read of herdr's agent list, and of Claude Code's list (`claude agents --json`), may take `SWARM_UPGRADE_READ_MS` (20 seconds); a value under 1000 is ignored.
+A read the deadline cuts off fails at once, on a line that names it and the deadline, and the run goes on.
 A skip holds only for the agent it saw, in that pane with that session. When a later round finds a
 new agent under the same name, in another pane or with another session (its conductor started it
 again), upgrade moves the new one and counts it as moved. It drops the name from the
@@ -1179,13 +1211,18 @@ since its brief names the old one, and that the restart stopped its background c
 `wait-pr`, a `codex-review`), to start again. The conductor goes last, told which builders were
 restarted, which were left and which were skipped as closed: restarted and told to carry on, or, if it was already on the new
 version or its restart failed before its claude exited, only told to carry on.
-Right after the closed check, before it acts on any agent, it prints `will move: <names>`: the agents in its scope on an older version, less those skipped as closed.
+Before the closed check, and before it acts on any agent, it prints `will move: <names>`: the agents in its scope on an older version, from herdr's list.
+A closed agent is named there too, then on the `skipped (closed):` line.
 With none, the line says `none` and why.
 When herdr's first read fails, the closed check does not run, and the line says `not known` instead of naming agents.
 A detached run's starter prints that line too, once the worker has written it to its log, waiting 30 seconds at most.
 Just before that line, it prints what changed from the oldest version among those agents to this one: for each release tag in between, newest first, the `What every project gets on upgrade` section of the PR whose merge commit the tag points at, under the version, then a `Release pages:` line.
 A read of GitHub that fails ends the reads: the releases left unread name their pages, and the upgrade goes on.
 A detached run's starter prints that block from the log too.
+After the block, it prints the lead-notes report, `swarm.sh _scar-review --notes - --upgrade` over the block: the lead's memory notes and `CLAUDE.md` lines that name swarm-dev, each covered, unclear or still needed ([reference-lead.md](reference-lead.md#commands)).
+It names each one by its id alone, so no note's text goes into the log, and it prints nothing when no note or line names swarm-dev and no script is there to list.
+It lists the lead's scripts too, each with the command that now does its job when it does a known one.
+The starter prints it from the log too.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
 it prints one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or
 `<name>: already on <new>` (with a reason, when a conductor already on it wrote no handover: it is
@@ -1396,7 +1433,9 @@ to run in each project. The release arm of `/swarm-dev:swarm` asks you before th
 `--upgrade` when you say yes. To move them, it runs that version's `swarm.sh upgrade`
 (detached) in every swarm project where herdr runs an agent, and prints each upgrade's log path and its `will move:` line;
 each one gets 2 minutes to start its worker. The old version's `bin/` is taken off that upgrade's
-PATH, so each agent it restarts finds the new `swarm.sh`. An agent's project is the `SWARM_PROJECT`
+PATH, so each agent it restarts finds the new `swarm.sh`.
+Each upgrade starts with no `SWARMDEV_` variable, so it runs the new version's binary, not the one the old merge found.
+An agent's project is the `SWARM_PROJECT`
 its restore wrapper sets, so a builder of an external board counts; with no wrapper, it is the
 project its folder is in, and with no agent in herdr's list, or a list it can't read, this project,
 with a warning saying why. Last, moved or not, it asks you to restart the lead session (`/exit`,
@@ -1581,8 +1620,10 @@ Each line carries `round=` and `verdict=` (`pass`, `decline-only`, or `held` on 
 After a plugin update, move a running epic's (or the backlog's) agents to the new version: its conductor writes a handover, then each agent, once idle, restarts in its pane with `--resume`, keeping its context.
 It runs detached, in rounds, until every agent is moved or 2 hours pass, logging to `.swarm/upgrade-<version>.log`; one runs per project.
 It prints each one's old and new version and never touches a worktree.
-Before it moves any agent, it prints a `will move:` line naming them, with closed agents left out.
+Before it moves any agent, and before its closed check, it prints a `will move:` line naming them.
 Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
+After those, it prints the lead's notes on swarm-dev, each covered, unclear or still needed by those releases (`swarm.sh _scar-review`, in [reference-lead.md](reference-lead.md#commands)), when any note names swarm-dev.
+It lists the lead's own scripts there too, with the swarm-dev command that now does each known one's job.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**

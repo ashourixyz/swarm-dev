@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,17 +11,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
-// recordRun makes TestRetroSectionsMatchRetroReport record run.json from bin/lib/retro_report.py, in
-// place of checking the entry against it:
-//
-//	go test ./cmd/swarm/ -run TestRetroSectionsMatchRetroReport -record-run
-var recordRun = flag.Bool("record-run", false, "record "+runRecord+" from bin/lib/retro_report.py")
-
-// runRecord is what bin/lib/retro_report.py printed for each case of runCases, run over this test
-// binary's sections.
+// runRecord is what bin/lib/retro_report.py, the Python runner the entry replaced, printed for each case
+// of runCases, run over this test binary's sections. It was recorded before that file was deleted, so
+// nothing records it again.
 const runRecord = "../../internal/sections/testdata/run.json"
 
-// The test-only retro sections, which retro_report.py and the entry each run by their markers.
+// The test-only retro sections, which the entry runs by their markers.
 const (
 	runPrints   = "a-prints"  // prints its arguments, and a line on stderr
 	runExits    = "b-exits"   // prints, then exits runExitCode
@@ -111,39 +105,11 @@ func cutPanic(stderr string) (before, panicked string, found bool) {
 	return before, "panic: " + rest, found
 }
 
-// recordRetroRun runs retro_report.py over each case and writes runRecord.
-func recordRetroRun(t *testing.T) {
-	answers := map[string]runAnswer{}
-	for _, tc := range runCases {
-		code, out, stderr := runRetro(t, retroTree(t, nil, tc.markers...), nil, runArgs...)
-		before, panicked, found := cutPanic(stderr)
-		if found && !strings.HasPrefix(panicked, "panic: "+runPanicValue+"\n\ngoroutine ") {
-			t.Fatalf("%s: retro_report.py's stderr after the panic's line is not the runtime's panic:\n%s", tc.name, panicked)
-		}
-		answers[tc.name] = runAnswer{Exit: code, Stdout: out, Stderr: before, Panic: found}
-		t.Logf("%s: retro_report.py exit %d\nstdout:\n%s\nstderr:\n%s", tc.name, code, out, stderr)
-	}
-	var b strings.Builder
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(answers); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(runRecord, []byte(b.String()), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // If the entry's Run stops matching retro_report.py over the same sections (a failing section stops
 // the run, the names run out of order, a marker with no section or a failing exit prints another
 // error line, a panic is not recovered so the sections after it do not run, or the panic's value or
 // stack is dropped), this goes red. With every section passing it must exit 0.
 func TestRetroSectionsMatchRetroReport(t *testing.T) {
-	if *recordRun {
-		recordRetroRun(t)
-		return
-	}
 	data, err := os.ReadFile(runRecord)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +121,7 @@ func TestRetroSectionsMatchRetroReport(t *testing.T) {
 	for _, tc := range runCases {
 		want, ok := answers[tc.name]
 		if !ok {
-			t.Fatalf("%s has no case %s: record it with -record-run", runRecord, tc.name)
+			t.Fatalf("%s has no case %s", runRecord, tc.name)
 		}
 		env := []string{"SWARMDEV_HOME=" + markerTree(t, tc.markers), "SWARMDEV_PROJECT=/p"}
 		code, out, stderr := runMain(t, env, "", append([]string{"_retro-sections"}, runArgs...)...)

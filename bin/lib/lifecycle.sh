@@ -113,7 +113,8 @@ board_pr_kind_line() {
 # main checkout: start makes <repo>-wt/_board-<name> (a path no story slug makes) on a new
 # board/<name> from origin/<base> and prints its path; open <name> "<title>" <body-file> commits every change (all under the board, or on its own paths for a board at the root) with
 # the brief's trailers, pushes and opens the PR (or pushes to the one open), printing its URL (its
-# kind's line, board_pr_kind_line, goes to stderr), and refuses once the branch's PR has merged or closed; done <name> removes board/<name> on origin, then
+# kind's line, board_pr_kind_line, goes to stderr, after a warning for each new code story no plan
+# wrote, from _planless-stories), and refuses once the branch's PR has merged or closed; done <name> removes board/<name> on origin, then
 # the worktree and board/<name> here, once the PR on the branch's tip has merged or closed, or, with
 # no PR, when the branch has no commit past the base; for a plan PR that closed unmerged, it also
 # removes .swarm/<hld or epic>/critic.json when that is no newer than the branch's tip commit, and
@@ -233,6 +234,9 @@ board_pr() {
       if [[ -n "${split}" ]] && ! grep -qsF "${url}" "${split}/split-pr"; then
         printf '%s\t%s\n' "$(date +%F)" "${url}" > "${split}/split-pr"
       fi
+      # A code story no plan wrote gets a warning, never a refusal (_planless-stories).
+      f=-; [[ "${name}" != scope-?* || "$(board_pr_kind "${name}" "${wt}${rel:+/${rel%/}}")" != plan ]] || f="${name#scope-}"
+      binary_run _planless-stories "${wt}" "${rel}" "${PROJECT_DIR}/.swarm" "${f}" <<< "${changes}" || true
       board_pr_kind_line "${name}" "${wt}${rel:+/${rel%/}}" >&2
       echo "${url}" ;;
     done)
@@ -6053,6 +6057,19 @@ UPGRADE_GRACE_MS="${SWARM_UPGRADE_GRACE_MS:-60000}"
 # conductor restarts. SWARM_UPGRADE_STOP_MS sets it when it is a whole number of milliseconds.
 UPGRADE_STOP_MS=120000
 [[ ! "${SWARM_UPGRADE_STOP_MS:-}" =~ ^[1-9][0-9]*$ ]] || UPGRADE_STOP_MS="${SWARM_UPGRADE_STOP_MS}"
+# UPGRADE_READ_MS: how long each of upgrade's reads of herdr's agent list and of Claude Code's list of
+# its sessions may take before within cuts it off (upgrade_read_herdr, upgrade_herdr, upgrade_skip_closed,
+# upgrade_claude), so a machine too loaded to answer holds no round for long. SWARM_UPGRADE_READ_MS sets
+# it when it is a whole number of milliseconds, UPGRADE_READ_MIN_MS or more: within gives a relative
+# deadline at least a second, so a shorter one would not hold as its line says.
+UPGRADE_READ_MS=20000
+UPGRADE_READ_MIN_MS=1000
+[[ ! "${SWARM_UPGRADE_READ_MS:-}" =~ ^[1-9][0-9]*$ ]] || ((SWARM_UPGRADE_READ_MS < UPGRADE_READ_MIN_MS)) || UPGRADE_READ_MS="${SWARM_UPGRADE_READ_MS}"
+# UPGRADE_READ_CUT: within's exit code when the deadline cut a read off.
+UPGRADE_READ_CUT=142
+# UPGRADE_CLOSED_UNREAD: _upgrade-closed's exit code when Claude Code's list it was given is no list
+# (upgradeClosedUnread in cmd/swarm/upgrade_closed.go).
+UPGRADE_CLOSED_UNREAD=3
 # UPGRADE_KILL_SECONDS: how long a stopped process group has to end on a TERM before it gets a KILL.
 UPGRADE_KILL_SECONDS=1
 # UPGRADE_UNWIND_SECONDS: how long a stop has, once the rounds are stopped, to tell the conductors it
@@ -6066,12 +6083,12 @@ UPGRADE_UNWIND_SECONDS=10
 # review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
 # resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
 # session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
-# skip it); summary, the lines it prints at the end; closed, the names skipped as closed; checked,
+# skip it); herdr.json and claude.json, the two lists the closed check read (upgrade_skip_closed);
+# summary, the lines it prints at the end; closed, the names skipped as closed; checked,
 # made once the closed check ran (upgrade_reread); why, a failed restart's; limit, made when the
 # rounds reach UPGRADE_WAIT_MS; and ended, made when they ran to their end (upgrade_work). UPGRADE_SAID: how
 # upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's agent list, read once per
 # round (upgrade_herdr).
-# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
 # UPGRADE_REOPENED: the conductors the last reread reopened (upgrade_reopen), space-separated.
 # UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
 # UPGRADE_HALT: the run's end, in milliseconds since the epoch: its start plus UPGRADE_WAIT_MS and
@@ -6082,7 +6099,6 @@ UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
 UPGRADE_DIR=""
 UPGRADE_SAID=""
 UPGRADE_HERDR=""
-UPGRADE_CLAUDE=""
 UPGRADE_REOPENED=""
 UPGRADE_WANT=""
 UPGRADE_NEW=""
@@ -6465,11 +6481,12 @@ upgrade_detach_list() {
   echo "will move: not read yet; its log names the agents once it has read herdr's list"
 }
 
-# upgrade_detach_whats_new <log> <from> — print the block upgrade_whats_new wrote to <log> past byte
+# upgrade_detach_whats_new <log> <from> — print the blocks upgrade_whats_new wrote to <log> past byte
 # <from>, which the worker writes before its `will move:` line: from its `What changed from ` line up
-# to its `Release pages: ` line. It prints nothing when there is none.
+# to its `Release pages: ` line, then the lead-notes report from its `Lead notes on swarm-dev, ` line
+# up to its `Lead notes: ` line. It prints nothing when there is none.
 upgrade_detach_whats_new() {
-  tail -c "+$(($2 + 1))" "$1" 2>/dev/null | awk '/^will move:/ { exit } /^What changed from / { p = 1 } p { print } /^Release pages: / { p = 0 }'
+  tail -c "+$(($2 + 1))" "$1" 2>/dev/null | awk '/^will move:/ { exit } /^What changed from |^Lead notes on swarm-dev, / { p = 1 } p { print } /^Release pages: |^Lead notes: / { p = 0 }'
 }
 
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
@@ -6593,9 +6610,10 @@ upgrade_round() {
 
 # upgrade_reread <want> <version> — read herdr's list (upgrade_read_herdr, for the round) and save the
 # run's agents (list); fails when herdr's list cannot be read. Not in $(...): the round keeps the read.
-# The first time, before the first round acts on any agent, it runs the closed check over that read
-# (upgrade_skip_closed) and prints the run's `will move:` line (upgrade_will_move); when that first
-# read fails, it says so, the check never runs, and the line says the agents are not known. Each
+# The first time, before the first round acts on any agent, it prints the run's `will move:` line
+# from that read (upgrade_will_move), then runs the closed check over it (upgrade_skip_closed), whose
+# read of Claude Code's list may take UPGRADE_READ_MS; when that first read fails, it says so, the
+# check never runs, and the line says the agents are not known. Each
 # later time, an agent skipped as closed that a new agent under its name has replaced is moved after
 # all (upgrade_reopen).
 # An agent the last read held that still waited (on its old version, or paused for its handover) and
@@ -6612,7 +6630,7 @@ upgrade_reread() {
   fi
   prev=""; [[ ! -f "${d}/list" ]] || prev="$(upgrade_open < "${d}/list")"
   upgrade_list "$1" "$2" > "${d}/list"
-  if [[ -e "${d}/checked" ]]; then upgrade_whats_new_once "$2"; upgrade_reopen; else : > "${d}/checked"; upgrade_skip_closed "$1"; upgrade_will_move "$2"; fi
+  if [[ -e "${d}/checked" ]]; then upgrade_whats_new_once "$2"; upgrade_reopen; else : > "${d}/checked"; upgrade_will_move "$2"; upgrade_skip_closed "$1"; fi
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && ( "${cur}" == old || -e "${d}/hand-${name}" ) ]] || continue
     ! grep -q "^${name}"$'\t' "${d}/list" || continue   # loose-match: ok agent names are [a-z0-9_-], anchored by ^ and a tab
@@ -6623,19 +6641,21 @@ upgrade_reread() {
   done <<< "${prev}"
 }
 
-# upgrade_will_move <version> — print the run's `will move:` line, once, before any agent is touched:
-# the agents in the run's list (list) not on <version>, less those skipped as closed (upgrade_open),
-# or none, saying why. upgrade_detach prints it for a detached run, as merge --release --upgrade does.
+# upgrade_will_move <version> — print the run's `will move:` line, once, before any agent is touched
+# and before the closed check: the agents in the run's list (list) not on <version> (upgrade_open), or
+# none, saying why. A closed one is named here too; the closed check then skips it, and the run's
+# `skipped (closed):` line names it. upgrade_detach prints it for a detached run, as merge --release
+# --upgrade does.
 # Before it, upgrade_whats_new_once prints what changed since the oldest version among those agents.
 upgrade_will_move() {
   local names
   upgrade_whats_new_once "$1"
   names="$(upgrade_open < "${UPGRADE_DIR}/list" | awk -F'\t' '$4 == "old" { printf " %s", $1 }')"
-  echo "will move:${names:- none (no agent in its scope is on a version older than $1, closed ones left out)}"
+  echo "will move:${names:- none (no agent in its scope is on a version older than $1)}"
 }
 
 # upgrade_whats_new_once <version> — upgrade_whats_new for the agents in the run's list (list) not on
-# <version>, less those skipped as closed, once a run (its mark whatsnew): from the first round whose
+# <version>, less those already skipped as closed, once a run (its mark whatsnew): from the first round whose
 # herdr read worked, before any agent of it is touched, so a run whose first read failed prints it too.
 upgrade_whats_new_once() {
   [[ ! -e "${UPGRADE_DIR}/whatsnew" ]] || return 0
@@ -6647,14 +6667,19 @@ upgrade_whats_new_once() {
 # (agent_version, unknown ones left out) is older than <version>, print what each release since it
 # changed: the binary's _whats-new block, read from this plugin's repo (plugin_repo). It prints
 # nothing when no agent is on an older version or the repo is unknown, and never fails the upgrade.
-# The port-upgrade epic carries this call into Go.
+# After the block, the binary's _scar-review reads the lead's memory notes and CLAUDE.md lines that
+# name swarm-dev against it, on this machine only, and prints its report when there is any.
+# The port-upgrade epic carries these calls into Go.
 upgrade_whats_new() {
-  local n old repo
+  local n old repo block
   # shellcheck disable=SC2086 # <names> is a space-separated list
   old="$({ for n in $1; do agent_version "${n}"; done; echo "$2"; } | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
   [[ -n "${old}" && "${old}" != "$2" ]] || return 0
   repo="$(plugin_repo)" || return 0
-  binary_run _whats-new "${repo}" "${old}" "$2" </dev/null || true
+  block="$(binary_run _whats-new "${repo}" "${old}" "$2" </dev/null)" || true
+  [[ -n "${block}" ]] || return 0
+  printf '%s\n' "${block}"
+  ( printf '%s\n' "${block}" | binary_run _scar-review --notes - --upgrade ) || true
 }
 
 # upgrade_round_end <end-ms> — how long one restart may wait for its agent to go idle: a round
@@ -6682,16 +6707,38 @@ upgrade_start_ms() {
   echo "${left}"
 }
 
-# upgrade_read_herdr — read herdr's agent list for the round (UPGRADE_HERDR); fails, keeping none,
-# when herdr gives no list it can parse.
+# upgrade_read_herdr — read herdr's agent list for the round (UPGRADE_HERDR), within UPGRADE_READ_MS;
+# fails, keeping none, when herdr gives no list it can parse, and when the deadline cuts the read off,
+# which it says on its own line. A herdr that is a function of the caller's keeps its own deadline,
+# as upgrade_herdr's does.
 upgrade_read_herdr() {
-  if UPGRADE_HERDR="$(herdr agent list 2>/dev/null)" && json 'len(d["result"]["agents"])' <<< "${UPGRADE_HERDR}" >/dev/null 2>&1; then return 0; fi
+  local rc=0
+  if declare -F herdr >/dev/null; then UPGRADE_HERDR="$(herdr agent list </dev/null 2>/dev/null)" || rc=$?
+  else UPGRADE_HERDR="$(within "$(upgrade_read_s)" herdr agent list </dev/null 2>/dev/null)" || rc=$?; fi
+  if [[ ${rc} -eq 0 ]] && json 'len(d["result"]["agents"])' <<< "${UPGRADE_HERDR}" >/dev/null 2>&1; then return 0; fi
+  [[ ${rc} -ne ${UPGRADE_READ_CUT} ]] || echo "herdr agent list did not answer within $(upgrade_read_said), so this read of it failed"
   UPGRADE_HERDR=""
   return 1
 }
 
-# upgrade_herdr — herdr's agent list: the round's copy (UPGRADE_HERDR) while a round runs, else read now.
-upgrade_herdr() { if [[ -n "${UPGRADE_HERDR}" ]]; then printf '%s\n' "${UPGRADE_HERDR}"; else herdr agent list 2>/dev/null; fi; }
+# upgrade_read_s — UPGRADE_READ_MS in seconds, to the millisecond, as within takes it.
+upgrade_read_s() { printf '%d.%03d\n' $((UPGRADE_READ_MS / 1000)) $((UPGRADE_READ_MS % 1000)); }
+
+# upgrade_read_said — UPGRADE_READ_MS as a line says it: 20s, or 2.500s.
+upgrade_read_said() { local s; s="$(upgrade_read_s)"; printf '%ss\n' "${s%.000}"; }
+
+# upgrade_herdr — herdr's agent list: the round's copy (UPGRADE_HERDR) while a round runs, else read
+# now, within UPGRADE_READ_MS; a read the deadline cuts off fails, and says so on stderr, which the
+# run's log takes, so its stdout stays a list or nothing. A caller whose herdr is a function of its
+# own (status_reads, for a report's deadline) keeps it: within would run the program past it.
+upgrade_herdr() {
+  local rc=0
+  [[ -z "${UPGRADE_HERDR}" ]] || { printf '%s\n' "${UPGRADE_HERDR}"; return 0; }
+  if declare -F herdr >/dev/null; then herdr agent list </dev/null 2>/dev/null; return; fi
+  within "$(upgrade_read_s)" herdr agent list </dev/null 2>/dev/null || rc=$?
+  [[ ${rc} -ne ${UPGRADE_READ_CUT} ]] || echo "herdr agent list did not answer within $(upgrade_read_said), so this read of it failed" >&2
+  return "${rc}"
+}
 
 # upgrade_held_why <epic> <hold> — why a builder of <epic> was held, from its upgrade_hold: `review
 # <name>`, its review agent stayed busy; else its conductor wrote its handover but stayed busy, or it
@@ -6761,76 +6808,52 @@ upgrade_open() {
   done
 }
 
-# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
-# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
-# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
-# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
-# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
-# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
-# cannot be read skips no session as gone, and says so.
+# upgrade_skip_closed <want> — the closed check, run once, after the run's `will move:` line, over
+# the first round's read of herdr's list (UPGRADE_HERDR, the run's list, kept in herdr.json) and one
+# read of Claude Code's (claude_agents within UPGRADE_READ_MS, kept in claude.json). The binary's
+# _upgrade-closed entry (cmd/swarm/upgrade_closed.go, internal/upgradeclosed) reads both once for every
+# agent, in place of several processes for each, and names each agent in the list whose Claude session
+# reads gone, and each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a
+# pane while herdr lists it in none of this project's: its pane was closed outside swarm.sh, which
+# drops a pane's record when it closes one. Each is skipped as closed (upgrade_closed), its epic kept
+# (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that cannot be read,
+# that is no list, or that the deadline cuts off skips no session as gone, and says so; a cut says so
+# at once too. A check that cannot run skips no agent at all, and says so.
 upgrade_skip_closed() {
-  local name pane role cur
-  if [[ -s "${UPGRADE_DIR}/list" ]]; then
-    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
-      while IFS=$'\t' read -r name pane role cur; do
-        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
-        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"
-      done < "${UPGRADE_DIR}/list"
-    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
-    UPGRADE_CLAUDE=""
-  fi
-  while IFS=$'\t' read -r name role pane; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"; }; done <<< "$(upgrade_missing "$1")"
+  local name role pane sid out rc=0 why="" d="${UPGRADE_DIR}" claude="${UPGRADE_DIR}/claude.json"
+  printf '%s\n' "${UPGRADE_HERDR}" > "${d}/herdr.json"
+  if [[ -s "${d}/list" ]]; then
+    claude_agents /dev/null "$(upgrade_read_s)" > "${claude}" </dev/null || rc=$?
+    if [[ ${rc} -eq ${UPGRADE_READ_CUT} ]]; then
+      why="did not answer within $(upgrade_read_said)"
+      echo "claude agents --json ${why}, so the closed check skips no agent for a gone session"
+    elif [[ ${rc} -ne 0 ]]; then why="could not be read"; fi
+  else claude=-; fi   # no agent in the list, so no session to read
+  [[ -z "${why}" ]] || claude=-
+  rc=0
+  out="$(binary_run _upgrade-closed "${AGENTS_LOG}" "${RESUME_DIR}" "${STATE_DIR}" "${d}/list" "${d}/herdr.json" "${claude}" \
+    "$1" "${HERDR_PANE_ID:-}" "$(conductor_name backlog)" </dev/null)" || rc=$?
+  case "${rc}" in
+    0) ;;
+    "${UPGRADE_CLOSED_UNREAD}") why="could not be read" ;;   # read, but no list
+    *) echo "the closed check could not run (exit ${rc}), so it skipped no agent as closed" >> "${d}/summary" ;;
+  esac
+  [[ -z "${why}" ]] || echo "Claude Code's list of its sessions ${why} before the first round, so the closed check skipped no agent for a gone session" >> "${d}/summary"
+  while IFS=$'\t' read -r name role pane sid; do
+    [[ -n "${name}" ]] || continue
+    upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}" "${sid}"
+  done <<< "${out}"
 }
 
-# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
-# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
-# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
-# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
-# never one; in record order, each name once, with its role and the record's pane, tab-separated.
-upgrade_missing() {
-  local f pane name extra rec seen=" "
-  for f in "${STATE_DIR}"/*; do
-    [[ -f "${f}" ]] || continue
-    while read -r pane name extra; do
-      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue   # a tab record: "<pane> <name>"
-      name="$(upgrade_record_name "${f##*/}" "${name}")"
-      [[ "${seen}" != *" ${name} "* ]] || continue
-      seen+="${name} "
-      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
-      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
-      [[ "${rec%%$'\t'*}" == claude ]] || continue
-      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\t%s\n' "${name}" "${rec#*$'\t'}" "${pane}"
-    done < <(cat "${f}" 2>/dev/null || true)
-  done
-}
-
-# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
-# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
-# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
-# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
-# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
-upgrade_record_name() {
-  local n
-  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
-  n="$(upgrade_label_conductor "$1")"
-  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
-    n="$(upgrade_label_conductor "${1%-*}")"
-  fi
-  printf '%s' "${n}"
-}
-
-# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
-# takes its name (start_conductor), any other the epic's.
-upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
-
-# upgrade_closed <name> <pane> — this run skips <name> as closed: its pane or its Claude session is
-# gone, so it is never waited on, sent a key or restarted, and counts as neither moved nor left;
-# upgrade_tally names it, once, on its `skipped (closed):` line. Its marker holds the agent it saw,
-# <pane> and its session (upgrade_ident), so a new agent under the name is not skipped with it
-# (upgrade_reopen).
+# upgrade_closed <name> <pane> [session] — this run skips <name> as closed: its pane or its Claude
+# session is gone, so it is never waited on, sent a key or restarted, and counts as neither moved nor
+# left; upgrade_tally names it, once, on its `skipped (closed):` line. Its marker holds the agent it
+# saw, <pane> and its session, [session] when the closed check found it, else upgrade_ident's, so a new
+# agent under the name is not skipped with it (upgrade_reopen).
 upgrade_closed() {
   [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
-  upgrade_ident "$1" "$2" > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+  if [[ $# -gt 2 ]]; then printf '%s %s\n' "$2" "$3"; else upgrade_ident "$1" "$2"; fi > "${UPGRADE_DIR}/closed-$1"
+  printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
 }
 
 # upgrade_ident <name> <pane> — the agent <name> in <pane>: the pane and its session, the one herdr
@@ -7300,8 +7323,8 @@ upgrade_flags() {
 # an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
 # turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
 # one waiting on a prompt, or on a tool call's result, is busy.
-# upgrade_sid finds that session and upgrade_session reads its state, both shared with the closed check
-# (upgrade_skip_closed): for agents.tsv's session it is session_state's word, the one read_state gives,
+# upgrade_sid finds that session and upgrade_session reads its state, by the rules the closed check's
+# Go (internal/upgradeclosed) keeps: for agents.tsv's session it is session_state's word, the one read_state gives,
 # over upgrade_claude's list, and read_state itself is called only when no session is recorded, for
 # herdr's status.
 upgrade_state() {
@@ -7330,9 +7353,15 @@ upgrade_sid() {
   printf '%s\n' "${sid}"
 }
 
-# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
-# it runs, else read now (claude_agents).
-upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+# upgrade_claude — Claude Code's list of its sessions, read now (claude_agents) within UPGRADE_READ_MS;
+# a read the deadline cuts off fails, and says so on stderr, which the run's log takes, so its stdout
+# stays a list or nothing.
+upgrade_claude() {
+  local rc=0
+  claude_agents /dev/null "$(upgrade_read_s)" </dev/null || rc=$?
+  [[ ${rc} -ne ${UPGRADE_READ_CUT} ]] || echo "claude agents --json did not answer within $(upgrade_read_said), so this read of an agent's state is unknown" >&2
+  return "${rc}"
+}
 
 # upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
 # when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
@@ -7514,7 +7543,9 @@ watch_lines() {
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
 # lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
 # wait ends 0 on anything but idle or done (auth, waiting, gone, stepped up: or stepping up:), so
-# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. --past <sha>,
+# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. On a conductor,
+# --idle also ends the wait with idle or done, report or not, once its turn is over with no background task live
+# (wait_conductor's idle, turn_stopped). --past <sha>,
 # on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
 # with `pushed <new sha>` and 0 once the builder pushed past <sha> (past_pushed). A wait --lead's traps go on
 # first (lead_traps), so its refusal of --past with --lead ends with the wait-failed: line as well.
@@ -7537,7 +7568,7 @@ wait_command() {
   if [[ -n "${until}" ]]; then
     [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]] || die "wait --until-report waits only on a conductor (conduct-<epic>), not ${n}"
     wait_conductor "${n}" 0
-  elif [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]]; then wait_conductor "${n}" "${2:-3600000}"
+  elif [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]]; then wait_conductor "${n}" "${2:-3600000}" "" "${idle}"
   # A review agent by its recorded role (a builder's slug may start review-), and its findings file by
   # the full slug given here: the agent name may be cut at 32 characters.
   # An idle one whose file never came fails, so a caller never takes a timeout for a finished review.

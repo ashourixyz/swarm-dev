@@ -1,8 +1,7 @@
 package outcomesjoin
 
 // outcomes_join.py's rework column: which merged PRs it judges, the gh search over their days, the
-// PRs a gh list at its limit cuts, and each row's value. Nothing runs it yet: until outcomes runs
-// the binary's join, outcomes_join.py's copy decides.
+// PRs a gh list at its limit cuts, and each row's value. outcomes runs it through the binary's join.
 
 import (
 	"errors"
