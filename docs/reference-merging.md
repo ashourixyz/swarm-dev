@@ -1244,6 +1244,7 @@ never left, and fails nothing), the `skipped (closed):` line when it skipped any
 done: <n> moved, <m> left (exit <code>)`.
 A run that stopped ends instead on `upgrade stopped: <n> moved, <m> left (exit <code>); not moved: <names>`, with `(time limit)` after `stopped` when its time limit stopped it.
 `not moved:` names the agents it left on their old version, or says `none`.
+As each agent moves, the log gets a `moved: <name>: <old> to <new>` line at once, so it shows the run's progress before its end.
 A log that ends on none of these lines was cut off. Only an agent whose version changed counts as moved. The
 run is logged as one event, the detached worker's, with its epic as the target. `swarm.sh version` in a pane confirms the version. If a restart
 fails from the first ctrl+c on, upgrade leaves the pane open, and the agent's line names the
@@ -1263,7 +1264,11 @@ A KILL or a reboot
 cannot, and leaves that conductor waiting for a prompt. An agent that leaves herdr's agent list
 before it is moved is named as left, never forgotten; when it is a paused conductor, its builders no
 longer wait on it. A session Claude Code reports as unknown (a bad read of its list) waits for the
-next round, as a busy one does; a gone one is skipped as closed. A run that never reads herdr's list exits
+next round, as a busy one does; a gone one is skipped as closed.
+An agent that reads unknown 5 times in a row, one read a round, over at least 5 rounds, is left at once, on a `not moved: <name> (its state read gave no answer <n> times in a row, over <s>s)` line.
+A review agent left that way holds its builder no longer.
+A conductor left that way is told to carry on as before, and its builders are left with it, named for that reason.
+A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
 or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
 its old version. A conductor whose session is gone by then is told nothing: it is skipped as

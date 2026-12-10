@@ -225,6 +225,9 @@ internal/scarreview/** cmd/swarm/scar_review*.go	tests/upgrade_detached_test.sh 
 # upgrade's _upgrade-closed entry, the closed check: the upgrade tests drive it through upgrade, and
 # upgrade_reads_test.sh counts its process starts
 internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# upgrade's _upgrade-round entry, the round's table of the board's stories and its bound on a state read
+# that gives no answer: upgrade_reads_test.sh drives both through upgrade, and the other upgrade tests the table
+internal/upgraderound/** cmd/swarm/upgrade_round*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # A held review's record: review_held_test.sh drives swarm.sh review through mark_review to the _review-held entry.
 internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A story in two repos: board_pr_test.sh drives board-pr open to the _story-repos entry, and
