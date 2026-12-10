@@ -847,7 +847,7 @@ build_story() {
   repo=$(sed -n 's/^repo: *//p' "${story}" | head -1)   # a repo in repos_dir; empty is the project's own
   role="$(story_role "${slug}")" || die "${role}"
   names="$(story_env "${story}")" || die "${names}"
-  policy "${role}" >/dev/null
+  binary_run policy "${role}" >/dev/null || exit   # its die line is the outcome
   src="$(repo_dir "${repo}")" || die "${slug}: ${src}"
   # Before the worktree exists, so a refusal leaves nothing to clean up.
   require_trusted "${src}"

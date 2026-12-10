@@ -922,8 +922,8 @@ step_up() {
   # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
   # longer knows (one of LEGACY_BUILDER_ROLES), an env: name not set here, an untrusted folder, a /goal,
   # a worktree git cannot read (which exits with git's status: a refusal, not a failure partway).
-  role="$(step_role "${fromrole}" "${to}")"
-  (policy "${role}") >/dev/null 2>&1 \
+  role="$(step_role "${fromrole}" "${to}")" || die "step-up: swarm.sh policy could not be read (see above); nothing was closed"
+  (binary_run policy "${role}") >/dev/null 2>&1 \
     || die "step-up: ${slug}'s build is ${fromrole}, which steps up as ${role}, a role nothing starts now; nothing was closed"
   names="$(story_env "${f}")" || die "${names}"
   require_trusted "${wt}"; goal_preflight "${slug}" "${src}"; git -C "${wt}" rev-parse --git-dir >/dev/null
@@ -1447,10 +1447,11 @@ RESTART_BASE=""
 # too old), and an origin whose default branch cannot be read (base_for, into RESTART_BASE).
 # restart_build's check runs it too, so upgrade hears of them before it stops a builder.
 restart_fresh_ready() {
-  (policy "$3") >/dev/null 2>&1 \
+  local line
+  line="$(binary_run policy "$3" 2>/dev/null)" \
     || die "restart: $1's last build ran as $3, a role nothing starts now; nothing was started"
   goal_preflight "$1" "$2"
-  if [[ "$(policy "$3" | cut -d' ' -f1)" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
+  if [[ "${line%% *}" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
   RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
 }
 
@@ -1502,7 +1503,7 @@ step_due() {
 }
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
-# min_model, which policy() starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
+# min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
 ladder_next() {
   local m r rank floor
   rank="$(model_rank "$1")" || return 1
@@ -3664,6 +3665,31 @@ pr_lines() {
   done < <(story_pr_rows)
 }
 
+# LEAD_DROPPED: the open story PRs the merge queue dropped, as the last heads pass read them (queue_dropped_read).
+LEAD_DROPPED="${LEAD_DIR}/queue-dropped"
+
+# queue_dropped_read — the heads pass's read, through the binary's _queue-dropped read (internal/leadqueue's
+# queuedrop.go), of the open story PRs, and the PRs the stories' prs: name, whose last merge-queue event is a removal, over each owner/repo the
+# pass's open_story_prs named (LEAD_PRS' = lines): one gh GraphQL read a repo. A repo whose read fails keeps its
+# rows as last read, and so does each repo the pass did not name while it could not read one (a - line). With no binary, binary_run's die ends only its subshell, and the file stands.
+queue_dropped_read() {
+  local r repos=()
+  # A repo open_story_prs could not read (a `- <name>` line) may be one gh could not name: its rows stand.
+  ! grep -q '^- ' "${LEAD_PRS}" 2>/dev/null || repos+=(--keep-unnamed)
+  while IFS= read -r r; do [[ -z "${r}" ]] || repos+=("${r}"); done < <(awk '$1 == "=" && !seen[$3]++ { print $3 }' "${LEAD_PRS}" 2>/dev/null)
+  # Each story's prs: on stdin, so a PR one names (the PR its PR was combined into) counts on any branch.
+  stories_fm prs 2>/dev/null | tr '\037' '\t' | ( binary_run _queue-dropped read "${LEAD_DROPPED}" ${repos[@]+"${repos[@]}"} ) > /dev/null 2>&1 || true
+}
+
+# queue_dropped_lines — `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no
+# swarm.sh merge waits on it), exit: ...` for each row the last heads pass wrote (queue_dropped_read) whose PR no
+# live swarm.sh merge claims (.swarm/merge-waiters), through the binary's _queue-dropped lines, with no gh call.
+# A poll whose read fails keeps the queue-dropped: lines LEAD_SEEN has. With no file, it starts no process.
+queue_dropped_lines() {
+  [[ -f "${LEAD_DROPPED}" ]] || return 0
+  ( binary_run _queue-dropped lines "${LEAD_DROPPED}" ) 2>/dev/null || grep '^queue-dropped: ' "${LEAD_SEEN}" 2>/dev/null || true
+}
+
 # STOP_GRACE: how many seconds a stop note waits before stop_lines reports it (SWARM_STOP_GRACE). The
 # review agent writes the note, then tells it a model turn later; a poll between the two would wake the
 # lead with a note its conductor is about to get, and the conductor would get it twice.
@@ -4060,7 +4086,7 @@ restack_lines() {
 # <stem>, exit: <exit>` lines (unsent_lines) after its resend pass, which writes their .unsent markers,
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
-# with stuck_lines' just before them, restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
+# with stuck_lines' just before them, queue_dropped_lines' `queue-dropped:` lines and restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
 # last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after, and unpushed_lines' `unpushed:`
 # lines last.
 # It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read. It never calls gh. It drops
@@ -4108,6 +4134,7 @@ lead_queue() {
   plan_lines
   stuck_lines
   pr_lines
+  queue_dropped_lines
   restack_lines
   main_red_lines
   reported_lines
@@ -5802,7 +5829,7 @@ usage_warned() {
 # lead_wake [quiet] — read the lead's queue once, taking herdr's agent list for it (lead_agents)
 # and running a heads pass first when this run has none yet, LEAD_HEADS_EVERY seconds have passed
 # since its last, or events.tsv gained a merge line since the last poll (lead_events) (lead_heads,
-# open_story_prs, lead_bases), start a fix-main story's writer for each red base
+# open_story_prs, queue_dropped_read, lead_bases), start a fix-main story's writer for each red base
 # head none covers (main_red_fix), run resend_pass off that list, add the .unsent markers' lines
 # (unsent_lines) after it, then prompt_lines', which share resend_pass's reads and budget, then, after
 # handing on the queued tells whose check stopped (tell_queue_strays), the `tell undelivered:` or
@@ -5824,6 +5851,8 @@ lead_wake() {
     # When the pass started, for restack_lines: a head it read is no newer than that.
     prs_start="$(date +%s)"
     open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
+    # The open story PRs the merge queue dropped, for queue_dropped_lines, over the repos open_story_prs listed.
+    queue_dropped_read
     # Each base's head and its CI, for main_red_lines, over the repos open_story_prs has just resolved.
     lead_bases > /dev/null
   fi

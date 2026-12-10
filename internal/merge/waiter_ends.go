@@ -125,6 +125,22 @@ func (w Waiter) live(file string, c waiterClaim, p WaiterPR) bool {
 	return w.Now().Sub(time.Unix(c.since, 0)) < w.Limit+waiterStaleAfter
 }
 
+// Waiting reports whether a swarm.sh merge waits on p's PR: its claim file is there and live, as a
+// second merge of the PR reads it. p.Pid is not read, since the caller is no merge. wait --lead asks
+// it before it says the merge queue dropped the PR.
+func (w Waiter) Waiting(p WaiterPR) (bool, error) {
+	file, err := w.claimPath(p)
+	if err != nil {
+		return false, err
+	}
+	c, gone, err := w.readClaim(file)
+	if err != nil || gone {
+		return false, err
+	}
+	p.Pid = 0
+	return w.live(file, c, p), nil
+}
+
 // WaiterClaim claims p's PR for p.Pid, its claim file naming command too (merge's own command line),
 // and gives the line for bash: `claimed <epoch>` with the start it wrote, or `held <why>` naming the
 // live merge that holds the PR. A claim left by a merge that no longer runs is taken over (takeOver).
