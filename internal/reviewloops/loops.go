@@ -1,8 +1,7 @@
 // Package reviewloops builds flow's review_loops section's loops, as flow_review_loops.py:10-164
 // builds them: one loop per build of a story, each with its review rounds, its step-ups, how it
 // ended and its PR, then the rounds counted per PR and each finding given to the build whose rounds
-// hold it. It reads only the lines and rows the section hands it, and
-// internal/sections/flow_review_loops.go prints what it builds.
+// hold it. It reads only the lines and rows the section hands it. No caller runs it yet.
 package reviewloops
 
 // loops.go is loops() and the rounds per PR, as flow_review_loops.py:54-142 and :152-164 give them.
