@@ -976,7 +976,8 @@ idle_now() {
 # an active epic with no open story, the board's history (epic_planned, through epic_holding_deps): no
 # gh or herdr call.
 idle_epic_lines() {
-  local f slug st v deps exit plannable named="" current line i j=0 files=() sts=() waits=() asks=() at=() opened=() staged=$'\n'
+  local f slug st v deps exit plannable named="" current i files=() sts=() waits=() staged=$'\n'
+  local line j=0 asks=() at=() opened=()
   if [[ "${1:-}" == "plan-epic "* ]]; then named="${1#plan-epic }"; named="${named%% *}"; fi
   plannable="$(plannable_epics)"; current="$(idle_stage)"
   while IFS= read -r f; do
@@ -988,10 +989,11 @@ idle_epic_lines() {
       active) ;;
       *) continue ;;
     esac
-    files+=("${f}"); sts+=("${st}"); opened+=(-)
-    if [[ "${st}" != active ]]; then
-      deps="$(story_deps "${f}")"; [[ -z "${deps// /}" ]] || { asks+=("${deps}"); at+=("$((${#files[@]} - 1))"); }
-    fi
+    files+=("${f}"); sts+=("${st}")
+    opened+=(-)
+    case "${st}" in
+      draft|later) deps="$(story_deps "${f}")"; [[ -z "${deps// /}" ]] || { asks+=("${deps}"); at+=("$((${#files[@]} - 1))"); } ;;
+    esac
   done < <(board epics)
   # One staged_draft for every draft and later epic left: one start of the binary for their HLDs.
   [[ ${#waits[@]} -eq 0 ]] || staged+="$(staged_draft "${waits[@]}")"$'\n'
@@ -1490,6 +1492,7 @@ epic_held() {
 # plan-epic step (plannable_epic); idle_epic_lines reads them all.
 plannable_epics() {
   local f held r i=0 files=() resuming=$'\n'
+  local n=0 helds=()
   while IFS= read -r f; do files+=("${f}"); done < <(board epics)
   [[ ${#files[@]} -gt 0 ]] || return 0
   if [[ ${BOARD_IN_REPO} != 1 ]]; then
@@ -1498,14 +1501,15 @@ plannable_epics() {
       i=$((i + 1))
     done < <(binary_run _reader hld-resuming "${files[@]}")
   fi
-  i=0
-  while IFS= read -r held; do
-    f="${files[i]-}"; i=$((i + 1))
-    [[ -n "${f}" && "${held}" == + ]] || continue
+  # One epic_holding_deps for every epic: a line each, in board order.
+  while IFS= read -r held; do helds+=("${held}"); done < <(epic_holding_deps "${files[@]}")
+  for f in "${files[@]}"; do
+    held="${helds[n]-}"; n=$((n + 1))
+    [[ "${held}" == + ]] || continue
     [[ "${resuming}" != *$'\n'"${f}"$'\n'* ]] || continue   # loose-match: ok a whole line: the file between newlines
     ! epic_built "$(basename "${f}" .md)" || continue
     basename "${f}" .md
-  done < <(epic_holding_deps "${files[@]}")
+  done
 }
 
 # plannable_epic — the first of plannable_epics, or nothing. sed, not head: head can exit before the
@@ -1588,7 +1592,9 @@ epic_holding_deps() {
       ! dep_holds "${dslug[j]}" "${opened[2 * j]-}" "${opened[2 * j + 1]-}" || holding[dat[j]]+=" ${dslug[j]}"
     done
   fi
-  for ((j = 0; j < i; j++)); do printf '%s\n' "${holding[j]}"; done
+  for ((j = 0; j < i; j++)); do
+    printf '%s\n' "${holding[j]}"
+  done
 }
 
 # dep_holds <slug> <story open> <epic open> — true while an epic's depends_on slug holds up its
@@ -2967,8 +2973,11 @@ impossible_block() { grep -q '^\*\*Impossible\.\*\*' "$(escalated_file "$(basena
 # Every story's and epic's status is read first, so the blocked stories' reasons (blocked_why) and the
 # review items' costs tags (costs_tags) are one binary start each, read back in board order.
 waiting_on_user() {
-  local f kind slug st kept s line i b=0 r=0 when start agreed stage prev why dues="" waiting="" holds="${1-}" hread="${1+1}"
-  local files=() states=() kepts=() efiles=() estates=() drafts=() blocked=() whys=() rev=() tags=() staged=""
+  local f kind slug when start agreed stage prev why dues="" waiting="" holds="${1-}" hread="${1+1}"
+  local st s i files=() sts=() drafts=() staged=""
+  local kept line b=0 r=0 sfiles=() ssts=() kepts=() blocked=() whys=() rev=() tags=()
+  # Every story's status first, so the blocked stories' reasons (blocked_why) and the costs tags of the
+  # items in review (costs_tags) are one start of the binary each, read back in board order below.
   while IFS= read -r f; do
     st="$(fm "${f}" status)"; kept=""
     case "${st}" in
@@ -2976,20 +2985,21 @@ waiting_on_user() {
       # A story a close kept (its PR not reviewed) is not one to merge yet.
       review) kept="$(get_fm "${f}" kept)"; [[ -n "${kept}" ]] || rev+=("${f}") ;;
     esac
-    files+=("${f}"); states+=("${st}"); kepts+=("${kept}")
+    sfiles+=("${f}"); ssts+=("${st}"); kepts+=("${kept}")
   done < <(board stories)
-  # Each epic's status too: every draft goes to one staged_draft (one start of the binary for their
-  # HLDs' grants), and each epic in review joins the stories' costs tags.
+  # Each epic's status first, so every draft goes to one staged_draft: one start of the binary for
+  # their HLDs' grants.
   while IFS= read -r f; do
-    st="$(fm "${f}" status)"; efiles+=("${f}"); estates+=("${st}")
-    case "${st}" in draft) drafts+=("${f}") ;; review) rev+=("${f}") ;; esac
+    st="$(fm "${f}" status)"; files+=("${f}"); sts+=("${st}")
+    [[ "${st}" != draft ]] || drafts+=("${f}")
+    [[ "${st}" != review ]] || rev+=("${f}")
   done < <(board epics)
+  [[ ${#drafts[@]} -eq 0 ]] || staged="$(staged_draft "${drafts[@]}")"
   if [[ ${#blocked[@]} -gt 0 ]]; then while IFS= read -r line; do whys+=("${line}"); done < <(blocked_why "${blocked[@]}"); fi
   if [[ ${#rev[@]} -gt 0 ]]; then while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "${rev[@]}"); fi
-  [[ ${#drafts[@]} -eq 0 ]] || staged="$(staged_draft "${drafts[@]}")"
-  for ((i = 0; i < ${#files[@]}; i++)); do
-    f="${files[i]}"; kind=$(fm "${f}" kind); slug="${f##*/}"; slug="${slug%.md}"
-    case "${states[i]}" in
+  for ((i = 0; i < ${#sfiles[@]}; i++)); do
+    f="${sfiles[i]}"; kind=$(fm "${f}" kind); slug="${f##*/}"; slug="${slug%.md}"
+    case "${ssts[i]}" in
       ready) agent_kind "${kind}" || is_escalated "${f}" || waiting+="  ${kind}: ${slug}"$'\n' ;;
       blocked) waiting+="  blocked: ${slug} (${whys[b]-})"$'\n'; b=$((b + 1)) ;;
       later) waiting+="  later story: ${slug}"$'\n' ;;
@@ -2998,9 +3008,9 @@ waiting_on_user() {
                 waiting+="$(merge_rows "${f}" "${slug}" "${holds}" "${tags[r]-}")"$'\n'; r=$((r + 1)); fi ;;
     esac
   done
-  for ((i = 0; i < ${#efiles[@]}; i++)); do
-    f="${efiles[i]}"
-    case "${estates[i]}" in
+  for ((i = 0; i < ${#files[@]}; i++)); do
+    f="${files[i]}"
+    case "${sts[i]}" in
       # A later epic going active needs a ticket (epic_unticketed): on the user's go the lead writes
       # agreed: <today> in the edit that sets it active, as /epic does. On a board in the repo, one agreed
       # and parked today has that date at the base already, which is no ticket, so its agreed: line goes
