@@ -211,6 +211,10 @@ A second stop of the story for the same reason goes to the lead. With no conduct
 tell fails, and the agent's reply says the lead takes the story; `wait --lead`'s `stopped:` line
 (§ The lead) brings it to the lead. The next head the builder pushes
 gets a new review agent when `watch` reports its checks finished.
+A wait or merge the agent runs in the background that is killed, or exits with none of the endings its brief names, runs once more.
+A second such end is a stop, `stopped: <the command> ended twice with no answer: <what it printed last>`.
+After a pass, that stop keeps the pass file and sends only the stop note, as a failed merge does.
+The agent never ends its turn on a question, since no one reads its pane.
 How each kind of stop reaches an owner:
 
 - A moved head. A builder can push while the old review agent is still in its session (mid-round,

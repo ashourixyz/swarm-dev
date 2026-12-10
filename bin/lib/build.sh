@@ -2028,6 +2028,13 @@ head>: <the stopped: line's why>\`, and run \`${sw} tell ${cond} note ${stop}\`.
 and stop: with no \`## Findings\` heading it is no pass, and the conductor takes the story from there.
 When that tell fails (no conductor runs for the story), your reply's first line says so: the lead
 takes it.
+When a wait or merge you run in the background is killed, or exits without any of the endings this
+brief names for it, run the same command again once. If that run ends the same way too, stop with
+\`stopped: <the command> ended twice with no answer: <what it printed last>\`, as above.
+After a pass, that stop leaves the pass file as it is and sends only the stop note, as this brief
+says for a merge that fails.
+Never end your turn on a question or a list of choices: no one reads your pane, so a question waits
+there for good. Where you would ask, decide by this brief, or stop as above.
 A stop on a moved head, wherever this brief has you write ${4} with a
 \`head moved:\` line, sends the conductor the same stop note once ${4} is written, its why that
 \`head moved:\` line${stepnote}: watch's \`checks finished\` line for the new head may have come while you were

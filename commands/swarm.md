@@ -453,6 +453,7 @@ Repeat until a step below says stop:
      A why that quotes a line from the agent's `swarm.sh merge` goes by **Your own story merges**, below step 3.
      The line goes once a review agent starts on the story again or it leaves the board.
      A `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: <exit>` line is a review agent whose turn ended `stall_minutes` ago with no review file and no stop note, often on a question to nobody.
+     A review file older than the agent's brief is an earlier round's, so it counts as none there.
      Read its pane once (`herdr agent read review-<slug>`), then run the exit: close it, and start the review again with its PR URL.
      A
      `planned: <epic> (<names> done), exit: /swarm-dev:plan-epic <epic>` line means every agent

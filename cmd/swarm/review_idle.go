@@ -73,7 +73,7 @@ func reviewIdleCmd(c *call, runner iface.AgentRunner) int {
 }
 
 // reviewBoard is a stalls.Board at now that holds only the stories on the board with a review brief,
-// .swarm/briefs/review-<slug>.md, each with its front matter, findings file and stop note: all
+// .swarm/briefs/review-<slug>.md, each with its front matter and review files (reviewIdleFiles): all
 // ReviewCandidates reads. A brief of a story no longer on the board is passed over.
 func (r stallsRead) reviewBoard(now float64) (stalls.Board, error) {
 	st, f := r.c.store, r.c.frame
@@ -92,11 +92,22 @@ func (r stallsRead) reviewBoard(now float64) (stalls.Board, error) {
 		if err != nil {
 			return b, err
 		}
-		b.Stories[slug] = stalls.Story{FM: fm, Briefed: true,
-			Findings: r.exists(r.project(".swarm", "reviews", slug+boardFileExt)),
-			Stopped:  r.exists(r.project(".swarm", "reviews", slug+".stop"+boardFileExt))}
+		s := stalls.Story{FM: fm}
+		r.reviewIdleFiles(&s, slug)
+		b.Stories[slug] = s
 	}
 	return b, nil
+}
+
+// reviewIdleFiles sets what ReviewCandidates reads of a story's review files on s: whether its findings
+// file, stop note and review brief are there, and the findings file's and the brief's mtimes, which
+// tell a findings file from an earlier round. swarm.sh stalls and _review-idle both read them so.
+func (r stallsRead) reviewIdleFiles(s *stalls.Story, slug string) {
+	findings := r.project(".swarm", "reviews", slug+boardFileExt)
+	brief := r.project(".swarm", stepUpBriefsDir, reviewBriefPrefix+slug+boardFileExt)
+	s.Findings, s.FindingsAt = r.exists(findings), r.mtime(findings)
+	s.Briefed, s.BriefAt = r.exists(brief), r.mtime(brief)
+	s.Stopped = r.exists(r.project(".swarm", "reviews", slug+".stop"+boardFileExt))
 }
 
 // stallMinutes is the stall_minutes setting, or its default when the frame holds no whole number above 0.

@@ -70,6 +70,10 @@ type Story struct {
 	Stopped  bool                // its review agent's stop note, .swarm/reviews/<slug>.stop.md, is there
 	Briefed  bool                // its review brief, .swarm/briefs/review-<slug>.md, is there
 	Findings bool                // its findings file, .swarm/reviews/<slug>.md, is there; read ready or in review
+	// FindingsAt and BriefAt are the mtimes, epoch seconds, of its findings file and its review brief,
+	// read where Findings and Briefed are; 0 when the file is not there. The brief is written as its
+	// review agent starts, so a findings file older than it is an earlier round's.
+	FindingsAt, BriefAt float64
 	// ReviewAgent is its review agent, read only for a story ReviewCandidates names, or nil.
 	ReviewAgent *ReviewAgent
 }
