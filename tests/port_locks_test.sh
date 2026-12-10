@@ -274,13 +274,15 @@ END {
 AWK
 
 # scan <root> — the take sites under <root>'s bin/, hooks/, cmd/ and internal/, sorted.
+# Its awk runs under LC_ALL=C, a byte at a time: macOS's awk stops on a byte that is not UTF-8 under a
+# UTF-8 locale, and testdata/ holds gzipped and damaged files.
 scan() {
   local d files=()
   while IFS= read -r d; do files+=("${d}"); done < <(cd "$1" && for d in bin hooks cmd internal; do
     [[ ! -d "${d}" ]] || find "${d}" -type f ! -path '*/__pycache__/*' ! -name '*.pyc' ! -name '*_test.go'
   done | LC_ALL=C sort)
   [[ ${#files[@]} -gt 0 ]] || return 0
-  (cd "$1" && awk "${SCAN_AWK}" "${files[@]}") | LC_ALL=C sort
+  (cd "$1" && LC_ALL=C awk "${SCAN_AWK}" "${files[@]}") | LC_ALL=C sort
 }
 
 # The scan on a fixture tree: each primitive form and each call form is found, and no look-alike is.
@@ -288,7 +290,7 @@ F="${dir}/fixture"
 mkdir -p "${F}/bin/lib" "${F}/internal/x" "${F}/hooks"
 cat > "${F}/bin/lib/a.sh" <<'SH'
 # lk <base> — a comment that names mkdir "$1" || return 1 and lk "x"
-lk() {
+lk() {   # “a UTF-8 comment”
   if perl -e 'mkdir shift or exit 1' "$1.lock"; then return 0; fi
 }
 pl() {
@@ -339,6 +341,11 @@ type Taker interface {
 GO
 printf 'func T(t *testing.T) { os.Mkdir("x", 0o755) }\n' > "${F}/internal/x/x_test.go"
 printf '{"mkdir": "x"}\n' > "${F}/hooks/hooks.json"
+# A gzipped fixture: its second byte (0x8b) is not UTF-8. The fixture scan runs under a UTF-8 locale where
+# the machine has one, so macOS's awk stops on it unless the scan reads bytes.
+mkdir -p "${F}/internal/x/testdata"
+printf 'mkdir gz.lock || return 1\n' | gzip -n -c > "${F}/internal/x/testdata/a.jsonl.gz"
+utf8="$(locale -a 2>/dev/null | awk 'tolower($0) ~ /utf-?8$/ && !f { print; f = 1 }')" || utf8=""
 want="$(printf '%s\n' \
   $'bin/lib/a.sh\tlk\t"$1.lock"' \
   $'bin/lib/a.sh\tpl\t"$1"' \
@@ -355,8 +362,8 @@ want="$(printf '%s\n' \
   $'internal/x/x.go\tTake\tp+".d"' \
   $'internal/x/x.go\tTake\tp+".pid"' \
   $'internal/x/x.go\tuse\tTake(dir)' | LC_ALL=C sort)"
-got="$(scan "${F}")"
-if [[ "${got}" == "${want}" ]]; then echo "ok   the scan finds each primitive and call form on the fixture, and no look-alike"
+got="$(LC_ALL="${utf8:-${LC_ALL:-}}" scan "${F}" 2>&1)" || true   # an awk that stops shows its error here
+if [[ "${got}" == "${want}" ]]; then echo "ok   the scan finds each primitive and call form on the fixture, past a gzipped file, and no look-alike"
 else fail "the scan on the fixture: want"$'\n'"${want}"$'\n'"got"$'\n'"${got}"; fi
 
 # The rows: seven fields each, n a whole number, and the header's count of lock files matches them.
