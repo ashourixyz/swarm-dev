@@ -323,7 +323,9 @@ after the check stops the merge. It never passes `--auto`, except to join a merg
 conflict can drop a line the base had, and neither CI nor the review may notice
 ([#693](https://github.com/redscaresu/swarm-dev/issues/693)). Under either merge mode, `merge` checks a
 story PR or a `--board` PR at the head it pinned, after the epic guard and before the HLD grant. It
-first lists the PR's commits through gh, every page, within 60 seconds (`BASE_MOVED_WAIT`). When the
+first lists the PR's commits through gh, every page, within 60 seconds (`BASE_MOVED_WAIT`).
+It reads the list from gh's stdout alone, so a hint line gh prints on stderr beside it is no part of the list, and a failed read still names gh's own error.
+When the
 list holds that head and none of them is a merge commit, there is nothing to check. A list that lacks
 the head belongs to another head or is stale. When the PR now has another head, `merge` goes on, and
 its pinned `gh pr merge` refuses that head; otherwise the PR is held, unchecked. When the list holds a merge commit,

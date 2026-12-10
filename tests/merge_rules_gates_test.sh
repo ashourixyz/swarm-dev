@@ -224,6 +224,15 @@ is "dropped lines unchecked: git 2.35: recorded" \
 # gh failing on the PR's commits: held unchecked, saying so, with no fetch.
 fresh; pr_head "${DROP}"; echo '[' > "${FX}/prcommits.fail"; merge "${URL}"
 refused "dropped lines unchecked: gh cannot list the PR's commits" "merge: held: s (dropped base lines unchecked: gh cannot list ${URL}'s commits: gh: HTTP 502); "
+# gh printing a hint on stderr beside a good commit list is no part of the list: the hold reads stdout
+# alone (rent: with 2>&1 the hint line fails the sha check and the PR is held as unchecked), and with
+# a failure the hint is above gh's error, which the hold still names.
+HINT="hint: gh is running under an agent"
+fresh; pr_head "${CLEAN}"; echo "${HINT}" > "${FX}/prcommits.hint"; merge "${URL}"
+is "dropped lines: gh's hint on stderr beside the PR's commits: exits 0" 0 "${rc}"
+check "dropped lines: gh's hint on stderr beside the PR's commits: merged" merged
+fresh; pr_head "${DROP}"; echo "${HINT}" > "${FX}/prcommits.hint"; echo '[' > "${FX}/prcommits.fail"; merge "${URL}"
+refused "dropped lines unchecked: gh cannot list the PR's commits, a hint beside its error"   "merge: held: s (dropped base lines unchecked: gh cannot list ${URL}'s commits: gh: HTTP 502); "
 # gh lists the PR's commits without the pinned head while gh pr view still reads it: a stale list, as it
 # was before the builder's merge, with no merge in it. Held unchecked, since the list cannot vouch for
 # that head. (A head that moved passes this read: merge's --match-head-commit stops it, merge_test's

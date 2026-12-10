@@ -77,6 +77,11 @@ updates; merge "${URL}"; merged_in "the base renamed bin/x.sh onto the board"
 fresh; gained 1 docs/stories/t.md docs/epics/e.md; merge "${URL}"
 is "the base gained only board files: exits 0" 0 "${rc}"
 check "the base gained only board files: merges" merged
+# gh's hint on stderr beside the repo's name is no part of the JSON merge parses (rent: with 2>&1 it is read
+# as a repo gh could not name, and the merge is refused).
+fresh; gained 1 docs/stories/t.md docs/epics/e.md; echo "hint: gh is running under an agent" > "${FX}/origin.hint"; merge "${URL}"
+is "the base gained only board files, gh's hint beside the repo's name: exits 0" 0 "${rc}"
+check "the base gained only board files, gh's hint beside the repo's name: merges" merged
 fresh; gained 1 docs/stories/README.md; updates; merge "${URL}"
 merged_in "a board README counts as code: a test may check it"
 fresh; gained 1 docs/stories.md; updates; merge "${URL}"

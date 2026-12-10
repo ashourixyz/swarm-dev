@@ -481,6 +481,10 @@ merge "${URL}"; guarded "a story PR whose pinned head sets a draft epic active b
 OTHER=https://github.com/other/repo/pull/7
 spr; fx_at e1.md "${H1}" "status: active"; item s "status: review" "prs: ${OTHER}" "repo: other"; merge "${OTHER}"
 story_merged "a story PR in another repo that sets its own docs/epics/e1.md active merges"
+# gh's hint on stderr beside the board's repo name is no part of the JSON merge parses (rent: with 2>&1 it
+# is read as a repo gh could not name, and merge refuses).
+spr; fx_at e1.md "${H1}" "status: active"; item s "status: review" "prs: ${OTHER}" "repo: other"; echo "hint: gh is running under an agent" > "${FX}/origin.hint"
+merge "${OTHER}"; story_merged "a story PR in another repo, gh's hint on stderr beside the board's repo name, merges"
 spr; fx_at e1.md "${H1}" "status: active"; item s "status: review" "prs: ${OTHER}" "repo: other"; echo 'gh: HTTP 502' > "${FX}/origin.fail"
 merge "${OTHER}"; refused "a story PR in another repo, gh cannot name the board's repo" \
   "cannot tell whether ${OTHER}, whose story names repo other, is in the board's repo: gh repo view failed (gh: HTTP 502); run swarm.sh merge again"
