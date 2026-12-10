@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the readers of a
-# file at a PR's head: merge --board's epic guard (merge_read) and merge --release (release_check),
-# which read through pr_contents, and swarm.sh grants, whose Go reads internal/merge's Contents itself.
+# file at a PR's head: merge --release (release_check), which reads through pr_contents, and merge
+# --board's epic guard and swarm.sh grants, whose Go reads internal/merge's Contents itself.
 # On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
 # <path> at <ref> answers ${FX}/ct/<ref as gh was asked for it>/<path as gh was asked for it>, byte for
 # byte; with .500 beside it a 500, and with neither a 404, each with a JSON body on stdout as gh prints

@@ -367,7 +367,7 @@ merge_grant() {
 # On a failure gh's error is on stderr and nothing is on stdout (gh prints the error's JSON body there).
 # With <wait>, the read stops after that many seconds (at least 1, as within) and fails 2, saying so on
 # stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref:
-# merge_read and release_check read through it (ci_gate's expected reads and the grant read in the binary have their own).
+# release_check reads through it (the epic guard's merge reader, ci_gate's expected reads and the grant read in the binary have their own).
 pr_contents() {
   local rc=0 absent=3   # _reader contents' exit for an absent file (readerContentsExitAbsent)
   ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
