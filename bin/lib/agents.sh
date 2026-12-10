@@ -625,10 +625,12 @@ agent_cmd() {
 # too (resume_file). Never read from the environment, where any value could stand in.
 # [model] runs <role> on another model than its policy's, at its policy's effort (step_up's rung).
 start_agent() {
-  local tab="$1" name cwd="$3" role="$4" prompt_file="$5" pane_name="${6:-$2}" names="${7:-}" kind model effort pane
+  local tab="$1" name cwd="$3" role="$4" prompt_file="$5" pane_name="${6:-$2}" names="${7:-}" kind model effort pane line
   name="$(agent_name "$2")"   # the one place names are mapped, so `wait <same name>` always finds it
   [[ -f "${prompt_file}" ]] || die "no prompt file ${prompt_file}"
-  read -r kind model effort <<< "$(policy "${role}")"
+  # Checked before anything starts: a policy that could not be read (its line above) starts nothing.
+  line="$(binary_run policy "${role}")" || die "${name}: swarm.sh policy ${role} gave no model and effort (see above); nothing was started"
+  read -r kind model effort <<< "${line}"
   model="${8:-${model}}"   # a step-up's rung: the role's family on another model
   local extra; extra="$(agent_env_names)"; names="${extra}${extra:+ }${names}"
   # Before the pane opens, so a refusal leaves no empty pane behind. A claude agent's session id is

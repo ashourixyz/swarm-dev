@@ -69,5 +69,24 @@ printf '#!/bin/sh\n[ "$1" = _unblock-scan ] || exec "%s" "$@"\nexit 1\n' "${SWAR
 check "with a scan that fails, unblock falls back and readies every story its own loop does" "${want%%|startable:*}" \
   "$(SWARMDEV_BIN="${ROOT}/fail-scan" run "${ROOT}/fail" unblock | paste -sd'|' -)"
 
+# A lead story blocked on a story that has merged (its file gone, as finish leaves it) and on one
+# marked done is readied like any other story: no rule skips kind: lead. next then names it with the
+# epics it holds: its own epic c, c's split parent p, and x, which waits on p. If the scan or unblock's
+# loop skips a lead story, or next drops its lead line, this goes red.
+lp="${ROOT}/lead"
+unblock_scan_project "${lp}"
+printf '# the board\n' > "${lp}/docs/stories/README.md"
+unblock_scan_item "${lp}/docs/epics" p "status: split"
+unblock_scan_item "${lp}/docs/epics" c "status: active" "parent: p"
+unblock_scan_item "${lp}/docs/epics" x "status: later" "depends_on: [p]"
+unblock_scan_item "${lp}/docs/stories" merged-done "status: done" "epic: c"
+unblock_scan_item "${lp}/docs/stories" lead-after "status: blocked" "kind: lead" "epic: c" "depends_on: [merged-gone, merged-done]"
+check "the scan names a lead story blocked on merged stories, with nothing open" "lead-after	" "$(run "${lp}" _unblock-scan)"
+check "unblock readies the lead story" "ready: lead-after" "$(run "${lp}" unblock)"
+check "the lead story's board state says ready" "status: ready" "$(grep '^status: ' "${lp}/.swarm/board-state/stories/lead-after")"
+check "next names the ready lead story and the epics it holds, through c's parent too" \
+  "lead lead-after is ready and holds c p x, exit: do its steps, then swarm.sh finish lead-after" \
+  "$(run "${lp}" next | grep '^lead ')"
+
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

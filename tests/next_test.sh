@@ -794,6 +794,17 @@ expect_conductor "a working conductor's wait names a lead story that blocks one"
   "item stories/op.md 'status: ready' 'kind: operator'" "item stories/y.md 'status: blocked' 'kind: code' 'depends_on: [op]'"
 if [[ "$(sed -n '3,$p' <<< "${out}")" == "also: lead l blocks s t"$'\n'"also: lead op blocks y" ]]; then echo "ok   the wait is followed by also: lead l blocks s t and also: lead op blocks y (kind: operator), and nothing for l2, the escalated esc, aft with after:, ll (only a lead story waits), lat or l3 (later and draft epics)"
 else echo "FAIL the wait's also: lines: ${out}"; fails=$((fails + 1)); fi
+# A ready lead story whose dependencies have merged holds its epic open, and every epic that waits on
+# it: here c, c's split parent p, and x, which depends on p. next names it in a front line ahead of the
+# conductor's wait, so the lead sees it before it waits. If someone drops the lead line, or the walk
+# through a parent epic, this goes red.
+expect_conductor "a working conductor's wait follows a ready lead story's line" "wait conduct-e1" no e1 "*" \
+  "item epics/e1.md 'status: active'" "item stories/s1.md 'status: review' 'kind: code' 'epic: e1'" \
+  "item epics/p.md 'status: split'" "item epics/c.md 'status: active' 'parent: p'" \
+  "item epics/x.md 'status: later' 'depends_on: [p]'" "item stories/l.md 'status: ready' 'kind: lead' 'epic: c'"
+if [[ "$(sed -n 1,2p <<< "${out}")" == "lead l is ready and holds c p x, exit: do its steps, then swarm.sh finish l"$'\n'"wait conduct-e1" ]]; then
+  echo "ok   the lead story's line, naming c, p and x, comes just before the wait"
+else echo "FAIL the lead line before the wait: ${out}"; fails=$((fails + 1)); fi
 expect_conductor "a working conductor's wait with no blocked dependant" "wait conduct-e1" no e1 "*" \
   "item stories/l.md 'status: ready' 'kind: lead'" \
   "item stories/s.md 'status: ready' 'kind: code' 'epic: e1' 'depends_on: [l]'"

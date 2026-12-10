@@ -93,9 +93,11 @@ sw() {
   out="$(cat "${ROOT}/out")"; err="$(cat "${ROOT}/err")"
 }
 # starts, events — how many starts the wrapper logged for the dispatch (every one but load_settings'
-# _settings-load), and how many events.tsv lines; 0 when no file yet.
+# _settings-load, and the config entry the two config calls below read the frame through), and how many
+# events.tsv lines; 0 when no file yet.
 LOAD_START="start _settings-load"
-starts() { if [[ -f "${LOGS}/wrap" ]]; then grep -cvx "${LOAD_START}" "${LOGS}/wrap" || true; else echo 0; fi; }
+CONFIG_START="start config"
+starts() { if [[ -f "${LOGS}/wrap" ]]; then grep -cvx -e "${LOAD_START}" -e "${CONFIG_START}" "${LOGS}/wrap" || true; else echo 0; fi; }
 events() { if [[ -f "${EVENTS}" ]]; then grep -c '' "${EVENTS}"; else echo 0; fi; }
 # last_event <field> — the last events.tsv line's command (2), target (3), or its outcome's text (out)
 # and tail (tail), split at agents.sh's EVENT_SEP.
@@ -116,8 +118,8 @@ sw "${T}" -- wrapper-fixture t1
 check "wrapper-fixture: exits 0" 0 "${rc}"
 check "wrapper-fixture: says nothing on stderr" "" "${err}"
 check "wrapper-fixture: the wrapper logged one start" 1 "$(starts)"
-check "each of the three calls started _settings-load once, wrapper-fixture's before its own start" \
-  "${LOAD_START}|${LOAD_START}|${LOAD_START}|start wrapper-fixture" "$(paste -sd '|' - < "${LOGS}/wrap")"
+check "each of the three calls started _settings-load once, and each config call then started config, wrapper-fixture's before its own start" \
+  "${LOAD_START}|${CONFIG_START}|${LOAD_START}|${CONFIG_START}|${LOAD_START}|start wrapper-fixture" "$(paste -sd '|' - < "${LOGS}/wrap")"
 check "wrapper-fixture: the project, as config gives it" "$(grep '^project = ' <<< "${config}")" "$(grep '^project = ' <<< "${out}")"
 check "wrapper-fixture: the board, as config board_dir gives it" "board = ${board}" "$(grep '^board = ' <<< "${out}")"
 check "wrapper-fixture: the plugin root it runs from" "home = ${T}" "$(grep '^home = ' <<< "${out}")"

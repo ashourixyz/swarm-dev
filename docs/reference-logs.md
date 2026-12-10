@@ -1243,6 +1243,7 @@ A credential file's type (`.pem`, `.key`, `.env` and the like) is skipped whatev
 The lead's memory folder goes in `memory/` only when `--memory <dir>` names it.
 Of that folder, it copies only the notes (the `*.md` files at any depth) and lists every other file as skipped.
 Nothing is pushed or published.
+Each git, gh and herdr call it makes stops after 60 seconds (`SWARM_HANDOVER_WAIT`), and then counts as a call that failed.
 
 **`swarm.sh intervene <kind> <cause> "<one line>"`**
 Log a time a person had to step in: `lead-hand` (the lead acted by hand where a command should have) or `user-caught` (the user found a problem first), and why, a cause from `INTERVENE_CAUSES` in `bin/swarm.sh`.

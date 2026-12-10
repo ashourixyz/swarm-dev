@@ -407,7 +407,7 @@ binary_run() {
       SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
       SWARMDEV_DIE_FILE="${die_file}" SWARMDEV_FIELDS_FILE="${fields_file}"
     for key in ${CONFIG_KEYS}; do
-      # As show_config gives them.
+      # As `swarm.sh config` shows them.
       case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; *) v="CFG_${key}" ;; esac
       export "SWARMDEV_CFG_${key}=${!v}"
       v="SRC_${key}"; export "SWARMDEV_SRC_${key}=${!v}"

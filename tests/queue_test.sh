@@ -115,10 +115,12 @@ watchrun() {
   printf '%s\n' "${stopped}${note}"
 }
 # nextq [step] [bash] — next's queued lines (none: "(none)"), after checking its step is [step] (default
-# wait conduct-e1); run with [bash] (default bash), its stderr in next.err.
+# wait conduct-e1), the first line past next's `lead <slug> is ready and holds ...` front lines; run
+# with [bash] (default bash), its stderr in next.err.
 nextq() {
   local out
   out="$(cd "${p}" && env -u SWARM_PROJECT HERDR_ENV=1 PATH="${ROOT}/bin:${PATH}" "${2:-bash}" "${SWARM}" next 2> "${ROOT}/next.err")"
+  out="$(sed '/^lead .* is ready and holds .*, exit: do its steps, then swarm.sh finish /d' <<< "${out}")"
   [[ "${out%%$'\n'*}" == "${1:-wait conduct-e1}" ]] || { echo "next's step is not ${1:-wait conduct-e1}: ${out}"; return; }
   grep '^queued: ' <<< "${out}" || echo "(none)"
 }
