@@ -9,19 +9,24 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/herdrwait"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
 
 // pollLoopArgs is how many arguments _poll-loop takes: <socket> <pane> <name> <first-ms> <slice-ms>
-// <deadline-ms> <since|-> <slug|-> <stall_minutes> <agents.tsv> <projects> <sessions>.
-const pollLoopArgs = 12
+// <deadline-ms> <since|-> <slug|-> <stall_minutes> <agents.tsv> <projects> <sessions> <idle|->.
+const pollLoopArgs = 13
 
 // pollLoopFailed is _poll-loop's exit code when herdr's event stream failed: it prints the
 // milliseconds left of the slice, for the caller to wait out on herdr agent wait.
 const pollLoopFailed = 2
 
-// pollLoopNone is the argument that says there is no since or no story.
+// pollLoopNone is the argument that says there is no since or no story, or that the wait is no wait
+// --idle.
 const pollLoopNone = "-"
+
+// pollLoopIdle is the last argument on a wait --idle.
+const pollLoopIdle = "idle"
 
 // The files _poll-loop reads under the project, as bash's EVENTS_LOG and PANE_DIR name them.
 const (
@@ -35,20 +40,21 @@ func init() {
 }
 
 // pollLoopCmd is the _poll-loop entry, `_poll-loop <socket> <pane> <name> <first-ms> <slice-ms>
-// <deadline-ms> <since|-> <slug|-> <stall_minutes> <agents.tsv> <projects> <sessions>`. It runs
+// <deadline-ms> <since|-> <slug|-> <stall_minutes> <agents.tsv> <projects> <sessions> <idle|->`. It runs
 // herdrwait.PollLoop on herdr's event stream at <socket> for <pane>: a first slice of <first-ms>, then
 // slices of <slice-ms>, none past <deadline-ms> (epoch milliseconds), for as long as each slice is
 // quiet. <name>'s session is the one <agents.tsv> records, its file in <sessions> and its logs under
-// <projects>, a glob. <since> and <slug> are a wait --stall's start and story. It exits 0 when a bash
+// <projects>, a glob. <since> and <slug> are a wait --stall's start and story. On a wait --idle the
+// loop also reads that session's log, the one _turn-over reads under <projects>, found again each slice. It exits 0 when a bash
 // pass is due, printing PollEnd.Seen (epoch seconds) and PollEnd.Sum on one line when it has them,
 // for pane_check, and nothing when not. When the stream fails it prints the
 // milliseconds left of the slice, then on the same line what it saw of the screen as above, and exits
-// pollLoopFailed. It writes no file. A wrong number of arguments, or a number that is not one, fails
-// with one line and exitUsage.
+// pollLoopFailed. It writes no file. A wrong number of arguments, a number that is not one, or a last
+// argument other than idle or -, fails with one line and exitUsage.
 func pollLoopCmd(c *call, runner iface.AgentRunner) int {
 	if len(c.args) != pollLoopArgs {
 		return c.die(exitUsage, "_poll-loop takes <socket> <pane> <name> <first-ms> <slice-ms> <deadline-ms> "+
-			"<since|-> <slug|-> <stall_minutes> <agents.tsv> <projects> <sessions>, and was given "+
+			"<since|-> <slug|-> <stall_minutes> <agents.tsv> <projects> <sessions> <idle|->, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	a := c.args
@@ -59,6 +65,9 @@ func pollLoopCmd(c *call, runner iface.AgentRunner) int {
 			return c.die(exitUsage, "_poll-loop: '"+s+"' is not a whole number")
 		}
 		nums = append(nums, n)
+	}
+	if a[12] != pollLoopIdle && a[12] != pollLoopNone {
+		return c.die(exitUsage, "_poll-loop: the last argument is idle or -, not '"+a[12]+"'")
 	}
 	name, log, projects := a[2], a[9], a[10]
 	w := herdrwait.PollWatch{
@@ -72,6 +81,9 @@ func pollLoopCmd(c *call, runner iface.AgentRunner) int {
 	}
 	if a[6] != pollLoopNone {
 		w.Since = a[6]
+	}
+	if a[12] == pollLoopIdle {
+		w.Log = func() string { return report.Logs{Store: c.store}.SessionLog(projects, w.Session, "") }
 	}
 	if a[7] != pollLoopNone {
 		w.Slug, w.StoryFile = a[7], c.frame.board+"/stories/"+a[7]+".md"

@@ -1,6 +1,6 @@
 package merge
 
-// The requeue mode, `requeue <owner/repo> <pr> <head> <base> <dequeue line>`: whether a PR the merge
+// The requeue mode, `requeue <owner/repo> <pr> <head> <base> <dequeue line> <board paths>`: whether a PR the merge
 // queue dropped on red checks may go back in the queue at the same head. queue_merge (bin/lib/merge.sh)
 // runs it once, on a `dequeued (failed_checks)` line, and requeues only when it exits 0. It is the Go's
 // own: no Python ci_gate had it.
@@ -13,6 +13,11 @@ package merge
 // those jobs name is one the PR's diff leaves alone, and each passed on the PR's own head. A red job
 // that names no failing test passes only as a roll-up: a job its workflow says needs one of the red
 // jobs that does, such as CI's `test`, which is red when a `test-shard` is.
+//
+// A board-only PR, whose every file is on <board paths> (merge.sh's board_paths, one a line) and none
+// a README.md, as behind judges the board's files, touches no test. CI's board-only gate runs no test
+// on its head, so nothing there could show one passed: requeue skips both of those checks for it, and
+// keeps every other one.
 
 import (
 	"context"
@@ -33,11 +38,19 @@ const (
 	requeueNo  = 1 // not one: stop as the dequeue stops
 )
 
-// requeueArgs is how many arguments requeue reads after <owner/repo>: <pr>, <head>, <base>, <dequeue line>.
-const requeueArgs = 4
+// requeueArgs is how many arguments requeue reads after <owner/repo>: <pr>, <head>, <base>, <dequeue
+// line>, <board paths>.
+const requeueArgs = 5
 
 // requeueUsage is requeue's error for a command line short of its arguments.
-const requeueUsage = "requeue takes <owner/repo> <pr> <head> <base> <dequeue line>"
+const requeueUsage = "requeue takes <owner/repo> <pr> <head> <base> <dequeue line> <board paths>"
+
+// requeueFlakeWord starts requeue's yes line for a PR that passed every check, and requeueBoardWord
+// the one for a board-only PR, whose tests did not run on its head.
+const (
+	requeueFlakeWord = "flake"
+	requeueBoardWord = "board-flake"
+)
 
 // The lines requeue reads in a job's log, once each line's timestamp and colour are off.
 var (
@@ -80,41 +93,72 @@ type requeueRed struct {
 type requeueWait struct {
 	h                   hostCalls
 	repo, n, head, base string
-	line                string // the dequeue line
+	line                string   // the dequeue line
+	board               []string // the board's paths, as merge.sh's board_paths gives them
 	logs                map[string]string
 	runs                map[string]requeueRunInfo
 	tests               map[string]*requeueTest
 	order               []string // the tests' names as first read, for the line
 }
 
-// requeueMode is requeue's arm: `flake <test>, <test>...` and exit 0, or `no <why>` and exit 1.
+// requeueMode is requeue's arm: `flake <test>, <test>...`, or `board-flake <test>, <test>...` for a
+// board-only PR, and exit 0; or `no <why>` and exit 1.
 func requeueMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) < requeueArgs {
 		return 0, errors.New(requeueUsage)
 	}
 	w := &requeueWait{h: hostCalls{d.Host}, repo: repo, n: args[0], head: args[1], base: args[2], line: args[3],
 		logs: map[string]string{}, runs: map[string]requeueRunInfo{}, tests: map[string]*requeueTest{}}
-	flakes, why, err := w.judge(context.Background())
+	for _, b := range strings.Split(args[4], "\n") { // outcome-scan: ok requeue's fifth argument, the board paths, not events.tsv's outcome
+		if b != "" {
+			w.board = append(w.board, b)
+		}
+	}
+	flakes, word, why, err := w.judge(context.Background())
 	if err != nil {
 		return 0, err
 	}
-	return requeueSay(d.Stdout, flakes, why), nil
+	return requeueSay(d.Stdout, word, flakes, why), nil
 }
 
-// requeueSay prints requeue's line and gives its exit: no and why when why is set, else the flakes.
-func requeueSay(out io.Writer, flakes []string, why string) int {
+// requeueSay prints requeue's line and gives its exit: no and why when why is set, else word and the
+// flakes.
+func requeueSay(out io.Writer, word string, flakes []string, why string) int {
 	// The exit says what requeue found; a stdout that cannot take the line cannot be told so either.
 	if why != "" {
 		_, _ = fmt.Fprintln(out, "no "+why)
 		return requeueNo
 	}
-	_, _ = fmt.Fprintln(out, "flake "+strings.Join(flakes, ", "))
+	_, _ = fmt.Fprintln(out, word+" "+strings.Join(flakes, ", "))
 	return requeueYes
 }
 
-// judge gives the failing tests when the dequeue was a flake, or why it was not one. A gh read that
-// fails is an error, which stops the merge as a refusal does.
-func (w *requeueWait) judge(ctx context.Context) ([]string, string, error) {
+// judge gives the failing tests and the yes line's word when the dequeue was a flake, or why it was
+// not one. A gh read that fails is an error, which stops the merge as a refusal does.
+func (w *requeueWait) judge(ctx context.Context) ([]string, string, string, error) {
+	flakes, why, err := w.flakes(ctx)
+	if why != "" || err != nil {
+		return nil, "", why, err
+	}
+	files, why, err := w.files(ctx)
+	if why != "" || err != nil {
+		return nil, "", why, err
+	}
+	if requeueBoardOnly(files, w.board) {
+		return flakes, requeueBoardWord, "", nil
+	}
+	if why, err := w.untouched(ctx, files); why != "" || err != nil {
+		return nil, "", why, err
+	}
+	if why, err := w.passedOnHead(ctx); why != "" || err != nil {
+		return nil, "", why, err
+	}
+	return flakes, requeueFlakeWord, "", nil
+}
+
+// flakes gives the failing tests when every red check on the merge group's commit names them or rolls
+// up into one that does, or why it is no flake.
+func (w *requeueWait) flakes(ctx context.Context) ([]string, string, error) {
 	sha, why, err := w.group(ctx)
 	if why != "" || err != nil {
 		return nil, why, err
@@ -124,12 +168,6 @@ func (w *requeueWait) judge(ctx context.Context) ([]string, string, error) {
 		return nil, why, err
 	}
 	if why, err := w.rollUps(ctx, sha, reds); why != "" || err != nil {
-		return nil, why, err
-	}
-	if why, err := w.untouched(ctx); why != "" || err != nil {
-		return nil, why, err
-	}
-	if why, err := w.passedOnHead(ctx); why != "" || err != nil {
 		return nil, why, err
 	}
 	return w.order, "", nil
@@ -273,16 +311,15 @@ func requeueRollsUp(jobs []requeueJob, r requeueRed, reds []requeueRed) bool {
 	})
 }
 
-// untouched is why it is no flake when the PR's diff touches a failing test: the file itself, or a
-// file in the folder of a Go package. It reads the PR's files as the compare of base...head gives
-// them, a renamed file's old path too, and go.mod at the head for the module's path.
-func (w *requeueWait) untouched(ctx context.Context) (string, error) {
+// files is the PR's files as the compare of base...head gives them, a renamed file's old path too, or
+// why it is no flake: a compare that may have cut its list short.
+func (w *requeueWait) files(ctx context.Context) ([]string, string, error) {
 	list, err := w.h.filesCompare(ctx, filesCall{repo: w.repo, base: w.base, sha: w.head})
 	if err != nil {
-		return "", err
+		return nil, "", err
 	}
 	if len(list) >= compareFiles {
-		return fmt.Sprintf("the compare of %s with %s lists %d files, so it may not list them all", w.base, cutRunes(w.head, shortSHA), len(list)), nil
+		return nil, fmt.Sprintf("the compare of %s with %s lists %d files, so it may not list them all", w.base, cutRunes(w.head, shortSHA), len(list)), nil
 	}
 	var files []string
 	for _, f := range list {
@@ -294,6 +331,13 @@ func (w *requeueWait) untouched(ctx context.Context) (string, error) {
 			}
 		}
 	}
+	return files, "", nil
+}
+
+// untouched is why it is no flake when one of the PR's files touches a failing test: the file itself,
+// or a file in the folder of a Go package. It reads go.mod at the head for the module's path.
+func (w *requeueWait) untouched(ctx context.Context, files []string) (string, error) {
+	var err error
 	module := ""
 	for _, name := range w.order {
 		t := w.tests[name]
@@ -318,6 +362,18 @@ func (w *requeueWait) untouched(ctx context.Context) (string, error) {
 		}
 	}
 	return "", nil
+}
+
+// requeueBoardOnly reports whether the PR's files are all on the board: each on board's paths, as
+// onBoard reads them, and none a README.md, which a test may check. With no file or no board it is
+// false.
+func requeueBoardOnly(files, board []string) bool {
+	if len(files) == 0 || len(board) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(files, func(f string) bool {
+		return f[strings.LastIndexByte(f, '/')+1:] == behindReadme || !onBoard(f, board)
+	})
 }
 
 // requeueDir is pkg's folder in the module: "" for the module's own root package, and false for a

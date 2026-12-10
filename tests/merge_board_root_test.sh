@@ -101,7 +101,7 @@ case "$1 $2" in
       */commits/*/status*) serve "${sha}.status" ;;
       *event=merge_group*) serve mgruns ;;
       */actions/runs*) sha="${path#*head_sha=}"; serve "${sha%%&*}.runs" ;;
-      # --slurp (merge_gone's read) wraps the one page in a list of pages.
+      # --slurp (the epic guard's read) wraps the one page in a list of pages.
       */pulls/*/files*) case " $* " in *" --slurp "*) out="$(serve files)" || exit 1; echo "[${out}]" ;; *) serve files ;; esac ;;
       # The PR's commits, through merge's --jq filter: one plain commit at ${FX}/head, so no merge to scan.
       */pulls/*/commits*) q=.; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done

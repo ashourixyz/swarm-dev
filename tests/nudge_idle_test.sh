@@ -8,9 +8,12 @@
 # file's form. Then it runs each distinct form, its placeholders filled and its wait cut to a few seconds from the default hour, against stub builders. One busy past the
 # wait's timeout, one whose session is gone (wait exits 0 on gone) and, for the brief's form, one whose
 # wait --stall ends stalled and one whose stall finds another step-up running (stepping up:, exit 0)
-# get no tell attempt: no tell:nudge row in events.tsv, no herdr prompt. An idle one is told. A form that
-# drops the wait, its && or --idle tries a tell on a builder that is not idle (tell queues it or
-# refuses it, and logs the row either way), so the test goes red.
+# get no tell attempt: no tell:nudge row in events.tsv, no herdr prompt. An idle one is told. So is one
+# at its prompt with a background shell running, as tell itself reads it: Claude Code lists it busy, its
+# session log ends on the reply that ended its turn, and wait --idle prints idle at once. One mid tool
+# call (its log ends on the call) stays busy to the timeout, and a tell sent to it straight is queued:
+# wait and tell agree on both. A form that drops the wait, its && or --idle tries a tell on a builder
+# that is not idle (tell queues it or refuses it, and logs the row either way), so the test goes red.
 # herdr, claude and gh are stubs on PATH, and so is swarm.sh, which runs this checkout's.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -121,20 +124,34 @@ check "every nudge instruction in commands/swarm.md is wait --idle, then tell, i
 
 # --- Run the forms. Builders, each in a pane this project recorded: nb-busy busy throughout, nb-stall
 # busy with no sign of life in its worktree for two hours, nb-gone listed by herdr with no Claude
-# session left, nb-idle idle.
+# session left, nb-idle idle, nb-bg busy at its prompt with a background shell running (its turn over),
+# nb-tool busy in a tool call.
 "${GIT[@]}" init -q "${ROOT}/svc"
 item "${p}/docs/stories/nb-stall.md" "status: ready" "kind: code" "repo: svc" "epic: e"
 old=$(($(date +%s) - 7200))
 "${GIT[@]}" init -q "${ROOT}/svc-wt/nb-stall"
 GIT_COMMITTER_DATE="@${old}" "${GIT[@]}" -C "${ROOT}/svc-wt/nb-stall" commit -q --allow-empty -m old
 n=1
-for b in nb-busy nb-stall nb-gone nb-idle; do
+for b in nb-busy nb-stall nb-gone nb-idle nb-bg nb-tool; do
   printf 'w:%s %s\n' "${n}" "${b}" > "${p}/.swarm/state/${b}"
   printf '2026-10-28\tcode\t%s\tclaude\topus\thigh\ts-%s\n' "${b}" "${b}" >> "${p}/.swarm/agents.tsv"
   n=$((n + 1))
 done
-printf 'nb-busy w:1 working\nnb-stall w:2 working\nnb-gone w:3 idle\nnb-idle w:4 idle\n' > "${ROOT}/agents"
-echo '[{"sessionId":"s-nb-busy","status":"busy"},{"sessionId":"s-nb-stall","status":"busy"},{"sessionId":"s-nb-idle","status":"idle"}]' > "${CLAUDE_STUB_AGENTS}"
+printf 'nb-busy w:1 working\nnb-stall w:2 working\nnb-gone w:3 idle\nnb-idle w:4 idle\nnb-bg w:5 done\nnb-tool w:6 working\n' > "${ROOT}/agents"
+echo '[{"sessionId":"s-nb-busy","status":"busy"},{"sessionId":"s-nb-stall","status":"busy"},{"sessionId":"s-nb-idle","status":"idle"},
+  {"sessionId":"s-nb-bg","status":"busy"},{"sessionId":"s-nb-tool","status":"busy"}]' > "${CLAUDE_STUB_AGENTS}"
+# Their session logs. nb-bg launched its tests in the background a moment ago (no task notification
+# since, so the shell is live) and ended its turn; nb-tool's last entry is a Bash call with no result yet.
+mkdir -p "${CLAUDE_PROJECTS_DIR}/p"
+at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+cat > "${CLAUDE_PROJECTS_DIR}/p/s-nb-bg.jsonl" <<JSONL
+{"type":"assistant","timestamp":"${at}","message":{"model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test","run_in_background":true}}]}}
+{"type":"user","timestamp":"${at}","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"Command running in background with ID: b1"}]},"toolUseResult":{"stdout":"","backgroundTaskId":"b1"}}
+{"type":"assistant","timestamp":"${at}","message":{"model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"The tests run in the background."}]}}
+JSONL
+cat > "${CLAUDE_PROJECTS_DIR}/p/s-nb-tool.jsonl" <<JSONL
+{"type":"assistant","timestamp":"${at}","message":{"model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test"}}]}}
+JSONL
 
 # distinct <file> — the distinct forms <file> gives, each placeholder made <slug> or <file>, one per line.
 distinct() {
@@ -186,6 +203,10 @@ common() {
     "$(nudge "$1" nb-gone)|$(tells nb-gone)|$(prompts nb-gone)"
   check "an idle builder is told the nudge" "idle|exit 0|ok|1" \
     "$(nudge "$1" nb-idle)|$(tells nb-idle)|$(prompts nb-idle)"
+  check "a builder at its prompt with a background shell running (busy, its turn over): wait --idle prints idle, and the tell goes" \
+    "idle|exit 0|ok|1" "$(nudge "$1" nb-bg)|$(tells nb-bg)|$(prompts nb-bg)"
+  check "a builder mid tool call (busy, its log ends on the call): the wait fails, and no tell is tried" "busy|exit 1||0" \
+    "$(nudge "$1" nb-tool)|$(tells nb-tool)|$(prompts nb-tool)"
 }
 while IFS= read -r form; do
   [[ -n "${form}" ]] || continue
@@ -206,6 +227,12 @@ while IFS= read -r form; do
   echo "     swarm.md form: ${form}"
   common "${form}"
 done < "${ROOT}/forms-lead"
+
+# tell on its own, with no wait before it, reads nb-tool as the wait did: busy, so it queues the nudge.
+fresh; echo "carry on (nb-tool)" > "${ROOT}/nudge-nb-tool.md"
+told="$(run tell nb-tool nudge "${ROOT}/nudge-nb-tool.md")" || true
+told="${told%%$'\n'*}"; told="${told%% *}"
+check "a builder mid tool call: tell queues the nudge, as wait --idle reads it busy" "queued:|0" "${told}|$(prompts nb-tool)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

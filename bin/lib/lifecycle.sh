@@ -28,10 +28,11 @@ origin_has() {
   return "${rc}"
 }
 
-# board_read base|head <path> — epic_unticketed's reader for board_pr open: <path> at origin/<base>, or
+# board_read base|head <path> — story_taken's reader for board_pr open: <path> at origin/<base>, or
 # in the worktree <wt> (board_pr's locals); fails 1 when it is absent and 2 when it cannot be read.
 # board_read from <path> — the old path of the rename to <path> in board_pr's local changes
-# (board_changes), or nothing. board_read ref — origin/<base>, which open has fetched (stage_gate's).
+# (board_changes), or nothing. board_read ref — origin/<base>, which open has fetched. The epic guard
+# reads the same ends in the binary, from the locals open hands it (epic_unticketed's board reader).
 board_read() {
   local t
   if [[ "$1" == from ]]; then
@@ -189,15 +190,16 @@ board_pr() {
       slug_list active > /dev/null \
         || die "board-pr: the binary's _reader slug-list cannot run, so whether an epic goes active with no ticket cannot be checked; nothing was pushed"
       # An epic that goes active with no ticket is refused before anything is pushed. Checked outside
-      # the $(...), where a die would not stop this.
-      f="$(epic_unticketed board_read "${files}")" || die "board-pr: ${f}"
+      # the $(...), where a die would not stop this. The guard reads the base at origin/<base> and the
+      # head in the worktree, its renames from changes.
+      f="$(epic_unticketed board "${wt}" "${base}" "${changes}" "${files}")" || die "board-pr: ${f}"
       if [[ -n "${f}" ]]; then
         # The first epic; after a tab, the clause naming the deleted epic whose agreed: it carries.
         f="${f%%$'\n'*}"; why=""; [[ "${f}" != *$'\t'* ]] || { why="${f#*$'\t'}"; f="${f%%$'\t'*}"; }
         die "board-pr: ${f} goes active with no ticket (agreed: within the last ${AGREED_MAX_AGE} days, parent:, hld: of an agreed HLD granting epics, or lead_epics = on)${why}; commit it as status: draft first, then run /swarm-dev:epic ${f}"
       fi
       # So is one that goes active above the stage the base allows, whatever lead_epics says.
-      f="$(stage_gate board_read "${files}")" || die "board-pr: ${f}"
+      f="$(stage_gate board "${wt}" "${base}" "${changes}" "${files}")" || die "board-pr: ${f}"
       [[ -z "${f}" ]] || die "board-pr: ${f}"
       # A plan writes over no story another plan owns, unless its body names the fold (story_taken).
       if [[ "$(board_pr_kind "${name}" "${wt}${rel:+/${rel%/}}")" == plan ]]; then
@@ -7720,7 +7722,9 @@ watch_lines() {
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
 # lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
 # wait ends 0 on anything but idle or done (auth, waiting, gone, stepped up: or stepping up:), so
-# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. On a conductor,
+# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. Its wait_agent
+# runs with WAIT_IDLE set, so a builder whose turn is over as tell reads it (turn_idle) ends the wait
+# idle, though background shells keep its session busy. On a conductor,
 # --idle also ends the wait with idle or done, report or not, once its turn is over with no background task live
 # (wait_conductor's idle, turn_stopped). --past <sha>,
 # on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
@@ -7757,7 +7761,7 @@ wait_command() {
     return "${rc}"
   elif [[ -z "${idle}" ]]; then wait_agent "${n}" "${2:-3600000}" "${stall}"
   else
-    rc=0; out="$(wait_agent "${n}" "${2:-3600000}" "${stall}")" || rc=$?
+    rc=0; out="$(WAIT_IDLE=idle wait_agent "${n}" "${2:-3600000}" "${stall}")" || rc=$?
     [[ -z "${out}" ]] || printf '%s\n' "${out}"
     [[ ${rc} -eq 0 ]] || return "${rc}"
     [[ "${out##*$'\n'}" =~ ^(idle|done)$ ]] || return "${WAIT_NOT_IDLE}"

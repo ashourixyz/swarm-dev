@@ -1333,17 +1333,26 @@ git -C "${W}" checkout -q -b own main; git -C "${W}" rm -q docs/stories/s.md; gi
 on "${W}" main; printf '%s\n' 'status: ready' 'fix: true' x | put "${W}" docs/stories/s.md; git -C "${W}" push -q "${O}" main
 on "${W}" own; git -C "${W}" merge -q --no-ff --no-commit main >/dev/null 2>&1 || true
 rm -f "${W}/docs/stories/s.md"; git -C "${W}" add -A; git -C "${W}" commit -q --no-edit; OWNM="$(git -C "${W}" rev-parse HEAD)"
-pull "${OWNM}"; echo '{"nameWithOwner":"acme/widget"}' > "${ROOT}/origin.json"
+# gh names P's origin Acme/Widget, in its own case, and its calls are counted from here.
+pull "${OWNM}"; echo '{"nameWithOwner":"Acme/Widget"}' > "${ROOT}/origin.json"; : > "${ROOT}/gh.log"
 check "dropped-lines --story s: the head deletes docs/stories/s.md, main's new line in it is no drop: exit 0" \
   "exit 0" "$(DL_STORY=s dl "${OWNM}")"
 check "dropped-lines with no --story (a board or lead PR): the same line prints, exit 1" \
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(dl "${OWNM}")"
 check "dropped-lines --story t, another story: the same line prints, exit 1" \
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(DL_STORY=t dl "${OWNM}")"
-echo '{"nameWithOwner":"acme/board"}' > "${ROOT}/origin.json"
+# origin_repo keeps gh's name for P's origin (.swarm/repo-names) as gh gave it, and prints it in lower
+# case from there as it does from gh. If someone prints the kept name as it is kept, the first check goes
+# red: the story's own file is not known as the PR's. If someone drops the read of the kept name, the
+# second does.
+check "dropped-lines --story s again, P's name read as kept (Acme/Widget): still the PR's own story, exit 0" \
+  "exit 0" "$(DL_STORY=s dl "${OWNM}")"
+check "dropped-lines --story three times, P's origin unchanged: one gh repo view" 1 "$(grep -c '^repo view' "${ROOT}/gh.log")"
+# gh names P's origin anew from here: drop the name origin_repo kept for that URL (.swarm/repo-names).
+echo '{"nameWithOwner":"acme/board"}' > "${ROOT}/origin.json"; rm -f "${P}/.swarm/repo-names"
 check "dropped-lines --story s, the PR's repo not the board's (gh names P's origin acme/board): the line prints, exit 1" \
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(DL_STORY=s dl "${OWNM}")"
-rm -f "${ROOT}/origin.json"
+rm -f "${ROOT}/origin.json" "${P}/.swarm/repo-names"
 check "dropped-lines --story s, gh unable to name P's repo: the line prints, exit 1" \
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(DL_STORY=s dl "${OWNM}")"
 

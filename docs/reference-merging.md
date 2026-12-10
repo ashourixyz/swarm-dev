@@ -255,7 +255,7 @@ sets an epic `active` with no ticket, as `board-pr open` does (§ The lead), or 
 its stage ([§ Writing an epic](reference-planning.md#writing-an-epic), Staged epics). Once the head is green,
 it reads each epic and HLD through gh at the PR's base branch and head SHA; for a story PR it first
 lists the PR's files at that head. A renamed epic is read at its old path on the base (GitHub's
-`previous_filename`), as `board-pr open` reads it: its `agreed:` is compared under any heading, its `active` carries over only while the heading is the same. An `agreed:` date that an epic the PR removes or renames away had on the base is no ticket for any epic the PR sets `active`, including one GitHub lists as added, and the refusal names the deleted epic. § The lead says what to do when two epics were agreed the same day. The epic guard's list of the PR's files (`merge_files`) is read once per merge, within `BASE_MOVED_WAIT`, and read again only after a transient gh error, as the pinned list is. Any read error refuses, as does a 404 at the head on a file the PR
+`previous_filename`), as `board-pr open` reads it: its `agreed:` is compared under any heading, its `active` carries over only while the heading is the same. An `agreed:` date that an epic the PR removes or renames away had on the base is no ticket for any epic the PR sets `active`, including one GitHub lists as added, and the refusal names the deleted epic. § The lead says what to do when two epics were agreed the same day. The epic guard's list of the PR's files is read once per merge, within `BASE_MOVED_WAIT`, and read again only after a transient gh error, as the pinned list is. Any read error refuses, as does a 404 at the head on a file the PR
 does not remove or rename away. For a story PR each of those reads, the file list included, stops after
 60 seconds (`BASE_MOVED_WAIT`) and refuses the same way. For a `--board` PR the epic and HLD reads and the
 epic guard's file list stop there; the path list `--board` checks first has no limit. A read cut off that
@@ -783,6 +783,7 @@ It was a flake when every red check on the merge group's commit is an Actions jo
 A failing test is a file `scripts/test.sh` prints as `FAIL <file> <n>s` or `TIMEOUT <file> after <n>s`, or a Go package `go test` prints as `FAIL <package> <time>`.
 A Go package counts as changed when the PR changes any file under its folder, and a package that did not build is never a flake.
 A red job whose log names no failing test passes only when its workflow says it `needs:` a red job of the same run that names one, as CI's `test` needs `test-shard`.
+A board-only PR, whose every file is on the board's paths and none a `README.md`, changes no test, and its failing tests need not have passed on its head, since CI runs no test there.
 `merge` then logs `merge requeued (flake: <tests>)`, takes the merge lock again and enqueues the same head, and a second dequeue fails as the first would have.
 When the check finds no flake, `merge` prints `not requeued: <why>` and fails as before, and so does any other dequeue, without that line.
 A release never requeues: it joins only an empty queue.
