@@ -4311,18 +4311,22 @@ watch_scope() {
 }
 
 # repo_slug <name> — the repo's owner/name, from its own origin: repos on one board need not share an
-# owner. Under next its read goes through the report cache (cached_read). Prints why and fails when
+# owner. Under next the read of a repo with an origin goes through the report cache (cached_read). Prints why and fails when
 # there is no such repo or it has no GitHub origin; when the read was cut at a report's deadline
 # (report_read's 142, under next's next_reads), which says nothing of the origin, it says so and
 # returns 142.
 repo_slug() {
   local src rc=0 argv origin
   src="$(repo_dir "$1")" || { echo "watch $1: ${src}"; return 1; }
-  # An empty origin would drop out of the split below, and gh repo view would read the working folder's.
   origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || origin=""
-  [[ -n "${origin}" ]] || { echo "no GitHub origin for ${src}"; return 1; }
-  IFS=$'\t' read -r -a argv <<< "$(origin_read "${origin}")"
-  cached_read "${argv[@]}" || rc=$?
+  if [[ -z "${origin}" ]]; then
+    # An empty origin would drop out of origin_read's split, leaving gh repo view to read the working
+    # folder's repo: gh is asked of "" itself, uncached, as before the cache.
+    gh repo view "" --json nameWithOwner -q .nameWithOwner || rc=$?
+  else
+    IFS=$'\t' read -r -a argv <<< "$(origin_read "${origin}")"
+    cached_read "${argv[@]}" || rc=$?
+  fi
   (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
   (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
 }
