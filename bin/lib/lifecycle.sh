@@ -922,8 +922,8 @@ step_up() {
   # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
   # longer knows (one of LEGACY_BUILDER_ROLES), an env: name not set here, an untrusted folder, a /goal,
   # a worktree git cannot read (which exits with git's status: a refusal, not a failure partway).
-  role="$(step_role "${fromrole}" "${to}")"
-  (policy "${role}") >/dev/null 2>&1 \
+  role="$(step_role "${fromrole}" "${to}")" || die "step-up: swarm.sh policy could not be read (see above); nothing was closed"
+  (binary_run policy "${role}") >/dev/null 2>&1 \
     || die "step-up: ${slug}'s build is ${fromrole}, which steps up as ${role}, a role nothing starts now; nothing was closed"
   names="$(story_env "${f}")" || die "${names}"
   require_trusted "${wt}"; goal_preflight "${slug}" "${src}"; git -C "${wt}" rev-parse --git-dir >/dev/null
@@ -1447,10 +1447,11 @@ RESTART_BASE=""
 # too old), and an origin whose default branch cannot be read (base_for, into RESTART_BASE).
 # restart_build's check runs it too, so upgrade hears of them before it stops a builder.
 restart_fresh_ready() {
-  (policy "$3") >/dev/null 2>&1 \
+  local line
+  line="$(binary_run policy "$3" 2>/dev/null)" \
     || die "restart: $1's last build ran as $3, a role nothing starts now; nothing was started"
   goal_preflight "$1" "$2"
-  if [[ "$(policy "$3" | cut -d' ' -f1)" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
+  if [[ "${line%% *}" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
   RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
 }
 
@@ -1502,7 +1503,7 @@ step_due() {
 }
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
-# min_model, which policy() starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
+# min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
 ladder_next() {
   local m r rank floor
   rank="$(model_rank "$1")" || return 1

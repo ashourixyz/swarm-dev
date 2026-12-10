@@ -54,7 +54,9 @@ timed() (
   local SWARM_HOME="${REPO}" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""
   die() { echo "die: $*"; exit 1; }
   json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-  policy() { echo "codex gpt-5 high"; }
+  # The binary's policy entry, stubbed; every other entry runs the real binary_run.
+  local real; real="$(declare -f binary_run)"; eval "binary_run_real${real#binary_run}"
+  binary_run() { if [[ "$1" == policy ]]; then echo "codex gpt-5 high"; else binary_run_real "$@"; fi; }
   agent_name() { echo "$1"; }
   free_agent_name() { :; }
   next_pane() { echo w:1; }

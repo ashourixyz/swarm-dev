@@ -639,49 +639,15 @@ base_for() {
   echo "${b}"
 }
 
-# The model and effort for each role. This is the one place the policy lives
-# (docs/reference-models.md § Model and effort explains the reasoning). ROLE_GROUPS lists every role policy
-# knows, by group: the usage message reads it. A role whose model is one of LADDER_MODELS below min_model
-# runs on min_model at its own effort; any other model (codex's, a full model name in fallback_reviewer)
-# is left as it is.
+# ROLE_GROUPS: every role, by group, as internal/policy's table lists them; the binary's policy entry
+# gives each role's model and effort (`binary_run policy <role>`). internal/policy's tests pin the two
+# lists, and its ladder to LADDER_MODELS below, by running bash over this line.
 ROLE_GROUPS="design:epic,epic-review,hld,hld-review,hld-lead planning:survey,lead,skeptic,critic,codex building:code,code-risky,code-sonnet,docs,chore,escalate conducting:conduct,review,review-fallback"
-roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r//,/ }"; echo "${r# }"; }
 # BUILDER_ROLES: the building group, the roles that build a story (outcomes, builder_subagent_model),
 # plus LEGACY_BUILDER_ROLES: roles nothing starts now, kept so agents.tsv's past builds still count.
 # They are in neither policy nor the ladder.
 LEGACY_BUILDER_ROLES="verify"
 BUILDER_ROLES="${ROLE_GROUPS#*building:}"; BUILDER_ROLES="${BUILDER_ROLES%% *}"; BUILDER_ROLES="${BUILDER_ROLES//,/ } ${LEGACY_BUILDER_ROLES}"
-policy() {
-  local line model below=" ${LADDER_MODELS} "
-  # shellcheck disable=SC2154 # CFG_risky_effort and CFG_min_model are set from bin/settings/ by load_settings
-  case "$1" in
-    epic)       line="claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
-    epic-review) line="claude fable xhigh" ;;  # attacks the finished draft before it is agreed
-    hld)        line="claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
-    hld-review) line="claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
-    hld-lead)   line="claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
-    survey)     line="claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
-    lead)       line="claude opus xhigh" ;;    # one decomposition decides the whole epic
-    skeptic)    line="claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
-    critic)     line="claude opus high" ;;
-    codex)      line="codex default high" ;;   # a different model family, read-only
-    code)       line="claude opus high" ;;
-    code-risky) line="claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
-    code-sonnet) line="claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
-    docs)       line="claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
-    chore)      line="claude haiku medium" ;;  # mechanical edits with a checkable result
-    escalate)   line="claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
-    conduct)    line="claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
-    review)     line="claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
-    review-fallback) line="claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
-    *) die "unknown role '$1' ($(roles))" ;;
-  esac
-  # The models below the floor, each between spaces; builtins only, so a policy read starts no process.
-  below="${below%%" ${CFG_min_model} "*} "
-  model="${line#* }"; model="${model%% *}"
-  [[ "${below}" != *" ${model} "* ]] || line="${line%% *} ${CFG_min_model} ${line##* }"
-  echo "${line}"
-}
 
 # LADDER_MODELS: the models a building role runs on, low to high (the policy's). escalate_ladder names
 # some of them, each once and rising, so a step-up never steps down or back; a build on a model below
@@ -707,13 +673,15 @@ done
 # step_role <role> <model> — the role a step-up from a build of <role> starts on <model>: escalate on
 # escalate's model (the ladder's Fable rung); a code build (code-sonnet, code, code-risky) code-sonnet
 # on code-sonnet's model and code on any other; any other (docs, chore) its own role, which start_agent
-# runs on <model>.
+# runs on <model>. Fails, with nothing on stdout, when a policy read fails.
 step_role() {
   local m
-  read -r _ m _ <<< "$(policy escalate)"
+  m="$(binary_run policy escalate)" || return 1
+  read -r _ m _ <<< "${m}"
   if [[ "$2" == "${m}" ]]; then echo escalate; return; fi
   case "$1" in
-    code|code-sonnet|code-risky) read -r _ m _ <<< "$(policy code-sonnet)"; if [[ "$2" == "${m}" ]]; then echo code-sonnet; else echo code; fi ;;
+    code|code-sonnet|code-risky) m="$(binary_run policy code-sonnet)" || return 1; read -r _ m _ <<< "${m}"
+      if [[ "$2" == "${m}" ]]; then echo code-sonnet; else echo code; fi ;;
     *) echo "$1" ;;
   esac
 }
@@ -861,7 +829,6 @@ dispatch() {
   [[ "${cmd}" == _* ]] || lead_rename
   if is_ported "${cmd}"; then binary_run "${cmd}" "$@"; return; fi
   case "${cmd}" in
-    policy) policy "${1:?role}" ;;
     agent)  require_herdr; agent_cmd "$@" ;;
     story)  require_herdr; [[ $# -le 2 ]] || die "story: too many arguments: $*"
             if [[ "${1:-}" == --strict ]]; then build_story "${2:?slug}" strict

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# roles_test.sh — every role in ROLE_GROUPS is started by something: a `swarm.sh agent` line in
+# roles_test.sh — every role swarm.sh policy knows is started by something: a `swarm.sh agent` line in
 # commands/*.md that passes it literally, a role `x` in a command file whose agent line takes
 # <role>, a start_agent call in bin/swarm.sh or bin/lib/*.sh that passes it literally, or
-# `swarm.sh _role` for a fixture story. A role policy() knows that nothing starts is dead weight, or a missing caller.
+# `swarm.sh _role` for a fixture story. A role the policy knows that nothing starts is dead weight, or a missing caller.
+# And every role one of those starts is one the policy knows, or its start dies.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -18,7 +19,7 @@ mkdir -p "${tmp}/docs/stories" "${tmp}/.claude/swarm"
 printf '%s\n' "sonnet_share = 4" "escalate_after = 2" > "${tmp}/.claude/swarm/config"
 swarm() { (cd "${tmp}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" "$@" 2>&1); }
 
-# The roles come from the die text of an unknown role, which lists roles(): "unknown role 'x' (a b c)".
+# The roles come from the die text of an unknown role, which lists them all: "unknown role 'x' (a b c)".
 roles="$({ swarm policy no-such-role || true; } | sed -n "s/^.*unknown role 'no-such-role' (\(.*\))\$/\1/p" | tr ' ' '\n')"
 [[ -n "${roles}" ]] || { echo "FAIL swarm.sh policy no-such-role listed no roles"; exit 1; }
 
@@ -54,8 +55,8 @@ story a "kind: chore"
 story a "kind: code" "attempts: 2"
 
 fails=0
-# Every role swarm.sh lists is one policy answers for, as "<cli> <model> <effort>". A role in
-# ROLE_GROUPS with no policy arm, or a policy arm the list lacks, fails here.
+# Every role swarm.sh lists is one policy answers for, as "<cli> <model> <effort>". A listed role
+# with no line of that shape fails here.
 for r in ${roles}; do
   if out="$(swarm policy "${r}")" && [[ "${out}" =~ ^[a-z]+\ [a-z0-9.-]+\ [a-z]+$ ]]; then
     echo "ok   swarm.sh policy ${r} prints ${out}"
@@ -75,6 +76,15 @@ for r in ${roles}; do
     echo "ok   ${r} is reached"
   else
     echo "FAIL ${r}: no command, start_agent call or _role starts it"; fails=$((fails + 1))
+  fi
+done
+# The other way: every role something starts is one swarm.sh policy lists, since a start of a role
+# policy does not know dies at the start.
+for r in $(sort -u <<< "${reached}"); do
+  if grep -qx -- "${r}" <<< "${roles}"; then
+    echo "ok   ${r}, which something starts, is listed"
+  else
+    echo "FAIL ${r}: something starts it, but swarm.sh policy does not list it"; fails=$((fails + 1))
   fi
 done
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
