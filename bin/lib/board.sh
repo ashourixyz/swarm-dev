@@ -966,7 +966,7 @@ idle_epic_lines() {
     f="${files[i]}"; st="${sts[i]}"; slug="${f##*/}"; slug="${slug%.md}"
     case "${st}" in
       draft|later)
-        [[ "${staged}" != *$'\n'"${slug} "* ]] || continue
+        [[ "${staged}" != *$'\n'"${slug} "* ]] || continue   # loose-match: ok a whole record's first field: a newline, the slug, a space
         v="$(stage_of "$(get_fm "${f}" stage)")"
         [[ "${v}" == - || "${v}" == "${current}" ]] || continue
         deps="$(story_deps "${f}")"
@@ -1470,7 +1470,7 @@ plannable_epics() {
   for f in "${files[@]}"; do
     held="$(epic_holding_deps "${f}")" || continue
     [[ -z "${held}" ]] || continue
-    [[ "${resuming}" != *$'\n'"${f}"$'\n'* ]] || continue
+    [[ "${resuming}" != *$'\n'"${f}"$'\n'* ]] || continue   # loose-match: ok a whole line: the file between newlines
     ! epic_built "$(basename "${f}" .md)" || continue
     basename "${f}" .md
   done
@@ -2988,9 +2988,9 @@ waiting_on_user() {
     # hld_due reads every epic, and each status and next runs this: hlds_due reads every HLD in one
     # start, once an HLD that is no draft needs it.
     [[ -n "${dues}" ]] || dues=$'\n'"$(hlds_due)"$'\n'
-    if hld_pr_open "${slug}" plan && [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]]; then waiting+="  plan PR awaiting merge: ${slug}"$'\n'
-    elif hld_pr_open "${slug}" finish && [[ "${dues}" == *$'\n'"finish ${f}"$'\n'* ]]; then waiting+="  finish PR awaiting merge: ${slug}"$'\n'
-    elif [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]] && why="$(hld_blocked "${f}")" && [[ -n "${why}" ]]; then waiting+="  hld cannot be planned: ${slug}, ${why}"$'\n'
+    if hld_pr_open "${slug}" plan && [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]]; then waiting+="  plan PR awaiting merge: ${slug}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
+    elif hld_pr_open "${slug}" finish && [[ "${dues}" == *$'\n'"finish ${f}"$'\n'* ]]; then waiting+="  finish PR awaiting merge: ${slug}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
+    elif [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]] && why="$(hld_blocked "${f}")" && [[ -n "${why}" ]]; then waiting+="  hld cannot be planned: ${slug}, ${why}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
     fi
   done < <(board hld)
   printf '%s' "${waiting%$'\n'}"
