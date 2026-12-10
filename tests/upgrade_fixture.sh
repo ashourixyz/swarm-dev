@@ -5,7 +5,8 @@
 # REPO, SWARM and H (its own mktemp root), and exports CLAUDE_CONFIG_DIR under it (sleep_scale_test
 # reads each test file for that). claude agents --json is a stub printing ${H}/claude.json; with
 # ${H}/flip ("<n> <sed expression>"), its calls after the n-th print it through the expression, and then
-# through ${H}/flip2's, the same way. gh is a stub on PATH (see it below). herdr is a stub on PATH: agent list reads ${H}/agents ("<name>
+# through ${H}/flip2's, the same way; its call numbered in ${H}/claudehang hangs for 40 seconds, then
+# logs "claude <n> woke", unless killed first. gh is a stub on PATH (see it below). herdr is a stub on PATH: agent list reads ${H}/agents ("<name>
 # <pane> <session>" lines), agent wait says idle at once, process-info shows ${H}/argv-<pane> (in folder
 # "${H}/wt <pane>") until one send-keys sends ctrl+c twice (then a shell), agent start reads a line of
 # its stdin, brings claude back, runs ${H}/onstart-<name> if there is one (an agent whose session is -
@@ -16,7 +17,8 @@
 # ${H}/slowstart exists, and while ${H}/hangstart does, for 2 minutes at most, ignoring a TERM, as a
 # prompt telling a conductor the upgrade stopped before it moved it does while ${H}/hangprompt exists;
 # agent list fails three times once ${H}/listfail exists, and always while ${H}/listdown does, and once
-# while ${H}/listfail1 does; agent list runs ${H}/onlist once, after printing, once the claude stub's
+# while ${H}/listfail1 does; agent list hangs for 40 seconds once while ${H}/listhang exists, then
+# logs "agent list woke", unless killed first; agent list runs ${H}/onlist once, after printing, once the claude stub's
 # call numbered in ${H}/arm has made ${H}/armed (each claude call logs "claude <n>"); a prompt telling
 # an agent it was restarted fails while ${H}/promptfail exists, and one telling it upgrade could not
 # restart it while ${H}/sayfail does. Every call is logged. Only the case's own run meets agent list's
@@ -76,6 +78,7 @@ case "$1 $2" in
   "agent list") if [ -n "${UPGRADE_TEST_RUN:-}" ] && [ "${UPGRADE_TEST_RUN}" = "$(cat "$H/run" 2>/dev/null)" ]; then mine=1; else mine=""; fi   # the case's own run
                 [ -z "$mine" ] || [ ! -e "$H/listdown" ] || exit 1
                 [ -z "$mine" ] || [ ! -e "$H/listfail1" ] || { rm -f "$H/listfail1"; exit 1; }
+                [ -z "$mine" ] || [ ! -e "$H/listhang" ] || { rm -f "$H/listhang"; sleep 40; echo "agent list woke" >> "$H/herdr.log"; }
                 if [ -n "$mine" ] && [ -e "$H/listfail" ]; then   # fails three times, then is gone
                   n=$(($(cat "$H/listfail.count" 2>/dev/null || echo 0) + 1)); echo "$n" > "$H/listfail.count"
                   [ "$n" -lt 3 ] || rm -f "$H/listfail" "$H/listfail.count"; exit 1; fi
@@ -113,6 +116,7 @@ cat >> "${H}/bin/claude" <<'STUB'
 n=$(($(cat "$H/claude.count" 2>/dev/null || echo 0) + 1)); echo "$n" > "$H/claude.count"
 echo "claude $n" >> "$H/herdr.log"
 [ "$n" != "$(cat "$H/arm" 2>/dev/null)" ] || touch "$H/armed"
+[ "$n" != "$(cat "$H/claudehang" 2>/dev/null)" ] || { sleep 40; echo "claude $n woke" >> "$H/herdr.log"; }
 j="$(cat "$H/claude.json")"
 [ ! -e "$H/flip" ] || [ "$n" -le "$(cut -d' ' -f1 "$H/flip")" ] || j="$(printf '%s' "$j" | sed "$(cut -d' ' -f2- "$H/flip")")"
 [ ! -e "$H/flip2" ] || [ "$n" -le "$(cut -d' ' -f1 "$H/flip2")" ] || j="$(printf '%s' "$j" | sed "$(cut -d' ' -f2- "$H/flip2")")"

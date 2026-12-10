@@ -120,6 +120,7 @@ SWARM_TIP	handoff	bin/lib/lifecycle.sh
 SWARM_UNBLOCK_SECONDS	seam	bin/lib/board.sh
 SWARM_UPDATE_WAIT	seam	bin/swarm.sh
 SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh
+SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_START_WAIT	seam	bin/lib/merge.sh
 SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh

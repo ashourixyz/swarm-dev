@@ -299,7 +299,7 @@ Agents already running stay on the old version until
 `swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session. A builder
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
-It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
 A builder with no session to resume starts fresh from a handover brief.
 

@@ -55,7 +55,7 @@ When the user has updated the plugin while a conductor runs, run `swarm.sh upgra
 epic, it moves every agent the project started). It moves them to the new version with `--resume`,
 so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
-It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
 Then it may print a `Lead notes on swarm-dev` report: your memory notes and CLAUDE.md lines that name swarm-dev, by id, each `covered`, `unclear` or `still needed` by the new version.
 It lists your own scripts too, as `script:` lines.

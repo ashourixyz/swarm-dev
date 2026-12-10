@@ -1152,6 +1152,8 @@ the run; its conductor hears it was skipped. All of them are named once, on one 
 <names>` line. When that first read of herdr's list fails, upgrade says the closed check did not
 run; when Claude Code's list cannot be read, it says the check skipped no agent for a gone session.
 Either way a session found gone later in the run is still skipped.
+Each read of herdr's agent list, and of Claude Code's list (`claude agents --json`), may take `SWARM_UPGRADE_READ_MS` (20 seconds); a value under 1000 is ignored.
+A read the deadline cuts off fails at once, on a line that names it and the deadline, and the run goes on.
 A skip holds only for the agent it saw, in that pane with that session. When a later round finds a
 new agent under the same name, in another pane or with another session (its conductor started it
 again), upgrade moves the new one and counts it as moved. It drops the name from the
@@ -1186,7 +1188,8 @@ since its brief names the old one, and that the restart stopped its background c
 `wait-pr`, a `codex-review`), to start again. The conductor goes last, told which builders were
 restarted, which were left and which were skipped as closed: restarted and told to carry on, or, if it was already on the new
 version or its restart failed before its claude exited, only told to carry on.
-Right after the closed check, before it acts on any agent, it prints `will move: <names>`: the agents in its scope on an older version, less those skipped as closed.
+Before the closed check, and before it acts on any agent, it prints `will move: <names>`: the agents in its scope on an older version, from herdr's list.
+A closed agent is named there too, then on the `skipped (closed):` line.
 With none, the line says `none` and why.
 When herdr's first read fails, the closed check does not run, and the line says `not known` instead of naming agents.
 A detached run's starter prints that line too, once the worker has written it to its log, waiting 30 seconds at most.
@@ -1594,7 +1597,7 @@ Each line carries `round=` and `verdict=` (`pass`, `decline-only`, or `held` on 
 After a plugin update, move a running epic's (or the backlog's) agents to the new version: its conductor writes a handover, then each agent, once idle, restarts in its pane with `--resume`, keeping its context.
 It runs detached, in rounds, until every agent is moved or 2 hours pass, logging to `.swarm/upgrade-<version>.log`; one runs per project.
 It prints each one's old and new version and never touches a worktree.
-Before it moves any agent, it prints a `will move:` line naming them, with closed agents left out.
+Before it moves any agent, and before its closed check, it prints a `will move:` line naming them.
 Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
 After those, it prints the lead's notes on swarm-dev, each covered, unclear or still needed by those releases (`swarm.sh _scar-review`, in [reference-lead.md](reference-lead.md#commands)), when any note names swarm-dev.
 It lists the lead's own scripts there too, with the swarm-dev command that now does each known one's job.
