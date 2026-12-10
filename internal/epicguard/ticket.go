@@ -1,7 +1,8 @@
-// Package epicguard decides whether an epic may go active, as bin/lib/board.sh's epic guard does.
+// Package epicguard decides whether an epic may go active, as bin/lib/board.sh's epic guard did.
 // ticket.go holds the tickets an epic set active must carry. It decides whether an epic can start,
 // not whether anything merges, so it is an ordinary rules package and not one of the protected ones.
-// It has no caller yet.
+// The binary's _reader forms run it (cmd/swarm/reader_epicguard.go): bash's epic_unticketed,
+// stage_gate and draft_lead_why are one call to them each.
 package epicguard
 
 import (

@@ -1,8 +1,8 @@
 package merge
 
 // Contents, the Go copy of merge.sh's pr_contents: one file at a ref on GitHub, its bytes exactly as gh
-// gave them. merge_read, pr_hld and release_check read through pr_contents, and their ports read
-// through this.
+// gave them. pr_hld and release_check read through pr_contents, and their ports read through this, as
+// the epic guard's merge reader (internal/epicguard), merge_read's port, does.
 
 import (
 	"cmp"

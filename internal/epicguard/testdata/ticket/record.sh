@@ -1,6 +1,8 @@
 # shellcheck shell=bash
-# record.sh — rewrites expected.tsv and grants.tsv from bin/lib/board.sh, the bash the Go in ticket.go
-# replaces. Run it from anywhere, with no argument: `bash internal/epicguard/testdata/ticket/record.sh`.
+# record.sh — rewrites expected.tsv and grants.tsv from bin/lib/board.sh as v0.43.0 has it (BASH_TAG),
+# the last release whose epic guard is the bash the Go in ticket.go replaces: since then bash's
+# epic_unticketed and draft_lead_why run the Go. Run it from anywhere in a clone that has the tag, with
+# no argument: `bash internal/epicguard/testdata/ticket/record.sh`.
 #
 # It writes each case in cases.txt to a temp folder, each <NUL> a NUL byte, sources board.sh as bin/swarm.sh does (set -euo
 # pipefail, with die), and runs the case's function as its callers do, inside $( ) beside ||:
@@ -30,8 +32,10 @@ DIE_FILE=""
 DIE_LEVEL=-1
 PROJECT_DIR="${tmp}/none"
 BOARD="${PROJECT_DIR}/board"
+BASH_TAG=v0.43.0
+git -C "${root}" show "${BASH_TAG}:bin/lib/board.sh" > "${tmp}/board.sh"
 # shellcheck source=/dev/null
-source "${root}/bin/lib/board.sh"
+source "${tmp}/board.sh"
 # board_rel is bin/swarm.sh's.
 board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
 

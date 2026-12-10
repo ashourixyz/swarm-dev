@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the three that read
-# through it: merge --board's epic guard (merge_read), swarm.sh grants (pr_hld) and merge --release
-# (release_check). On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
-# <path> at <ref> answers ${FX}/ct/<ref as gh was asked for it>/<path as gh was asked for it>, byte for
-# byte; with .500 beside it a 500, and with neither a 404, each with a JSON body on stdout as gh prints
-# one. With ${FX}/gone.fail, merge_gone's read of the PR's files fails. The consumers run from a copy
-# of the plugin whose pr_contents first logs "<ref> <path>" to ${FX}/spy, so a consumer that stops
-# calling it fails.
+# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the readers of a
+# file at a PR's ref that merge and grants run: merge --board's epic guard (the binary's merge reader,
+# which reads through gh's contents API as pr_contents does), swarm.sh grants (pr_hld) and merge
+# --release (release_check). On merge_fixture.sh, with a stub of gh's contents API in front of its gh:
+# a read of <path> at <ref> answers ${FX}/ct/<ref as gh was asked for it>/<path as gh was asked for
+# it>, byte for byte, and is logged to gh.log; with .500 beside it a 500, and with neither a 404, each
+# with a JSON body on stdout as gh prints one. With ${FX}/gone.fail, the guard's read of the PR's files
+# (--slurp) fails. The consumers run from a copy of the plugin whose pr_contents first logs "<ref>
+# <path>" to ${FX}/spy, so a bash consumer that stops calling it fails.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -34,7 +35,7 @@ case "$1 ${path}" in
     if [ -f "${f}" ]; then cat "${f}"; exit 0; fi
     if [ -e "${f}.500" ]; then echo '{"message":"Server Error"}'; echo "gh: Internal Server Error (HTTP 500)" >&2; exit 1; fi
     echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
-  # merge_gone's read (--slurp) fails with ${FX}/gone.fail; ci_gate's read of the same files does not.
+  # The epic guard's read (--slurp) fails with ${FX}/gone.fail; ci_gate's read of the same files does not.
   "api repos/"*/pulls/*/files*) case " $* " in *" --slurp "*) [ ! -e "${FX}/gone.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; } ;; esac ;;
 esac
 exec "${NEXT}" "$@"
@@ -89,16 +90,22 @@ is "pr_contents, a ref holding # and +: exits 0" 0 "${rc}"
 is "pr_contents, a ref holding # and +: reads that file" refd "$(cat "${ROOT}/pc.out")"
 check "pr_contents, a ref holding # and +: asks for it quoted" grep -qxF "api -H Accept: application/vnd.github.raw repos/o/r/contents/docs/a.md?ref=r%23s%2Bt" "${ROOT}/gh.log"
 
-# --- merge_read, through merge --board's epic guard on a board PR that changes docs/epics/e1.md: read
-# at the base branch (main) and the head (${H1}).
+# --- the epic guard's merge reader, through merge --board on a board PR that changes docs/epics/e1.md:
+# read at the base branch (main) and the head (${H1}).
 E=docs/epics/e1.md
 NT="--board: ${URL} sets e1 active with no ticket ("
 UK="so whether ${URL} sets e1 active with no ticket is unknown"
 # board_pr [status] — fresh, no story s, and a board PR whose one file is e1, its status [status]
 # (modified by default).
 board_pr() { fresh; rm "${S}"; echo "[{\"filename\":\"${E}\",\"status\":\"${1:-modified}\"}]" > "${FX}/files"; }
-# guard_read <case> <ref>... — the case read e1 at each <ref> through pr_contents.
-guard_read() { local r; for r in "${@:2}"; do check "$1: reads e1 at ${r} through pr_contents" via "${r}" "${E}"; done; }
+# guard_read <case> <ref>... — the case read e1 at each <ref> through gh's contents API, as the stub logs
+# it: the guard reads in the binary, which runs no pr_contents.
+guard_read() {
+  local r
+  for r in "${@:2}"; do
+    check "$1: reads e1 at ${r} through gh's contents API" grep -qxF -- "api -H Accept: application/vnd.github.raw repos/o/r/contents/${E}?ref=${r}" "${ROOT}/gh.log"
+  done
+}
 board_pr; item_at main "${E}" "status: active"; item_at "${H1}" "${E}" "status: active"; merge --board "${URL}"
 is "--board, e1 active at both ends: exits 0" 0 "${rc}"
 check "--board, e1 active at both ends: merged" merged

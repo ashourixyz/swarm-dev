@@ -2133,220 +2133,38 @@ hld_grants() {
   done
 }
 
-# raw_status — the status in stdin's bytes as fm reads it (the first status: line anywhere, as a
-# slug_list), with no board-state override.
-raw_status() { slug_list "$(awk 'sub(/^status: */, "") { print; exit }')"; }
+# AGREED_MAX_AGE: how many days back from today an agreed: date is a ticket. internal/epicguard's
+# AgreedMaxAge is the one the guard checks; board-pr open's and merge's refusals name this one.
+# shellcheck disable=SC2034 # read in another file
+AGREED_MAX_AGE=7
 
 # epic_unticketed <reader> <paths> [changed] — the slug of each <board>/epics/<slug>.md among <paths>
-# (one a line; README.md excepted) that goes active with no ticket, one per line: status: active at
-# the head (raw_status), absent at the base or at any status there but active (later, split, review
-# and done too, as a draft, none or a typo), and none of an agreed: date the base did not already
-# have, from today back AGREED_MAX_AGE days (epic_ticket_agreed), and that no epic the PR deletes had
-# at the base (epic_agreed_reused), a parent: naming another epic that is active or split at the base,
-# and at the head too when the PR changes it (epic_ticket_parent), or an hld: naming an HLD that is
-# agreed and grants epics at both ends (hld_ticket). A slug refused for a deleted epic's agreed: is
-# followed by a tab and the clause its refusal adds, naming that epic. Nothing with
-# lead_epics = on. <reader> base|head <path> prints a file's bytes, failing 1 when it is absent and 2
-# when it cannot be read; <reader> from <path> prints the old path a rename moved <path> from, nothing
-# for none, failing when it cannot tell, asked only for an epic absent at the base: a renamed epic's
-# base copy is read at its old path when that was an epic too, so its agreed: counts as already
-# there, and its active carries over while the heading is the same at both ends (epic_heading); any
-# other old path reads as new. [changed] is every path the PR changes, a renamed file's old path and
-# a deleted file's path too, one a line (<paths> by default). A read error at either end, or an
-# HLD's bad grants:, prints why and fails, so the caller refuses.
-epic_unticketed() (
-  local reader="$1" pre p s b o now was rc kept reused out="" changed_paths="${3:-$2}"
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ "${CFG_lead_epics}" != on ]] || exit 0
-  pre="$(board_rel)"
-  # Not local: the EXIT trap runs once the locals are gone.
-  t="$(mktemp)" || { echo "cannot make a temp file"; exit 1; }
-  trap 'rm -f "${t}" "${t}.err"' EXIT
-  while IFS= read -r p; do
-    s="${p#"${pre}epics/"}"
-    [[ "${p}" == "${pre}epics/"* && "${s}" =~ ^[^/]+\.md$ && "${s}" != README.md ]] || continue
-    rc=0; now="$("${reader}" head "${p}")" || rc=$?
-    [[ ${rc} -ne 1 ]] || continue
-    [[ ${rc} -eq 0 ]] || { echo "cannot read ${p} at the head"; exit 1; }
-    [[ "$(raw_status <<< "${now}")" == active ]] || continue
-    kept=1; b="${p}"; rc=0; was="$("${reader}" base "${b}")" || rc=$?
-    if [[ ${rc} -eq 1 ]]; then
-      b="$("${reader}" from "${p}")" || { echo "cannot tell what ${p} was renamed from"; exit 1; }
-      o="${b#"${pre}epics/"}"
-      if [[ "${b}" == "${pre}epics/"* && "${o}" =~ ^[^/]+\.md$ && "${o}" != README.md ]]; then
-        rc=0; was="$("${reader}" base "${b}")" || rc=$?
-        # git and GitHub pair a rename by content, at half alike, so a deleted epic and a new one sharing
-        # its front matter pair too: the old copy's active carries over only while the epic keeps its
-        # heading (kept); its agreed: is compared under any heading, so a rename cannot launder it.
-        o="$(epic_heading <<< "${now}")"
-        [[ ${rc} -eq 0 && -n "${o}" && "${o}" == "$(epic_heading <<< "${was}")" ]] || kept=""
-      fi
-    fi
-    [[ ${rc} -le 1 ]] || { echo "cannot read ${b} at the base"; exit 1; }
-    [[ -z "${kept}" || "$(raw_status <<< "${was}")" != active ]] || continue
-    s="${s%.md}"; reused=""
-    if epic_ticket_agreed "${now}" "${was}"; then
-      # A deleted epic's date is no ticket: a new epic git did not pair with it as a rename could carry it.
-      rc=0; reused="$(epic_agreed_reused "${reader}" "${now}" "${p}" "${changed_paths}")" || rc=$?
-      [[ ${rc} -ne 0 ]] || continue
-      [[ ${rc} -eq 1 ]] || { echo "${reused}"; exit 1; }
-      reused=$'\t'": the agreed: date it carries is ${reused}'s, an epic this PR deletes"
-    fi
-    rc=0; epic_ticket_parent "${reader}" "${now}" "${p}" "${changed_paths}" || rc=$?
-    [[ ${rc} -ne 0 ]] || continue
-    [[ ${rc} -eq 1 ]] || exit 1
-    p="$(slug_list "$(get_fm - hld <<< "${now}")")"
-    if [[ "${p}" =~ ^[A-Za-z0-9._-]+$ ]]; then   # item_hld's pattern: no /
-      rc=0; hld_ticket "${reader}" "${pre}hld/${p}.md" "${t}" || rc=$?
-      [[ ${rc} -ne 0 ]] || continue
-      [[ ${rc} -eq 1 ]] || exit 1
-    fi
-    out+="${s}${reused}"$'\n'
-  done <<< "$2"
-  printf '%s' "${out}"
-)
-
-# epic_heading — the first "# " heading in stdin's bytes past the front matter (a "# " line inside it
-# is a YAML comment), or nothing. An epic's title: a rename keeps it, an unrelated epic has its own.
-epic_heading() { awk 'NR == 1 && /^---$/ { fm = 1; next } fm && /^---$/ { fm = 0; next } !fm && /^# / { print; exit }'; }
-
-# epic_ticket_agreed <head bytes> <base bytes> — epic_unticketed's agreed: ticket: true when the
-# epic's front matter at the head has an agreed: date that its base copy did not already have (an
-# absent one has none), and that date is a real YYYY-MM-DD from today back AGREED_MAX_AGE days: one
-# of those days as date prints them. One left on a draft, or on a later epic agreed before, is
-# stale; an older one, or one after today, was not agreed for this PR. Today is the clock's, not the
-# PR's merge base, which moves when the branch is updated from main. The shape check comes first,
-# so a blank value (a PR that drops the line) never matches a date that failed to print.
-AGREED_MAX_AGE=7
-epic_ticket_agreed() {
-  local d i
-  d="$(slug_list "$(get_fm - agreed <<< "$1")")"
-  [[ "${d}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "${d}" != "$(slug_list "$(get_fm - agreed <<< "$2")")" ]] || return 1
-  for ((i = 0; i <= AGREED_MAX_AGE; i++)); do
-    [[ "${d}" != "$(date -v-"${i}"d +%F 2>/dev/null || date -d "${i} days ago" +%F)" ]] || return 0
-  done
-  return 1
-}
-
-# epic_agreed_reused <reader> <head bytes> <epic path> <changed paths> — epic_unticketed's check that
-# an agreed: ticket is not a deleted epic's: fails 1, printing its slug, at the first epic among
-# <changed paths> (one a line; <board>/epics/<slug>.md, not README.md or <epic path>) that reads absent
-# at the head and present at the base through <reader>, and whose base copy has the same agreed: as
-# <head bytes>; true when none has. A renamed epic's old path reads that way too, and is compared
-# under the same rule. Prints why and fails 2 on a read error at either end, so the caller refuses.
-epic_agreed_reused() {
-  local d e s bytes rc pre
-  pre="$(board_rel)"
-  d="$(slug_list "$(get_fm - agreed <<< "$2")")"
-  while IFS= read -r e; do
-    s="${e#"${pre}epics/"}"
-    [[ "${e}" != "$3" && "${e}" == "${pre}epics/"* && "${s}" =~ ^[^/]+\.md$ && "${s}" != README.md ]] || continue
-    rc=0; "$1" head "${e}" > /dev/null || rc=$?
-    [[ ${rc} -ne 0 ]] || continue   # still there: not deleted
-    [[ ${rc} -eq 1 ]] || { echo "cannot read ${e} at the head"; return 2; }
-    rc=0; bytes="$("$1" base "${e}")" || rc=$?
-    [[ ${rc} -ne 1 ]] || continue   # on neither end
-    [[ ${rc} -eq 0 ]] || { echo "cannot read ${e} at the base"; return 2; }
-    [[ "$(slug_list "$(get_fm - agreed <<< "${bytes}")")" != "${d}" ]] || { echo "${s%.md}"; return 1; }
-  done <<< "$4"
-}
-
-# epic_ticket_parent <reader> <head bytes> <epic path> <changed paths> — epic_unticketed's parent:
-# ticket: true when the epic's parent: at the head names another epic (not the one at <epic path>),
-# read through <reader> beside it, that is active or split at the base, so a PR cannot name a parent
-# it adds, or a draft. When <changed paths> (one a line) holds the parent's path, it must be active
-# or split at the head too, so the PR cannot take it out of either, by a status or by deleting or
-# renaming it. A parent the PR leaves alone is read at the base only: the merge keeps the base's
-# copy, while a branch cut before the parent went active still has the old one. Fails 1 when not
-# (absent too); prints why and fails 2 on a read error.
-epic_ticket_parent() {
-  local p f end bytes rc
-  p="$(slug_list "$(get_fm - parent <<< "$2")")"
-  f="${3%/*}/${p}.md"
-  [[ "${p}" =~ ^[a-z0-9][a-z0-9-]*$ && "${f}" != "$3" ]] || return 1
-  for end in base head; do
-    [[ "${end}" == base ]] || grep -qxF -- "${f}" <<< "$4" || return 0
-    rc=0; bytes="$("$1" "${end}" "${f}")" || rc=$?
-    [[ ${rc} -le 1 ]] || { echo "cannot read ${f} at the ${end}"; return 2; }
-    case "$(raw_status <<< "${bytes}")" in active|split) ;; *) return 1 ;; esac   # absent: no status
-  done
-}
-
-# hld_ticket <reader> <hld path> <tmp> — epic_unticketed's hld: ticket: true when the HLD is status:
-# agreed with epics in its grants (hld_grants, which reads a file: <reader>'s bytes go through <tmp>)
-# at both the base, so a PR cannot grant itself, and the head, so it cannot drop the grant either;
-# fails 1 when it is not, or is absent at either end; prints why and fails 2 on a read error or a bad
-# grants:, naming <hld path> and the end, never <tmp>.
-hld_ticket() {
-  local end rc g
-  for end in base head; do
-    rc=0; "$1" "${end}" "$2" > "$3" || rc=$?
-    [[ ${rc} -ne 1 ]] || return 1
-    [[ ${rc} -eq 0 ]] || { echo "cannot read $2 at the ${end}"; return 2; }
-    [[ "$(slug_list "$(get_fm "$3" status)")" == agreed ]] || return 1
-    if ! g="$(hld_grants "$3" 2> "$3.err")"; then
-      g="$(cat "$3.err")"; g="${g#swarm: }"; echo "${g//"$3:"/$2 at the ${end}, line }"; return 2
-    fi
-    grep -qxF epics <<< "${g}" || return 1
-  done
-}
-
-# board_reader <end> <path> — epic_unticketed's reader over the board as it is now, the same bytes at
-# either end: prints <path>, failing 1 when it is absent and 2 when it cannot be read.
-board_reader() { [[ -e "$2" ]] || return 1; cat "$2" 2> /dev/null || return 2; }
+# (one a line; README.md excepted) that goes active with no ticket, one per line; a slug refused for a
+# deleted epic's agreed: is followed by a tab and the clause its refusal adds, naming that epic.
+# Nothing with lead_epics = on. The binary's _reader epic-unticketed decides (internal/epicguard's
+# Ticket): an epic's tickets are an agreed: date from today back AGREED_MAX_AGE days that its base copy
+# and no epic the PR deletes had, a parent: naming an epic active or split at the base, and an hld:
+# naming an HLD agreed and granting epics at both ends. <reader> is the PR's two ends: board <wt>
+# <base> <changes> for board-pr open (board_pr's locals), or merge <repo> <n> <base> <head> <only>
+# <wait> <read wait> <flist> for merge (merge_pr's locals, the contents reads' bound and the nap
+# between file-list reads in seconds, and the file that keeps the PR's file list for the merge).
+# [changed] is every path the PR changes, a renamed file's old path and a deleted file's path too, one
+# a line (<paths> by default). A read error, or an HLD's bad grants:, prints why and fails, so the
+# caller refuses; so does a binary that cannot run.
+epic_unticketed() { binary_run _reader epic-unticketed "$@"; }
 
 # stage_gate <reader> <paths> [changed] — board-pr open's and merge's refusal of an epic set active
-# above the stage the base allows, whatever lead_epics says: for the first <board>/epics/<slug>.md among
-# <paths> (one a line; README.md excepted) that goes active (status: active at the head, raw_status, and
-# not at the base, epic_was_active, both read through <reader> as epic_unticketed reads them; an active
-# epic the PR moves to another stage counts too) with a stage: that is malformed (stage_of) or that
-# allowed_stage refuses, the line that says so, ending in
-# the exit there is: for a minor stage under an hld: that grants epics (hld_ticket), next's stage step;
-# else /swarm-dev:epic once the base has the tag. Nothing for an epic with no stage:. "<reader> ref"
-# names the base, origin/<base> in the project's clone, fetched with its tags; it is asked once, and
-# only once an epic going active has a stage:. [changed] is every path the PR changes (<paths> by
-# default). A read error prints why and fails.
-stage_gate() (
-  local reader="$1" changed="${3:-$2}" pre p s now raw v rc why ref="" want tag ex h y t
-  pre="$(board_rel)"
-  while IFS= read -r p; do
-    s="${p#"${pre}epics/"}"
-    [[ "${p}" == "${pre}epics/"* && "${s}" =~ ^[^/]+\.md$ && "${s}" != README.md ]] || continue
-    s="${s%.md}"
-    rc=0; now="$("${reader}" head "${p}")" || rc=$?
-    [[ ${rc} -ne 1 ]] || continue
-    [[ ${rc} -eq 0 ]] || { echo "cannot read ${p} at the head"; exit 1; }
-    [[ "$(raw_status <<< "${now}")" == active ]] || continue
-    raw="$(fm_text stage <<< "${now}")"; v="$(stage_of "${raw}")"
-    [[ "${v}" != - ]] || continue
-    rc=0; why="$(epic_was_active "${reader}" "${p}" "${now}")" || rc=$?
-    # One already active goes on at the stage it had; moved to another, it could open that stage early.
-    [[ ${rc} -ne 0 || "${why}" != "${v}" ]] || continue
-    [[ ${rc} -le 1 ]] || { echo "${why}"; exit 1; }
-    [[ "${v}" != bad ]] || { echo "${s} goes active with stage: ${raw}, which is not v<x.y.z>; fix the line, or commit it as status: draft"; exit 0; }
-    if [[ -z "${ref}" ]]; then ref="$("${reader}" ref)" || { echo "${ref:-cannot name the base}"; exit 1; }; fi
-    rc=0; why="$(allowed_stage "${v}" "${ref}" "${changed}")" || rc=$?
-    [[ ${rc} -ne 0 ]] || continue
-    [[ ${rc} -eq 1 ]] || { echo "${why}"; exit 1; }
-    read -r want tag <<< "${why}"
-    why="newest tag v${tag}"; [[ "${tag}" != - ]] || why="no v<x.y.z> tag found"
-    ex="commit it as status: draft, then run /swarm-dev:epic ${s} again once v${want} is tagged"
-    # next's stage step sets a staged draft active (staged_draft): a minor above 0, under its own hld:.
-    h="$(slug_list "$(fm_text hld <<< "${now}")")"; IFS=. read -r _ y _ <<< "${v}"
-    if ((10#${y} > 0)) && [[ "${h}" =~ ^[A-Za-z0-9._-]+$ ]] && t="$(mktemp)"; then   # item_hld's pattern: no /
-      if hld_ticket "${reader}" "${pre}hld/${h}.md" "${t}" > /dev/null; then
-        ex="commit it as status: draft: next's stage step sets it active once v${want} is tagged"
-      fi
-      rm -f "${t}" "${t}.err"
-    fi
-    echo "${s} goes active at stage v${v}, above what ${ref#origin/} allows (${why}, below v${want}, and no v${v} epic active there); ${ex}"
-    exit 0
-  done <<< "$2"
-)
+# above the stage the base allows, whatever lead_epics says: for the first <board>/epics/<slug>.md
+# among <paths> (one a line; README.md excepted) that goes active with a stage: that is malformed, or
+# above what the base's newest v<x.y.z> tag and its active epics allow, the line that says so, ending
+# in the exit there is. Nothing for an epic with no stage:. The binary's _reader stage-gate decides
+# (internal/epicguard's StageGate); <reader> and [changed] are epic_unticketed's. A read error prints
+# why and fails.
+stage_gate() { binary_run _reader stage-gate "$@"; }
 
 # story_taken <reader> <paths> <epic> <body file> — board-pr open's refusal of a plan PR that writes
 # over a story another plan owns: for the first <board>/stories/<slug>.md among <paths> (one a line;
-# README.md excepted) that the base has, read through <reader> as epic_unticketed reads it, with an
+# README.md excepted) that the base has, read through <reader> (board_read, board_pr's), with an
 # epic: other than <epic> or none, the line that says so, naming the slug and that epic. <epic> is the
 # plan's own (scope-<epic>, an epic: made clean as board_pr_names does matching it too), empty for a
 # plan-<hld>, which writes no story. A story the <body file>
@@ -2375,100 +2193,13 @@ story_taken() {
   done <<< "$2"
 }
 
-# epic_was_active <reader> <path> <head bytes> — true when the epic at <path> is active at the base, as
-# epic_unticketed reads it: at <path>, or, absent there, at the old path "<reader> from" names when that
-# is an epic too and the epic keeps its heading (epic_heading); then it prints that base copy's stage
-# (stage_of). Fails 1 when not (absent too); prints why and fails 2 on a read error.
-epic_was_active() {
-  local pre b="$2" o was rc=0
-  pre="$(board_rel)"
-  was="$("$1" base "$2")" || rc=$?
-  if [[ ${rc} -eq 1 ]]; then
-    b="$("$1" from "$2")" || { echo "cannot tell what $2 was renamed from"; return 2; }
-    o="${b#"${pre}epics/"}"
-    [[ "${b}" == "${pre}epics/"* && "${o}" =~ ^[^/]+\.md$ && "${o}" != README.md ]] || return 1
-    rc=0; was="$("$1" base "${b}")" || rc=$?
-  fi
-  [[ ${rc} -ne 1 ]] || return 1
-  [[ ${rc} -eq 0 ]] || { echo "cannot read ${b} at the base"; return 2; }
-  [[ "$(raw_status <<< "${was}")" == active ]] || return 1
-  if [[ "${b}" != "$2" ]]; then
-    o="$(epic_heading <<< "$3")"
-    [[ -n "${o}" && "${o}" == "$(epic_heading <<< "${was}")" ]] || return 1
-  fi
-  stage_of "$(fm_text stage <<< "${was}")"
-}
-
-# allowed_stage <x.y.z> <ref> <changed> — "<P> <T>", and true when the base at <ref> (origin/<base> in
-# the project's clone) lets an epic go active at stage <x.y.z>: when T, the newest v<x.y.z> tag on <ref>
-# (newest_tag; - for none, which counts as 0.0.0), is at or above P, the minor before the stage
-# (v0.31.0's is 0.30.0: staged_draft's <prev>, stage_due's rule), or when an epic at <ref> that is not
-# among <changed> (one a line) is active at the same stage (stage_rows). A v<x>.0.0 stage has no minor
-# before it: its P is the highest v<x-1>.y.z stage an epic at <ref> carries, whatever its status
-# (<x-1>.0.0 for none), and only a real tag reaches it. v0.0.0 has nothing before it. Fails 1 when the
-# base does not allow it; prints why and fails 2 when git cannot read <ref>'s epics.
-allowed_stage() {
-  local x y p t rows v ok=""
-  IFS=. read -r x y _ <<< "$1"; x=$((10#${x})); y=$((10#${y}))
-  t="$(newest_tag "$2")"
-  if ((y > 0 || x == 0)); then
-    p="${x}.$((y > 0 ? y - 1 : 0)).0"
-    if ! version_gt "${p}" "${t:-0.0.0}"; then echo "${p} ${t:--}"; return 0; fi
-  fi
-  # Read only when the tag alone does not decide.
-  rows="$(stage_rows "$2" "$3")" || { echo "${rows}"; return 2; }
-  if ((y == 0 && x > 0)); then
-    p="$((x - 1)).0.0"
-    while read -r _ v; do
-      if [[ "${v%%.*}" == "$((x - 1))" ]] && version_gt "${v}" "${p}"; then p="${v}"; fi
-    done <<< "${rows}"
-    if [[ -n "${t}" ]] && ! version_gt "${p}" "${t}"; then ok=1; fi
-  fi
-  if [[ -z "${ok}" ]] && awk -v s="$1" '$1 == "active" && $2 == s { f = 1 } END { exit !f }' <<< "${rows}"; then ok=1; fi
-  echo "${p} ${t:--}"
-  [[ -n "${ok}" ]]
-}
-
-# stage_rows <ref> <changed> — "<status> <stage>" for each epic at <ref> in the project's clone
-# (board_epics' paths): its raw_status (none for no status: line), or changed when <changed> (one a
-# line) holds its path, and stage_of its stage:. Prints why and fails when git cannot list or read them.
-stage_rows() {
-  local list p b st
-  list="$(git -C "${PROJECT_DIR}" ls-tree -r --name-only "$1" -- "$(board_rel)epics/" 2> /dev/null | board_epics)" \
-    || { echo "cannot list the epics at $1"; return 1; }
-  while IFS= read -r p; do
-    [[ -n "${p}" ]] || continue
-    b="$(git -C "${PROJECT_DIR}" show "$1:${p}" 2> /dev/null)" || { echo "cannot read ${p} at $1"; return 1; }
-    st="$(raw_status <<< "${b}")"; st="${st// /,}"
-    if grep -qxF -- "${p}" <<< "$2"; then st=changed; fi
-    echo "${st:-none} $(stage_of "$(fm_text stage <<< "${b}")")"
-  done <<< "${list}"
-}
-
 # draft_lead_why <epic file> — why the lead may set this draft epic active with no agreement, through
-# the epic guard's own tickets over the board as it is (board_reader): "lead_epics = on", "parent <p>
-# is <status>" (epic_ticket_parent) or "hld <h> grants epics" (hld_ticket). Nothing for a draft that
-# needs the user's agreement, a read error included, or one with a stage:, whatever its tickets: a
-# stage next can open gives it the staged line, and one it cannot open goes through /epic (reference-planning.md,
-# Staged epics), never the lead unasked.
-draft_lead_why() (
-  local f="$1" now p rc
-  [[ -z "$(slug_list "$(get_fm "${f}" stage)")" ]] || exit 0
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ "${CFG_lead_epics}" != on ]] || { echo "lead_epics = on"; exit 0; }
-  now="$(cat "${f}")" || exit 0
-  # No changed paths: both ends are the board as it is, so the base read decides.
-  if epic_ticket_parent board_reader "${now}" "${f}" "" > /dev/null; then
-    p="$(slug_list "$(get_fm - parent <<< "${now}")")"
-    echo "parent ${p} is $(raw_status < "${BOARD}/epics/${p}.md")"; exit 0
-  fi
-  p="$(slug_list "$(get_fm - hld <<< "${now}")")"
-  [[ "${p}" =~ ^[A-Za-z0-9._-]+$ ]] || exit 0   # item_hld's pattern: no /
-  t="$(mktemp)" || exit 0
-  trap 'rm -f "${t}" "${t}.err"' EXIT
-  rc=0; hld_ticket board_reader "${BOARD}/hld/${p}.md" "${t}" > /dev/null || rc=$?
-  [[ ${rc} -ne 0 ]] || echo "hld ${p} grants epics"
-)
+# the epic guard's own tickets over the board as it is: "lead_epics = on", "parent <p> is <status>" or
+# "hld <h> grants epics". Nothing for a draft that needs the user's agreement, a read error included,
+# or one with a stage:, whatever its tickets: a stage next can open gives it the staged line, and one
+# it cannot open goes through /epic (reference-planning.md, Staged epics), never the lead unasked. The
+# binary's _reader draft-lead-why decides (internal/epicguard's Draft).
+draft_lead_why() { binary_run _reader draft-lead-why "$@"; }
 
 # item_hld <story or epic file> [epics dir] [hld dir] — the agreed HLD file in [hld dir] (${BOARD}/hld)
 # over it: a story's epic:, then each epic's parent:, up to the first epic with hld:, read in [epics

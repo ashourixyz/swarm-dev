@@ -31,7 +31,9 @@ func init() {
 }
 
 // reader is the _reader entry: `_reader <form> [args]` runs the form readerForms holds under that
-// name, which reads and prints, and writes nothing. With no form, or one the table lacks, it exits
+// name, which reads and prints. It writes nothing but what merge's epic guard reads through
+// epic-unticketed and stage-gate: the PR's file list, in the file the form is handed, and the base
+// it fetches into the project, as merge_read did. With no form, or one the table lacks, it exits
 // exitUsage with one line naming the forms.
 func reader(c *call) int {
 	if len(c.args) == 0 {
