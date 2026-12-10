@@ -19,7 +19,6 @@ clock	bin/lib/gh_cache.py	py
 clock	bin/lib/report.py	py
 events_outcome	bin/lib/flow_cost.py	py
 events_outcome	bin/lib/flow_features.py	py
-events_outcome	bin/lib/flow_merges.py	py
 events_outcome	bin/lib/flow_review_loops.py	py
 events_outcome	bin/lib/flow_reviewers.py	py
 events_outcome	bin/lib/flow_throughput.py	py
