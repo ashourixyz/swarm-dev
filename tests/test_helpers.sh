@@ -29,6 +29,9 @@ export SWARM_SLEEP_SCALE="${SWARM_SLEEP_SCALE:-0.01}"
 # wait --lead's drive is off, so a test's wait --lead runs no drive tick (reconcile, unblock, stalls,
 # tidy) against its stubs; a test of the drive's call turns it on (tests/wait_lead_drive_test.sh).
 export SWARM_LEAD_DRIVE=off
+# next's report cache is off, so each next reads its gh stub afresh, as a test whose stub changes
+# between runs needs; a test of the cache turns it on (tests/next_reads_parallel_test.sh).
+export SWARM_REPORT_CACHE_SECONDS=0
 _th_repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if _th_common="$(git -C "${_th_repo}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
   export SWARM_FORBID_PROJECT; SWARM_FORBID_PROJECT="$(dirname "${_th_common}")"
