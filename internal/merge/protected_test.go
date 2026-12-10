@@ -147,16 +147,17 @@ func TestProtectedOwnAndCodeDir(t *testing.T) {
 	}
 }
 
-// TestProtectedCodeIsASubsetOfOwn: every OWN_CODE dir is in the own list, and .claude-plugin/ is not
-// in OWN_CODE, so merge_protected = code never lifts the hold on the plugin manifests.
+// TestProtectedCodeIsASubsetOfOwn: every code dir (protectedOwnCode) is in the own list, and
+// .claude-plugin/ is not a code dir, so merge_protected = code never lifts the hold on the plugin
+// manifests.
 func TestProtectedCodeIsASubsetOfOwn(t *testing.T) {
 	for _, d := range protectedOwnCode {
 		if !slices.Contains(protectedOwn, d) {
-			t.Errorf("OWN_CODE dir %s is not in the own list %q", d, protectedOwn)
+			t.Errorf("code dir %s is not in the own list %q", d, protectedOwn)
 		}
 	}
 	if slices.Contains(protectedOwnCode, ".claude-plugin/") {
-		t.Errorf("OWN_CODE %q holds .claude-plugin/, which merge_protected = code must not lift", protectedOwnCode)
+		t.Errorf("the code dirs %q hold .claude-plugin/, which merge_protected = code must not lift", protectedOwnCode)
 	}
 }
 
@@ -181,5 +182,30 @@ func TestProtectedOwnListIsACopy(t *testing.T) {
 	l[0] = "elsewhere/"
 	if !OwnDir("internal/guard/x.go", false) {
 		t.Error("writing to OwnList's answer changed the list OwnDir reads")
+	}
+}
+
+// If Unlifted lifted a path under off, under an unset or unknown value, or under code outside the code
+// dirs (.claude-plugin/, hooks/), or matched the code dirs only in their own case, or kept a path under
+// on, or changed the order of the paths it keeps, a row goes red: each want is what bash's
+// protected_unlifted printed for the same paths and setting.
+func TestProtectedUnlifted(t *testing.T) {
+	paths := []string{"hooks/x.sh", "internal/merge/x.go", ".claude-plugin/plugin.json", "Internal/Guard/x.go", ".github/ci.yml"}
+	for _, c := range []struct {
+		setting string
+		want    []string
+	}{
+		{"off", paths},
+		{"", paths},
+		{"yes", paths},
+		{"on", nil},
+		{"code", []string{"hooks/x.sh", ".claude-plugin/plugin.json", ".github/ci.yml"}},
+	} {
+		if got := Unlifted(paths, c.setting); !slices.Equal(got, c.want) {
+			t.Errorf("Unlifted(%q, %q) = %q, want %q", paths, c.setting, got, c.want)
+		}
+	}
+	if got := Unlifted(nil, "code"); got != nil {
+		t.Errorf("Unlifted(nil, code) = %q, want nil", got)
 	}
 }

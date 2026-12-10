@@ -160,7 +160,7 @@ tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside		port-tell
 tests/review_head_test.sh	lib	rewrite-from-outside		port-merge
 tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-reports
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews
-tests/roles_test.sh	text	rewrite-from-outside	a Go test fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers
+tests/roles_test.sh	text	rewrite-from-outside	TestRolesCheckEveryRoleStarted in cmd/swarm/roles_check_test.go fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers
 tests/select_tests_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/skill_test.sh	text	rewrite-from-outside	skill_test reads the command names from the Go dispatch table as well as the bash, and fails when it finds none; the Go-table read moves to port-frame, and the markers stand in for the table until then (agreed by the user on 2026-11-22)	port-frame
 tests/sleep_scale_test.sh	lib	rewrite-from-outside		port-board-readers
