@@ -112,19 +112,26 @@ func TestPlanDue(t *testing.T) {
 }
 
 // TestPlanResuming goes red if hld_resuming's port stops leaving an epic to the rerun that will
-// overwrite it, or claims one on a board in the repo, where no run overwrites epics.
+// overwrite it, or claims one on a board in the repo, where no run overwrites epics. The last case
+// is the one where only the in-repo check says no: the epic is not on the board, so no board epic
+// names the HLD and Due says plan.
 func TestPlanResuming(t *testing.T) {
+	const viewEpic = "view/epics/e1.md"
 	for _, c := range []struct {
 		name   string
 		inRepo bool
+		files  map[string]string
+		epic   string
 		want   bool
 	}{
-		{"outside the repo", false, true},
-		{"in the repo", true, false},
+		{"outside the repo", false, planTestWith(nil), planTestEpic, true},
+		{"in the repo", true, planTestWith(nil), planTestEpic, false},
+		{"in the repo with an HLD due a plan", true,
+			map[string]string{planTestHLD: planTestAgreed, viewEpic: planTestEpicH}, viewEpic, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			b := planTestProject(t, c.inRepo, planTestWith(nil))
-			got, err := b.Resuming(b.Reader.Board + "/epics/e1.md")
+			b := planTestProject(t, c.inRepo, c.files)
+			got, err := b.Resuming(b.Reader.ProjectDir + "/" + c.epic)
 			if err != nil || got != c.want {
 				t.Errorf("Resuming = %v, %v; want %v", got, err, c.want)
 			}
