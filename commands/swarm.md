@@ -590,7 +590,8 @@ Repeat until a step below says stop:
      line, before the step, it names an active epic with a story ready to build, whose dependencies
      are closed and whose conductor left no record in `.swarm/state`: start it, then handle the step.
      The front line is worked out before `next` starts conductors for ready work, so when the same
-     run prints `started: conduct-<epic>`, that conductor runs already: start no second one. When the
+     run prints `started: conduct-<epic>`, that conductor runs already: start no second one. Nor
+     after `wait --lead` printed `drive: conduct <epic>`: its drive started that conductor. When the
      why says the epic is built (all its stories have left the board, and its report is missing or
      older than its last story's merge), its conductor has no agent work left and reports at once:
      collect it as usual. When it

@@ -26,11 +26,14 @@ const (
 	// KindMerge is swarm.sh merge --head <sha> <url>, right after the review of a held pass the swarm
 	// merges (HeldPass.Merges), on the same head. swarm.sh merge still checks every rule it checks.
 	KindMerge Kind = "merge"
+
+	// KindConduct is swarm.sh conduct <epic>, for an epic next names in a conduct line (Conduct).
+	KindConduct Kind = "conduct"
 )
 
 // Kinds is every kind an action may have.
 func Kinds() []Kind {
-	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp, KindMerge}
+	return []Kind{KindCollect, KindWake, KindFinish, KindReview, KindTidy, KindStepUp, KindMerge, KindConduct}
 }
 
 // Action is one swarm.sh command for the tick to run. Target is the conductor, epic or story slug
@@ -47,7 +50,7 @@ type Action struct {
 // A collect is the close alone: the caller keeps the report in File before it runs it.
 func (a Action) Args() []string {
 	switch a.Kind {
-	case KindCollect, KindFinish:
+	case KindCollect, KindFinish, KindConduct:
 		return []string{string(a.Kind), a.Target}
 	case KindWake:
 		return []string{string(a.Kind), a.Target, "note", a.File}
@@ -94,6 +97,15 @@ const (
 	MergeableUnknown = "UNKNOWN"
 )
 
+// Conduct is an epic next names in a conduct line: it is active, a story of it is ready, and no
+// conductor holds it. Stale is true when its conductor's last report, the file Report, is newer than
+// every change to the board that could ready a story of it, as conduct_stop reads it: a new conductor
+// would stop as the last did.
+type Conduct struct {
+	Epic, Report string
+	Stale        bool
+}
+
 // LeadItem is a story or epic on the board whose kind: is lead, and its status:.
 type LeadItem struct {
 	Slug, Status string
@@ -114,6 +126,10 @@ type Inputs struct {
 
 	// Resumes is the drive's resumes of each failed step-up since it first failed, by slug (StepUpLog's Tries).
 	Resumes map[string]int
+
+	Conducts     []Conduct            // the epics next's conduct lines name, in their order
+	ConductTried map[string]time.Time // when the drive last ran each epic's conduct, by epic
+	ConductStop  string               // why no conductor may start: a running one stopped; "" when none did
 }
 
 const statusReady = "ready"
@@ -130,8 +146,8 @@ var (
 // Plan gives one tick's actions, in the order to run them, and its needs, one line each. A kind:
 // lead story or epic is never acted on. While load is over max_load the wake and the step-up resume,
 // the actions that start new work, are held and a need says so. A failed step-up is resumed one story
-// a tick and MaxResumes times a story (resumes). This tick's collects count as a collect at Now, so
-// tidy follows them.
+// a tick and MaxResumes times a story (resumes). One conductor starts a tick (conducts), and none
+// while load is over max_load. This tick's collects count as a collect at Now, so tidy follows them.
 func Plan(in Inputs) ([]Action, []string) {
 	lead := map[string]bool{}
 	var needs []string
@@ -172,6 +188,8 @@ func Plan(in Inputs) ([]Action, []string) {
 	}
 	ups, upNeeds := resumes(in.Stalls, in.Resumes, lead, in.OverLoad)
 	acts, needs = append(acts, ups...), append(needs, upNeeds...)
+	starts, startNeeds := conducts(in, lead)
+	acts, needs = append(acts, starts...), append(needs, startNeeds...)
 	if TidyDue(in.Last, in.Now, in.TidyMinutes) {
 		acts = append(acts, Action{Kind: KindTidy})
 	}
@@ -232,4 +250,39 @@ func idleConductors(stalls []string) []string {
 		out = append(out, m[1])
 	}
 	return out
+}
+
+// conducts is the one conductor start of a tick (in's Conducts, ConductTried and ConductStop), for an
+// epic of Conducts that is no kind: lead epic and is not Stale: the one the drive tried longest ago,
+// one never tried first, and of equals the first. So an epic whose start keeps failing takes its turn
+// and does not hold up the rest. A Stale epic gets a need line in place of a start. While load is over
+// max_load every epic gets one and none starts. While ConductStop says why no conductor may start,
+// one need line says so and none starts.
+func conducts(in Inputs, lead map[string]bool) ([]Action, []string) {
+	var can, needs []string
+	for _, c := range in.Conducts {
+		switch {
+		case lead[c.Epic]:
+		case c.Stale:
+			needs = append(needs, "conduct: no conductor started for epic "+c.Epic+": no story or epic changed after "+
+				c.Report+", so a new one would stop as the last did; read it")
+		case in.OverLoad:
+			needs = append(needs, "load: over max_load, so no conductor is started for epic "+c.Epic)
+		default:
+			can = append(can, c.Epic)
+		}
+	}
+	if len(can) == 0 {
+		return nil, needs
+	}
+	if in.ConductStop != "" {
+		return nil, append(needs, "conduct: no conductor started: "+in.ConductStop)
+	}
+	pick := can[0]
+	for _, e := range can[1:] {
+		if in.ConductTried[e].Before(in.ConductTried[pick]) {
+			pick = e
+		}
+	}
+	return []Action{{Kind: KindConduct, Target: pick}}, needs
 }

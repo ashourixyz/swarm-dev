@@ -30,9 +30,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/review"
+	"github.com/redscaresu/swarm-dev/internal/screen"
 	"github.com/redscaresu/swarm-dev/internal/stalls"
+	"github.com/redscaresu/swarm-dev/internal/unblockscan"
 )
 
 // driveUsage is the entry's usage line.
@@ -71,6 +74,7 @@ const (
 // The events.tsv words the tick reads and writes. Each form it runs is logged as
 // `drive <form> ok|failed`, with on=<what it acted on> and, for a failure, exit=<code>; a wake and a
 // step-up resume are logged `drive tell started` and `drive step-up started` too, before the form runs.
+// A conductor start is logged `drive conduct ok|failed`, and swarm.sh conduct logs its own conduct line.
 const (
 	driveEvent      = "drive"
 	driveOK         = "ok"
@@ -85,6 +89,8 @@ const (
 	driveReportExt  = ".report.md"
 	driveLeadKind   = "lead"
 	driveTidyKey    = "tidy_minutes"
+	driveTurnIdle   = "idle" // herdr's statuses for an agent whose turn ended, as turn_ended reads them
+	driveTurnDone   = "done"
 )
 
 // driveNote is the note a wake sends a conductor that stalls shows idle with stories it could start.
@@ -107,7 +113,9 @@ func init() {
 // in .swarm/drive/reports/ before anything closes its conductor, and only for a conductor that holds
 // nothing open: driveHolds reads the board's stories, gh's open PRs and herdr), the held review records in
 // .swarm/review-held/ (each cleared one's PR state, head and mergeable through host, and who merges it), stalls' lines (in-process, through
-// host, repo and runner), the drive's resumes of each failed step-up, tidy_minutes and --load-held. (e) It prints `need: <line>` for each need
+// host, repo and runner), the drive's resumes of each failed step-up, the epics next's conduct lines
+// name (conducts), when the drive last tried each and whether a running conductor stopped
+// (driveHolds.stopped), tidy_minutes and --load-held. (e) It prints `need: <line>` for each need
 // line the last tick did not print and keeps them in .swarm/drive/seen, before any form runs, so a
 // tick killed in a form has said them. (f) It runs each form drive.Plan names, logging
 // `drive <form> ok|failed` (a wake and a step-up resume also `started` before it) and printing `drive: <form>`,
@@ -368,9 +376,14 @@ func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive
 	if err != nil {
 		return drive.Inputs{}, nil, err
 	}
-	reports, unkept, err := d.reports(rows, &driveHolds{d: d, src: src})
+	holds := &driveHolds{d: d, src: src}
+	reports, unkept, err := d.reports(rows, holds)
 	if err != nil {
 		return drive.Inputs{}, nil, err
+	}
+	conducts, stop := d.conducts(), ""
+	if len(conducts) > 0 && !loadHeld {
+		stop = holds.stopped()
 	}
 	since := last
 	if since.IsZero() {
@@ -379,7 +392,8 @@ func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive
 	held, unheld := d.held(src.host)
 	return drive.Inputs{Now: d.now, Reports: reports, Stalls: d.stalls(src), Held: held, Last: driveTimes(rows),
 		TidyMinutes: d.tidyMinutes(), OverLoad: loadHeld, Woken: driveWoken(rows, since), Lead: lead,
-		Note: d.path(driveNoteFile), Resumes: driveResumes(rows)}, append(unkept, unheld...), nil
+		Note: d.path(driveNoteFile), Resumes: driveResumes(rows), Conducts: conducts,
+		ConductTried: driveConductTried(rows), ConductStop: stop}, append(unkept, unheld...), nil
 }
 
 // rows are events.tsv's rows, each split at its tabs; none when it is missing.
@@ -790,6 +804,134 @@ func driveWoken(rows [][]string, since time.Time) []string {
 		}
 	}
 	return out
+}
+
+// driveConductTried is when the drive last ran each epic's conduct, ok or failed: the time of the last
+// `drive conduct` line that names it in on=.
+func driveConductTried(rows [][]string) map[string]time.Time {
+	out := map[string]time.Time{}
+	for _, row := range rows {
+		at, ok := driveRowTime(row)
+		if !ok || row[1] != driveEvent || row[2] != string(drive.KindConduct) {
+			continue
+		}
+		if e := eventsoutcome.Fields(row)[driveOnField]; e != "" && at.After(out[e]) {
+			out[e] = at
+		}
+	}
+	return out
+}
+
+// stopped is why no conductor may start now, as conduct_ready reads it, or "": herdr's agent list
+// could not be read, so which conductors run is not known; or a conductor in this project's panes
+// with no report (by the agent name each report's conductor has, as _next-front reads them, the cut
+// one or the backlog's), whose turn ended (herdr shows it idle or done), shows its pane stopped on an
+// expired login or an API error (screen.StuckKind), which would stop a new one too. A pane read that
+// fails or is cut short stops every start too, as conduct_ready's cut read does: it could hide a stop.
+func (h *driveHolds) stopped() string {
+	agents, ok := h.conductors()
+	if !ok {
+		return "herdr agent list could not be read, so which conductors run is not known"
+	}
+	reports, err := h.d.quiet().nextFrontReports()
+	if err != nil {
+		return "the conductors' reports could not be listed, so which conductors stopped is not known"
+	}
+	reported := map[string]bool{}
+	for _, r := range reports {
+		reported[r.Conductor] = true
+	}
+	for _, a := range agents {
+		if reported[a.Name] || a.Status != driveTurnIdle && a.Status != driveTurnDone {
+			continue
+		}
+		text, cut, err := h.src.runner.ReadPane(a.Name, stallsHerdrBound)
+		if err != nil || cut {
+			return a.Name + "'s pane could not be read, so whether it stopped on an expired login or an API error is not known"
+		}
+		switch screen.StuckKind(text) {
+		case screen.KindLogin:
+			return a.Name + " stopped on an expired login, which would stop a new one too"
+		case screen.KindAPIError:
+			return a.Name + " stopped on an API error, which would stop a new one too"
+		}
+	}
+	return ""
+}
+
+// conducts is the epics next's conduct lines name (next.FrontConducts over what _next-front reads:
+// the board, the tab records in .swarm/state, the conductors' reports and events.tsv), each with
+// whether its last report is stale (driveStale). It is every such epic, red main or not: a conductor
+// builds a fix-main first. A read that fails is warned of and gives none, so no conductor starts.
+func (d driveTick) conducts() []drive.Conduct {
+	c := d.quiet()
+	o, err := unblockscan.NewOpener(unblockscan.Board{
+		Reader:  frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},
+		Planned: c.epicPlanned,
+	})
+	if err != nil {
+		d.warn("the board could not be read, so no conductor is started: " + err.Error())
+		return nil
+	}
+	records, err := next.FrontReadRecords(c.store, c.frame.project+nextFrontStateDir)
+	if err != nil {
+		d.warn("the tab records could not be read, so no conductor is started: " + err.Error())
+		return nil
+	}
+	reports, err := c.nextFrontReports()
+	if err != nil {
+		d.warn("the conductors' reports could not be read, so no conductor is started: " + err.Error())
+		return nil
+	}
+	epics, err := next.FrontConducts(next.FrontBoard{Opener: o, Records: records, Reported: c.nextFrontReported,
+		Reports: reports, Events: c.nextFrontEvents()})
+	if err != nil {
+		d.warn("the board could not be read, so no conductor is started: " + err.Error())
+		return nil
+	}
+	var out []drive.Conduct
+	for _, e := range epics {
+		report := c.frame.project + nextFrontReportPrefix + e + nextFrontReportSuffix
+		out = append(out, drive.Conduct{Epic: e, Report: report, Stale: d.stale(o, e, report)})
+	}
+	return out
+}
+
+// stale is conduct_stop's report rule for epic: true when its report is there and nothing is newer
+// than it among the .md files under the board's stories and epics folders, those two folders
+// themselves, the epic's board state file and the board state file of each story of it. A folder
+// that cannot be listed counts as nothing newer, as bash's find with its errors dropped does.
+func (d driveTick) stale(o *unblockscan.Opener, epic, report string) bool {
+	st, f := d.c.store, d.c.frame
+	info, err := st.Stat(report)
+	if err != nil {
+		return false
+	}
+	at := info.ModTime()
+	state := filepath.Join(f.project, ".swarm", "board-state")
+	paths := []string{filepath.Join(f.board, "stories"), filepath.Join(f.board, "epics"), filepath.Join(state, "epics", epic)}
+	for _, s := range o.Stories() {
+		if e, err := o.FM(s, "epic"); err == nil && e == epic {
+			paths = append(paths, filepath.Join(state, "stories", strings.TrimSuffix(filepath.Base(s), boardFileExt)))
+		}
+	}
+	for _, p := range paths {
+		if info, err := st.Stat(p); err == nil && info.ModTime().After(at) {
+			return false
+		}
+	}
+	for _, dir := range paths[:2] {
+		files, err := st.WalkFiles(dir, boardFileExt)
+		if err != nil {
+			continue
+		}
+		for _, t := range files {
+			if t.After(at) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // driveRowTime is an events.tsv row's time, and false for a row too short to have a target or whose
