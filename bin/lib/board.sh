@@ -1190,7 +1190,8 @@ unlisted_read() {
 }
 
 # next_report — swarm.sh next: first the binary's _next-front lines (a `conduct <epic>` for each active
-# epic with its dependencies closed and no conductor's tab record, then a `held <slug> ...` for each
+# epic with its dependencies closed and no conductor's tab record, a `finish <epic>: ...` for each
+# active epic whose stories have all left with no conductor at work, then a `held <slug> ...` for each
 # held story; the held ones alone while main_red names a fix-main to build; then an idle: line for
 # each conductor report the lead has not collected; then a `lead <slug> is ready and holds <epics>`
 # line for each ready lead story that holds an epic open), worked out from the board, its state,

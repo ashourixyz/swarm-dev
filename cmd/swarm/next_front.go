@@ -83,8 +83,9 @@ func nextFront(c *call) int {
 }
 
 // nextFrontReported is true when the epic's conductor report is there and the lead has not collected
-// it (next.FrontReportOutstanding over events.tsv). An events log that cannot be read collects
-// nothing, as report_collected's awk then fails.
+// it (next.FrontReportOutstanding over events.tsv) under either of its conductor's names: the cut
+// agent_name gives, or the full conduct-<epic> the drive closes it by, as two long epics can share a
+// cut. An events log that cannot be read collects nothing, as report_collected's awk then fails.
 func (c *call) nextFrontReported(epic string) bool {
 	info, err := c.store.Stat(c.frame.project + nextFrontReportPrefix + epic + nextFrontReportSuffix)
 	if err != nil {
@@ -94,7 +95,9 @@ func (c *call) nextFrontReported(epic string) bool {
 	if err != nil {
 		return true
 	}
-	return next.FrontReportOutstanding(events, next.FrontConductor(epic), info.ModTime().UTC().Format(nextFrontReportTime))
+	at := info.ModTime().UTC().Format(nextFrontReportTime)
+	return next.FrontReportOutstanding(events, next.FrontConductor(epic), at) &&
+		next.FrontReportOutstanding(events, nextFrontReportFile+epic, at)
 }
 
 // nextFrontBacklog is the backlog's group, whose report is conduct-backlog.report.md and whose

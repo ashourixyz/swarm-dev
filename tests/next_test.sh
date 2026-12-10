@@ -810,6 +810,16 @@ expect_conductor "a working conductor's wait with no blocked dependant" "wait co
   "item stories/s.md 'status: ready' 'kind: code' 'epic: e1' 'depends_on: [l]'"
 if [[ "${out}" != *"also:"* ]]; then echo "ok   no also: line when no blocked story depends on the lead story"
 else echo "FAIL an also: line with no blocked story depending on the lead story: ${out}"; fails=$((fails + 1)); fi
+# An active epic whose conductor ran (an ok conduct line) and whose stories have all merged and left
+# the board (the board's history shows it built) is a finish front line, first, ahead of another epic's
+# working conductor's wait, which held it unseen on 2026-12-10. If someone drops the line, or prints
+# it after the step, this goes red.
+expect_conductor "an epic with no story left gets a finish line before a working conductor's wait" \
+  "finish ef: no story left on the board" no e1 "wait conduct-e1" \
+  "item epics/ef.md 'status: active'" "item stories/sf.md 'status: review' 'kind: code' 'epic: ef'" \
+  "\"\${GIT_T[@]}\" add -A && \"\${GIT_T[@]}\" commit -qm plan" \
+  "git rm -q docs/stories/sf.md && \"\${GIT_T[@]}\" commit -qm 'Merge story/sf'" \
+  "printf '%s\tconduct\tef\t-\tok\n' 2026-12-10T09:00:00Z > .swarm/events.tsv"
 
 expect_release "a commit outside the board since the tag, from a fix: true story PR: release" release 0 "echo x > bin/x" "${FIX}"
 if [[ "${out}" != *release-held:* ]]; then echo "ok   a board with no stage: prints no release-held: line"
