@@ -2,7 +2,7 @@ package outcomesjoin
 
 // join.go is outcomes_join.py's body: it reads the meta and the rows bash hands it, joins each
 // finding to a build, and prints the header, one line per build and recurring's block. The
-// binary's _outcomes-join entry runs it; bash still runs the Python until outcomes switches.
+// binary's _outcomes-join entry runs it, for bash's outcomes_report.
 
 import (
 	"fmt"

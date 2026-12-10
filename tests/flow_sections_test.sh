@@ -10,7 +10,7 @@
 # fail fixture, given its marker too, fails through Input.Fail: flow prints its own message under its
 # heading and no exit line, runs the next section, and exits 1. With SWARMDEV_BIN naming a
 # missing file it prints the binary's line as its error and the .py sections still run; with no marker
-# (the copy's shipped ones removed) a missing binary changes nothing, and section_bin looks up no binary,
+# (the copy's shipped ones removed) a binary gone after load_settings changes nothing, and section_bin looks up no binary,
 # so a section sees SWARM_SECTION_BIN empty. A name that is both a .py file and a marker fails the run.
 # The checks before the Go ones keep the shipped markers.
 set -euo pipefail
@@ -85,6 +85,8 @@ epic=e1
 printf 'import os\nprint(repr(os.environ.get("SWARM_SECTION_BIN")))\n' > "${dir}/plugin/bin/lib/flow_ae_bin.py"
 nomarker="$(flow_all)" && code=0 || code=$?
 check "with no marker, flow exits 0" "${code}" 0
+# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
+load_only_bin "${missing}"
 nobin="$(flow_all SWARMDEV_BIN="${missing}")" && code=0 || code=$?
 check "with no marker, a missing binary changes nothing, on stdout or stderr" "${nobin}" "${nomarker}"
 check "with no marker, a missing binary still exits 0" "${code}" 0
@@ -122,6 +124,7 @@ check "flow exits 1 when a Go section failed through Fail" "${code}" 1
 rm -f "${dir}/plugin/bin/sections/flow/fail_fixture"
 
 epic=e1
+load_only_bin "${missing}"
 out="$(flow SWARMDEV_BIN="${missing}")" && code=0 || code=$?
 check "with no binary, the Go section prints the binary's line as its error" "$(block fixture "${out}")" \
   "error: fixture: binary: SWARMDEV_BIN names '${missing}', which is not a file"

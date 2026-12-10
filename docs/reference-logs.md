@@ -78,6 +78,7 @@ The stall rule skips those lines, because none is a sign of life.
   A merge through a merge queue whose own run stands for CI on the base (§ Merging) logs `main-ci` with `ok (queue run on <short sha>)`, a green main.
   Before an ok `main-ci` comes a `flake` line for each run whose rerun went green, outcome `<jobs> <run URL>: <FAIL lines>`, a record that no command reads yet.
   Through a merge queue (§ Merging) it is the same `merge ok`, `main-ci` and reconcile lines, or a single line: `merge dequeued (<reason>): <checks>`, `merge closed while queued`, `merge the head is <sha>, not <sha>, the head that was checked; ...`, `merge gh pr merge --auto failed: <error>`, `merge could not read whether <base> has a merge queue: <error>`, or `merge unconfirmed (<why>)` for a timeout (`timeout (<what it waited on>)`), an error, a PR never read as queued, or a merge with no merge commit.
+  A dequeue that was a flake (§ Merging) logs `merge requeued (flake: <tests>)` first, then the lines of its second run through the queue.
   A PR that conflicts with its base while it has no queue entry logs `merge #<pr> conflicts with <base> (GitHub reads it DIRTY), ...`, the refusal that has the builder merge the base in.
   A merge at a head other than the checked one is `merge merged at head <sha>, not <sha>, ...` and then reconcile's lines.
   A `--release` that finds other PRs in the queue logs one line, `merge --release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued: ...`, under the PR's URL.
@@ -1111,15 +1112,12 @@ Its window starts on the day of the tag's commit (`git log -1 --format=%cs <tag>
 With `origin/HEAD` unset it stops and asks for `--since <tag>`, and a tag the repo does not have stops it with an error that names the tag.
 The first line names the tag and the window's first day.
 The second names the `swarm.sh` that wrote the report: its short commit when it runs from the top of a git checkout, or else the version in its `.claude-plugin/plugin.json` and that it is not a git checkout, as in the plugin cache.
-Then `bin/lib/retro_report.py` runs each section in name order, under a `## <name>` heading.
+Then the swarm binary runs each section in name order, under a `## <name>` heading.
+Each list is a Go section with its marker, an empty file named `<name>` in bin/sections/retro/.
 Each section gets the tag, the window's day, the project and board folders, the paths of `events.tsv` and `findings.tsv`, the memory folder, and a file of the declined out-of-scope and deferred findings since that day that no story has picked up.
-A section that fails prints `error: <name>: <message>`, the other sections still run, and retro exits 1.
-A new list is a new `retro_<name>.py`, or a Go section with its marker, an empty file named `<name>` in bin/sections/retro/, and the runner does not change.
-That folder holds no marker yet.
-`retro` runs a Go section in the swarm binary, with the same context and under the same `## <name>` line.
-When there is no binary to run it in, a Go section prints `error: <name>: <why>` under its heading, and the other sections still run.
-A name that is both a `.py` file and a marker fails the run before any section runs.
-With no marker, `retro` needs no binary and starts nothing new.
+A section that fails prints `error: <name>: exit <code>` under its heading and its cause on stderr, the other sections still run, and retro exits 1.
+A new list is a new Go section with its marker, and the runner does not change.
+With no binary to run them in, `retro` prints no section: it stops with the binary's error on stderr and exits 1.
 The lists, in name order:
 
 **findings.** The declined out-of-scope and deferred findings since the tag that no story has picked up.
@@ -1157,7 +1155,7 @@ With no `reap` line since the day it prints `no reap lines since <day> in <event
 
 **recurring.** The finding kinds that keep coming back and still have no check, with related kinds counted together.
 It lists each kind fixed or escaped on 3 or more distinct PRs from the window's day to today, from `findings.tsv`.
-Kinds are folded first, as `FOLD` in `bin/lib/recurring.py` sets out: `docs-misstate-code`, `stale-docs` and `docs-stale` count as `docs`, and `test-coverage` and `missing-case` count as `test-gap`.
+Kinds are folded first, as `Fold` in `internal/recurring` sets out: `docs-misstate-code`, `stale-docs` and `docs-stale` count as `docs`, and `test-coverage` and `missing-case` count as `test-gap`.
 A folded kind has a check once a `checks:` story for any name folded into it has merged, as `outcomes` finds one, and then it is left out.
 So a kind whose check story waits in an open PR still shows until that story merges.
 Each line reads `<kind>: <n> PRs, as <names>`, most PRs first, where the names are the kinds in `findings.tsv` that were folded into it.

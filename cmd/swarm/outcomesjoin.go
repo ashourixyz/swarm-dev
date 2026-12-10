@@ -26,7 +26,7 @@ const (
 )
 
 func init() {
-	// Nothing runs it yet: bash's outcomes_report still runs bin/lib/outcomes_join.py.
+	// Bash's outcomes_report runs it through binary_run, in place of bin/lib/outcomes_join.py.
 	register("_outcomes-join", entry{needsFrame: true, run: outcomesJoin})
 }
 

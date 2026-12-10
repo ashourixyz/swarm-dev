@@ -745,6 +745,15 @@ check by hand, goes to the lead, so its note does get a line. `review-agent` rem
 then; a start that fails with no agent running puts the note back. It reads the same herdr list as
 `no-agent:`; a poll whose list failed keeps the `stopped:` lines it saw last.
 
+**A review agent that stopped with nothing written wakes the lead too.**
+A review agent can end its turn on a question and write neither its review file nor a stop note.
+Its conductor then counts the review as running, and nothing else names it.
+`wait --lead` prints `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for it once its session shows no own work for `stall_minutes`.
+It takes the line from the binary's `_review-idle` entry, by the rules § `swarm.sh stalls` gives, over the same herdr list as `no-agent:`.
+N is `stall_minutes`, so the line reads the same each poll and wakes the lead once.
+A poll whose list failed keeps the `review-idle:` lines it saw last.
+The line goes once the agent writes its review file or stop note, does work again, or leaves herdr's list.
+
 **Plan swarm lines.** A plan swarm whose agents have all written their output wakes the lead too.
 `/plan-epic` opens its agents in a tab recorded as `.swarm/state/scope-<epic>`, and `/plan-hld` in
 `plan-<hld>`. The record has a `<pane> <name>` line for each agent still open. Each agent writes
@@ -1230,6 +1239,13 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
   No step-up of it runs: the pid on the marker is gone, or the marker is older than that failure.
   herdr lists no builder of it in this project's panes.
   The age runs from the first failure since its last step-up or build started.
+- `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`: a story an agent builds, ready or in review, whose review brief, `.swarm/briefs/review-<slug>.md`, is there, and whose review agent has written neither `.swarm/reviews/<slug>.md` nor its stop note.
+  The brief marks the review's start, since a start cut short after the brief went logs no ok `review-agent` line.
+  A story in review counts for a re-review after a new push, which moves the passed findings file aside.
+  herdr lists the review agent idle or done in this project's panes, and its last `agents.tsv` line has the `review` role, since a builder of story `review-<slug>` has the same name.
+  Its session log shows no own work for `stall_minutes`, and it runs no background task that counts, such as a `wait-pr`.
+  N is `stall_minutes`, never the minutes elapsed, so `wait --lead`, which prints the same line, wakes the lead with it once.
+  The PR URL is the one on the first line of its brief, else `<PR URL>`.
 
 It prints nothing when nothing stalls, and exits 0.
 It writes nothing and takes no lock.
@@ -1237,6 +1253,7 @@ It reads gh only for a ready story with a findings file, one `gh pr list` per re
 It reads no more once `.swarm/gh-rate` says the GraphQL or the REST budget is under 2% before its reset, which it checks before each repo.
 It reads herdr's agent list only when a ready line names a running conductor, or a story's step-up failed and left its marker.
 When herdr cannot be read, it prints no failed step-up line.
+It reads herdr's agent list for the review-idle line only when a ready or in-review story with no review file has a review brief.
 A read that fails prints a `warning: stalls:` line on stderr and leaves out the stalls it would have shown.
 
 **`swarm.sh stalls --ready`**
@@ -1346,6 +1363,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
+- a review agent idle past `stall_minutes` with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)

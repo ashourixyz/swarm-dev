@@ -276,9 +276,9 @@ func droppedExtends(text, head []byte) bool {
 	return true
 }
 
-// droppedExtended is the lines of left, missing's entries of found, that no line the head added
+// droppedExtended is the entries of left, missing's entries of found, that no line the head added
 // extends or holds as the PR's own edit (py:379-397, and the own edits of tag v0.34.0's
-// extended), in left's order. Each head file has one pool: the spare lines of the first entry of
+// extended), in left's order, and then those it cleared, for droppedOwnCut. Each head file has one pool: the spare lines of the first entry of
 // found in that file, less every text an entry of found has, so a dropped line's own copies never
 // stand for another. In left's order, an entry of droppedExtendedWords words or more takes one copy
 // of the first line of its pool, in the pool's order, with a copy left that extends it, and does not
@@ -288,7 +288,7 @@ func droppedExtends(text, head []byte) bool {
 // it, it takes instead the first line of its pool that such an edit, made in it, gives, and spends
 // that edit. A nil own, or an entry with no origin, has no own edits. It does not change found's spare
 // lines. The error is a stop, or where the Python raises, from reading the PR's commits.
-func droppedExtended(left, found []droppedEntry, own *droppedOwn) ([]string, error) {
+func droppedExtended(left, found []droppedEntry, own *droppedOwn) (kept, cleared []droppedEntry, err error) {
 	pools := map[droppedHeadFile]*droppedCounts{}
 	for _, e := range found {
 		if _, made := pools[e.file]; !made {
@@ -300,7 +300,6 @@ func droppedExtended(left, found []droppedEntry, own *droppedOwn) ([]string, err
 	}
 	x := &droppedSpend{spent: map[droppedFileLine]int{}, shared: map[droppedFileLine]int{}, itself: map[droppedFileLine]int{}}
 	var edits map[string]*droppedEdits // own.edits of the head files left, read once a line needs them
-	var lines []string
 	for _, e := range left {
 		pool := pools[e.file]
 		head, ok := pool.extending(e.text)
@@ -308,25 +307,26 @@ func droppedExtended(left, found []droppedEntry, own *droppedOwn) ([]string, err
 			if edits == nil {
 				got, err := own.edits(droppedSortedNames(left))
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				edits = got
 			}
 			if made := edits[e.file.name]; made != nil {
-				h, cleared, err := x.edit(made, e, pool, head, ok)
+				h, done, err := x.edit(made, e, pool, head, ok)
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
-				head, ok = h, cleared
+				head, ok = h, done
 			}
 		}
 		if !ok {
-			lines = append(lines, e.line)
+			kept = append(kept, e)
 			continue
 		}
 		pool.take(head)
+		cleared = append(cleared, e)
 	}
-	return lines, nil
+	return kept, cleared, nil
 }
 
 // droppedFileLine is one line of one head file, by the head's name for it: a key of droppedSpend's.

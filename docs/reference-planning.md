@@ -202,7 +202,7 @@ When the sum is more than twice the stated size, the line says so first, so the 
 **One repo per story.** A story builds in one worktree, and its review agent reviews only a PR of that worktree's repo.
 A change that spans two repos, such as a template repo and an app rendered from it, is one story per repo.
 `board-pr open` refuses a story the PR adds or changes whose `repo:` and `touches` (with their `<repo>: ` prefixes) name two repos, and names both.
-When a PR still opens in another repo, `review-agent` refuses it, and the conductor's report names it as not reviewed ([reference-building.md § Building](reference-building.md#building)).
+When a PR still opens in another repo, `review-agent` refuses it, and the conductor's report names it as not reviewed ([§ Review before closing](reference-review-before-closing.md)).
 Bundled, a failure cannot say whether the code or the switch broke it, and the rollback has to undo both.
 There are three exceptions.
 `escalate_after` ships on, at `2`, by the user's decision of 2026-10-13.

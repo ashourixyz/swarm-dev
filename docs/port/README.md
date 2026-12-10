@@ -100,12 +100,12 @@ tests/binary_build_test.sh drives the build in a git checkout of a copy of the t
 A name with no marker runs its bash arm, and the check for its marker starts no process.
 tests/swarm_commands.sh reads each marker as a command name for doc_check, skill_test, port_names and events_test.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
-Its runner, `bin/lib/flow_report.py` for flow and `bin/lib/retro_report.py` for retro, reads that folder to know which sections are Go, and starts nothing to find out.
-It runs each one as `<binary> _section <runner> <name> <context arguments>`, and the `_section` entry has its marker `bin/ported/_section`.
+flow's runner, `bin/lib/flow_report.py`, reads that folder to know which sections are Go, and starts nothing to find out.
+It runs each one as `<binary> _section flow <name> <context arguments>`, and the `_section` entry has its marker `bin/ported/_section`.
 `section_bin` in `bin/lib/reports.sh` gives the runner the binary, and calls `binary_path` only when the folder holds a marker.
+retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
-No marker ships yet: each runner's one Go section is a fixture for the tests.
 `cmd/swarm`'s `TestTableMatchesMarkers` fails when the Go table and the markers name different commands.
 A fixture entry, such as `wrapper-fixture`, has no marker in the tree.
 tests/binary_dispatch_test.sh adds that marker in a copy of the tree to drive the wrapper.
@@ -126,10 +126,13 @@ The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
 `binary_run` is a subshell that execs the binary with the frame handed over, and it starts no nested `swarm.sh`.
 In an installed copy, or with `SWARMDEV_BIN` set, that is one process start, as python3's was.
-A git checkout also runs one `find` first, to see whether the binary is older than its Go source.
+A git checkout also runs one `find`, once a call, to see whether the binary is older than its Go source.
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
 `non_fix_cache` in `bin/lib/board.sh` runs `_non-fix-cache` that way too, in a subshell of its own.
 With no binary, `binary_run` dies, and the subshell keeps that from ending the patch gate.
+`load_settings` in `bin/swarm.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
+Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.
+It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again while the file is there.
 A site that runs under `within`, which execs what it is given, passes the binary's path instead: `gate_bin` in `bin/lib/merge.sh` prints it, and ci_gate's sites run `"$(gate_bin)" _ci-gate <args>`.
 `queue_merge` runs `_ci-gate queued` from that path in the background too, so its PID is the binary's and a signal its trap passes on reaches it.
 The `ci_gate` wrapper uses `gate_bin` as well: with no binary it prints `error <why>` and exits 3, as a failed read does, where `binary_run`'s die would exit 1, which head and main read as red.

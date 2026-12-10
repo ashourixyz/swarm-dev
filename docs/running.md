@@ -42,6 +42,7 @@ in the [reference](reference.md).
    judged by the checks it requires, and any other red check prints a `warning:` line. A required
    check that fails in GitHub Actions is rerun once; if it passes then, merge prints a `flaky:`
    line. If main is still red, the swarm writes a story to fix it and builds that first.
+   A PR the merge queue drops only on a flaky test it does not change goes back in the queue once.
 
 Your own Claude session is the lead. It runs `/swarm-dev:swarm`, watches the agents, and does the
 stories no agent may: real cloud, credentials and anything hard to undo. Your steps in those are
@@ -212,6 +213,7 @@ Each version fetches its own binary once:
 Later calls find `swarm` there and check nothing again, except on macOS, where every call checks it for the quarantine mark.
 The fetch runs the real `gh`, past swarm-dev's gh-shim, and needs gh 2.68.0 or newer, logged in.
 A git checkout of swarm-dev never fetches: it builds the binary from its own tree.
+Every call but `swarm.sh version` and `swarm.sh update` runs the binary once, to read the settings, so a checkout with no Go and no `SWARMDEV_BIN` stops there with one `binary:` line.
 With `SWARMDEV_BIN` set, swarm.sh runs that file and fetches nothing.
 
 When the download cannot work here (no binary for this platform, no gh, a gh older than 2.68.0, or a failed `gh release download`), a machine with Go builds the binary from source instead, as [Offline](#offline) says.
@@ -299,7 +301,7 @@ Agents already running stay on the old version until
 `swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session. A builder
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
-It also prints a `will move:` line naming the agents it moves, with closed agents left out.
+It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
 A builder with no session to resume starts fresh from a handover brief.
 

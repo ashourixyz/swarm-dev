@@ -359,13 +359,22 @@ PORTED_NAME_RE='^[a-z_][a-z0-9_-]*$'
 # every command, and a command with no marker must start no more processes than before.
 is_ported() { [[ "$1" =~ ${PORTED_NAME_RE} && -f "${SWARM_HOME}/bin/ported/$1" ]]; }   # loose-match: ok PORTED_NAME_RE is a fixed regex
 
+# BINARY_EXE_PATH: the file binary_exe gave bin/swarm.sh's load_settings, which every call runs first, so
+# the call checks the binary (and in a git checkout builds it) once, not again at each binary_run. It is
+# kept only when absolute, as a cd would break a path relative to the cwd. Never exported: a nested
+# swarm.sh checks for itself. Empty in a hook that sources this file.
+BINARY_EXE_PATH=""
+
 # binary_exe — the file the binary runs from, for SWARM_HOME: binary_path's answer on stdout, with ./
 # before a bare name (SWARMDEV_BIN=swarm is the file binary_find checked in the cwd, never a PATH
 # lookup), and 0. Or binary_path's why on stderr and 1. binary_run runs it, and so does a caller that
 # needs the file itself: usage_line (bin/lib/lifecycle.sh) hands it to within, which execs a file and
-# so cannot run binary_run, a shell function. Such a run gets no frame.
+# so cannot run binary_run, a shell function. Such a run gets no frame. Once BINARY_EXE_PATH is set, it
+# prints that while the file is still executable (a builtin test) and checks nothing else; a binary gone
+# since is looked for again, so the call stops with binary_find's line.
 binary_exe() {
   local bin
+  if [[ -n "${BINARY_EXE_PATH}" && -x "${BINARY_EXE_PATH}" ]]; then printf '%s\n' "${BINARY_EXE_PATH}"; return 0; fi
   bin="$(binary_path "${SWARM_HOME}")" || return 1
   [[ "${bin}" == */* ]] || bin="./${bin}"
   printf '%s\n' "${bin}"

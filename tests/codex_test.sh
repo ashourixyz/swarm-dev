@@ -324,7 +324,9 @@ done
 SWARM_PR=bad review
 check "review drops a caller's SWARM_PR" "0|[exec][review]${SAFE}[--base][origin/main]" "${rc}|$(cat "${BIN}/args")"
 # The binary lists the declines. With none to run, its die ends only the list's $(...): codex still
-# reviews, with the plain prompt, and the output names the missing binary.
+# reviews, with the plain prompt, and the output names the missing binary. load_only_bin's stand-in
+# answers load_settings, which every call runs first, then is gone by the time the list is read.
+load_only_bin "${ROOT}/no-such-swarm"
 SWARMDEV_BIN="${ROOT}/no-such-swarm" STORY=s1 PR="${U}" review
 check "with no binary, codex gets the prompt with no declined list, and the output has the binary's line" "0|same|yes" \
   "${rc}|$([[ "$(cat "${BIN}/args")" == "${plain}" ]] && echo same || echo differs)|$(

@@ -18,7 +18,7 @@
 #   swarm.sh dataset                                        write .swarm/dataset.jsonl: one JSON line per finished story, its planned inputs (story text, kind, risk, touches, easy, estimate, planner model) and results (diff, attempts, findings rounds, rework, cost, minutes, models, escalations), and was_easy
 #   swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]  one section per bin/lib/flow_*.py: cost (tokens and estimated cost per role), features (each docs/features.tsv feature's uses, metric, baseline, and delete? when unused or unmeasured), merges (stories finished per day, then merge's holds per day by kind), reviewers (findings raised, fixed and declined per reviewer and kind, the split critic's fixes beside its escaped split-gaps per split, and review rounds per PR), throughput (per epic: builders at once, stories per chain, review wait, stacked starts)
 #   swarm.sh optimise [--file <n>[,<n>...]]                read-only: what in the repo slows the swarm down, one numbered line per finding, worst first, each with its evidence and the fix it suggests: CI (slowest jobs and test files, flaky checks, required checks the merge queue never runs or that never fail), clash holds by file, false merge holds by kind, local test times against CI, and settings that do not fit the repo's numbers; --file <n>,...: also write those findings as later stories in one board PR (swarm.sh board-pr)
-#   swarm.sh retro [--since <tag>] [--memory <dir>]        the release retro's report, read-only, with no gh call: the tag (default the newest v<x.y.z> tag on origin's default branch, the local origin/HEAD, with no fetch) and its commit's day, the swarm.sh that wrote it (its commit, or its version when not a git checkout), then one section per bin/lib/retro_<name>.py: findings (the declined out-of-scope and deferred findings since the tag that no story carries), incidents (each lead-hand and user-caught line since the tag in full, and the other incident lines), memories (the lead's swarm-dev memory notes in --memory <dir>, by default Claude Code's memory folder for this project, each with its name and description, then a count of the other notes it skipped), reaped (each reap line in events.tsv since the window's day, a count per target, and that a fallback reviewer killed on its timeout writes none)
+#   swarm.sh retro [--since <tag>] [--memory <dir>]        the release retro's report, read-only, with no gh call: the tag (default the newest v<x.y.z> tag on origin's default branch, the local origin/HEAD, with no fetch) and its commit's day, the swarm.sh that wrote it (its commit, or its version when not a git checkout), then one section per marker in bin/sections/retro/: findings (the declined out-of-scope and deferred findings since the tag that no story carries), incidents (each lead-hand and user-caught line since the tag in full, and the other incident lines), memories (the lead's swarm-dev memory notes in --memory <dir>, by default Claude Code's memory folder for this project, each with its name and description, then a count of the other notes it skipped), reaped (each reap line in events.tsv since the window's day, a count per target, and that a fallback reviewer killed on its timeout writes none)
 #   swarm.sh handover <dir> [--memory <dir>]             write into <dir> (new or empty, outside the repo) what another machine needs that git does not carry: swarm/ (only the records swarm.sh writes in .swarm/, less session logs, agent session ids, this machine's pane and workspace records, launch wrappers, locks, pid files and auto-mode-done, and files named like a token, key or secret), board.patch (the main checkout's uncommitted board edits), snapshot.md (open PRs and this project's agents) and RESTORE.md (how to restore each into a fresh clone, and what it skipped); the lead's memory folder only with --memory
 #   swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr-url> <text>  log one review finding that was fixed (or, --declined, declined for <reason>: out-of-scope, nit, wrong or deferred, with --because the builder's own reason in one line; or, --filed, a declined out-of-scope or deferred one filed as a story, so next stops offering it), by its kind and the reviewer that raised it: codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic, or escaped for a defect found after its PR merged, and with --round the review round it came from, 0 for a plan or board PR (the outer loop)
 #   swarm.sh intervene <kind> <cause> "<one line>"          log a time a person had to step in, as an incident line: lead-hand (the lead acted by hand where a command should have) or user-caught (the user found a problem first), and why, one of INTERVENE_CAUSES
@@ -28,7 +28,7 @@
 #   swarm.sh status [--all]                                 agents that need a look, stacked builds whose parent moved or merged, what waits on you, and the next step
 #   swarm.sh where <agent>                                  this project's agent (a slug, review-<slug>, conduct-<epic> or a herdr agent name): its pane id, its workspace's label and its tab's label; the workspace label is - when herdr gives none, the tab the name swarm-dev gave it with the tab's id, t1 (w1:t3) (no label, a gone tab, or a list it could not give); exit 1 when herdr lists no such agent in this project's panes
 #   swarm.sh swarms                                         every swarm herdr runs on this machine: each `swarm-lead · <project>` workspace as a project, with its dir, then its workspaces (the lead's first) with their agents; a workspace is a project's by its label and its dir, never by a prefix of another project's label or a dir name two projects share
-#   swarm.sh upgrade [<epic>|backlog] [--foreground]        after claude plugin update: runs detached (log .swarm/upgrade-<version>.log; one per project, a second names it), first printing a will move: line that leaves closed agents out, in rounds: the epic's (backlog: the stories with no epic) conductor writes a handover (.swarm/handover-<epic>-<date>.md) and ends its turn, then each of its Claude agents (every one this project started, with no epic), once idle, is restarted in its pane with --resume on this version (its PATH's swarm.sh this one's; a builder with no session to resume starts fresh, as restart does), a builder not while its Claude review agent is busy on the old version; one still busy after SWARM_UPGRADE_WAIT_MS (2 hours) in all is named and left on its old version; worktrees are never touched; prints each agent's old and new version, exits 1 if any is left
+#   swarm.sh upgrade [<epic>|backlog] [--foreground]        after claude plugin update: runs detached (log .swarm/upgrade-<version>.log; one per project, a second names it), first printing a will move: line from herdr's list, in rounds: the epic's (backlog: the stories with no epic) conductor writes a handover (.swarm/handover-<epic>-<date>.md) and ends its turn, then each of its Claude agents (every one this project started, with no epic), once idle, is restarted in its pane with --resume on this version (its PATH's swarm.sh this one's; a builder with no session to resume starts fresh, as restart does), a builder not while its Claude review agent is busy on the old version; one still busy after SWARM_UPGRADE_WAIT_MS (2 hours) in all is named and left on its old version; worktrees are never touched; prints each agent's old and new version, exits 1 if any is left
 #   swarm.sh tidy [--yes]                                   list, and with --yes close, empty panes and retired agents' panes; then list, and with --yes remove (git worktree remove, then prune), the worktrees under <repo>-wt/ whose story is off the board, with no herdr pane in them, no open PR on their branch, nothing uncommitted and HEAD on origin (origin/<branch> or the base), saying why it keeps each other one; local branches stay
 #   swarm.sh tidy --board                                   list, changing nothing and with no gh call, the stories and epics to go through with the user, one line each with its reasons and the day git last changed it: a later or blocked story unchanged for TIDY_BOARD_DAYS (30), a story whose epic: is off the board, a story whose depends_on is neither on the board nor in its git history, and an active epic whose stories have all left the board
 #   swarm.sh unblock [--startable <epic>|--backlog]         mark ready every blocked story whose depends_on are all finished, or, while it has no worktree or story/<slug> branch, finished or stories in its repo with open PRs: it starts stacked on those (with a build already there it prints not stacked:); a child review held (held_by:) only once they all finish, to merge the base in and be reviewed again; --startable: then print startable: <slug> for each ready story of that epic (--backlog: with no epic) whose build has not started, readied now or before, as reconcile last left the board (it never pulls), with (stacked on <parents>) or (its PR <url> was closed unmerged) when that applies; nothing once the epic's file is gone
@@ -429,39 +429,31 @@ fi
 
 # Settings: one file per key in bin/settings/, named <NNN>-<key>, so two PRs that each add a setting
 # touch only their own files. Each holds `default: <value>`, `check: <kind>` and `row: <its line in the
-# settings table>`; internal/config reads the same files. load_settings reads them in name order,
-# which is CONFIG_KEYS' order, and sets CFG_<key> (the value), SRC_<key> (where it came from),
-# CHECK_<key> (how load_config checks a value) and ROW_<key> (what `config --table` prints). A check is `positive`, `non-negative`,
-# `one of <word>...`, or `code` for a key load_config's case has an arm for. It reads with builtins
-# only, so a setting adds no process start.
+# settings table>`. The binary's _settings-load (cmd/swarm/settings_load.go, its rules in internal/config)
+# reads them from disk in name order, which is CONFIG_KEYS' order, refuses a bad file with one line naming
+# it, and prints four lines a setting: its key, default, check and row. load_settings sets CFG_<key> (the
+# value), SRC_<key> (where it came from), CHECK_<key> (how load_config checks a value) and ROW_<key>
+# (what `config --table` prints) from them. A check is `positive`, `non-negative`, `one of <word>...`,
+# or `code` for a key load_config's case has an arm for. A new setting needs no change here.
+# It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
+# the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
 SETTINGS_DIR="${SWARM_HOME}/bin/settings"
 load_settings() {
-  local LC_ALL=C f key line def chk row
+  local bin out key def chk row
+  bin="$(binary_exe 2>&1)" || die "${bin}"
+  [[ "${bin}" != /* ]] || BINARY_EXE_PATH="${bin}"
+  out="$(SWARMDEV_DIE_FILE="" "${bin}" _settings-load "${SETTINGS_DIR}")" || exit 1
   CONFIG_KEYS=""
-  for f in "${SETTINGS_DIR}"/[0-9][0-9][0-9]-*; do
-    [[ -f "${f}" ]] || die "${SETTINGS_DIR}: no settings: each is a file <NNN>-<key>"
-    key="${f##*/}"; key="${key#*-}"
-    [[ "${key}" =~ ^[a-z_]+$ ]] || die "${f}: a setting's name is lowercase letters and _, not '${key}'"
-    [[ " ${CONFIG_KEYS} " != *" ${key} "* ]] || die "${f}: ${key} has another file in ${SETTINGS_DIR}"
-    def="" chk="" row=""
-    while IFS= read -r line || [[ -n "${line}" ]]; do
-      case "${line}" in
-        default:*) def="${line#default:}"; def="${def# }" ;;
-        check:*) chk="${line#check: }" ;;
-        row:*) row="${line#row: }" ;;
-      esac
-    done < "${f}"
-    [[ "${row}" == "| \`${key}\` | "*" |" ]] || die "${f}: its row must be the table's line for ${key}: | \`${key}\` | <default> | <what it does> |"   # loose-match: ok key is only [a-z_], checked above
-    case "${chk}" in
-      positive|non-negative|code|"one of "?*) ;;
-      *) die "${f}: check must be positive, non-negative, one of <words> or code, not '${chk}'" ;;
-    esac
+  # From a process substitution, not read <<<: bash 3.2 writes a here-string to a temp file, which a
+  # read-only TMPDIR refuses, and splitting with expansions took 90 ms.
+  while IFS= read -r key && IFS= read -r def && IFS= read -r chk && IFS= read -r row; do
     printf -v "CFG_${key}" '%s' "${def}"
     printf -v "SRC_${key}" default
     printf -v "CHECK_${key}" '%s' "${chk}"
     printf -v "ROW_${key}" '%s' "${row}"
     CONFIG_KEYS+="${CONFIG_KEYS:+ }${key}"
-  done
+  done < <(printf '%s\n' "${out}")
+  [[ -n "${CONFIG_KEYS}" ]] || die "${bin} _settings-load printed no settings: it is not this copy's swarm binary"
 }
 load_settings
 # Keys an older swarm-dev read: a config that sets one still loads, with a warning, whatever its value.
@@ -1117,7 +1109,8 @@ codex_story_prompt() {
   [[ -n "${done_when}" ]] || return 1
   from_review="$(story_items "$2" 'From review')"
   [[ -z "${from_review}" ]] || from_review=$'\n\nIts From review:\n'"${from_review}"
-  # The binary prints the list (cmd/swarm/declines.go). With no binary, its die ends only this $(...):
+  # The binary prints the list (cmd/swarm/declines.go). With no binary (one gone since load_settings ran
+  # it), its die ends only this $(...):
   # the prompt goes out with no list, and stderr has the binary's line.
   [[ -z "${SWARM_PR:-}" ]] \
     || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
