@@ -1,6 +1,6 @@
 ---
 kind: code
-status: ready
+status: later
 depends_on: []
 touches: [internal/next/, bin/lib/lifecycle.sh:next idle lines]
 estimate_lines: 120
