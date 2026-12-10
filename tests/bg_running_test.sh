@@ -61,7 +61,7 @@ release() { kill -KILL "${HOLDER}" 2>/dev/null || true; wait "${HOLDER}" 2>/dev/
 ended() { printf '{"type":"user","message":{"content":"<task-notification>\\n<task-id>b1</task-id>\\n<status>completed</status>\\n</task-notification>"}}\n' >> "${TR}"; }
 # alive <stall_minutes in the config> [<stall_minutes passed>] — yes when bg_running reads agent r's
 # session as waiting on a live background task, else no. agents.sh sourced alone, as swarm.sh sources it,
-# with binary_run's frame (die, the settings and BOARD) as swarm.sh sets it, so a call that runs the binary
+# with binary_run's frame (die, the settings, BOARD, board_rel and BOARD_IN_REPO) as swarm.sh sets it, so a call that runs the binary
 # works here. alive --frame <entry> [args] runs that binary entry in the same frame in place of bg_running.
 alive() (
   SWARM_HOME="${REPO}"; PROJECT_DIR="${ROOT}/proj"; BOARD="${PROJECT_DIR}/docs"; CLAUDE_PROJECTS_DIR="${ROOT}/projects"; CFG_stall_minutes="$1"
@@ -70,6 +70,7 @@ alive() (
   # shellcheck source=bin/lib/binary.sh
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
+  board_rel() { echo "docs/"; }; BOARD_IN_REPO=1   # swarm.sh's, which binary_run reads
   if [[ "$1" == --frame ]]; then shift; binary_run "$@"; return; fi
   if bg_running r "${2:-}" "${NOW}"; then echo yes; else echo no; fi
 )
@@ -126,10 +127,10 @@ check "a task whose output file is gone still counts, as one that names no file 
 launch 200 'swarm.sh watch --epic e1' "${OUT}"
 check "a background swarm.sh watch whose process has exited is no life, at any age" no "$(alive 30)"
 
-# alive's frame under set -u: once bg_running runs the binary, a frame missing BOARD (or die, or CONFIG_KEYS)
+# alive's frame under set -u: once bg_running runs the binary, a frame missing BOARD (or board_rel, BOARD_IN_REPO, die, or CONFIG_KEYS)
 # ends the call on an unbound variable in place of an answer.
 check "alive's frame runs a binary entry under set -u, handing it the project, board and home" \
-  "$(printf '%s\n' "project = ${ROOT}/proj" "board = ${ROOT}/proj/docs" "home = ${REPO}" "arg = x")" \
+  "$(printf '%s\n' "project = ${ROOT}/proj" "board = ${ROOT}/proj/docs" "home = ${REPO}" "board_rel = docs/" "board_in_repo = 1" "arg = x")" \
   "$(alive --frame _wrapper-fixture x 2>&1 < /dev/null)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} check(s) failed"; exit 1; }

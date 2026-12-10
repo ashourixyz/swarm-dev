@@ -1111,6 +1111,7 @@ The lead runs it for each board edit.
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
 Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
+Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
 A second record of the slug goes to `<slug>.2.md`, so none is written over.
@@ -1385,6 +1386,7 @@ Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>`
 That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
 An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
 Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.
+Each git and gh call it makes to find a parent's open PR, or a story's branch, stops after 60 seconds (`SWARM_UNBLOCK_WAIT`), and then counts as a call that failed.
 It then lets go of any lock it holds and exits 1 with `swarm: unblock: stopped after <N>s at <what it was reading>`: a story's file, or the board read it was in.
 Run it again.
 If it stops at the same place again, the read it names is the one that hangs.

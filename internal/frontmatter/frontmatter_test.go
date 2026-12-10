@@ -302,6 +302,11 @@ func (failing) WalkFiles(string, string) (map[string]time.Time, error) {
 	return nil, errFailing
 }
 
+// The start writes fail too.
+func (failing) RemoveAll(string) error            { return errFailing }
+func (failing) MakePrivateDir(string) error       { return errFailing }
+func (failing) WritePrivate(string, []byte) error { return errFailing }
+
 // TestGetFMTextCallsNoStore: `get_fm - <key>` reads only the bytes given, with no state file and no
 // gone check, so a store that fails every call changes nothing.
 func TestGetFMTextCallsNoStore(t *testing.T) {
