@@ -1,6 +1,6 @@
 // Package stalls decides what swarm.sh stalls lists: the work that waits on nobody. Its input is the
-// board, events.tsv, the findings files, the open story PRs and herdr's conductors, as cmd/swarm reads
-// them; it reads nothing itself. Each stall is one line, in the forms next's idle: lines and wait
+// board, events.tsv, the findings files, the open story PRs, herdr's conductors and the review agents
+// (reviewidle.go), as cmd/swarm reads them; it reads nothing itself. Each stall is one line, in the forms next's idle: lines and wait
 // --lead's unmerged: line take, with its age before the exit:
 //
 //	idle: <slug> is ready with no build, for <age>, exit: <exit>
@@ -10,6 +10,7 @@
 //	unmerged: <slug> <PR URL>, for <age>, exit: <exit>
 //	idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>
 //	idle: <slug>'s step-up failed to start, for <age>, exit: swarm.sh step-up --resume <slug>
+//	review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>
 //
 // With --ready it lists the PRs that wait only on a merge in their place (ready.go).
 package stalls
@@ -66,6 +67,11 @@ type Story struct {
 	Review   *Review             // its findings file, or nil when it has none
 	Costs    string              // its file's costs: (CostsValue), read only for --ready
 	StepUp   *StepUp             // its .swarm/briefs/<slug>.step-up marker, or nil when it has none
+	Stopped  bool                // its review agent's stop note, .swarm/reviews/<slug>.stop.md, is there
+	Briefed  bool                // its review brief, .swarm/briefs/review-<slug>.md, is there
+	Findings bool                // its findings file, .swarm/reviews/<slug>.md, is there; read ready or in review
+	// ReviewAgent is its review agent, read only for a story ReviewCandidates names, or nil.
+	ReviewAgent *ReviewAgent
 }
 
 // StepUp is a story's .step-up marker, which a step-up writes before it closes the builder and removes
@@ -100,6 +106,7 @@ type Agent struct {
 type Board struct {
 	Now            float64                            // epoch seconds
 	QueueMinutes   int                                // queue_minutes
+	StallMinutes   int                                // stall_minutes; its default when not positive
 	Merge          string                             // the merge setting
 	MergeCosts     string                             // the merge_costs setting
 	MergeProtected string                             // the merge_protected setting
@@ -116,15 +123,11 @@ type Board struct {
 }
 
 // Lines is every stall on b, one line each: the blocked stories, the epics with no stories left, the
-// passed reviews nobody handed on, the failed step-ups, then the ready stories with no build, each
-// group by slug, and an idle conductor's line in place of the ready lines of the stories it could
-// start.
+// passed reviews nobody handed on, the failed step-ups, the idle review agents with no review file,
+// then the ready stories with no build, each group by slug, and an idle conductor's line in place of
+// the ready lines of the stories it could start.
 func Lines(b Board) []string {
-	slugs := make([]string, 0, len(b.Stories))
-	for s := range b.Stories {
-		slugs = append(slugs, s)
-	}
-	sort.Strings(slugs)
+	slugs := b.slugs()
 	var out []string
 	for _, s := range slugs {
 		out = append(out, blockedLines(b, s)...)
@@ -144,6 +147,7 @@ func Lines(b Board) []string {
 			out = append(out, l)
 		}
 	}
+	out = append(out, ReviewIdleLines(b)...)
 	return append(out, readyLines(b, slugs)...)
 }
 

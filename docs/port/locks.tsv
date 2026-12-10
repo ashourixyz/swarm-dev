@@ -62,6 +62,7 @@
 .swarm/merge-<owner>-<repo>-<base>.lock.clear	mkdir	older than MERGE_LOCK_PIDLESS (10 s): removed, and the take fails this time	bin/lib/merge.sh	merge_lock	merge_lock_clear "${lock}" "${pid}"	1
 .swarm/merge-<owner>-<repo>-<base>.lock.clear	mkdir	older than MERGE_LOCK_PIDLESS (10 s): removed, and the take fails this time	bin/lib/merge.sh	merge_lock_clear	"$1.clear"	1
 .swarm/merge-<owner>-<repo>-<base>.lock + .swarm/merge-<owner>-<repo>-<base>.lock.clear	mkdir-pid + mkdir	a dead pid, or no pid after MERGE_LOCK_PIDLESS (10 s): removed under its .clear, then taken	bin/lib/merge.sh	merge_pr	merge_lock "${repo}" "${base}"	2
+.swarm/merge-<owner>-<repo>-<base>.lock + .swarm/merge-<owner>-<repo>-<base>.lock.clear	mkdir-pid + mkdir	a dead pid, or no pid after MERGE_LOCK_PIDLESS (10 s): removed under its .clear, then taken	bin/lib/merge.sh	queue_flake	merge_lock "$2" "$4"	1
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/merge.sh	status_report	pane_check "${name}" "${pane}"	1
 .swarm/first-green/<owner>+<repo>#<n>	mkdir	never: the marker stays, so each PR logs one first-green; it is removed only when that line cannot be written	bin/lib/merge.sh	wait_pr	first_green "${repo}" "${n}" "${branch}" "${head}"	1
 .swarm/drive/pid.reclaim	o-excl	never: a dead pid, or an empty file 10 minutes old, stops the drive, and each due tick prints a need line asking the lead to remove it	cmd/swarm/drive.go	reclaim	CreateExclusive(lock, d.pidLine())	1

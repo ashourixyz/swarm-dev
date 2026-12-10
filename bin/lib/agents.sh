@@ -860,9 +860,12 @@ recorded_session() {
   ( binary_run _session-id "${AGENTS_LOG}" "$1" ) 2>/dev/null || true
 }
 
-# claude_agents [err-file] — Claude Code's own list of its sessions, as JSON; fails when it cannot be
-# read. Its errors go to <err-file>, else nowhere.
-claude_agents() { claude agents --json 2>"${1:-/dev/null}"; }
+# claude_agents [err-file] [seconds] — Claude Code's own list of its sessions, as JSON; fails when it
+# cannot be read. Its errors go to <err-file>, else nowhere. With <seconds>, the read runs within them
+# (within, bin/lib/merge.sh), and a read the deadline cuts off fails with within's 142.
+claude_agents() {
+  if [[ -n "${2:-}" ]]; then within "$2" claude agents --json 2>"${1:-/dev/null}"; else claude agents --json 2>"${1:-/dev/null}"; fi
+}
 
 # session_state <name> [listing] — the state Claude Code reports for <name>'s session (the binary's
 # _session-state entry, cmd/swarm/session_state.go, over one claude_agents call, its listing on stdin,
