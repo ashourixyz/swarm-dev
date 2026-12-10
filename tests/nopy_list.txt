@@ -93,6 +93,7 @@ flow_time_in_state_body python3
 flow_ci_health_body python3
 flow_epic_totals_body python3
 codex_web_body awk
+policy_body python3 awk sed perl
 flow_features_body python3
 flow_holds_body python3
 flow_review_loops_body python3

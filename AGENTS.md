@@ -208,7 +208,7 @@ For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-
 ## Working on this repository
 
 ```
-bin/swarm.sh          the entry point: usage, settings, the model policy, the command dispatch
+bin/swarm.sh          the entry point: usage, settings, the command dispatch
 bin/lib/*.sh          the commands by group (agents, board, build, lifecycle, merge, reports)
 bin/lib/*.py          the Python helpers the commands run
 bin/lib/binary.sh     finds, fetches, checks and builds the swarm binary an installed copy runs
