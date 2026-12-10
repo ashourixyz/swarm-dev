@@ -1377,6 +1377,17 @@ stop_kind() {
 }
 api_stopped() { stop_kind "$1" "$2" > /dev/null; }
 
+# outage_stopped <target> — succeed when <target>'s pane shows its turn ended on a network error and the
+# agents' API answers: the binary's _stuck-kinds reads it as outage (leadqueue.OutageKind), whatever
+# herdr's status. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
+outage_stopped() {
+  local f rc=1
+  f="$(mktemp "${TMPDIR:-/tmp}/swarm-outage.XXXXXX")" || return 1
+  pane_text "$1" > "${f}"
+  [[ "$(binary_run _stuck-kinds "${f}" 2>/dev/null)" != outage* ]] || rc=0
+  rm -f "${f}"; return "${rc}"
+}
+
 # MODEL_ERROR_CHARS: how much of a model-error stop's line `stuck: model error (<line>)` keeps.
 MODEL_ERROR_CHARS=200
 # model_stuck <line> — wait's line for a model-error stop (pane_stop), its line cut to MODEL_ERROR_CHARS.
@@ -2239,7 +2250,9 @@ tell_gone() {
 # retries, and counts a permission prompt as taken up). <kind> says why (findings, nudge or resume;
 # main logs it as tell:<kind>). A header line comes first, so findings that begin with '-' are never
 # read as a flag. Only an idle agent is told (tell_state): one mid-turn (findings sent then would be
-# counted as taken up at once) has the tell queued for its next idle instead (tell_queue), and a tell
+# counted as taken up at once) has the tell queued for its next idle instead (tell_queue), except a resume
+# to one whose pane shows its turn ended on a network error while the network answers (outage_stopped),
+# which goes at once; a tell
 # sent at once replaces a queued one of its kind (tell_unqueue). The newer of two tells of a kind is
 # the one that read the agent's state later (born, time.time_ns): under the queue's lock, a tell is
 # the older when a tell of its kind that read the state after it has since gone, or is queued or on
@@ -2319,7 +2332,11 @@ tell_agent() {
   state="$(tell_state "${name}" "${pane}" "${list}")"
   case "${state}" in
     idle|herdr:idle|herdr:done) ;;
-    busy|herdr:working) tell_queue "$1" "${name}" "${kind}" "${f}" "${pane} ${qfrom:-$(tell_from "$1")}" "${born}" "${qpane}"; return ;;
+    # A resume to an agent whose turn ended on a network error goes now once the network answers
+    # (outage_stopped): its state can still read busy then, as two did after the 2026-12-08 outage.
+    busy|herdr:working) if [[ "${kind}" != resume ]] || ! outage_stopped "${pane}"; then
+        tell_queue "$1" "${name}" "${kind}" "${f}" "${pane} ${qfrom:-$(tell_from "$1")}" "${born}" "${qpane}"; return
+      fi ;;
     waiting*|herdr:blocked) rc=0; found="$(pane_clear "${pane}")" || rc=$?
       if [[ ${rc} -ne 0 ]]; then
         if [[ "${state}" == herdr:blocked ]]; then event_fields "state=${state}"; else event_fields "state=waiting:$(waiting_for "${state}")"; fi

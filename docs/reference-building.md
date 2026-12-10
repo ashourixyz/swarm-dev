@@ -817,7 +817,9 @@ lists it working) is now queued. `tell` saves the file as `.swarm/tells/<agent>.
 events.tsv logs that line as the tell's outcome instead of `ok`, so queued findings are not yet a
 review round. An agent whose turn is over counts as idle even while background shells keep its
 session busy: its session log ends on the reply that ended the turn, as for a note's wake. So a
-builder at its prompt with a test running in the background is told. A newer tell of the same kind
+builder at its prompt with a test running in the background is told.
+A resume to an agent whose pane shows its turn ended on a network error goes at once while the network answers, whatever herdr lists: after the 2026-12-08 outage, two resumes to such agents were queued as busy.
+A newer tell of the same kind
 replaces a queued one that has not been sent. So does a tell of that kind sent at once after the
 agent goes idle. The newer of two tells is the one that read the agent's state later. `tell` takes
 the time before it reads. A tell that goes, sent at once or claimed from the queue by its delivery,
