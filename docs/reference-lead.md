@@ -115,6 +115,11 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
   Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
   Every such epic gets its own line, not only the first, and the drive's tick starts their conductors (below).
+- `finish <epic>: no story left on the board`: an active epic with no story on the board whose `epic:` names it, in any status, and no child epic.
+  It has an ok `conduct` line in `events.tsv`, which shows it was planned, since an epic nobody planned has no stories either.
+  No conductor is at work on it: it has no conductor's record and no report the lead has not collected, as for the conduct line.
+  The lead checks its **Done when** and runs `swarm.sh finish <epic>`, and the drive's tick runs it under a grant (below).
+  On 2026-12-10 an epic stayed `active` after its last story left, and held every epic after it while `next` named only another epic's conductor (https://github.com/ashourixyz/swarm-dev/pull/1768).
 - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
 - `idle: conductor <name> has reported (<time>), exit: collect it`: a conductor's report that the lead has not collected, after the held lines.
   It is any `.swarm/conduct-<epic>.report.md`, the backlog's too, and `<time>` is the file's modification time in UTC, as `events.tsv` writes times.
@@ -137,6 +142,7 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   The line comes while a red main's fix-main is the step too, since the lead's own steps start no build.
 
 While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
+Nor does it print a finish line then, as a finish opens a board PR to merge, and nothing else merges while main is red.
 A record left by a conductor whose pane has closed still counts, since these lines read no herdr.
 After them, `next` prints what it printed before, in the same order.
 A front read that fails is a `warning:` line on stderr, and `next` goes on without its front lines.
@@ -249,7 +255,10 @@ It then does the steps a lead's `/loop` did by hand:
   A red run that a review agent could not close after its story passed review is recorded in `.swarm/red-runs/<slug>`.
   The copy lists each one for the epic under `## For the lead: red-run PRs left open`.
   Close it by hand, then delete its lines so later reports stop naming it.
-- `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
+- `swarm.sh finish <epic>` for each epic that `next` names in a `finish <epic>` line, when the agreed HLD over it grants `epics` (`swarm.sh grants <epic>`) or `lead_epics` is `on`.
+  Otherwise it finishes nothing and says `need: finish: epic <epic> has no story left on the board, and no HLD over it grants epics with lead_epics off: check its Done when, then run swarm.sh finish <epic>`.
+  When the grants cannot be read, the line names the failed `swarm.sh grants <epic>` in place of the grant, and the tick finishes nothing.
+  It runs the finish while a red main's fix-main waits too, as the board PR it opens still waits for its merge.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
 - `swarm.sh merge --head <sha> <PR URL>` right after that review, on the same head, when the swarm merges the story's PR and GitHub reads the PR as mergeable, so no new review round runs.
   The swarm merges it under `merge = agent`, or where `swarm.sh grants <slug>` names `merge`.

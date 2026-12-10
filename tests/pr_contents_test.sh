@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the three readers of
-# a file at a PR's ref that merge and grants run: merge --board's epic guard (the binary's merge reader,
-# which asks gh's contents API as pr_contents does), swarm.sh grants (pr_hld) and merge --release
-# (release_check). On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
+# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the readers of a
+# file at a PR's head: merge --board's epic guard (merge_read) and merge --release (release_check),
+# which read through pr_contents, and swarm.sh grants, whose Go reads internal/merge's Contents itself.
+# On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
 # <path> at <ref> answers ${FX}/ct/<ref as gh was asked for it>/<path as gh was asked for it>, byte for
 # byte; with .500 beside it a 500, and with neither a 404, each with a JSON body on stdout as gh prints
 # one. Each read logs "<ref> <path>", as gh was asked for them, to ${FX}/asked. With ${FX}/gone.fail,
@@ -142,9 +142,10 @@ board_pr; item_at "${H1}" "${E}" "status: active"; err_at main "${E}"; merge --b
 refused "--board, a 500 on e1 at the base: unreadable" "--board: gh cannot read ${E} at main, ${UK}"
 guard_read "--board, a 500 on e1 at the base" main
 
-# --- pr_hld, through swarm.sh grants on a PR: s is under epic g, under the agreed HLD h granting
-# merge. The PR's own board files are read at its head (${H1}). grants runs the repo's swarm.sh, not
-# the spy's copy, so these cases reach pr_hld only through the command and the gh stub.
+# --- swarm.sh grants on a PR: s is under epic g, under the agreed HLD h granting merge. The PR's own
+# board files are read at its head (${H1}), by the binary's grants entry. grants runs the repo's
+# swarm.sh, not the spy's copy, so these cases reach the head read only through the command and the
+# gh stub.
 mkdir -p "${P}/docs/hld" "${P}/docs/epics"
 printf -- '---\nstatus: agreed\ngrants: [merge]\n---\n\n# h\n' > "${P}/docs/hld/h.md"
 printf -- '---\nstatus: active\nhld: h\n---\n\n# g\n' > "${P}/docs/epics/g.md"
@@ -176,13 +177,6 @@ for c in "a story absent at the head:" "a board PR's story absent at the head:bo
   check "grants, ${c}: asks gh for it at the head" asked "${H1}" docs/stories/old.md
   rm "${P}/docs/stories/old.md"
 done
-# The same story, the head read by a binary that exits 1 (EXIT1_BIN): pr_contents fails 2, not 1, so
-# grants stops naming the file, where reading it as absent would drop it and keep the PR under h.
-grants_pr docs/stories/old.md removed; item old "status: ready" "epic: g"; SWARMDEV_BIN="${EXIT1_BIN}" grants
-is "grants, a story read by a binary that exits 1: exits 1" 1 "${rc}"
-check "grants, a story read by a binary that exits 1: dies naming the file, never reading it as absent" \
-  grep -qxF "swarm: grants: gh cannot read docs/stories/old.md at ${URL}'s head: binary: no swarm binary" "${ROOT}/out"
-rm "${P}/docs/stories/old.md"
 # A 500 on an epic at the head stops grants, for a PR a story lists and for a board PR.
 for c in "a 500 on an epic at the head:" "a 500 on a board PR's epic at the head:board"; do
   grants_pr docs/epics/n.md added "${c#*:}"; err_at "${H1}" docs/epics/n.md; grants; c="${c%:*}"

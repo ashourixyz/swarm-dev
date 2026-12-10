@@ -21,7 +21,7 @@ type frontFiles map[string]string
 func frontItem(lines ...string) string { return "---\n" + strings.Join(lines, "\n") + "\n---\n\n# x\n" }
 
 // frontRun writes fs under a new temp project and returns Front's lines over it. An epic has a report
-// when fs holds .swarm/conduct-<epic>.report.md.
+// when fs holds .swarm/conduct-<epic>.report.md, and Front reads .swarm/events.tsv's rows.
 func frontRun(t *testing.T, fs frontFiles) []string {
 	t.Helper()
 	root := t.TempDir()
@@ -51,7 +51,8 @@ func frontRun(t *testing.T, fs frontFiles) []string {
 	}
 	reported := func(e string) bool { _, ok := fs[".swarm/conduct-"+e+".report.md"]; return ok }
 	_, heldOnly := fs[frontHeldOnly]
-	lines, err := Front(FrontBoard{Opener: o, Records: records, Reported: reported, HeldOnly: heldOnly})
+	lines, err := Front(FrontBoard{Opener: o, Records: records, Reported: reported, HeldOnly: heldOnly,
+		Events: FrontEventRows([]byte(fs[frontEvents]))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +66,10 @@ const (
 	frontOv    = ".swarm/board-state/stories/"
 	// frontHeldOnly, as a file in a case, runs Front with HeldOnly set.
 	frontHeldOnly = "held-only"
+	frontEvents   = ".swarm/events.tsv"
+	// frontConductedG is events.tsv with an ok conduct line for epic g, whose conductor has run.
+	frontConductedG = "2026-12-10T09:00:00Z\tconduct\tg\t-\tok\n"
+	frontFinishG    = "finish g" + FrontFinishWhy
 )
 
 // TestFront is one case per rule Front reads. If someone drops a rule, its case's lines change.
@@ -189,6 +194,59 @@ func TestFront(t *testing.T) {
 			frontSt + "s.md": ready,
 			frontHeldOnly:    "",
 		}, []string{"held a (paused), exit: swarm.sh reset a <reason>"}},
+		{"an active epic with no story left, once conducted, gets a finish line after the conduct lines, before the held lines", frontFiles{
+			frontSt + "a.md": frontItem("status: ready", "kind: lead", "held_for: paused"),
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontEp + "g.md": frontItem("status: active"),
+			frontEvents:      frontConductedG,
+		}, []string{"conduct e", frontFinishG, "held a (paused), exit: swarm.sh reset a <reason>"}},
+		{"an ok conduct line with a detail counts, and its epic's board state makes it active", frontFiles{
+			frontEp + "g.md":             frontItem("status: later"),
+			".swarm/board-state/epics/g": "status: active\n",
+			frontEvents:                  "2026-12-10T09:00:00Z\tconduct\tg\t-\tok (started) ~~ pane=w1:p1\n",
+		}, []string{frontFinishG}},
+		{"an epic with a story left gets no finish line, whatever the story's status", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEp + "h.md": frontItem("status: active"),
+			frontSt + "s.md": frontItem("status: done", "kind: code", "epic: g"),
+			frontSt + "l.md": frontItem("status: blocked", "kind: code", "epic: h"),
+			frontEvents:      frontConductedG + "2026-12-10T09:00:00Z\tconduct\th\t-\tok\n",
+		}, nil},
+		{"an epic nobody conducted gets no finish line: it is not planned yet", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEvents: "2026-12-10T09:00:00Z\tconduct\tg\t-\trefused: no story\n" +
+				"2026-12-10T09:00:00Z\tconduct\tgg\t-\tok\n2026-12-10T09:00:00Z\tclose\tg\t-\tok\n",
+		}, nil},
+		{"an epic with a child epic gets no finish line", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEp + "c.md": frontItem("status: later", "parent: g"),
+			frontEvents:      frontConductedG,
+		}, nil},
+		{"an epic whose conductor is at work gets no finish line", frontFiles{
+			frontEp + "g.md":  frontItem("status: active"),
+			frontState + "zz": "w1:p1 conduct-g\n",
+			frontEvents:       frontConductedG,
+		}, nil},
+		{"an epic whose conductor's tab is there gets no finish line", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontState + "g": "w1:p1 conductor\n",
+			frontEvents:      frontConductedG,
+		}, nil},
+		{"an epic whose conductor's report waits to be collected gets no finish line", frontFiles{
+			frontEp + "g.md":             frontItem("status: active"),
+			".swarm/conduct-g.report.md": "report\n",
+			frontEvents:                  frontConductedG,
+		}, nil},
+		{"an epic that is not active gets no finish line", frontFiles{
+			frontEp + "g.md": frontItem("status: review"),
+			frontEvents:      frontConductedG,
+		}, nil},
+		{"with HeldOnly the finish lines are left out too", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEvents:      frontConductedG,
+			frontHeldOnly:    "",
+		}, nil},
 		{"a ready lead story names the epics that wait on it, directly, through a parent and down a chain", frontFiles{
 			frontEp + "c.md":     frontItem("status: active", "parent: p"),
 			frontEp + "d.md":     frontItem("status: done", "depends_on: [c]"),
