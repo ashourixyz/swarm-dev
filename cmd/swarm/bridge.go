@@ -95,7 +95,9 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	grace, stop := context.WithTimeout(context.Background(), bridgeGrace)
 	defer stop()
 	select {
-	case <-waited:
+	case err := <-waited:
+		// The group was killed at the deadline, so the error says no more than that.
+		_ = err
 	case <-grace.Done():
 	}
 	return bridgeCutExit
