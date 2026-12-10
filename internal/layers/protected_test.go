@@ -7,13 +7,19 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // protectedDirs are the four packages that hold the guard, merge, release and agent-environment
-// rules, each a module-relative directory with its trailing slash. They are OWN_PROTECTED's Go paths
-// (bin/lib/board.sh), which ship-gates fixed: the paths only the user merges in this repo. Keep the
-// two in step.
+// rules, each a module-relative directory with its trailing slash. They are internal/merge's own-repo
+// list (merge.OwnList), the paths only the user merges in this repo, less protectedNotChecked.
+// TestProtectedDirsMatchMerge fails when the two differ either way.
 var protectedDirs = []string{"internal/guard/", "internal/merge/", "internal/release/", "internal/agentenv/"}
+
+// protectedNotChecked are the own-repo directories this check leaves out: internal/layers/, the
+// checks themselves, which run in tests only, and .claude-plugin/, which holds no Go.
+var protectedNotChecked = []string{"internal/layers/", ".claude-plugin/"}
 
 // shortList is every module package a protected package may import beside the four: the interfaces
 // with the store's types, and the clock. Each must be a package in the tree.
@@ -161,5 +167,30 @@ func TestRealTreeProtected(t *testing.T) {
 	}
 	for _, f := range protectedFindings(records, module) {
 		t.Error(f)
+	}
+}
+
+// TestProtectedDirsMatchMerge: protectedDirs is merge.OwnList less protectedNotChecked, both ways. A
+// directory added to the own list and not here would be held for the user and still escape the
+// import check; one here and not there would be checked and merge unheld.
+func TestProtectedDirsMatchMerge(t *testing.T) {
+	own := merge.OwnList()
+	for _, d := range own {
+		if !slices.Contains(protectedNotChecked, d) && !slices.Contains(protectedDirs, d) {
+			t.Errorf("merge.OwnList has %s, which protectedDirs lacks: add it, or to protectedNotChecked with why", d)
+		}
+	}
+	for _, d := range protectedDirs {
+		if !slices.Contains(own, d) {
+			t.Errorf("protectedDirs has %s, which merge.OwnList lacks", d)
+		}
+	}
+	for _, d := range protectedNotChecked {
+		if !slices.Contains(own, d) {
+			t.Errorf("protectedNotChecked has %s, which merge.OwnList lacks", d)
+		}
+		if slices.Contains(protectedDirs, d) {
+			t.Errorf("%s is in both protectedDirs and protectedNotChecked", d)
+		}
 	}
 }
