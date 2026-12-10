@@ -204,3 +204,73 @@ The gh calls of every fixture are unchanged: each run starts from a fresh projec
 ^
 +https://github.com/o/svc o/svc
 ```
+
+## epic_guard_merge_stage files
+
+```diff
+ written <root>/proj/.swarm/gh-calls.tsv
++written <root>/proj/.swarm/repo-names
+```
+
+## epic_guard_merge_stage file:<root>/proj/.swarm/repo-names
+
+```diff
+^
++<root>/origin.git o/r
+```
+
+## merge_readers_release_base_404 files
+
+```diff
+ written <root>/proj/.swarm/gh-calls.tsv
++written <root>/proj/.swarm/repo-names
+```
+
+## merge_readers_release_base_404 file:<root>/proj/.swarm/repo-names
+
+```diff
+^
++<root>/origin.git ashourixyz/swarm-dev
+```
+
+## merge_readers_release_file files
+
+```diff
+ written <root>/proj/.swarm/gh-calls.tsv
++written <root>/proj/.swarm/repo-names
+```
+
+## merge_readers_release_file file:<root>/proj/.swarm/repo-names
+
+```diff
+^
++<root>/origin.git ashourixyz/swarm-dev
+```
+
+## merge_readers_release_head_404 files
+
+```diff
+ written <root>/proj/.swarm/gh-calls.tsv
++written <root>/proj/.swarm/repo-names
+```
+
+## merge_readers_release_head_404 file:<root>/proj/.swarm/repo-names
+
+```diff
+^
++<root>/origin.git ashourixyz/swarm-dev
+```
+
+## merge_readers_release_head_500 files
+
+```diff
+ written <root>/proj/.swarm/gh-calls.tsv
++written <root>/proj/.swarm/repo-names
+```
+
+## merge_readers_release_head_500 file:<root>/proj/.swarm/repo-names
+
+```diff
+^
++<root>/origin.git ashourixyz/swarm-dev
+```

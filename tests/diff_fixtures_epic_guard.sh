@@ -3,9 +3,10 @@
 # checks, through the public commands that run them: board-pr open on an epic set active with no
 # ticket, with an agreed: date an epic the PR deletes had, with an hld: whose epics grant is at the base
 # only, with one the PR sets agreed, and with one at both ends, which opens; merge --board of a PR the
-# stage gate refuses; and next's draft epic line for a draft the lead may set active. diff_run.sh
-# sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a
-# fixture sets.
+# stage gate refuses; and next's draft epic line for a draft the lead may set active.
+# fx_reader_epicguard_body runs the binary's three forms of the guard on their own, for
+# tests/nopy_list.txt. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# glob; its header says what a fixture sets.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, H1 and URL
 
 # Every commit has this date, so its SHA is the same in each run and on each tree.
@@ -134,4 +135,34 @@ fx_epic_guard_next_draft_lead() {
   eg_file "${d}/epics/plain.md" "status: draft"
   FX_CWD="${ROOT}/proj"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" next)
+}
+
+# The body: the guard's three forms of _reader, run as the tree's binary with the frame set here,
+# never through swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar python3, awk, sed
+# and perl for them. A board PR's worktree, its board in docs/, whose origin/main has hld h (agreed,
+# granting epics): epic-unticketed names e-new, set active with no ticket, and passes e-h, active
+# under h; stage-gate refuses e-stage, active under h at a stage no tag allows; draft-lead-why gives
+# the draft d-h, under h, its hld line. Their stdout and stderr are dropped, and it exits 1 when a
+# form fails or prints another answer. A tree whose binary has no epic-unticketed form runs nothing,
+# so both trees match and the run shows only whether the forms start a program they must not.
+fx_reader_epicguard_body() {
+  local bin wt paths
+  bin="$(reader_plugin_bin)"
+  if [[ "$(SWARMDEV_PROJECT=/ "${bin}" _reader 2>&1)" != *epic-unticketed* ]]; then FX_CMD=(true); return 0; fi
+  mkdir -p "${ROOT}/wt"; wt="$(cd "${ROOT}/wt" && pwd -P)"
+  eg_file "${wt}/docs/hld/h.md" "status: agreed" "grants: [epics]"
+  eg_git -C "${wt}" init -q; eg_git -C "${wt}" add -A; eg_git -C "${wt}" commit -q -m base
+  eg_git -C "${wt}" update-ref refs/remotes/origin/main HEAD
+  eg_file "${wt}/docs/epics/e-new.md" "status: active"
+  eg_file "${wt}/docs/epics/e-h.md" "status: active" "hld: h"
+  eg_file "${wt}/docs/epics/e-stage.md" "status: active" "hld: h" "stage: v0.2.0"
+  eg_file "${wt}/docs/epics/d-h.md" "status: draft" "hld: h"
+  paths="$(printf '%s\n' docs/epics/e-new.md docs/epics/e-h.md docs/epics/e-stage.md)"
+  FX_ENV=("${EG_GIT_ENV[@]}" "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${wt}" "SWARMDEV_BOARD=${wt}/docs"
+    "SWARMDEV_BOARD_REL=docs/" "SWARMDEV_BOARD_IN_REPO=1")
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $3 and out
+  FX_CMD=(bash -c 'out="$("$1" _reader epic-unticketed board "$2" main "" "$3" 2> /dev/null)" && [ "${out}" = e-new ] &&
+    out="$("$1" _reader stage-gate board "$2" main "" "$3" 2> /dev/null)" && [ "${out%% *}" = e-stage ] &&
+    out="$("$1" _reader draft-lead-why "$2/docs/epics/d-h.md" 2> /dev/null)" && [ "${out}" = "hld h grants epics" ]' \
+    _ "${bin}" "${wt}" "${paths}")
 }

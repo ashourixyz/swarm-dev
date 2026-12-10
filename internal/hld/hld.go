@@ -1,7 +1,8 @@
 // Package hld finds the agreed HLD over a story or epic and reads an HLD's grants, as
 // bin/lib/board.sh's item_hld, hld_grants and one_hld do. It reads only through frontmatter.Reader
 // and its iface.Store. cmd/swarm/reader_hld.go's _reader forms run ItemHLD and Grants for bash's
-// item_hld, hld_grants, staged_draft and granted_merge; OneHLD has no caller yet.
+// item_hld, hld_grants, staged_draft and granted_merge, and cmd/swarm/reader_epicguard.go's run
+// GrantsData for the epic guard's HLD tickets; OneHLD has no caller yet.
 //
 // bash reads a value it cannot read as empty and goes on, with the read's error on stderr. ItemHLD
 // and Grants do the same: they give the answer bash prints, and the read errors beside it.
@@ -150,22 +151,32 @@ func Grants(r frontmatter.Reader, file string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	n, block := grantsLine(b)
-	if block {
-		return nil, &DieError{Msg: file + ":" + strconv.Itoa(n) + ": " + errBlockList}
-	}
-	v, err := graph.FMList(r, file, grantsKey) // the grants: value, as get_fm and slug_list read it
+	out, n, err := GrantsData(b)
 	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, g := range strings.FieldsFunc(v, func(c rune) bool { return strings.ContainsRune(hldIFS, c) }) {
-		if !slices.Contains(grantValues, g) {
-			return out, &DieError{Msg: file + ":" + strconv.Itoa(n) + ": " + errBadGrant}
-		}
-		out = append(out, g)
+		return out, &DieError{Msg: file + ":" + strconv.Itoa(n) + ": " + err.Error()}
 	}
 	return out, nil
+}
+
+// GrantsData is Grants over b, an HLD's bytes read already, as the epic guard reads an HLD at a PR's
+// base or head: its grants, in their order. Where Grants dies it gives the grants: line's number and
+// an error that says what is wrong and names no file; the grants before a bad value come back with
+// it, as Grants gives them. The value is get_fm's over b, as Grants reads it from the file: an HLD's
+// path has no board state.
+func GrantsData(b []byte) (grants []string, line int, err error) {
+	n, block := grantsLine(b)
+	if block {
+		return nil, n, errors.New(errBlockList)
+	}
+	v, _, _ := frontmatter.Reader{}.GetFMText(b, grantsKey) // the grants: value, as get_fm and slug_list read it
+	list := graph.SlugList(strings.TrimRight(string(v), "\n"))
+	for _, g := range strings.FieldsFunc(list, func(c rune) bool { return strings.ContainsRune(hldIFS, c) }) {
+		if !slices.Contains(grantValues, g) {
+			return grants, n, errors.New(errBadGrant)
+		}
+		grants = append(grants, g)
+	}
+	return grants, 0, nil
 }
 
 // grantsLine is hld_grants' two awk reads of b: n is the line number of the first line inside the

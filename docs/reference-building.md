@@ -453,6 +453,9 @@ agent's), `wait --idle` exits 0 only when it prints `idle` or `done`, once the b
 work, and a wait that times out, stalls, steps the build up or prints `stuck:` sends nothing. The
 sender deals with what the wait printed and sends the nudge again the same way. The conductor's wait
 is its one wait on that builder.
+A builder's `wait --idle` reads its turn as over the way `tell` does: its session log ends on a reply that ended the turn, or herdr reads it done or idle with only `swarm.sh` waits live.
+So the wait prints `idle` at once for a builder at its prompt with a test running in the background, even while Claude Code still lists its session busy.
+A builder mid tool call stays busy.
 Work that edits a shared file (`AGENTS.md`, root config, schemas, hygiene scripts) is done by the
 lead, alone.
 
@@ -570,6 +573,7 @@ With herdr's socket (`HERDR_SOCKET_PATH`), one process of the binary waits throu
 It starts no process in a slice where herdr gives no word, and each read it makes says the full read would end nothing.
 Those reads are Claude Code's session file (busy), the pane's record (changed under `stall_minutes` ago), the pane's screen (no usage limit) and, on `wait --stall`, the story still on the board and the builder's age under `stall_minutes`.
 herdr's `agent.get` must also still name the agent in its pane.
+On `wait --idle`, the session log must also not end the turn.
 At the end of any other slice `wait` reads the session and runs its checks as before.
 The binary reads the pane's screen each slice and keeps the pane's clock by the same checksum `wait` keeps.
 When `wait` then reads that same screen, it takes the binary's time for the pane's last change, so a change the binary saw, even one changed back, is not timed from the slice that handed back.
@@ -1160,6 +1164,7 @@ Its reads of herdr, gh and Claude Code's session list share 30 s, counted from w
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
 The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then each repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest read.
+A repo whose name `.swarm/repo-names` keeps for its origin URL has no `gh repo view` among them, as under `swarm.sh watch`.
 It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.

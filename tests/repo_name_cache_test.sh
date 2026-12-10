@@ -2,10 +2,12 @@
 # repo_name_cache_test.sh — swarm.sh watch keeps each repo's GitHub owner/name in .swarm/repo-names
 # (repo_name, under repo_slug), one line per origin URL, so a repo costs one gh repo view while its origin
 # URL is unchanged. Two watch --epic runs over the same repo make one gh repo view between them. A changed
-# origin URL makes the next watch ask gh again. Under next, a gh repo view cut at the report's deadline
-# leaves no line for its URL, so the next watch asks gh again.
+# origin URL makes the next watch ask gh again. Under next with its report cache on, a repo whose name is
+# kept costs no gh repo view, and its open PRs are still listed. Under next, a gh repo view cut at the
+# report's deadline leaves no line for its URL, so the next watch asks gh again.
 # If someone drops the cache read, the first case goes red; if they key it by anything that outlives a
-# changed URL, the second does; if they keep a cut read's answer, the third does.
+# changed URL, the second does; if next's prefetch (queued_prefetch) reads the origin of a repo whose
+# name is kept, the third does; if they keep a cut read's answer, the fourth does.
 # gh, herdr and claude are stubs on PATH. gh logs "<caller> <args>" to gh.log, the caller being w for a
 # watch and n for next (WATCHER). With ${ROOT}/slow, its repo view prints the name and then sleeps past
 # next's deadline, so a cut read has a name to keep. herdr lists one working conductor, conduct-e1, in a
@@ -97,6 +99,15 @@ git -C "${p}" remote set-url origin git@github.com:o/svc.git; : > "${ROOT}/gh.lo
 watch1; check "watch after a URL change queues #3" "${QUEUED}" "${WOUT}"
 check "a changed origin URL asks gh again" 1 "$(views w)"
 check "the name is kept for the new URL" o/svc "$(kept git@github.com:o/svc.git)"
+
+# --- next with its report cache on (test_helpers.sh turns it off) and the name kept: neither its
+# prefetch nor its own resolve asks gh for the name, and it goes on to list the repo's open PRs.
+: > "${ROOT}/gh.log"
+(cd "${p}" && env -u SWARM_PROJECT -u SWARM_REPORT_CACHE_SECONDS HERDR_ENV=1 PATH="${ROOT}/bin:${PATH}" WATCHER=n \
+  SWARM_SLEEP_SCALE="${SCALE}" perl -e 'alarm shift; exec @ARGV' "${GUARD}" bash "${SWARM}" next > /dev/null 2>&1) || true
+check "next with the name kept makes no gh repo view" 0 "$(views n)"
+check "next with the name kept lists o/svc's open PRs" yes \
+  "$(if grep -q '^n pr list -R o/svc ' "${ROOT}/gh.log"; then echo yes; else echo no; fi)"
 
 # --- A read cut at next's deadline: next asks, the read is cut, and nothing is kept for that URL.
 git -C "${p}" remote set-url origin https://github.com/o/svc.git; : > "${ROOT}/gh.log"; touch "${ROOT}/slow"

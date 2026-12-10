@@ -376,7 +376,8 @@ refused "--board, an active epic deleted and an unpaired active one added with i
 dl draft "$(day 0)"; : > "${FX}/wf.old.md.main.fail"; merge --board "${URL}"
 refused "--board, a 502 on the deleted epic's read at the base" "--board: gh cannot read docs/epics/old.md at main, so whether ${URL} sets e2 ${UK} e2"
 # Read 1 is merge --board's file list; reads 2 to 4 the one asking what e2 was renamed from, which is
-# read again after a 502, up to GONE_READS (3) times, then kept for the merge.
+# read again after a 502, up to three times in all (internal/epicguard's readerFileReads), then kept for
+# the merge.
 ren; hat e1.md main e "status: draft" "agreed: $(day 0)"; hat e2.md "${H1}" e "status: active" "agreed: $(day 0)"; : > "${FX}/files.2.fail"
 merge --board "${URL}"; guarded "--board, a renamed epic, a 502 on the first read of its old path: read again" e2
 is "--board, a renamed epic, a 502 on the first read of its old path: one list for the merge, two reads of it" 3 "$(grep -c 'pulls/7/files' "${ROOT}/gh.log")"
@@ -502,7 +503,7 @@ spr; echo '{"files":[{"filename":"docs/stories/s.md","status":"modified"},{"file
 echo "mv '${FX}/compare.main' '${FX}/compare.main.was'; echo 'Not Found' > '${FX}/compare.main.404'" > "${FX}/on-contents"; merge "${URL}"
 refused "a story PR removing an epic, a 404 on its gone read" "gh cannot read docs/epics/e1.md at 1111111"
 is "a story PR removing an epic, a 404 on its gone read: read once" 2 "$(pinned_reads)"
-# And read again after a 502, as the pinned list's read is: read 1 is that list's, read 2 merge_gone's first.
+# And read again after a 502, as the pinned list's read is: read 1 is that list's, read 2 the epic guard's first.
 spr; echo '{"files":[{"filename":"docs/stories/s.md","status":"modified"},{"filename":"docs/epics/e1.md","status":"removed"}]}' > "${FX}/compare.main"
 : > "${FX}/compare.main.2.fail"; merge "${URL}"; story_merged "a story PR removing an epic, a 502 on its gone read: read again, it merges"
 # The epic's own contents reads are bounded the same way: here the first, e1 at the head, hangs. Read

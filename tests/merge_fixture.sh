@@ -188,7 +188,7 @@ case "$1 $2" in
       */actions/workflows/*/runs\?*) w="${path#*/actions/workflows/}"; serve "wfruns.${w%%/*}" ;;
       # The base's activity (queue-main's read of the push that put a commit on it): activity.
       */activity\?*) serve activity ;;
-      # --slurp (merge_gone's read) wraps the one page in a list of pages.
+      # --slurp (the epic guard's read) wraps the one page in a list of pages.
       */pulls/*/files*) case " $* " in *" --slurp "*) out="$(serve files)" || exit 1; echo "[${out}]" ;; *) serve files ;; esac ;;
       */rules/branches/*) serve rules ;;
       */git/ref/tags/*) serve tagref ;;     # the release's tag
