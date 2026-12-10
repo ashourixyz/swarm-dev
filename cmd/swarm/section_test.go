@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -385,17 +384,38 @@ echo '` + flowSpent + `' >&2
 exit 1
 `
 
-// pyGhSection is a .py section that calls report.py's gh once as gh api <arg>, with report.py from the
-// real bin/lib, and prints its answer or ERROR.
-func pyGhSection(t *testing.T, arg string) string {
-	t.Helper()
-	lib, err := filepath.Abs("../../bin/lib")
-	if err != nil {
-		t.Fatal(err)
+// sectionGHStateEnv names the file that hands gh's spent hourly limit from one flow section to the
+// next, as flow_sections sets it.
+const sectionGHStateEnv = "SWARM_GH_STATE"
+
+// sectionGHProbeName is a test-only flow section that calls gh once, as gh api sectionGHProbeCall,
+// through Input's code host and a report.GH of its own with sectionGHStateEnv's file, as the fixture
+// section does with epic gh. It prints one line: "gh = <the answer>", or "gh error = <GH's Error>".
+const sectionGHProbeName = "section-gh-probe"
+
+// sectionGHProbeCall is the probe's one gh call after api, so the stub's log tells it from the
+// fixture's api rate_limit.
+const sectionGHProbeCall = "from-probe"
+
+// sectionFixtureName and sectionFixtureCall are the fixture section's name and its one gh call after
+// api, made when its epic is gh.
+const (
+	sectionFixtureName = "fixture"
+	sectionFixtureCall = "rate_limit"
+)
+
+func init() {
+	sections.Register(sections.FlowRunner, sectionGHProbeName, sections.Section{Fixture: true, Run: sectionGHProbe})
+}
+
+func sectionGHProbe(in sections.Input) int {
+	g := &report.GH{Host: in.Host, Store: in.Store, State: in.Getenv(sectionGHStateEnv)}
+	if v, ok := g.Call(report.GHSeconds, report.Text, "api", sectionGHProbeCall).(string); ok {
+		_, _ = fmt.Fprintln(in.Stdout, "gh = "+strings.TrimSuffix(v, "\n"))
+		return 0
 	}
-	return "import sys\nsys.path.insert(0, " + strconv.Quote(lib) + ")\nfrom report import gh, ERROR\n" +
-		"r = gh(\"api\", " + strconv.Quote(arg) + ", parse=str)\n" +
-		"print(\"gh error = \" + ERROR[0] if r is None else \"gh = \" + r)\n"
+	_, _ = fmt.Fprintln(in.Stdout, "gh error = "+g.Error)
+	return 0
 }
 
 // ghLimitEnv is the environment of a flow run whose gh is flowGhStub and whose SWARM_GH_STATE is an
@@ -412,7 +432,7 @@ func ghLimitEnv(t *testing.T) ([]string, string) {
 	}
 	calls := filepath.Join(dir, "calls")
 	return []string{"PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH"), "GH_CALLS=" + calls,
-		"SWARM_GH_STATE=" + state, "PYTHONDONTWRITEBYTECODE=1"}, calls
+		sectionGHStateEnv + "=" + state}, calls
 }
 
 // ghCalls is the calls the stub logged.
@@ -425,38 +445,36 @@ func ghCalls(t *testing.T, path string) string {
 	return string(b)
 }
 
-// If the Go section stops taking the limit a .py section spent from SWARM_GH_STATE, or report.py's gh
-// stops taking the one the Go section spent, the later section calls gh again and this goes red. The
-// sections run in name order: aa_spend before the fixture, and the fixture before zz_after.
+// sectionLastLine is the last line of a section's block.
+func sectionLastLine(block string) string {
+	return block[strings.LastIndex(block, "\n")+1:]
+}
+
+// If a section stops taking the limit an earlier section spent from SWARM_GH_STATE, the later section
+// calls gh again and this goes red. The _flow-sections entry runs two sections that each build their
+// own report.GH, in the order given: the fixture (epic gh) and then the probe, and the probe and then
+// the fixture. Each time the first spends the limit, and the second makes no call.
 func TestFlowGHLimit(t *testing.T) {
-	notTried := func(call string) string { return "gh error = gh api " + call + ": not tried: " + flowSpent }
-	spentBy := func(call string) string { return "gh error = gh api " + call + ": " + flowSpent }
-
-	t.Run("a .py section spends it, then the Go section", func(t *testing.T) {
-		env, calls := ghLimitEnv(t)
-		report := flowTree(t, map[string]string{"aa_spend": pyGhSection(t, "from-py")}, "fixture")
-		code, out, stderr := runFlow(t, report, env, flowArgs("gh")...)
-		_, body := blocks(out)
-		if code != 0 || body["aa_spend"] != spentBy("from-py") || !strings.HasSuffix(body["fixture"], "\n"+notTried("rate_limit")) {
-			t.Errorf("exit %d, aa_spend:\n%s\nfixture:\n%s\nstderr:\n%s\nwant exit 0, aa_spend %q and the fixture to end %q",
-				code, body["aa_spend"], body["fixture"], stderr, spentBy("from-py"), notTried("rate_limit"))
-		}
-		if got := ghCalls(t, calls); got != "[api][from-py]\n" {
-			t.Errorf("the stub logged\n%s\nwant only the .py section's [api][from-py]", got)
-		}
-	})
-
-	t.Run("the Go section spends it, then a .py section", func(t *testing.T) {
-		env, calls := ghLimitEnv(t)
-		report := flowTree(t, map[string]string{"zz_after": pyGhSection(t, "from-py")}, "fixture")
-		code, out, stderr := runFlow(t, report, env, flowArgs("gh")...)
-		_, body := blocks(out)
-		if code != 0 || !strings.HasSuffix(body["fixture"], "\n"+spentBy("rate_limit")) || body["zz_after"] != notTried("from-py") {
-			t.Errorf("exit %d, fixture:\n%s\nzz_after:\n%s\nstderr:\n%s\nwant exit 0, the fixture to end %q and zz_after %q",
-				code, body["fixture"], body["zz_after"], stderr, spentBy("rate_limit"), notTried("from-py"))
-		}
-		if got := ghCalls(t, calls); got != "[api][rate_limit]\n" {
-			t.Errorf("the stub logged\n%s\nwant only the Go section's [api][rate_limit]", got)
-		}
-	})
+	type side struct{ name, call string }
+	fixture, probe := side{sectionFixtureName, sectionFixtureCall}, side{sectionGHProbeName, sectionGHProbeCall}
+	for _, order := range [][2]side{{fixture, probe}, {probe, fixture}} {
+		first, second := order[0], order[1]
+		t.Run(first.name+" then "+second.name, func(t *testing.T) {
+			env, calls := ghLimitEnv(t)
+			env = append(env, "SWARMDEV_HOME="+t.TempDir(), "SWARMDEV_PROJECT=/p")
+			args := append(append([]string{"_flow-sections"}, flowArgs("gh")...), first.name, second.name)
+			code, out, stderr := runMain(t, env, "", args...)
+			names, body := blocks(out)
+			spent := "gh error = gh api " + first.call + ": " + flowSpent
+			notTried := "gh error = gh api " + second.call + ": not tried: " + flowSpent
+			if code != 0 || !slices.Equal(names, []string{first.name, second.name}) ||
+				sectionLastLine(body[first.name]) != spent || sectionLastLine(body[second.name]) != notTried {
+				t.Errorf("exit %d, stdout:\n%s\nstderr:\n%s\nwant exit 0, %s's block to end %q and %s's %q",
+					code, out, stderr, first.name, spent, second.name, notTried)
+			}
+			if got, want := ghCalls(t, calls), "[api]["+first.call+"]\n"; got != want {
+				t.Errorf("the stub logged\n%s\nwant only %s's %s", got, first.name, want)
+			}
+		})
+	}
 }

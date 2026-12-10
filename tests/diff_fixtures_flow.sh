@@ -5,9 +5,10 @@
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
-# flow's section runner with two sections that read only the logs, so neither calls gh. Both are ports
-# of this epic: once one has a marker bin/sections/flow/<name>, the base runs its .py and the head its Go,
-# and the run checks that the two print the same.
+# flow's section runner with two Go sections that read only the logs, so neither calls gh. It drops in
+# no section of its own: both run by their markers bin/sections/flow/<name>, on the base and the head.
+# So once one tree runs them through Python's flow_report.py and the other through the binary's
+# _flow-sections, the run checks that the two runners print the same headings, blank lines and exit.
 fx_flow_sections() {
   diff_empty_project
   FX_ENV=(SWARM_FLOW_SECTIONS="incidents run_times")
