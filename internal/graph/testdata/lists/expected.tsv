@@ -1,0 +1,174 @@
+fm_list	stories/bare.md	depends_on	a b
+fm_list	stories/bare.md	parent	operator:hand-step
+fm_list	stories/bare.md	after	one two 
+fm_list	stories/bare.md	stacked_on	
+raw_status	stories/bare.md	-	a  b
+epic_heading	stories/bare.md	-	# Bare story
+fm_list	stories/block.md	depends_on	
+fm_list	stories/block.md	parent	
+fm_list	stories/block.md	after	
+fm_list	stories/block.md	stacked_on	
+raw_status	stories/block.md	-	blocked
+epic_heading	stories/block.md	-	# Block list story
+fm_list	stories/comment.md	depends_on	a  b
+fm_list	stories/comment.md	parent	x
+fm_list	stories/comment.md	after	
+fm_list	stories/comment.md	stacked_on	
+raw_status	stories/comment.md	-	ready
+epic_heading	stories/comment.md	-	# Comment story
+fm_list	stories/cr-all.md	depends_on	
+fm_list	stories/cr-all.md	parent	
+fm_list	stories/cr-all.md	after	
+fm_list	stories/cr-all.md	stacked_on	
+raw_status	stories/cr-all.md	-	ready
+epic_heading	stories/cr-all.md	-	# All CR story\r
+fm_list	stories/cr-value.md	depends_on	a  b
+fm_list	stories/cr-value.md	parent	x
+fm_list	stories/cr-value.md	after	 q 
+fm_list	stories/cr-value.md	stacked_on	
+raw_status	stories/cr-value.md	-	ready
+epic_heading	stories/cr-value.md	-	
+fm_list	stories/empty.md	depends_on	
+fm_list	stories/empty.md	parent	
+fm_list	stories/empty.md	after	 
+fm_list	stories/empty.md	stacked_on	
+raw_status	stories/empty.md	-	
+epic_heading	stories/empty.md	-	# Empty story
+fm_list	stories/no-front-matter.md	depends_on	
+fm_list	stories/no-front-matter.md	parent	
+fm_list	stories/no-front-matter.md	after	
+fm_list	stories/no-front-matter.md	stacked_on	
+raw_status	stories/no-front-matter.md	-	body-only
+epic_heading	stories/no-front-matter.md	-	
+fm_list	stories/nokey.md	depends_on	
+fm_list	stories/nokey.md	parent	
+fm_list	stories/nokey.md	after	
+fm_list	stories/nokey.md	stacked_on	
+raw_status	stories/nokey.md	-	ready
+epic_heading	stories/nokey.md	-	# No keys story
+fm_list	stories/outside.md	depends_on	first
+fm_list	stories/outside.md	parent	
+fm_list	stories/outside.md	after	
+fm_list	stories/outside.md	stacked_on	
+raw_status	stories/outside.md	-	early
+epic_heading	stories/outside.md	-	# Not the heading
+fm_list	stories/quotes.md	depends_on	a  b  c
+fm_list	stories/quotes.md	parent	x
+fm_list	stories/quotes.md	after	its
+fm_list	stories/quotes.md	stacked_on	
+raw_status	stories/quotes.md	-	ready
+epic_heading	stories/quotes.md	-	# Quotes story
+fm_list	stories/spacing.md	depends_on	a  b   c
+fm_list	stories/spacing.md	parent	\t[x
+fm_list	stories/spacing.md	after	
+fm_list	stories/spacing.md	stacked_on	
+raw_status	stories/spacing.md	-	in-review
+epic_heading	stories/spacing.md	-	# Spacing story
+fm_list	stories/stacked-baseonly.md	depends_on	p
+fm_list	stories/stacked-baseonly.md	parent	
+fm_list	stories/stacked-baseonly.md	after	
+fm_list	stories/stacked-baseonly.md	stacked_on	fm-parent
+raw_status	stories/stacked-baseonly.md	-	ready
+epic_heading	stories/stacked-baseonly.md	-	# State has only stacked_on@base
+fm_list	stories/stacked-cleared.md	depends_on	p
+fm_list	stories/stacked-cleared.md	parent	
+fm_list	stories/stacked-cleared.md	after	
+fm_list	stories/stacked-cleared.md	stacked_on	
+raw_status	stories/stacked-cleared.md	-	ready
+epic_heading	stories/stacked-cleared.md	-	# Stacked, state cleared
+fm_list	stories/stacked-none.md	depends_on	p
+fm_list	stories/stacked-none.md	parent	
+fm_list	stories/stacked-none.md	after	
+fm_list	stories/stacked-none.md	stacked_on	
+raw_status	stories/stacked-none.md	-	ready
+epic_heading	stories/stacked-none.md	-	# State without stacked_on
+fm_list	stories/stacked-nonewline.md	depends_on	p
+fm_list	stories/stacked-nonewline.md	parent	
+fm_list	stories/stacked-nonewline.md	after	
+fm_list	stories/stacked-nonewline.md	stacked_on	last-line
+raw_status	stories/stacked-nonewline.md	-	ready
+epic_heading	stories/stacked-nonewline.md	-	# State ends with no newline
+fm_list	stories/stacked-nostate.md	depends_on	p
+fm_list	stories/stacked-nostate.md	parent	
+fm_list	stories/stacked-nostate.md	after	
+fm_list	stories/stacked-nostate.md	stacked_on	fm-parent
+raw_status	stories/stacked-nostate.md	-	ready
+epic_heading	stories/stacked-nostate.md	-	# No state file
+fm_list	stories/stacked-stale.md	depends_on	p
+fm_list	stories/stacked-stale.md	parent	
+fm_list	stories/stacked-stale.md	after	
+fm_list	stories/stacked-stale.md	stacked_on	new
+raw_status	stories/stacked-stale.md	-	ready
+epic_heading	stories/stacked-stale.md	-	# Stacked, state stale
+fm_list	stories/stacked-state.md	depends_on	p
+fm_list	stories/stacked-state.md	parent	
+fm_list	stories/stacked-state.md	after	
+fm_list	stories/stacked-state.md	stacked_on	state-parent
+raw_status	stories/stacked-state.md	-	ready
+epic_heading	stories/stacked-state.md	-	# Stacked by state
+fm_list	epics/cr-heading.md	depends_on	
+fm_list	epics/cr-heading.md	parent	
+fm_list	epics/cr-heading.md	after	
+fm_list	epics/cr-heading.md	stacked_on	
+raw_status	epics/cr-heading.md	-	active
+epic_heading	epics/cr-heading.md	-	# CR heading\r
+fm_list	epics/heading-after-comment.md	depends_on	
+fm_list	epics/heading-after-comment.md	parent	
+fm_list	epics/heading-after-comment.md	after	
+fm_list	epics/heading-after-comment.md	stacked_on	
+raw_status	epics/heading-after-comment.md	-	active
+epic_heading	epics/heading-after-comment.md	-	# The real heading
+fm_list	epics/heading-no-fm.md	depends_on	
+fm_list	epics/heading-no-fm.md	parent	
+fm_list	epics/heading-no-fm.md	after	
+fm_list	epics/heading-no-fm.md	stacked_on	
+raw_status	epics/heading-no-fm.md	-	
+epic_heading	epics/heading-no-fm.md	-	# Heading with no front matter
+fm_list	epics/heading-no-newline.md	depends_on	
+fm_list	epics/heading-no-newline.md	parent	
+fm_list	epics/heading-no-newline.md	after	
+fm_list	epics/heading-no-newline.md	stacked_on	
+raw_status	epics/heading-no-newline.md	-	active
+epic_heading	epics/heading-no-newline.md	-	# No newline at the end
+fm_list	epics/heading.md	depends_on	x
+fm_list	epics/heading.md	parent	big
+fm_list	epics/heading.md	after	
+fm_list	epics/heading.md	stacked_on	
+raw_status	epics/heading.md	-	active
+epic_heading	epics/heading.md	-	# Heading epic
+fm_list	epics/late-rule.md	depends_on	
+fm_list	epics/late-rule.md	parent	
+fm_list	epics/late-rule.md	after	
+fm_list	epics/late-rule.md	stacked_on	
+raw_status	epics/late-rule.md	-	
+epic_heading	epics/late-rule.md	-	# After a rule
+fm_list	epics/no-heading.md	depends_on	
+fm_list	epics/no-heading.md	parent	
+fm_list	epics/no-heading.md	after	
+fm_list	epics/no-heading.md	stacked_on	
+raw_status	epics/no-heading.md	-	active
+epic_heading	epics/no-heading.md	-	
+fm_list	epics/unclosed-fm.md	depends_on	
+fm_list	epics/unclosed-fm.md	parent	
+fm_list	epics/unclosed-fm.md	after	
+fm_list	epics/unclosed-fm.md	stacked_on	
+raw_status	epics/unclosed-fm.md	-	active
+epic_heading	epics/unclosed-fm.md	-	
+story_deps	stories/bare.md	-	a b
+story_deps	stories/block.md	-	
+story_deps	stories/comment.md	-	a  b
+story_deps	stories/cr-all.md	-	
+story_deps	stories/cr-value.md	-	a  b
+story_deps	stories/empty.md	-	
+story_deps	stories/no-front-matter.md	-	
+story_deps	stories/nokey.md	-	
+story_deps	stories/outside.md	-	first
+story_deps	stories/quotes.md	-	a  b  c
+story_deps	stories/spacing.md	-	a  b   c
+story_deps	stories/stacked-baseonly.md	-	p
+story_deps	stories/stacked-cleared.md	-	p 
+story_deps	stories/stacked-none.md	-	p
+story_deps	stories/stacked-nonewline.md	-	p last-line
+story_deps	stories/stacked-nostate.md	-	p
+story_deps	stories/stacked-stale.md	-	p new
+story_deps	stories/stacked-state.md	-	p state-parent

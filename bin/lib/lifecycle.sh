@@ -746,7 +746,9 @@ close_cut() {
 # before anything closes, while the builder can still be found) then clears the attempt away
 # (clear_build), so the next build starts fresh. With no cause, met, stalled or bound it first raises
 # the story's attempts: by one, and when that build was escalate, the story becomes the lead's
-# (escalate_story). impossible, paused and cleared-on-error count nothing. impossible makes the story
+# (escalate_story), unless the story is under the lead's hold (under_lead_hold): then the close is a pause,
+# with no attempt, no idle-no-pr incident and no step-up, and needs no cause with goal on.
+# impossible, paused and cleared-on-error count nothing. impossible makes the story
 # the lead's (impossible_story) whether or not there was a build to clear; paused and cleared-on-error
 # hold it for the lead (held_story) when the close ends a build. A close that ends a build with no
 # open or merged PR on story/<name> logs an idle-no-pr incident (record_incident, its slug= <name>), the one place it is logged, unless
@@ -756,7 +758,7 @@ close_cut() {
 # keeps the worktree and branch: stderr names them and what is unpushed, and nothing is counted, held,
 # handed on or cleared.
 close_agent() {
-  local cause="${2:-}" f="${BOARD}/stories/$1.md" prs counted=0 n why rc open="" heads="" lost src
+  local cause="${2:-}" f="${BOARD}/stories/$1.md" prs counted=0 n why rc open="" heads="" lost src lead=""
   # The message never repeats the word: main logs a die's first line.
   [[ -z "${cause}" ]] || is_close_cause "${cause}" \
     || die "close: the cause must be ${CLOSE_CAUSES} (swarm.sh close <name> [cause])"
@@ -764,7 +766,7 @@ close_agent() {
     die "close: $1 ${BUSY_WHY}, so nothing was closed: close it again once it is idle and no Finish PR of its is open. A swarm.sh merge --board that lands its Finish PR closes $1 itself, once that merge has exited and $1 is idle, as this close was tried"
   fi
   # shellcheck disable=SC2154 # assigned in another file
-  [[ -n "${cause}" || "${CFG_goal}" == off || ! -f "${f}" || "$(fm "${f}" status)" != ready ]] \
+  [[ -n "${cause}" || "${CFG_goal}" == off || ! -f "${f}" || "$(fm "${f}" status)" != ready ]] || under_lead_hold "$1" close \
     || die "close: with goal on, $1's story is still ready, so say why its builder stopped: swarm.sh close $1 <cause>, the cause one of ${CLOSE_CAUSES}"
   if [[ "${cause}" == impossible ]] && why="$(impossible_refused "$1")"; then
     die "close: $1 cannot be closed impossible, because ${why}; nothing was closed"
@@ -789,7 +791,10 @@ close_agent() {
     keep_build "$1" "${cause}" "${open}" "${heads}"
     return 0
   fi
-  if [[ ${counted} == 1 ]]; then
+  # Under the lead's hold (under_lead_hold), a close that ends a build with no cause or a counted one pauses
+  # it: no idle-no-pr incident, no step-up and no attempt (below).
+  if [[ ${counted} == 1 && ! "${cause}" =~ ^(impossible|paused|cleared-on-error)$ ]] && under_lead_hold "$1" close; then lead=1; fi
+  if [[ ${counted} == 1 && -z "${lead}" ]]; then
     if [[ ! "${cause}" =~ ^(stalled|paused|cleared-on-error|impossible)$ && "$(json "any(p['state'] != 'CLOSED' for p in d)" <<< "${prs}")" != True ]]; then
       record_incident "$1" "idle-no-pr: closed (${cause:-no cause}) with no open or merged PR on story/$1" "$1"
       # With the ladder on, the next model takes the build over instead: no attempt, nothing cleared.
@@ -816,6 +821,12 @@ close_agent() {
     why=""
     [[ "$(fm "${f}" status)" != ready || -n "$(get_fm "${f}" held_by)" ]] || why=", and swarm.sh restart $1 starts its builder there again"
     echo "swarm: $1: kept its worktree $(worktree_for "${src}" "$1") and branch story/$1 in ${src}: ${lost}. So this close closed its pane only, and nothing was counted, held, handed on or cleared. Push the work${why}, or remove the worktree and branch by hand once the work is not wanted" >&2
+    return 0
+  fi
+  if [[ -n "${lead}" ]]; then
+    back_to_ready "$1"
+    clear_build "$1" "the build of $1 stopped under the lead's hold (${LEAD_HOLD_WHY}), which is not an attempt" "${prs}"
+    echo "paused: $1 is held by the lead (${LEAD_HOLD_WHY}), so this close counted no attempt and started no step-up; swarm.sh hold --release $1 lets a conductor start it again"
     return 0
   fi
   if [[ "${cause}" == impossible ]]; then
@@ -911,8 +922,8 @@ step_up() {
   # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
   # longer knows (one of LEGACY_BUILDER_ROLES), an env: name not set here, an untrusted folder, a /goal,
   # a worktree git cannot read (which exits with git's status: a refusal, not a failure partway).
-  role="$(step_role "${fromrole}" "${to}")"
-  (policy "${role}") >/dev/null 2>&1 \
+  role="$(step_role "${fromrole}" "${to}")" || die "step-up: swarm.sh policy could not be read (see above); nothing was closed"
+  (binary_run policy "${role}") >/dev/null 2>&1 \
     || die "step-up: ${slug}'s build is ${fromrole}, which steps up as ${role}, a role nothing starts now; nothing was closed"
   names="$(story_env "${f}")" || die "${names}"
   require_trusted "${wt}"; goal_preflight "${slug}" "${src}"; git -C "${wt}" rev-parse --git-dir >/dev/null
@@ -954,7 +965,7 @@ step_up() {
 
 # step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
 # of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
-# build_story never starts again), with a worktree, and, as failed_build asks, no PR on story/<slug>
+# build_story never starts again), not under the lead's hold (under_lead_hold), with a worktree, and, as failed_build asks, no PR on story/<slug>
 # merged or set to auto-merge (its build is done, not stuck) and gh able to list them. STEP_SRC is its
 # repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. Run in the caller's shell, so a
 # die is the command's own.
@@ -965,6 +976,7 @@ step_up_story() {
   agent_kind "$(fm "${f}" kind)" || die "step-up: $1 is kind: $(fm "${f}" kind), which no agent builds; nothing was closed"
   [[ -z "$(get_fm "${f}" held_by)" ]] \
     || die "step-up: $1 is held until its parents merge (held_by:), and is reviewed again, never built again; nothing was closed"
+  ! under_lead_hold "$1" step-up || die "step-up: $1 is held by the lead (${LEAD_HOLD_WHY}), so no step-up runs until swarm.sh hold --release $1; nothing was closed"
   STEP_SRC="$(repo_dir "$(fm "${f}" repo)")" || die "step-up: $1: ${STEP_SRC}"
   [[ -d "$(worktree_for "${STEP_SRC}" "$1")" ]] \
     || die "step-up: $1 has no worktree at $(worktree_for "${STEP_SRC}" "$1"), so there is no build to hand on; nothing was closed"
@@ -1212,8 +1224,8 @@ step_up_note() {
 # (manual_marked), starts fresh too, with a note that says why: a resumed session comes back in manual
 # mode. Either way the restart drops its manual mark. It holds the story's step-up lock (step_lock)
 # throughout, so no second restart and no step-up starts a builder beside it. Refused, with nothing started, for a story that is not ready,
-# not of a kind an agent builds (kind: lead, as every escalated story is), held (held_for:, or held_by:
-# until its parents merge), or has a .step-up marker (step-up --resume starts that rung); with no
+# not of a kind an agent builds (kind: lead, as every escalated story is), held (held_for:, held_by:
+# until its parents merge, or the lead's hold, under_lead_hold), or has a .step-up marker (step-up --resume starts that rung); with no
 # worktree, one holding a git step left unfinished, one not on story/<slug>, or no builder in
 # agents.tsv; while herdr lists its builder, or cannot list its agents; when a PR on story/<slug> has
 # merged or is set to auto-merge; while its lock is held; and when its read of herdr's list or of the PRs
@@ -1236,6 +1248,8 @@ restart_build() {
     || die "restart: ${slug} is held for the lead (held_for: $(get_fm "${f}" held_for)): reset or drop it; nothing was started"
   [[ -z "$(get_fm "${f}" held_by)" ]] \
     || die "restart: ${slug} is held until its parents merge (held_by:), and is reviewed again, never built again; nothing was started"
+  ! under_lead_hold "${slug}" restart \
+    || die "restart: ${slug} is held by the lead (${LEAD_HOLD_WHY}): restart it only after swarm.sh hold --release ${slug}; nothing was started"
   [[ ! -e "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" ]] \
     || die "restart: ${slug} has a step-up waiting to start (.swarm/briefs/${slug}.step-up): run swarm.sh step-up --resume ${slug} instead; nothing was started"
   src="$(repo_dir "$(fm "${f}" repo)")" || die "restart: ${slug}: ${src}"
@@ -1433,10 +1447,11 @@ RESTART_BASE=""
 # too old), and an origin whose default branch cannot be read (base_for, into RESTART_BASE).
 # restart_build's check runs it too, so upgrade hears of them before it stops a builder.
 restart_fresh_ready() {
-  (policy "$3") >/dev/null 2>&1 \
+  local line
+  line="$(binary_run policy "$3" 2>/dev/null)" \
     || die "restart: $1's last build ran as $3, a role nothing starts now; nothing was started"
   goal_preflight "$1" "$2"
-  if [[ "$(policy "$3" | cut -d' ' -f1)" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
+  if [[ "${line%% *}" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
   RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
 }
 
@@ -1488,7 +1503,7 @@ step_due() {
 }
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
-# min_model, which policy() starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
+# min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
 ladder_next() {
   local m r rank floor
   rank="$(model_rank "$1")" || return 1

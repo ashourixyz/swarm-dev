@@ -4,8 +4,8 @@ Part of [the reference](reference.md), which lists every section and the file th
 
 ## Model and effort
 
-Every agent's model and effort come from its role, set in one place: `policy()` in
-`bin/swarm.sh` (`swarm.sh policy <role>` prints it). Spend on judgment, save on reading:
+Every agent's model and effort come from its role, set in one place: the role table in
+`internal/policy/policy.go` (`swarm.sh policy <role>` prints it). Spend on judgment, save on reading:
 
 - **Design is Fable.** An epic is co-written at `high`, because the user waits on every turn, and
   attacked at `xhigh` before it is agreed.
@@ -122,7 +122,7 @@ Every agent's model and effort come from its role, set in one place: `policy()` 
   session) in `.swarm/agents.tsv`, and the `cost` section of `swarm.sh flow [--since YYYY-MM-DD]` turns that and Claude
   Code's logs into tokens and estimated cost per role, and per ladder rung for each step-up. The lead's own sessions count too, under
   `lead`: every session in the project's Claude Code directory that agents.tsv does not name. Change
-  `policy()` from that table, not from a guess.
+  the role table from those numbers, not from a guess.
 - **The conductor is Opus at `high`, one fresh session per epic**, on the standard context window,
   never 1M. A conductor re-reads its whole context every turn: on the project this came from, one
   long-lived lead session was 80% of all tokens over three days (3.6B of 4.5B, at up to 1M
@@ -343,6 +343,7 @@ attempt, while a close that counts a build as failed raises `attempts:` and clea
 before, and the next `swarm.sh story` build is on Fable once `attempts:` reaches `escalate_after`.
 The Fable rung is an `escalate` build, though, so a close that counts it as failed hands the story to
 the lead, as after any failed escalate build, whatever `attempts:` says.
+A story under the lead's hold (`swarm.sh hold --lead`) is never stepped up: `step-up` refuses it, and a close of its builder counts no attempt and starts no rung.
 Nothing is closed when the ladder is empty, when the build is at or above the ladder's top rung, when
 the story is not `ready`, not of a kind an agent builds, held for review as a stacked child
 (`held_by:`), or has no worktree, when a PR on `story/<slug>` has merged or is set to auto-merge (the

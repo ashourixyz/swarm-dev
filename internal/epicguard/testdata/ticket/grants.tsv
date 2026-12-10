@@ -1,0 +1,40 @@
+hld-tickets	base	board/hld/added.md	0		
+hld-tickets	base	board/hld/draft.md	0	epics	
+hld-tickets	base	board/hld/dropped.md	0	epics	
+hld-tickets	base	board/hld/good.md	0	stories\nepics	
+hld-tickets	base	board/hld/stories.md	0	stories	
+hld-tickets	head	board/hld/added.md	0	epics	
+hld-tickets	head	board/hld/draft.md	0	epics	
+hld-tickets	head	board/hld/dropped.md	0	merge	
+hld-tickets	head	board/hld/good.md	0	stories\nepics	
+hld-tickets	head	board/hld/stories.md	0	stories	
+hld-slash	base	board/hld/sub/x.md	0	epics	
+hld-slash	head	board/hld/sub/x.md	0	epics	
+hld-bad-grant	base	board/hld/h.md	1	epics	swarm: <file>:3: grants must be epics, stories, merge or release
+hld-bad-grant	head	board/hld/h.md	1	epics	swarm: <file>:3: grants must be epics, stories, merge or release
+hld-block-list	base	board/hld/h.md	1		swarm: <file>:4: grants must be a one-line [..] list
+hld-block-list	head	board/hld/h.md	1		swarm: <file>:4: grants must be a one-line [..] list
+hld-bad-grant-at-head	base	board/hld/h.md	0	epics	
+hld-bad-grant-at-head	head	board/hld/h.md	1		swarm: <file>:3: grants must be a one-line [..] list
+hld-draft-bad-grant	base	board/hld/h.md	1		swarm: <file>:3: grants must be epics, stories, merge or release
+hld-draft-bad-grant	head	board/hld/h.md	1		swarm: <file>:3: grants must be epics, stories, merge or release
+hld-unreadable	base	board/hld/h.md	0	epics	
+board-at-root	base	hld/h.md	0	epics	
+board-at-root	head	hld/h.md	0	epics	
+nul-hld	base	board/hld/h.md	0	epics	
+nul-hld	base-mac	board/hld/h.md	0	epics	
+nul-hld	head	board/hld/h.md	0	epics	
+nul-hld	head-mac	board/hld/h.md	0	epics	
+nul-hld-mid-value	base	board/hld/h.md	0	epics	
+nul-hld-mid-value	base-mac	board/hld/h.md	0	epics	
+nul-hld-mid-value	head	board/hld/h.md	0	epics	
+nul-hld-mid-value	head-mac	board/hld/h.md	0	epics	
+nul-hld-delimiter	base	board/hld/h.md	0	epics	
+nul-hld-delimiter	base-mac	board/hld/h.md	0	epics	
+nul-hld-delimiter	head	board/hld/h.md	0	epics	
+nul-hld-delimiter	head-mac	board/hld/h.md	0	epics	
+draft-hld-grants	head	board/hld/h.md	0	epics	
+draft-hld-no-grant	head	board/hld/h.md	0	stories	
+draft-hld-draft	head	board/hld/h.md	0	epics	
+draft-hld-bad-grant	head	board/hld/h.md	1	epics	swarm: <file>:3: grants must be epics, stories, merge or release
+draft-hld-slash	head	board/hld/sub/x.md	0	epics	

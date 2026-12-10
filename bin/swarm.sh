@@ -23,6 +23,8 @@
 #   swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr-url> <text>  log one review finding that was fixed (or, --declined, declined for <reason>: out-of-scope, nit, wrong or deferred, with --because the builder's own reason in one line; or, --filed, a declined out-of-scope or deferred one filed as a story, so next stops offering it), by its kind and the reviewer that raised it: codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic, or escaped for a defect found after its PR merged, and with --round the review round it came from, 0 for a plan or board PR (the outer loop)
 #   swarm.sh intervene <kind> <cause> "<one line>"          log a time a person had to step in, as an incident line: lead-hand (the lead acted by hand where a command should have) or user-caught (the user found a problem first), and why, one of INTERVENE_CAUSES
 #   swarm.sh hold <slug> <why>                              log that a conductor held a ready story back this wave, and why (what it clashes with and the shared files, or the other reason), as a hold line with outcome ok (<why>); refused for a story whose PR was closed unmerged, which is the lead's
+#   swarm.sh hold --lead <slug> <why>                       the lead's hold: keep a story on the board out of unblock --startable, story, restart and step-up until hold --release, logged as a hold line with outcome lead (<why>); a close of its builder counts no attempt and starts no step-up, and next and status list it as a lead-hold: line
+#   swarm.sh hold --release <slug>                          lift the lead's hold on a story, logged as a hold line with outcome released; refused for a story under none
 #   swarm.sh lessons [--all]                                moved: prints that recurring kinds are in outcomes' recurring block
 #   swarm.sh next                                           the chain's next step, read from the board (resumable)
 #   swarm.sh status [--all]                                 agents that need a look, stacked builds whose parent moved or merged, what waits on you, and the next step
@@ -433,7 +435,8 @@ fi
 # reads them from disk in name order, which is CONFIG_KEYS' order, refuses a bad file with one line naming
 # it, and prints four lines a setting: its key, default, check and row. load_settings sets CFG_<key> (the
 # value), SRC_<key> (where it came from), CHECK_<key> (how load_config checks a value) and ROW_<key>
-# (what `config --table` prints) from them. A check is `positive`, `non-negative`, `one of <word>...`,
+# (its table row; the binary's config entry, cmd/swarm/config.go, prints the table from the files) from them.
+# A check is `positive`, `non-negative`, `one of <word>...`,
 # or `code` for a key load_config's case has an arm for. A new setting needs no change here.
 # It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
 # the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
@@ -569,44 +572,10 @@ STATE_DIR="${PROJECT_DIR}/.swarm/state"
 PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
 PANES_PER_TAB=4
 
-show_config() {
-  local key v
-  if [[ "${1:-}" == --table ]]; then
-    printf '%s\n' '| Key | Default | What it does |' '|---|---|---|'
-    for key in ${CONFIG_KEYS}; do v="ROW_${key}"; printf '%s\n' "${!v}"; done
-    return
-  fi
-  if [[ -n "${1:-}" ]]; then
-    case "$1" in
-      board_dir) echo "${BOARD}" ;;
-      repos_dir) echo "${REPOS_DIR}" ;;
-      project) echo "${PROJECT_DIR}" ;;
-      *) [[ " ${CONFIG_KEYS} " == *" $1 "* ]] || die "unknown key '$1' (known: project ${CONFIG_KEYS})"
-         v="CFG_$1"; echo "${!v}" ;;
-    esac
-    return
-  fi
-  echo "project = ${PROJECT_DIR}"
-  for key in ${CONFIG_KEYS}; do
-    v="CFG_${key}"; local s="SRC_${key}"
-    case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; esac
-    echo "${key} = ${!v}    (${!s})"
-  done
-}
-
 # repo_dir <name> — where a story's repo is: the project itself when <name> is empty or the
-# project's own name, else <repos_dir>/<name>. Fails, printing why, when there is no such repo.
-repo_dir() {
-  local name="$1" dir
-  if [[ -z "${name}" || ( "${name}" == "$(basename "${PROJECT_DIR}")" && ${PROJECT_IS_GIT} == 1 ) ]]; then
-    [[ ${PROJECT_IS_GIT} == 1 ]] || { echo "no repo: named, and the project ${PROJECT_DIR} is not a git repo"; return 1; }
-    echo "${PROJECT_DIR}"; return
-  fi
-  [[ "${name}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "bad repo '${name}'"; return 1; }
-  dir="${REPOS_DIR}/${name}"
-  [[ -e "${dir}/.git" ]] || { echo "no repo at ${dir}"; return 1; }
-  echo "${dir}"
-}
+# project's own name, else <repos_dir>/<name>. Fails, printing why on stdout, when there is no such
+# repo. The rule is the binary's (internal/base's RepoDir, through cmd/swarm/reader_repodir.go).
+repo_dir() { binary_run _reader repo-dir "$1"; }
 
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
@@ -615,71 +584,18 @@ worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 # base_branches entry origin has, or origin's default branch when the list is empty. Each is asked
 # of origin itself, not the clone's cached refs, which a single-branch clone or a changed default
 # would get wrong. A listed branch origin has but that will not fetch stops it, never falling back
-# to the next. Never a guess.
-base_for() {
-  local src="$1" b head branches heads
-  if [[ -n "${CFG_base_branches// /}" ]]; then
-    heads="$(git -C "${src}" ls-remote --heads origin)" || die "${src}: cannot list origin's branches"
-    read -r -a branches <<< "${CFG_base_branches}"
-    for b in "${branches[@]}"; do
-      awk -v r="refs/heads/${b}" '$2 == r { f = 1 } END { exit !f }' <<< "${heads}" || continue
-      git -C "${src}" fetch -q origin "+refs/heads/${b}:refs/remotes/origin/${b}" || die "${src}: cannot fetch ${b}"
-      echo "${b}"; return
-    done
-    die "${src}: origin has none of base_branches (${CFG_base_branches})"
-  fi
-  if ! git -C "${src}" remote set-head origin --auto >/dev/null 2>&1 \
-     || ! head="$(git -C "${src}" symbolic-ref -q --short refs/remotes/origin/HEAD)"; then
-    die "${src}: cannot tell origin's default branch"
-  fi
-  b="${head#origin/}"
-  git -C "${src}" fetch -q origin "+refs/heads/${b}:refs/remotes/origin/${b}" || die "${src}: cannot fetch ${b}"
-  echo "${b}"
-}
+# to the next. Never a guess. The rule is the binary's (internal/base's Pick, through cmd/swarm/base.go).
+base_for() { binary_run _base "$1"; }
 
-# The model and effort for each role. This is the one place the policy lives
-# (docs/reference-models.md § Model and effort explains the reasoning). ROLE_GROUPS lists every role policy
-# knows, by group: the usage message reads it. A role whose model is one of LADDER_MODELS below min_model
-# runs on min_model at its own effort; any other model (codex's, a full model name in fallback_reviewer)
-# is left as it is.
+# ROLE_GROUPS: every role, by group, as internal/policy's table lists them; the binary's policy entry
+# gives each role's model and effort (`binary_run policy <role>`). internal/policy's tests pin the two
+# lists, and its ladder to LADDER_MODELS below, by running bash over this line.
 ROLE_GROUPS="design:epic,epic-review,hld,hld-review,hld-lead planning:survey,lead,skeptic,critic,codex building:code,code-risky,code-sonnet,docs,chore,escalate conducting:conduct,review,review-fallback"
-roles() { local g r=""; for g in ${ROLE_GROUPS}; do r+=" ${g#*:}"; done; r="${r//,/ }"; echo "${r# }"; }
 # BUILDER_ROLES: the building group, the roles that build a story (outcomes, builder_subagent_model),
 # plus LEGACY_BUILDER_ROLES: roles nothing starts now, kept so agents.tsv's past builds still count.
 # They are in neither policy nor the ladder.
 LEGACY_BUILDER_ROLES="verify"
 BUILDER_ROLES="${ROLE_GROUPS#*building:}"; BUILDER_ROLES="${BUILDER_ROLES%% *}"; BUILDER_ROLES="${BUILDER_ROLES//,/ } ${LEGACY_BUILDER_ROLES}"
-policy() {
-  local line model below=" ${LADDER_MODELS} "
-  # shellcheck disable=SC2154 # CFG_risky_effort and CFG_min_model are set from bin/settings/ by load_settings
-  case "$1" in
-    epic)       line="claude fable high" ;;    # co-writes a draft epic with the user, who waits on every turn
-    epic-review) line="claude fable xhigh" ;;  # attacks the finished draft before it is agreed
-    hld)        line="claude fable high" ;;    # co-writes a draft HLD with the user, who waits on every turn
-    hld-review) line="claude fable xhigh" ;;   # attacks the finished HLD draft, its grants first, before it is agreed
-    hld-lead)   line="claude fable xhigh" ;;   # one decomposition decides every epic an HLD becomes
-    survey)     line="claude sonnet high" ;;   # reads and cites; feeds the lead, so not low
-    lead)       line="claude opus xhigh" ;;    # one decomposition decides the whole epic
-    skeptic)    line="claude opus high" ;;     # checks a risk: high story before it is built, and one epic of a /plan-hld plan; the critic checks the rest
-    critic)     line="claude opus high" ;;
-    codex)      line="codex default high" ;;   # a different model family, read-only
-    code)       line="claude opus high" ;;
-    code-risky) line="claude opus ${CFG_risky_effort}" ;;  # Layer 3, teardown, safety or hygiene paths; risky_effort, xhigh by default
-    code-sonnet) line="claude sonnet high" ;;  # the sonnet_share sample of code stories, measured against code
-    docs)       line="claude sonnet medium" ;; # prose a reviewer reads, often held to a doc test
-    chore)      line="claude haiku medium" ;;  # mechanical edits with a checkable result
-    escalate)   line="claude fable xhigh" ;;   # only after a story failed twice, or an unreconcilable epic
-    conduct)    line="claude opus high" ;;     # dispatches, reviews, merges one epic; a fresh session each time
-    review)     line="claude opus high" ;;     # one story's PR review, the model the conductor reviewed with
-    review-fallback) line="claude ${CFG_fallback_reviewer:-sonnet} high" ;;  # codex's review when codex hit its usage or rate limit, was unreachable or timed out; started only with fallback_reviewer set
-    *) die "unknown role '$1' ($(roles))" ;;
-  esac
-  # The models below the floor, each between spaces; builtins only, so a policy read starts no process.
-  below="${below%%" ${CFG_min_model} "*} "
-  model="${line#* }"; model="${model%% *}"
-  [[ "${below}" != *" ${model} "* ]] || line="${line%% *} ${CFG_min_model} ${line##* }"
-  echo "${line}"
-}
 
 # LADDER_MODELS: the models a building role runs on, low to high (the policy's). escalate_ladder names
 # some of them, each once and rising, so a step-up never steps down or back; a build on a model below
@@ -705,13 +621,15 @@ done
 # step_role <role> <model> — the role a step-up from a build of <role> starts on <model>: escalate on
 # escalate's model (the ladder's Fable rung); a code build (code-sonnet, code, code-risky) code-sonnet
 # on code-sonnet's model and code on any other; any other (docs, chore) its own role, which start_agent
-# runs on <model>.
+# runs on <model>. Fails, with nothing on stdout, when a policy read fails.
 step_role() {
   local m
-  read -r _ m _ <<< "$(policy escalate)"
+  m="$(binary_run policy escalate)" || return 1
+  read -r _ m _ <<< "${m}"
   if [[ "$2" == "${m}" ]]; then echo escalate; return; fi
   case "$1" in
-    code|code-sonnet|code-risky) read -r _ m _ <<< "$(policy code-sonnet)"; if [[ "$2" == "${m}" ]]; then echo code-sonnet; else echo code; fi ;;
+    code|code-sonnet|code-risky) m="$(binary_run policy code-sonnet)" || return 1; read -r _ m _ <<< "${m}"
+      if [[ "$2" == "${m}" ]]; then echo code-sonnet; else echo code; fi ;;
     *) echo "$1" ;;
   esac
 }
@@ -816,13 +734,33 @@ intervene() {
 # ok (<why>). Its only line, as intervene's (target !), so a slug that is not a ready story logs nothing.
 # A story whose last event is reconcile's reopen is refused: a hold line after it would drop the
 # (its PR <url> was closed unmerged) mark unblock --startable reads from that event.
+# hold --lead <slug> <why> and hold --release <slug> are the lead's hold, which the binary's _hold
+# (cmd/swarm/hold.go) logs and reads; last_event skips its lines, so they drop no reopen mark.
 hold() {
+  case "${1:-}" in
+    --lead) binary_run _hold --lead "${2:-}" "${*:3}"; return ;;
+    --release) [[ $# -eq 2 ]] || die "hold --release: takes one slug (swarm.sh hold --release <slug>)"
+      binary_run _hold --release "$2"; return ;;
+  esac
+  set -- "${1:-}" "${*:2}"
   [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "hold: bad slug '$1': swarm.sh hold <slug> <why>"
   [[ -f "${BOARD}/stories/$1.md" && "$(get_fm "${BOARD}/stories/$1.md" status)" == ready ]] || die "hold: $1 is not a ready story on the board"
   [[ "$(last_event "$1")" != $'reconcile\tok (reopened)' ]] || die "hold: $1's PR was closed unmerged; it is the lead's: list it in your report"
   [[ -n "${2//[[:space:]]/}" ]] || die "hold: say why: swarm.sh hold $1 '<why>'"
   append_event hold "$1" "ok ($2)" || die "hold: could not write ${EVENTS_LOG}; nothing was logged"
   echo "logged: hold $1: $2"
+}
+
+# under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
+# LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
+# cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
+LEAD_HOLD_WHY=""; LEAD_HOLD_NONE=4
+under_lead_hold() {
+  local rc=0
+  LEAD_HOLD_WHY="$(binary_run _hold --why "$1" 2>/dev/null)" || rc=$?
+  [[ ${rc} == 0 || ${rc} == "${LEAD_HOLD_NONE}" ]] \
+    || die "$2: the lead's holds in ${EVENTS_LOG} could not be read (exit ${rc}), so whether $1 is held is not known; nothing was done"
+  [[ ${rc} == 0 ]]
 }
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
@@ -839,7 +777,6 @@ dispatch() {
   [[ "${cmd}" == _* ]] || lead_rename
   if is_ported "${cmd}"; then binary_run "${cmd}" "$@"; return; fi
   case "${cmd}" in
-    policy) policy "${1:?role}" ;;
     agent)  require_herdr; agent_cmd "$@" ;;
     story)  require_herdr; [[ $# -le 2 ]] || die "story: too many arguments: $*"
             if [[ "${1:-}" == --strict ]]; then build_story "${2:?slug}" strict
@@ -885,7 +822,7 @@ dispatch() {
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
     intervene) intervene "$@" ;;
-    hold)   hold "${1:-}" "${*:2}" ;;
+    hold)   hold "$@" ;;
     lessons) [[ $# -eq 0 || ( $# -eq 1 && "$1" == --all ) ]] || die "usage: swarm.sh lessons [--all]"
             moved lessons "outcomes' recurring block" "outcomes [--since YYYY-MM-DD]" ;;
     features) moved features "flow's features section" "flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]" ;;
@@ -908,13 +845,11 @@ dispatch() {
     wait-pr) wait_pr "$@" ;;
     board-pr) board_pr "$@" ;;
     findings) findings "${1:?repo}" "${2:?pr}" ;;
-    config) show_config "${1:-}" ;;
     init)   case "$*" in
               "") init_project ;;
               --auto-mode-done) auto_mode_done ;;
               *) die "usage: swarm.sh init [--auto-mode-done]" ;;
             esac ;;
-    base)   src="$(repo_dir "${1:-}")" || die "${src}"; base_for "${src}" ;;
     codex-review) codex_review "${1:-}" ;;
     review-agent) require_herdr
             case "${1:-}" in
@@ -922,7 +857,6 @@ dispatch() {
               --recheck) review_recheck "${2:-}" "${3:-}" "${4:-}" "${@:5}" ;;
               *) review_agent "${1:-}" "${2:-}" ;;
             esac ;;
-    _base)  base_for "${1:?repo dir}" ;;                          # test hook: the base branch for a repo
     _role)  role="$(story_role "${1:?slug}")" || die "${role}"; echo "${role}" ;;   # test hook: the role a story is built as
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _step-work) next_step ;;                                      # the binary's _step (cmd/swarm/step_cache.go) on a miss: next's step without the gh calls next_report adds
