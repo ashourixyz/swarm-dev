@@ -229,12 +229,13 @@ func pollRun(t *testing.T, l PollLoop) (time.Duration, PollEnd, error) {
 func TestPollLoopQuietSlicesStartNothing(t *testing.T) {
 	s := pollSetup(t)
 	h := pollHerdrWorking()
-	took, _, err := pollRun(t, s.loop(h, time.Now()))
+	l := s.loop(h, time.Now())
+	took, _, err := pollRun(t, l)
 	if err != nil {
 		t.Fatalf("Run gave %v, want nil", err)
 	}
 	subs, reads := h.count("events.subscribe"), h.count("agent.read")
-	if subs < 3 || took < (pollSlices-1)*pollSlice {
+	if subs < 3 || time.Now().Before(l.Deadline) {
 		t.Errorf("Run ran %d slices in %v, want a run of many slices to the deadline", subs, took)
 	}
 	if reads != subs {
@@ -351,7 +352,8 @@ func TestPollLoopStaysQuiet(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Run gave %v, want nil", err)
 			}
-			if subs := h.count("events.subscribe"); subs < 3 || took < (pollSlices-1)*pollSlice {
+			// The deadline was set as the loop was built, before the case's edits: Run ends at or past it.
+			if subs := h.count("events.subscribe"); subs < 3 || time.Now().Before(l.Deadline) {
 				t.Errorf("Run ran %d slices in %v, want a run of many slices to the deadline", subs, took)
 			}
 		})
