@@ -416,6 +416,16 @@ before the 59 s it would otherwise wait; the read is then cut and named `ci_gate
 reader stopped, hung, or killed before it wrote its pid), no longer holds the others, and neither does any lock once a reader has waited its max age. Any file
 in the directory older than 10 minutes is deleted whenever a read is kept.
 
+`swarm.sh _step` keeps its answer in `.swarm/step-cache` (the swarm binary's `_step` entry) for 3 seconds after the run that worked it out ended.
+The file holds a hash of what the step reads, then when that run ended, then the answer.
+The hash covers every `.md` file under the board, each file in `.swarm/board-state/`, `events.tsv` and `.swarm/lead/next-seen`, each with its modification time and size.
+It also covers the caller's settings, as the project's config and its `SWARM_<key>` overrides resolve them, every `SWARM_` variable the caller has, and its `HERDR_ENV`, `HERDR_SOCKET_PATH` and `PATH`.
+So a story or epic written, added or removed, or a new `events.tsv` line, makes the next call work the step out again.
+While one call works it out, it holds the lock `.swarm/step-cache.lock`, and another call waits up to 120 seconds for its answer instead of working the step out too.
+A call still waiting after 120 seconds, or one that cannot make the lock, works the step out itself without the lock.
+A lock whose holder no longer runs is broken, with a line on stderr.
+A run that fails keeps no answer, and a project with no `.swarm/` keeps none.
+
 `swarm.sh wait-pr`'s CI reads and `swarm.sh watch`'s reads are conditional requests, made by the gh shim (`bin/gh-shim/gh`), which keeps each one's answer in `.swarm/gh-etag/`.
 A file there is named by a checksum of the call's arguments and `GH_HOST`, and holds them, the ETag GitHub sent, a checksum of the output and the output gh printed.
 The next such call sends that ETag in `If-None-Match`, and on `304 Not Modified` the shim prints the kept output and exits 0; a 200 replaces the file.

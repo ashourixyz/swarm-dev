@@ -1014,6 +1014,7 @@ On a busy board that read takes 30 to 60 seconds.
 So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read started, and reuses it for 60 seconds.
 A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
 A kept `collect` step is read again too, since collecting it changes no story or epic.
+Callers of `swarm.sh _step` within 3 seconds of each other on an unchanged board share one read of the step, and a caller that finds a read under way waits for its answer ([the step cache](reference-logs.md)).
 The board and the panes the hook checks to tell whether the step has started are read on every stop.
 The hook makes that decision in the swarm binary (`_lead-stop`), so a plugin copy with no binary yet lets every turn end.
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
