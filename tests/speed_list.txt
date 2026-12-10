@@ -64,5 +64,6 @@ usage_estimate
 watch_waiting
 where
 flow_run_times
+flow_reviewers
 finished_story_merge
 flow_cost
