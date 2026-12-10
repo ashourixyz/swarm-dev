@@ -2,7 +2,8 @@ package merge
 
 // The paths only the user changes, and whether a PR's repo is this plugin's own: bin/lib/board.sh's
 // protected_paths, own_repo, OWN_PROTECTED and OWN_CODE, and the two questions bin/lib/merge.sh asks
-// of them, own_unknown's and protected_unlifted's code filter. Nothing calls these yet. While bash
+// of them, own_unknown's and protected_unlifted's code filter. Only PRHLD (prhld.go) calls them, and
+// nothing calls it yet. While bash
 // keeps its own lists, protected_bash_test.go runs them beside these and fails on any difference.
 
 import (
