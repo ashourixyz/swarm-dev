@@ -43,14 +43,12 @@ events_outcome	tests/watch_opened_test.sh	test
 gh_cache	bin/lib/report.py	py
 gh_cache	tests/flow_test.sh	test
 report	bin/lib/flow_features.py	py
-report	bin/lib/flow_model_fit.py	py
 report	bin/lib/flow_review_loops.py	py
 report	bin/lib/flow_reviewers.py	py
 report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
 report	tests/model_fit_test.sh	test
-touches_rows	bin/lib/flow_model_fit.py	py
 touches_rows	bin/lib/port_touches.py	py
 touches_rows	bin/lib/board.sh:idle_now	script
 touches_rows	tests/concurrency_check_test.sh	test

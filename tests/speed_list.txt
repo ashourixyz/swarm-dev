@@ -13,6 +13,7 @@ flow_ci_health
 flow_epic_totals
 flow_holds
 flow_idle_slots
+flow_model_fit
 flow_panes
 flow_sections
 flow_start_failures
