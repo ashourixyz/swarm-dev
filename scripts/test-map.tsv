@@ -87,6 +87,12 @@ internal/policy/** cmd/swarm/policy*.go	tests/roles_test.sh tests/config_test.sh
 # sed and perl stubbed. It comes before the _reader row, which would take reader_repodir.go. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 internal/base/** cmd/swarm/base*.go cmd/swarm/reader_repodir.go	tests/config_test.sh tests/board_pr_test.sh tests/board_state_readers_test.sh tests/close_test.sh tests/events_test.sh tests/init_test.sh tests/merge_board_note_test.sh tests/merge_rules_gates_test.sh tests/merge_rules_who_test.sh tests/review_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/status_section_budget_test.sh tests/watch_opened_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The board's HLD readers (internal/hld) and their _reader forms: grants_test.sh, merge_rules_test.sh,
+# merge_rules_who_test.sh and board_pr_test.sh drive item_hld and hld_grants through swarm.sh grants,
+# merge and board-pr; next_test.sh, plan_hld_test.sh and idle_epic_test.sh drive hld_due, epics_last and
+# staged_draft through next; no_agent_test.sh counts granted_merge's starts; nopy_test.sh runs
+# fx_reader_hld_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor.
+internal/hld/** cmd/swarm/reader_hld*.go	tests/grants_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/board_pr_test.sh tests/next_test.sh tests/plan_hld_test.sh tests/idle_epic_test.sh tests/no_agent_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The list readers' forms (slug_list's, fm_list's and story_deps' Go) and the rules they run: reader_lists_test.sh
 # counts next's binary starts on graph-fixtures' board, next_test.sh, status_states_test.sh, sleep_scale_test.sh,
 # merge_rules_test.sh and build_test.sh drive the commands that read the lists, and nopy_test.sh runs

@@ -8,6 +8,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -31,6 +32,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/review"
+	"github.com/redscaresu/swarm-dev/internal/stalls"
 )
 
 // driveUsage is the entry's usage line.
@@ -102,7 +104,8 @@ func init() {
 // leaves it for the next to take over. Under the lock it reads .swarm/drive/last again, and stops
 // when a tick that held the lock meanwhile has just run. (c) It runs swarm.sh reconcile, then
 // unblock. (d) It reads events.tsv, the board's kind: lead items, the uncollected reports (each kept
-// in .swarm/drive/reports/ before anything closes its conductor), the held review records in
+// in .swarm/drive/reports/ before anything closes its conductor, and only for a conductor that holds
+// nothing open: driveHolds reads the board's stories, gh's open PRs and herdr), the held review records in
 // .swarm/review-held/ (each cleared one's PR state, head and mergeable through host, and who merges it), stalls' lines (in-process, through
 // host, repo and runner), the drive's resumes of each failed step-up, tidy_minutes and --load-held. (e) It prints `need: <line>` for each need
 // line the last tick did not print and keeps them in .swarm/drive/seen, before any form runs, so a
@@ -365,7 +368,7 @@ func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive
 	if err != nil {
 		return drive.Inputs{}, nil, err
 	}
-	reports, unkept, err := d.reports(rows)
+	reports, unkept, err := d.reports(rows, &driveHolds{d: d, src: src})
 	if err != nil {
 		return drive.Inputs{}, nil, err
 	}
@@ -390,8 +393,9 @@ func (d driveTick) rows() ([][]string, error) {
 // recorded conductors. Each is kept first, in .swarm/drive/reports/<epic>-<the report's time>.md, so
 // a close that is refused and run again on a later tick keeps it in the same file and its need line
 // stays the same. A report that cannot be kept is left out, so its conductor is not closed, and a
-// need line says why.
-func (d driveTick) reports(rows [][]string) ([]drive.Report, []string, error) {
+// need line says why. So is one whose conductor still holds something open (holds.collectable), with
+// no line: it is neither kept nor closed, and next's idle: line for it stays.
+func (d driveTick) reports(rows [][]string, holds *driveHolds) ([]drive.Report, []string, error) {
 	files, err := d.c.store.Glob(filepath.Join(d.c.frame.project, ".swarm"), driveReportGlob)
 	if err != nil {
 		return nil, nil, err
@@ -420,7 +424,7 @@ func (d driveTick) reports(rows [][]string) ([]drive.Report, []string, error) {
 	var out []drive.Report
 	var needs []string
 	for _, r := range collected.Uncollected(byName, rows) {
-		if !open[r.File] {
+		if !open[r.File] || !holds.collectable(epic[r.File], r.Conductor) {
 			continue
 		}
 		kept := d.path(driveReportDir, epic[r.File]+"-"+r.Time.UTC().Format(driveKeptLayout)+boardFileExt)
@@ -445,6 +449,212 @@ func (d driveTick) conductor(epic string) (name, full string) {
 	}
 	name = strings.TrimSpace(out.String())
 	return name, name
+}
+
+// driveHolds is what a tick reads to decide whether a reported conductor still holds something open
+// (drive.Collectable): the board's stories with their epic:, repo: and prs:, the open PRs of each repo,
+// and herdr's conductors. Each is read once a tick, and only when a report waits to be collected.
+type driveHolds struct {
+	d   driveTick
+	src driveStalls
+
+	stories   []driveStory
+	storiesOK bool
+	read      bool // stories read, whatever came of it
+
+	repos map[string]driveRepoRead // each checkout's owner/repo, by checkout
+	open  map[string]driveOpenRead // each owner/repo's open PRs, by owner/repo
+
+	agents   []stalls.Agent
+	agentsOK bool
+	listed   bool // herdr read, whatever came of it
+}
+
+// driveStory is a board story's slug, epic:, repo: and prs:.
+type driveStory struct{ slug, epic, repo, prs string }
+
+// driveRepoRead is a checkout's owner/repo, or why it could not be read.
+type driveRepoRead struct{ repo, why string }
+
+// driveOpenRead is a repo's open PRs (drive.OpenHeads), or why they could not be read.
+type driveOpenRead struct {
+	heads map[string]string
+	why   string
+}
+
+// collectable reports whether the conductor of epic (drive.Backlog for the backlog's), which herdr
+// names name, may be closed (drive.Collectable over what reported reads). A read that fails leaves it
+// open and says so on stderr.
+func (h *driveHolds) collectable(epic, name string) bool {
+	r, why := h.reported(epic, name)
+	if why != "" {
+		h.d.warn(why + ", so conductor " + name + " is not collected")
+		return false
+	}
+	return drive.Collectable(r)
+}
+
+// reported reads what drive.Collectable takes for the conductor of epic named name: the stories of its
+// epic, with the open PRs of the repo each names and of each repo a PR in its prs: is in, the open PRs
+// of the project's repo when the board is in it (the one place a finish PR opens), and herdr's status
+// for name. Its string is why a read failed, or why a prs: word is no GitHub PR URL, and "" when none did.
+func (h *driveHolds) reported(epic, name string) (drive.Reported, string) {
+	r := drive.Reported{Epic: epic, Open: map[string]map[string]string{}}
+	stories, ok := h.board()
+	if !ok {
+		return r, "the board's stories could not be read"
+	}
+	reader := stallsRead{c: h.d.quiet()}
+	for _, s := range stories {
+		if s.epic != epic && (epic != drive.Backlog || s.epic != "") {
+			continue
+		}
+		p := drive.StoryPRs{Slug: s.slug, PRs: drive.PRWords(s.prs)}
+		var why string
+		if p.Repo, why = h.repoOf(reader.checkout(s.repo)); why != "" {
+			return r, why
+		}
+		repos := []string{p.Repo}
+		for _, u := range p.PRs {
+			in, ok := drive.PRRepo(u)
+			if !ok {
+				return r, "story " + s.slug + "'s prs: names " + strconv.Quote(u) + ", which is no GitHub PR URL"
+			}
+			repos = append(repos, in)
+		}
+		for _, repo := range repos {
+			if why := h.heads(r.Open, repo); why != "" {
+				return r, why
+			}
+		}
+		r.Stories = append(r.Stories, p)
+	}
+	if h.d.c.frame.boardInRepo && epic != drive.Backlog {
+		var why string
+		if r.Board, why = h.repoOf(h.d.c.frame.project); why != "" {
+			return r, why
+		}
+		if why := h.heads(r.Open, r.Board); why != "" {
+			return r, why
+		}
+	}
+	agents, ok := h.conductors()
+	if !ok {
+		return r, "herdr agent list could not be read"
+	}
+	for _, a := range agents {
+		if a.Name == name {
+			r.Status = a.Status
+		}
+	}
+	return r, ""
+}
+
+// board is the board's stories, read once, and false when the folder or a story cannot be read.
+func (h *driveHolds) board() ([]driveStory, bool) {
+	if h.read {
+		return h.stories, h.storiesOK
+	}
+	h.read = true
+	f := h.d.c.frame
+	fm := frontmatter.Reader{Store: h.d.c.store, Board: f.board, ProjectDir: f.project}
+	files, err := h.d.c.store.Glob(filepath.Join(f.board, "stories"), "*"+boardFileExt)
+	if err != nil {
+		return nil, false
+	}
+	for _, p := range files {
+		if filepath.Base(p) == "README.md" {
+			continue
+		}
+		s := driveStory{slug: strings.TrimSuffix(filepath.Base(p), boardFileExt)}
+		for key, into := range map[string]*string{"epic": &s.epic, "repo": &s.repo, "prs": &s.prs} {
+			v, _, err := fm.GetFM(p, key)
+			if err != nil {
+				return nil, false
+			}
+			*into = strings.TrimSpace(string(v))
+		}
+		s.repo = strings.NewReplacer(`"`, "", "'", "").Replace(s.repo) // quotes dropped, as bash drops them from repo:
+		h.stories = append(h.stories, s)
+	}
+	h.storiesOK = true
+	return h.stories, true
+}
+
+// repoOf is the owner/repo the GitHub origin of the checkout src names, read once, and why it could
+// not be read, or "".
+func (h *driveHolds) repoOf(src string) (string, string) {
+	if got, ok := h.repos[src]; ok {
+		return got.repo, got.why
+	}
+	var got driveRepoRead
+	res, err := h.src.repo.Run(iface.GitCall{Dir: src, Bound: stallsGitBound, Args: []string{"remote", "get-url", "origin"}})
+	if err != nil || res.Code != 0 || res.TimedOut {
+		got.why = src + " has no origin git could read"
+	} else if name, ok := stalls.RepoOf(res.Stdout); ok {
+		got.repo = name
+	} else {
+		got.why = src + "'s origin is not on GitHub"
+	}
+	if h.repos == nil {
+		h.repos = map[string]driveRepoRead{}
+	}
+	h.repos[src] = got
+	return got.repo, got.why
+}
+
+// heads puts the open PRs of the GitHub repo name (drive.OpenHeads), read once, into open, and says
+// why they could not be read, or "": the gh budget .swarm/gh-rate says is spent, or a gh pr list that
+// failed.
+func (h *driveHolds) heads(open map[string]map[string]string, name string) string {
+	got, ok := h.open[name]
+	if !ok {
+		got = h.readOpen(name)
+		if h.open == nil {
+			h.open = map[string]driveOpenRead{}
+		}
+		h.open[name] = got
+	}
+	open[name] = got.heads
+	return got.why
+}
+
+// readOpen is heads' one gh pr list of the repo name.
+func (h *driveHolds) readOpen(name string) driveOpenRead {
+	if why := (stallsRead{c: h.d.quiet()}).spent(float64(h.d.now.UnixNano()) / float64(time.Second)); why != "" {
+		return driveOpenRead{why: why}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), stallsGhBound)
+	defer cancel()
+	got := h.src.host.Run(ctx, "pr", "list", "-R", name, "--state", "open", "--limit", stallsPRLimit,
+		"--json", "url,headRefName,isCrossRepository")
+	if got.NoStart != nil || got.CutShort || got.Exit != 0 {
+		return driveOpenRead{why: "gh pr list -R " + name + " failed"}
+	}
+	heads, err := drive.OpenHeads(got.Stdout)
+	if err != nil {
+		return driveOpenRead{why: "gh pr list -R " + name + ": " + err.Error()}
+	}
+	return driveOpenRead{heads: heads}
+}
+
+// conductors is the conductors herdr lists in this project's panes, read once, and false when herdr
+// could not be read.
+func (h *driveHolds) conductors() ([]stalls.Agent, bool) {
+	if h.listed {
+		return h.agents, h.agentsOK
+	}
+	h.listed = true
+	list, err := h.src.runner.Agents(stallsHerdrBound)
+	if err != nil {
+		return nil, false
+	}
+	agents, err := stalls.Conductors(list, stallsRead{c: h.d.quiet()}.ownPanes())
+	if err != nil {
+		return nil, false
+	}
+	h.agents, h.agentsOK = agents, true
+	return agents, true
 }
 
 // lead is each story and epic on the board whose kind: is lead, with its status:. Its error is for a
