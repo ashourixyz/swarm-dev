@@ -1,10 +1,9 @@
 ---
 kind: code
 status: blocked
-epic: port-agent-starts
 port: true
-depends_on: [store-session-reads, readers-exit]
-needs: store-session-reads: it also edits internal/iface/iface.go:Store.; the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
+depends_on: [store-session-reads]
+needs: store-session-reads: it also edits internal/iface/iface.go:Store.
 touches: [internal/iface/iface.go:Store, internal/adapter/store/store.go:MakeDir, internal/adapter/store/private.go, internal/adapter/store/store_test.go:make dir, internal/dirlock/dirlock.go, internal/dirlock/dirlock_test.go, scripts/test-map.tsv:internal/dirlock row]
 estimate_lines: 240
 easy: false

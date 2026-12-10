@@ -1,0 +1,519 @@
+{
+ "bad-stage-kept": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md"
+  ]
+ },
+ "bad-stage-new": {
+  "exit": 0,
+  "out": "a goes active with stage: v1.2  # soon, which is not v\u003cx.y.z\u003e; fix the line, or commit it as status: draft",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md",
+   "from board/epics/a.md"
+  ]
+ },
+ "base-fails": {
+  "exit": 1,
+  "out": "cannot read board/epics/a.md at the base",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md"
+  ]
+ },
+ "base-fails-old-path": {
+  "exit": 1,
+  "out": "cannot read board/epics/old.md at the base",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "base board/epics/old.md"
+  ]
+ },
+ "base-not-active": {
+  "exit": 0,
+  "out": "a goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic a again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md",
+   "ref"
+  ]
+ },
+ "board-at-root": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head epics/new.md",
+   "base epics/new.md",
+   "from epics/new.md",
+   "ref"
+  ]
+ },
+ "from-fails": {
+  "exit": 1,
+  "out": "cannot tell what board/epics/new.md was renamed from",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md"
+  ]
+ },
+ "head-absent": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/gone.md"
+  ]
+ },
+ "head-fails": {
+  "exit": 1,
+  "out": "cannot read board/epics/a.md at the head",
+  "calls": [
+   "head board/epics/a.md"
+  ]
+ },
+ "list-fails": {
+  "exit": 1,
+  "out": "cannot list the epics at origin/nope",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-leading-zero": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-no-epics": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-no-tag": {
+  "exit": 0,
+  "out": "new goes active at stage v1.0.0, above what main allows (no v\u003cx.y.z\u003e tag found, below v0.31.0, and no v1.0.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.31.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-same-stage-active": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-same-stage-changed": {
+  "exit": 0,
+  "out": "new goes active at stage v1.0.0, above what main allows (no v\u003cx.y.z\u003e tag found, below v0.0.0, and no v1.0.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.0.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-tag-below": {
+  "exit": 0,
+  "out": "new goes active at stage v1.0.0, above what main allows (newest tag v0.30.0, below v0.31.0, and no v1.0.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.31.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-tag-reached": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "major-two": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-hld-slash": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-no-tag": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (no v\u003cx.y.z\u003e tag found, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-no-ticket": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref",
+   "ticket board/hld/plan.md 1"
+  ]
+ },
+ "minor-numeric-tags": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-rows-not-epics": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-same-stage-active": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-same-stage-changed": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-same-stage-done": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-same-stage-tab": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-tag-above": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-tag-below": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.5, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-tag-names": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-tag-off-base": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-tag-reached": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "minor-ticket": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft: next's stage step sets it active once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref",
+   "ticket board/hld/plan.md 0"
+  ]
+ },
+ "moved-stage": {
+  "exit": 0,
+  "out": "a goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic a again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md",
+   "ref"
+  ]
+ },
+ "no-stage": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/a.md",
+   "head board/epics/b.md"
+  ]
+ },
+ "not-active": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/a.md"
+  ]
+ },
+ "nul-base": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md"
+  ]
+ },
+ "nul-head": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "nul-rows": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "overflow-stage": {
+  "exit": 0,
+  "out": "new goes active at stage v9223372036854775808.0.0, above what main allows (newest tag v, below v, and no v9223372036854775808.0.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "quoted-empty-stage": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/a.md"
+  ]
+ },
+ "ref-fails": {
+  "exit": 1,
+  "out": "cannot fetch origin/main (the fetch timed out after 30s)",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "ref-fails-silent": {
+  "exit": 1,
+  "out": "cannot name the base",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "ref-once": {
+  "exit": 0,
+  "out": "b goes active at stage v0.33.0, above what main allows (newest tag v0.31.0, below v0.32.0, and no v0.33.0 epic active there); commit it as status: draft, then run /swarm-dev:epic b again once v0.32.0 is tagged",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md",
+   "from board/epics/a.md",
+   "ref",
+   "head board/epics/b.md",
+   "base board/epics/b.md",
+   "from board/epics/b.md"
+  ]
+ },
+ "rename-from-not-epic": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "rename-kept-heading": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "base board/epics/old.md"
+  ]
+ },
+ "rename-new-heading": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "base board/epics/old.md",
+   "ref"
+  ]
+ },
+ "rename-no-heading": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "base board/epics/old.md",
+   "ref"
+  ]
+ },
+ "rename-old-absent": {
+  "exit": 0,
+  "out": "new goes active at stage v0.31.0, above what main allows (newest tag v0.29.0, below v0.30.0, and no v0.31.0 epic active there); commit it as status: draft, then run /swarm-dev:epic new again once v0.30.0 is tagged",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "base board/epics/old.md",
+   "ref"
+  ]
+ },
+ "same-stage-active": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/a.md",
+   "base board/epics/a.md"
+  ]
+ },
+ "show-fails": {
+  "exit": 1,
+  "out": "cannot read board/epics/sub.md at origin/main",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "skip-not-epics": {
+  "exit": 0,
+  "out": "",
+  "calls": []
+ },
+ "zero-one": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ },
+ "zero-zero": {
+  "exit": 0,
+  "out": "",
+  "calls": [
+   "head board/epics/new.md",
+   "base board/epics/new.md",
+   "from board/epics/new.md",
+   "ref"
+  ]
+ }
+}
