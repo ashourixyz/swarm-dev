@@ -453,6 +453,9 @@ agent's), `wait --idle` exits 0 only when it prints `idle` or `done`, once the b
 work, and a wait that times out, stalls, steps the build up or prints `stuck:` sends nothing. The
 sender deals with what the wait printed and sends the nudge again the same way. The conductor's wait
 is its one wait on that builder.
+A builder's `wait --idle` reads its turn as over the way `tell` does: its session log ends on a reply that ended the turn, or herdr reads it done or idle with only `swarm.sh` waits live.
+So the wait prints `idle` at once for a builder at its prompt with a test running in the background, even while Claude Code still lists its session busy.
+A builder mid tool call stays busy.
 Work that edits a shared file (`AGENTS.md`, root config, schemas, hygiene scripts) is done by the
 lead, alone.
 
@@ -570,6 +573,7 @@ With herdr's socket (`HERDR_SOCKET_PATH`), one process of the binary waits throu
 It starts no process in a slice where herdr gives no word, and each read it makes says the full read would end nothing.
 Those reads are Claude Code's session file (busy), the pane's record (changed under `stall_minutes` ago), the pane's screen (no usage limit) and, on `wait --stall`, the story still on the board and the builder's age under `stall_minutes`.
 herdr's `agent.get` must also still name the agent in its pane.
+On `wait --idle`, the session log must also not end the turn.
 At the end of any other slice `wait` reads the session and runs its checks as before.
 The binary reads the pane's screen each slice and keeps the pane's clock by the same checksum `wait` keeps.
 When `wait` then reads that same screen, it takes the binary's time for the pane's last change, so a change the binary saw, even one changed back, is not timed from the slice that handed back.
