@@ -572,8 +572,10 @@ costs_note() {
 # judged on <rc> and <out>, pinned_files' exit and output; a list it could not read holds the PR too,
 # saying why, so the user can tell a passing error, which the next swarm.sh merge reads past, from a
 # hold that stands (a PR of over 300 files, the most the compare lists, or of no file). A hold on an
-# own-repo path in a repo own_repo cannot place says so (own_unknown). Either hold is recorded on the
-# item in review (protected_note), and a pass drops the record; either merge line carries
+# own-repo path in a repo own_repo cannot place says so (own_unknown). A check that could not run
+# (protected_paths or protected_unlifted exiting non-zero: the binary failed) holds the PR too, saying
+# so, as whether it changes such a path is then unknown (it fails closed). Each hold is recorded on the
+# item in review (protected_note), and a pass drops the record; each merge line carries
 # hold=protected. --board changes only board paths, never a protected path. --release changes
 # .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
 # its route never calls this. With merge = human and merge_protected = off it does not run: merge_grant
@@ -581,17 +583,21 @@ costs_note() {
 # protected_unlifted's. With merge_protected = on, a PR that changes a protected path is not held: it
 # prints the first one and the setting, logs that line as a merge line with no hold= field and drops
 # the record, and merge_pr goes on to its other holds. With merge_protected = code, the same goes only
-# for a PR whose protected paths are all under OWN_CODE, in any case of letters; a PR with any other
-# protected path is held as with off, its held: line naming the first path outside OWN_CODE. A list it
-# could not read still holds the PR.
+# for a PR whose protected paths are all under the code directories (_reader unlifted), in any case of
+# letters; a PR with any other protected path is held as with off, its held: line naming the first
+# path outside them. A list it could not read, or a check that could not run, still holds the PR.
 protected_hold() {
-  local why held
+  local why held="" rc=0
   if [[ $1 -ne 0 ]]; then
     protected_note "unreadable: ${2%%$'\n'*}"
     merge_fail "held: ${MERGE_TARGET} (its files at ${head:0:7} could not be read: $2, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
   fi
-  why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)"
-  held="$(protected_unlifted <<< "${why}")"
+  why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)" || rc=$?
+  [[ ${rc} -ne 0 ]] || held="$(protected_unlifted <<< "${why}")" || rc=$?
+  if [[ ${rc} -ne 0 ]]; then
+    protected_note "unreadable: the protected-path check could not run"
+    merge_fail "held: ${MERGE_TARGET} (the protected-path check on its files at ${head:0:7} exited ${rc}, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
+  fi
   why="${why%%$'\n'*}"; held="${held%%$'\n'*}"
   # shellcheck disable=SC2154 # assigned in another file
   if [[ -n "${why}" && -z "${held}" ]]; then
@@ -604,12 +610,14 @@ protected_hold() {
   [[ -z "${held}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${held}, which only the user merges$(own_unknown "${repo}" "${held}"); the user merges it" hold=protected
 }
 
-# own_unknown <owner/repo> <path> — protected_hold's note when <path> is under OWN_PROTECTED, in any case
-# of letters, and own_repo cannot answer for <owner/repo>, so protected_paths held it whatever the repo
-# (it fails closed); else nothing.
+# own_unknown <owner/repo> <path> — protected_hold's note when <path> is under one of the own-repo
+# directories, in any case of letters (the binary's _reader own-dir), and own_repo cannot answer for
+# <owner/repo>, so protected_paths held it whatever the repo (it fails closed); else nothing. A binary
+# that fails leaves the note out, and the hold it explains stands.
 own_unknown() {
-  local rc=0
-  grep -iqE "^(${OWN_PROTECTED})" <<< "$2" || return 0   # loose-match: ok a constant regex of literal paths
+  local rc=0 under
+  under="$(binary_run _reader own-dir <<< "$2")" || return 0
+  [[ -n "${under}" ]] || return 0
   own_repo "$1" || rc=$?
   [[ ${rc} -ne 2 ]] || echo " (plugin_repo could not answer whether $1 is this plugin's own repo, so its own paths are held in every repo)"
 }
@@ -4964,9 +4972,12 @@ status_report() {
     workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
     tabs="$(herdr tab list 2>/dev/null)" || tabs=""
     # The binary's _status-agents entry (cmd/swarm/status_agents.go) draws the Agents rows. Its pane reads, one per
-    # agent, keep to the same deadline and name themselves in the same skip file.
-    SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" SWARM_WORKSPACES="${workspaces}" SWARM_TABS="${tabs}" \
-      SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" binary_run _status-agents "${STATE_DIR}" "${agents}" "${panes}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}"
+    # agent, keep to the same deadline and name themselves in the same skip file. The five lists go on
+    # stdin with a NUL between each two, never as arguments or variables: Linux refuses either past
+    # 131,072 bytes.
+    SWARM_OWN="$(own_panes)" SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" \
+      binary_run _status-agents "${STATE_DIR}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" \
+      < <(printf '%s\0%s\0%s\0%s\0%s' "${agents}" "${panes}" "${workspaces}" "${tabs}" "${sessions}")
     upgrade_status
   fi
   status_time agents

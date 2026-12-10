@@ -77,6 +77,9 @@ type FrontRecords struct {
 //   - `idle: conductor <name> has reported (<time>), exit: collect it` for each of Reports that the
 //     lead has not collected (collected.Uncollected over Events), in the order given, its time in UTC
 //     as events.tsv writes it. HeldOnly keeps these: collecting a report starts no build.
+//   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` for each
+//     ready lead story that holds an epic open (frontLeads), the epics that wait on it directly or
+//     through other epics. HeldOnly keeps these too: the lead's own steps start no build.
 //
 // An epic with no story ready to build gets no conduct line: a conductor would start nothing, and
 // next_step names its plan, its report or the gate itself.
@@ -107,7 +110,11 @@ func Front(b FrontBoard) ([]string, error) {
 	for _, r := range collected.Uncollected(b.Reports, b.Events) {
 		lines = append(lines, "idle: conductor "+r.Conductor+" has reported ("+r.Time.UTC().Format(frontTimeLayout)+"), exit: collect it")
 	}
-	return lines, nil
+	leads, err := frontLeads(b.Opener)
+	if err != nil {
+		return nil, err
+	}
+	return append(lines, leads...), nil
 }
 
 // FrontConducts is the epic of each of Front's conduct lines, every one that qualifies and not only

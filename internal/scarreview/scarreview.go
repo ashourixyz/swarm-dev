@@ -21,13 +21,17 @@ import (
 // Verdict is what the review found for one note or line.
 type Verdict string
 
-// The three verdicts.
+// The four verdicts.
 const (
 	// Covered: a release note of the installed version names the same PR or issue.
 	Covered Verdict = "covered"
 	// Unclear: a doc line names the same PR or issue, or a release note the same swarm-dev command or
-	// setting, but nothing says the gap is closed: a doc names a PR as history too.
+	// setting, but nothing says the gap is closed: a doc names a PR as history too. A PR or issue that
+	// two or more notes name does not count on a doc line.
 	Unclear Verdict = "unclear"
+	// Check: a docs line that changed since the older version names a swarm.sh command, flag or setting
+	// key the note quotes. The lead reads those lines and decides.
+	Check Verdict = "check"
 	// StillNeeded: nothing in the installed version names it.
 	StillNeeded Verdict = "still needed"
 )
@@ -163,6 +167,7 @@ type Change struct {
 	Where   string // the PR the line names or the release's page, or <file>:<n> for a doc line
 	Line    string // the line, trimmed
 	Release bool   // a release note's line, which says the change shipped
+	New     bool   // a doc line the older version's same doc does not hold (NewDocLines)
 }
 
 // The lines of the block _whats-new writes (internal/whatsnew.Write) that ParseNotes reads.
@@ -276,67 +281,84 @@ func terms(text string, w Words) []string {
 	return slices.Compact(out)
 }
 
-// Result is the verdict on one item: for covered and unclear, the first change that led to it, what
-// both name, and how many more changes did.
+// Result is the verdict on one item: for covered, unclear and check, the first change that led to it,
+// what both name, and how many more changes did.
 type Result struct {
 	Item    Item
 	Verdict Verdict
 	By      Change
-	Shared  string // the PR, issue, command or setting the item and By both name
-	More    int    // how many more changes would give the same verdict
+	Shared  string   // the PR, issue, command, flag or setting the item and By both name
+	More    int      // how many more changes would give the same verdict
+	Also    []string // the Where of the first of those, at most alsoMax
 }
+
+// alsoMax is how many more changes' Where a result keeps, beside By's.
+const alsoMax = 2
 
 // Review gives each item's verdict against changes (release lines first, then doc lines), in the
 // items' order. An item is covered when a release line, which says what shipped, names a PR or issue it
 // names: an exact record, never a likeness of words. It is unclear when a doc line names a PR or issue
 // it names, as a doc may name a PR as history, or when a release line names a swarm-dev command or
-// setting key it names. Otherwise it is still needed.
+// setting key it names. A doc line's PR or issue counts only when no other item names it too. It is
+// check when a new doc line (NewDocLines) names a command, flag or setting key it quotes, which counts
+// over a release line's command or key alone, since it names the docs lines to read. Otherwise it is
+// still needed.
 func Review(items []Item, changes []Change, repo string, w Words) []Result {
+	shared := sharedNums(items, repo)
 	out := make([]Result, 0, len(items))
 	for _, it := range items {
-		out = append(out, judge(it, changes, repo, w))
+		out = append(out, judge(it, changes, repo, w, shared))
 	}
 	return out
 }
 
-// judge is Review for one item.
-func judge(it Item, changes []Change, repo string, w Words) Result {
+// judge is Review for one item, the numbers in shared named by other items too.
+func judge(it Item, changes []Change, repo string, w Words, shared map[int]bool) Result {
 	irefs := refsIn(it.Text, repo)
+	own := without(irefs, shared)
 	iterms := terms(it.Text, w)
+	iquoted := quoted(it.Text, w)
 	covered := Result{Item: it, Verdict: Covered}
 	unclear := Result{Item: it, Verdict: Unclear}
+	check := Result{Item: it, Verdict: Check}
+	byTerm := Result{Item: it, Verdict: Unclear} // a release line's command or key alone
 	for _, c := range changes {
-		if r, ok := sharedRef(irefs, refsIn(c.Line, repo)); ok {
-			if c.Release {
+		switch {
+		case c.Release:
+			if r, ok := sharedRef(irefs, refsIn(c.Line, repo)); ok {
 				add(&covered, c, r.url(repo))
-				continue
+			} else if t, ok := sharedTerm(iterms, terms(c.Line, w)); ok {
+				add(&byTerm, c, t)
 			}
-			add(&unclear, c, r.url(repo))
-			continue
-		}
-		if !c.Release {
-			continue
-		}
-		if t, ok := sharedTerm(iterms, terms(c.Line, w)); ok {
-			add(&unclear, c, t)
+		case c.New:
+			if t, ok := namedTerm(iquoted, c.Line); ok {
+				add(&check, c, t)
+			}
+		default:
+			if r, ok := sharedRef(own, refsIn(c.Line, repo)); ok {
+				add(&unclear, c, r.url(repo))
+			}
 		}
 	}
-	switch {
-	case covered.Shared != "":
-		return covered
-	case unclear.Shared != "":
-		return unclear
+	for _, r := range []Result{covered, unclear, check, byTerm} {
+		if r.Shared != "" {
+			return r
+		}
 	}
 	return Result{Item: it, Verdict: StillNeeded}
 }
 
-// add counts c into r: the first change it gets is its By, and each later one adds to More.
+// add counts c into r: the first change it gets is its By, and each later one adds to More, its Where
+// kept in Also up to alsoMax.
 func add(r *Result, c Change, shared string) {
 	if r.Shared == "" {
 		r.By, r.Shared = c, shared
 		return
 	}
 	r.More++
+	if len(r.Also) < alsoMax {
+		r.Also = append(r.Also, c.Where)
+	}
 }
 
 // sharedRef is a ref of a whose number b names too: the first one either names as a PR, so a shared
@@ -371,19 +393,27 @@ func sharedTerm(a, b []string) (string, bool) {
 	return "", false
 }
 
+// Tally is how many results have each verdict.
+type Tally struct {
+	Covered, Unclear, Check, StillNeeded int
+}
+
 // Counts is how many results have each verdict.
-func Counts(results []Result) (covered, unclear, still int) {
+func Counts(results []Result) Tally {
+	var t Tally
 	for _, r := range results {
 		switch r.Verdict {
 		case Covered:
-			covered++
+			t.Covered++
 		case Unclear:
-			unclear++
+			t.Unclear++
+		case Check:
+			t.Check++
 		case StillNeeded:
-			still++
+			t.StillNeeded++
 		}
 	}
-	return covered, unclear, still
+	return t
 }
 
 // The first and last lines of the report. upgrade_detach_whats_new (bin/lib/lifecycle.sh) finds the
@@ -400,23 +430,26 @@ const lineMax = 120
 type Report struct {
 	Version string   // the installed version
 	From    string   // the version the release notes start from; "" with no release notes
+	Since   string   // the older version whose docs the check lines were found against; "" for none named
+	OldDocs bool     // whether this machine held Since's install, so its docs could be compared
 	Skipped int      // the memory notes read that name no swarm-dev word
 	IDsOnly bool     // name each note or line by its id alone, so no note's text is printed
 	Scripts []Script // the lead's scripts, each with the job it does or none, in the order they were found
 }
 
-// Write writes the report: a header line, one line per result (covered, then unclear, then still
-// needed, each in the results' order), one line per script in rep.Scripts, and a last line with the
+// Write writes the report: a header line, one line per result (covered, then unclear, then check,
+// then still needed, each in the results' order), one line per script in rep.Scripts, and a last line with the
 // counts and the commands that act on one. A note's text is shown only on the user's own terminal: the report goes to stdout.
 func Write(w io.Writer, rep Report, results []Result) error {
 	var b strings.Builder
 	b.WriteString(ReportHeader + "read on this machine against " + rep.Version)
 	if rep.From != "" {
-		b.WriteString(" and the release notes since " + rep.From + ":\n")
+		b.WriteString(" and the release notes since " + rep.From)
 	} else {
-		b.WriteString("'s docs alone (no release notes were given):\n")
+		b.WriteString("'s docs alone (no release notes were given)")
 	}
-	for _, v := range []Verdict{Covered, Unclear, StillNeeded} {
+	b.WriteString(sinceNote(rep) + ":\n")
+	for _, v := range []Verdict{Covered, Unclear, Check, StillNeeded} {
 		for _, r := range results {
 			if r.Verdict == v {
 				b.WriteString(resultLine(r, rep.IDsOnly) + "\n")
@@ -426,12 +459,24 @@ func Write(w io.Writer, rep Report, results []Result) error {
 	for _, sc := range rep.Scripts {
 		b.WriteString(scriptLine(sc) + "\n")
 	}
-	c, u, s := Counts(results)
-	fmt.Fprintf(&b, "%s%d covered, %d unclear, %d still needed, of %d that name swarm-dev (memory notes left out, with no swarm-dev word: %d). "+
+	t := Counts(results)
+	fmt.Fprintf(&b, "%s%d covered, %d unclear, %d to check, %d still needed, of %d that name swarm-dev (memory notes left out, with no swarm-dev word: %d). "+
 		"%s%sDelete a covered one: swarm.sh _scar-review delete <id>. Draft an issue for a still-needed one: swarm.sh _scar-review issue <id>.\n",
-		ReportFooter, c, u, s, len(results), rep.Skipped, scriptsNote(rep.Scripts), idsNote(rep.IDsOnly))
+		ReportFooter, t.Covered, t.Unclear, t.Check, t.StillNeeded, len(results), rep.Skipped, scriptsNote(rep.Scripts), idsNote(rep.IDsOnly))
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// sinceNote is what the header says of the check lines: which version's docs they were found
+// against, or why there are none, so a report with none never reads as one where no note matched.
+func sinceNote(rep Report) string {
+	switch {
+	case rep.Since == "":
+		return "; no check lines, as no older version was named (--since <version>)"
+	case !rep.OldDocs:
+		return "; no check lines, as this machine holds no install of " + rep.Since + " to find the docs lines that changed"
+	}
+	return "; check lines name the docs lines changed since " + rep.Since
 }
 
 // idsNote is what the last line says of a report that shows ids alone: where to see each one's text.
@@ -457,6 +502,12 @@ func resultLine(r Result, idsOnly bool) string {
 		return head + ": by " + r.By.Where + more + ", as both name " + r.Shared + ": " + cut(r.By.Line)
 	case Unclear:
 		return head + ": may be covered by " + r.By.Where + more + ", as both name " + r.Shared + ": " + cut(r.By.Line)
+	case Check:
+		where := strings.Join(append([]string{r.By.Where}, r.Also...), ", ")
+		if left := r.More - len(r.Also); left > 0 {
+			where += " (and " + strconv.Itoa(left) + " more)"
+		}
+		return head + ": read " + where + ", as both name " + r.Shared + ": " + cut(r.By.Line)
 	}
 	return head
 }

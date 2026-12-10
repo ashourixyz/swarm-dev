@@ -58,7 +58,7 @@ type PRHLD struct {
 	BoardRepo string
 	// PluginRepo is plugin_repo's answer, which OwnRepo reads, or "" when it could not answer.
 	PluginRepo string
-	// MergeProtected is the merge_protected setting, which lifts protected paths (prHLDUnlifted).
+	// MergeProtected is the merge_protected setting, which lifts protected paths (Unlifted).
 	MergeProtected string
 }
 
@@ -74,13 +74,6 @@ var errPRHLDTookOver = fmt.Errorf("gh api took over %ds", prHLDReadSeconds)
 const (
 	prHLDView      = "headRefOid,changedFiles,baseRefName"
 	prHLDFilesMode = "files-status"
-)
-
-// The merge_protected values that lift a protected path: on lifts every one, code those under
-// CodeDir.
-const (
-	prHLDLiftAll  = "on"
-	prHLDLiftCode = "code"
 )
 
 // prHLDNoBase is what pr_hld's Python gives for a base branch gh leaves out or empty.
@@ -149,7 +142,7 @@ func (p PRHLD) Find(ctx context.Context, url, pin, base string) (string, error) 
 		return "", err
 	}
 	paths := prHLDPaths(status)
-	if len(p.prHLDUnlifted(Protected(paths, OwnRepo(repo, p.PluginRepo, p.PluginRepo != ""), false))) > 0 {
+	if len(Unlifted(Protected(paths, OwnRepo(repo, p.PluginRepo, p.PluginRepo != ""), false), p.MergeProtected)) > 0 {
 		return "", nil
 	}
 	plan := ""
@@ -278,25 +271,6 @@ func prHLDPaths(status []string) []string {
 			l = after
 		}
 		paths[i] = l
-	}
-	return paths
-}
-
-// prHLDUnlifted is protected_unlifted: the protected paths merge_protected does not lift, in the
-// order given. on lifts every one; code lifts those under CodeDir, in any case of letters; any other
-// value lifts none.
-func (p PRHLD) prHLDUnlifted(paths []string) []string {
-	switch p.MergeProtected {
-	case prHLDLiftAll:
-		return nil
-	case prHLDLiftCode:
-		var held []string
-		for _, path := range paths {
-			if !CodeDir(path, true) {
-				held = append(held, path)
-			}
-		}
-		return held
 	}
 	return paths
 }
