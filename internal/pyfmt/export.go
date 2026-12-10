@@ -19,6 +19,9 @@ func Timestamp(t Datetime) (float64, error) { return timeTimestamp(t) }
 // Python's text as timeFromTimestamp says.
 func FromTimestamp(ts float64) (Datetime, error) { return timeFromTimestamp(ts) }
 
+// DateFromTimestamp is datetime.date.fromtimestamp(ts).isoformat(), as timeDateFromTimestamp says.
+func DateFromTimestamp(ts float64) (string, error) { return timeDateFromTimestamp(ts) }
+
 // Date is t.date().isoformat(): the day of t's own clock fields, with no zone change.
 func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
 

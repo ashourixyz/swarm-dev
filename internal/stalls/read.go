@@ -61,6 +61,21 @@ func Conductors(list []byte, own []string) ([]Agent, error) {
 	return out, nil
 }
 
+// Listed is each agent herdr agent list's JSON lists in one of own's panes, with its status.
+func Listed(list []byte, own []string) ([]Agent, error) {
+	var l herdrList
+	if err := json.Unmarshal(list, &l); err != nil {
+		return nil, fmt.Errorf("herdr agent list gave no agent list: %w", err)
+	}
+	out := []Agent{}
+	for _, a := range l.Result.Agents {
+		if slices.Contains(own, a.PaneID) {
+			out = append(out, Agent{Name: a.Name, Status: a.AgentStatus})
+		}
+	}
+	return out, nil
+}
+
 // AgentNames is the name of each agent herdr agent list's JSON lists in one of own's panes.
 func AgentNames(list []byte, own []string) ([]string, error) {
 	var l herdrList

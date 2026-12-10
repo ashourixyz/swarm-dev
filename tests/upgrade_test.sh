@@ -179,9 +179,10 @@ check "a gone session is skipped as closed, named once, and the other two restar
 check "b1 is sent no key and no wait, has no line of its own, and counts neither moved nor left" "|0|upgrade done: 2 moved, 0 left (exit 0)" \
   "$(calls 'pane send-keys w:b1'; calls 'agent wait w:b1')|$(grep -c '^b1: ' "${H}/out")|$(tail -1 "${H}/out")"
 check "its conductor is told b1 was skipped as closed" "1" "$(calls 'agent prompt w:c' | grep -c 'Skipped as closed: b1\. Carry on')"
-# The run names the agents it will move, once, and the closed b1 is not among them. If the line were
-# printed before the closed check, or kept closed agents, it would name b1.
-check "its will move: line names conduct-e and b2 but not the closed b1" "will move: conduct-e b2" "$(grep '^will move:' "${H}/out")"
+# The run names the agents it will move, once, from herdr's list before the closed check, whose read of
+# Claude Code's list may be slow: so the closed b1 is named there, and then on its skipped (closed) line.
+# If the line were printed after the closed check, it would leave b1 out.
+check "its will move: line comes before the closed check, so it names the closed b1 too" "will move: conduct-e b1 b2" "$(grep '^will move:' "${H}/out")"
 # One whose session goes after the check, before its round reaches it, is skipped too, not left.
 for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 claude_list idle idle idle; echo '1 s/{"sessionId":"s1","status":"idle"},//' > "${H}/flip"
