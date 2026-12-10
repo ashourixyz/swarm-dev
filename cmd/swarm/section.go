@@ -9,8 +9,9 @@ import (
 )
 
 func init() {
-	// A runner such as bin/lib/flow_report.py runs it for a section that
-	// has a marker under bin/sections/<runner>/, with no frame: it starts the binary itself.
+	// flow and retro run their sections inside the binary (_flow-sections, _retro-sections), so no
+	// runner starts it now: tests/diff_fixtures_flow_body.sh's flow_body runs one flow section alone
+	// through it. It needs no frame.
 	register("_section", entry{run: runSection})
 }
 

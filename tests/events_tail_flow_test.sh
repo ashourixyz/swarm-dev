@@ -3,7 +3,7 @@
 # through events_outcome.outcome(), so a key=value tail (events_outcome.SEP, then k=v) on every row's
 # outcome changes nothing they print. Over the committed fixture (events_tail_helpers.sh), with
 # synthetic events rows for what it lacks and a synthetic agents.tsv, board, session logs,
-# findings.tsv, features.tsv and gh stub, TZ=UTC: flow (every section flow_report.py lists),
+# findings.tsv, features.tsv and gh stub, TZ=UTC: flow (every section with a marker in bin/sections/flow/),
 # outcomes and dataset print the same in the plain project and its tailed copy, and each changed
 # reader prints a data row there: cost's per-rung row, features' uses, holds, idle_slots, incidents
 # (a kind with no detail, and its stop under the epic an ok conduct line names), lead_queue and its

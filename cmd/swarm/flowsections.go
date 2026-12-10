@@ -11,19 +11,18 @@ import (
 )
 
 func init() {
-	// Nothing runs it yet: bash's flow_sections still runs bin/lib/flow_report.py, until every flow
-	// section is Go.
+	// bash's flow_sections (bin/lib/reports.sh) runs it for swarm.sh flow.
 	register("_flow-sections", entry{needsFrame: true, run: flowSections})
 }
 
 // flowSections is the _flow-sections entry: `_flow-sections <since> <until> <epic> <agents> <events>
 // <findings> <features> <roles> <projects> <archive> <lead> <own> [name...]` runs flow's Go sections
-// through sections.RunFlow, as bin/lib/flow_report.py runs them. The names are the ones given after the
-// twelve context arguments, as given, or with none given, one for each marker under the plugin root's
-// bin/sections/flow/, in name order; a name report is skipped. Each section gets the context
-// arguments, the environment the entry was given, which holds the rest of the context and the file
-// that hands gh's spent limit from one section to the next, this call's streams, gh from PATH, this
-// call's store and git from PATH. It exits 1 when a section failed, else 0. Too few arguments, a
+// through sections.RunFlow, as bin/lib/flow_report.py, the Python runner it replaced, ran them. The
+// names are the ones given after the twelve context arguments, as given, or with none given, one for
+// each marker under the plugin root's bin/sections/flow/, in name order; a name report is skipped.
+// Each section gets the context arguments, the environment the entry was given, which holds the rest
+// of the context and the file that hands gh's spent limit from one section to the next, this call's
+// streams, gh from PATH, this call's store and git from PATH. It exits 1 when a section failed, else 0. Too few arguments, a
 // frame with no plugin root, or markers it cannot list fail with one line.
 func flowSections(c *call) int {
 	keys := len(sections.FlowKeys)

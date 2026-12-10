@@ -14,10 +14,11 @@ import (
 // FlowRunner is flow's runner name: its markers are bin/sections/flow/<name>.
 const FlowRunner = "flow"
 
-// FlowKeys are flow_report.py's KEYS: the context a flow section gets as its arguments, in this order.
+// FlowKeys are the context a flow section gets as its arguments, in this order, as bin/lib/reports.sh's
+// flow_sections passes them (the Python runner's KEYS).
 var FlowKeys = strings.Fields("since until epic agents events findings features roles projects archive lead own")
 
-// The environment flow_report.py reads the rest of the context from, as bin/lib/reports.sh's
+// The environment a flow section reads the rest of its context from, as bin/lib/reports.sh's
 // flow_sections sets it.
 const (
 	envRows    = "SWARM_ROWS"    // outcomes' rows, as TSV under a header line
@@ -37,8 +38,8 @@ type Dep struct {
 // Story is one slug's estimate_lines and touches, as its story says them.
 type Story struct{ Slug, Estimate, Touches string }
 
-// Flow is a flow section's context, read as flow_report.py reads it: each list in the order of
-// Python's dict, a key at its first place with its last value.
+// Flow is a flow section's context, read as bin/lib/flow_report.py, the Python runner, read it: each
+// list in the order of Python's dict, a key at its first place with its last value.
 type Flow struct {
 	Args    []Field   // FlowKeys with their values
 	Rows    [][]Field // each row, its columns in the header's order

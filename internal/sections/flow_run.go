@@ -2,13 +2,13 @@ package sections
 
 import "github.com/redscaresu/swarm-dev/internal/iface"
 
-// flowRunSkip is the name flow never runs as a section: bin/lib/flow_report.py's own flow_<name>.py
-// name, which its glob of flow_*.py finds beside the sections.
+// flowRunSkip is the name flow never runs as a section: the Python runner's own flow_<name>.py name,
+// bin/lib/flow_report.py, which its glob of flow_*.py found beside the sections.
 const flowRunSkip = "report"
 
-// FlowNames returns the sections a flow run runs, as bin/lib/flow_report.py picks them: given, as
-// given, repeats and all, or with none given, flow's markers under home in name order. Either way it
-// leaves out every report. A name is never split, on a comma or anything else: bash splits the names
+// FlowNames returns the sections a flow run runs, as bin/lib/flow_report.py, the Python runner, picked
+// them: given, as given, repeats and all, or with none given, flow's markers under home in name order.
+// Either way it leaves out every report. A name is never split, on a comma or anything else: bash splits the names
 // into words before they reach here.
 func FlowNames(store iface.Store, home string, given []string) ([]string, error) {
 	names := given

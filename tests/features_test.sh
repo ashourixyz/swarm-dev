@@ -214,9 +214,10 @@ printf '%s\n' $'2026-10-01T07:00:00Z\tstory\ts-a\t-\tok' $'2026-10-01T07:10:00Z\
 printf '%s\n' $'2026-10-01T09:00:00Z\t2026-10-01T09:10:00Z\t600\t4\tall\tmain\t1.00\t10\t0\t0\t123' > "${Q}/.swarm/test-runs.tsv"
 flow_q() { # <section>... — `swarm.sh flow`'s stdout over the fixture project, those sections alone, with gh's
   # stub first on PATH failing every call, so nothing leaves the machine. FLOW_SWARM names the swarm.sh (this
-  # checkout's by default). Its exit is 1 when a section failed, which ran() reads per section instead.
+  # checkout's by default), and FLOW_EPIC an --epic to pass (none by default). Its exit is 1 when a section
+  # failed, which ran() reads per section instead.
   (cd "${Q}" && env -u HERDR_ENV -u SWARM_PROJECT SWARM_FLOW_SECTIONS="$*" PATH="${dir}/bin:${PATH}" \
-    bash "${FLOW_SWARM:-${SWARM}}" flow 2>/dev/null) || true
+    bash "${FLOW_SWARM:-${SWARM}}" flow ${FLOW_EPIC:+--epic "${FLOW_EPIC}"} 2>/dev/null) || true
 }
 ran() { # flow's output on stdin — each section that ran: its `## <name>` line and no `error: <name>:` in its block
   awk '/^## /{if (s != "" && !bad) print s; s = substr($0, 4); bad = 0; next}
@@ -275,17 +276,17 @@ check "with the HLD deleted from the board, a row of its epics still has its col
   "$(HLD="${dir}/no-such-hld.md" section_check "${dir}/bad.tsv" | grep '^no-column')" 'no-column: flow lead_queue prints no column no_such_column'
 check "flow: and a metric without flow pass; a column the section prints passes; outside the HLD's epics no column is read" \
   "$(section_check "${dir}/good.tsv")" ""
-# A copy of bin/ with two sections that fail after their `## ` line: aa_boom raises at its first line, and
-# ab_exit prints its one column and then exits 3. Each did not run, though flow printed its heading, and
-# lead_queue, run in the same flow, still did.
+# A copy of bin/ with the markers of the two fixture sections, which fail after their `## ` line under
+# --epic exit-3: fail_fixture fails through Fail before it prints anything, and fixture prints its
+# context and then exits 3. Each did not run, though flow printed its heading, and lead_queue, run in the
+# same flow, still did.
 mkdir -p "${dir}/failing"; cp -R "${ROOT}/bin" "${dir}/failing/"
-printf 'raise RuntimeError("boom")\n' > "${dir}/failing/bin/lib/flow_aa_boom.py"
-printf 'import sys\nprint("x")\nsys.exit(3)\n' > "${dir}/failing/bin/lib/flow_ab_exit.py"
-printf '%s\n' $'feature\tlanded\tmetric\tbaseline\tuses' $'boom\tlead-woken\tflow aa_boom: x\t0\tevent:story' \
-  $'exits\tlead-woken\tflow ab_exit: x\t0\tevent:story' $'beside\tlead-woken\tflow lead_queue: p90_min\t0\tevent:story' > "${dir}/failing.tsv"
-check "a section that raises, or prints its column and exits non-zero, did not run; the section beside them did" \
-  "$(FLOW_SWARM="${dir}/failing/bin/swarm.sh" section_check "${dir}/failing.tsv")" \
-  "$(printf '%s\n' 'boom: flow aa_boom did not run' 'exits: flow ab_exit did not run')"
+: > "${dir}/failing/bin/sections/flow/fail_fixture"; : > "${dir}/failing/bin/sections/flow/fixture"
+printf '%s\n' $'feature\tlanded\tmetric\tbaseline\tuses' $'boom\tlead-woken\tflow fail_fixture: x\t0\tevent:story' \
+  $'exits\tlead-woken\tflow fixture: x\t0\tevent:story' $'beside\tlead-woken\tflow lead_queue: p90_min\t0\tevent:story' > "${dir}/failing.tsv"
+check "a section that fails, or prints its context and exits non-zero, did not run; the section beside them did" \
+  "$(FLOW_SWARM="${dir}/failing/bin/swarm.sh" FLOW_EPIC=exit-3 section_check "${dir}/failing.tsv")" \
+  "$(printf '%s\n' 'boom: flow fail_fixture did not run' 'exits: flow fixture did not run')"
 check "docs/features.tsv passes the section check" "$(section_check "${ROOT}/docs/features.tsv")" ""
 check "without its exemption, lead-woken incidents fails" "$(section_check "${ROOT}/docs/features.tsv" '')" \
   "lead-woken incidents: flow incidents prints no column lead-hand"

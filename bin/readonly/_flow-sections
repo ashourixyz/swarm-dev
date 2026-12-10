@@ -1,0 +1,1 @@
+writes only what its sections write, as flow does: the gh cache, the gh state file, the gh shim's .swarm/gh-calls.tsv lines and merge_ins' fetches into each repo
