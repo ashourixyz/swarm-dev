@@ -13,12 +13,13 @@
 (other)	0	a known command ran and finished	bin/swarm.sh:main	none
 (other)	2	no command or an unknown one; prints the usage header	bin/swarm.sh:dispatch	tests/flow_test.sh
 _archive	0	the story's session log was copied	bin/swarm.sh:main	none
-_base	0	printed the repo's base branch	bin/swarm.sh:main	none
-_base	1	origin cannot be listed or fetched, or has no wanted branch; says why	bin/swarm.sh:base_for	none
+_base	0	printed the repo's base branch	cmd/swarm/base.go:basePrint	none
+_base	1	origin cannot be listed or fetched, or has no wanted branch; says why	internal/base/base.go:Pick	none
+_base	2	no repo dir or an empty one, other than one or three arguments, or a deadline that is no number	cmd/swarm/base.go:baseByDir	none
 _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	none
 _brief	0	printed the story's builder brief	bin/swarm.sh:main	none
 _brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none
-_brief	1	the repo is not named, the name is bad or its folder has no .git	bin/swarm.sh:repo_dir	none
+_brief	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	none
 _close-when-idle	0	the idle-close helper finished	bin/swarm.sh:main	none
 _close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
@@ -51,10 +52,11 @@ _trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/a
 agent	0	the agent started	bin/swarm.sh:main	tests/env_allowlist_test.sh
 agent	1	the story's env: line is bad; says why on stderr	bin/lib/agents.sh:agent_cmd	none
 agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none
-base	0	printed the repo's base branch	bin/swarm.sh:main	none
-base	1	origin cannot be listed or fetched, or has no wanted branch; says why	bin/swarm.sh:base_for	none
-base	1	the repo could not be found; prints why	bin/swarm.sh:dispatch	none
-base	1	the repo is not named, the name is bad or its folder has no .git	bin/swarm.sh:repo_dir	none
+base	0	printed the repo's base branch	cmd/swarm/base.go:basePrint	none
+base	1	origin cannot be listed or fetched, or has no wanted branch; says why	internal/base/base.go:Pick	none
+base	1	the repo could not be found; prints why	cmd/swarm/base.go:baseByName	none
+base	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	none
+base	2	more than one repo name	cmd/swarm/base.go:baseByName	none
 bin/gh-shim/gh	0	the real gh succeeded (the shim passes its code on), or GitHub answered a conditional read 304 Not Modified	bin/gh-shim/gh:(top level)	tests/gh_calls_test.sh tests/gh_conditional_test.sh
 bin/gh-shim/gh	1-255	the real gh failed; the shim exits with the code gh gave, and logs it; 127 and 130 below are the shim's own	bin/gh-shim/gh:(top level)	tests/gh_calls_test.sh
 bin/gh-shim/gh	127	no real gh on PATH besides the shim	bin/gh-shim/gh:(top level)	none
