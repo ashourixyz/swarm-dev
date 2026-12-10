@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +23,7 @@ import (
 )
 
 // scarReviewUsage is _scar-review's usage line.
-const scarReviewUsage = "usage: swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--upgrade] | [--memory <dir>] delete <id> | [--memory <dir>] issue <id>"
+const scarReviewUsage = "usage: swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--since <version>] [--upgrade] | [--memory <dir>] delete <id> | [--memory <dir>] issue <id>"
 
 // The files and folders _scar-review reads and writes, beside the frame's.
 const (
@@ -45,6 +46,10 @@ const (
 	scarReviewFailed      = 1
 )
 
+// scarReviewVersion is a version --since takes: x.y.z, so it names a folder beside the installed one
+// and never a path.
+var scarReviewVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+
 func init() {
 	register("_scar-review", entry{needsFrame: true, run: func(c *call) int {
 		return scarReviewCmd(c, scarReviewDeps{host: gh.Host{}, repo: git.Repo{}, getenv: os.Getenv, now: clock.Real})
@@ -64,6 +69,7 @@ type scarReviewDeps struct {
 type scarReviewArgs struct {
 	memory  string // the memory folder; "" for Claude Code's folder for the project
 	notes   string // the release notes file, - for stdin; "" for none
+	since   string // the older version whose docs the check lines are found against; "" for the notes' from
 	upgrade bool   // upgrade's form: nothing when no note or line names swarm-dev and no script is listed, and no note's text
 	action  string // "", delete or issue
 	id      string // the item delete or issue acts on
@@ -84,6 +90,12 @@ func scarReviewParse(args []string) (scarReviewArgs, error) {
 				a.notes = args[i+1]
 			}
 			i++
+		case "--since":
+			if i+1 >= len(args) || !scarReviewVersion.MatchString(args[i+1]) {
+				return a, errors.New("--since takes a version, x.y.z")
+			}
+			a.since = args[i+1]
+			i++
 		case "--upgrade":
 			a.upgrade = true
 		case "delete", "issue":
@@ -96,16 +108,17 @@ func scarReviewParse(args []string) (scarReviewArgs, error) {
 			return a, errors.New("unknown argument '" + args[i] + "'")
 		}
 	}
-	if a.action != "" && (a.notes != "" || a.upgrade) {
-		return a, errors.New("--notes and --upgrade are for the report, not " + a.action)
+	if a.action != "" && (a.notes != "" || a.since != "" || a.upgrade) {
+		return a, errors.New("--notes, --since and --upgrade are for the report, not " + a.action)
 	}
 	return a, nil
 }
 
 // scarReviewCmd is swarm.sh _scar-review. With no action it prints the report (scarreview.Write): each
 // memory note and CLAUDE.md line that names swarm-dev, with its verdict against the installed
-// version's AGENTS.md and docs/ and, with --notes, the release notes _whats-new wrote, then each of
-// the lead's scripts with the command that now does its job (scarreview.MatchJob). It writes nothing
+// version's AGENTS.md and docs/ and, with --notes, the release notes _whats-new wrote, and against the
+// docs lines new since --since's version (the notes' from by default), read from that version's
+// install beside this one in Claude Code's plugin cache, then each of the lead's scripts with the command that now does its job (scarreview.MatchJob). It writes nothing
 // and runs no gh. With --upgrade, as swarm.sh upgrade runs it, it prints nothing when no note or line
 // names swarm-dev and no script is listed, and shows each by its id alone: upgrade's log keeps what it
 // prints, and a note's text stays out of it. delete <id> shows the note or line and deletes it only on a yes on stdin,
@@ -133,8 +146,17 @@ func scarReviewCmd(c *call, d scarReviewDeps) int {
 	if err != nil {
 		return c.die(scarReviewFailed, "_scar-review: "+err.Error())
 	}
-	results := scarreview.Review(r.items, changes, r.manifest.Repo, r.words)
-	rep := scarreview.Report{Version: r.manifest.Version, From: from, Skipped: r.skipped, IDsOnly: a.upgrade, Scripts: r.scripts}
+	since := a.since
+	if since == "" && scarReviewVersion.MatchString(from) {
+		since = from
+	}
+	newLines, oldDocs, err := scarReviewNewLines(c, since)
+	if err != nil {
+		return c.die(scarReviewFailed, "_scar-review: "+err.Error())
+	}
+	results := scarreview.Review(r.items, append(changes, newLines...), r.manifest.Repo, r.words)
+	rep := scarreview.Report{Version: r.manifest.Version, From: from, Since: since, OldDocs: oldDocs, Skipped: r.skipped,
+		IDsOnly: a.upgrade, Scripts: r.scripts}
 	if err := scarreview.Write(c.stdout, rep, results); err != nil {
 		return c.die(scarReviewFailed, "_scar-review: writing the report: "+err.Error())
 	}
@@ -366,13 +388,9 @@ func scarReviewChanges(c *call, r scarReviewRead, notes string) (string, []scarr
 		}
 		from, changes = scarreview.ParseNotes(data, r.manifest.Repo)
 	}
-	docs := []string{scarReviewAgents}
-	paths, err := c.store.Glob(filepath.Join(c.frame.home, scarReviewDocs), "*.md")
+	docs, err := scarReviewDocNames(c, c.frame.home)
 	if err != nil {
 		return "", nil, err
-	}
-	for _, p := range paths {
-		docs = append(docs, filepath.Join(scarReviewDocs, filepath.Base(p)))
 	}
 	for _, name := range docs {
 		data, err := c.store.ReadFile(filepath.Join(c.frame.home, name))
@@ -385,6 +403,61 @@ func scarReviewChanges(c *call, r scarReviewRead, notes string) (string, []scarr
 		changes = append(changes, scarreview.DocChanges(name, data, r.manifest.Repo)...)
 	}
 	return from, changes, nil
+}
+
+// scarReviewDocNames is the docs of the install at home that the review reads: AGENTS.md, then each
+// docs/*.md, by its name in the install.
+func scarReviewDocNames(c *call, home string) ([]string, error) {
+	docs := []string{scarReviewAgents}
+	paths, err := c.store.Glob(filepath.Join(home, scarReviewDocs), "*.md")
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range paths {
+		docs = append(docs, filepath.Join(scarReviewDocs, filepath.Base(p)))
+	}
+	return docs, nil
+}
+
+// scarReviewNewLines gives each installed docs line that the install of since does not hold
+// (scarreview.NewDocLines), and true; or none and false when since is "" or this machine holds no
+// install of it. That install is the folder named since beside the installed one, as Claude Code's
+// plugin cache keeps each version, and it counts only when its plugin.json names that version.
+func scarReviewNewLines(c *call, since string) ([]scarreview.Change, bool, error) {
+	if since == "" {
+		return nil, false, nil
+	}
+	old := filepath.Join(filepath.Dir(c.frame.home), since)
+	data, err := c.store.ReadFile(filepath.Join(old, scarReviewManifest))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("reading %s's plugin.json: %w", since, err)
+	}
+	if m, err := scarreview.ReadManifest(data); err != nil || m.Version != since {
+		return nil, false, nil
+	}
+	docs, err := scarReviewDocNames(c, c.frame.home)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []scarreview.Change
+	for _, name := range docs {
+		now, err := c.store.ReadFile(filepath.Join(c.frame.home, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, false, fmt.Errorf("reading the installed %s: %w", name, err)
+		}
+		was, err := c.store.ReadFile(filepath.Join(old, name))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, false, fmt.Errorf("reading %s's %s: %w", since, name, err)
+		}
+		out = append(out, scarreview.NewDocLines(name, now, was)...)
+	}
+	return out, true, nil
 }
 
 // scarReviewFind is the item id names, or a die naming the report that lists the ids.
@@ -599,6 +672,6 @@ func scarReviewOptimise(c *call, skipped []string) (optimise.Notes, []string) {
 	if err != nil {
 		return optimise.Notes{}, append(skipped, "lead notes: "+err.Error())
 	}
-	_, unc, still := scarreview.Counts(scarreview.Review(r.items, changes, r.manifest.Repo, r.words))
-	return optimise.Notes{Unclear: unc, StillNeeded: still}, skipped
+	t := scarreview.Counts(scarreview.Review(r.items, changes, r.manifest.Repo, r.words))
+	return optimise.Notes{Unclear: t.Unclear, StillNeeded: t.StillNeeded}, skipped
 }
