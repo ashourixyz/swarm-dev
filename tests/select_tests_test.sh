@@ -102,6 +102,8 @@ echo 'echo floor' > "${G}/tests/agent_liveness_test.sh"
 echo 'echo floor' > "${G}/tests/codex_test.sh"
 # lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
 for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The lead-bottleneck line's row (internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go) names this too.
+echo 'echo floor' > "${G}/tests/lead_bottleneck_test.sh"
 # wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
 for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.

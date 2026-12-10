@@ -42,7 +42,7 @@ func init() {
 // leadBottleneck is the _lead-bottleneck entry, `_lead-bottleneck <step> <idle> <agents> <projects> <caller>`:
 // next's step's first line, the idle: lines printed with it, herdr's agent list, Claude Code's
 // projects folder, and the pane that ran next or status ("" when an agent ran it), with own_panes'
-// ids in SWARM_OWN. It prints leadqueue.Bottleneck's line, or
+// ids as ownPanes (panes_env.go) reads them. It prints leadqueue.Bottleneck's line, or
 // nothing, and exits 0. It reads the tail of the project's .swarm/events.tsv and of the lead's session
 // log (the one herdr names for the lead's pane), and writes nothing. A missing events.tsv or log reads
 // as empty. Any other read that fails exits exitLeadBottleneck with one line, and a wrong number of
