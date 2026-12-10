@@ -86,9 +86,10 @@ fx_merge_readers_grant_moved() {
 
 # readers_release — diff_gate_release_project's project and diff_gate_release's minor release PR, and
 # the base's plugin.json read at the base's commit alone, so a fixture can drop either read's answer.
+# The base is origin's main, read in origin: the project's own branch is git's default, not always main.
 readers_release() {
   diff_gate_release_project; diff_gate_release minor
-  READERS_BASE="$(git -C "${P}" rev-parse main)"
+  READERS_BASE="$(git -C "${ROOT}/origin.git" rev-parse main)"
   mv "${FX}/wf.plugin.json" "${FX}/wf.plugin.json.${READERS_BASE}"
 }
 # Both files read: release_check passes them, and the head's one red check stops the release at the
