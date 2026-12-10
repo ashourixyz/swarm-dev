@@ -66,6 +66,8 @@ cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
 for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/binary_dispatch_test.sh tests/nopy_test.sh tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/optimise_test.sh tests/doctor_test.sh tests/stalls_test.sh tests/next_release_test.sh tests/reconcile_combined_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The review carry's row (internal/merge/carry*.go cmd/swarm/carry*.go) names these.
 for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The poll loop's row (internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go) names these.
+for t in tests/wait_poll_loop_test.sh tests/wait_stall_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The Go sections' row's test (internal/sections), which the selector needs on disk.
 echo 'echo floor' > "${G}/tests/conductor_wakes_test.sh"
 # The flow sections' row (internal/sections/flow_*.go and the packages they share) names these too.

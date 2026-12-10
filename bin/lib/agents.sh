@@ -1329,7 +1329,10 @@ stop_id() {
 }
 
 # pane_check <name> <target> [<sum>] — read <target>'s pane once, keep PANE_DIR/<name>, and set the
-# caller's pane_at (when the pane last changed; with no file yet, when the wait began, or now),
+# caller's pane_at (when the pane last changed; with no file yet, when the wait began, or now; when
+# the screen has the caller's pane_sum, the checksum settle's poll_loop last read, its pane_seen, the
+# loop's clock, unless the file's time is newer, as another reader may have moved it meanwhile; else,
+# for a pane changed since the file, now),
 # pane_kind (the stop its turn ended on, pane_stop, once turn_ended; else empty) and pane_line (that
 # stop's line). With <sum> (the pane's
 # checksum when wait last resumed it, pane_sum), a pane still that same text is no new stop: the resume
@@ -1353,6 +1356,8 @@ pane_check() {
     sum="$(printf '%s' "${text}" | cksum)"
     [[ ! -f "${f}" ]] || IFS=$'\t' read -r seen pane_at logged < "${f}" || true
     if [[ -z "${seen}" ]]; then pane_at="${SWARM_WAIT_STARTED:-$(date +%s)}"
+    elif [[ -n "${pane_seen:-}" && "${sum}" == "${pane_sum:-}" ]]; then
+      [[ "${pane_at}" =~ ^[0-9]+$ && ${pane_at} -ge ${pane_seen} ]] || pane_at="${pane_seen}"
     elif [[ "${sum}" != "${seen}" || -z "${pane_at}" ]]; then pane_at="$(date +%s)"; fi
     hit="$(pane_stop <<< "${text}")"; now="${logged}"; [[ -n "${hit}" ]] || now=""
     if [[ -n "${hit}" ]] && turn_ended "$1" && [[ -z "${3:-}" || "${sum}" != "$3" ]]; then
@@ -1794,6 +1799,31 @@ herdr_events() {
   binary_run _herdr-events "${HERDR_SOCKET_PATH}" "$1" "$2"
 }
 
+# poll_loop <target> <name> <ms> <deadline> [<since>] — settle's wake-up: the binary's _poll-loop
+# (cmd/swarm/poll_loop.go, its rules internal/herdrwait's PollLoop) on herdr's event stream at
+# HERDR_SOCKET_PATH, one process for as many slices as it can. Its first slice is <ms>, each after it
+# STALL_POLL_MS, none past <deadline> (as now_ms). It sleeps through a slice where herdr gives no word
+# and every read it makes without a process says a pass would end nothing: Claude Code's session file
+# says busy, pane_check's file says the pane changed under stall_minutes ago, the pane shows no usage
+# limit, and on a wait --stall (<since>) WAIT_STORY is on the board and the builder's age is under
+# stall_minutes, and the pane still holds the agent <name>. Succeeds when a pass is due, printing the
+# loop's clock for the pane, `<epoch> <cksum line>`: when the pane last changed, by pane_check's file
+# and the loop's reads of the screen, and the checksum of the screen it last read; nothing when it read
+# none. pane_check takes the time when the screen it reads has that checksum.
+# With no socket, on a wait --past, or when the stream fails, it prints how long herdr agent wait is
+# to wait (what was left of the slice, else <ms>) and fails; after a stream that failed, the loop's
+# clock follows on the same line.
+poll_loop() {
+  local out="" rc=1
+  if [[ -z "${PAST_SHA}" && -S "${HERDR_SOCKET_PATH:-}" ]]; then
+    out="$( (binary_run _poll-loop "${HERDR_SOCKET_PATH}" "$1" "$2" "$3" "${STALL_POLL_MS}" "$4" "${5:--}" "${WAIT_STORY:--}" \
+      "${CFG_stall_minutes}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/sessions") 2>/dev/null)" && rc=0
+  fi
+  if [[ ${rc} -eq 0 ]]; then [[ ! "${out}" =~ ^[0-9]+\ [0-9]+\ [0-9]+$ ]] || echo "${out}"; return 0; fi
+  [[ "${out}" =~ ^[0-9]+(\ [0-9]+\ [0-9]+\ [0-9]+)?$ ]] || out="$3"
+  echo "${out}"; return 1
+}
+
 # herdr_step <target> <ms> <err> — one step of herdr_wait: herdr's event stream (herdr_events) for
 # <ms>, or, when it has no stream or fails any other way, herdr agent wait for what is left of the
 # step, its stderr in <err>. Prints the agent's state and succeeds; fails with 1 when the step timed
@@ -1920,7 +1950,8 @@ poll_while() {
 
 # settle <target> <name> <timeout-ms> [<since>] [wake] — block until the agent settles and print its
 # state. A Claude agent has settled when its session says so (session_state: idle, waiting or gone);
-# herdr's agent wait is only the wake-up, in STALL_POLL_MS slices, and its status is never parsed.
+# herdr is only the wake-up, in STALL_POLL_MS slices (poll_loop, else herdr's agent wait), and its
+# status is never parsed: poll_loop runs on through each slice no pass would end on, and returns at a slice's end.
 # The session is read before the first wake and right after each; every decision is taken on that
 # read. Settled, it returns at once. A herdr wait that fails other than by timing out fails the wait.
 # A busy agent whose pane is on the usage limit (usage_state) ends it with "usage-limit <usage_state>",
@@ -1941,8 +1972,8 @@ poll_while() {
 # unknown read, the first too, ends it on wait_ends' line: `ended: ...` for an agent closed or retired
 # or a story gone from the board, or herdr's done or idle once the turn is over with nothing live.
 settle() {
-  local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed stopped
-  local pane_kind="" pane_at="" pane_line=""
+  local target="$1" name="$2" since="${4:-}" wake="${5:-}" state deadline t0 end err min said="" rc=0 hold=0 lim pushed stopped ms
+  local pane_kind="" pane_at="" pane_line="" pane_seen="" pane_sum="" crc len
   state="$(session_state "${name}")"
   if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "$(($(now_ms) + $3))")"; then echo "pushed ${pushed}"; return 0; fi
   [[ "${state}" != herdr ]] || { herdr_wait "${target}" "${name}" "$3" "${since}"; return; }
@@ -1952,8 +1983,14 @@ settle() {
   [[ -z "${wake}" ]] || hold=$(($(now_ms) + STALL_POLL_MS))
   while [[ ${hold} -gt 0 || ! "${state}" =~ ${SETTLED} ]]; do   # loose-match: ok SETTLED is a fixed regex
     t0="$(now_ms)"; end=$((t0 + STALL_POLL_MS < deadline ? t0 + STALL_POLL_MS : deadline))
+    pane_seen=""; pane_sum=""; crc=""; len=""
     if [[ ${end} -gt ${t0} ]]; then
-      herdr agent wait "${target}" --timeout $((end - t0)) >/dev/null 2>"${err}" || timed_out "${err}" || rc=1
+      if ms="$(poll_loop "${target}" "${name}" $((end - t0)) "${deadline}" "${since}")"; then read -r pane_seen crc len <<< "${ms}"
+      else
+        read -r ms pane_seen crc len <<< "${ms}"
+        herdr agent wait "${target}" --timeout "${ms}" >/dev/null 2>"${err}" || timed_out "${err}" || rc=1
+      fi
+      pane_sum="${crc:+${crc} ${len}}"
     fi
     state="$(session_state "${name}")"
     if [[ -n "${PAST_SHA}" ]] && pushed="$(past_pushed "${deadline}")"; then state="pushed ${pushed}"; rc=0; break; fi
