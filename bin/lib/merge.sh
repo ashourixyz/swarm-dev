@@ -104,7 +104,9 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # protection, read once, each bound to its app; when any part cannot be read, every check counts, said
 # on stderr), only those are red: another red waits until each required check has a run on <sha> (a
 # timeout names those with none, and once every expected workflow has finished, every check counts),
-# and once each has finished green nothing else is waited on. A transient gh error on a rerun is a
+# and once each has finished green nothing else is waited on. A required check that passed in one
+# Actions run (the merge queue's) has not finished while a newer run of the same workflow on <sha> (the
+# push run, whose test job waits on its shards) is still going. A transient gh error on a rerun is a
 # missed poll. A red whose every check is an Actions job
 # has those runs' failed jobs rerun, once a run (gh run rerun --failed), once the runs have finished
 # (a red whose run, or rerun, outlasts the wait is red), and the wait starts again. Prints ok (MAIN_CI_OK), then
@@ -145,10 +147,12 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
 # ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
 # <head> (<since>, epoch seconds before the enqueue), <seconds> of CI from when its own merge group
-# starts: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit> or closed
-# (1), timeout (2), error (3), never read as queued (4), an open PR at a head that is not <head> (5), a
-# merge at such a head (6), or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge
-# off and taken the PR out of the queue first, and its second line says so.
+# starts: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit>, closed,
+# or a conflict with no queue entry, which ends in the merge-in the builder makes (1), timeout (2), error
+# (3), never read as queued (4), an open PR at a head that is not <head> (5), a merge at such a head (6),
+# or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge off and taken the PR out of
+# the queue first, and its second line says so. Error (3) includes auto-merge that GitHub has not
+# enqueued while nothing held the PR back, read after read, for 5 minutes.
 # ci_gate pushed <owner/repo> <base> <commit> <wait> — the base's head once it holds <commit> (a merge
 # queue pushes a batch at its last commit), else <commit>.
 # ci_gate stop <owner/repo> <pr> — turn the PR's auto-merge off and take it out of the queue, saying
@@ -2768,7 +2772,9 @@ main_red() {
 # MERGE_CI_SECONDS for it to merge (ci_gate queued, which reads the head on every poll) and log merge
 # ok, setting QUEUE_OID for merge_pr's wait for CI on the base. The PR is read back
 # however gh exits, since an error can follow an enqueue GitHub made, and a PR already queued is
-# waited on again. A dequeue fails naming the checks red on the merge group's commit. A head that
+# waited on again. A dequeue fails naming the checks red on the merge group's commit, and a PR that
+# conflicts with no queue entry fails at once with the conflict refusal, auto-merge off (unconfirmed
+# when auto-merge would not turn off). A head that
 # moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
 # out of the queue, so no head merges unwatched (it says what it could not do); so does a TERM, HUP or
 # INT: ci_gate runs in the background, the binary itself as its PID, so the trap reaches it at once.
@@ -4033,14 +4039,18 @@ docs_none() {
        END { exit !found }'
 }
 
-# watch_scope [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With
+# watch_scope [--cloned] [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With
 # --epic, only that epic's stories' story/<slug> heads count, and the fix-main stories' (no epic, but
 # every conductor builds and merges one), and with --backlog only those of stories with no epic
 # (WATCH_HEADS empty: every story/* head); the default repos are then those stories' repos: a
 # conductor must not wake for another epic's PR on the same board. WATCH_NAMES holds each
-# repo as the board names it (repo_slug resolves one). Dies with no repo to watch.
+# repo as the board names it (repo_slug resolves one). The binary's _watch-names builds the default
+# list: a scoped watch leaves out the repo of a story no agent builds (a lead story's, which can name
+# a board kept outside any repo), and with --cloned (watch's own) a repo with no clone is left out with
+# a warning naming it. Dies with no repo to watch.
 watch_scope() {
-  local epic="" stories=("${BOARD}"/stories/*.md) f
+  local epic="" stories=("${BOARD}"/stories/*.md) f opts=() names
+  if [[ "${1:-}" == --cloned ]]; then opts+=(--cloned); shift; fi
   WATCH_HEADS=""
   if [[ "${1:-}" == --epic || "${1:-}" == --backlog ]]; then
     # The backlog's stories are those whose epic: is empty; heads stays non-empty, so no other PR counts.
@@ -4048,7 +4058,7 @@ watch_scope() {
       epic="${2:?watch --epic needs an epic slug}"; shift 2
       [[ -f "${BOARD}/epics/${epic}.md" ]] || die "watch: no epic ${BOARD}/epics/${epic}.md"
     else shift; fi
-    stories=(); WATCH_HEADS="-"
+    stories=(); WATCH_HEADS="-"; opts+=(--agent)
     for f in "${BOARD}"/stories/*.md; do
       [[ -f "${f}" && "$(basename "${f}")" != README.md ]] || continue
       [[ "$(fm "${f}" epic)" == "${epic}" || ( -n "${epic}" && "$(basename "${f}")" == fix-main-*.md ) ]] || continue
@@ -4058,8 +4068,9 @@ watch_scope() {
   WATCH_NAMES=("$@")
   # Default: the project (when it is a repo) plus every repo a story names, so a new repo needs no edit here.
   if [[ ${#WATCH_NAMES[@]} -eq 0 ]]; then
-    local own=""; [[ ${PROJECT_IS_GIT} == 1 ]] && own="$(basename "${PROJECT_DIR}")"
-    read -r -a WATCH_NAMES <<< "${own} $( (( ${#stories[@]} )) && sed -n 's/^repo: *//p' "${stories[@]}" 2>/dev/null | sort -u | tr '\n' ' ')"
+    names="$(binary_run _watch-names ${opts[@]+"${opts[@]}"} ${stories[@]+"${stories[@]}"})" \
+      || die "watch: cannot read the repos the board's stories name"
+    read -r -a WATCH_NAMES <<< "${names}"
   fi
   # With nothing to poll, watch's loop would sleep forever.
   [[ ${#WATCH_NAMES[@]} -gt 0 ]] || die "watch: no repo to watch${epic:+ for epic ${epic}}"
@@ -4194,7 +4205,7 @@ watch_prs() {
   # scope: the epic a scoped watch is for, or - for the backlog, which its merged lines are keyed by.
   local scope=""
   case "${1:-}" in --epic) scope="${2:-}" ;; --backlog) scope=- ;; esac
-  watch_scope "$@"; watch_repos die
+  watch_scope --cloned "$@"; watch_repos die
   WATCH_SHARE="$(watch_share)"
   local heads="${WATCH_HEADS}" repos=("${WATCH_REPOS[@]}") seen="${STATE_DIR}/watch-seen" stall="${WATCH_STALL_SECS:-600}" n sha br mergeable age total pending q
   # homes: "<slug>=<owner/repo>" for each of these stories, its own repo (repo:, or the project), so a
@@ -4379,7 +4390,10 @@ epic_pr() {
 epic_unlisted() {
   local e="$1" h="$2" r rows n sha br age name names
   shift 2
-  names="$(epic_repo_names "${e}")"
+  if ! names="$(epic_repo_names "${e}")"; then
+    epic_say names "the repos epic ${e}'s stories name cannot be read"; return 1
+  fi
+  epic_said="${epic_said// names / }"
   for name in ${names}; do
     [[ "${epic_known}" != *" ${name} "* ]] || continue
     if ! r="$(repo_slug "${name}" 2>/dev/null)"; then
@@ -4400,16 +4414,18 @@ epic_unlisted() {
 }
 
 # epic_repo_names <epic> — the repo names, as the board names them, of the project (when it is a repo)
-# and of each story whose epic: is <epic>, as watch_scope's default takes them. It reads the story
-# files alone: an epic's last story PR deletes the epic file, so at the poll epic-done is for, watch_scope
-# --epic would die on it.
+# and of each story whose epic: is <epic>, a lead story's too, as the binary's _watch-names reads them.
+# A repo with no clone is left out, with no warning: no agent built a PR there, and with no clone its
+# owner cannot be resolved, so it would hold epic-done for as long as its story stays on the board. It
+# reads the story files alone: an epic's last story PR deletes the epic file, so at the poll epic-done
+# is for, watch_scope --epic would die on it. Fails when the binary does.
 epic_repo_names() {
-  local f
-  [[ ${PROJECT_IS_GIT} != 1 ]] || basename "${PROJECT_DIR}"
+  local f files=()
   for f in "${BOARD}"/stories/*.md; do
     [[ -f "${f}" && "$(basename "${f}")" != README.md && "$(fm "${f}" epic)" == "$1" ]] || continue
-    fm "${f}" repo
+    files+=("${f}")
   done
+  binary_run _watch-names --cloned ${files[@]+"${files[@]}"} 2>/dev/null
 }
 
 # epic_say <key> <why> — say on stderr that watch cannot tell whether its epic is done, and why, once per

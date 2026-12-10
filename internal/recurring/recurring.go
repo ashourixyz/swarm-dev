@@ -1,9 +1,9 @@
 // Package recurring holds bin/lib/recurring.py's counting rules and retro_recurring.py's list as Go:
 // the kinds of finding fixed (or escaped) on many distinct PRs in a window of days, outcomes' recurring
 // block and retro's recurring section. git.go holds recurring.py's git half, the board log and the
-// check story lookup, through iface.Repo. Nothing runs it yet. outcomes_join.py, recurring.py and
-// retro_recurring.py move to it together, and the Python goes then. Its test holds the answers the
-// Python gave, recorded once, so it needs no python3 and outlives the .py files.
+// check story lookup, through iface.Repo. outcomes' join and retro's recurring section run it, and
+// the three .py files are gone. Its test holds the answers the Python gave, recorded once, so it
+// needs no python3.
 //
 // A day here is a time.Time at midnight UTC, as FindingDay gives one, and today is always an argument.
 package recurring

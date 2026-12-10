@@ -4,7 +4,8 @@
 # select-tests.sh --known — the tests for the paths it is sure of and the row floor of the rest, and on
 # stderr a line naming each path it is unsure of, which CI's full run covers.
 # --run runs --known's list through make test, 4 at a time, or says there is none to run
-# (select_tests.py says why on stderr). It never runs the full suite; make test with no TESTS does.
+# (select_tests.py says why on stderr), as on a branch whose only commits since origin last had it are
+# clean merges of origin/main. It never runs the full suite; make test with no TESTS does.
 # --run --docker runs the same list through make test-docker, in a Linux container, in place of make test.
 # Before its tests, --run on a story/<slug> branch that changes a .go file runs the Go siblings check
 # (go_siblings_check below), and fails when HEAD does not build merged with a ref it names.

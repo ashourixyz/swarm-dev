@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# lib_path_test.sh — swarm.sh's python imports bin/lib's panes, stall, report, recurring and
-# events_outcome, never a file of that name in the directory it runs from (a project root). archive_session (`_archive`),
-# which finds the log through the binary's _session-log entry now, and outcomes (outcomes_join.py, which imports
-# recurring) run from a project root holding shadow modules, each of which records its import in shadowed.
+# lib_path_test.sh — swarm.sh's python never imports a file named like a bin/lib module it had (panes, stall,
+# report, recurring, events_outcome) from the directory it runs from (a project root). archive_session (`_archive`),
+# which finds the log through the binary's _session-log entry now, and outcomes, whose join and recurring block
+# are the binary's now, run from a project root holding shadow modules, each of which records its import in shadowed.
 # _archive with SWARMDEV_BIN naming a missing file exits 0 and copies nothing. The other
 # python3 -c sites run only under herdr, so each is checked by its text: a site that imports from
 # bin/lib runs under -I (no cwd on sys.path), sets SWARM_LIB, and puts it first on sys.path before its
@@ -43,7 +43,7 @@ check "no module in the project root was imported" "" "$(cat "${R}/shadowed" 2>/
 # A finding fixed on 3 PRs today, so outcomes prints recurring's block; gh fails, as outcomes' PR join allows.
 mkdir -p "${dir}/bin"; printf '#!/bin/sh\nexit 1\n' > "${dir}/bin/gh"; chmod +x "${dir}/bin/gh"
 for n in 1 2 3; do printf '%s\tvacuous-test\to/r#%s\tx\n' "$(date +%F)" "${n}"; done > "${R}/.swarm/findings.tsv"
-check "outcomes prints the recurring block through bin/lib's recurring.py" $'vacuous-test\t3\t\t\t\t' \
+check "outcomes prints the recurring block from a project root holding shadow modules" $'vacuous-test\t3\t\t\t\t' \
   "$(PATH="${dir}/bin:${PATH}" run outcomes | grep '^vacuous-test' || true)"
 check "outcomes imported no module from the project root" "" "$(cat "${R}/shadowed" 2>/dev/null || true)"
 

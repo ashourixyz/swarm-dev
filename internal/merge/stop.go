@@ -25,10 +25,10 @@ import (
 
 func init() { registerMode("stop", stopMode) }
 
-// queueQuery is QUEUE_QUERY, word for word: the read of PR $n that stop_pr makes once and queued
-// makes on each poll.
+// queueQuery is the read of PR $n that stop_pr makes once and queued makes on each poll: QUEUE_QUERY,
+// with mergeStateStatus, which tells queued a PR the merge queue will never take as it conflicts.
 const queueQuery = `query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { pullRequest(number: $n) {
-  id state headRefOid isInMergeQueue autoMergeRequest { enabledAt } mergeCommit { oid } mergeQueueEntry { state headCommit { oid } }
+  id state headRefOid isInMergeQueue autoMergeRequest { enabledAt } mergeCommit { oid } mergeStateStatus mergeQueueEntry { state headCommit { oid } }
   timelineItems(last: 5, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes { ... on RemovedFromMergeQueueEvent { reason createdAt } } } } } }`
 
 // byHand ends stop's line when it cannot say that no head will merge unwatched.

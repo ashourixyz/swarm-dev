@@ -151,8 +151,8 @@ GH_FRESH=""
 # unknown), the findings declined, both counts by reviewer, when its PR was created, the minutes from
 # its start to that and from that to the merge, the commits on the PR that merge the base into it,
 # its subagents' cost, in all and per model (its own cost and tokens leave them out), its
-# start-to-merge minutes split into building, CI, review wait, fixing and merge wait (outcomes_join.py's
-# time_in_state, from its PR's review and tell:findings events and its head's checks), and last rework
+# start-to-merge minutes split into building, CI, review wait, fixing and merge wait (internal/outcomesjoin's
+# TimeInState, from its PR's review and tell:findings events and its head's checks), and last rework
 # (report.py's rework_of over every merged PR of the builds' repos, from one gh list: 1 when a later fix
 # reworked its merged PR, on the latest build on it, once 7 days have passed; empty when gh failed), then on a story's first build the minutes it waited ready under the
 # conductor run it started in (held), its whole wait from ready to start (ready_wait), and last the minutes from the later of its
@@ -235,7 +235,7 @@ outcomes_report() {
   # SWARM_REWORK_SINCE: flow's --since, which bounds rework's gh search (outcomes' own --since otherwise).
   SWARM_REWORK_SINCE="${SWARM_REWORK_SINCE:-${since}}" \
     SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_META="${meta}" SWARM_ROWS="${rows}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" \
-    SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" python3 "${SWARM_HOME}/bin/lib/outcomes_join.py" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${BOARD}" "${EVENTS_LOG}"
+    SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" binary_run _outcomes-join "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${BOARD}" "${EVENTS_LOG}"
 }
 
 # dataset — write .swarm/dataset.jsonl, one JSON line per finished story (a PR of story/<slug> merged),
@@ -575,13 +575,12 @@ section_bin() {
 # commit when SWARM_HOME is a git checkout's top, else plugin.json's version (the plugin cache).
 # --memory defaults to Claude Code's memory folder for this project (CLAUDE_PROJECTS, then the main
 # checkout's path with each character outside A-Za-z0-9 turned into -, then /memory).
-# Then retro_report.py runs each bin/lib/retro_<name>.py and each Go section under `## <name>`, with
-# the context below. findings_open is a temp file holding `out_of_scope_findings <day>`, removed after
-# the run, SWARM_FINDING_REVIEWERS is set for report.py's finding readers, and SWARM_SECTION_BIN is
-# section_bin's answer for retro, the binary a Go section runs in: with no marker under
-# bin/sections/retro/ it is empty, so retro needs no binary and starts nothing new. A new section is a
-# new retro_<name>.py, or a Go section with its marker bin/sections/retro/<name>; neither this nor
-# retro_report.py changes. Exits 1 when a section fails.
+# Then the binary's _retro-sections entry runs every list, each a Go section with its marker
+# bin/sections/retro/<name>, in name order under `## <name>`, with the context below. findings_open is
+# a temp file holding `out_of_scope_findings <day>`, removed after the run, and SWARM_FINDING_REVIEWERS
+# is set for the findings readers. A new section is a new Go section and its marker; this does not
+# change. Exits 1 when a section fails, or when there is no binary, after binary_run's line: the
+# entry runs in a subshell, so binary_run's die still leaves the temp file to be removed.
 retro_report() {
   local usage="usage: swarm.sh retro [--since <tag>] [--memory <dir>]" tag="" memory="" main base day home top writer v open rc=0
   while [[ $# -gt 0 ]]; do
@@ -618,8 +617,8 @@ retro_report() {
   echo
   open="$(mktemp "${TMPDIR:-/tmp}/retro-findings.XXXXXX")" || die "retro: cannot make a temp file"
   out_of_scope_findings "${day}" > "${open}"
-  SWARM_LIB="${SWARM_HOME}/bin/lib" SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_SECTION_BIN="$(section_bin retro)" python3 -I "${SWARM_HOME}/bin/lib/retro_report.py" "${tag}" "${day}" "${PROJECT_DIR}" "${BOARD}" \
-    "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${memory}" "${open}" || rc=$?
+  (SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" binary_run _retro-sections "${tag}" "${day}" "${PROJECT_DIR}" "${BOARD}" \
+    "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${memory}" "${open}") || rc=$?
   rm -f "${open}"
   return "${rc}"
 }
@@ -665,22 +664,45 @@ for a in json.load(sys.stdin):
   else
     echo "  code scanning: not available on ${full}"
   fi
-  fail_lines "${full}" "$2"
+  fail_lines "${full}" "$2" "${sha}"
 }
 
-# fail_lines <owner/repo> <pr> — a rules-unchecked line for each test the PR creates (Go func TestX,
+# fail_lines <owner/repo> <pr> <head sha> — a rules-unchecked line for each test the PR creates (Go func TestX,
 # Python def test_x, a check line in tests/*_test.sh, a JS it or test call, named on a line the diff
 # adds) when no line of the PR body holds both FAIL and its name: the builder's proof that the test
 # can fail. A test whose name is on a test line the diff removes is not new: the PR changed its lines
 # or moved it. A new tests/*_test.sh file is one test, named by its path; a FAIL line that names the
-# file or one of its checks covers it.
+# file or one of its checks covers it. A stacked PR's diff holds its parents' commits too, so a test a
+# parent's diff adds, in the same file under the same name, is the parent's and not checked here: the
+# binary's _stack-parents entry (cmd/swarm/stack_parents.go, rules in internal/stackparents) reads the
+# parents from the body's Merge after line. Each parent's diff is read from its base to the merge base
+# of its head and this PR's head: the newest parent commit this PR holds, since the parent may have
+# moved on. A parent story left out of the branch, for a conflict, has a merge base already on the
+# base, so its diff is empty and it skips nothing. A parent gh cannot read gets a line saying its
+# tests count as this PR's. The Python is findings-port's to move to Go (board/stories/findings-port.md).
 fail_lines() {
-  local pr diff
+  local pr diff urls url pv prepo mb pdiff parents st=0
   pr="$(gh pr view "$2" --repo "$1" --json body,url)" || die "findings: cannot read the body of $1#$2"
   # GitHub refuses a diff over 20,000 lines or 300 files (HTTP 406); the notes above still stand.
   diff="$(gh pr diff "$2" --repo "$1")" \
     || { echo "  FAIL lines: not checked, gh pr diff failed on $1#$2 (a diff over 20,000 lines or 300 files is refused)"; return 0; }
-  PR="${pr}" python3 -c '
+  urls="$(binary_run _stack-parents <<< "${pr}")" || die "findings: cannot read the stacked parents of $1#$2"
+  # A file, not a variable: Linux refuses an environment string over 128 KB, and a diff can pass that.
+  parents="$(mktemp "${TMPDIR:-/tmp}/findings-parents.XXXXXX")" || die "findings: cannot make a temp file"
+  while IFS= read -r url; do
+    [[ -n "${url}" ]] || continue
+    prepo="${url#https://github.com/}"; prepo="repos/${prepo%/pull/*}"
+    # pv is the parent's base branch and its head, on one line.
+    if ! pv="$(gh pr view "${url}" --json baseRefName,headRefOid --jq '.baseRefName + " " + .headRefOid')"; then
+      echo "  FAIL lines: stacked parent ${url} not read (gh pr view failed), so its new tests count as this PR's"
+    elif ! mb="$(gh api --jq .merge_base_commit.sha "${prepo}/compare/${pv#* }...$3")" \
+      || ! pdiff="$(gh api -H "Accept: application/vnd.github.diff" "${prepo}/compare/${pv%% *}...${mb}")"; then
+      echo "  FAIL lines: stacked parent ${url} not read (gh api compare failed), so its new tests count as this PR's"
+    else
+      printf '%s\n' "${pdiff}" >> "${parents}"
+    fi
+  done <<< "${urls}"
+  PR="${pr}" PARENTS="${parents}" python3 -c '
 import json, os, re, sys
 pr = json.loads(os.environ["PR"])
 body = [l for l in (pr.get("body") or "").splitlines() if "FAIL" in l]
@@ -744,10 +766,18 @@ files = split(sys.stdin.read().splitlines())
 base = set()
 for f in files:
     base.update(named(f["old"], f["lines"], "-"))
+# The tests a stacked parent adds, by file and name, and the tests/*_test.sh files it creates.
+parent, parent_new = set(), set()
+with open(os.environ["PARENTS"], encoding="utf-8", errors="surrogateescape") as fh:
+    for f in split(fh.read().splitlines()):
+        parent.update((f["new"], k, n) for k, n in named(f["new"], f["lines"], "+"))
+        if f["old"] is None and kind(f["new"]) == SH:
+            parent_new.add(f["new"])
 need = []  # (what the line names, the patterns of which a FAIL line may match one)
 for f in files:
-    added = named(f["new"], f["lines"], "+")
-    if f["old"] is None and kind(f["new"]) == SH:
+    added = [(k, n) for k, n in named(f["new"], f["lines"], "+") if (f["new"], k, n) not in parent]
+    # A file a parent creates is not new in this PR: each check the parent lacks is a test of its own.
+    if f["old"] is None and kind(f["new"]) == SH and f["new"] not in parent_new:
         # Its path, maybe after ./, or its bare file name, but not the tail or head of another path:
         # a full stop may end the sentence, never start an extension.
         file_pat = r"(?<![\w./-])(\./)?(%s|%s)(?![\w/-]|\.\w)" % (re.escape(f["new"]), re.escape(os.path.basename(f["new"])))
@@ -758,5 +788,7 @@ for f in files:
             need.append((n, [name_pat(n)]))
 for n, pats in need:
     if not any(re.search(pat, l) for pat in pats for l in body):
-        print("  rules-unchecked: %s has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked %s …)" % (n, pr["url"]))' <<< "${diff}"
+        print("  rules-unchecked: %s has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked %s …)" % (n, pr["url"]))' <<< "${diff}" || st=$?
+  rm -f "${parents}"
+  return "${st}"
 }

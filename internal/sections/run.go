@@ -40,7 +40,7 @@ func Markers(store iface.Store, home, runner string) ([]string, error) {
 	return names, nil
 }
 
-// Run runs runner's sections names, in the order given, as bin/lib/retro_report.py runs its Go
+// Run runs runner's sections names, in the order given, as bin/lib/retro_report.py ran its Go
 // sections. Each one prints under a `## <name>` line, with a blank line before every heading but the
 // first, and runs with in, so every section gets the same context. A section that fails prints
 // `error: <name>: exit <code>` after its own output, and the rest still run:
