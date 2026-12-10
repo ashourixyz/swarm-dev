@@ -19,7 +19,9 @@ flow_start_failures
 flow_test_runs
 flow_time_in_state
 flow_lead_queue
+flow_merges
 flow_tell_refusals
+flow_merge_ins
 gate_next_cached
 goal_entry
 flow_gh_calls

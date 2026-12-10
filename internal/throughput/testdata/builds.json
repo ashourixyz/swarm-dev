@@ -1,0 +1,1025 @@
+{
+ "recorded": {
+  "python": "3.14.7",
+  "tz": "America/New_York"
+ },
+ "builds": [
+  {
+   "name": "a log-less retry",
+   "since": "2026-10-01",
+   "until": "2026-10-02",
+   "rows": [
+    {
+     "slug": "a",
+     "pr": "#a",
+     "started": "2026-10-01T10:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "a",
+     "pr": "#a",
+     "started": "",
+     "date": "2026-10-01",
+     "epic": "e1"
+    }
+   ],
+   "builders": [
+    {
+     "name": "build-a",
+     "session": "s1"
+    },
+    {
+     "name": "build-a2",
+     "session": "s2"
+    }
+   ],
+   "closes": [
+    {
+     "at": 1790870400.0,
+     "name": "a"
+    },
+    {
+     "at": 1790877600.0,
+     "name": "build-a2"
+    }
+   ],
+   "last": {
+    "s1": null,
+    "s2": null
+   },
+   "deps": {},
+   "want": {
+    "project": [
+     {
+      "slug": "a",
+      "pr": "#a",
+      "start": 1790863200.0,
+      "end": 1790870400.0
+     },
+     {
+      "slug": "a",
+      "pr": "#a",
+      "start": 1790870400.0,
+      "end": 1790877600.0
+     }
+    ],
+    "epics": {
+     "e1": [
+      {
+       "slug": "a",
+       "pr": "#a",
+       "start": 1790863200.0,
+       "end": 1790870400.0
+      },
+      {
+       "slug": "a",
+       "pr": "#a",
+       "start": 1790870400.0,
+       "end": 1790877600.0
+      }
+     ]
+    },
+    "running": {
+     "e1": [
+      "1.00",
+      "1"
+     ],
+     "": [
+      "1.00",
+      "1"
+     ]
+    },
+    "chain": {
+     "e1": 1,
+     "": 1
+    }
+   }
+  },
+  {
+   "name": "a build never closed with a retry after it",
+   "since": "2026-10-01",
+   "until": "2026-10-02",
+   "rows": [
+    {
+     "slug": "b",
+     "pr": "#b",
+     "started": "2026-10-01T10:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "b",
+     "pr": "#b",
+     "started": "2026-10-01T13:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "n",
+     "pr": "#n",
+     "started": "2026-10-01T09:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "n",
+     "pr": "#n",
+     "started": "2026-10-01T12:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    }
+   ],
+   "builders": [
+    {
+     "name": "build-b",
+     "session": "s1"
+    },
+    {
+     "name": "build-b2",
+     "session": "s2"
+    },
+    {
+     "name": "build-n",
+     "session": "none"
+    },
+    {
+     "name": "build-n2",
+     "session": "s4"
+    }
+   ],
+   "closes": [
+    {
+     "at": 1790881200.0,
+     "name": "b"
+    },
+    {
+     "at": 1790874000.0,
+     "name": "n"
+    }
+   ],
+   "last": {
+    "s1": 1790863200.0,
+    "s2": null,
+    "none": null,
+    "s4": null
+   },
+   "deps": {},
+   "want": {
+    "project": [
+     {
+      "slug": "b",
+      "pr": "#b",
+      "start": 1790863200.0,
+      "end": 1790863200.0
+     },
+     {
+      "slug": "b",
+      "pr": "#b",
+      "start": 1790874000.0,
+      "end": 1790881200.0
+     },
+     {
+      "slug": "n",
+      "pr": "#n",
+      "start": 1790859600.0,
+      "end": null
+     },
+     {
+      "slug": "n",
+      "pr": "#n",
+      "start": 1790870400.0,
+      "end": 1790874000.0
+     }
+    ],
+    "epics": {
+     "e1": [
+      {
+       "slug": "b",
+       "pr": "#b",
+       "start": 1790863200.0,
+       "end": 1790863200.0
+      },
+      {
+       "slug": "b",
+       "pr": "#b",
+       "start": 1790874000.0,
+       "end": 1790881200.0
+      },
+      {
+       "slug": "n",
+       "pr": "#n",
+       "start": 1790859600.0,
+       "end": null
+      },
+      {
+       "slug": "n",
+       "pr": "#n",
+       "start": 1790870400.0,
+       "end": 1790874000.0
+      }
+     ]
+    },
+    "running": {
+     "e1": [
+      "1.00",
+      "1"
+     ],
+     "": [
+      "1.00",
+      "1"
+     ]
+    },
+    "chain": {
+     "e1": 1,
+     "": 1
+    }
+   }
+  },
+  {
+   "name": "a close after --until",
+   "since": "2026-10-01",
+   "until": "2026-10-01",
+   "rows": [
+    {
+     "slug": "c",
+     "pr": "#c",
+     "started": "2026-10-01T22:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": ""
+    }
+   ],
+   "builders": [
+    {
+     "name": "build-c",
+     "session": "s1"
+    }
+   ],
+   "closes": [
+    {
+     "at": 1790924400.0,
+     "name": "c"
+    }
+   ],
+   "last": {
+    "s1": null
+   },
+   "deps": {},
+   "want": {
+    "project": [
+     {
+      "slug": "c",
+      "pr": "#c",
+      "start": 1790906400.0,
+      "end": 1790913600.0
+     }
+    ],
+    "epics": {},
+    "running": {
+     "": [
+      "1.00",
+      "1"
+     ]
+    },
+    "chain": {
+     "": 1
+    }
+   }
+  },
+  {
+   "name": "two builds closing at one time",
+   "since": "2026-10-01",
+   "until": "2026-10-02",
+   "rows": [
+    {
+     "slug": "d",
+     "pr": "#d",
+     "started": "2026-10-01T10:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "d",
+     "pr": "#d",
+     "started": "",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "x",
+     "pr": "#x",
+     "started": "2026-10-01T12:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "all"
+    },
+    {
+     "slug": "y",
+     "pr": "#y",
+     "started": "2026-10-01T13:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "all"
+    }
+   ],
+   "builders": [
+    {
+     "name": "build-d",
+     "session": "s1"
+    },
+    {
+     "name": "build-d2",
+     "session": "s2"
+    },
+    {
+     "name": "build-x",
+     "session": "s3"
+    },
+    {
+     "name": "build-y",
+     "session": "s4"
+    }
+   ],
+   "closes": [
+    {
+     "at": 1790870400.0,
+     "name": "d"
+    },
+    {
+     "at": 1790870400.0,
+     "name": "d"
+    },
+    {
+     "at": 1790874000.0,
+     "name": "x"
+    },
+    {
+     "at": 1790877600.0,
+     "name": "y"
+    }
+   ],
+   "last": {
+    "s1": null,
+    "s2": null,
+    "s3": null,
+    "s4": null
+   },
+   "deps": {},
+   "want": {
+    "project": [
+     {
+      "slug": "d",
+      "pr": "#d",
+      "start": 1790863200.0,
+      "end": 1790870400.0
+     },
+     {
+      "slug": "d",
+      "pr": "#d",
+      "start": 1790870400.0,
+      "end": 1790870400.0
+     },
+     {
+      "slug": "x",
+      "pr": "#x",
+      "start": 1790870400.0,
+      "end": 1790874000.0
+     },
+     {
+      "slug": "y",
+      "pr": "#y",
+      "start": 1790874000.0,
+      "end": 1790877600.0
+     }
+    ],
+    "epics": {
+     "e1": [
+      {
+       "slug": "d",
+       "pr": "#d",
+       "start": 1790863200.0,
+       "end": 1790870400.0
+      },
+      {
+       "slug": "d",
+       "pr": "#d",
+       "start": 1790870400.0,
+       "end": 1790870400.0
+      }
+     ],
+     "all": [
+      {
+       "slug": "x",
+       "pr": "#x",
+       "start": 1790870400.0,
+       "end": 1790874000.0
+      },
+      {
+       "slug": "y",
+       "pr": "#y",
+       "start": 1790874000.0,
+       "end": 1790877600.0
+      }
+     ]
+    },
+    "running": {
+     "all": [
+      "1.00",
+      "1"
+     ],
+     "e1": [
+      "1.00",
+      "1"
+     ],
+     "": [
+      "1.00",
+      "1"
+     ]
+    },
+    "chain": {
+     "all": 1,
+     "e1": 1,
+     "": 1
+    }
+   }
+  },
+  {
+   "name": "a damaged date",
+   "since": "2026-10-01",
+   "until": "2026-10-02",
+   "rows": [
+    {
+     "slug": "g",
+     "pr": "#g",
+     "started": "",
+     "date": "2026-1x-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "h",
+     "pr": "#h",
+     "started": "not a time",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "i",
+     "pr": "#i",
+     "started": "",
+     "date": "2026-10-01",
+     "epic": "e1"
+    }
+   ],
+   "builders": [
+    {
+     "name": "build-g",
+     "session": "s1"
+    },
+    {
+     "name": "build-h",
+     "session": "s2"
+    },
+    {
+     "name": "build-i",
+     "session": "s3"
+    }
+   ],
+   "closes": [
+    {
+     "at": 1790870400.0,
+     "name": "i"
+    }
+   ],
+   "last": {
+    "s1": null,
+    "s2": null,
+    "s3": null
+   },
+   "deps": {},
+   "want": {
+    "project": [
+     {
+      "slug": "i",
+      "pr": "#i",
+      "start": 1790827200.0,
+      "end": 1790870400.0
+     }
+    ],
+    "epics": {
+     "e1": [
+      {
+       "slug": "i",
+       "pr": "#i",
+       "start": 1790827200.0,
+       "end": 1790870400.0
+      }
+     ]
+    },
+    "running": {
+     "e1": [
+      "1.00",
+      "1"
+     ],
+     "": [
+      "1.00",
+      "1"
+     ]
+    },
+    "chain": {
+     "e1": 1,
+     "": 1
+    }
+   }
+  },
+  {
+   "name": "a depends_on cycle and a dep outside the slugs",
+   "since": "2026-10-01",
+   "until": "2026-10-02",
+   "rows": [
+    {
+     "slug": "p",
+     "pr": "#p",
+     "started": "2026-10-01T10:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "q",
+     "pr": "#q",
+     "started": "2026-10-01T10:30:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "r",
+     "pr": "#r",
+     "started": "2026-10-01T11:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e2"
+    },
+    {
+     "slug": "s",
+     "pr": "#s",
+     "started": "2026-10-01T11:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e2"
+    }
+   ],
+   "builders": [
+    {
+     "name": "build-p",
+     "session": "s1"
+    },
+    {
+     "name": "build-q",
+     "session": "s2"
+    },
+    {
+     "name": "build-r",
+     "session": "s3"
+    },
+    {
+     "name": "build-s",
+     "session": "s4"
+    }
+   ],
+   "closes": [
+    {
+     "at": 1790866800.0,
+     "name": "p"
+    },
+    {
+     "at": 1790866800.0,
+     "name": "q"
+    },
+    {
+     "at": 1790870400.0,
+     "name": "r"
+    },
+    {
+     "at": 1790874000.0,
+     "name": "s"
+    }
+   ],
+   "last": {
+    "s1": null,
+    "s2": null,
+    "s3": null,
+    "s4": null
+   },
+   "deps": {
+    "p": [
+     "q",
+     "out"
+    ],
+    "q": [
+     "p"
+    ],
+    "r": [
+     "r",
+     "s"
+    ],
+    "s": [
+     "gone"
+    ]
+   },
+   "want": {
+    "project": [
+     {
+      "slug": "p",
+      "pr": "#p",
+      "start": 1790863200.0,
+      "end": 1790866800.0
+     },
+     {
+      "slug": "q",
+      "pr": "#q",
+      "start": 1790865000.0,
+      "end": 1790866800.0
+     },
+     {
+      "slug": "r",
+      "pr": "#r",
+      "start": 1790866800.0,
+      "end": 1790870400.0
+     },
+     {
+      "slug": "s",
+      "pr": "#s",
+      "start": 1790866800.0,
+      "end": 1790874000.0
+     }
+    ],
+    "epics": {
+     "e1": [
+      {
+       "slug": "p",
+       "pr": "#p",
+       "start": 1790863200.0,
+       "end": 1790866800.0
+      },
+      {
+       "slug": "q",
+       "pr": "#q",
+       "start": 1790865000.0,
+       "end": 1790866800.0
+      }
+     ],
+     "e2": [
+      {
+       "slug": "r",
+       "pr": "#r",
+       "start": 1790866800.0,
+       "end": 1790870400.0
+      },
+      {
+       "slug": "s",
+       "pr": "#s",
+       "start": 1790866800.0,
+       "end": 1790874000.0
+      }
+     ]
+    },
+    "running": {
+     "e1": [
+      "1.50",
+      "2"
+     ],
+     "e2": [
+      "1.50",
+      "2"
+     ],
+     "": [
+      "1.50",
+      "2"
+     ]
+    },
+    "chain": {
+     "e1": 2,
+     "e2": 3,
+     "": 3
+    }
+   }
+  },
+  {
+   "name": "outside the window, a non-builder line and an unpaired row",
+   "since": "2026-10-02",
+   "until": "2026-11-01",
+   "rows": [
+    {
+     "slug": "w",
+     "pr": "#w",
+     "started": "2026-10-01T10:00:00-04:00",
+     "date": "2026-10-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "w",
+     "pr": "#w",
+     "started": "",
+     "date": "2026-10-02",
+     "epic": "e1"
+    },
+    {
+     "slug": "v",
+     "pr": "#v",
+     "started": "2026-11-01T23:30:00-04:00",
+     "date": "2026-11-01",
+     "epic": "e1"
+    },
+    {
+     "slug": "u",
+     "pr": "#u",
+     "started": "",
+     "date": "2026-11-01",
+     "epic": "e1"
+    }
+   ],
+   "builders": [
+    {
+     "name": "build-w",
+     "session": "s1"
+    },
+    {
+     "name": "build-w2",
+     "session": "s2"
+    },
+    {
+     "name": "build-v",
+     "session": "s3"
+    }
+   ],
+   "closes": [
+    {
+     "at": 1790910000.0,
+     "name": "w"
+    },
+    {
+     "at": 1790953200.0,
+     "name": "w"
+    },
+    {
+     "at": 1793606400.0,
+     "name": "v"
+    }
+   ],
+   "last": {
+    "s1": null,
+    "s2": null,
+    "s3": null
+   },
+   "deps": {},
+   "want": {
+    "project": [
+     {
+      "slug": "w",
+      "pr": "#w",
+      "start": 1790913600.0,
+      "end": 1790953200.0
+     },
+     {
+      "slug": "v",
+      "pr": "#v",
+      "start": 1793590200.0,
+      "end": 1793595600.0
+     }
+    ],
+    "epics": {
+     "e1": [
+      {
+       "slug": "w",
+       "pr": "#w",
+       "start": 1790913600.0,
+       "end": 1790953200.0
+      },
+      {
+       "slug": "v",
+       "pr": "#v",
+       "start": 1793590200.0,
+       "end": 1793595600.0
+      }
+     ]
+    },
+    "running": {
+     "e1": [
+      "0.02",
+      "1"
+     ],
+     "": [
+      "0.02",
+      "1"
+     ]
+    },
+    "chain": {
+     "e1": 1,
+     "": 1
+    }
+   }
+  }
+ ],
+ "running": [
+  {
+   "name": "an end and a start at one time",
+   "builds": [
+    [
+     100.0,
+     200.0
+    ],
+    [
+     200.0,
+     300.0
+    ]
+   ],
+   "want": [
+    "1.00",
+    "1"
+   ]
+  },
+  {
+   "name": "nested and overlapping",
+   "builds": [
+    [
+     0.0,
+     1000.0
+    ],
+    [
+     100.0,
+     200.0
+    ],
+    [
+     150.0,
+     900.0
+    ],
+    [
+     950.0,
+     1200.5
+    ]
+   ],
+   "want": [
+    "1.75",
+    "3"
+   ]
+  },
+  {
+   "name": "no end, an end before its start and an end of 0",
+   "builds": [
+    [
+     100.0,
+     null
+    ],
+    [
+     300.0,
+     200.0
+    ],
+    [
+     -50.0,
+     0.0
+    ]
+   ],
+   "want": [
+    "",
+    ""
+   ]
+  },
+  {
+   "name": "a start equal to its end",
+   "builds": [
+    [
+     100.0,
+     100.0
+    ],
+    [
+     100.0,
+     160.0
+    ]
+   ],
+   "want": [
+    "1.00",
+    "1"
+   ]
+  },
+  {
+   "name": "a sum only a compensated add gets right",
+   "builds": [
+    [
+     6.305039478318694e+16,
+     7.205759403792794e+16
+    ],
+    [
+     0.0,
+     1.0
+    ],
+    [
+     2.0,
+     3.0
+    ]
+   ],
+   "want": [
+    "0.13",
+    "1"
+   ]
+  },
+  {
+   "name": "none",
+   "builds": [],
+   "want": [
+    "",
+    ""
+   ]
+  }
+ ],
+ "chain": [
+  {
+   "name": "a straight chain",
+   "slugs": [
+    "a",
+    "b",
+    "c"
+   ],
+   "deps": {
+    "c": [
+     "b"
+    ],
+    "b": [
+     "a"
+    ]
+   },
+   "want": 3
+  },
+  {
+   "name": "a two-slug cycle",
+   "slugs": [
+    "a",
+    "b"
+   ],
+   "deps": {
+    "a": [
+     "b"
+    ],
+    "b": [
+     "a"
+    ]
+   },
+   "want": 2
+  },
+  {
+   "name": "a slug that depends on itself",
+   "slugs": [
+    "a"
+   ],
+   "deps": {
+    "a": [
+     "a"
+    ]
+   },
+   "want": 2
+  },
+  {
+   "name": "a dep outside the slugs",
+   "slugs": [
+    "a",
+    "b"
+   ],
+   "deps": {
+    "a": [
+     "z"
+    ],
+    "b": [
+     "a",
+     "y"
+    ]
+   },
+   "want": 2
+  },
+  {
+   "name": "a diamond",
+   "slugs": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "deps": {
+    "d": [
+     "b",
+     "c"
+    ],
+    "b": [
+     "a"
+    ],
+    "c": [
+     "a"
+    ]
+   },
+   "want": 3
+  },
+  {
+   "name": "no slugs",
+   "slugs": [],
+   "deps": {
+    "a": [
+     "b"
+    ]
+   },
+   "want": 0
+  }
+ ]
+}
