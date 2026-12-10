@@ -424,7 +424,7 @@ func (c *flowCostRun) rungTokens(slug string) string {
 		if f[flowCostColDate] > c.until {
 			continue
 		}
-		model, path := f[flowCostColModel], ""
+		model, path := f[flowCostColModel], "" // outcome-scan: ok agents.tsv's model column, not events.tsv's outcome
 		if f[flowCostColKind] == flowCostClaude {
 			path = c.logs.SessionLog(c.projects, f[flowCostColSession], c.archive)
 		}
