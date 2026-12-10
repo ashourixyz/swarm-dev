@@ -121,6 +121,7 @@ stdin, stdout, stderr and the exit code pass through unchanged.
 `bridge.go` is the one file outside the four adapters that may import `os/exec`, and `internal/layers` names it.
 `signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
 `_board-lock` (`board_lock.go`) takes and lets go of a board lock under its `ignoreStops`.
+The bridge's bounded form (`bridgeWithin`) starts bash in a process group of its own through `signals.go`, and kills that group when its deadline passes.
 `internal/sections` is the one package that may import `runtime/debug`, which its section runner needs to print a recovered panic's stack, and `internal/layers` names it too.
 The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
