@@ -4,7 +4,7 @@
 # money story's PR with hold=money and gh merges nothing; on, it merges that PR once, printing and logging
 # the story, its costs: value and the setting, and the same goes for a child stacked on a costs: money
 # parent and for --board, both a costs: money story's PR and a board PR that changes a costs: line. On
-# lifts only that hold: a story it cannot read and a protected path still hold the PR, and under
+# lifts only that hold: a story it cannot read, a costs walk that fails and a protected path still hold the PR, and under
 # merge = human, an HLD granting merge, the story's PR and the board PR are still held. With it on,
 # status tags no costs: money PR as the user's, and the conductor's brief says merge merges it. On
 # merge_fixture.sh, as merge_protected_setting_test.sh is.
@@ -85,6 +85,24 @@ money "merge_costs = on"; item a "status: ready"; chmod 000 "${P}/docs/stories/a
 refused "merge_costs on: a story on the board that cannot be read" "cannot be read, so whether it costs money is unknown"
 is "merge_costs on: the unreadable story's hold carries hold=money" hold=money "$(hold_field)"
 chmod 644 "${P}/docs/stories/a.md"; rm -f "${P}/docs/stories/a.md"
+# A costs walk that fails holds the PR too, by its URL, which merge_costs never lifts: a SWARMDEV_BIN whose
+# _reader money-why exits 1 (crashed), or that takes its own execute bit away there, so binary_run dies
+# (gone). If the walk's failure gave a why that starts with the story's slug, merge would lift it and merge.
+REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
+for how in crashed gone; do
+  # shellcheck disable=SC2016 # the wrapper expands $0, $1, $2 and $@ when it runs
+  printf '#!/bin/sh\n[ "$1 $2" != "_reader money-why" ] || { %sexit 1; }\nexec "%s" "$@"\n' \
+    "$([[ "${how}" == gone ]] && echo 'chmod -x "$0"; ')" "${REAL_BIN}" > "${ROOT}/swarm-${how}"
+  chmod +x "${ROOT}/swarm-${how}"
+  money "merge_costs = on"; merge "SWARMDEV_BIN=${ROOT}/swarm-${how}" "${URL}"
+  # Read from events.tsv, not the output: once the binary is gone, merge_release's own binary run dies
+  # after the hold is logged, before merge prints it.
+  is "merge_costs on: the costs walk ${how}: exits non-zero" 1 "${rc}"
+  check "merge_costs on: the costs walk ${how}: no pr merge" not_merged
+  is "merge_costs on: the costs walk ${how}: its one merge line holds the PR by its URL, hold=money" \
+    "merge ${URL} held: ${URL} (no answer came for its stories' costs, so whether it costs money is unknown); the user merges it|hold=money" \
+    "$(events | grep '^merge ' | paste -sd'|' -)|$(hold_field)"
+done
 # A protected path is still held, unless merge_protected is on too.
 WF=.github/workflows/x.yml
 protected() { echo "[{\"filename\":\"docs/stories/s.md\",\"status\":\"modified\"},{\"filename\":\"${WF}\",\"status\":\"modified\"}]" > "${FX}/files"; echo 2 > "${FX}/nfiles"; }
