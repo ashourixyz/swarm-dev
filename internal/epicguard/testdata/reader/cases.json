@@ -1,0 +1,308 @@
+{
+  "cases": [
+    {
+      "name": "board-changed",
+      "why": "an epic at both ends: the base's bytes from git, the head's from the worktree, and the ref",
+      "kind": "board",
+      "tree": {"board/epics/a.md": "---\nstatus: draft\n---\n# A\n"},
+      "worktree": {"board/epics/a.md": "---\nstatus: active\n---\n# A\n"},
+      "calls": ["base board/epics/a.md", "head board/epics/a.md", "ref"]
+    },
+    {
+      "name": "board-new",
+      "why": "a file the base does not have: ls-tree lists nothing, so it is absent there, not a failure",
+      "kind": "board",
+      "tree": {"board/epics/other.md": "x\n"},
+      "worktree": {"board/epics/n.md": "---\nstatus: active\n---\n"},
+      "calls": ["base board/epics/n.md", "head board/epics/n.md"]
+    },
+    {
+      "name": "board-deleted",
+      "why": "a file the worktree no longer has: absent at the head",
+      "kind": "board",
+      "tree": {"board/epics/d.md": "---\nstatus: active\n---\n"},
+      "calls": ["base board/epics/d.md", "head board/epics/d.md"]
+    },
+    {
+      "name": "board-no-base",
+      "why": "a base branch origin has no ref for: git ls-tree fails, a failure, never absent; ref names it all the same",
+      "kind": "board",
+      "base": "nope",
+      "tree": {"board/epics/a.md": "x\n"},
+      "calls": ["base board/epics/a.md", "ref"]
+    },
+    {
+      "name": "board-gitlink",
+      "why": "a submodule entry ls-tree lists and git show cannot show: a failure",
+      "kind": "board",
+      "tree": {"board/epics/a.md": "x\n"},
+      "gitlinks": ["board/epics/sub.md"],
+      "calls": ["base board/epics/sub.md", "base board/epics/a.md"]
+    },
+    {
+      "name": "board-base-folder",
+      "why": "a folder at the base: ls-tree lists it and git show prints its listing",
+      "kind": "board",
+      "tree": {"board/epics/a.md": "x\n", "board/epics/b.md": "y\n"},
+      "calls": ["base board/epics"]
+    },
+    {
+      "name": "board-head-not-files",
+      "why": "a folder and a symlink to nothing stat or lstat, so each is there and cannot be read: a failure; a symlink to a file reads as the file; a missing path is absent",
+      "kind": "board",
+      "worktree": {"board/epics/a.md": "---\nstatus: active\n---\n"},
+      "dirs": ["board/epics/dir.md"],
+      "links": {"board/epics/dangling.md": "nowhere.md", "board/epics/link.md": "a.md"},
+      "calls": ["head board/epics/dir.md", "head board/epics/dangling.md", "head board/epics/link.md", "head board/epics/missing.md"]
+    },
+    {
+      "name": "board-bytes",
+      "why": "CRs, a NUL and no trailing newline come back as they are at both ends",
+      "kind": "board",
+      "tree": {"board/epics/x.md": "---\r\nstatus: active\u0000\r\n---\r\nno newline"},
+      "worktree": {"board/epics/x.md": "---\r\nstatus: draft\u0000\r\n\n\n"},
+      "calls": ["base board/epics/x.md", "head board/epics/x.md"]
+    },
+    {
+      "name": "board-renames",
+      "why": "from is the first rename to the path; a copy's source, a rename's old path and a path with no change name nothing",
+      "kind": "board",
+      "changes": "M\tboard/epics/m.md\nC100\tboard/epics/src.md\tboard/epics/copy.md\nR087\tboard/epics/old.md\tboard/epics/new.md\nR100\tboard/epics/old2.md\tboard/epics/new.md\nA\tboard/epics/added.md",
+      "calls": ["from board/epics/new.md", "from board/epics/old.md", "from board/epics/copy.md", "from board/epics/m.md", "from board/epics/none.md"]
+    },
+    {
+      "name": "merge-both-ends",
+      "why": "an epic at both ends through the contents API, and no file list read",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/a.md?ref=main", "out": "---\nstatus: draft\n---\n"},
+        {"path": "repos/o/r/contents/board/epics/a.md?ref=0123456789abcdef0123456789abcdef01234567", "out": "---\nstatus: active\n---\n"}
+      ],
+      "calls": ["base board/epics/a.md", "head board/epics/a.md"]
+    },
+    {
+      "name": "merge-base-404",
+      "why": "a 404 at the base is absent",
+      "kind": "merge",
+      "gh": [{"path": "repos/o/r/contents/board/epics/n.md?ref=main", "err": "gh: Not Found (HTTP 404)\n", "exit": 1}],
+      "calls": ["base board/epics/n.md"]
+    },
+    {
+      "name": "merge-base-500",
+      "why": "any other gh error at the base is a failure",
+      "kind": "merge",
+      "gh": [{"path": "repos/o/r/contents/board/epics/a.md?ref=main", "err": "gh: Server Error (HTTP 500)\n", "exit": 1}],
+      "calls": ["base board/epics/a.md"]
+    },
+    {
+      "name": "merge-head-removed",
+      "why": "a 404 at the head of a path the PR removes is absent, after one compare read",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"ahead_by\": 1, \"files\": [{\"filename\": \"board/epics/d.md\", \"status\": \"removed\"}]}\n"}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-head-renamed-away",
+      "why": "a 404 at the head of a renamed file's old path is absent, and from reads the one kept list",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/old.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/new.md\", \"status\": \"renamed\", \"previous_filename\": \"board/epics/old.md\"}]}\n"}
+      ],
+      "calls": ["head board/epics/old.md", "from board/epics/new.md", "from board/epics/old.md"]
+    },
+    {
+      "name": "merge-head-kept",
+      "why": "a 404 at the head of a path the PR keeps is a failure: gh cannot read the head",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/a.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/a.md\", \"status\": \"modified\"}, {\"filename\": \"board/epics/b.md\", \"status\": \"removed\"}]}\n"}
+      ],
+      "calls": ["head board/epics/a.md"]
+    },
+    {
+      "name": "merge-head-500",
+      "why": "any other gh error at the head is a failure, with no list read",
+      "kind": "merge",
+      "gh": [{"path": "repos/o/r/contents/board/epics/a.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Server Error (HTTP 500)\n", "exit": 1}],
+      "calls": ["head board/epics/a.md"]
+    },
+    {
+      "name": "merge-list-fails",
+      "why": "a list read that fails with no transient word is read once, and the head's 404 is a failure",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "err": "gh: Unprocessable Entity (HTTP 422)\n", "exit": 1}
+      ],
+      "calls": ["head board/epics/d.md", "from board/epics/d.md"]
+    },
+    {
+      "name": "merge-list-transient",
+      "why": "a transient list error is read again, and the second read's list answers",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "err": "HTTP 502: Bad Gateway (https://api.github.com/repos/o/r/compare/main...0123456)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/d.md\", \"status\": \"removed\"}]}\n"}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-list-transient-thrice",
+      "why": "three transient list errors are three reads, then a failure",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "err": "gh: Service Unavailable (HTTP 503)\n", "exit": 1}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-list-url-word",
+      "why": "a transient word only inside a URL is taken out first, so the list is read once",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404) https://api.github.com/repos/o/timeout/compare\n", "exit": 1}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-list-any-case",
+      "why": "a transient phrase in other letter cases, on a later line of gh's error, is read again",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "err": "first line\nread tcp 10.0.0.1:443: Connection Reset by peer\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/d.md\", \"status\": \"removed\"}]}\n"}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-list-word-inside",
+      "why": "a transient word that is part of a longer word is no match, so the list is read once",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "err": "gh: bad answer: EOFs_seen and timeouts\n", "exit": 1}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-from",
+      "why": "from takes the first renamed entry with the path and an old path Python reads as true: a copy, an empty or null old path and another file name nothing",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/copy.md\", \"status\": \"copied\", \"previous_filename\": \"board/epics/src.md\"}, {\"filename\": \"board/epics/e.md\", \"status\": \"renamed\", \"previous_filename\": \"\"}, {\"filename\": \"board/epics/z.md\", \"status\": \"renamed\", \"previous_filename\": null}, {\"filename\": \"board/epics/n.md\", \"status\": \"renamed\", \"previous_filename\": \"board/epics/o.md\"}, {\"filename\": \"board/epics/n.md\", \"status\": \"renamed\", \"previous_filename\": \"board/epics/o2.md\"}]}\n"}
+      ],
+      "calls": ["from board/epics/copy.md", "from board/epics/e.md", "from board/epics/z.md", "from board/epics/n.md", "from board/epics/x.md"]
+    },
+    {
+      "name": "merge-board-route",
+      "why": "a --board PR's files come from the PR files API, every page joined, read once",
+      "kind": "merge",
+      "board": true,
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/pulls/7/files?per_page=100", "out": "[[{\"filename\": \"board/epics/d.md\", \"status\": \"removed\"}], [{\"filename\": \"board/epics/n.md\", \"status\": \"renamed\", \"previous_filename\": \"board/epics/o.md\"}]]\n"}
+      ],
+      "calls": ["head board/epics/d.md", "from board/epics/n.md"]
+    },
+    {
+      "name": "merge-no-files-key",
+      "why": "a compare answer with no files fails each read, and keeps nothing, so the next read asks gh again",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"ahead_by\": 1}\n"}
+      ],
+      "calls": ["from board/epics/n.md", "head board/epics/d.md"]
+    },
+    {
+      "name": "merge-entry-not-object",
+      "why": "an entry that is no object fails from when it comes before the match, not after, and always fails the gone list",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/n.md\", \"status\": \"renamed\", \"previous_filename\": \"board/epics/o.md\"}, 5, {\"filename\": \"board/epics/m.md\", \"status\": \"renamed\", \"previous_filename\": \"board/epics/l.md\"}, {\"filename\": \"board/epics/d.md\", \"status\": \"removed\"}]}\n"}
+      ],
+      "calls": ["from board/epics/n.md", "from board/epics/m.md", "head board/epics/d.md"]
+    },
+    {
+      "name": "merge-removed-no-filename",
+      "why": "a removed entry with no filename fails the gone list, so the head's 404 is a failure",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/d.md\", \"status\": \"removed\"}, {\"status\": \"removed\"}]}\n"}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-gone-not-string",
+      "why": "an old path that is a number fails the gone list, as Python's join does",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/d.md\", \"status\": \"removed\", \"previous_filename\": 5}]}\n"}
+      ],
+      "calls": ["head board/epics/d.md"]
+    },
+    {
+      "name": "merge-files-empty-object",
+      "why": "files that is an empty object lists nothing, as Python iterates no keys: from names nothing, and the head's 404 is a failure",
+      "kind": "merge",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/main...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": {}}\n"}
+      ],
+      "calls": ["from board/epics/n.md", "head board/epics/d.md"]
+    },
+    {
+      "name": "merge-quoted-base",
+      "why": "a base with a / is quoted whole in the compare and in each contents read's ref",
+      "kind": "merge",
+      "base": "release/1.x",
+      "gh": [
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=release%2F1.x", "out": "base\n"},
+        {"path": "repos/o/r/contents/board/epics/d.md?ref=0123456789abcdef0123456789abcdef01234567", "err": "gh: Not Found (HTTP 404)\n", "exit": 1},
+        {"path": "repos/o/r/compare/release%2F1.x...0123456789abcdef0123456789abcdef01234567", "out": "{\"files\": [{\"filename\": \"board/epics/d.md\", \"status\": \"removed\"}]}\n"}
+      ],
+      "calls": ["base board/epics/d.md", "head board/epics/d.md"]
+    },
+    {
+      "name": "merge-bytes",
+      "why": "CRs, a NUL and no trailing newline come back from the contents API as gh gave them",
+      "kind": "merge",
+      "gh": [{"path": "repos/o/r/contents/board/epics/x.md?ref=main", "out": "---\r\nstatus: active\u0000\r\nno newline"}],
+      "calls": ["base board/epics/x.md"]
+    },
+    {
+      "name": "merge-ref",
+      "why": "ref fetches the base into the project and names it, each time it is asked",
+      "kind": "merge",
+      "origin": ["main"],
+      "calls": ["ref", "ref"]
+    },
+    {
+      "name": "merge-ref-no-branch",
+      "why": "a base origin does not have: the fetch fails and its first line says why",
+      "kind": "merge",
+      "base": "nope",
+      "origin": ["main"],
+      "calls": ["ref"]
+    },
+    {
+      "name": "merge-ref-no-origin",
+      "why": "an origin that is no repository: the fetch fails and its first line says why",
+      "kind": "merge",
+      "no_origin": true,
+      "calls": ["ref"]
+    }
+  ]
+}
