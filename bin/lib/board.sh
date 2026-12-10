@@ -3087,7 +3087,11 @@ blocked_why() {
 }
 
 # build_exists <repo-dir> <slug> — true while a story's build is there: its worktree, or story/<slug>.
-build_exists() { [[ -e "$(worktree_for "$1" "$2")" ]] || git -C "$1" show-ref -q --verify "refs/heads/story/$2"; }
+# A show-ref past UNBLOCK_WAIT counts as no branch, as one that fails does.
+build_exists() {
+  [[ -e "$(worktree_for "$1" "$2")" ]] \
+    || within "${SWARM_UNBLOCK_WAIT:-${UNBLOCK_WAIT}}" git -C "$1" show-ref -q --verify "refs/heads/story/$2"
+}
 
 # story_base <story> — the base its repo's stories start from and merge into (base_for), or <base>
 # when that cannot be told.
@@ -3106,12 +3110,20 @@ open_parents() {
   printf '%s' "${out# }"
 }
 
+# UNBLOCK_WAIT: how long, in seconds, each git and gh call of open_pr and build_exists may run
+# (SWARM_UNBLOCK_WAIT sets another). One killed there fails as one that fails does.
+UNBLOCK_WAIT=60
+
 # open_pr <repo-dir> <slug> — the URL of the open PR on story/<slug> in the repo's origin; fails when
-# there is none or gh cannot tell.
+# there is none or gh cannot tell, a call past UNBLOCK_WAIT too. Inside status or next, gh is the report's
+# own function, which report_read bounds by the report's deadline and names when it cuts it: within would
+# run the program and skip that, so the function runs as it is.
 open_pr() {
-  local url pr
-  url="$(git -C "$1" remote get-url origin 2>/dev/null)" || return 1
-  pr="$(gh pr list -R "${url}" --head "story/$2" --state open --json url --jq '.[0].url // empty' </dev/null 2>/dev/null)" || return 1
+  local url pr wait="${SWARM_UNBLOCK_WAIT:-${UNBLOCK_WAIT}}" list
+  url="$(within "${wait}" git -C "$1" remote get-url origin 2>/dev/null)" || return 1
+  list=(gh pr list -R "${url}" --head "story/$2" --state open --json url --jq '.[0].url // empty')
+  declare -F gh >/dev/null || list=(within "${wait}" "${list[@]}")
+  pr="$("${list[@]}" </dev/null 2>/dev/null)" || return 1
   [[ -n "${pr}" ]] && echo "${pr}"
 }
 
@@ -3354,6 +3366,10 @@ hld_unfinished() {
   [[ -z "$3" ]] || echo "the HLD $1 still has epics on the board:$3"
 }
 
+# REMOVE_WAIT: how long, in seconds, each git call of remove_item and unstart may run
+# (SWARM_REMOVE_WAIT sets another). One killed there fails as one that fails does.
+REMOVE_WAIT=60
+
 # remove_item <verb> <slug> <file> [<reason>] — finish's and drop's delete of <file>. A board outside
 # the repo is edited in place; one in it through the board PR <verb>-<slug> (board_pr), never the main
 # checkout, and a second run pushes to that PR. It prints the PR and the merge --board that lands it. A
@@ -3362,7 +3378,8 @@ hld_unfinished() {
 # worktree and branch, closing its PR; any other run that fails clears away the worktree and branch it
 # started (unstart), so the next run starts clean.
 remove_item() {
-  local verb="$1" slug="$2" f="$3" why="${4:-}" rel name wt new="" body url title left base ref p
+  local verb="$1" slug="$2" f="$3" why="${4:-}" rel name wt new="" body url title left base ref p \
+    w="${SWARM_REMOVE_WAIT:-${REMOVE_WAIT}}"
   [[ ${BOARD_IN_REPO} == 1 ]] || { delete_item "${f}"; return; }
   rel="${f#"${PROJECT_DIR}"/}"; name="${verb}-${slug}"
   wt="$(worktree_for "${PROJECT_DIR}" "_board-${name}")"
@@ -3377,17 +3394,17 @@ remove_item() {
   # hides files). A refusal unstarts an earlier run's worktree too: its PR would still delete the HLD.
   if [[ "${f}" == "${BOARD}/hld/"* ]]; then
     base="$(base_for "${PROJECT_DIR}")"; ref="origin/${base}"; left=""
-    git -C "${PROJECT_DIR}" cat-file -e "${ref}:${rel}" 2>/dev/null \
+    within "${w}" git -C "${PROJECT_DIR}" cat-file -e "${ref}:${rel}" 2>/dev/null \
       || { unstart "${name}"; die "${verb}: ${rel} is already gone from ${ref}; board/${name} and its worktree are removed"; }
     while IFS= read -r p; do
       [[ "${p}" == *.md && "${p##*/}" != README.md ]] || continue
-      [[ "$(slug_list "$(git -C "${PROJECT_DIR}" show "${ref}:${p}" | get_fm - hld)")" != "${slug}" ]] || left+=" $(basename "${p}" .md)"
-    done < <(git -C "${PROJECT_DIR}" ls-tree --name-only "${ref}" -- "${rel%hld/*}epics/")
-    left="$(hld_unfinished "${slug}" "$(git -C "${PROJECT_DIR}" show "${ref}:${rel}")" "${left}")"
+      [[ "$(slug_list "$(within "${w}" git -C "${PROJECT_DIR}" show "${ref}:${p}" | get_fm - hld)")" != "${slug}" ]] || left+=" $(basename "${p}" .md)"
+    done < <(within "${w}" git -C "${PROJECT_DIR}" ls-tree --name-only "${ref}" -- "${rel%hld/*}epics/")
+    left="$(hld_unfinished "${slug}" "$(within "${w}" git -C "${PROJECT_DIR}" show "${ref}:${rel}")" "${left}")"
     [[ -z "${left}" ]] || { unstart "${name}"; die "${verb}: on ${ref}, ${left}; board/${name} and its worktree are removed (an open PR on it closes), pull first"; }
   fi
   # An earlier run's worktree has the file deleted already; its PR is open, so a failure leaves it.
-  [[ ! -e "${wt}/${rel}" ]] || git -C "${wt}" rm -q -- "${rel}" \
+  [[ ! -e "${wt}/${rel}" ]] || within "${w}" git -C "${wt}" rm -q -- "${rel}" \
     || { [[ -z "${new}" ]] || unstart "${name}"; die "${verb}: git rm ${rel} failed in ${wt}"; }
   case "${verb}" in finish) title="Finish ${slug}" ;; *) title="Drop ${slug}: ${why}" ;; esac
   body="$(mktemp "${TMPDIR:-/tmp}/swarm-${verb}.XXXXXX")" || { [[ -z "${new}" ]] || unstart "${name}"; die "${verb}: mktemp failed"; }
@@ -3400,13 +3417,14 @@ remove_item() {
 }
 
 # unstart <name> — undo a board_pr start whose PR never opened: its worktree, board/<name> here, and
-# board/<name> on origin if open pushed it before gh failed. Best effort: it runs on the way to a die.
+# board/<name> on origin if open pushed it before gh failed. Best effort: it runs on the way to a die,
+# and a call past REMOVE_WAIT is ignored, as one that fails is.
 unstart() {
-  local wt b="board/$1"; wt="$(worktree_for "${PROJECT_DIR}" "_board-$1")"
-  git -C "${PROJECT_DIR}" worktree remove --force "${wt}" >/dev/null 2>&1 || true
-  git -C "${PROJECT_DIR}" branch -q -D "${b}" >/dev/null 2>&1 || true
-  if git -C "${PROJECT_DIR}" ls-remote --exit-code origin "refs/heads/${b}" >/dev/null 2>&1; then
-    git -C "${PROJECT_DIR}" push -q origin --delete "${b}" >/dev/null 2>&1 || true
+  local wt b="board/$1" w="${SWARM_REMOVE_WAIT:-${REMOVE_WAIT}}"; wt="$(worktree_for "${PROJECT_DIR}" "_board-$1")"
+  within "${w}" git -C "${PROJECT_DIR}" worktree remove --force "${wt}" >/dev/null 2>&1 || true
+  within "${w}" git -C "${PROJECT_DIR}" branch -q -D "${b}" >/dev/null 2>&1 || true
+  if within "${w}" git -C "${PROJECT_DIR}" ls-remote --exit-code origin "refs/heads/${b}" >/dev/null 2>&1; then
+    within "${w}" git -C "${PROJECT_DIR}" push -q origin --delete "${b}" >/dev/null 2>&1 || true
   fi
 }
 
