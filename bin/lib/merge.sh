@@ -516,17 +516,44 @@ story_elsewhere() {
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" != "${own}" ]]
 }
 
+# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and origin_repo have read,
+# kept in .swarm/repo-names as "<origin URL> <owner/name>" lines, the name as gh gave it. get prints the
+# name of that URL's last line and fails when it has none. So a repo's name is read from gh once, and
+# again only once its origin URL changes, as origin_nwo (board.sh) keeps the project's. put appends one
+# line in one short write, so two runs that add a repo each at once keep both lines, where a rewrite of
+# the file would keep only the later one. A line still being written has no newline yet, and get never
+# reads a last line with none. put writes nothing for a name that is not owner/name, a URL with a space
+# in it, or a project with no .swarm folder. Nor does it for an empty URL, a repo with no origin, and
+# it never fails. Callers put only an answer gh gave in full: a cut or failed
+# read is never kept, so the next call asks gh again.
+repo_name() {
+  local f="${PROJECT_DIR}/.swarm/repo-names" url own got=""
+  if [[ "$1" == get ]]; then
+    [[ -n "$2" && "$2" != *[[:space:]]* && -r "${f}" ]] || return 1
+    while read -r url own; do
+      if [[ "${url}" == "$2" && "${own}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then got="${own}"; fi
+    done < "${f}"
+    [[ -n "${got}" ]] || return 1
+    echo "${got}"; return 0
+  fi
+  [[ -n "$2" && "$2" != *[[:space:]]* && "${3:-}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && -d "${f%/*}" ]] || return 0
+  { printf '%s %s\n' "$2" "$3" >> "${f}"; } 2>/dev/null || true
+}
+
 # origin_repo — the project's origin as gh names it, owner/name in lower case: the board's repo, and
-# the project's for --release. Read within BASE_MOVED_WAIT. Fails with nothing printed when the project
-# has no origin, and with gh's reason when gh cannot name it.
+# the project's for --release. Read within BASE_MOVED_WAIT, and kept (repo_name) while the origin URL
+# is unchanged. Fails with nothing printed when the project has no origin, and with gh's reason when gh
+# cannot name it.
 origin_repo() {
   local origin own rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
   origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 1
+  if own="$(repo_name get "${origin}")"; then tr '[:upper:]' '[:lower:]' <<< "${own}"; return 0; fi
   own="$(within "${limit}" gh repo view "${origin}" --json nameWithOwner </dev/null 2>&1)" || rc=$?
   [[ ${rc} -ne 142 ]] || { echo "gh did not say within ${limit}s which GitHub repo ${origin} is"; return 1; }
   [[ ${rc} -eq 0 ]] || { echo "gh repo view failed (${own##*$'\n'})"; return 1; }
-  own="$(json "d['nameWithOwner'].lower()" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
-  echo "${own}"
+  own="$(json "d['nameWithOwner']" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
+  repo_name put "${origin}" "${own}"
+  tr '[:upper:]' '[:lower:]' <<< "${own}"
 }
 
 # merge_hold <pr-url> — stop merge when pr_held holds the PR for the user (a story's costs:). The
@@ -4322,10 +4349,25 @@ watch_scope() {
 # there is no such repo or it has no GitHub origin; when the read was cut at a report's deadline
 # (report_read's 142, under next's next_reads), which says nothing of the origin, it says so and
 # returns 142.
+# The name gh gives is kept (repo_name) while that origin URL is unchanged, and a kept name is printed
+# with no read at all, so each watch poll does not ask gh again. A read that failed or was cut keeps
+# no name, and nor does a repo with no origin URL to keep it under.
 repo_slug() {
-  local src rc=0 argv origin
+  local src rc=0 argv origin own
   src="$(repo_dir "$1")" || { echo "watch $1: ${src}"; return 1; }
   origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || origin=""
+  if own="$(repo_name get "${origin}")"; then echo "${own}"; return 0; fi
+  own="$(repo_slug_read)" || rc=$?
+  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
+  (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
+  repo_name put "${origin}" "${own}"
+  echo "${own}"
+}
+
+# repo_slug_read — repo_slug's read of gh, for its caller's origin (repo_slug's locals origin, argv and
+# rc): what gh printed, with the read's status. repo_slug runs it in a command substitution, to keep
+# the name it prints.
+repo_slug_read() {
   if [[ -z "${origin}" ]]; then
     # An empty origin would drop out of origin_read's split, leaving gh repo view to read the working
     # folder's repo: gh is asked of "" itself, uncached, as before the cache.
@@ -4334,8 +4376,7 @@ repo_slug() {
     IFS=$'\t' read -r -a argv <<< "$(origin_read "${origin}")"
     cached_read "${argv[@]}" || rc=$?
   fi
-  (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 142; }
-  (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
+  return "${rc}"
 }
 
 # origin_read <origin URL> — repo_slug's read of the origin, as read_args prints it.
@@ -4659,6 +4700,7 @@ epic_pr() {
 # updates watch_prs's epic_known (the repo names resolved so far, the start's included) and epic_extra
 # (the owner/names resolved since), so each name costs one gh repo view, a GraphQL read, per watch. A
 # resolve or a list that fails fails it, said once on stderr (epic_say) until that read next succeeds.
+# A name .swarm/repo-names keeps for the repo's origin URL (repo_name) costs no gh repo view at all.
 epic_unlisted() {
   local e="$1" h="$2" r rows n sha br age name names
   shift 2

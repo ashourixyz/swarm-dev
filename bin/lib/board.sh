@@ -895,6 +895,8 @@ conductors_queued() {
 # come after it, so a stalled list of the user's own PRs would cut them. A repo whose scope, dir or
 # origin cannot be read is left to queued_lines, which says so. With the report cache off
 # (REPORT_CACHE_RUN empty) it reads nothing, as its answers would not be kept.
+# A repo whose name .swarm/repo-names keeps (repo_name) has no origin read here either: repo_slug
+# prints that name with no gh call, so reading its origin would be a gh repo view nothing uses.
 queued_prefetch() {
   local c names="" name src origin r
   [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 0
@@ -905,7 +907,7 @@ queued_prefetch() {
   while IFS= read -r name; do
     [[ -n "${name}" ]] || continue
     src="$(repo_dir "${name}")" && origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" \
-      && [[ -n "${origin}" ]] && origin_read "${origin}"
+      && [[ -n "${origin}" ]] && ! repo_name get "${origin}" > /dev/null && origin_read "${origin}"
   done <<< "${names}" | report_prefetch
   while IFS= read -r name; do
     [[ -n "${name}" ]] || continue

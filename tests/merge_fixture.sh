@@ -316,7 +316,8 @@ item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } > "$
 # .github/workflows lists nothing (workflows.${H1}), so merge's read of the head waits on no pull_request
 # workflow and leaves the other reads' counts as they were; a case that tests that wait lists its own.
 fresh() {
-  rm -rf "${FX}" "${P}/.swarm/events.tsv" "${ROOT}/gh.log" "${P}"/docs/stories/fix-main-*; mkdir -p "${FX}"; : > "${ROOT}/gh.log"
+  # .swarm/repo-names too: a case may name the origin anew (${FX}/origin), and a name kept from the last case would answer for it.
+  rm -rf "${FX}" "${P}/.swarm/events.tsv" "${P}/.swarm/repo-names" "${ROOT}/gh.log" "${P}"/docs/stories/fix-main-*; mkdir -p "${FX}"; : > "${ROOT}/gh.log"
   printf '%s\n' "merge = agent" "$@" > "${P}/.claude/swarm/config"
   echo OPEN > "${FX}/state"; echo "${H1}" > "${FX}/head"; echo null > "${FX}/mergecommit"; echo main > "${FX}/base"
   echo '[{"filename":"docs/stories/s.md","status":"modified"}]' > "${FX}/files"; echo 1 > "${FX}/nfiles"; : > "${FX}/diff"
