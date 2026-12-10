@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -74,19 +73,13 @@ func TestReaderRefusals(t *testing.T) {
 	if want := "swarm: _reader needs the frame bin/swarm.sh sets up: run it through bin/swarm.sh\n"; code != exitUsage || noFrame.String() != "" || noFrameErr.String() != want {
 		t.Errorf("no frame: code %d, stdout %q, stderr %q; want %d, nothing, %q", code, noFrame.String(), noFrameErr.String(), exitUsage, want)
 	}
-	// The forms the two lines list are the table's, each form registered from its own file, so a new
-	// form edits no line here. They must be its names, sorted, joined by ", ".
-	forms := readerFormNames()
-	if names := strings.Split(forms, ", "); len(names) != len(readerForms) || !slices.IsSorted(names) {
-		t.Errorf("readerFormNames() = %q; want the table's %d names, sorted, joined by \", \"", forms, len(readerForms))
-	}
 	for _, tc := range []struct {
 		name, home string
 		args       []string
 		want       string
 	}{
-		{"no form", home, []string{"_reader"}, "swarm: _reader takes a form (" + forms + "), and was given none\n"},
-		{"an unknown form", home, []string{"_reader", "plugin-version"}, "swarm: _reader has no form 'plugin-version' (forms: " + forms + ")\n"},
+		{"no form", home, []string{"_reader"}, "swarm: _reader takes a form (epics-last, hld-due, hld-epics, hld-grants, hld-resuming, item-grants, item-hld, plugin-repo, pr-stories, repo-dir, stories-prs), and was given none\n"},
+		{"an unknown form", home, []string{"_reader", "plugin-version"}, "swarm: _reader has no form 'plugin-version' (forms: epics-last, hld-due, hld-epics, hld-grants, hld-resuming, item-grants, item-hld, plugin-repo, pr-stories, repo-dir, stories-prs)\n"},
 		{"an argument after plugin-repo", home, []string{"_reader", "plugin-repo", "x"}, "swarm: _reader plugin-repo takes no arguments, and was given 1\n"},
 		{"no home", "", []string{"_reader", "plugin-repo"}, "swarm: _reader plugin-repo needs the frame's home (SWARMDEV_HOME), the plugin root plugin.json is under\n"},
 	} {

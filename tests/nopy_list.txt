@@ -36,6 +36,7 @@ reader_plugin_body python3 awk sed perl
 reader_storyprs_body python3 awk sed perl
 base_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
+reader_hld_body python3 awk sed perl
 touches_rows_body python3
 session_state_body python3
 session_id_body python3
