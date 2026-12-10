@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # select_tests_test.sh — scripts/select-tests.sh on a fixture git repo that carries the real
-# scripts/test-map.tsv and fixture tests: each named path's change selects the test that names it
+# scripts/test-map.tsv and a stand-in for every test file that map names (read from it, so a new row needs no edit here): each named path's change selects the test that names it
 # plus its row's floor and no other, a doc adds the doc floor, scripts/test.sh, the Makefile and
 # a bin/lib top-level line select every test, a test selects itself, a board story nothing, a board README its
 # template test, and a rename both paths' tests; committed, staged, unstaged and untracked changes
@@ -63,86 +63,12 @@ mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" 
 for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
   hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
 cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
-for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/binary_dispatch_test.sh tests/nopy_test.sh tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/optimise_test.sh tests/doctor_test.sh tests/stalls_test.sh tests/next_release_test.sh tests/reconcile_combined_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The review carry's row (internal/merge/carry*.go cmd/swarm/carry*.go) names these.
-for t in tests/review_head_test.sh tests/merge_base_accept_test.sh tests/review_agent_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The poll loop's row (internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go) names these.
-for t in tests/wait_poll_loop_test.sh tests/wait_stall_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The Go sections' row's test (internal/sections), which the selector needs on disk.
-echo 'echo floor' > "${G}/tests/conductor_wakes_test.sh"
-# The flow sections' row (internal/sections/flow_*.go and the packages they share) names these too.
-for t in flow_holds flow_panes flow_start_failures flow_tell_refusals flow_run_times flow_test_runs gh_calls incidents intervene ci_health exact_names flow time_in_state start_cold_shell; do echo 'echo floor' > "${G}/tests/${t}_test.sh"; done
-# The flow review sections' tests, which that row names too.
-for t in flow_review_loops review_yield rework flow_totals flow_merges prediction_scores; do echo 'echo floor' > "${G}/tests/${t}_test.sh"; done
-# The list-file row's tests (internal/listfile, the clash rule and merge's union), which the selector needs on disk.
-for t in tests/merge_base_moved_test.sh tests/concurrency_check_test.sh tests/epic_overlap_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The clash check's rows' row (internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go) names these too.
-for t in tests/stacked_test.sh tests/board_state_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# unblock's board read's row (internal/unblockscan/** cmd/swarm/unblock_scan*.go) names these too.
-for t in tests/unblock_scan_test.sh tests/backlog_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
-echo 'echo floor' > "${G}/tests/stacked_restack_test.sh"
-# flow's ci_health row (internal/sections/flow_ci_health.go internal/cihealth/**) names this too.
-echo 'echo floor' > "${G}/tests/ci_health_limit_test.sh"
-# The guard's story-branch merge row (internal/guard/** cmd/swarm/stack_allow*.go) names this too.
-echo 'echo floor' > "${G}/tests/merge_guard_test.sh"
-# The stacked PR's parents row (internal/stackparents/** cmd/swarm/stack_parents*.go) names this too.
-echo 'echo floor' > "${G}/tests/fail_lines_test.sh"
-# The merge waiter's row (internal/merge/waiter_ends*.go cmd/swarm/merge_waiter*.go) names these too.
-for t in tests/merge_waiter_test.sh tests/merge_lock_test.sh tests/merge_queue_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
-for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
-echo 'echo floor' > "${G}/tests/stacked_restack_test.sh"
-# watch's merged line's row (internal/watch/** cmd/swarm/watch_merged*.go) names this too.
-echo 'echo floor' > "${G}/tests/watch_test.sh"
-# status's Agents rows' row (internal/statusagents/** cmd/swarm/status_agents*.go) names these too.
-for t in tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# where's _agent-where row (cmd/swarm/agent_where*.go) names these too.
-for t in tests/where_test.sh tests/agent_labels_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# close's _close-cut row (internal/closeagent/cut*.go cmd/swarm/close_cut*.go) names this too.
-echo 'echo floor' > "${G}/tests/name_cut_test.sh"
-# upgrade's _whats-new row (internal/whatsnew/** cmd/swarm/whats_new*.go) names these too.
-for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# upgrade's _upgrade-closed row (internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go) names this too.
-echo 'echo floor' > "${G}/tests/upgrade_reads_test.sh"
-# The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
-echo 'echo floor' > "${G}/tests/review_held_test.sh"
-# A passed story's red runs' row (internal/review/redruns*.go cmd/swarm/red_runs*.go) names this too.
-echo 'echo floor' > "${G}/tests/review_handoff_gaps_test.sh"
-# delete_item's _finish-safe row (internal/finishsafe/** cmd/swarm/finish_safe*.go) names this too.
-echo 'echo floor' > "${G}/tests/finish_test.sh"
-# login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
-for t in tests/epic_wait_test.sh tests/next_agents_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# sign_blocked's _sign-blocked row (internal/signing/** and cmd/swarm/sign_blocked*.go) names this too.
-echo 'echo floor' > "${G}/tests/agent_liveness_test.sh"
-# A pane codex's start flags' row (internal/codexstart/** cmd/swarm/codex_web*.go) names this too.
-echo 'echo floor' > "${G}/tests/codex_test.sh"
-# lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
-for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# The lead-bottleneck line's row (internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go) names this too.
-echo 'echo floor' > "${G}/tests/lead_bottleneck_test.sh"
-# wait --lead's outage row (internal/leadqueue/outage*.go internal/adapter/herdr/reach*.go) names this too.
-echo 'echo floor' > "${G}/tests/wait_lead_outage_test.sh"
-# wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
-for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.
-echo 'echo floor' > "${G}/tests/epic_goal_test.sh"
-# restart's _restart-took row (internal/sessions/restart*.go cmd/swarm/restart_took*.go) names this too.
-echo 'echo floor' > "${G}/tests/restart_test.sh"
-# stalls' row (internal/stalls/** cmd/swarm/stalls*.go cmd/swarm/review_idle.go) names this too.
-echo 'echo floor' > "${G}/tests/review_idle_test.sh"
-# dataset's _dataset row (internal/dataset/** cmd/swarm/dataset*.go) names this too.
-echo 'echo floor' > "${G}/tests/dataset_test.sh"
-# outcomes' row reader's row (internal/outcomesrows/** cmd/swarm/outcomesrows*.go) names these too.
-for t in tests/outcomes_test.sh tests/subagent_cost_test.sh tests/cost_test.sh tests/model_fit_test.sh tests/flow_test.sh; do echo 'echo floor' > "${G}/${t}"; done
-# outcomes' join and retro's runner's row (internal/outcomesjoin/** internal/recurring/** ...) names this too.
-echo 'echo floor' > "${G}/tests/recurring_kinds_test.sh"
-# The drive's row (internal/drive/** cmd/swarm/drive*.go) names this one.
-echo 'echo floor' > "${G}/tests/wait_lead_drive_test.sh"
-echo 'echo floor' > "${G}/tests/diff_run_test.sh"
-echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
-echo 'echo floor' > "${G}/tests/diff_allow_test.sh"
+# A stand-in for every test file the real map names, read from the map itself, so a row added to
+# scripts/test-map.tsv needs no edit here. The floors the cases expect come first, in case a row drops one.
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}"; do echo 'echo floor' > "${G}/${t}"; done
+while IFS= read -r t; do
+  [[ -e "${G}/${t}" ]] || echo 'echo floor' > "${G}/${t}"
+done < <(awk -F'\t' '!/^#/ && NF > 1 { n = split($2, w, " "); for (i = 1; i <= n; i++) if (w[i] ~ /^tests\/[^\/]+_test\.sh$/) print w[i] }' "${REPO}/scripts/test-map.tsv" | sort -u)
 echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
 echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
 echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
