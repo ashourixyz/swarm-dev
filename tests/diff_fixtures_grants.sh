@@ -7,14 +7,16 @@
 # per protected entry, one in another letter case, and paths that only look like one. In a foreign repo
 # (o/r): an own-repo directory and .github/. With a plugin.json that names no repository, so
 # plugin_repo cannot answer: an own-repo directory in o/r, held as protected_paths fails closed.
-# Then the board PRs that plan an HLD (plan_hld, plan_head, draft_epics) and the PRs no story lists.
+# Then the board PRs that plan an HLD (internal/merge's PlanHLD and PlanRides) and the PRs no story lists.
+# fx_grants_body, last, runs the grants entry and the _reader pr-hld form on the tree's binary alone,
+# for tests/nopy_list.txt.
 # diff_fixtures_go_paths.sh keeps its own grants fixture (fx_go_paths_grants) on merge_fixture.sh's
 # project. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
 # shellcheck disable=SC2034,SC2153 # diff_run.sh reads the FX_ settings, and sets ROOT and TREE
 
 # GRANTS_HEAD: every PR's head SHA. GRANTS_PLANNED: the date a plan PR's head sets as planned:, fixed,
-# since plan_head reads only its form.
+# since the plan check reads only its form.
 GRANTS_HEAD=1111111111111111111111111111111111111111
 GRANTS_PLANNED=2026-01-02
 
@@ -161,9 +163,9 @@ grants_plan() {
 fx_grants_plan() { grants_plan '[merge]' draft; }
 # An active epic under the epics grant: plan, epics and merge.
 fx_grants_plan_epics_grant() { grants_plan '[epics, merge]' active; }
-# An active epic without the epics grant waits on the user's /epic (draft_epics): none.
+# An active epic without the epics grant waits on the user's /epic: none.
 fx_grants_plan_active_epic() { grants_plan '[merge]' active; }
-# The head changes the HLD's text above ## Epics (plan_head's hld_top compare): none.
+# The head changes the HLD's text above ## Epics, which the plan check compares with the board's: none.
 fx_grants_plan_text() {
   grants_plan '[merge]' draft
   perl -pi -e 's/^the design$/another design/' "$(grants_at o/r docs/hld/plan.md)"
@@ -173,8 +175,8 @@ fx_grants_plan_two_planned() {
   grants_plan '[merge]' draft
   perl -ni -e 'print; print if /^planned:/' "$(grants_at o/r docs/hld/plan.md)"
 }
-# The plan PR also deletes epic old, which the board has (no HLD over it): plan_hld takes only added
-# epics, so none.
+# The plan PR also deletes epic old, which the board has (no HLD over it): a plan PR only adds epics,
+# so none.
 fx_grants_plan_deletes_epic() {
   grants_plan '[merge]' draft
   grants_item "${P}/docs/epics/old.md" "status: active"
@@ -197,4 +199,34 @@ fx_grants_other_repo() {
   grants_project o/r
   grants_pr x/y 7 modified:bin/x.sh
   FX_CALLS=("gh repo view")
+}
+
+# GRANTS_MOVED: a head the body pins that is not the PR's, so _reader pr-hld finds the head moved.
+GRANTS_MOVED=2222222222222222222222222222222222222222
+
+# The body: on the tree's binary alone, with the SWARMDEV_ frame set here and never through swarm.sh,
+# whose frame starts awk. Story s lists PR #7 of o/r, which changes bin/x.sh and s's own file, read at
+# the head too, so grants on the PR, grants on story s and _reader pr-hld at the PR's head and base
+# each give HLD a, which grants merge; pinned at GRANTS_MOVED, pr-hld prints the PR's head and base
+# and exits 3. The gh stub goes first on the command's own PATH, past diff_run.sh's shim: a tree with
+# no grants entry runs true, so the calls would be the only difference. The command checks each
+# answer itself and prints nothing, so the trees match; a wrong answer exits 1, which differs.
+fx_grants_body() {
+  local p
+  grants_listed o/r bin/x.sh
+  grants_pr o/r 7 modified:bin/x.sh modified:docs/stories/s.md
+  grants_item "$(grants_at o/r docs/stories/s.md)" "status: review" "epic: e" "prs: https://github.com/o/r/pull/7"
+  echo '{"files":[{"filename":"bin/x.sh","status":"modified"},{"filename":"docs/stories/s.md","status":"modified"}]}' \
+    > "${FX}/repos_o_r_compare_main...${GRANTS_HEAD}"
+  FX_CALLS=()
+  if [[ ! -f "${TREE}/bin/ported/grants" ]]; then FX_CMD=(true); return 0; fi
+  p="$(cd "${P}" && pwd -P)"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1)
+  # shellcheck disable=SC2016 # the inner bash expands its arguments
+  FX_CMD=(bash -c 'x="$1" b="$3/hld/a.md" u=https://github.com/o/r/pull/7 n="$6"; PATH="$2:${PATH}"
+    [[ "$("${x}" grants "${u}" 2> /dev/null)" == "${b}${n}merge" ]] &&
+    [[ "$("${x}" grants s 2> /dev/null)" == "${b}${n}merge" ]] &&
+    [[ "$("${x}" _reader pr-hld "${u}" "$4" main 2> /dev/null)" == "${b}" ]] || exit 1
+    out="$("${x}" _reader pr-hld "${u}" "$5" main 2> /dev/null)"; rc=$?
+    [[ ${rc} -eq 3 && "${out}" == "$4 main" ]]' _ "$(grants_tree_bin)" "${ROOT}/bin" "${p}/docs" "${GRANTS_HEAD}" "${GRANTS_MOVED}" $'\n')
 }
