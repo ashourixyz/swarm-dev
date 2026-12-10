@@ -11,7 +11,7 @@
 # name	kind	files
 SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh
 SWARM_AGENTS	handoff	bin/lib/agents.sh
-SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/reports.sh bin/lib/touches_rows.py internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
+SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/flow_lead_queue.py bin/lib/reports.sh bin/lib/touches_rows.py internal/sections/flow_idle_slots.go
 SWARM_AGENT_NAME_MAX	handoff	bin/lib/reports.sh internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh
 SWARM_ANY	handoff	bin/lib/agents.sh
