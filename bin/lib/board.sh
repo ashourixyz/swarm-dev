@@ -1002,6 +1002,23 @@ idle_warned() {
   [[ -z "${out}" ]] || printf '%s\n' "${out}"
 }
 
+# lead_bottleneck <step line> <idle lines> <herdr agent list> — the binary's lead-bottleneck: line
+# (cmd/swarm/lead_bottleneck.go, its rules in internal/leadqueue/bottleneck.go), or nothing: the lead
+# has worked past a limit since the last start or hand-off, nothing is startable and an agent is idle.
+# next and status print it after their idle: lines. Advisory: with no binary it prints nothing, and a
+# check that fails prints one warning on stderr. Always returns 0.
+lead_bottleneck() {
+  local out rc=0 caller=""
+  # The pane that runs this, when no agent runs it: the lead, when the Stop hook logs no lead-stop line.
+  [[ -n "${SWARM_AGENT:-}" || -n "${SWARM_GH_CALLER:-}" ]] || caller="${HERDR_PANE_ID:-}"
+  out="$(SWARM_OWN="$(own_panes)" binary_run _lead-bottleneck "$1" "$2" "$3" "${CLAUDE_PROJECTS}" "${caller}" 2>/dev/null)" || rc=$?
+  if (( rc != 0 )); then
+    [[ ${rc} == 1 ]] || echo "warning: the lead-bottleneck check failed (exit ${rc})" >&2
+    return 0
+  fi
+  [[ -z "${out}" ]] || printf '%s\n' "${out}"
+}
+
 # idle_lines <step line> — what next prints after its step, given the step's first line: capacity no
 # step uses. idle_now's lines, less the epic that line names. And when the step leaves the builders idle (gate, done, escalated, release, retro: no planning
 # step, no conductor at work), no story is buildable (buildable_story) and there is an out-of-scope or
@@ -1108,7 +1125,7 @@ for p in prs:
 # report_start and the herdr read, so no deadline can cut them; a failed read of them is a warning on
 # stderr (with no binary, none and no warning). Then next_step's step (with conduct_ready's lines on a wait, then
 # conductors_queued's, after its why), its release-held: line, unlisted_prs' unlisted: lines (the last
-# read), report_skipped's skipped: line, then idle_lines' for it. All are worked out first
+# read), report_skipped's skipped: line, then idle_lines' for it and lead_bottleneck's line. All are worked out first
 # and written in one go with SIGPIPE ignored and a write error dropped, so a reader that stops after
 # the step (`next | head -1`, `| grep -q`) leaves next exiting 0 with no warning. next_step runs in
 # this shell into a temp file, never in a $(...), which turns errexit off: a failure in it stops next.
@@ -1119,7 +1136,7 @@ for p in prs:
 # end however long it takes: a start cut partway would leave a pane with no conductor. The writes
 # (next_seen's, conduct_ready's events) read nothing next_reads changes.
 next_report() {
-  local tmp step idle queued rest started skipped unlisted front red rc
+  local tmp step idle queued rest started skipped unlisted front red rc bottleneck
   # Local, so the list read below never reaches a later lead_agents.
   # shellcheck disable=SC2034 # no_agent_lines reads them
   local LEAD_AGENTS="" LEAD_AGENTS_OK="" LEAD_AGENTS_READ=1
@@ -1169,6 +1186,8 @@ next_report() {
   [[ -z "${unlisted}" ]] || step+=$'\n'"${unlisted}"
   [[ -z "${skipped}" ]] || step+=$'\n'"${skipped}"
   idle="$(idle_lines "${step%%$'\n'*}")"
+  bottleneck="$(lead_bottleneck "${step%%$'\n'*}" "${idle}" "${LEAD_AGENTS}")"
+  [[ -z "${bottleneck}" ]] || idle+="${idle:+$'\n'}${bottleneck}"
   # In a subshell too: bash 3.2 keeps a write that failed on a closed pipe in its stdout buffer, and the
   # next command substitution (run_time_end's now_ms) takes that text in front of its own.
   ( trap '' PIPE; printf '%s\n' "${step}" ${idle:+"${idle}"} ) 2>/dev/null || true

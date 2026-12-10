@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_flow_lead_queue.sh — tests/diff_run.sh's fixtures for flow's lead_queue section, over
-# lead_queue_scene's project. Neither makes a gh or herdr call, so FX_CALLS names none. Both trees run
-# flow_lead_queue.py until its port, whose PR then compares the Python on its base with the Go on its head.
+# lead_queue_scene's project. Neither makes a gh or herdr call, so FX_CALLS names none. The section is
+# internal/sections/flow_lead_queue.go, once bin/lib/flow_lead_queue.py.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings

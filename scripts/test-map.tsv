@@ -174,6 +174,9 @@ internal/closepanes/gone*.go cmd/swarm/pane_gone*.go	tests/close_test.sh tests/e
 # fixtures with python3 stubbed, and live_logs_test.sh runs it from a worktree of a copy. The Go row's tests are its
 # floor, since a path takes this row and not that one.
 internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_run_hooks_test.sh tests/nopy_test.sh tests/live_logs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# next's and status's lead-bottleneck: line and its _lead-bottleneck entry: lead_bottleneck_test.sh drives next and
+# status through it. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottleneck_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # reconcile's closed-PR read and its _combined-into entry: reconcile_combined_test.sh drives reconcile
 # through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

@@ -155,6 +155,11 @@ Repeat until a step below says stop:
      fits. Later stories stay the user's to start, as the gate lists them. Declined out-of-scope and
      deferred findings are the swarm's list of follow-ups, so you need not keep them in memory.
      A deferred finding that a later round or fix proves real, which a conductor's report may name, is logged `swarm.sh log-finding --reviewer escaped <kind> <the PR it was deferred on> "<the deferred row's text, copied exactly>"`, never as a new fixed row.
+   - `lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work to an agent: a story through /plan-epic, or a task agent`:
+     you have worked more than 20 minutes with no builder, review agent, conductor or task agent started (a restart or a step-up counts), while agents sit idle and nothing is startable.
+     Stop doing the work yourself.
+     Write the work up as a story and plan it through `/swarm-dev:plan-epic`, or start a task agent for it.
+     The line goes once anything starts.
 2. Do the step:
    - `fix-main <slug>`: `swarm.sh merge` found CI on the base red on a commit it merged, printed
      `fix-main:` with the failed jobs' FAIL lines, and wrote the one-off story `<slug>` with them. Or
