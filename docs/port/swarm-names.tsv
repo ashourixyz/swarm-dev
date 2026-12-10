@@ -11,8 +11,8 @@
 # name	kind	files
 SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh
 SWARM_AGENTS	handoff	bin/lib/agents.sh
-SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/flow_lead_queue.py bin/lib/reports.sh bin/lib/touches_rows.py internal/sections/flow_idle_slots.go
-SWARM_AGENT_NAME_MAX	handoff	bin/lib/flow_lead_queue.py bin/lib/reports.sh
+SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/reports.sh bin/lib/touches_rows.py internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
+SWARM_AGENT_NAME_MAX	handoff	bin/lib/reports.sh internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh
 SWARM_ANY	handoff	bin/lib/agents.sh
 SWARM_BACKLOG_CONDUCTOR	handoff	bin/lib/board.sh bin/lib/reports.sh bin/lib/touches_rows.py cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go internal/sections/flow_idle_slots.go
@@ -73,7 +73,7 @@ SWARM_NAME	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/l
 SWARM_NON_FIX_WAIT	seam	bin/lib/board.sh
 SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh
 SWARM_NOTE_WAKE_SECS	setting	bin/lib/agents.sh
-SWARM_NO_AGENT_STARTS	handoff	bin/lib/flow_lead_queue.py bin/lib/reports.sh
+SWARM_NO_AGENT_STARTS	handoff	bin/lib/reports.sh internal/sections/flow_lead_queue.go
 SWARM_ORIGIN_ASK_SECONDS	seam	bin/lib/lifecycle.sh
 SWARM_OWN	handoff	bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh cmd/swarm/panes_env.go
 SWARM_PANE	handoff	bin/lib/merge.sh
