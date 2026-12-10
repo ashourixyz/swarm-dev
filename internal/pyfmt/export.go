@@ -25,9 +25,6 @@ func DateFromTimestamp(ts float64) (string, error) { return timeDateFromTimestam
 // Date is t.date().isoformat(): the day of t's own clock fields, with no zone change.
 func Date(t Datetime) string { return t.wall.Format(time.DateOnly) }
 
-// Repr is repr(s) of a str, as numRepr writes it.
-func Repr(s string) string { return numRepr(s) }
-
 // Compare is Python's ordering of a and b, -1, 0 or 1. A naive and an aware time fail with the
 // TypeError text Python raises when it compares or sorts such a pair.
 func Compare(a, b Datetime) (int, error) { return timeCompare(a, b) }
