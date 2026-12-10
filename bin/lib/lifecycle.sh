@@ -5344,14 +5344,23 @@ no_agent_exit() {
   echo "${out}"
 }
 
-# no_agent_granted <slug> — true when the agreed HLD over the story (item_hld) grants merge (hld_grants):
+# no_agent_granted <slug> — true when the agreed HLD over the story grants merge (granted_merge):
 # under merge = human the lead, not the user, merges its PR once it is reviewed, so a review agent gone
-# leaves it unreviewed with no one to act. Board files only, no gh; a grants: that cannot be read grants
-# nothing.
-no_agent_granted() {
-  local h g
-  h="$(item_hld "${BOARD}/stories/$1.md")"
-  [[ -n "${h}" ]] && g="$(hld_grants "${h}" 2>/dev/null)" && grep -qxF merge <<< "${g}"
+# leaves it unreviewed with no one to act.
+no_agent_granted() { [[ -n "$(granted_merge "$1")" ]]; }
+
+# granted_merge <slug>... — each of these stories whose agreed HLD (item_hld) grants merge
+# (hld_grants), one slug a line in their order: the binary's _reader item-grants, started once for
+# them all, so a loop over stories asks it once. Board files only, no gh; a grants: that cannot be
+# read grants nothing, and so does a binary that cannot run.
+granted_merge() {
+  local s g i=0 slugs=() files=()
+  for s in "$@"; do slugs+=("${s}"); files+=("${BOARD}/stories/${s}.md"); done
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  while IFS= read -r g && [[ ${i} -lt ${#slugs[@]} ]]; do
+    [[ " ${g} " != *" merge "* ]] || echo "${slugs[i]}"
+    i=$((i + 1))
+  done < <(binary_run _reader item-grants "${files[@]}" 2> /dev/null)
 }
 
 # no_agent_lines [record] — `no-agent: <slug>, exit: <exit>` (no_agent_exit) for each started story that
@@ -5371,14 +5380,14 @@ no_agent_granted() {
 # does not say the old builder was closed (step_up_closed). Each story with a build record, whether
 # its builder is listed or not, also gets no_review_line's `no-review:` line when its review agent
 # never started or started and went (no_review_events): a build a close cleared has no PR to review.
-# Under merge = human, a story in review whose HLD grants merge (no_agent_granted, read once per such
+# Under merge = human, a story in review whose HLD grants merge (granted_merge, read once for every such
 # story, after the cheaper checks) gets that no-review: line only once its builder's build ended (an ok
 # close after its newest start): its builder's close after the handover (swarm.sh review, then close)
 # is the normal path, and the lead's merge: item covers the PR. A builder started again since, to fix
 # a later review's findings, and gone with no close still gets its no-agent: line.
 # Cost: the poll's herdr list (lead_agents, read here when the poll has none); every story's front
-# matter in one pass (stories_fm), a review story's epic chain and HLD under merge = human
-# (no_agent_granted), events.tsv once (no_agent_events), then once more
+# matter in one pass (stories_fm), the review stories' epic chains and HLDs under merge = human in one
+# start of the binary (granted_merge), events.tsv once (no_agent_events), then once more
 # (no_review_events) for the stories with a build record, and once more for each that reaches its
 # no-review: line (review_restart_try); per story only for one that passed those: its
 # costs: walk (a review story), git (a start line but no current builder, or no-review: with no PR
@@ -5389,9 +5398,21 @@ no_agent_granted() {
 # with or without lines.
 no_agent_lines() {
   local live slug st kind held kept e repo prs rows="" data="" built="" build ev src name rname up="" d marked="" revs="" rv fields said="" revonly="" handed=""
+  local fmrows g granted=" " ask=()
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || return 2
   if [[ -f "${UPGRADE_PID}" ]] && up="$(upgrade_holder)"; then up="${up%% *}"; else up=""; fi
+  # stories_fm prints the stories it can read, and says on stderr which it cannot.
+  fmrows="$(stories_fm status kind held_for kept epic repo prs)" || true
+  # Under merge = human, the review stories that pass the cheaper checks below: their HLDs' merge
+  # grants in one granted_merge, so a poll starts the binary once for them all.
+  # shellcheck disable=SC2154 # CFG_merge is assigned in another file
+  if [[ "${CFG_merge}" != agent ]]; then
+    while IFS=$'\x1f' read -r slug st kind held kept _; do
+      if [[ "${st}" == review && -z "${kept}" && -z "${held}" ]] && agent_kind "${kind}"; then ask+=("${slug}"); fi
+    done <<< "${fmrows}"
+    if [[ ${#ask[@]} -gt 0 ]]; then g="$(granted_merge "${ask[@]}")"; granted+="${g//$'\n'/ } "; fi
+  fi
   while IFS=$'\x1f' read -r slug st kind held kept e repo prs; do
     # shellcheck disable=SC2154 # CFG_merge is assigned in another file
     case "${st}" in
@@ -5405,7 +5426,7 @@ no_agent_lines() {
     # once the handover closed it (handed, below), so it gets no-review: alone; a builder started again,
     # to fix a later review's findings, and gone with no close still gets its no-agent: line.
     if [[ "${st}" == review && "${CFG_merge}" != agent ]]; then
-      no_agent_granted "${slug}" || continue
+      [[ "${granted}" == *" ${slug} "* ]] || continue
       revonly+=" ${slug}"
     fi
     # A step-up runs only on a ready story, so only a ready one's marker is a failed step-up. It is
@@ -5416,7 +5437,7 @@ no_agent_lines() {
     no_agent_name name "${slug}"; no_agent_name rname "review-${slug}"; pr_words "${prs}"
     rows+=" ${slug} ${name} ${rname} ${e}"
     data+="${slug}"$'\x1f'"${st}"$'\x1f'"${repo}"$'\x1f'"${PR_WORDS}"$'\n'
-  done < <(stories_fm status kind held_for kept epic repo prs)
+  done <<< "${fmrows}"
   [[ -n "${rows}${marked}" ]] || return 0
   # shellcheck disable=SC2086 # rows: space-separated 4-tuples
   [[ -z "${rows}" ]] || while read -r slug build ev name rname; do
