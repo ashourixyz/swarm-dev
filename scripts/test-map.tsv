@@ -94,6 +94,13 @@ internal/base/** cmd/swarm/base*.go cmd/swarm/reader_repodir.go	tests/config_tes
 # nopy_test.sh runs fx_reader_graph_body with python3, awk, sed and perl stubbed. The Go row's tests are
 # its floor, since a path takes this row and not that one.
 internal/graph/** cmd/swarm/reader_graph*.go	tests/report_snapshot_test.sh tests/status_states_test.sh tests/lead_blocked_test.sh tests/idle_epic_test.sh tests/next_test.sh tests/merge_costs_setting_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# pr_contents's Go (internal/merge's Contents) and _reader's contents form, which bash's pr_contents runs:
+# pr_contents_test.sh runs the form from outside and the three readers through it (merge --board,
+# grants, merge --release), grants_test.sh and the merge rules tests reach it through swarm.sh grants and
+# merge --release, and nopy_test.sh runs fx_reader_contents_body with python3, awk, sed and perl stubbed.
+# It comes before the _reader row, which would take reader_contents.go, and the internal/merge/** row,
+# which would take contents.go. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/merge/contents*.go internal/merge/testdata/contents/** cmd/swarm/reader_contents*.go	tests/pr_contents_test.sh tests/grants_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh tests/merge_release_queue_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The protected-path lists and filter (internal/merge's protected.go) and their _reader forms, which
 # protected_paths, own_repo, protected_unlifted and own_unknown run: merge_protected_hold_test.sh,
 # merge_protected_setting_test.sh, merge_rules_test.sh and grants_test.sh drive them through swarm.sh
