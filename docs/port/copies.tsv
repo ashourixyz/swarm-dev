@@ -42,7 +42,6 @@ events_outcome	tests/wait_pr_deadline_test.sh	test
 events_outcome	tests/watch_opened_test.sh	test
 gh_cache	bin/lib/report.py	py
 gh_cache	tests/flow_test.sh	test
-report	bin/lib/flow_epic_totals.py	py
 report	bin/lib/flow_features.py	py
 report	bin/lib/flow_model_fit.py	py
 report	bin/lib/flow_review_loops.py	py
