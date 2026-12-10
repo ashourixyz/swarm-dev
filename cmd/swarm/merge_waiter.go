@@ -25,6 +25,9 @@ const (
 	mergeWaiterLimitVar = "SWARM_MERGE_WAIT_LIMIT"
 	// mergeWaiterNoStart is check's <since> for a merge whose claim failed, so its start is not known.
 	mergeWaiterNoStart = "-"
+	// mergeWaiterLast is where the one argument after <pid> or <since> sits, claim's <command> and check's
+	// --clock, and so how many arguments release and a plain check take.
+	mergeWaiterLast = 4
 	// mergeWaiterClockOnly is check's last argument for a look at the clock alone, with no read of the PR.
 	mergeWaiterClockOnly = "--clock"
 )
@@ -58,7 +61,7 @@ func mergeWaiter(c *call) int {
 	var line string
 	var err error
 	switch {
-	case c.args[0] == "check" && (len(c.args) == 4 || len(c.args) == 5 && c.args[4] == mergeWaiterClockOnly):
+	case c.args[0] == "check" && (len(c.args) == mergeWaiterLast || len(c.args) == mergeWaiterLast+1 && c.args[mergeWaiterLast] == mergeWaiterClockOnly): // outcome-scan: ok check's --clock argument; this line reads no file's columns
 		since := int64(-1)
 		if c.args[3] != mergeWaiterNoStart {
 			s, ok := wholeNumber(c.args[3], math.MaxInt32)
@@ -67,15 +70,15 @@ func mergeWaiter(c *call) int {
 			}
 			since = int64(s)
 		}
-		line = w.WaiterCheck(context.Background(), p, since, len(c.args) == 4)
-	case c.args[0] == "claim" && len(c.args) == 5, c.args[0] == "release" && len(c.args) == 4:
+		line = w.WaiterCheck(context.Background(), p, since, len(c.args) == mergeWaiterLast)
+	case c.args[0] == "claim" && len(c.args) == mergeWaiterLast+1, c.args[0] == "release" && len(c.args) == mergeWaiterLast:
 		pid, ok := wholeNumber(c.args[3], math.MaxInt32)
 		if !ok || pid == 0 {
 			return c.die(exitUsage, mergeWaiterUsage+": <pid> is a process id, not '"+c.args[3]+"'")
 		}
 		p.Pid = pid
 		if c.args[0] == "claim" {
-			line, err = w.WaiterClaim(p, c.args[4])
+			line, err = w.WaiterClaim(p, c.args[mergeWaiterLast]) // outcome-scan: ok claim's <command> argument; this line reads no file's columns
 		} else {
 			err = w.WaiterRelease(p)
 		}

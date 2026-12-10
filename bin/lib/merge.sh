@@ -2909,9 +2909,6 @@ queue_merge() {
   # Enqueued, or tried: a merge that is no release frees merge's lock now, so queued merges wait side by side.
   [[ -z "${QUEUE_FREE}" ]] || { rm -rf "${QUEUE_FREE}"; trap - EXIT; }
   [[ -z "${QUEUE_SIG}" ]] || queue_stopped "$1" "$2"
-  "${bin}" _ci-gate queued "$2" "$1" "$3" "$4" "${since}" \
-    "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" > "${out}" &
-  pid=$!
   # The time left after the enqueue, which can itself take a while; none once the limit has passed.
   if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
     seen="$(merge_look --clock)"
@@ -2919,11 +2916,19 @@ queue_merge() {
   fi
   # Past the whole wait's limit, a TERM ends the queue's wait as a signal does: ci_gate stops the PR. The
   # timer sleeps a second at a time, forking nothing, and ends with no TERM once this shell is gone, so a
-  # merge killed meanwhile leaves no timer to signal a pid another process may have taken.
+  # merge killed meanwhile leaves no timer to signal a pid another process may have taken. It starts
+  # before ci_gate, whose pid it reads from <out>.pid, so ci_gate is this shell's youngest child while
+  # it is waited on.
   if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
-    perl -e 'my ($t, $p) = @ARGV; my $up = getppid; for (1 .. $t) { sleep 1; exit 0 if getppid != $up } kill "TERM", $p' "${MERGE_LEFT}" "${pid}" &
+    perl -e 'my ($t, $f) = @ARGV; my $up = getppid; for (1 .. $t) { sleep 1; exit 0 if getppid != $up }
+      until (-s $f) { exit 0 if getppid != $up; select(undef, undef, undef, 0.1) }
+      open(my $h, "<", $f) or exit 0; my $p = <$h>; kill "TERM", $1 if defined $p && $p =~ /^(\d+)/' "${MERGE_LEFT}" "${out}.pid" &
     timer=$!
   fi
+  "${bin}" _ci-gate queued "$2" "$1" "$3" "$4" "${since}" \
+    "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" > "${out}" &
+  pid=$!
+  [[ -z "${timer}" ]] || echo "${pid}" > "${out}.pid"
   # A signal ends the wait at once; ci_gate then stops the PR (exit 7), and is waited for.
   # shellcheck disable=SC2064 # the pid is fixed now
   trap "QUEUE_SIG=TERM; kill -TERM ${pid} 2>/dev/null || true" TERM HUP INT
@@ -2938,7 +2943,7 @@ queue_merge() {
     wait "${timer}" 2>/dev/null || true
   fi
   trap - TERM HUP INT
-  why="$(cat "${out}")"; rm -f "${out}"
+  why="$(cat "${out}")"; rm -f "${out}" "${out}.pid"
   rc="$(queue_rc "${rc}" "${why}")"
   # Killed before its own handler was in place (128+N): nothing stopped the PR yet.
   [[ -z "${QUEUE_SIG}" || ${rc} -lt 128 ]] || queue_stopped "$1" "$2"
