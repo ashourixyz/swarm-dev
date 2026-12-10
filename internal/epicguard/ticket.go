@@ -57,8 +57,8 @@ var (
 // Any other error is a file that cannot be read there: bash's reader failing 2.
 var ErrAbsent = errors.New("absent")
 
-// ticketErrNoRef is BoardReader's Ref: the board as it is has no base to name.
-var ticketErrNoRef = errors.New("the board as it is has no base")
+// errTicketNoRef is BoardReader's Ref: the board as it is has no base to name.
+var errTicketNoRef = errors.New("the board as it is has no base")
 
 // Reader is epic_unticketed's <reader>: a PR's files at its base and its head. Base and Head give a
 // file's bytes, an error wrapping ErrAbsent when it is not there, or another error when it cannot be
@@ -319,7 +319,7 @@ func (b BoardReader) Head(path string) ([]byte, error) { return b.ticketFile(pat
 func (BoardReader) From(string) (string, error) { return "", nil }
 
 // Ref fails: the board as it is has no base.
-func (BoardReader) Ref() (string, error) { return "", ticketErrNoRef }
+func (BoardReader) Ref() (string, error) { return "", errTicketNoRef }
 
 func (b BoardReader) ticketFile(path string) ([]byte, error) {
 	if _, err := b.Store.Stat(path); err != nil {
