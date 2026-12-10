@@ -54,7 +54,6 @@ Fold story PRs by closing each with the comment `combined into #<n>` (exact, cas
 | `swarm.sh wait --lead` | block until something needs the lead, then print it with its exit |
 | `swarm.sh flow` | the project's numbers, one section per question (cost, start failures, holds, ...) |
 | `swarm.sh reset <slug> <reason>` | requeue an escalated story, or lift a held one's hold |
-| `swarm.sh hold --lead <slug> <why>` | keep a story out of every build and step-up until `swarm.sh hold --release <slug>` |
 | `swarm.sh version` / `update` | the installed version / fetch the newest (restart after) |
 
 ## More detail

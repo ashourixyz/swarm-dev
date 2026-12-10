@@ -836,11 +836,13 @@ next_lines() {
 }
 
 # lead_hold_lines — a lead-hold: line for each story under the lead's hold (hold --lead), naming its why
-# and the hold --release that lifts it, from the binary's _hold --list. A read that fails, or a copy with
-# no binary (binary_run's die, kept in the subshell), is a warning on stderr, and next and status go on
-# without the lines.
+# and the hold --release that lifts it, from the binary's _hold --list. With no binary (binary_run's own
+# die, exit 1, kept in the subshell) there are none and no warning, as for next's front lines; any other
+# failure is a read that failed, said on stderr. Either way next and status go on without the lines.
 lead_hold_lines() {
-  ( binary_run _hold --list ) 2>/dev/null || echo "warning: the lead's holds could not be read (exit $?), so no lead-hold: line is shown" >&2
+  local rc=0
+  ( binary_run _hold --list ) 2>/dev/null || rc=$?
+  [[ ${rc} == 0 || ${rc} == 1 ]] || echo "warning: the lead's holds could not be read (exit ${rc}), so no lead-hold: line is shown" >&2
 }
 
 # running_conductors — this project's conductors in herdr, a name a line, in herdr's order: conduct-*
