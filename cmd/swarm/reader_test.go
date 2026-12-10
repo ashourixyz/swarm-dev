@@ -78,8 +78,8 @@ func TestReaderRefusals(t *testing.T) {
 		args       []string
 		want       string
 	}{
-		{"no form", home, []string{"_reader"}, "swarm: _reader takes a form (fm-list, plugin-repo, repo-dir, slug-list, story-deps), and was given none\n"},
-		{"an unknown form", home, []string{"_reader", "plugin-version"}, "swarm: _reader has no form 'plugin-version' (forms: fm-list, plugin-repo, repo-dir, slug-list, story-deps)\n"},
+		{"no form", home, []string{"_reader"}, "swarm: _reader takes a form (fm-list, plugin-repo, pr-stories, repo-dir, slug-list, stories-prs, story-deps), and was given none\n"},
+		{"an unknown form", home, []string{"_reader", "plugin-version"}, "swarm: _reader has no form 'plugin-version' (forms: fm-list, plugin-repo, pr-stories, repo-dir, slug-list, stories-prs, story-deps)\n"},
 		{"an argument after plugin-repo", home, []string{"_reader", "plugin-repo", "x"}, "swarm: _reader plugin-repo takes no arguments, and was given 1\n"},
 		{"no home", "", []string{"_reader", "plugin-repo"}, "swarm: _reader plugin-repo needs the frame's home (SWARMDEV_HOME), the plugin root plugin.json is under\n"},
 	} {
