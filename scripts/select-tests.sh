@@ -6,6 +6,9 @@
 # --run runs --known's list through make test, 4 at a time, or says there is none to run
 # (select_tests.py says why on stderr), as on a branch whose only commits since origin last had it are
 # clean merges of origin/main. It never runs the full suite; make test with no TESTS does.
+# --run runs nothing when --known's list is over SELECT_TESTS_LOCAL_LIMIT_PCT percent of tests/*_test.sh
+# (50 by default; a test sets it): it prints `local run skipped: <n> of <m> test files selected, over <limit>`
+# and the changed files that pulled in the most, and exits 0, as CI's full run covers the selection.
 # --run --docker runs the same list through make test-docker, in a Linux container, in place of make test.
 # Before its tests, --run on a story/<slug> branch that changes a .go file runs the Go siblings check
 # (go_siblings_check below), and fails when HEAD does not build merged with a ref it names.
@@ -130,5 +133,20 @@ if [[ -z "${tests}" ]]; then
   exit 0
 fi
 cd "$(git rev-parse --show-toplevel)" || exit 1
+limit_pct="${SELECT_TESTS_LOCAL_LIMIT_PCT:-50}"
+if [[ ! "${limit_pct}" =~ ^[0-9]+$ ]]; then
+  echo "select-tests: SELECT_TESTS_LOCAL_LIMIT_PCT must be a whole number of percent, not '${limit_pct}'" >&2
+  exit 2
+fi
+selected="$(printf '%s\n' "${tests}" | wc -l | tr -d ' ')"
+total="$(printf '%s\n' tests/*_test.sh | wc -l | tr -d ' ')"
+if (( selected * 100 > limit_pct * total )); then
+  echo "local run skipped: ${selected} of ${total} test files selected, over ${limit_pct}%; CI's full run covers them"
+  echo "the changed files that pulled in the most tests:"
+  python3 "${here}/select_tests.py" --pulls | head -3 | while IFS=$'\t' read -r count path; do
+    echo "  ${path}: ${count} test files"
+  done
+  exit 0
+fi
 unset SHARD   # a SHARD from the caller would run only part of the selection
 exec make "${target}" TESTS="${tests//$'\n'/ }" JOBS=4

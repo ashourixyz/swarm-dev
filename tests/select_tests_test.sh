@@ -35,6 +35,8 @@ SEL="${REPO}/scripts/select-tests.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 export CLAUDE_CONFIG_DIR="${tmp}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 export HOME="${tmp}/home"   # the slow-machine cases start top-level runs: no ~/.swarm/test-cap of the real one
+# The fixtures hold a few test files, so one selected file is over the default limit: every case but the limit's own runs with it off.
+export SELECT_TESTS_LOCAL_LIMIT_PCT=100
 trap 'rm -rf "${tmp}"' EXIT
 G="${tmp}/repo"; fails=0
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
@@ -626,6 +628,36 @@ check "a merge of the base whose conflict the builder resolved runs the tests" "
 # shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
 check "AGENTS.md says --run builds the branch merged with each _go-siblings ref first" \
   "$(grep -c '^On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints' "${REPO}/AGENTS.md" || true)" 1
+
+# The local limit: --run leaves a selection over SELECT_TESTS_LOCAL_LIMIT_PCT percent (50 by default) of the
+# tests/*_test.sh files to CI, prints the counts and the changed files that pulled in the most, and runs
+# no test. If the check goes, or runs on the wrong count or the wrong side of the limit, a case below goes red.
+L="${tmp}/limit"; mkdir -p "${L}/scripts" "${L}/tests"; git init -q -b main "${L}"
+printf 'big.txt\ttests/a_test.sh tests/b_test.sh tests/c_test.sh\nhalf.txt\ttests/a_test.sh tests/b_test.sh\nsmall.txt\ttests/d_test.sh\n' > "${L}/scripts/test-map.tsv"
+for t in a b c d; do echo 'echo floor' > "${L}/tests/${t}_test.sh"; done
+echo base > "${L}/big.txt"; echo base > "${L}/half.txt"; echo base > "${L}/small.txt"
+git -C "${L}" add -A && git -C "${L}" commit -qm base && git -C "${L}" update-ref refs/remotes/origin/main HEAD
+# lim_run <changed files> [env assignment] — --run's output and exit status, and whether make ran.
+lim_run() {
+  git -C "${L}" checkout -q -f -B case origin/main; git -C "${L}" clean -qfd
+  local f; for f in $1; do echo 1 >> "${L}/${f}"; done
+  rm -f "${tmp}/make.args"
+  local out rc
+  out="$(cd "${L}" && env -u SELECT_TESTS_LOCAL_LIMIT_PCT "${2:-X=1}" PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  echo "${out}|rc ${rc}|$([[ -e "${tmp}/make.args" ]] && echo ran || echo 'no make')"
+}
+check "a selection of 3 of 4 test files is over the default 50%: no test runs, the counts and the file are named, exit 0" "$(lim_run big.txt)" \
+  "$(printf '%s\n' "local run skipped: 3 of 4 test files selected, over 50%; CI's full run covers them" \
+  "the changed files that pulled in the most tests:" "  big.txt: 3 test files")|rc 0|no make"
+check "a selection of exactly half is not over the limit: it runs" "$(lim_run half.txt | sed 's/ *TESTS.*//')" "|rc 0|ran"
+check "a selection of 1 of 4 runs as before" "$(lim_run small.txt)" "|rc 0|ran"
+check "SELECT_TESTS_LOCAL_LIMIT_PCT=20 lowers the limit: 1 of 4 is over it and runs nothing" \
+  "$(lim_run small.txt SELECT_TESTS_LOCAL_LIMIT_PCT=20 | head -1)" "local run skipped: 1 of 4 test files selected, over 20%; CI's full run covers them"
+check "SELECT_TESTS_LOCAL_LIMIT_PCT=100 raises it: 3 of 4 runs" "$(lim_run big.txt SELECT_TESTS_LOCAL_LIMIT_PCT=100 | sed 's/ *TESTS.*//')" "|rc 0|ran"
+check "the files that pulled in the most come first, three at most" "$(lim_run 'big.txt half.txt small.txt' | sed -n '3,$p')" \
+  "$(printf '%s\n' "  big.txt: 3 test files" "  half.txt: 2 test files" "  small.txt: 1 test files")|rc 0|no make"
+check "a limit that is not a whole number is refused and runs nothing" "$(lim_run small.txt SELECT_TESTS_LOCAL_LIMIT_PCT=half)" \
+  "select-tests: SELECT_TESTS_LOCAL_LIMIT_PCT must be a whole number of percent, not 'half'|rc 2|no make"
 
 # --check-map, on a map with no row for any of these, then on one that lists a missing test.
 M="${tmp}/map"; mkdir -p "${M}/scripts"; git init -q "${M}"
