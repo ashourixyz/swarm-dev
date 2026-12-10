@@ -1,0 +1,1248 @@
+{
+ "python": "3.14.7",
+ "git": "git version 2.54.0 (Apple Git-157)",
+ "cases": [
+  {
+   "name": "a conflict: merge-tree exits 1 and names the files",
+   "steps": [
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/conflict",
+     "oid": "7c742b7bbe6d5049d3626acda0a11e2e786379a5"
+    }
+   ],
+   "results": [
+    [
+     "conflict",
+     [
+      "a.txt",
+      "z.txt"
+     ],
+     ""
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/conflict",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "7c742b7bbe6d5049d3626acda0a11e2e786379a5"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "b4917eaf9b5071da04800176357ec4cdcc890ffc a13419607dfe417f67c3f0fc606608d6448175c1 1a005d5725793dd672a4d5c8b8e2c6977efec5ba\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/conflict",
+     "args": [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "--end-of-options",
+      "a13419607dfe417f67c3f0fc606608d6448175c1",
+      "1a005d5725793dd672a4d5c8b8e2c6977efec5ba"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 1,
+     "stdout": "914c961d7b59c8732dd788d69d99fc5700c24799\u0000a.txt\u0000z.txt\u0000",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "a hand fix on the PR's path is a conflict on it",
+   "steps": [
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/hand",
+     "oid": "383b4a740a3fca9eadc803b1b68d55ad898fb8b3"
+    }
+   ],
+   "results": [
+    [
+     "conflict",
+     [
+      "f.txt"
+     ],
+     ""
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/hand",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "383b4a740a3fca9eadc803b1b68d55ad898fb8b3"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "7ea36b257f82244ca1fd5c157cd1a75f3990a59e 0c660880ac476bdfb4d6006074396a81e3d46a46 923707f26898a87f2677695524098736105dcf34\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/hand",
+     "args": [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "--end-of-options",
+      "0c660880ac476bdfb4d6006074396a81e3d46a46",
+      "923707f26898a87f2677695524098736105dcf34"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "5add02a583063bb1139aceb135b2291244e78926\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/hand",
+     "args": [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      "--end-of-options",
+      "5add02a583063bb1139aceb135b2291244e78926",
+      "7ea36b257f82244ca1fd5c157cd1a75f3990a59e"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "f.txt\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/hand",
+     "args": [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      "--end-of-options",
+      "923707f26898a87f2677695524098736105dcf34",
+      "7ea36b257f82244ca1fd5c157cd1a75f3990a59e"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "f.txt\u0000",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "another strategy's clean merge, off the PR's paths, is not a conflict",
+   "steps": [
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/other",
+     "oid": "68e7b7500b50610b157a49c9c1295ba92ec51187"
+    }
+   ],
+   "results": [
+    [
+     "behind",
+     [],
+     ""
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/other",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "68e7b7500b50610b157a49c9c1295ba92ec51187"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "867f952e649836d36a4de56eba62ff372c98afb7 ce02d4d0431c3160a7050baa9798f7c4593bc3d9 87502ad4ed8151e44c7dbf8730c16afa3fa2cc43\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/other",
+     "args": [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "--end-of-options",
+      "ce02d4d0431c3160a7050baa9798f7c4593bc3d9",
+      "87502ad4ed8151e44c7dbf8730c16afa3fa2cc43"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "d65de13840e55f7d9efbe346aceb6dce3873e2eb\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/other",
+     "args": [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      "--end-of-options",
+      "d65de13840e55f7d9efbe346aceb6dce3873e2eb",
+      "867f952e649836d36a4de56eba62ff372c98afb7"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "p.txt\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/other",
+     "args": [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      "--end-of-options",
+      "87502ad4ed8151e44c7dbf8730c16afa3fa2cc43",
+      "867f952e649836d36a4de56eba62ff372c98afb7"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "q.txt\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/other",
+     "args": [
+      "merge-base",
+      "--is-ancestor",
+      "--end-of-options",
+      "87502ad4ed8151e44c7dbf8730c16afa3fa2cc43",
+      "ce02d4d0431c3160a7050baa9798f7c4593bc3d9"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 1,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "behind: a clean merge, and the base had a commit the branch lacked",
+   "steps": [
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/behind",
+     "oid": "2b592149ae3e1afd9955abe0d1b0a69ddc661210"
+    }
+   ],
+   "results": [
+    [
+     "behind",
+     [],
+     ""
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/behind",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "2b592149ae3e1afd9955abe0d1b0a69ddc661210"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "5add02a583063bb1139aceb135b2291244e78926 0c660880ac476bdfb4d6006074396a81e3d46a46 923707f26898a87f2677695524098736105dcf34\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/behind",
+     "args": [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "--end-of-options",
+      "0c660880ac476bdfb4d6006074396a81e3d46a46",
+      "923707f26898a87f2677695524098736105dcf34"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "5add02a583063bb1139aceb135b2291244e78926\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/behind",
+     "args": [
+      "merge-base",
+      "--is-ancestor",
+      "--end-of-options",
+      "923707f26898a87f2677695524098736105dcf34",
+      "0c660880ac476bdfb4d6006074396a81e3d46a46"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 1,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "neither: the base was already in the branch",
+   "steps": [
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/neither",
+     "oid": "3042655fed3a9e319e7242d738862dc8a789158d"
+    }
+   ],
+   "results": [
+    [
+     "neither",
+     [],
+     ""
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/neither",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "3042655fed3a9e319e7242d738862dc8a789158d"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "64db66af9e3e613d7b8cb3b3b60babadf341f5d3 1525c841dd179836ebeab8d67ef27fe13efb596d df541c522d4d61dbcaa40bae938179985bdc5750\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/neither",
+     "args": [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "--end-of-options",
+      "1525c841dd179836ebeab8d67ef27fe13efb596d",
+      "df541c522d4d61dbcaa40bae938179985bdc5750"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "64db66af9e3e613d7b8cb3b3b60babadf341f5d3\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/neither",
+     "args": [
+      "merge-base",
+      "--is-ancestor",
+      "--end-of-options",
+      "df541c522d4d61dbcaa40bae938179985bdc5750",
+      "1525c841dd179836ebeab8d67ef27fe13efb596d"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "a one-parent merge is unread",
+   "steps": [
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/single",
+     "oid": "9dfd4d3cf466bcc344d761836a4d5b867e8621d3"
+    }
+   ],
+   "results": [
+    [
+     "unread",
+     [],
+     "9dfd4d3cf466: 1 parent(s), not a merge of two"
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/single",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "9dfd4d3cf466bcc344d761836a4d5b867e8621d3"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "8e321b9bd85d412c540731ce3dab6fd82258d0b9 df541c522d4d61dbcaa40bae938179985bdc5750\n",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "a sha that needs the fetch: fetched once for the PR, then read",
+   "steps": [
+    {
+     "do": "pr",
+     "root": "/tmp/mergeins/fetch",
+     "repo": "O/r",
+     "n": "7"
+    },
+    {
+     "do": "missing",
+     "oid": "923707f26898a87f2677695524098736105dcf34"
+    },
+    {
+     "do": "missing",
+     "oid": "2b592149ae3e1afd9955abe0d1b0a69ddc661210"
+    },
+    {
+     "do": "missing",
+     "oid": "0123456789abcdef0123456789abcdef01234567"
+    },
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/fetch",
+     "oid": "2b592149ae3e1afd9955abe0d1b0a69ddc661210"
+    }
+   ],
+   "results": [
+    null,
+    null,
+    null,
+    "0123456789ab: not in /tmp/mergeins/fetch",
+    [
+     "behind",
+     [],
+     ""
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "https://github.com/o/r.git\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "923707f26898a87f2677695524098736105dcf34^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "2b592149ae3e1afd9955abe0d1b0a69ddc661210^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name 2b592149ae3e1afd9955abe0d1b0a69ddc661210^{commit}\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "fetch",
+      "-q",
+      "--no-write-fetch-head",
+      "origin",
+      "refs/pull/7/head"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "2b592149ae3e1afd9955abe0d1b0a69ddc661210^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "0123456789abcdef0123456789abcdef01234567^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name 0123456789abcdef0123456789abcdef01234567^{commit}\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "2b592149ae3e1afd9955abe0d1b0a69ddc661210"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "5add02a583063bb1139aceb135b2291244e78926 0c660880ac476bdfb4d6006074396a81e3d46a46 923707f26898a87f2677695524098736105dcf34\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "--end-of-options",
+      "0c660880ac476bdfb4d6006074396a81e3d46a46",
+      "923707f26898a87f2677695524098736105dcf34"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "5add02a583063bb1139aceb135b2291244e78926\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fetch",
+     "args": [
+      "merge-base",
+      "--is-ancestor",
+      "--end-of-options",
+      "923707f26898a87f2677695524098736105dcf34",
+      "0c660880ac476bdfb4d6006074396a81e3d46a46"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 1,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": [
+    "merge ins: fetched refs/pull/7/head into /tmp/mergeins/fetch"
+   ]
+  },
+  {
+   "name": "a fetch that fails is tried once for the PR",
+   "steps": [
+    {
+     "do": "pr",
+     "root": "/tmp/mergeins/fails",
+     "repo": "o/r",
+     "n": "8"
+    },
+    {
+     "do": "missing",
+     "oid": "2b592149ae3e1afd9955abe0d1b0a69ddc661210"
+    },
+    {
+     "do": "missing",
+     "oid": "0123456789abcdef0123456789abcdef01234567"
+    },
+    {
+     "do": "pr",
+     "root": "/tmp/mergeins/fails",
+     "repo": "o/r",
+     "n": "9"
+    },
+    {
+     "do": "missing",
+     "oid": "0123456789abcdef0123456789abcdef01234567"
+    }
+   ],
+   "results": [
+    null,
+    "2b592149ae3e: not in /tmp/mergeins/fails: git fetch origin refs/pull/8/head: fatal: couldn't find remote ref refs/pull/8/head",
+    "0123456789ab: not in /tmp/mergeins/fails: git fetch origin refs/pull/8/head: fatal: couldn't find remote ref refs/pull/8/head",
+    null,
+    "0123456789ab: not in /tmp/mergeins/fails: git fetch origin refs/pull/9/head: fatal: couldn't find remote ref refs/pull/9/head"
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/fails",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "https://github.com/o/r.git\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fails",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "2b592149ae3e1afd9955abe0d1b0a69ddc661210^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name 2b592149ae3e1afd9955abe0d1b0a69ddc661210^{commit}\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fails",
+     "args": [
+      "fetch",
+      "-q",
+      "--no-write-fetch-head",
+      "origin",
+      "refs/pull/8/head"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: couldn't find remote ref refs/pull/8/head\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fails",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "0123456789abcdef0123456789abcdef01234567^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name 0123456789abcdef0123456789abcdef01234567^{commit}\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fails",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "https://github.com/o/r.git\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fails",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "0123456789abcdef0123456789abcdef01234567^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name 0123456789abcdef0123456789abcdef01234567^{commit}\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fails",
+     "args": [
+      "fetch",
+      "-q",
+      "--no-write-fetch-head",
+      "origin",
+      "refs/pull/9/head"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: couldn't find remote ref refs/pull/9/head\n",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "a fork's origin is never fetched from",
+   "steps": [
+    {
+     "do": "origin",
+     "root": "/tmp/mergeins/fork"
+    },
+    {
+     "do": "pr",
+     "root": "/tmp/mergeins/fork",
+     "repo": "o/r",
+     "n": "7"
+    },
+    {
+     "do": "missing",
+     "oid": "2b592149ae3e1afd9955abe0d1b0a69ddc661210"
+    },
+    {
+     "do": "missing",
+     "oid": "0123456789abcdef0123456789abcdef01234567"
+    },
+    {
+     "do": "origin",
+     "root": "/tmp/mergeins/gitlab"
+    },
+    {
+     "do": "origin",
+     "root": "/tmp/mergeins/ssh"
+    },
+    {
+     "do": "origin",
+     "root": "/tmp/mergeins/none"
+    }
+   ],
+   "results": [
+    "fork/r",
+    null,
+    "2b592149ae3e: not in /tmp/mergeins/fork: its origin is not github.com/o/r",
+    "0123456789ab: not in /tmp/mergeins/fork: its origin is not github.com/o/r",
+    "",
+    "o/r",
+    ""
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/fork",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "git@github.com:Fork/r.git\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fork",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "git@github.com:Fork/r.git\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fork",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "2b592149ae3e1afd9955abe0d1b0a69ddc661210^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name 2b592149ae3e1afd9955abe0d1b0a69ddc661210^{commit}\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/fork",
+     "args": [
+      "cat-file",
+      "-e",
+      "--end-of-options",
+      "0123456789abcdef0123456789abcdef01234567^{commit}"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 128,
+     "stdout": "",
+     "stderr": "fatal: Not a valid object name 0123456789abcdef0123456789abcdef01234567^{commit}\n",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/gitlab",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "https://gitlab.com/o/r.git\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/ssh",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "ssh://git@github.com/O/R/\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/none",
+     "args": [
+      "config",
+      "--get",
+      "remote.origin.url"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 1,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": false
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "a diff that times out leaves it unread, and the second diff never runs",
+   "steps": [
+    {
+     "do": "cause",
+     "root": "/tmp/mergeins/timeout",
+     "oid": "383b4a740a3fca9eadc803b1b68d55ad898fb8b3"
+    }
+   ],
+   "results": [
+    [
+     "unread",
+     [],
+     "383b4a740a3f: git diff: over 60 s"
+    ]
+   ],
+   "calls": [
+    {
+     "dir": "/tmp/mergeins/timeout",
+     "args": [
+      "log",
+      "-1",
+      "--format=%T %P",
+      "--end-of-options",
+      "383b4a740a3fca9eadc803b1b68d55ad898fb8b3"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "7ea36b257f82244ca1fd5c157cd1a75f3990a59e 0c660880ac476bdfb4d6006074396a81e3d46a46 923707f26898a87f2677695524098736105dcf34\n",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/timeout",
+     "args": [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      "--end-of-options",
+      "0c660880ac476bdfb4d6006074396a81e3d46a46",
+      "923707f26898a87f2677695524098736105dcf34"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": 0,
+     "stdout": "5add02a583063bb1139aceb135b2291244e78926\u0000",
+     "stderr": "",
+     "timed_out": false
+    },
+    {
+     "dir": "/tmp/mergeins/timeout",
+     "args": [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      "--end-of-options",
+      "5add02a583063bb1139aceb135b2291244e78926",
+      "7ea36b257f82244ca1fd5c157cd1a75f3990a59e"
+     ],
+     "seconds": 60,
+     "env": {
+      "GIT_TERMINAL_PROMPT": "0",
+      "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"
+     },
+     "stdin_devnull": true,
+     "code": -1,
+     "stdout": "",
+     "stderr": "",
+     "timed_out": true
+    }
+   ],
+   "notes": []
+  },
+  {
+   "name": "headlines by outcomes' base_merge rule",
+   "steps": [
+    {
+     "do": "base_merge",
+     "headline": "Merge origin/main into story/x",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge branch 'main' into story/x",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge remote-tracking branch 'origin/main' into x",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge origin/dev into x",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge branch 'dev' of github.com:o/r into x",
+     "base": "dev"
+    },
+    {
+     "do": "base_merge",
+     "headline": "merge origin/main into x",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge pull request #3 from o/main",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge main",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge ",
+     "base": ""
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge 'origin/main'",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge  origin/main",
+     "base": "main"
+    },
+    {
+     "do": "base_merge",
+     "headline": "Merge origin/origin/main",
+     "base": "origin/main"
+    }
+   ],
+   "results": [
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true
+   ],
+   "calls": [],
+   "notes": []
+  }
+ ]
+}
