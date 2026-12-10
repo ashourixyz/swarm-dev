@@ -1160,6 +1160,7 @@ Its reads of herdr, gh and Claude Code's session list share 30 s, counted from w
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
 The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then each repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest read.
+A repo whose name `.swarm/repo-names` keeps for its origin URL has no `gh repo view` among them, as under `swarm.sh watch`.
 It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.

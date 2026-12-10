@@ -893,9 +893,10 @@ conductors_queued() {
 # (origin_read), all at once; then, from those answers, each repo's open PRs (queued_read), all at once.
 # unlisted_prs' list is not among them: conductors_queued waits for these, and conduct_ready's reads
 # come after it, so a stalled list of the user's own PRs would cut them. A repo whose scope, dir or
-# origin cannot be read is left to queued_lines, which says so, and so is one whose name
-# .swarm/repo-names keeps (repo_name), which repo_slug reads with no gh call. With the report cache off
+# origin cannot be read is left to queued_lines, which says so. With the report cache off
 # (REPORT_CACHE_RUN empty) it reads nothing, as its answers would not be kept.
+# A repo whose name .swarm/repo-names keeps (repo_name) has no origin read here either: repo_slug
+# prints that name with no gh call, so reading its origin would be a gh repo view nothing uses.
 queued_prefetch() {
   local c names="" name src origin r
   [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 0
