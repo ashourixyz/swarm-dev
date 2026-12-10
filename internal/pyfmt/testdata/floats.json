@@ -1,0 +1,704 @@
+{
+ "python": "3.14.7",
+ "float": [
+  {
+   "text": "1_0",
+   "out": "10.0"
+  },
+  {
+   "text": "1__0",
+   "error": "could not convert string to float: '1__0'"
+  },
+  {
+   "text": " 2.5 ",
+   "out": "2.5"
+  },
+  {
+   "text": "-inf",
+   "out": "-inf"
+  },
+  {
+   "text": "NaN",
+   "out": "nan"
+  },
+  {
+   "text": "1e3",
+   "out": "1000.0"
+  },
+  {
+   "text": "",
+   "error": "could not convert string to float: ''"
+  },
+  {
+   "text": "x",
+   "error": "could not convert string to float: 'x'"
+  },
+  {
+   "text": "+nan",
+   "out": "nan"
+  },
+  {
+   "text": "-nan",
+   "out": "-nan"
+  },
+  {
+   "text": "1e",
+   "error": "could not convert string to float: '1e'"
+  },
+  {
+   "text": "1.",
+   "out": "1.0"
+  },
+  {
+   "text": ".",
+   "error": "could not convert string to float: '.'"
+  },
+  {
+   "text": ".5",
+   "out": "0.5"
+  },
+  {
+   "text": "\u2003 1 ",
+   "out": "1.0"
+  },
+  {
+   "text": "\u0663",
+   "out": "3.0"
+  },
+  {
+   "text": "1_e5",
+   "error": "could not convert string to float: '1_e5'"
+  },
+  {
+   "text": "1e1_0",
+   "out": "10000000000.0"
+  },
+  {
+   "text": "_1",
+   "error": "could not convert string to float: '_1'"
+  },
+  {
+   "text": "1_",
+   "error": "could not convert string to float: '1_'"
+  },
+  {
+   "text": "infinity",
+   "out": "inf"
+  },
+  {
+   "text": "+Infinity",
+   "out": "inf"
+  },
+  {
+   "text": "INF",
+   "out": "inf"
+  },
+  {
+   "text": "infinit",
+   "error": "could not convert string to float: 'infinit'"
+  },
+  {
+   "text": "0x1",
+   "error": "could not convert string to float: '0x1'"
+  },
+  {
+   "text": "1e400",
+   "out": "inf"
+  },
+  {
+   "text": "-1e400",
+   "out": "-inf"
+  },
+  {
+   "text": "1e-400",
+   "out": "0.0"
+  },
+  {
+   "text": "\u001c1",
+   "error": "could not convert string to float: '\\x1c1'"
+  },
+  {
+   "text": "1\u0000",
+   "error": "could not convert string to float: '1\\x00'"
+  },
+  {
+   "text": "i_nf",
+   "error": "could not convert string to float: 'i_nf'"
+  },
+  {
+   "text": "1_.5",
+   "error": "could not convert string to float: '1_.5'"
+  },
+  {
+   "text": "1._5",
+   "error": "could not convert string to float: '1._5'"
+  },
+  {
+   "text": "inf_",
+   "error": "could not convert string to float: 'inf_'"
+  },
+  {
+   "text": "1\u00a0",
+   "out": "1.0"
+  },
+  {
+   "text": "nan(1)",
+   "error": "could not convert string to float: 'nan(1)'"
+  },
+  {
+   "text": "+-1",
+   "error": "could not convert string to float: '+-1'"
+  },
+  {
+   "text": "- 1",
+   "error": "could not convert string to float: '- 1'"
+  },
+  {
+   "text": "-0",
+   "out": "-0.0"
+  },
+  {
+   "text": "0.1",
+   "out": "0.1"
+  },
+  {
+   "text": "2.675",
+   "out": "2.675"
+  },
+  {
+   "text": "\u007f1",
+   "error": "could not convert string to float: '\\x7f1'"
+  },
+  {
+   "text": "1e+05",
+   "out": "100000.0"
+  },
+  {
+   "text": "1E-2",
+   "out": "0.01"
+  },
+  {
+   "text": "\t\n1\r\u000b\f",
+   "out": "1.0"
+  },
+  {
+   "text": "00012",
+   "out": "12.0"
+  },
+  {
+   "text": "1.7976931348623157e308",
+   "out": "1.7976931348623157e+308"
+  },
+  {
+   "text": "1.7976931348623159e308",
+   "out": "inf"
+  },
+  {
+   "text": "4.9e-324",
+   "out": "5e-324"
+  },
+  {
+   "text": "2.5e-324",
+   "out": "5e-324"
+  },
+  {
+   "text": "123456789012345678901234567890",
+   "out": "1.2345678901234568e+29"
+  },
+  {
+   "text": "\u0661\u0662.\u0663",
+   "out": "12.3"
+  }
+ ],
+ "round": [
+  {
+   "value": "0.25",
+   "places": 1,
+   "out": "0.2"
+  },
+  {
+   "value": "0.25",
+   "places": 2,
+   "out": "0.25"
+  },
+  {
+   "value": "0.35",
+   "places": 1,
+   "out": "0.3"
+  },
+  {
+   "value": "0.35",
+   "places": 2,
+   "out": "0.35"
+  },
+  {
+   "value": "2.675",
+   "places": 1,
+   "out": "2.7"
+  },
+  {
+   "value": "2.675",
+   "places": 2,
+   "out": "2.67"
+  },
+  {
+   "value": "-0.04",
+   "places": 1,
+   "out": "-0.0"
+  },
+  {
+   "value": "0.5",
+   "places": 0,
+   "out": "0.0"
+  },
+  {
+   "value": "-0.5",
+   "places": 0,
+   "out": "-0.0"
+  },
+  {
+   "value": "1.5",
+   "places": 0,
+   "out": "2.0"
+  },
+  {
+   "value": "2.5",
+   "places": 0,
+   "out": "2.0"
+  },
+  {
+   "value": "1e+300",
+   "places": 3,
+   "out": "1e+300"
+  },
+  {
+   "value": "1.7976931348623157e+308",
+   "places": 0,
+   "out": "1.7976931348623157e+308"
+  },
+  {
+   "value": "0.125",
+   "places": 2,
+   "out": "0.12"
+  },
+  {
+   "value": "-2.675",
+   "places": 2,
+   "out": "-2.67"
+  },
+  {
+   "value": "5e-324",
+   "places": 0,
+   "out": "0.0"
+  },
+  {
+   "value": "5e-324",
+   "places": 400,
+   "out": "5e-324"
+  },
+  {
+   "value": "0.1",
+   "places": 30,
+   "out": "0.1"
+  },
+  {
+   "value": "inf",
+   "places": 1,
+   "out": "inf"
+  },
+  {
+   "value": "-inf",
+   "places": 2,
+   "out": "-inf"
+  },
+  {
+   "value": "nan",
+   "places": 1,
+   "out": "nan"
+  },
+  {
+   "value": "-0.0",
+   "places": 1,
+   "out": "-0.0"
+  },
+  {
+   "value": "1234.5678",
+   "places": 0,
+   "out": "1235.0"
+  },
+  {
+   "value": "3.14159",
+   "places": 3,
+   "out": "3.142"
+  }
+ ],
+ "mean": [
+  {
+   "values": [
+    "1",
+    "2"
+   ],
+   "out": "1.5"
+  },
+  {
+   "values": [
+    "1",
+    "2",
+    "2"
+   ],
+   "out": "1.6666666666666667"
+  },
+  {
+   "values": [
+    "7"
+   ],
+   "out": "7.0"
+  },
+  {
+   "values": [
+    "9007199254740993",
+    "0",
+    "0"
+   ],
+   "out": "3002399751580331.0"
+  },
+  {
+   "values": [
+    "4611686018427387904",
+    "4611686018427387904",
+    "4611686018427387904"
+   ],
+   "out": "4.611686018427388e+18"
+  },
+  {
+   "values": [
+    "100000000000000000000",
+    "1"
+   ],
+   "out": "5e+19"
+  },
+  {
+   "values": [],
+   "error": "mean requires at least one data point"
+  },
+  {
+   "values": [
+    "1",
+    "-1"
+   ],
+   "out": "0.0"
+  },
+  {
+   "values": [
+    "-1",
+    "0"
+   ],
+   "out": "-0.5"
+  },
+  {
+   "values": [
+    "1",
+    "0",
+    "0"
+   ],
+   "out": "0.3333333333333333"
+  },
+  {
+   "values": [
+    "-9223372036854775808",
+    "-9223372036854775808"
+   ],
+   "out": "-9.223372036854776e+18"
+  },
+  {
+   "values": [
+    "-100000000000000000000",
+    "3"
+   ],
+   "out": "-5e+19"
+  },
+  {
+   "values": [
+    "0"
+   ],
+   "out": "0.0"
+  },
+  {
+   "values": [
+    "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "1"
+   ],
+   "error": "integer division result too large for a float"
+  },
+  {
+   "values": [
+    "30000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "0",
+    "0"
+   ],
+   "error": "int too large to convert to float"
+  },
+  {
+   "values": [
+    "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792",
+    "0"
+   ],
+   "out": "8.98846567431158e+307"
+  },
+  {
+   "values": [
+    "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497791",
+    "0"
+   ],
+   "out": "8.988465674311579e+307"
+  },
+  {
+   "values": [
+    "9007199254740993",
+    "0"
+   ],
+   "out": "4503599627370496.0"
+  },
+  {
+   "values": [
+    "18014398509481987",
+    "0",
+    "0",
+    "0"
+   ],
+   "out": "4503599627370497.0"
+  },
+  {
+   "values": [
+    "5",
+    "7",
+    "11",
+    "13",
+    "17",
+    "19",
+    "23"
+   ],
+   "out": "13.571428571428571"
+  }
+ ],
+ "repr": [
+  {
+   "text": "x'y",
+   "out": "\"x'y\""
+  },
+  {
+   "text": "a\"b",
+   "out": "'a\"b'"
+  },
+  {
+   "text": "\t",
+   "out": "'\\t'"
+  },
+  {
+   "text": "\u00e9",
+   "out": "'\u00e9'"
+  },
+  {
+   "text": "'\"",
+   "out": "'\\'\"'"
+  },
+  {
+   "text": "back\\slash",
+   "out": "'back\\\\slash'"
+  },
+  {
+   "text": "\u007f",
+   "out": "'\\x7f'"
+  },
+  {
+   "text": "\u2028",
+   "out": "'\\u2028'"
+  },
+  {
+   "text": "\ud83d\ude00",
+   "out": "'\ud83d\ude00'"
+  },
+  {
+   "text": "\udb40\udc01",
+   "out": "'\\U000e0001'"
+  },
+  {
+   "text": "\u0000",
+   "out": "'\\x00'"
+  },
+  {
+   "text": "line\nbreak\r",
+   "out": "'line\\nbreak\\r'"
+  },
+  {
+   "text": "\u00a0",
+   "out": "'\\xa0'"
+  },
+  {
+   "text": "\u0663",
+   "out": "'\u0663'"
+  },
+  {
+   "text": "plain",
+   "out": "'plain'"
+  }
+ ],
+ "date": [
+  {
+   "text": "2026-10-01",
+   "out": "2026-10-01"
+  },
+  {
+   "text": "20261001",
+   "out": "2026-10-01"
+  },
+  {
+   "text": "2026-W40-3",
+   "out": "2026-09-30"
+  },
+  {
+   "text": "2026-10-01T09:00",
+   "error": "Invalid isoformat string: '2026-10-01T09:00'"
+  },
+  {
+   "text": "2026W403",
+   "out": "2026-09-30"
+  },
+  {
+   "text": "2026-W40",
+   "out": "2026-09-28"
+  },
+  {
+   "text": "2026W40",
+   "out": "2026-09-28"
+  },
+  {
+   "text": "2026100112",
+   "out": "2026-10-01"
+  },
+  {
+   "text": "2026W403xx",
+   "out": "2026-09-30"
+  },
+  {
+   "text": "0000-01-01",
+   "error": "year must be in 1..9999, not 0"
+  },
+  {
+   "text": "9999-12-31",
+   "out": "9999-12-31"
+  },
+  {
+   "text": "0001-01-01",
+   "out": "0001-01-01"
+  },
+  {
+   "text": "9999-W52-5",
+   "out": "9999-12-31"
+  },
+  {
+   "text": "9999-W52-6",
+   "error": "year must be in 1..9999, not 10000"
+  },
+  {
+   "text": "0001-W01-1",
+   "out": "0001-01-01"
+  },
+  {
+   "text": "2026-02-30",
+   "error": "day 30 must be in range 1..28 for month 2 in year 2026"
+  },
+  {
+   "text": "2024-02-29",
+   "out": "2024-02-29"
+  },
+  {
+   "text": "2026-02-29",
+   "error": "day 29 must be in range 1..28 for month 2 in year 2026"
+  },
+  {
+   "text": "2026-1001",
+   "error": "Invalid isoformat string: '2026-1001'"
+  },
+  {
+   "text": "202610-01",
+   "error": "Invalid isoformat string: '202610-01'"
+  },
+  {
+   "text": "2026-13-01",
+   "error": "month must be in 1..12, not 13"
+  },
+  {
+   "text": "2026-00-10",
+   "error": "month must be in 1..12, not 0"
+  },
+  {
+   "text": "2026-10-00",
+   "error": "day 0 must be in range 1..31 for month 10 in year 2026"
+  },
+  {
+   "text": "\uff12\uff10\uff12\uff16-10-01",
+   "error": "Invalid isoformat string: '\uff12\uff10\uff12\uff16-10-01'"
+  },
+  {
+   "text": "2026-W53-1",
+   "out": "2026-12-28"
+  },
+  {
+   "text": "2020-W53-1",
+   "out": "2020-12-28"
+  },
+  {
+   "text": "2015-W53-7",
+   "out": "2016-01-03"
+  },
+  {
+   "text": "2026-W00-1",
+   "error": "Invalid isoformat string: '2026-W00-1'"
+  },
+  {
+   "text": "2026-W40-0",
+   "error": "Invalid isoformat string: '2026-W40-0'"
+  },
+  {
+   "text": "2026-W40-8",
+   "error": "Invalid isoformat string: '2026-W40-8'"
+  },
+  {
+   "text": "2026-10-1x",
+   "error": "Invalid isoformat string: '2026-10-1x'"
+  },
+  {
+   "text": "2026-10/01",
+   "error": "Invalid isoformat string: '2026-10/01'"
+  },
+  {
+   "text": "2026-10-0\u0000",
+   "error": "Invalid isoformat string: '2026-10-0\\x00'"
+  },
+  {
+   "text": "2026-W4",
+   "error": "Invalid isoformat string: '2026-W4'"
+  },
+  {
+   "text": "2026-10",
+   "error": "Invalid isoformat string: '2026-10'"
+  },
+  {
+   "text": "",
+   "error": "Invalid isoformat string: ''"
+  },
+  {
+   "text": "2026W40-3",
+   "error": "Invalid isoformat string: '2026W40-3'"
+  },
+  {
+   "text": "2026-W403",
+   "error": "Invalid isoformat string: '2026-W403'"
+  },
+  {
+   "text": "2026-W40-30",
+   "error": "Invalid isoformat string: '2026-W40-30'"
+  }
+ ]
+}
