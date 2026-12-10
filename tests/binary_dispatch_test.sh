@@ -121,9 +121,11 @@ check "each of the three calls started _settings-load once, wrapper-fixture's be
 check "wrapper-fixture: the project, as config gives it" "$(grep '^project = ' <<< "${config}")" "$(grep '^project = ' <<< "${out}")"
 check "wrapper-fixture: the board, as config board_dir gives it" "board = ${board}" "$(grep '^board = ' <<< "${out}")"
 check "wrapper-fixture: the plugin root it runs from" "home = ${T}" "$(grep '^home = ' <<< "${out}")"
+check "wrapper-fixture: a board in a project with no .git is not in the repo, and its path is from the root" \
+  "board_rel = board/|board_in_repo = 0" "$(grep '^board_rel = ' <<< "${out}")|$(grep '^board_in_repo = ' <<< "${out}")"
 check "wrapper-fixture: its argument" "arg = t1" "$(grep '^arg = ' <<< "${out}")"
 check "wrapper-fixture: stdin, line by line" "stdin = one|stdin = two words" "$(grep '^stdin = ' <<< "${out}" | paste -sd '|' -)"
-settings="$(grep -Ev '^(project|board|home|arg|stdin) = ' <<< "${out}")"
+settings="$(grep -Ev '^(project|board|home|board_rel|board_in_repo|arg|stdin) = ' <<< "${out}")"
 check "wrapper-fixture: each key's value and source, as config gives them" \
   "$(grep -v '^project = ' <<< "${config}" | LC_ALL=C sort)" "$(LC_ALL=C sort <<< "${settings}")"
 check "wrapper-fixture: the config's own lines are among them" 3 "$(grep -c "(${P}/.claude/swarm/config:[123])\$" <<< "${settings}" || true)"
@@ -139,6 +141,25 @@ check "a failure with a line: the fields reach the line" "k=v two=a_b" "$(last_e
 sw "${T}" -- wrapper-fixture t3 --fail 3
 check "a failure with no line: exits 3" 3 "${rc}"
 check "a failure with no line: the outcome says the exit code" "t3|failed (exit 3)" "$(last_event 3)|$(last_event out)"
+
+# The board's place in the repo, as bash computes it (board_rel and BOARD_IN_REPO) and binary_run hands it
+# over: a board at the root (empty path, in the repo), in a subdirectory (docs/, in the repo) and outside
+# the repo (its full path, not in the repo). The project dir is swapped for each case, as sw runs from P.
+P_KEEP="${P}"
+for case in root subdir outside; do
+  P="${ROOT}/board-${case}"; mkdir -p "${P}/.claude/swarm" "${P}/.git"
+  case "${case}" in
+    root) bd="."; want_rel=""; want_in=1 ;;
+    subdir) bd="docs"; mkdir -p "${P}/docs"; want_rel="docs/"; want_in=1 ;;
+    outside) bd="${ROOT}/board-outside-dir"; mkdir -p "${bd}"; want_rel="$(cd "${bd}" && pwd -P)/"; want_in=0 ;;
+  esac
+  printf 'board_dir = %s\n' "${bd}" > "${P}/.claude/swarm/config"
+  sw "${T}" -- wrapper-fixture t-board-"${case}"
+  check "board ${case}: exits 0" 0 "${rc}"
+  check "board ${case}: board_rel and board_in_repo reach the binary" "board_rel = ${want_rel}|board_in_repo = ${want_in}" \
+    "$(grep '^board_rel = ' <<< "${out}")|$(grep '^board_in_repo = ' <<< "${out}")"
+done
+P="${P_KEEP}"
 
 # SWARM_FORBID_PROJECT naming the project: refused before the binary starts.
 was="$(starts)"

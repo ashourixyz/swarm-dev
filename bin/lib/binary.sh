@@ -382,16 +382,19 @@ binary_exe() {
 # binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
 # and return its exit code. stdin passes through. It hands over the frame (cmd/swarm/frame.go): SWARMDEV_HOME,
-# SWARMDEV_PROJECT, SWARMDEV_BOARD, and each CONFIG_KEYS key as SWARMDEV_CFG_<key> and SWARMDEV_SRC_<key>,
+# SWARMDEV_PROJECT, SWARMDEV_BOARD, SWARMDEV_BOARD_REL (board_rel's output: the board's path from the
+# project root with a trailing /, empty for a board at the root, its full path for one outside) and
+# SWARMDEV_BOARD_IN_REPO (BOARD_IN_REPO: 1 or 0), and each CONFIG_KEYS key as SWARMDEV_CFG_<key> and SWARMDEV_SRC_<key>,
 # valued as `swarm.sh config` shows them (board_dir and repos_dir resolved). The die file and the fields
 # file pass only at the command's own level, as die() and event_fields keep them. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
 # swarm.sh the binary runs never takes its parent's die file or settings. Only swarm.sh calls it: its
 # dispatch for a marked command, and a command's bash for a helper entry (require_trusted in
-# bin/lib/agents.sh runs _require-trusted). It needs die, CONFIG_KEYS and the settings.
+# bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the settings.
 binary_run() {
-  local bin die_file="" fields_file="" key v n
+  local bin die_file="" fields_file="" key v n rel
   bin="$(binary_exe 2>&1)" || die "${bin}"
+  rel="$(board_rel)"
   if [[ -n "${DIE_FILE}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]]; then
     die_file="${DIE_FILE}"
     [[ -z "${EV_FIELDS_FILE}" || "${DIE_FILE}" != "${EV_ERR}" ]] || fields_file="${EV_FIELDS_FILE}"
@@ -401,6 +404,7 @@ binary_run() {
       case "${n}" in SWARMDEV_CFG_*|SWARMDEV_SRC_*) unset "${n}" ;; esac
     done
     export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" \
+      SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
       SWARMDEV_DIE_FILE="${die_file}" SWARMDEV_FIELDS_FILE="${fields_file}"
     for key in ${CONFIG_KEYS}; do
       # As show_config gives them.
