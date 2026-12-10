@@ -2010,10 +2010,11 @@ stage_of() {
   else echo bad; fi
 }
 
-# first_slug <value> — the first slug slug_list finds in a front-matter value, or - for none.
+# first_slug <value> — the first slug slug_list finds in a front-matter value, or - for none. An
+# empty value names no slug, so it starts no binary: release_stage reads every epic's parent: with it.
 first_slug() {
-  local v
-  read -r v _ <<< "$(slug_list "$1")" || true
+  local v=""
+  [[ -z "$1" ]] || read -r v _ <<< "$(slug_list "$1")" || true
   echo "${v:--}"
 }
 
