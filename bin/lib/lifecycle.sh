@@ -7698,7 +7698,9 @@ watch_lines() {
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
 # lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
 # wait ends 0 on anything but idle or done (auth, waiting, gone, stepped up: or stepping up:), so
-# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. On a conductor,
+# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. Its wait_agent
+# runs with WAIT_IDLE set, so a builder whose turn is over as tell reads it (turn_idle) ends the wait
+# idle, though background shells keep its session busy. On a conductor,
 # --idle also ends the wait with idle or done, report or not, once its turn is over with no background task live
 # (wait_conductor's idle, turn_stopped). --past <sha>,
 # on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
@@ -7735,7 +7737,7 @@ wait_command() {
     return "${rc}"
   elif [[ -z "${idle}" ]]; then wait_agent "${n}" "${2:-3600000}" "${stall}"
   else
-    rc=0; out="$(wait_agent "${n}" "${2:-3600000}" "${stall}")" || rc=$?
+    rc=0; out="$(WAIT_IDLE=idle wait_agent "${n}" "${2:-3600000}" "${stall}")" || rc=$?
     [[ -z "${out}" ]] || printf '%s\n' "${out}"
     [[ ${rc} -eq 0 ]] || return "${rc}"
     [[ "${out##*$'\n'}" =~ ^(idle|done)$ ]] || return "${WAIT_NOT_IDLE}"
