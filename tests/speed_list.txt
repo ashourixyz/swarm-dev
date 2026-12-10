@@ -10,15 +10,20 @@ dataset
 dropped_entry_scan
 fix_main_slug_story_planner
 flow_ci_health
+flow_epic_totals
 flow_holds
 flow_idle_slots
+flow_model_fit
 flow_panes
 flow_sections
 flow_start_failures
 flow_test_runs
 flow_time_in_state
 flow_lead_queue
+flow_merges
+flow_predictions
 flow_tell_refusals
+flow_throughput
 flow_merge_ins
 gate_next_cached
 goal_entry
@@ -60,3 +65,4 @@ where
 flow_run_times
 flow_reviewers
 finished_story_merge
+flow_cost

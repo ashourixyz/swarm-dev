@@ -718,8 +718,10 @@ out.
 story is read from the board or from git history, so merged stories count), and
 `stories_per_chain` divides the two. `review_wait_min` is the mean time in minutes from a PR's
 `createdAt` (from `gh`) to the first `review-agent` event for its slug. A PR with no such event goes
-into `proxy_review_wait_min` instead, timed to its first `tell:findings` or `review` event. Those events
-come when a review ends, so the two columns are never averaged together. `stacked`
+into `proxy_review_wait_min` instead, timed to its first `tell:findings`, `tell` or `review` event. Those events
+come when a review ends, so the two columns are never averaged together.
+A `gh` read of a `createdAt` that fails, or runs past 30 seconds, leaves that PR out of both columns.
+`stacked`
 counts the `stacked` events for the epic's slugs, or all of them on the `all` row. The project
 row comes last, so an epic named `all` still gets its own row above it.
 
