@@ -83,6 +83,7 @@ Repeat until a step below says stop:
    <reason>` line for each held story. No conduct line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
    After the held lines may come an `idle: conductor <name> has reported (<time>), exit: collect it` front line for each conductor report you have not collected.
+   After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
    worked out without them, so it may have missed a working conductor, or one stopped on an expired
@@ -685,6 +686,11 @@ Repeat until a step below says stop:
      for you (`held_for:`), named whatever the step is, so a hold never waits behind a working
      conductor. Decide it as the `escalated <slug>` arm's held story says: lift the hold with
      `swarm.sh reset <slug> <reason>`, or drop it.
+   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>`: a front
+     line for a ready `kind: lead` story whose dependencies have closed, named whatever the step is.
+     It holds the epics it names open: its own, every epic with a story blocked on it, and every epic
+     that waits on one of those, directly or through a parent epic. Do its steps that are yours, list for the user the ones that are theirs,
+     and once its **Done when** holds, run `swarm.sh finish <slug>`, so the epics after it can start.
    - `escalated <slug>`: Fable's build of the story failed too, or its builder called it impossible
      (its block starts **Impossible.**): no Fable build failed then, the judge called its **Done
      when** impossible, and that **Done when** is what to re-scope. Or a close held it (`held_for:`,
