@@ -83,7 +83,7 @@ check "next's why for that conductor says it is still working" grep -qF "the con
 # the real binary, counts them on a board with one blocked story, one such epic and one costs hold, and on
 # one with five, two and two. If a loop went back to a binary start per item, the bigger board starts
 # more, and this goes red. Outside herdr, so no agent is read.
-REAL_BIN="${SWARMDEV_BIN:-$(bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${HERE}/..")}"
+REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
 # shellcheck disable=SC2016 # the wrapper expands $1, $2 and GRAPH_LOG when it runs
 printf '#!/bin/sh\necho "$1 $2" >> "${GRAPH_LOG}"\nexec "%s" "$@"\n' "${REAL_BIN}" > "${ROOT}/bin/swarm-logged"
 chmod +x "${ROOT}/bin/swarm-logged"

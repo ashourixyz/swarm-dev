@@ -88,7 +88,7 @@ chmod 644 "${P}/docs/stories/a.md"; rm -f "${P}/docs/stories/a.md"
 # A costs walk that fails holds the PR too, by its URL, which merge_costs never lifts: a SWARMDEV_BIN whose
 # _reader money-why exits 1 (crashed), or that takes its own execute bit away there, so binary_run dies
 # (gone). If the walk's failure gave a why that starts with the story's slug, merge would lift it and merge.
-REAL_BIN="${SWARMDEV_BIN:-$(bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)")}"
+REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
 for how in crashed gone; do
   # shellcheck disable=SC2016 # the wrapper expands $0, $1, $2 and $@ when it runs
   printf '#!/bin/sh\n[ "$1 $2" != "_reader money-why" ] || { %sexit 1; }\nexec "%s" "$@"\n' \
