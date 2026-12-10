@@ -3,7 +3,7 @@
 // through internal/frontmatter's Reader, by the rules of story_deps, epic_deps, open_deps, open_item,
 // has_child_epics and epic_after_only. It writes nothing. bash's unblock runs the rest for each story
 // it names: the stacked_on check, the held_by step, the state write, the event and the ready: line.
-// unblock-go later moves the rest of unblock to Go on top of this package.
+// internal/unblock holds the rest of unblock in Go, on top of this package; nothing runs it yet.
 //
 // Where bash splits a list with an unquoted for, the Go splits it at spaces, tabs and newlines and
 // reads each word literally: bash would also expand a word that holds *, ? or [ against its cwd. No

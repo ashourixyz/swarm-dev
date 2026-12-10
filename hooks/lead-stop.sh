@@ -44,10 +44,9 @@
 # reads no step and logs no line. With it on, it keeps the step it read in .swarm/lead/stop-step,
 # dated to when the read started, and reuses it for 60 seconds, unless a story or epic changed since
 # that read started. The board and the panes started checks are read on every stop.
-# Two parts differ from the hook as it was. The binary runs the herdr on PATH, where the hook ran
+# One part differs from the hook as it was. The binary runs the herdr on PATH, where the hook ran
 # ${HERDR_BIN_PATH:-herdr}; herdr sets HERDR_BIN_PATH in its panes to the herdr swarm.sh already runs
-# from PATH. And at the deadline it stops waiting for a swarm.sh call, which runs on to its own end
-# with its output dropped, where the hook killed its process group.
+# from PATH. At the deadline the binary kills a swarm.sh call's process group, as the hook did.
 set -uo pipefail
 
 # lead_project's first rule, checked before anything else: every agent's turn ends with this hook, and

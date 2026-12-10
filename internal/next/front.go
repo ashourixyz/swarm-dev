@@ -72,6 +72,7 @@ type FrontRecords struct {
 //     kind an agent builds, has no open entry in its depends_on less its parent: (open_deps, as epic_deps
 //     reads it), and no conductor record: a conductor line in a tab that is its own (frontTabOwner), or a line naming
 //     conduct-<epic>, and no report its conductor left that is not collected yet;
+//   - `finish <epic>: no story left on the board` for each epic FrontFinishes names;
 //   - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>` for each story with held_for:
 //     (get_fm: its board state, else its front matter);
 //   - `idle: conductor <name> has reported (<time>), exit: collect it` for each of Reports that the
@@ -84,20 +85,26 @@ type FrontRecords struct {
 // An epic with no story ready to build gets no conduct line: a conductor would start nothing, and
 // next_step names its plan, its report or the gate itself.
 // Nor does one with a report not yet collected: collecting it comes first.
+// HeldOnly leaves the finish lines out with the conduct lines, as a finish opens a board PR to merge
+// and nothing else merges while main is red.
 // A conductor record is never checked against herdr, so one left by a conductor whose pane closed
 // still counts. Epics and stories come in the store's order. Its error is a read that failed.
 func Front(b FrontBoard) ([]string, error) {
 	var lines []string
-	for _, e := range b.Opener.Epics() {
-		if b.HeldOnly {
-			break
-		}
-		ok, err := frontConductless(b, e)
+	if !b.HeldOnly {
+		epics, err := FrontConducts(b)
 		if err != nil {
 			return nil, err
 		}
-		if ok {
-			lines = append(lines, "conduct "+frontSlug(e))
+		for _, e := range epics {
+			lines = append(lines, "conduct "+e)
+		}
+		finishes, err := FrontFinishes(b)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range finishes {
+			lines = append(lines, "finish "+e+FrontFinishWhy)
 		}
 	}
 	for _, s := range b.Opener.Stories() {
@@ -118,6 +125,82 @@ func Front(b FrontBoard) ([]string, error) {
 		return nil, err
 	}
 	return append(lines, leads...), nil
+}
+
+// FrontConducts is the epic of each of Front's conduct lines, every one that qualifies and not only
+// the first, in the store's order, whatever HeldOnly says: the epics the drive starts a conductor for.
+// Its error is a read that failed.
+func FrontConducts(b FrontBoard) ([]string, error) {
+	var epics []string
+	for _, e := range b.Opener.Epics() {
+		ok, err := frontConductless(b, e)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			epics = append(epics, frontSlug(e))
+		}
+	}
+	return epics, nil
+}
+
+// FrontFinishWhy ends a finish line, after its epic.
+const FrontFinishWhy = ": no story left on the board"
+
+// FrontFinishes is the epic of each of Front's finish lines, whatever HeldOnly says, in the store's
+// order: the epics the drive may finish. Each is active, has no story on the board whose epic: names
+// it (in any status, an after: lead story too), no child epic (one whose parent: names it), an ok
+// conduct line in Events (its stories were planned, since an epic nobody planned has none either, as
+// swarm.sh stalls' no-stories-left line reads it), and no conductor at work (frontConductorHeld). Its
+// error is a read that failed.
+func FrontFinishes(b FrontBoard) ([]string, error) {
+	var epics []string
+	for _, e := range b.Opener.Epics() {
+		ok, err := frontFinishable(b, e)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			epics = append(epics, frontSlug(e))
+		}
+	}
+	return epics, nil
+}
+
+// frontFinishable is FrontFinishes' rule for the epic file e.
+func frontFinishable(b FrontBoard, e string) (bool, error) {
+	o := b.Opener
+	status, err := o.FM(e, frontKeyStatus)
+	if err != nil || status != frontActive {
+		return false, err
+	}
+	slug := frontSlug(e)
+	for _, s := range o.Stories() {
+		if epic, err := o.FM(s, frontKeyEpic); err != nil || epic == slug {
+			return false, err
+		}
+	}
+	for _, c := range o.Epics() {
+		parent, err := o.FMList(c, frontKeyParent)
+		if err != nil || slices.Contains(strings.Fields(parent), slug) {
+			return false, err
+		}
+	}
+	return frontConducted(b.Events, slug) && !frontConductorHeld(b, slug), nil
+}
+
+// frontConducted reports whether rows (events.tsv's) hold an ok conduct line for epic: five columns,
+// its outcome without its tail ok or starting "ok (", as ok_events reads one.
+func frontConducted(rows [][]string, epic string) bool {
+	for _, row := range rows {
+		if len(row) != frontEventCols || row[1] != frontEventConduct || row[2] != epic {
+			continue
+		}
+		if out := eventsoutcome.Outcome(row); out == frontOutcomeOK || strings.HasPrefix(out, frontOutcomeOKDetail) {
+			return true
+		}
+	}
+	return false
 }
 
 // frontTimeLayout is an idle line's report time: events.tsv's time column, UTC to the second, so the
@@ -166,15 +249,21 @@ func frontConductless(b FrontBoard, e string) (bool, error) {
 	if open, err := o.OpenDeps(strings.Join(own, " ")); err != nil || open != "" {
 		return false, err
 	}
-	if b.Records.Names[FrontConductor(slug)] || b.Reported(slug) {
-		return false, nil
+	return !frontConductorHeld(b, slug), nil
+}
+
+// frontConductorHeld reports whether a conductor holds epic: a conductor line in a tab that is its own
+// (frontTabOwner), a line naming conduct-<epic>, or a report its conductor left that is not collected.
+func frontConductorHeld(b FrontBoard, epic string) bool {
+	if b.Records.Names[FrontConductor(epic)] || b.Reported(epic) {
+		return true
 	}
 	for t := range b.Records.Tabs {
-		if frontTabOwner(t, b.Opener) == slug {
-			return false, nil
+		if frontTabOwner(t, b.Opener) == epic {
+			return true
 		}
 	}
-	return true, nil
+	return false
 }
 
 // frontHasReadyStory is true when a story on the board names epic in its epic: (fm), is ready, and is
@@ -210,12 +299,14 @@ func FrontConductor(epic string) string {
 
 // The events.tsv lines that say the lead collected a report, as report_collected reads them.
 const (
-	frontEventClose     = "close"
-	frontEventCloseStep = "close:"
-	frontEventIdleClose = "close-when-idle"
-	frontOutcomeOK      = "ok"
-	frontOutcomeClosed  = "closed "
-	frontEventCols      = 5
+	frontEventClose      = "close"
+	frontEventCloseStep  = "close:"
+	frontEventIdleClose  = "close-when-idle"
+	frontOutcomeOK       = "ok"
+	frontOutcomeOKDetail = "ok ("
+	frontEventConduct    = "conduct"
+	frontOutcomeClosed   = "closed "
+	frontEventCols       = 5
 )
 
 // FrontReportOutstanding is ! report_collected <conductor> <report>: true unless events (events.tsv's

@@ -84,7 +84,9 @@ Repeat until a step below says stop:
    Its first lines may be front lines, worked out from local files alone, so no
    time limit cuts them: a `conduct <epic>` line for each active epic with a story ready to build,
    whose dependencies are closed and that has no conductor's record, then a `held <slug> (<held_for>), exit: swarm.sh reset <slug>
-   <reason>` line for each held story. No conduct line comes while a red main's fix-main is the
+   <reason>` line for each held story.
+   A `finish <epic>: no story left on the board` line comes after the conduct lines, for each active epic whose stories have all left.
+   No conduct or finish line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
    After the held lines may come an `idle: conductor <name> has reported (<time>), exit: collect it` front line for each conductor report you have not collected.
    After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
@@ -98,8 +100,10 @@ Repeat until a step below says stop:
    and the merge is yours to make. With no such story, under `merge = agent`, run
    `swarm.sh merge --lead <PR URL>` once its checks are green: it merges the PR as yours, under the
    same holds as a story PR. Under `merge = human`, tell the user the PR waits on them. An
-   `unlisted: not checked (<why>)` line means the check could not run, so such a PR may be missed;
+   `unlisted: not checked: ... (<why>)` line means the check could not run, so such a PR may be missed;
    run `swarm.sh next` again later.
+   A `not checked: ... (<read> cut at <n> s)` line names a read cut at the deadline and the lines it would have fed, such as one repo's `queued:` lines.
+   It is not a PR: send it to no conductor, and run `swarm.sh next` again, which takes the reads that finished from its 90-second cache.
    A `lead-hold: <slug> (<why>): ...` line names a story you held with `swarm.sh hold --lead <slug> <why>`: no conductor starts it and no step-up runs until you run `swarm.sh hold --release <slug>`.
    To keep a story back, hold it that way, never with a bare `swarm.sh hold`, which only logs a conductor's wave.
    To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
@@ -590,7 +594,8 @@ Repeat until a step below says stop:
      line, before the step, it names an active epic with a story ready to build, whose dependencies
      are closed and whose conductor left no record in `.swarm/state`: start it, then handle the step.
      The front line is worked out before `next` starts conductors for ready work, so when the same
-     run prints `started: conduct-<epic>`, that conductor runs already: start no second one. When the
+     run prints `started: conduct-<epic>`, that conductor runs already: start no second one. Nor
+     after `wait --lead` printed `drive: conduct <epic>`: its drive started that conductor. When the
      why says the epic is built (all its stories have left the board, and its report is missing or
      older than its last story's merge), its conductor has no agent work left and reports at once:
      collect it as usual. When it
@@ -689,6 +694,12 @@ Repeat until a step below says stop:
      `finish PR awaiting merge: <hld>`, read the PR (`gh pr list --head board/finish-<hld> --state all
      --json url,state`): once it has merged or closed, run `swarm.sh board-pr done finish-<hld>`;
      while it is open, it is the user's under `merge = human`, and yours to merge under `merge = agent`.
+   - `finish <epic>: no story left on the board`: a front line for an active epic whose conductor ran, with no story and no child epic left on the board, and no conductor at work.
+     Check the epic's **Done when** against what merged.
+     When it is met, run `swarm.sh finish <epic>` and land the board PR it opens, as any board PR above.
+     When it is not, plan the missing work as a story of the epic, or tell the user what is left.
+     After `wait --lead` printed `drive: finish <epic>`, the drive ran the finish already, as the HLD over the epic grants `epics` or `lead_epics = on`: land the PR it opened.
+     A `need: finish: epic <epic> ...` line from `wait --lead` is this check left to you.
    - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a front line for a story held
      for you (`held_for:`), named whatever the step is, so a hold never waits behind a working
      conductor. Decide it as the `escalated <slug>` arm's held story says: lift the hold with

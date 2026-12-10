@@ -20,6 +20,9 @@
 # --known prints nothing, and says why on stderr, for a branch whose only commits since origin last had
 # it are merges of origin/main that git made clean, with nothing uncommitted or untracked (merge_only):
 # the merge holds no change of the builder's own, so it goes up at once and CI's full run tests it.
+# select_tests.py --pulls prints `<count><TAB><path>` for each changed path, most first: how many tests that
+# path alone selects, a path that would select every test counting only its row's floor. scripts/select-tests.sh
+# --run names the top few of them when the selection is over its limit and it leaves the run to CI.
 # select_tests.py --check-map reads paths from stdin (`git ls-files`) and names each one under bin/,
 # scripts/, commands/, hooks/ or docs/, and each Go file, go.mod or go.sum wherever it sits, that no
 # row matches; it exits 1 when there is one.
@@ -747,13 +750,27 @@ def reaching(root, base, paths):
     return picked, None
 
 
+# pulls(root, rows, paths, base) — (count, path) for each changed path: how many tests that path alone
+# selects, as --known would count it (a path that would select every test counts only its row's floor),
+# most first, then by path. scripts/select-tests.sh --run names the top few when it leaves a big selection to CI.
+def pulls(root, rows, paths, base):
+    tests, got = all_tests(root), []
+    for path in paths:
+        found, targets, _ = by_row(root, rows, tests, path)
+        if "reach" in targets:
+            reached, why = reaching(root, base, [path])
+            found = found | (set() if why else reached)
+        got.append((len(found), path))
+    return sorted(got, key=lambda c: (-c[0], c[1]))
+
+
 def check_map(rows, paths):
     return [p for p in paths if (p.startswith(MAPPED_DIRS) or GO_FILE.search(p)) and row_for(rows, p) is None]
 
 
 def main(argv):
-    if argv[1:] not in ([], ["--known"], ["--check-map"], ["--functions"]):
-        print("usage: select_tests.py [--known | --check-map | --functions]", file=sys.stderr)
+    if argv[1:] not in ([], ["--known"], ["--check-map"], ["--functions"], ["--pulls"]):
+        print("usage: select_tests.py [--known | --check-map | --functions | --pulls]", file=sys.stderr)
         return 2
     try:
         root = subprocess.run(("git", "rev-parse", "--show-toplevel"), check=True, capture_output=True, text=True).stdout.strip()
@@ -781,6 +798,14 @@ def main(argv):
                   file=sys.stderr)
         for label in labels:
             print(label)
+        return 0
+    if argv[1:] == ["--pulls"]:
+        try:
+            base = merge_base(root)
+            for count, path in pulls(root, rows, changed(root, base), base):
+                print(f"{count}\t{path}")
+        except subprocess.CalledProcessError:
+            pass   # a caller that gets no line names no file
         return 0
     known = argv[1:] == ["--known"]
     why = merge_only(root) if known else None
