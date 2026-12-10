@@ -155,6 +155,11 @@ Repeat until a step below says stop:
      fits. Later stories stay the user's to start, as the gate lists them. Declined out-of-scope and
      deferred findings are the swarm's list of follow-ups, so you need not keep them in memory.
      A deferred finding that a later round or fix proves real, which a conductor's report may name, is logged `swarm.sh log-finding --reviewer escaped <kind> <the PR it was deferred on> "<the deferred row's text, copied exactly>"`, never as a new fixed row.
+   - `lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work to an agent: a story through /plan-epic, or a task agent`:
+     you have worked more than 20 minutes with no builder, review agent, conductor or task agent started (a restart or a step-up counts), while agents sit idle and nothing is startable.
+     Stop doing the work yourself.
+     Write the work up as a story and plan it through `/swarm-dev:plan-epic`, or start a task agent for it.
+     The line goes once anything starts.
 2. Do the step:
    - `fix-main <slug>`: `swarm.sh merge` found CI on the base red on a commit it merged, printed
      `fix-main:` with the failed jobs' FAIL lines, and wrote the one-off story `<slug>` with them. Or
@@ -551,7 +556,12 @@ Repeat until a step below says stop:
      `auth`, then go back to 1.
    - `collect <agent>`: the conductor has finished. Fetch the project's repo (`git fetch`), then
      read its report (`.swarm/conduct-<epic>.report.md`), relay what merged, what is left and what
-     waits on the user, then `swarm.sh close <agent>`. Leave a finding kind that recurs with no
+     waits on the user, then `swarm.sh close <agent>`.
+     Tell the user of each PR in another repo that no review agent reviewed: the drive's copy of the report names it under `## PRs no review agent reviewed`, and with no drive, `.swarm/unreviewed/<slug>` lists it under the epic.
+     Once that PR is reviewed or merged, delete its lines from `.swarm/unreviewed/<slug>`, and the file once none of its PRs is left, so later reports stop naming it.
+     Close each red-run PR that the copy lists under `## For the lead: red-run PRs left open` with `gh pr close <url>`, then delete its lines from `.swarm/red-runs/<slug>`.
+     With no drive, that file is where to find them.
+     Leave a finding kind that recurs with no
      check to `swarm.sh retro`'s recurring list, which names it before a minor release for you and
      the user to decide. The close refuses, closing
      nothing, while the conductor is in any state but idle or done (working, waiting on a prompt,
@@ -863,6 +873,11 @@ Where a step starts a review agent, read the new head's diff yourself, then run 
 - `already merged: <PR URL> merged while this run waited ...`: the PR merged elsewhere, by another `swarm.sh merge` or by hand, and merge reconciles the board.
   When merge then fails with `merge: reconcile failed after the merge; run swarm.sh reconcile`, run `swarm.sh reconcile` yourself.
   This run did not wait for CI on the base, so start no story that waits on this one until CI on the base is green.
+- `another swarm.sh merge already waits on <PR URL> (pid <pid>, ...)`: a merge of that PR is already running, and this one did nothing.
+  Start no other merge of it: the running one prints how the merge ends.
+- `timed out: this run has waited on <PR URL> for <time>, past merge's limit ...`: merge waited 2 hours on the PR and merged nothing.
+  Run the same `swarm.sh merge` again, in the background.
+  If it times out again, tell the user, quoting the line.
 - `base merged, red:`, `base merged, conflict:`, or a refusal that ends `merge origin/<base> in, push, and merge the new head`: merge merged nothing, and only the builder can go on.
   Send the story's builder a file naming the red check or the base to merge in, telling it to pull its branch first (`git pull --ff-only origin story/<slug>`), then re-run the tests and push.
   The PR's head may be GitHub's merge commit, which the builder's worktree lacks.

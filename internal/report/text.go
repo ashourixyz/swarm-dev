@@ -268,7 +268,7 @@ func EscalateBuild(result, model string) bool {
 // AgentNameMax.
 func AgentName(n string) string { return AgentNameCut(n, AgentNameMax) }
 
-// AgentNameCut is agent_name with its own limit, as flow_lead_queue.py takes it from the environment.
+// AgentNameCut is agent_name with its own limit, as flow's lead_queue section takes it from the environment.
 // It lowercases n as Python does (pyLower), makes each code point outside [a-z0-9_-] one dash, puts
 // an s first when the name does not start with a letter, and cuts it as Python's [:limit] cuts: to
 // limit characters, or for a negative limit without its last -limit, "" once that is all of it. It

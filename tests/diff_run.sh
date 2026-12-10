@@ -138,7 +138,8 @@
 # "pid=" or "pid:", and the content of a file named pid, <pid>; a line of a file under .swarm/versions/
 # that is exactly the tree's own plugin version, <version>; a mktemp suffix after tmp. or
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
-# (1.234) <seconds> and the load column (0.52, or -) <load>. A value of another shape is left as it is.
+# (1.234) <seconds> and the load column (0.52, or -) <load>; in .swarm/step-cache, the first line's key
+# (64 hex digits) <key> and the second line's time (Unix nanoseconds) <ns>. A value of another shape is left as it is.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
 # In a herdr call, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh)
@@ -365,6 +366,7 @@ normalize() {
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<=environment\\ ready\\ )\d+(?=\.\d+(?:\s|$))/<pid>/g }
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
+    if ($f =~ m{/\.swarm/step-cache$}) { s/^[0-9a-f]{64}$/<key>/ if $. == 1; s/^\d+$/<ns>/ if $. == 2 }
     if ($f =~ m{/\.swarm/run-times\.tsv$}) {
       $nl = chomp; @c = split /\t/, $_, -1;
       $c[2] = "<seconds>" if @c > 2 && $c[2] =~ /^\d+\.\d{3}$/;

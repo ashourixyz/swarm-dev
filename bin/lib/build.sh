@@ -85,6 +85,8 @@ base_stop() { printf '%s' "CI on the base timed out, or is red with no \`fix-mai
 # starts a new one, on review's held: it waits for the parent's merge, and on the rest it acts as on its
 # own wait on the builder. A second worktree refusal on one head with no base-merged line has the
 # builder pull the PR's head (a worktree at another commit) or commit, push or set aside its changes.
+# A PR review-agent refuses as in another repo than the worktree (review_at_head) goes in the report
+# as not reviewed.
 review_rule() {
   local sw="${SWARM_HOME}/bin/swarm.sh"
   cat <<EOF
@@ -104,7 +106,11 @@ A story \`swarm.sh status\` lists as \`kept:\` (a close kept its PR unreviewed) 
 way: first make sure its builder is open, since the review agent sends it the findings (with none,
 start one in its worktree as the Stacked rule says for \`(no builder)\`, with a brief that names the
 story and its PR), then start the review agent on the line's PR. A story in review with more than
-one PR is the lead's, kept or not: list it in your report. When review-agent refuses because review-<slug> is
+one PR is the lead's, kept or not: list it in your report.
+When review-agent refuses a PR because it is in another repo than the story's worktree, no review
+agent can review it: start nothing for it, and name it in your report as not reviewed. swarm.sh has
+recorded it, and the copy of your report the lead's drive keeps names it too.
+When review-agent refuses because review-<slug> is
 still reviewing, that agent has the PR: start nothing. When it refuses because the story's worktree
 is not at the PR's head or has uncommitted changes, the builder is still at work: whatever the
 refusal says to do next, start it again once \`swarm.sh wait <slug>\` on that builder returns, or
@@ -1136,16 +1142,23 @@ review_words() {
 # REVIEW_WT and REVIEW_HEAD, once the worktree is at the PR's head with nothing uncommitted; dies
 # otherwise, as review-agent, or as review-agent --next or --recheck (review_words). review-agent's
 # refusal of a worktree behind a head GitHub made by merging the base in (base_merged) says so, and
-# that no review starts for it. Not for $(...): main
+# that no review starts for it. A PR in another repo than the worktree's origin is refused as one no
+# review agent can review, and the binary's _unreviewed records it in .swarm/unreviewed/<slug> for
+# the conductor's report (cmd/swarm/unreviewed.go). Not for $(...): main
 # logs its die's message, which no_review_events reads.
 review_at_head() {
-  local at
+  local at line rc
   review_words "$1" "${3:-}"
   REVIEW_SRC="$(repo_dir "$(fm "${BOARD}/stories/$1.md" repo)")" || die "$1: ${REVIEW_SRC}"
   REVIEW_WT="$(worktree_for "${REVIEW_SRC}" "$1")"
   [[ -d "${REVIEW_WT}" ]] || die "$1: no worktree at ${REVIEW_WT}: review-agent reviews a story built here"
   REVIEW_HEAD="$(gh pr view "$2" --json headRefOid --jq .headRefOid 2>/dev/null)" || REVIEW_HEAD=""
   [[ "${REVIEW_HEAD}" =~ ^[0-9a-f]{40}$ ]] || die "${REVIEW_CMD}: could not read $2's head (gh pr view --json headRefOid)"
+  # A PR in another repo is no review agent's here, even at the same commit (a fork or a mirror).
+  rc=0; line="$(binary_run _unreviewed record "$1" "$(git -C "${REVIEW_WT}" remote get-url origin 2>/dev/null || true)" "$2" "${REVIEW_UNDONE}")" || rc=$?
+  [[ ${rc} -ne 1 ]] || die "${REVIEW_CMD}: ${line}"
+  # Any other failure leaves the repo unchecked, so nothing starts on it.
+  [[ ${rc} -eq 0 ]] || die "${REVIEW_CMD}: the binary's _unreviewed record failed (exit ${rc}), so whether $2 is in $1's worktree's repo is unknown; ${REVIEW_UNDONE}: ${REVIEW_AGAIN}"
   at="$(git -C "${REVIEW_WT}" rev-parse HEAD)"
   if [[ "${at}" != "${REVIEW_HEAD}" ]]; then
     # A head GitHub made by merging the base in is the merge's to wait on, never the builder's to push.
@@ -1681,7 +1694,9 @@ follow_moved() {
 # review_handoff <slug> <PR URL> <findings file> <head> <swarm.sh> — the review brief's pass step. A round
 # with nothing to fix writes its review file first: a wait on the agent ends on it, and once the PR
 # merges, the merge's reconcile, run from this pane, retires the agent and removes its worktree, so a
-# file written after would never come. Then it puts the story in review pinned to <head>, the head it
+# file written after would never come. It then closes the story's red runs (the binary's _red-runs,
+# cmd/swarm/red_runs.go) before review can tell the conductor the story is done, so a red run left open
+# is recorded before the conductor's report. Then it puts the story in review pinned to <head>, the head it
 # reviewed (swarm.sh review --head, which refuses a moved head), and, under merge = agent or when
 # swarm.sh grants names merge for the PR, merges that head, pinned with swarm.sh merge --head, which
 # checks the PR is still at it; otherwise the review is the handoff to the user. A head review refuses
@@ -1712,8 +1727,13 @@ review_handoff() {
   cat <<EOF
 A round with nothing to fix is a pass, of $4, the head on ${3}'s \`head:\` line. Write the review to
 ${3} first: a wait on you ends on it, and once the PR merges, the merge's reconcile retires you
-and removes this worktree, so a file written after would never come. Then hand the PR on: run
-\`$5 review $1 --head $4 $2\`, which puts the story in review. ${next}
+and removes this worktree, so a file written after would never come. Next, before you hand the PR
+on, run \`$5 _red-runs $1 $2\`. It closes each open red run of the story (a PR from a
+\`story/$1-red\` branch, or one $2's body links on a line that says red run), with a comment naming
+$2. A red run it cannot close, it records for the conductor's report and prints as \`not closed:\`:
+put that line in your reply, and go on whatever it exits. It runs before review, since review can
+tell the conductor its last story is done, and a record made after the conductor's report misses it.
+Then hand the PR on: run \`$5 review $1 --head $4 $2\`, which puts the story in review. ${next}
 When review refuses because the PR's head is no longer $4 (a push since your review), that head has
 had no review, and the story is not in review. First move your pass of $4 aside, with
 \`${aside}\`, so no review file is there while you follow: a wait on you, or a review agent's

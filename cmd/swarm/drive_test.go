@@ -441,6 +441,42 @@ func TestDriveReportsKeptByFile(t *testing.T) {
 	f.unlocked()
 }
 
+// If the kept report stops naming a PR review-agent recorded as one no review agent reviews (a story's
+// second PR, in another repo), drops an earlier conductor run's record (only the lead's delete clears
+// one, so a restart or the story leaving the board must not), names a record of another epic or one
+// made after the report, the lead reads a report that hides an unreviewed PR, or blames this
+// conductor for another's: this goes red.
+func TestDriveKeptReportNamesUnreviewedPRs(t *testing.T) {
+	now := time.Now()
+	rec := func(ago time.Duration, epic, url string) string {
+		return now.Add(-ago).UTC().Format(driveTimeLayout) + "\t" + epic + "\t" + url + "\tit is in o/tmpl, and its story's worktree is in o/app\n"
+	}
+	at := func(ago time.Duration) string { return now.Add(-ago).UTC().Format(driveTimeLayout) }
+	files := map[string]string{
+		".swarm/conduct-r.report.md": "r merged one PR; s2's other PR waits on the user\n",
+		".swarm/unreviewed/s2":       rec(150*time.Minute, "r", "https://github.com/o/tmpl/pull/7") + rec(time.Hour, "r", "https://github.com/o/tmpl/pull/8"),
+		".swarm/unreviewed/s3":       rec(150*time.Minute, "e", "https://github.com/o/tmpl/pull/9"),
+		".swarm/unreviewed/s4":       rec(5*time.Hour, "r", "https://github.com/o/tmpl/pull/4"),
+	}
+	f := newDriveFixture(t, files, driveRow(now.Add(-3*time.Hour), "conduct", "r", "-", "ok"), driveRow(now, "tidy", "-", "-", "ok"))
+	f.tick()
+	kept, err := filepath.Glob(filepath.Join(f.proj, ".swarm", "drive", "reports", "r-*.md"))
+	if err != nil || len(kept) != 1 {
+		t.Fatalf("kept %q (%v); want one copy", kept, err)
+	}
+	why := "it is in o/tmpl, and its story's worktree is in o/app; refused at "
+	want := "r merged one PR; s2's other PR waits on the user\n\n## PRs no review agent reviewed\n\n" +
+		"swarm.sh added this section. review-agent refused each PR below, because it is not in its story's worktree's repo, " +
+		"so it went on with no review agent's review. Review it by hand before it merges. " +
+		"Once it is reviewed or merged, delete its lines from .swarm/unreviewed/<slug> (the whole file once none of its PRs is left), so later reports stop naming it.\n\n" +
+		"- s2: https://github.com/o/tmpl/pull/7 (" + why + at(150*time.Minute) + ")\n" +
+		"- s4: https://github.com/o/tmpl/pull/4 (" + why + at(5*time.Hour) + ")\n"
+	if b, err := os.ReadFile(kept[0]); err != nil || string(b) != want {
+		t.Errorf("the kept report holds:\n%s\n(%v); want:\n%s", b, err, want)
+	}
+	f.unlocked()
+}
+
 // swarm.sh close logs a long epic's conductor under its full conduct-<epic>, not herdr's cut name. If
 // the tick stops reading that line as the collect, it closes the conductor again on every tick: this
 // goes red.

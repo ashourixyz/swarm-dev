@@ -116,6 +116,7 @@ fi
 for a in "\$@"; do last="\$a"; done
 case "\$*" in
   *"--json baseRefName,changedFiles --jq"*) echo "main 1"; exit 0 ;;
+  "api repos/"*" --jq .full_name --hostname github.com") r="\$2"; echo "\${r#repos/}"; exit 0 ;;
   *commits/refs/pull/*) echo "gh: No commit found for SHA: refs/pull/1/merge (HTTP 422)" >&2; exit 1 ;;
   *"contents/.github/workflows?ref="*) [ -d "${ROOT}/wf" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     printf '['; s=""
@@ -180,6 +181,28 @@ rm "${b}/stories/review-s1.md"
 echo 0123456789abcdef0123456789abcdef01234567 > "${ROOT}/head"
 check "a PR head the worktree is not at makes review-agent s1 fail with nothing started" "1|yes|0" \
   "$(set +e; o="$(run review-agent s1 "${PR}")"; echo "$?|$(has "not the PR's head 0123456789abcdef" "${o}")")|$(started)"
+# A PR in another repo than the worktree's GitHub origin (a template repo beside the app) is no review
+# agent's: refused as such, with nothing started, and recorded under s1's epic for the report. A PR of
+# the origin's own repo still gets the worktree refusal, and so does any PR while origin is a local path.
+git -C "${ROOT}/svc" remote set-url origin https://github.com/o/svc.git
+check "a PR in another repo makes review-agent s1 fail, naming both repos, with nothing started" "1|yes|0" \
+  "$(set +e; o="$(run review-agent s1 https://github.com/o/tmpl/pull/7)"; echo "$?|$(has "review-agent: https://github.com/o/tmpl/pull/7 is in o/tmpl, not in o/svc, the repo of s1's worktree; nothing was started: review-agent reviews a PR only in its story's worktree" "${o}")")|$(started)"
+check "the PR in another repo is recorded under epic e" "e|https://github.com/o/tmpl/pull/7" \
+  "$(cut -f2,3 "${p}/.swarm/unreviewed/s1" | tr '\t' '|')"
+echo "${HEAD_SHA}" > "${ROOT}/head"
+check "a PR in another repo at the worktree's own commit (a fork or a mirror) is refused the same way" "1|yes|0|2" \
+  "$(set +e; o="$(run review-agent s1 https://github.com/o/tmpl/pull/7)"; echo "$?|$(has "is in o/tmpl, not in o/svc" "${o}")")|$(started)|$(wc -l < "${p}/.swarm/unreviewed/s1" | tr -d ' ')"
+echo 0123456789abcdef0123456789abcdef01234567 > "${ROOT}/head"
+check "a PR of the origin's own repo still gets the worktree refusal" "1|yes|2" \
+  "$(set +e; o="$(run review-agent s1 "${PR}")"; echo "$?|$(has "not the PR's head 0123456789abcdef" "${o}")")|$(wc -l < "${p}/.swarm/unreviewed/s1" | tr -d ' ')"
+# A record that cannot be written leaves the repo unchecked: refused, with nothing started, never let through.
+echo "${HEAD_SHA}" > "${ROOT}/head"
+rm -r "${p}/.swarm/unreviewed"; echo "a file, not a folder" > "${p}/.swarm/unreviewed"
+check "a recorder that fails refuses review-agent s1 at the worktree's commit, with nothing started" "1|yes|0" \
+  "$(set +e; o="$(run review-agent s1 https://github.com/o/tmpl/pull/7)"; echo "$?|$(has "review-agent: the binary's _unreviewed record failed (exit 3), so whether https://github.com/o/tmpl/pull/7 is in s1's worktree's repo is unknown; nothing was started" "${o}")")|$(started)"
+echo 0123456789abcdef0123456789abcdef01234567 > "${ROOT}/head"
+git -C "${ROOT}/svc" remote set-url origin "${ROOT}/svc.git"
+rm -f "${p}/.swarm/unreviewed"
 echo "${HEAD_SHA}" > "${ROOT}/head"
 # Uncommitted work in the worktree would be reviewed as if it were the head.
 echo wip > "${ROOT}/svc-wt/s1/wip.txt"

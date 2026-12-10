@@ -34,6 +34,7 @@ var statusAllowed = []statusPlace{
 	{"internal/panes", "herdrState", "agent_state's herdr fallback: herdr's word only when the session gave none"},
 	{"internal/herdrwait", "agentStatus", "wait's herdr fallback: codex, or no session recorded"},
 	{"internal/herdrwait", "paneEvent", "wait's herdr event stream: codex, or no session recorded"},
+	{"internal/leadqueue", "const herdrKeyStatus", "status's and next's lead-bottleneck: line: herdr's idle or done counts the agents that sit idle; events.tsv and the lead's session log decide whether the lead is busy"},
 	{"internal/resend", "statusOf", "resend_pass: herdr's idle picks whose pane to read; the session log decides"},
 	{"internal/stuckrows", "listedStatus", "prompt_lines: herdr's blocked, idle or done picks whose pane to read; the pane decides"},
 	{"internal/statusagents", "const keyStatus", "status's between-turns rows: herdr's done or idle, while a busy session's log shows its turn ended with only swarm.sh waits live (bgtasks.Between decides)"},
@@ -407,6 +408,7 @@ func TestAgentStatusFixtures(t *testing.T) {
 	wantAllowed := []string{
 		"internal/herdrwait/herdrwait.go:5: " + m + "/internal/herdrwait agentStatus reads agent_status",
 		"internal/herdrwait/herdrwait.go:12: " + m + "/internal/herdrwait paneEvent reads agent_status",
+		"internal/leadqueue/bottleneck.go:5: " + m + "/internal/leadqueue const herdrKeyStatus reads agent_status",
 		"internal/panes/panes.go:8: " + m + "/internal/panes herdrState reads agent_status",
 		"internal/resend/rows.go:5: " + m + "/internal/resend statusOf reads agent_status",
 		"internal/stall/wait_ends.go:6: " + m + "/internal/stall type waitEndsList reads agent_status",

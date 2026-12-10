@@ -1,5 +1,6 @@
-// Package leadqueue is flow_lead_queue.py's rules in Go: flow's lead_queue section, which says how
-// long items wait on the lead. Nothing runs it yet.
+// Package leadqueue holds the rules of flow's lead_queue section, which says how long items wait on
+// the lead. internal/sections/flow_lead_queue.go runs it. It is a port of flow_lead_queue.py, now
+// gone, and the line numbers below are that file's.
 //
 // board.go holds the section's own board reads (flow_lead_queue.py:36-117 and :223-249), each kept
 // as the Python has it. They differ from frontmatter.Reader and config.Parse on inputs a board can
@@ -32,6 +33,7 @@ const (
 	boardConfigFile = ".claude/swarm/config" // the project's config, under the project
 	boardStateDir   = ".swarm/board-state"   // where a story's or epic's board-state file lives
 	boardDirKey     = "board_dir"            // the config key naming the board
+	boardMergeKey   = "merge"                // the config key the waits read a review's entry by
 	boardDirDefault = "docs"                 // the board with no board_dir set
 	boardHome       = "HOME"                 // the variable ~ expands from
 	boardStories    = "stories"
@@ -57,6 +59,7 @@ type Board struct {
 	repo    iface.Repo
 	project string
 	dir     string
+	merge   string
 	texts   map[string]boardText
 }
 
@@ -85,6 +88,7 @@ func NewBoard(st iface.Store, repo iface.Repo, events string, getenv func(string
 		repo:    repo,
 		project: project,
 		dir:     boardJoin(project, boardExpandUser(dir, getenv(boardHome))),
+		merge:   cfg[boardMergeKey],
 		texts:   map[string]boardText{},
 	}
 }
@@ -94,6 +98,9 @@ func (b *Board) Project() string { return b.project }
 
 // Dir is the board folder, as the Python's board holds it.
 func (b *Board) Dir() string { return b.dir }
+
+// Merge is the config's merge value, as the Python's cfg.get("merge") reads it: "" when unset.
+func (b *Board) Merge() string { return b.merge }
 
 // boardConfigValues is each loose `key = value` line of a config file read in text mode with errors
 // ignored: a # cuts the rest of any line, the key is [a-z_]+, and space round the key, the = and the

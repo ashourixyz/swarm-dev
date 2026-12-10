@@ -222,6 +222,13 @@ A newer `wait --lead` that takes over leaves the old run's tick to finish or die
 A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own bash runs neither.
 It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
+  When `review-agent` refused a PR of the conductor's epic because it is in another repo than its story's worktree, it recorded the PR in `.swarm/unreviewed/`.
+  Every record of the conductor's epic is listed in a `## PRs no review agent reviewed` section at the end of the copy, with when it was refused.
+  A record stays until the lead deletes its lines from `.swarm/unreviewed/<slug>`, once that PR is reviewed or merged, so a conductor's restart cannot drop it.
+  The file goes once none of its PRs is left.
+  A red run that a review agent could not close after its story passed review is recorded in `.swarm/red-runs/<slug>`.
+  The copy lists each one for the epic under `## For the lead: red-run PRs left open`.
+  Close it by hand, then delete its lines so later reports stop naming it.
 - `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
 - `swarm.sh merge --head <sha> <PR URL>` right after that review, on the same head, when the swarm merges the story's PR and GitHub reads the PR as mergeable, so no new review round runs.
@@ -1010,6 +1017,7 @@ On a busy board that read takes 30 to 60 seconds.
 So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read started, and reuses it for 60 seconds.
 A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
 A kept `collect` step is read again too, since collecting it changes no story or epic.
+Callers of `swarm.sh _step` within 3 seconds of each other on an unchanged board share one read of the step, and a caller that finds a read under way waits for its answer ([the step cache](reference-logs.md)).
 The board and the panes the hook checks to tell whether the step has started are read on every stop.
 The hook makes that decision in the swarm binary (`_lead-stop`), so a plugin copy with no binary yet lets every turn end.
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
@@ -1074,6 +1082,7 @@ The lead shows the user the report, asks about each covered and still-needed one
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
 It refuses a change outside the board, and never touches the main checkout.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
+`open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
 `open` warns on stderr for each new `kind: code` story that no plan wrote, and still opens the PR.
 A story with no `kind:` counts too, since it is built as code.
 No plan wrote a story when no `/plan-epic` run's `.swarm/<epic>/lead.json` names it and the PR is not its epic's `scope-<epic>`.

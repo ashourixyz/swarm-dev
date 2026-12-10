@@ -270,6 +270,25 @@ rerun. Both lines come from the predicates `next`'s steps use, so they read what
 board, `.swarm/state`, the board PR worktrees and, for an active epic with no open story, the board's
 history.
 
+**The lead-bottleneck line.** `next` and `status` print one more line after their `idle:` lines when the lead does the work itself:
+`lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work to an agent: a story through /plan-epic, or a task agent`.
+It shows when all of these hold:
+- The lead's session has worked more than 20 minutes since the newest ok `story`, `restart`, `escalate`, `review-agent`, `conduct` or `agent` line in `events.tsv`, from any pane. That is a builder (a new one, a restart or a step-up onto the next model), a review agent, a conductor, or a planning pass or task agent the lead handed work to.
+- No story is startable: the step `next` takes starts nothing (it is not `fix-main`, `no-agent`, `conduct`, `resume`, `story`, `plan-epic` or `plan-hld`), and no `idle:` line names a story or epic to start. The findings offer (`idle: "<project>"`) does not count.
+- At least one agent in the project's panes, a conductor or any other, is idle or done as herdr reads it.
+
+The lead's pane is the pane of the newest `lead-stop` line with `role=lead`, which the lead's Stop hook writes at each turn end.
+With no such line, as with `lead_stop = off`, it is the pane that runs `next` or `status`, when no agent runs it.
+Its working time is read from two sources: the `events.tsv` lines that pane wrote, and the session log herdr names for that pane.
+Of the log, only work counts: assistant messages and tool results.
+Prompts, background task notifications, and the synthetic messages, compactions and meta entries Claude Code writes itself do not count.
+Each gap of 5 minutes or less between two of those times counts as work, and a longer gap is the lead waiting.
+The lead must also be working now: its last activity is under 5 minutes old, and its turn is under way.
+The turn is over when the session log's last entry of work ends it, or when the newest of the lead's activity is a `lead-stop` line that allowed the stop.
+So the line goes as soon as anything starts, and it never shows while the lead waits on the user.
+It reads only the last 2 MB of `events.tsv` and the last 4 MB of the session log, so a lead whose work is older than that shows fewer minutes.
+The check is advisory: when it cannot read a file, it prints a warning on stderr, and `next` and `status` go on.
+
 **The agents' environment.** herdr starts each agent in a pane's shell, which holds everything you
 exported. Before the agent starts, swarm.sh has that shell replace itself, through `env -i`, with
 `zsh -f` (no rc file runs) holding only:
@@ -1152,6 +1171,7 @@ Each failure it retries logs a `review-agent <slug>` line ending `(try N of 3)`,
 An unclear start whose agent runs or cannot be listed is never tried again.
 When the command is cut off with tries left, `wait --lead` runs it again from the next try ([§ The lead](reference-lead.md#the-lead)).
 The agent never edits the PR's code.
+It refuses a PR in another repo than the story's worktree, and records it in `.swarm/unreviewed/<slug>` for the conductor's report ([§ Review before closing](reference-review-before-closing.md)).
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 
 **`swarm.sh review-agent --next <slug> <PR URL>`**

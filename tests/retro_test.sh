@@ -10,8 +10,8 @@
 # or missing folder, and with no --memory reads the folder named for the project's main checkout
 # under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, the Go fixture section with a 3 in <memory>/fixture-exit
 # prints its error and fails the run while every section still runs, in name order. A full run makes no gh call.
-# In the copy, every list is a Go section with a marker in bin/sections/retro/, and a missing binary
-# (SWARMDEV_BIN naming no file) prints no section: retro fails with the binary's line and still removes its
+# In the copy, every list is a Go section with a marker in bin/sections/retro/, and a binary gone after
+# load_settings (SWARMDEV_BIN naming no file by then) prints no section: retro fails with the binary's line and still removes its
 # findings_open temp file. Given the fixture's marker bin/sections/retro/fixture, the Go fixture section runs
 # through the binary (SWARMDEV_BIN, which make test sets) in name order and prints each context key in order,
 # the findings_open lines and SWARM_FINDING_REVIEWERS; a 3 in <memory>/fixture-exit is its error, and the
@@ -149,6 +149,8 @@ withbin="$(retro_c)" && rc=0 || rc=$?
 check "with no fixture marker and every section passing, retro exits 0" "${rc}" 0
 check "and it runs every list, each a Go section, in name order" "$(grep '^## ' <<< "${withbin}" | tr '\n' ' ')" \
   "## findings ## incidents ## memories ## reaped ## recurring "
+# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the sections.
+load_only_bin "${missing}"
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
 check "a missing binary prints no section: after the first lines, only the binary's line" "$(sed 1,3d <<< "${nobin}")" \
   "swarm: binary: SWARMDEV_BIN names '${missing}', which is not a file"

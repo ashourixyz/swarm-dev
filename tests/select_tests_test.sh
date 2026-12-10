@@ -84,6 +84,8 @@ echo 'echo floor' > "${G}/tests/ci_health_limit_test.sh"
 echo 'echo floor' > "${G}/tests/merge_guard_test.sh"
 # The stacked PR's parents row (internal/stackparents/** cmd/swarm/stack_parents*.go) names this too.
 echo 'echo floor' > "${G}/tests/fail_lines_test.sh"
+# The merge waiter's row (internal/merge/waiter_ends*.go cmd/swarm/merge_waiter*.go) names these too.
+for t in tests/merge_waiter_test.sh tests/merge_lock_test.sh tests/merge_queue_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The board lock's row (internal/boardlock/** cmd/swarm/board_lock*.go) names these too.
 for t in tests/board_lock_test.sh tests/reconcile_pull_test.sh tests/close_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # The stacked builder's text row (internal/stacktext/** cmd/swarm/stack_text*.go) names this too.
@@ -102,6 +104,8 @@ for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo flo
 echo 'echo floor' > "${G}/tests/upgrade_reads_test.sh"
 # The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
 echo 'echo floor' > "${G}/tests/review_held_test.sh"
+# A passed story's red runs' row (internal/review/redruns*.go cmd/swarm/red_runs*.go) names this too.
+echo 'echo floor' > "${G}/tests/review_handoff_gaps_test.sh"
 # delete_item's _finish-safe row (internal/finishsafe/** cmd/swarm/finish_safe*.go) names this too.
 echo 'echo floor' > "${G}/tests/finish_test.sh"
 # login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.
@@ -112,6 +116,8 @@ echo 'echo floor' > "${G}/tests/agent_liveness_test.sh"
 echo 'echo floor' > "${G}/tests/codex_test.sh"
 # lead-stop's row (internal/leadstop/** cmd/swarm/lead_stop*.go) names these too.
 for t in tests/lead_stop_test.sh tests/live_logs_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+# The lead-bottleneck line's row (internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go) names this too.
+echo 'echo floor' > "${G}/tests/lead_bottleneck_test.sh"
 # wait --lead's _stuck-kinds row (internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go) names these too.
 for t in tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh; do echo 'echo floor' > "${G}/${t}"; done
 # goal_entry's _goal-entry row (internal/goalentry/** cmd/swarm/goal_entry*.go) names this too.

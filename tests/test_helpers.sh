@@ -205,3 +205,25 @@ stop_test_group() {
 # takes the REST reads, and compares the rest of what wait-pr or watch print; gh_graphql_polls_test.sh
 # checks the line itself.
 no_rest_note() { grep -v '^swarm: [a-z-]*: the GraphQL read of .*, so polls read it by REST until one succeeds$' || true; }
+
+# load_only_bin <path> — write at <path> a stand-in swarm binary for one swarm.sh call: it answers
+# load_settings' _settings-load, which every call runs first, through make test's binary (SWARMDEV_BIN),
+# and removes itself as it does, so every later binary run in that call finds no binary, as when the
+# binary goes missing during a call. Write a new one for each call.
+load_only_bin() {
+  # shellcheck disable=SC2016 # the $1, $0 and $@ are the stand-in script's own
+  printf '#!/bin/sh\n[ "$1" = _settings-load ] && rm -f "$0"\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "$1"
+  chmod +x "$1"
+}
+
+# stub_main_go <word> <real binary> — the source of a cmd/swarm/main.go that stands in for the swarm
+# binary in a test's own build: it prints <word>, except for `_settings-load <dir>`, which every
+# swarm.sh call runs first (load_settings) and which it hands to <real binary>, make test's build, so
+# swarm.sh gets its settings and the call reaches the stub's own word.
+stub_main_go() {
+  printf '%s\n' 'package main' '' 'import (' '	"fmt"' '	"os"' '	"os/exec"' ')' '' 'func main() {' \
+    '	if len(os.Args) > 1 && os.Args[1] == "_settings-load" {' \
+    "		c := exec.Command(\"$2\", os.Args[1:]...)" \
+    '		c.Stdout, c.Stderr = os.Stdout, os.Stderr' '		if c.Run() != nil {' '			os.Exit(1)' '		}' '		return' '	}' \
+    "	fmt.Println(\"$1\")" '}'
+}

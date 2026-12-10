@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
 MERGE_CI_SECONDS=1800   # how long merge waits for CI on the merge commit, and on a head it merged the base into (SWARM_MERGE_CI_SECONDS, for tests)
-MERGE_POLL=20           # seconds between its reads of that CI (SWARM_MERGE_POLL; else scaled)
+MERGE_POLL=20           # seconds between its reads of that CI (SWARM_MERGE_POLL; else scaled), and between merge_lock's looks at its PR while it waits (unscaled)
 MERGE_POLL_MAX=120      # the most seconds between ci_gate main's reads, which double from MERGE_POLL while nothing changes (SWARM_MERGE_POLL_MAX; else scaled)
 MERGE_CI_GRACE=60       # with no workflow expected there, how long checks get to appear; how long such a head may have none (SWARM_MERGE_CI_GRACE)
 MERGE_READS=5           # reads of the PR after gh pr merge before its state counts as unconfirmed
@@ -20,6 +20,7 @@ MAIN_CI_OK=0            # ci_gate main's exit codes, as internal/merge names the
 MAIN_CI_RED=1
 MAIN_CI_COVERED=4
 QUEUE_MAIN_FULL=5       # the binary's _ci-gate queue-main exit when the merge queue's run does not stand for CI on the base (queue_main)
+QUEUE_STOPPED=7         # the binary's _ci-gate queued exit when a TERM, HUP or INT stopped the PR (internal/merge's queuedStopped)
 FIX_MAIN_LINES=20      # FAIL lines fix-main prints and puts in its story
 FIX_MAIN_LINE_CHARS=300 # the most of each of those lines, and of its red checks, that it keeps (ci_data)
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
@@ -750,7 +751,7 @@ merged_state() {
 # (merge_pr's local flist), when the guard made one, goes with it. main logs nothing for merge. A hold for
 # the user passes hold=<kind> (money, protected or dropped-lines), which the line carries in its field tail
 # (append_event) for flow's merges section; no other refusal passes a field.
-merge_fail() { record_event merge "${MERGE_TARGET}" "$1" "${@:2}"; [[ -z "${flist:-}" ]] || rm -f "${flist}"; die "merge: $1"; }
+merge_fail() { record_event merge "${MERGE_TARGET}" "$1" "${@:2}"; [[ -z "${flist:-}" ]] || rm -f "${flist}"; merge_release; die "merge: $1"; }
 
 # base_moved <owner/repo> <head> <base> <pr> [<merged>] — stop a story PR whose base has commits <head> lacks, since
 # CI on <head> never ran with them, unless every path they change is on the board (ci_gate behind,
@@ -1080,13 +1081,19 @@ base_rounds() {
 # `no workflow run` whose base has moved since (base_moved) is no refusal: the PR's merge ref follows the
 # base, so a pull_request workflow the base gained after GitHub made this head is waited on though it
 # never runs here, and base_rounds' next round merges the base in again, which starts it. Such a wait
-# sets BASE_UNGREEN, so no refusal after it calls the head green.
+# sets BASE_UNGREEN, so no refusal after it calls the head green. The wait gets no more than the whole
+# wait has left (merge_waited --clock before it), and one that fails past that limit refuses with the
+# limit's line, after base_pr_now's own reasons.
 base_wait() {
   local state="which is green"
   [[ -z "${lock}" ]] || rm -rf "${lock}"
   lock=""; trap - EXIT; BASE_UNGREEN=""
+  # The CI wait gets no more than the whole wait has left (MERGE_LEFT, for base_ci).
+  merge_waited --clock
   if ! base_ci "${repo}" "${n}" "$1" "${head}" "${base}"; then
     base_pr_now || return 1
+    # A wait cut short at the whole wait's limit refuses with the limit's line.
+    merge_waited --clock
     if [[ "${BASE_CI_CAUSE}" != "no workflow run" ]] || base_moved "${repo}" "${head}" "${base}" "${n}" 1; then
       merge_fail "${BASE_CI_WHY}"
     fi
@@ -1176,13 +1183,15 @@ pull_forward() {
 # workflow run, conflict, timed out, head moved, unread) and BASE_CI_WHY to the refusal, `base merged,
 # <cause>:` then what to run next, and fail.
 base_ci() {
-  local repo="$1" n="$2" old="$3" new="$4" base="$5" url="https://github.com/$1/pull/$2" out rc cause why who next
+  local repo="$1" n="$2" old="$3" new="$4" base="$5" url="https://github.com/$1/pull/$2" out rc cause why who next ci_cut
   who="${url}'s head ${new:0:7} (${old:0:7} with ${base} merged in)"
   next="wait-pr --head ${new} ${url}, then merge --head ${new} ${url}; $(pull_first)"
   out="$(mktemp "${TMPDIR:-/tmp}/swarm-base-ci.XXXXXX")" \
     || { BASE_CI_WHY="base merged, unread: mktemp failed, so CI on ${who} was not read: ${next}"; return 1; }
+  # No longer than the whole wait has left, when that is shorter (merge_waited's MERGE_LEFT).
+  ci_cut=(); [[ ! "${MERGE_LEFT}" =~ ^[0-9]+$ ]] || (( MERGE_LEFT >= ${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}} )) || ci_cut=(--timeout "${MERGE_LEFT}")
   ( trap 'rm -f "${WAIT_PR_TMP}" ${WAIT_PR_TMP:+"${WAIT_PR_TMP}.expected" "${WAIT_PR_TMP}.age"}' EXIT
-    WAIT_PR_FRESH=1 SWARM_WAIT_PR_GRACE="${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" wait_pr --head "${new}" "${url}" ) 2>&1 | tee "${out}"
+    WAIT_PR_FRESH=1 SWARM_WAIT_PR_GRACE="${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" wait_pr ${ci_cut[@]+"${ci_cut[@]}"} --head "${new}" "${url}" ) 2>&1 | tee "${out}"
   rc="${PIPESTATUS[0]}"
   [[ ${rc} -ne 0 ]] || { rm -f "${out}"; return 0; }
   # An exit 1 is red only with wait-pr's red: line: swarm.sh's wait-pr trap, which turns any other exit 1
@@ -1522,21 +1531,98 @@ dropped_hold() {
 # name or a line of text may hold one; none drops the record.
 dropped_note() { local w="${1:-}"; [[ -z "${f}" ]] || protected_note "${w//|/¦}"; }
 
+# MERGE_SINCE: when this merge claimed its PR (merge_claim), in epoch seconds, or - when it could not:
+# the whole wait's limit counts from it. MERGE_CLAIM_REPO and MERGE_CLAIM_N: the PR it claimed, empty
+# when it holds no claim. MERGE_LEFT: the seconds the whole wait had left at merge_look's last look, -
+# when not known.
+MERGE_SINCE=-
+MERGE_CLAIM_REPO=""
+MERGE_CLAIM_N=""
+MERGE_LEFT=-
+
+# merge_claim <owner/repo> <n> — claim the PR for this swarm.sh ($$, which outlives the dispatch
+# subshell), through the binary's _merge-waiter claim (internal/merge/waiter_ends.go): one merge of a
+# PR at a time, so a second merge of it refuses at once, naming the one that holds it. A claim its
+# holder left (a pid that no longer runs) is taken over. A claim that cannot be made is said, and the
+# merge goes on without one, as before the claims, with no limit on its wait.
+merge_claim() {
+  local out
+  out="$(binary_run _merge-waiter claim "$1" "$2" "$$" "${CALL_LINE:-merge}" 2>&1)" || out="error ${out##*$'\n'}"
+  case "${out}" in
+    "claimed "*) MERGE_SINCE="${out#claimed }"; MERGE_CLAIM_REPO="$1"; MERGE_CLAIM_N="$2" ;;
+    "held "*) merge_fail "${out#held }" ;;
+    *) echo "warning: could not claim https://github.com/$1/pull/$2 for this merge (${out}), so a second merge of it is not stopped and this one's wait has no limit" ;;
+  esac
+}
+
+# merge_release — let go of merge_claim's claim, as the merge ends (merge_fail, merge_landed, the end of
+# merge_pr). One that fails, or a merge that dies another way, leaves a claim whose pid no longer runs,
+# which the next merge of the PR takes over.
+merge_release() {
+  [[ -n "${MERGE_CLAIM_N}" ]] || return 0
+  binary_run _merge-waiter release "${MERGE_CLAIM_REPO}" "${MERGE_CLAIM_N}" "$$" > /dev/null 2>&1 || true
+  MERGE_CLAIM_REPO=""; MERGE_CLAIM_N=""
+}
+
+# merge_look — one look at merge_pr's PR (its locals repo and n) from a wait: the binary's _merge-waiter
+# check prints its verdict, the first word of its line. `on <seconds>` while the PR is open and the whole
+# wait (from MERGE_SINCE) is inside merge's limit, with the seconds it has left (- when MERGE_SINCE is not
+# known); `merged`, `closed`
+# or `limit` with the line the merge ends on. With --clock it reads no PR: only `on` or `limit`. A look
+# that fails prints `on -`, with a warning on stderr, and the wait goes on.
+merge_look() {
+  local out
+  out="$(binary_run _merge-waiter check "${repo}" "${n}" "${MERGE_SINCE}" ${1:+"$1"} 2>&1)" || out="error ${out##*$'\n'}"
+  case "${out}" in
+    "on "*|"merged "*|"closed "*|"limit "*) echo "${out}" ;;
+    *) echo "warning: could not look at https://github.com/${repo}/pull/${n} from merge's wait (${out}); waiting on" >&2; echo "on -" ;;
+  esac
+}
+
+# merge_waited [--clock] — merge_look (with --clock, the clock alone) from a wait, acted on: a PR
+# merged meanwhile ends the run (merge_landed); one closed, or a wait past merge's limit, refuses with
+# the look's line; else the wait goes on, with MERGE_LEFT set. merge_lock's wait runs it when it finds
+# the lock held and every MERGE_POLL seconds after, merge_pr before the queue's lock, and base_wait
+# (--clock) before and after a failed wait for a new head's CI.
+merge_waited() { merge_act "$(merge_look ${1:+"$1"})"; }
+
+# merge_act <line> — act on merge_look's <line>, as merge_waited says.
+merge_act() {
+  case "$1" in
+    "on "*) MERGE_LEFT="${1#on }" ;;
+    "merged "*) merge_landed "${1#merged }" ;;
+    *) merge_fail "${1#* }" ;;
+  esac
+}
+
 # merge_lock <owner/repo> <base> [<then>] — take this project's lock on direct merges into <base> of <repo>,
 # .swarm/merge-<owner>-<repo>-<base>.lock: a directory holding this swarm.sh's pid ($$, which outlives
 # the dispatch subshell), its path in MERGE_LOCK. A stale lock (merge_lock_stale) was left by a merge
 # that died holding it, and is taken over (merge_lock_clear). A live one is waited on, a second at a
 # time, for MERGE_LOCK_WAIT seconds; then merge refuses, naming its pid, and nothing was merged, then
-# <then>, what to do next (by default, to run this again once that merge is done).
+# <then>, what to do next (by default, to run this again once that merge is done). While it waits it
+# looks at its PR (merge_waited) at once and every MERGE_POLL seconds, and once more as it takes a lock
+# it waited for: a PR merged meanwhile ends the run, and one closed, or a whole wait past merge's limit,
+# refuses, the lock freed.
 MERGE_LOCK=""
 merge_lock() {
-  local lock="${PROJECT_DIR}/.swarm/merge-${1//\//-}-${2//\//-}.lock" pid i wait="${SWARM_MERGE_LOCK_WAIT:-${MERGE_LOCK_WAIT}}"
+  local lock="${PROJECT_DIR}/.swarm/merge-${1//\//-}-${2//\//-}.lock" pid i wait="${SWARM_MERGE_LOCK_WAIT:-${MERGE_LOCK_WAIT}}" look="${SWARM_MERGE_POLL:-${MERGE_POLL}}" seen
   mkdir -p "${PROJECT_DIR}/.swarm" || merge_fail "cannot create ${PROJECT_DIR}/.swarm for the merge lock; nothing was merged"
   for ((i = 0; ; i++)); do
-    if mkdir "${lock}" 2>/dev/null; then echo "$$" > "${lock}/pid"; MERGE_LOCK="${lock}"; return 0; fi
+    if mkdir "${lock}" 2>/dev/null; then
+      echo "$$" > "${lock}/pid"; MERGE_LOCK="${lock}"
+      # A wait that ended between two looks gets one more, the lock freed first if that ends the run.
+      if (( i > 0 )); then
+        seen="$(merge_look)"; [[ "${seen}" == "on "* ]] || rm -rf "${lock}"
+        merge_act "${seen}"
+      fi
+      return 0
+    fi
     pid="$(cat "${lock}/pid" 2>/dev/null)" || pid=""
     if merge_lock_stale "${lock}" "${pid}" && merge_lock_clear "${lock}" "${pid}"; then continue; fi
     (( i < wait )) || merge_fail "another swarm.sh merge into $2 of $1 has held ${lock} (pid ${pid:-not yet written}) for ${wait}s; nothing was merged: ${3:-run this again once that merge is done}"
+    # The PR this merge waits on may merge or close meanwhile, or the whole wait pass its limit.
+    if ! [[ "${look}" =~ ^[1-9][0-9]*$ ]] || (( i % look == 0 )); then merge_waited; fi
     sleep 1
   done
 }
@@ -1661,6 +1747,11 @@ short_shas() {
 # stands for CI on the base (queue_main), with no ci_gate main wait; a green main all the same.
 # With merge = agent and merge_costs = on, a story's costs: and a --board PR's costs: line hold nothing:
 # merge_hold and the --board check say so (costs_note), and merge goes on to its other checks.
+# Every form first claims the PR (merge_claim), once merge_caller allows the call: a second merge of a PR
+# another live merge holds refuses at once, naming it. While merge waits for its lock it looks at the
+# PR (merge_waited), and so it does before it enqueues: a PR merged meanwhile ends the run as `already
+# merged:` (merge_landed), and one closed, or a whole wait past merge's limit (internal/merge's
+# WaitLimit, from the claim), refuses. The merge queue's wait gets what is left of that limit.
 merge_pr() {
   local only="" clash="" whose want="" upgrade="" url repo n info state head base changed headref f="" any="" p rel own method oid why note="" rc=0 rrc ran=1 admin queue ready="" files="" moid="" prev k grp="" branch="" from="" rwhy="" caveat="" flist="" lock="" before="" waits=""
   while [[ $# -gt 1 ]]; do
@@ -1680,6 +1771,8 @@ merge_pr() {
   [[ -z "${want}" || "${want}" =~ ^[0-9a-f]{40}$ ]] || merge_fail "--head takes a full 40-character SHA, not '${want}'"
   why="$(merge_caller "${url}" "${only}")" || why="cannot tell whose pane this is"
   [[ -z "${why}" ]] || merge_fail "${why}"
+  # One merge of a PR at a time: a second refuses here, naming the first, which says how the merge ends.
+  merge_claim "${repo}" "${n}"
   info="$(gh pr view "${n}" --repo "${repo}" --json state,headRefOid,baseRefName,changedFiles,headRefName \
     | json "'%s %s %s %d %s' % (d['state'], d['headRefOid'], d['baseRefName'], d['changedFiles'], d.get('headRefName') or '-')")" \
     || merge_fail "gh cannot read ${url}"
@@ -1829,6 +1922,9 @@ merge_pr() {
     # A PR queued with a release could land in its push, and release.yml would tag that push's commit.
     # So every enqueue here takes merge's lock first. A release holds it until it has merged, and joins
     # only an empty queue; any other merge frees it once it has enqueued (queue_merge, QUEUE_FREE).
+    # Not enqueued once the PR has merged or closed, or the whole wait is past its limit; else the
+    # queue's wait gets what is left of it (MERGE_LEFT, which the lock's wait keeps up to date).
+    merge_waited
     merge_lock "${repo}" "${base}"; lock="${MERGE_LOCK}"
     # shellcheck disable=SC2064 # the path is fixed now
     trap "rm -rf '${lock}'" EXIT
@@ -1862,31 +1958,8 @@ merge_pr() {
     if [[ -z "${only}" ]]; then
       before="${head}"; base_rounds
       if [[ -n "${BASE_LANDED}" ]]; then
-        # It merged while this run waited, by another swarm.sh merge or by hand: no merge ok and no wait
-        # for CI on the base, which are the merge's own. Reconcile and the story's note still run, as
-        # nothing else may after a merge by hand: reconcile takes its turn and finds nothing left after
-        # another run's, and the note goes even after a failed reconcile, naming it, as below.
         [[ -z "${lock}" ]] || rm -rf "${lock}"
-        trap - EXIT
-        record_event merge "${MERGE_TARGET}" "merged elsewhere"
-        echo "already merged: ${url} merged while this run waited on ${head:0:7}, by another swarm.sh merge or by hand; reconciling"
-        # shellcheck disable=SC2034 # read in another file
-        ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; reconcile ) &
-        wait $! || {
-          rrc=$?; rwhy="$(head -1 "${DIE_FILE:-/dev/null}" 2>/dev/null || true)"
-          record_event reconcile - "${rwhy:-failed (exit ${rrc})}"; rwhy="${rwhy:-exit ${rrc}}"
-        }
-        if [[ -n "${grp}" ]]; then
-          # This run made no merge, so it waited for no CI on the base, and after a merge by hand nothing
-          # does: as after a red base, the note says to start nothing that waits on the story.
-          caveat="this run did not make the merge, so it did not wait for CI on ${base}; start none of the stories waiting on it until CI on ${base} is green"
-          [[ -z "${rwhy}" ]] || caveat+=", and reconcile failed after it (${rwhy}), so which stories it made ready is not known until swarm.sh reconcile succeeds"
-          caveat+=". This overrides the startable pass after this note: do not start any story whose depends_on names ${MERGE_TARGET}"
-          ( set -e; story_note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
-          wait $! || echo "warning: telling the conductor of ${MERGE_TARGET} that ${url} merged failed (exit $?)"
-        fi
-        [[ -z "${rwhy}" ]] || die "merge: reconcile failed after the merge; run swarm.sh reconcile"
-        return 0
+        merge_landed "already merged: ${url} merged while this run waited on ${head:0:7}, by another swarm.sh merge or by hand; reconciling"
       fi
       # --admin skips every rule on the base, and ci_gate admin read the head before the base merged in.
       if [[ "${head}" != "${before}" && "${CFG_merge_admin}" == on ]]; then
@@ -2001,10 +2074,44 @@ merge_pr() {
       ( set -e; story_note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
       wait $! || echo "warning: telling the conductor of ${MERGE_TARGET} that ${url} merged failed (exit $?)"
     fi
-    [[ -z "${rwhy}" ]] || die "merge: reconcile failed after the merge; run swarm.sh reconcile"
+    [[ -z "${rwhy}" ]] || { merge_release; die "merge: reconcile failed after the merge; run swarm.sh reconcile"; }
   fi
+  merge_release
   [[ ${rc} -eq ${MAIN_CI_OK} || ${rc} -eq ${MAIN_CI_COVERED} ]] || die "merge: CI on ${base} at ${oid:0:7} is not green: $(ci_data <<< "${why}")"
   [[ -z "${QUEUE_BAD}" ]] || die "merge: ${QUEUE_BAD}"
+}
+
+# merge_landed <line> — merge_pr's PR merged while this run waited (base_rounds' BASE_LANDED, or a look
+# from a wait, merge_waited), by another swarm.sh merge or by hand: log `merged elsewhere`, print <line>
+# and exit 0, with no merge ok and no wait for CI on the base, which are the merge's own. A story's merge
+# (merge_pr's locals only, url, base and grp) still reconciles and notes the story's conductor, as
+# nothing else may after a merge by hand: reconcile takes its turn and finds nothing left after another
+# run's, and the note goes even after a failed reconcile, naming it, as at merge_pr's end. Its caller
+# frees merge's lock first, when this run holds it.
+merge_landed() {
+  local rrc rwhy="" caveat
+  trap - EXIT
+  record_event merge "${MERGE_TARGET}" "merged elsewhere"
+  merge_release
+  echo "$1"
+  [[ -z "${only}" ]] || exit 0
+  # shellcheck disable=SC2034 # read in another file
+  ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; reconcile ) &
+  wait $! || {
+    rrc=$?; rwhy="$(head -1 "${DIE_FILE:-/dev/null}" 2>/dev/null || true)"
+    record_event reconcile - "${rwhy:-failed (exit ${rrc})}"; rwhy="${rwhy:-exit ${rrc}}"
+  }
+  if [[ -n "${grp}" ]]; then
+    # This run made no merge, so it waited for no CI on the base, and after a merge by hand nothing
+    # does: as after a red base, the note says to start nothing that waits on the story.
+    caveat="this run did not make the merge, so it did not wait for CI on ${base}; start none of the stories waiting on it until CI on ${base} is green"
+    [[ -z "${rwhy}" ]] || caveat+=", and reconcile failed after it (${rwhy}), so which stories it made ready is not known until swarm.sh reconcile succeeds"
+    caveat+=". This overrides the startable pass after this note: do not start any story whose depends_on names ${MERGE_TARGET}"
+    ( set -e; story_note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
+    wait $! || echo "warning: telling the conductor of ${MERGE_TARGET} that ${url} merged failed (exit $?)"
+  fi
+  [[ -z "${rwhy}" ]] || die "merge: reconcile failed after the merge; run swarm.sh reconcile"
+  exit 0
 }
 
 # board_ready [--review|--started] — each story next_step would build now (buildable_story) whose
@@ -2783,9 +2890,11 @@ main_red() {
 # With no binary (gate_bin) it fails before the enqueue, as nothing could watch the queue. Right after the enqueue it frees
 # QUEUE_FREE, the merge lock merge_pr took, when set (a release keeps it). A merge at another
 # head is logged as one, and sets QUEUE_BAD: merge_pr reconciles, since main changed, then fails. A
-# merge with no merge commit, or a PR never read as queued, is unconfirmed.
+# merge with no merge commit, or a PR never read as queued, is unconfirmed. With the whole wait's time
+# left known (MERGE_LEFT, merge_waited's), a timer TERMs ci_gate queued once it is spent: ci_gate stops
+# the PR as for a signal, and merge refuses with merge_look's `limit` line and what the stop did.
 queue_merge() {
-  local why err rc=0 ran=1 oid since out pid bin
+  local why err rc=0 ran=1 oid since out pid bin timer="" over="" seen
   bin="$(gate_bin 2>&1)" || merge_fail "cannot wait on #$1 in the merge queue, so it was not enqueued: ${bin%%$'\n'*}"
   out="$(mktemp "${TMPDIR:-/tmp}/swarm-queue.XXXXXX")" || merge_fail "cannot make a temp file to wait on #$1"
   # From before the enqueue to the end of the wait, a signal stops the PR: one that lands before
@@ -2800,9 +2909,26 @@ queue_merge() {
   # Enqueued, or tried: a merge that is no release frees merge's lock now, so queued merges wait side by side.
   [[ -z "${QUEUE_FREE}" ]] || { rm -rf "${QUEUE_FREE}"; trap - EXIT; }
   [[ -z "${QUEUE_SIG}" ]] || queue_stopped "$1" "$2"
+  # The time left after the enqueue, which can itself take a while; none once the limit has passed.
+  if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
+    seen="$(merge_look --clock)"
+    if [[ "${seen}" == "on "* ]]; then MERGE_LEFT="${seen#on }"; else MERGE_LEFT=0; fi
+  fi
+  # Past the whole wait's limit, a TERM ends the queue's wait as a signal does: ci_gate stops the PR. The
+  # timer sleeps a second at a time, forking nothing, and ends with no TERM once this shell is gone, so a
+  # merge killed meanwhile leaves no timer to signal a pid another process may have taken. It starts
+  # before ci_gate, whose pid it reads from <out>.pid, so ci_gate is this shell's youngest child while
+  # it is waited on.
+  if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
+    perl -e 'my ($t, $f) = @ARGV; my $up = getppid; for (1 .. $t) { sleep 1; exit 0 if getppid != $up }
+      until (-s $f) { exit 0 if getppid != $up; select(undef, undef, undef, 0.1) }
+      open(my $h, "<", $f) or exit 0; my $p = <$h>; kill "TERM", $1 if defined $p && $p =~ /^(\d+)/' "${MERGE_LEFT}" "${out}.pid" &
+    timer=$!
+  fi
   "${bin}" _ci-gate queued "$2" "$1" "$3" "$4" "${since}" \
     "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" > "${out}" &
   pid=$!
+  [[ -z "${timer}" ]] || echo "${pid}" > "${out}.pid"
   # A signal ends the wait at once; ci_gate then stops the PR (exit 7), and is waited for.
   # shellcheck disable=SC2064 # the pid is fixed now
   trap "QUEUE_SIG=TERM; kill -TERM ${pid} 2>/dev/null || true" TERM HUP INT
@@ -2811,11 +2937,34 @@ queue_merge() {
   # which the shell keeps.
   while kill -0 "${pid}" 2>/dev/null; do wait "${pid}" || true; done
   if wait "${pid}"; then rc=0; else rc=$?; fi
+  # A timer that is gone has fired; one still sleeping is stopped.
+  if [[ -n "${timer}" ]]; then
+    if kill -0 "${timer}" 2>/dev/null; then kill "${timer}" 2>/dev/null || true; else over=1; fi
+    wait "${timer}" 2>/dev/null || true
+  fi
   trap - TERM HUP INT
-  why="$(cat "${out}")"; rm -f "${out}"
+  why="$(cat "${out}")"; rm -f "${out}" "${out}.pid"
   rc="$(queue_rc "${rc}" "${why}")"
   # Killed before its own handler was in place (128+N): nothing stopped the PR yet.
   [[ -z "${QUEUE_SIG}" || ${rc} -lt 128 ]] || queue_stopped "$1" "$2"
+  # The timer's TERM, not one to merge: the line says the wait passed its limit, then what the stop did.
+  # One that landed before ci_gate's own handler (128+N) stopped nothing yet, so the PR is stopped here.
+  # A queue that merged the PR as the TERM landed has merged it: no stop undoes that, so it goes on as merged.
+  if [[ -n "${over}" && -z "${QUEUE_SIG}" ]] && (( rc == QUEUE_STOPPED || rc >= 128 )); then
+    if (( rc == QUEUE_STOPPED )); then why="${why#*$'\n'}"; else why="$(ci_gate stop "$2" "$1")"; fi
+    read -r seen oid <<< "$(merged_state "$1" "$2")"
+    if [[ "${seen}" == MERGED && "${oid}" =~ ^[0-9a-f]{40}$ ]]; then
+      # At the head that was checked it is this merge's; at another, the queue's merge of another head.
+      seen="$(gh pr view "$1" --repo "$2" --json headRefOid --jq .headRefOid 2>/dev/null)" || seen=""
+      seen="${seen:-unknown}"
+      if [[ "${seen}" == "$3" ]]; then why="merged ${oid}"; rc=0
+      else why="merged at head ${seen:0:7}, not ${3:0:7}, the head that was checked (merge commit ${oid:0:7})"; rc=6; fi
+    else
+      seen="$(merge_look --clock)"
+      [[ "${seen}" == "limit "* ]] || seen="limit unconfirmed (stopped at the whole wait's limit): #$1 did not merge"
+      merge_fail "${seen#limit }; ${why}"
+    fi
+  fi
   case ${rc} in
     0) oid="${why#merged }"
        [[ "${oid}" =~ ^[0-9a-f]{40}$ ]] || merge_fail "unconfirmed (MERGED, no merge commit): the merge queue merged #$1; check it by hand" ;;
@@ -4740,7 +4889,7 @@ stacked_lines() {
 # step-up labelled; a no-review: line, for a PR whose review agent never started or went, as wait
 # --lead prints it; none when there are none), then the agents that need a look or are working, the stacked
 # builds whose parent moved or merged (stacked_lines; no section when there are none), what is
-# waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr); idle agents and blocked stories are only counted unless
+# waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr), then lead_bottleneck's line; idle agents and blocked stories are only counted unless
 # --all. Waiting on you starts with question_waits' lines: agents wait --lead found on a prompt question_minutes
 # or more ago, which herdr's list still shows stopped. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
 # tab lists, each read once, after pane_check's pane reads and before the binary's, with the Stacked,
@@ -4860,7 +5009,9 @@ status_report() {
     status_time next
     # A failed check warns on stderr (idle_warned), so a Next with no idle: line means none. The step
     # next would take goes with it, so the epic that step names gets no idle: line.
-    idle_warned "" "${nx%%$'\n'*}" | sed 's/^/  /' || true
+    local idle; idle="$(idle_warned "" "${nx%%$'\n'*}")" || idle=""
+    [[ -z "${idle}" ]] || printf '%s\n' "${idle}" | sed 's/^/  /'
+    lead_bottleneck "${nx%%$'\n'*}" "${idle}" "${agents}" | sed 's/^/  /'
   fi
   status_time idle
   local skipped; skipped="$(report_skipped)"
