@@ -3783,14 +3783,10 @@ release_path() {
 }
 
 # plugin_repo — this plugin's GitHub repo, owner/name in lower case, from plugin.json's repository: a
-# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git.
-plugin_repo() {
-  python3 -c 'import json, re, sys
-r = json.load(sys.stdin).get("repository")
-u = r.get("url") if isinstance(r, dict) else r
-m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/*$", u if isinstance(u, str) else "")
-sys.exit(m is None or print(m.group(1).lower()))' < "${SWARM_HOME}/.claude-plugin/plugin.json" 2>/dev/null
-}
+# string or an object with a url, as https, git+https, ssh or git@ URL, with or without .git. The
+# binary's _reader plugin-repo reads it (cmd/swarm/reader_plugin.go, the rules in internal/plugin's
+# Repo). It fails, printing nothing on stdout, when plugin.json cannot be read or names no GitHub repo.
+plugin_repo() { binary_run _reader plugin-repo; }
 
 # plugin_own <owner/repo> — true when <owner/repo>, lower-cased, is this plugin's own repo (plugin_repo,
 # as release_docs compares them); false for any other repo, and when plugin_repo cannot answer, so a
