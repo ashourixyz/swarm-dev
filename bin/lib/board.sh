@@ -827,11 +827,22 @@ retro_step() {
   echo "${out}"
 }
 
-# next_lines — next_step's lines, then its release-held: line (RELEASE_HELD) when it has one: what
-# status shows.
+# next_lines — next_step's lines, then its release-held: line (RELEASE_HELD) when it has one, then
+# lead_hold_lines': what status shows.
 next_lines() {
   next_step
   [[ -z "${RELEASE_HELD}" ]] || echo "${RELEASE_HELD}"
+  lead_hold_lines
+}
+
+# lead_hold_lines — a lead-hold: line for each story under the lead's hold (hold --lead), naming its why
+# and the hold --release that lifts it, from the binary's _hold --list. With no binary (binary_run's own
+# die, exit 1, kept in the subshell) there are none and no warning, as for next's front lines; any other
+# failure is a read that failed, said on stderr. Either way next and status go on without the lines.
+lead_hold_lines() {
+  local rc=0
+  ( binary_run _hold --list ) 2>/dev/null || rc=$?
+  [[ ${rc} == 0 || ${rc} == 1 ]] || echo "warning: the lead's holds could not be read (exit ${rc}), so no lead-hold: line is shown" >&2
 }
 
 # running_conductors — this project's conductors in herdr, a name a line, in herdr's order: conduct-*
@@ -1124,7 +1135,7 @@ for p in prs:
 # .swarm/state, the report files and events.tsv alone and printed at once, before
 # report_start and the herdr read, so no deadline can cut them; a failed read of them is a warning on
 # stderr (with no binary, none and no warning). Then next_step's step (with conduct_ready's lines on a wait, then
-# conductors_queued's, after its why), its release-held: line, unlisted_prs' unlisted: lines (the last
+# conductors_queued's, after its why), its release-held: line, lead_hold_lines' lead-hold: lines, unlisted_prs' unlisted: lines (the last
 # read), report_skipped's skipped: line, then idle_lines' for it and lead_bottleneck's line. All are worked out first
 # and written in one go with SIGPIPE ignored and a write error dropped, so a reader that stops after
 # the step (`next | head -1`, `| grep -q`) leaves next exiting 0 with no warning. next_step runs in
@@ -1136,7 +1147,7 @@ for p in prs:
 # end however long it takes: a start cut partway would leave a pane with no conductor. The writes
 # (next_seen's, conduct_ready's events) read nothing next_reads changes.
 next_report() {
-  local tmp step idle queued rest started skipped unlisted front red rc bottleneck
+  local tmp step idle queued rest started skipped unlisted front red rc bottleneck holds
   # Local, so the list read below never reaches a later lead_agents.
   # shellcheck disable=SC2034 # no_agent_lines reads them
   local LEAD_AGENTS="" LEAD_AGENTS_OK="" LEAD_AGENTS_READ=1
@@ -1183,6 +1194,8 @@ next_report() {
     step="$(sed -n 1,2p <<< "${step}")"$'\n'"${queued}${rest:+$'\n'"${rest}"}"
   fi
   [[ -z "${RELEASE_HELD}" ]] || step+=$'\n'"${RELEASE_HELD}"
+  holds="$(lead_hold_lines)"
+  [[ -z "${holds}" ]] || step+=$'\n'"${holds}"
   [[ -z "${unlisted}" ]] || step+=$'\n'"${unlisted}"
   [[ -z "${skipped}" ]] || step+=$'\n'"${skipped}"
   idle="$(idle_lines "${step%%$'\n'*}")"
@@ -3266,19 +3279,24 @@ unblock() {
 # hand step, which no build starts on), as story stacks it, or, with
 # none, (stacked on <p>) for the one story clash_parent names, which story stacks it on too, and (its PR
 # <url> was closed unmerged) when the story's last event is reconcile's reopen, for the lead.
+# A story under the lead's hold (hold --lead, the binary's _hold --slugs, read once before the loop) is
+# never printed, whatever hold line a conductor logs after it; a read of those holds that fails stops it.
 # After unblock's writes it reads the board from one snapshot (board_snapshot), so board_ready's read
 # of every story starts no process; it writes nothing, so the snapshot holds to the end.
 # It runs under unblock_bounded's deadline, unblock with it: called outside it, it starts it.
 unblock_startable() {
   [[ -n "${UNBLOCK_SECS}" ]] || { unblock_bounded unblock_startable "$@"; return; }
-  local want="$1" slug e f open why
+  local want="$1" slug e f open why held
   unblock
   if [[ "${want}" == --backlog ]]; then want=-
   else [[ -f "${BOARD}/epics/${want}.md" ]] || return 0; fi
+  UNBLOCK_AT="the lead's holds (_hold --slugs)"
+  held="$(binary_run _hold --slugs)" || die "unblock: the lead's holds in ${EVENTS_LOG} could not be read, so no story is printed startable"
+  held=$'\n'"${held}"$'\n'
   UNBLOCK_AT="the board (board_ready)"
   board_snapshot "${TMPDIR:-/tmp}/swarm-unblock-startable.$$.written" || true
   while read -r slug e; do
-    [[ "${e}" == "${want}" ]] || continue
+    [[ "${e}" == "${want}" && "${held}" != *$'\n'"${slug}"$'\n'* ]] || continue   # loose-match: ok the quoted slug sits between two newlines, so it matches one whole line
     f="${BOARD}/stories/${slug}.md"; why=""; UNBLOCK_AT="${f}"
     open="$(open_parents "${f}")"
     [[ -n "${open}" ]] || open="$(clash_parent "${f}")" || open=""
@@ -3295,8 +3313,9 @@ unblock_startable() {
 # last_event <slug> — the command and outcome of the last events.tsv line for <slug>, tab-separated, the
 # outcome without its key=value tail (EVENT_OUTCOME_AWK), so `reconcile<tab>ok (reopened)` compares whole.
 # A pane-closed line is skipped: it says a pane closed, not what became of the story, and a tidy
-# after a reopen would otherwise hide the reopen.
-last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
+# after a reopen would otherwise hide the reopen. So is a line of the lead's hold (hold --lead's
+# lead (<why>), hold --release's released), which a reopen's story may get while it is the lead's.
+last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" && !($2 == "hold" && (outcome($5) == "released" || outcome($5) ~ /^lead \(.*\)$/)) { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
 # delete_item <file> — take a story, epic or HLD file off the board where it is, and drop its state
 # file (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's,

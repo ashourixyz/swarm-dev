@@ -832,6 +832,7 @@ build_story() {
     why="$(fix_main_slug_why "${slug}")"; [[ -z "${why}" ]] || die "${why}"
   fi
   [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
+  ! under_lead_hold "${slug}" story || die "${slug} is held by the lead (${LEAD_HOLD_WHY}): start it only after swarm.sh hold --release ${slug}; nothing was started"
   kind="$(fm "${story}" kind)"; kind="${kind:-code}"
   case "${kind}" in
     code|docs|chore) ;;
