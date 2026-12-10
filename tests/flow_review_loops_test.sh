@@ -25,18 +25,52 @@
 # rebuild is its own loop. s-retry's fable round fixes one: the top rung's share. The totals count the
 # findings declined deferred, those an escaped row on the same PR later repeats, and the PRs with four or
 # more rounds, in fixtures of their own. TZ is UTC.
+# Each fixture is a project that `swarm.sh flow` runs over with SWARM_FLOW_SECTIONS=review_loops. flow
+# makes the section's rows itself, from outcomes over agents.tsv's builder lines, one row per line: a
+# story file gives a row its epic:, and a gh stub first on PATH answers outcomes' `pr list --head
+# story/<slug>` from prs/<head with / as _>, its `url<TAB>state<TAB>mergedAt` lines, newest first; any
+# other call fails, as gh does with no network. Where a story has several PRs, each build's session log
+# names its own, as outcomes reads it. A story the stub has no PR for gets rows with no PR. The main
+# project's config sets escalate_ladder, which flow hands to the section.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 export TZ=UTC
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export SWARM_GH_CACHE=""   # every run reads the stub afresh, and writes no cache
 dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${dir}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${dir}"' EXIT
 export CLAUDE_CONFIG_DIR="${dir}/claude-config"   # under its own root, so parallel runs share no ~/.claude
-S="${dir}/.swarm"
-mkdir -p "${S}"
+mkdir -p "${dir}/bin" "${dir}/prs" "${dir}/projects/p"
+# shellcheck disable=SC2016 # the stub's own shell expands these
+printf '#!/bin/sh\n[ "$1 $2 $3" = "pr list --head" ] || exit 1\ncat "%s/prs/$(echo "$4" | tr / _)" 2>/dev/null\nexit 0\n' "${dir}" > "${dir}/bin/gh"
+chmod +x "${dir}/bin/gh"
+project() { # <dir> — a git repo with .swarm/ and docs/stories/, a project swarm.sh runs in
+  mkdir -p "$1/.swarm" "$1/docs/stories"
+  git -C "$1" init -q
+}
+prs() { # <slug> <url> <state> [<url> <state>...] — gh's PRs of story/<slug>, newest first
+  local slug="$1"; shift
+  : > "${dir}/prs/story_${slug}"
+  while [[ $# -gt 0 ]]; do printf '%s\t%s\t\n' "$1" "$2" >> "${dir}/prs/story_${slug}"; shift 2; done
+}
+slog() { # <session> [<url>...] — a builder's session log, naming each PR given
+  local s="$1" u; shift
+  { printf '{"type":"user","timestamp":"2026-10-01T00:00:00Z"}\n'
+    for u in "$@"; do printf '{"type":"user","message":{"content":"%s\\n"}}\n' "${u}"; done; } > "${dir}/projects/p/${s}.jsonl"
+}
+flow_of() { # <project> [flow argument...] — swarm.sh flow's review_loops section there, gh the stub
+  local p="$1"; shift
+  (cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/bin:${PATH}" \
+    SWARM_FLOW_SECTIONS=review_loops bash "${ROOT}/bin/swarm.sh" flow "$@") | grep -v '^## review_loops$'
+}
+M="${dir}/main"
+project "${M}"
+S="${M}/.swarm"
+mkdir -p "${M}/.claude/swarm"
+echo "escalate_ladder = sonnet,opus,fable" > "${M}/.claude/swarm/config"
 P1=https://github.com/o/r/pull/1 P2=https://github.com/o/r/pull/2 P3=https://github.com/o/r/pull/3 P4=https://github.com/o/r/pull/4 P5=https://github.com/o/r/pull/5 P6=https://github.com/o/r/pull/6 P7=https://github.com/o/r/pull/7 P8=https://github.com/o/r/pull/8 P10=https://github.com/o/r/pull/10 P11=https://github.com/o/r/pull/11 P12=https://github.com/o/r/pull/12 P13=https://github.com/o/r/pull/13 P14=https://github.com/o/r/pull/14 P15=https://github.com/o/r/pull/15
 printf '%s\n' $'2026-10-01\tcode\ts-loop\tclaude\topus\txhigh\ta1' $'2026-10-01\treview\treview-s-loop\tclaude\topus\thigh\ta2' \
   $'2026-10-01\tescalate\ts-loop\tclaude\tfable\txhigh\ta3' $'2026-10-01\tcode-risky\ts-held\tclaude\topus\txhigh\ta4' \
@@ -145,16 +179,23 @@ f "${P5}" fixed "" 1; f "${P5}" fixed "" 1
 f "${P10}" fixed "" 1; DAY=2026-10-02 f "${P10}" fixed "" 2; DAY=2026-10-02 f "${P10}" declined nit 2
 f "${P3}" fixed "" 1
 f "${P11}" fixed "" 1; DAY=2026-10-02 f "${P11}" declined nit 1
-rows="$(printf '%s\t%s\t%s\t%s\t%s\n' date slug epic pr pr_state 2026-10-01 s-loop e1 '' '' 2026-10-01 s-held e2 "${P2}" OPEN \
-  2026-10-01 s-epic e4 "${P4}" MERGED 2026-10-01 s-rb e5 "${P5}" OPEN 2026-10-01 s-rb e5 "${P5}" OPEN 2026-10-01 s-rb e5 "${P6}" MERGED \
-  2026-10-01 s-two e6 "${P7}" CLOSED 2026-10-01 s-two e6 "${P8}" MERGED 2026-10-01 s-same e7 "${P10}" OPEN 2026-10-02 s-same e7 "${P10}" OPEN \
-  2026-10-01 s-nopr e8 "${P11}" OPEN 2026-10-02 s-nopr e8 '' '' 2026-10-01 s-agent e9 "${P12}" OPEN 2026-10-01 s-agent e9 "${P12}" OPEN \
-  2026-10-01 s-agent e9 "${P13}" MERGED 2026-10-01 s-mm e10 "${P14}" MERGED 2026-10-01 s-mm e10 "${P15}" OPEN)"
+# The outcomes rows: each story's epic, gh's PRs, and a session log per build where a story has two PRs
+# (s-nopr's rebuild's names none, so it has no PR yet). The stories not named here have no epic, and
+# gh has no PR for them.
+for spec in s-loop:e1 s-held:e2 s-epic:e4 s-rb:e5 s-two:e6 s-same:e7 s-nopr:e8 s-agent:e9 s-mm:e10; do
+  printf -- '---\nkind: code\nstatus: ready\nepic: %s\n---\n' "${spec#*:}" > "${M}/docs/stories/${spec%%:*}.md"
+done
+prs s-held "${P2}" OPEN; prs s-epic "${P4}" MERGED; prs s-rb "${P6}" MERGED "${P5}" OPEN; prs s-two "${P8}" MERGED "${P7}" CLOSED
+prs s-same "${P10}" OPEN; prs s-nopr "${P11}" OPEN; prs s-agent "${P13}" MERGED "${P12}" OPEN; prs s-mm "${P15}" OPEN "${P14}" MERGED
+slog b1 "${P5}"; slog b2 "${P5}"; slog b3 "${P6}"; slog c1 "${P7}"; slog c2 "${P8}"; slog e2
+slog i1 "${P12}"; slog i2 "${P12}"; slog i3 "${P13}"; slog j1 "${P14}"; slog j2 "${P15}"
 
-loops() { # [since [epic [until]]] — the review_loops section, as flow_sections runs it
-  SWARM_FINDING_REVIEWERS="codex" SWARM_LADDER=sonnet,opus,fable SWARM_ROWS="${rows}" python3 "${ROOT}/bin/lib/flow_report.py" \
-    "${1:-0000-00-00}" "${3:-9999-12-30}" "${2:-}" "${S}/agents.tsv" "${S}/events.tsv" "${S}/findings.tsv" x "code code-risky code-sonnet escalate" x x "" x review_loops \
-    | grep -v '^## review_loops$'
+loops() { # [since [epic [until]]] — the review_loops section of swarm.sh flow over the main project
+  local a=()
+  [[ -z "${1:-}" ]] || a+=(--since "$1")
+  [[ -z "${2:-}" ]] || a+=(--epic "$2")
+  [[ -z "${3:-}" ]] || a+=(--until "$3")
+  flow_of "${M}" ${a[@]+"${a[@]}"}
 }
 fails=0
 check() { # <name> <output> <exact expected output>
@@ -219,7 +260,7 @@ check "--since past the loops leaves them out, in one line" "$(loops 2026-10-06)
 # the build after it on the same PR starts its rounds past that one. s-open's first loop ends with its
 # round still open (its tell failed after herdr sent it) when the restart comes: that round counts
 # toward the next loop's base too, so its decline-only line naming round 2 adds none.
-D="${dir}/decline"; mkdir -p "${D}"; : > "${D}/findings.tsv"
+project "${dir}/decline"; D="${dir}/decline/.swarm"; : > "${D}/findings.tsv"
 printf '%s\n' $'2026-10-01\tcode\ts-dec\tclaude\topus\thigh\tk1' $'2026-10-01\tcode\ts-nodec\tclaude\topus\thigh\tk2' \
   $'2026-10-01\tcode\ts-sent\tclaude\topus\thigh\tk3' $'2026-10-01\tcode\ts-dec2\tclaude\topus\thigh\tk4' \
   $'2026-10-01\tcode\ts-restart\tclaude\topus\thigh\tk5' $'2026-10-01\tcode\ts-restart\tclaude\topus\thigh\tk6' \
@@ -247,11 +288,10 @@ dev 40 agent s-pad ok; dev 41 review-agent s-pad ok; dev 45 tell:findings s-pad 
 dev 00 story s-open ok; dev 10 review-agent s-open ok; dev 20 tell:findings s-open "${sent}"
 dev 40 agent s-open ok; dev 41 review-agent s-open ok; dev 45 tell:findings s-open ok
 dev 50 decline-only s-open "ok (round 2)"; dev 50 review s-open "ok (${P27})"; dev 51 merge s-open ok
-# s-restart's and s-open's first loops have no review line, so their PRs come from their outcomes rows, one per builder line.
-drows="$(printf '%s\n' $'date\tslug\tepic\tpr\tpr_state' $'2026-10-01\ts-restart\te1\t'"${P25}"$'\topen' $'2026-10-01\ts-restart\te1\t'"${P25}"$'\topen' \
-  $'2026-10-01\ts-open\te1\t'"${P27}"$'\topen' $'2026-10-01\ts-open\te1\t'"${P27}"$'\topen')"
-dout="$(SWARM_FINDING_REVIEWERS="codex" SWARM_ROWS="${drows}" python3 "${ROOT}/bin/lib/flow_report.py" \
-  0000-00-00 9999-12-30 "" "${D}/agents.tsv" "${D}/events.tsv" "${D}/findings.tsv" x "code" x x "" x review_loops)"
+# s-restart's and s-open's first loops have no review line, so their PRs come from their outcomes rows, one per
+# builder line: gh's one PR of each story, on both its rows.
+prs s-restart "${P25}" OPEN; prs s-open "${P27}" OPEN
+dout="$(flow_of "${dir}/decline")"
 check "decline-only cases: a review after a decline-only line closes no round, and the loop ends decline-only" \
   "$(row s-dec "${dout}")|$(end "${dout}" s-dec)" $'s-dec\t'"${P21}"$'\t1\topus\t10\t0\t0\t-|s-dec\t'"${P21}"$'\t1\tdecline-only'
 check "decline-only cases: the same lines with no decline-only line close round 2 and end pass" \
@@ -276,7 +316,7 @@ check "decline-only cases: the round a decline-only line adds counts in the offs
 # s-vagain was held, then a review agent started again: that round is open, so its verdict no longer
 # stands. s-vopen passed and is not merged: open. s-vfix passed and merged after its round 1 fixed a
 # finding: merged-after-fixes. s-vheldm was held, then merged with no review since: pass.
-V="${dir}/verdict"; mkdir -p "${V}"; : > "${V}/findings.tsv"
+project "${dir}/verdict"; V="${dir}/verdict/.swarm"; : > "${V}/findings.tsv"
 printf '%s\n' $'2026-10-01\tcode\ts-vheld\tclaude\topus\thigh\tv1' $'2026-10-01\tcode\ts-vnone\tclaude\topus\thigh\tv2' \
   $'2026-10-01\tcode\ts-vpass\tclaude\topus\thigh\tv3' $'2026-10-01\tcode\ts-vdec\tclaude\topus\thigh\tv4' \
   $'2026-10-01\tcode\ts-vagain\tclaude\topus\thigh\tv5' $'2026-10-01\tcode\ts-vopen\tclaude\topus\thigh\tv6' \
@@ -307,8 +347,7 @@ vev 20 review s-vfix "ok (${P35}) ~~ round=1 verdict=pass"; vev 21 merge s-vfix 
 vev 00 story s-vheldm ok; vev 10 review-agent s-vheldm "ok ~~ round=1"; vev 20 tell:findings s-vheldm "ok ~~ round=1 verdict=findings"
 vev 25 held s-vheldm "ok (top-rung: findings round 2 on opus)"; vev 25 review-finished s-vheldm "ok ~~ round=2 verdict=held"
 vev 40 merge s-vheldm ok
-vout="$(SWARM_FINDING_REVIEWERS="codex" SWARM_ROWS="" python3 "${ROOT}/bin/lib/flow_report.py" \
-  0000-00-00 9999-12-30 "" "${V}/agents.tsv" "${V}/events.tsv" "${V}/findings.tsv" x "code" x x "" x review_loops)"
+vout="$(flow_of "${dir}/verdict")"   # gh has no PR for its stories, so their rows have none
 check "verdict cases: a loop whose only end signal is a review-finished verdict=held line ends held-for-lead" \
   "$(end "${vout}" s-vheld)" $'s-vheld\t-\t1\theld-for-lead'
 check "verdict cases: the same lines with no review-finished line end as before, open" "$(end "${vout}" s-vnone)" $'s-vnone\t-\t1\topen'
@@ -325,7 +364,7 @@ check "verdict cases: a held verdict on a PR merged since ends pass, not held-fo
 # and 5 rounds (each round but the last closed by a findings tell, the last by the review). On s-r3's PR
 # A, two findings were declined deferred; escaped rows on A repeat the first's text exactly and a prefix
 # of the second's, and one on s-r1's PR B repeats the first's text: only the first proved real.
-G="${dir}/goal1"; mkdir -p "${G}"
+project "${dir}/goal1"; G="${dir}/goal1/.swarm"
 PA=https://github.com/o/r/pull/41 PB=https://github.com/o/r/pull/42 PC=https://github.com/o/r/pull/43 PD=https://github.com/o/r/pull/44
 gev() { printf '2026-10-01T09:%02d:00Z\t%s\t%s\t-\t%s\n' "$1" "$2" "$3" "$4" >> "${G}/events.tsv"; }
 : > "${G}/agents.tsv"
@@ -342,8 +381,7 @@ gf "${PA}" "the round count resets on a kept close" declined codex deferred
 gf "${PA}" "the cap is never read" escaped escaped ""
 gf "${PA}" "the round count resets" escaped escaped ""
 gf "${PB}" "the cap is never read" escaped escaped ""
-gloops() { SWARM_FINDING_REVIEWERS="codex escaped" SWARM_ROWS="" python3 "${ROOT}/bin/lib/flow_report.py" \
-  0000-00-00 9999-12-30 "" "${G}/agents.tsv" "${G}/events.tsv" "${G}/findings.tsv" x "code" x x "" x review_loops; }
+gloops() { flow_of "${dir}/goal1"; }   # gh has no PR for its stories, so their rows have none
 gout="$(gloops)"
 check "deferred and four-plus cases: each PR's rounds" "$(end "${gout}" 's-r[0-9]' | cut -f1,3 | tr '\n' ' ')" $'s-r1\t1 s-r3\t3 s-r4\t4 s-r5\t5 '
 check "deferred and four-plus cases: deferred counts the declined-deferred rows, and only an escaped row on the same PR with the exact text proves one real" \
