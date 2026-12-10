@@ -104,6 +104,7 @@ flow's runner, `bin/lib/flow_report.py`, reads that folder to know which section
 It runs each one as `<binary> _section flow <name> <context arguments>`, and the `_section` entry has its marker `bin/ported/_section`.
 `section_bin` in `bin/lib/reports.sh` gives the runner the binary, and calls `binary_path` only when the folder holds a marker.
 retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
+The binary's `_flow-sections` entry runs flow's Go sections the same way, through the same runner, but bash does not run it yet: `flow_sections` still runs `flow_report.py`.
 `internal/sections` holds the Go sections by runner, each registering from its own file.
 `TestSectionsMatchMarkers` in `cmd/swarm` fails a section with no marker, and a marker with no section.
 `cmd/swarm`'s `TestTableMatchesMarkers` fails when the Go table and the markers name different commands.

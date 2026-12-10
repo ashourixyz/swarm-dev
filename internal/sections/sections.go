@@ -1,7 +1,8 @@
 // Package sections holds the report sections written in Go, by runner: flow's runner,
 // bin/lib/flow_report.py, runs each one as it runs a flow_<name>.py, through the binary's _section
 // entry (cmd/swarm/section.go), and retro's, the binary's _retro-sections entry, runs each one through
-// Run. Each section registers from an init in its own file, so a new section is a
+// Run. The binary's _flow-sections entry, which bash does not run yet, runs flow's through Run too, by
+// RunFlow. Each section registers from an init in its own file, so a new section is a
 // new file and edits no shared line. Each one but a fixture has a marker, an empty file
 // bin/sections/<runner>/<name>, which tells the runner the section is Go without starting anything.
 package sections
@@ -17,8 +18,8 @@ import (
 
 // ExitReported is the exit code of a section that printed its own error line through Fail. flow's
 // runner, bin/lib/flow_report.py, names it EXIT_REPORTED: for it, the run fails and the runner adds no
-// "exit <code>" line of its own. Nothing else in the binary exits with it, but the flow fixture
-// given the epic exit-100.
+// "exit <code>" line of its own. Run, the binary's runner, does the same. Nothing else in the binary
+// exits with it, but the flow fixture given the epic exit-100.
 const ExitReported = 100
 
 // Input is what one run of a section gets: its name, the arguments its runner passes after the name,
@@ -38,7 +39,7 @@ type Input struct {
 
 // Fail ends a section that failed: it writes "error: <Name>: <msg>" and a newline to Stdout, the line
 // flow prints under the heading of a .py section that raises, and returns ExitReported for the section
-// to exit with. Only flow's runner reads ExitReported; retro's prints it as "exit 100".
+// to exit with. retro's sections never call it, so retro's output has no such line.
 func (in Input) Fail(msg string) int {
 	_, _ = fmt.Fprintf(in.Stdout, "error: %s: %s\n", in.Name, msg)
 	return ExitReported

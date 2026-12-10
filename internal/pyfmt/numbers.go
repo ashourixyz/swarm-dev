@@ -2,9 +2,11 @@
 // of a section gives the figures its Python gave and no port writes its own copy of a rule.
 //
 // numbers.go has the numbers: statistics.median, the nearest-rank p90 the sections take,
-// round(), format(x, "g"), f"{x:.Nf}" and int() of a string. time.go has the times. Each function
-// fails where the Python raises, with the message Python gives, so a section that fails says what
-// its Python said.
+// round(), format(x, "g"), f"{x:.Nf}" and int() of a string. floats.go has float() of a string,
+// round(x, n), statistics.mean of ints, repr() of a string and date.fromisoformat. time.go has the
+// times. A function fails where the Python raises, with the message Python gives, so a section
+// that fails says what its Python said; Float and DateFromISO, whose ValueError the sections catch,
+// give a false ok instead.
 package pyfmt
 
 import (
@@ -188,7 +190,7 @@ func numTrimZeros(s string) string {
 func Int(s string) (int, error) {
 	ascii, ok := numIntASCII(s)
 	if !ok {
-		return 0, fmt.Errorf("invalid literal for int() with base %d: %s", numIntBase, numTruncate(numRepr(s), numReprMax))
+		return 0, fmt.Errorf("invalid literal for int() with base %d: %s", numIntBase, numTruncate(Repr(s), numReprMax))
 	}
 	if digits := len(strings.TrimPrefix(ascii, "-")); digits > numIntMaxDigits {
 		//lint:ignore ST1005 Python's ValueError text, word for word, starts with a capital
@@ -196,7 +198,7 @@ func Int(s string) (int, error) {
 	}
 	n, err := strconv.ParseInt(ascii, numIntBase, 0)
 	if err != nil {
-		return 0, fmt.Errorf("int(%s) is past Go's int, which Python would give as a big int", numTruncate(numRepr(s), numReprMax))
+		return 0, fmt.Errorf("int(%s) is past Go's int, which Python would give as a big int", numTruncate(Repr(s), numReprMax))
 	}
 	return int(n), nil
 }
@@ -264,43 +266,6 @@ func numDigit(r rune) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-// numRepr is repr() of a str: in single quotes, or double quotes when s holds a single quote and no
-// double one; a backslash and the chosen quote escaped; \t, \n and \r as those escapes; any other
-// character that is not printable as \xhh, \uhhhh or \Uhhhhhhhh, the shortest that holds it.
-func numRepr(s string) string {
-	quote := '\''
-	if strings.ContainsRune(s, '\'') && !strings.ContainsRune(s, '"') {
-		quote = '"'
-	}
-	var b strings.Builder
-	b.WriteRune(quote)
-	for _, r := range s {
-		switch {
-		case r == quote || r == '\\':
-			b.WriteByte('\\')
-			b.WriteRune(r)
-		case r == '\t':
-			b.WriteString(`\t`)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case unicode.IsPrint(r):
-			// Go's printable set is Python's: letters, marks, numbers, punctuation, symbols and
-			// the ASCII space.
-			b.WriteRune(r)
-		case r <= 0xff:
-			fmt.Fprintf(&b, `\x%02x`, r)
-		case r <= 0xffff:
-			fmt.Fprintf(&b, `\u%04x`, r)
-		default:
-			fmt.Fprintf(&b, `\U%08x`, r)
-		}
-	}
-	b.WriteRune(quote)
-	return b.String()
 }
 
 // numTruncate is s cut to its first limit code points.

@@ -1,0 +1,37 @@
+{
+  "exits 3": {
+    "exit": 1,
+    "stdout": "## fs-c-exits\nc ran\nerror: fs-c-exits: exit 3\n\n## fs-d-prints\nd ran\n",
+    "stderr": "c: failing\n"
+  },
+  "fails through Fail": {
+    "exit": 1,
+    "stdout": "## fs-b-fails\nb ran\nerror: fs-b-fails: b broke\n\n## fs-d-prints\nd ran\n",
+    "stderr": ""
+  },
+  "given twice": {
+    "exit": 0,
+    "stdout": "## fs-a-prints\nfs-a-prints got 2026-10-01 9999-12-30 e1 /l/agents.tsv /l/events.tsv /l/findings.tsv /p/docs/features.tsv builder /c/projects /s/sessions  /c/projects/-p\n\n## fs-a-prints\nfs-a-prints got 2026-10-01 9999-12-30 e1 /l/agents.tsv /l/events.tsv /l/findings.tsv /p/docs/features.tsv builder /c/projects /s/sessions  /c/projects/-p\n",
+    "stderr": "fs-a-prints: a line on stderr\nfs-a-prints: a line on stderr\n"
+  },
+  "missing": {
+    "exit": 1,
+    "stdout": "## fs-a-prints\nfs-a-prints got 2026-10-01 9999-12-30 e1 /l/agents.tsv /l/events.tsv /l/findings.tsv /p/docs/features.tsv builder /c/projects /s/sessions  /c/projects/-p\n\n## fs-nope\nerror: fs-nope: [Errno 2] No such file or directory: '<tree>/bin/lib/flow_fs-nope.py'\n\n## fs-a-prints,fs-d-prints\nerror: fs-a-prints,fs-d-prints: [Errno 2] No such file or directory: '<tree>/bin/lib/flow_fs-a-prints,fs-d-prints.py'\n\n## fs-d-prints\nd ran\n",
+    "stderr": ""
+  },
+  "none given": {
+    "exit": 1,
+    "stdout": "## fs-a-prints\nfs-a-prints got 2026-10-01 9999-12-30 e1 /l/agents.tsv /l/events.tsv /l/findings.tsv /p/docs/features.tsv builder /c/projects /s/sessions  /c/projects/-p\n\n## fs-b-fails\nb ran\nerror: fs-b-fails: b broke\n\n## fs-c-exits\nc ran\nerror: fs-c-exits: exit 3\n\n## fs-d-prints\nd ran\n",
+    "stderr": "fs-a-prints: a line on stderr\nc: failing\n"
+  },
+  "report given": {
+    "exit": 0,
+    "stdout": "## fs-d-prints\nd ran\n\n## fs-a-prints\nfs-a-prints got 2026-10-01 9999-12-30 e1 /l/agents.tsv /l/events.tsv /l/findings.tsv /p/docs/features.tsv builder /c/projects /s/sessions  /c/projects/-p\n",
+    "stderr": "fs-a-prints: a line on stderr\n"
+  },
+  "two print": {
+    "exit": 0,
+    "stdout": "## fs-d-prints\nd ran\n\n## fs-a-prints\nfs-a-prints got 2026-10-01 9999-12-30 e1 /l/agents.tsv /l/events.tsv /l/findings.tsv /p/docs/features.tsv builder /c/projects /s/sessions  /c/projects/-p\n",
+    "stderr": "fs-a-prints: a line on stderr\n"
+  }
+}

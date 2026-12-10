@@ -42,9 +42,12 @@ func Markers(store iface.Store, home, runner string) ([]string, error) {
 
 // Run runs runner's sections names, in the order given, as bin/lib/retro_report.py ran its Go
 // sections. Each one prints under a `## <name>` line, with a blank line before every heading but the
-// first, and runs with in, so every section gets the same context. A section that fails prints
-// `error: <name>: exit <code>` after its own output, and the rest still run:
+// first, and runs with in, its Name set to the section's name, so every section gets the same context.
+// A section that fails prints `error: <name>: exit <code>` after its own output, and the rest still
+// run:
 //   - a section that returns a code other than 0 fails with that code;
+//   - a section that returns ExitReported printed its own error line through Fail, so it fails and Run
+//     prints no line for it;
 //   - a name with no section prints NoSection's line on stderr, as the _section entry does, and fails
 //     with noSectionExit;
 //   - a section that panics is recovered: it prints `panic: <value>`, a blank line and the goroutine's
@@ -52,6 +55,12 @@ func Markers(store iface.Store, home, runner string) ([]string, error) {
 //
 // Run returns 1 when any section failed, else 0.
 func Run(runner string, names []string, in Input) int {
+	return runNames(runner, names, in, nil)
+}
+
+// runNames is Run, but when missing is not nil, a name with no section prints
+// `error: <name>: <missing(name)>` in place of NoSection's line and its exit line.
+func runNames(runner string, names []string, in Input, missing func(name string) string) int {
 	failed := false
 	for i, name := range names {
 		head := "## " + name + "\n"
@@ -59,7 +68,17 @@ func Run(runner string, names []string, in Input) int {
 			head = "\n" + head
 		}
 		_, _ = io.WriteString(in.Stdout, head)
-		if code := runSection(runner, name, in); code != 0 {
+		in.Name = name
+		if _, ok := Lookup(runner, name); !ok && missing != nil {
+			_, _ = fmt.Fprintf(in.Stdout, "error: %s: %s\n", name, missing(name))
+			failed = true
+			continue
+		}
+		switch code := runSection(runner, name, in); code {
+		case 0:
+		case ExitReported:
+			failed = true
+		default:
 			_, _ = fmt.Fprintf(in.Stdout, "error: %s: exit %d\n", name, code)
 			failed = true
 		}
