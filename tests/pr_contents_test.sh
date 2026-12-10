@@ -171,6 +171,13 @@ for c in "a story absent at the head:" "a board PR's story absent at the head:bo
   check "grants, ${c}: asks gh for it at the head" asked "${H1}" docs/stories/old.md
   rm "${P}/docs/stories/old.md"
 done
+# The same story, the head read by a binary that exits 1 (EXIT1_BIN): pr_contents fails 2, not 1, so
+# grants stops naming the file, where reading it as absent would drop it and keep the PR under h.
+grants_pr docs/stories/old.md removed; item old "status: ready" "epic: g"; SWARMDEV_BIN="${EXIT1_BIN}" grants
+is "grants, a story read by a binary that exits 1: exits 1" 1 "${rc}"
+check "grants, a story read by a binary that exits 1: dies naming the file, never reading it as absent" \
+  grep -qxF "swarm: grants: gh cannot read docs/stories/old.md at ${URL}'s head: binary: no swarm binary" "${ROOT}/out"
+rm "${P}/docs/stories/old.md"
 # A 500 on an epic at the head stops grants, for a PR a story lists and for a board PR.
 for c in "a 500 on an epic at the head:" "a 500 on a board PR's epic at the head:board"; do
   grants_pr docs/epics/n.md added "${c#*:}"; err_at "${H1}" docs/epics/n.md; grants; c="${c%:*}"

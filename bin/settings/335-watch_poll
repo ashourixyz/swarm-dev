@@ -1,0 +1,3 @@
+default: 60
+check: positive
+row: | `watch_poll` | `60` | a whole number of seconds from 1: how long `swarm.sh watch` waits between polls. Each poll costs GitHub one GraphQL read of each watched repo's open PRs, so a larger number lets a board with many conductors stay inside GitHub's hourly limit, at the price of seeing a change that much later (reference-models.md § Settings) |

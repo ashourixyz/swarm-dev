@@ -44,6 +44,7 @@ The stall rule skips those lines, because none is a sign of life.
   It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
   A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
   A step-up resume writes a `drive step-up started` line before it runs, so a tick killed in one still counts it.
+  A conductor start writes target `conduct`, with `on=<epic>`, and `swarm.sh conduct` writes its own `conduct` line too.
   The merge that follows a held review pass's review writes a line with target `merge` too; when that review failed, the merge does not run and writes none.
   The step's own `swarm.sh` command (`close`, `tell`, `finish`, `review`, `step-up`, `tidy`) logs its own line as any command does, and the tick's `reconcile` and `unblock` a line per item they move.
 - `hold`: `swarm.sh hold <slug> <why>`, a conductor's, writes one `hold` line, target the slug, outcome `ok (<why>)`.
@@ -418,6 +419,12 @@ before the 59 s it would otherwise wait; the read is then cut and named `ci_gate
 `skipped:` line. A lock whose pid has exited, or one older than the waiting reader's max age (its
 reader stopped, hung, or killed before it wrote its pid), no longer holds the others, and neither does any lock once a reader has waited its max age. Any file
 in the directory older than 10 minutes is deleted whenever a read is kept.
+
+`swarm.sh next` keeps the reads it makes once per repo for its `queued:` and `unlisted:` lines (each repo's `gh repo view` of its origin and `gh pr list` of its open PRs, and the list of your own open PRs) in `.swarm/report-cache/` for 90 seconds.
+Its files have the same form as `.swarm/poll-cache/`'s, and are written by the swarm binary's `_report-reads` entry, which runs the repos' reads all at once, and by its `_poll-cache` entry.
+A `next` within 90 seconds takes a kept answer instead of asking GitHub, even past its deadline.
+A failed or cut read is never kept.
+`SWARM_REPORT_CACHE_SECONDS` sets another time, and 0 turns the cache off, so `next` makes those reads one after another; the tests set it to 0, as their gh stubs change between runs.
 
 `swarm.sh _step` keeps its answer in `.swarm/step-cache` (the swarm binary's `_step` entry) for 3 seconds after the run that worked it out ended.
 The file holds a hash of what the step reads, then when that run ended, then the answer.
