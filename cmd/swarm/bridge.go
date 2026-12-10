@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 )
 
 // The bridge hands a form of a ported command that is still bash back to bin/swarm.sh. When a
@@ -44,11 +46,72 @@ func (c *call) swarm(stdout io.Writer, name string, args ...string) int {
 	}
 	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
 	cmd := exec.Command("bash", append([]string{script, name}, args...)...)
+	c.bridgeWire(cmd, stdout)
+	return c.bridgeExit(cmd.Run(), script, name)
+}
+
+// bridgeCutExit is bridgeWithin's exit code for a run its context cut, or never started, as within's
+// 142 (bin/lib/merge.sh).
+const bridgeCutExit = 142
+
+// bridgeGrace is how long, once bridgeWithin has killed bash's group, it waits for bash to be
+// waited for before it gives up on it: a program that left the group can hold its output open.
+const bridgeGrace = time.Second
+
+// bridgeWithin runs swarm.sh's command name as swarm does, for an entry that must not wait past a
+// deadline, as _lead-stop's Stop hook must not. It is bound by ctx as within bounds a command
+// (bin/lib/merge.sh): bash starts in a process group of its own (signals.go's signalsGroupAttr), and
+// once ctx ends the whole group gets SIGKILL (signalsKillGroup), so nothing bash started runs on past
+// the deadline, even when bash itself has exited and a child of its still holds its output. Until
+// then it waits as swarm does. A ctx already done starts nothing. A run ctx cut, or never started,
+// gives bridgeCutExit and prints nothing; one that ended first gives what swarm would. A program that
+// leaves the group (setsid) is out of its reach, as it is out of within's.
+func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, args ...string) int {
+	if ctx.Err() != nil {
+		return bridgeCutExit
+	}
+	if c.frame.home == "" {
+		return c.die(exitUsage, name+": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
+	}
+	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
+	// No context of exec's: its cancel would kill bash alone, and Wait could then return before
+	// the group kill below.
+	cmd := exec.Command("bash", append([]string{script, name}, args...)...)
+	c.bridgeWire(cmd, stdout)
+	cmd.SysProcAttr = signalsGroupAttr()
+	if err := cmd.Start(); err != nil {
+		return c.bridgeExit(err, script, name)
+	}
+	// Buffered, so the goroutine ends once Wait does even when nothing waits for it.
+	waited := make(chan error, 1)
+	go func() { waited <- cmd.Wait() }()
+	select {
+	case err := <-waited:
+		return c.bridgeExit(err, script, name)
+	case <-ctx.Done():
+	}
+	// The group's id is bash's pid. Wait has not returned, so a child of bash still holds the group.
+	_ = signalsKillGroup(cmd.Process.Pid)
+	grace, stop := context.WithTimeout(context.Background(), bridgeGrace)
+	defer stop()
+	select {
+	case <-waited:
+	case <-grace.Done():
+	}
+	return bridgeCutExit
+}
+
+// bridgeWire gives cmd the frame's project as SWARM_PROJECT, the call's stdin and stderr, and stdout.
+func (c *call) bridgeWire(cmd *exec.Cmd, stdout io.Writer) {
 	// Of two values for one name in Env, exec uses the last, so the frame's project wins over any
 	// SWARM_PROJECT the binary was started with.
 	cmd.Env = append(os.Environ(), envSwarmProject+"="+c.frame.project)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = c.stdin, stdout, c.stderr
-	err := cmd.Run()
+}
+
+// bridgeExit is the exit code for bash's Run error err: 0, the nested call's own code, or for a bash
+// that could not start or that a signal ended (it has no exit code), die()'s exit 1.
+func (c *call) bridgeExit(err error, script, name string) int {
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:

@@ -13,6 +13,10 @@ import (
 // the same ignore (board_lock.go), so a signal never leaves a lock half taken. It is the one file outside the four adapters
 // that may import os/signal and syscall (internal/layers' signalsFile), so internal/merge takes both
 // helpers as functions in its Deps. SIGQUIT is left as Go has it: it ends the run with a goroutine dump.
+//
+// It also holds the two halves of the bridge's bounded form (bridge.go's bridgeWithin): the attribute
+// that starts bash in a process group of its own, and the kill of that whole group. bridge.go assigns
+// the one and calls the other, so it imports no syscall.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -73,4 +77,21 @@ func stopContext(parent context.Context) (context.Context, context.CancelFunc) {
 func ignoreStops(f func()) {
 	signal.Ignore(stopSignals()...)
 	f()
+}
+
+// signalsGroupAttr is the start attribute that puts a program in a new process group, whose id is
+// the program's pid, as within's setpgrp does (bin/lib/merge.sh).
+func signalsGroupAttr() *syscall.SysProcAttr {
+	return &syscall.SysProcAttr{Setpgid: true}
+}
+
+// signalsKillGroup sends SIGKILL to every process in the group pgid leads, as within's kill -KILL
+// of the negative pid does. A group with no process left gives ESRCH, which it returns as
+// os.ErrProcessDone, as exec's Cancel takes a kill of a program that has already exited.
+func signalsKillGroup(pgid int) error {
+	err := syscall.Kill(-pgid, syscall.SIGKILL)
+	if errors.Is(err, syscall.ESRCH) {
+		return os.ErrProcessDone
+	}
+	return err
 }
