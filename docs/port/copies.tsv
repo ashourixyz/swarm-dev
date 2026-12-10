@@ -16,7 +16,6 @@
 # module	importer	kind
 clock	bin/lib/gh_cache.py	py
 clock	bin/lib/report.py	py
-events_outcome	bin/lib/flow_review_loops.py	py
 events_outcome	bin/lib/touches_rows.py	py
 events_outcome	tests/agent_liveness_test.sh	test
 events_outcome	tests/codex_rate_limit_test.sh	test
@@ -39,7 +38,6 @@ events_outcome	tests/wait_pr_deadline_test.sh	test
 events_outcome	tests/watch_opened_test.sh	test
 gh_cache	bin/lib/report.py	py
 gh_cache	tests/flow_test.sh	test
-report	bin/lib/flow_review_loops.py	py
 report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
