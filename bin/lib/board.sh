@@ -2790,7 +2790,9 @@ impossible_block() { grep -q '^\*\*Impossible\.\*\*' "$(escalated_file "$(basena
 # (stage_worktrees) is a `stage PR awaiting merge: v<T>` line, until board-pr done removes it. [holds]
 # is protected_holds' output when the caller has read it already, so its rows and its own lines agree.
 # Every story's and epic's status is read first, so the blocked stories' reasons (blocked_why) and the
-# review items' costs tags (costs_tags) are one binary start each, read back in board order.
+# review items' costs tags (costs_tags) are one binary start each, read back in board order. A blocked
+# story blocked_why gave no reason for (its form failed) is `blocked: <slug> (why it waits could not be
+# read)`, never an empty reason.
 waiting_on_user() {
   local f kind slug when start agreed stage prev why dues="" waiting="" holds="${1-}" hread="${1+1}"
   local st s i files=() sts=() drafts=() staged=""
@@ -2820,7 +2822,7 @@ waiting_on_user() {
     f="${sfiles[i]}"; kind=$(fm "${f}" kind); slug="${f##*/}"; slug="${slug%.md}"
     case "${ssts[i]}" in
       ready) agent_kind "${kind}" || is_escalated "${f}" || waiting+="  ${kind}: ${slug}"$'\n' ;;
-      blocked) waiting+="  blocked: ${slug} (${whys[b]-})"$'\n'; b=$((b + 1)) ;;
+      blocked) waiting+="  blocked: ${slug} (${whys[b]:-why it waits could not be read})"$'\n'; b=$((b + 1)) ;;
       later) waiting+="  later story: ${slug}"$'\n' ;;
       review) if [[ -n "${kepts[i]}" ]]; then waiting+="  kept: ${slug} $(fm "${f}" prs) (not reviewed)"$'\n'
               else [[ -n "${hread}" ]] || { holds="$(protected_holds)"; hread=1; }
@@ -2956,7 +2958,9 @@ open_deps() { (binary_run _reader open-deps "$@") || graph_failed deps "$@"; }
 
 # blocked_why <story>... — for each blocked story, one line: why it waits. Its open depends_on slugs,
 # with ", which no agent builds" when every one is the lead's (a hand step, a story of a kind no agent
-# builds, or one blocked by hand); else its epic's open ones (epic_deps), or that none are left.
+# builds, or one blocked by hand); else its epic's open ones (epic_deps), or that none are left. A
+# reason is never empty, and a form that fails prints none: waiting_on_user, its one caller, then says
+# for each story that why it waits could not be read.
 blocked_why() { binary_run _reader blocked-why "$@"; }
 
 # build_exists <repo-dir> <slug> — true while a story's build is there: its worktree, or story/<slug>.

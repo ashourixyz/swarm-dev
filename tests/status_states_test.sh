@@ -108,13 +108,13 @@ check "status --all on one blocked story, epic and costs hold runs blocked-why, 
 check "status --all on five blocked stories, two epics and two costs holds starts the binary's graph forms no more often" \
   [ "$(graph_forms 5 2 2)" == "${graph_one}" ]
 
-# A graph form that fails holds the most back: the costs walk's answer is a hold. A SWARMDEV_BIN that exits 1
-# for every graph form (crashed), or that takes its own execute bit away on its first graph form, so
-# binary_run dies on the next (gone), still tags a story in review with costs: none as costs money; the real
-# binary leaves it untagged. If a reader lost its fallback, or ran binary_run outside a subshell of its own
-# so that a die skipped the fallback, the PR would read as free to merge, and a row goes red.
+# A graph form that fails holds the most back: the costs walk's answer is a hold. A SWARMDEV_BIN whose
+# blocked-why, money-walk and money-why exit 1 (crashed), or that takes its own execute bit away on the
+# first of them, so binary_run dies on every run after it (gone), still tags a story in review with
+# costs: none as costs money; the real binary leaves it untagged. If prs_held read a PR as free when its
+# walk gave no answer (crashed), or when pr_stories could not read its stories (gone), a row goes red.
 # graph_failing <crashed|gone|real> — status --all's awaiting row for rev-none, on a board with it and a
-# story blocked on it.
+# story blocked on it. It keeps the whole of status's stdout in gf-<how>.out.
 graph_failing() {
   local g="${ROOT}/gf-$1" bin="${REAL_BIN}"
   mkdir -p "${g}/docs/stories" "${g}/.claude/swarm"; git -C "${g}" init -q
@@ -128,13 +128,23 @@ graph_failing() {
       "$([[ "$1" == gone ]] && echo 'chmod -x "$0"; ')" "${REAL_BIN}" > "${bin}"
     chmod +x "${bin}"
   fi
-  (cd "${g}" || exit 1; env -u HERDR_ENV SWARMDEV_BIN="${bin}" bash "${SWARM}" status --all 2>/dev/null || true) | grep '^  awaiting your merge' || true
+  (cd "${g}" || exit 1; env -u HERDR_ENV SWARMDEV_BIN="${bin}" bash "${SWARM}" status --all 2>/dev/null || true) > "${ROOT}/gf-$1.out"
+  grep '^  awaiting your merge' "${ROOT}/gf-$1.out" || true
 }
 check "status --all with the real binary: rev-none, costs: none, is not tagged" \
   [ "$(graph_failing real)" == "  awaiting your merge: rev-none https://github.com/o/r/pull/1" ]
 for how in crashed gone; do
   check "status --all with the graph forms ${how}: rev-none reads as costs money" \
     [ "$(graph_failing "${how}")" == "  awaiting your merge (costs money): rev-none https://github.com/o/r/pull/1" ]
+done
+# The blocked row of the same three runs, which graph_failing kept in gf-<how>.out. A blocked-why that
+# fails answers nothing, and the row says so. If it printed the empty answer, `blocked: blk-1 ()` would
+# read as a story that waits on nothing.
+check "status --all with the real binary: blk-1 waits on rev-none" \
+  [ "$(grep '^  blocked: ' "${ROOT}/gf-real.out")" == "  blocked: blk-1 (by rev-none)" ]
+for how in crashed gone; do
+  check "status --all with the graph forms ${how}: blk-1's row says why it waits could not be read" \
+    [ "$(grep '^  blocked: ' "${ROOT}/gf-${how}.out")" == "  blocked: blk-1 (why it waits could not be read)" ]
 done
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
