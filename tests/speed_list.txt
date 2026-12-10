@@ -11,6 +11,7 @@ dropped_entry_scan
 fix_main_slug_story_planner
 flow_ci_health
 flow_epic_totals
+flow_features
 flow_holds
 flow_review_loops
 flow_idle_slots
@@ -64,5 +65,6 @@ usage_estimate
 watch_waiting
 where
 flow_run_times
+flow_reviewers
 finished_story_merge
 flow_cost
