@@ -1,0 +1,123 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/policy"
+)
+
+// The repo's root, from this package's folder.
+const rolesCheckRoot = "../.."
+
+// A command file's agent line passes its role as the fourth word after `swarm.sh agent`; a file whose
+// agent line takes <role> names each role it starts as role `x`.
+var (
+	rolesCheckAgentLine  = regexp.MustCompile("swarm\\.sh agent [^ `]* [^ `]* [^ `]* ([a-z-]+)(?:[ `]|$)")
+	rolesCheckRoleArg    = regexp.MustCompile("swarm\\.sh agent .*<role>")
+	rolesCheckRoleNamed  = regexp.MustCompile("role `([a-z-]+)`")
+	rolesCheckMDComment  = regexp.MustCompile(`(?s)<!--.*?-->`)
+	rolesCheckStartLit   = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* ([a-z-]+)(?: |$)`)
+	rolesCheckStartRole  = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* "\$\{role\}"`)
+	rolesCheckStoryRole  = regexp.MustCompile(`(?ms)^story_role\(\) \{$(.*?)^\}$`)
+	rolesCheckEcho       = regexp.MustCompile(`echo ([a-z-]+)(?:;|$)`)
+	rolesCheckEchoKind   = regexp.MustCompile(`echo "\$\{kind\}"`)
+	rolesCheckAgentKinds = regexp.MustCompile(`(?m)^AGENT_KINDS="([a-z ]*)"$`)
+	rolesCheckBashNote   = regexp.MustCompile(`(?:^|\s)#.*$`)
+)
+
+// TestRolesCheckEveryRoleStarted fails a role in internal/policy's table that nothing starts: no
+// command file's agent line passes it, and no start call does. No start call is in Go yet, so the
+// starts read here are bash's start_agent calls in bin/swarm.sh and bin/lib/*.sh; the port of the
+// agent starts (epic port-agent-starts) must add its Go start calls here.
+func TestRolesCheckEveryRoleStarted(t *testing.T) {
+	started := map[string]bool{}
+	for _, r := range append(rolesCheckCommands(t), rolesCheckBash(t)...) {
+		started[r] = true
+	}
+	for _, r := range policy.Roles() {
+		if !started[r] {
+			t.Errorf("role %s: no command file's agent line and no start_agent call starts it", r)
+		}
+	}
+}
+
+// rolesCheckCommands is every role commands/*.md's agent lines start, their <!-- --> comments left out.
+func rolesCheckCommands(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "commands", "*.md"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no command files under %s/commands: %v", rolesCheckRoot, err)
+	}
+	var roles []string
+	for _, f := range files {
+		md := rolesCheckMDComment.ReplaceAllString(rolesCheckRead(t, f), "")
+		for _, line := range strings.Split(md, "\n") {
+			roles = append(roles, rolesCheckGroups(rolesCheckAgentLine, line)...)
+		}
+		if rolesCheckRoleArg.MatchString(md) {
+			roles = append(roles, rolesCheckGroups(rolesCheckRoleNamed, md)...)
+		}
+	}
+	return roles
+}
+
+// rolesCheckBash is every role bash's start_agent calls pass, their comments left out: a literal
+// role, and for a call that passes "${role}", every role story_role gives a story (its literal
+// echoes, and the kinds in AGENT_KINDS when it echoes the story's kind).
+func rolesCheckBash(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "bin", "lib", "*.sh"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no bash files under %s/bin/lib: %v", rolesCheckRoot, err)
+	}
+	var src strings.Builder
+	for _, f := range append(files, filepath.Join(rolesCheckRoot, "bin", "swarm.sh")) {
+		for _, line := range strings.Split(rolesCheckRead(t, f), "\n") {
+			src.WriteString(rolesCheckBashNote.ReplaceAllString(line, "") + "\n")
+		}
+	}
+	bash := src.String()
+	var roles []string
+	for _, line := range strings.Split(bash, "\n") {
+		roles = append(roles, rolesCheckGroups(rolesCheckStartLit, line)...)
+	}
+	if !rolesCheckStartRole.MatchString(bash) {
+		return roles
+	}
+	body := rolesCheckGroups(rolesCheckStoryRole, bash)
+	if len(body) != 1 {
+		t.Fatalf("a start_agent call passes \"${role}\", but bin/lib has %d story_role functions, not 1", len(body))
+	}
+	for _, line := range strings.Split(body[0], "\n") {
+		roles = append(roles, rolesCheckGroups(rolesCheckEcho, line)...)
+	}
+	if rolesCheckEchoKind.MatchString(body[0]) {
+		for _, kinds := range rolesCheckGroups(rolesCheckAgentKinds, bash) {
+			roles = append(roles, strings.Fields(kinds)...)
+		}
+	}
+	return roles
+}
+
+// rolesCheckGroups is the first group of every match of re in s.
+func rolesCheckGroups(re *regexp.Regexp, s string) []string {
+	var out []string
+	for _, m := range re.FindAllStringSubmatch(s, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// rolesCheckRead is the file's text, failing the test when it cannot be read.
+func rolesCheckRead(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	return string(data)
+}
