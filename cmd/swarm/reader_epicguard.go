@@ -162,7 +162,7 @@ func readerEpicguardReader(c *call, form string) (r epicguard.Reader, rest []str
 		return bad("its read wait '" + a[6] + "' is not a number of seconds")
 	}
 	pr := epicguard.MergeReader{
-		GHRepo: a[0], PR: a[1], BaseBranch: a[2], HeadSHA: a[3], Board: a[4] != "",
+		GHRepo: a[0], PR: a[1], BaseBranch: a[2], HeadSHA: a[3], Board: a[4] != "", // outcome-scan: ok merge_pr's only, an argument; no file is read
 		Wait: wait, ReadWait: time.Duration(nap * float64(time.Second)),
 	}
 	if a[7] != "" {
