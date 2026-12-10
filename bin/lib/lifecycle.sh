@@ -2263,7 +2263,10 @@ tidy_panes() {
   # The binary's _tidy-panes entry (cmd/swarm/tidy_panes.go) picks them, one <pane>\t<name>\t<reason>\t<tab>
   # line each. It fails on a list it cannot read, saying why on stderr, and with no binary binary_run's
   # die ends only the $(...): either way tidy closes nothing and dies with its own line.
-  closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${agents}" "${panes}" "${HERDR_PANE_ID:-}") || die "tidy: could not read herdr's lists"
+  # The two lists go on stdin with a NUL between them, never as arguments: Linux refuses one argument
+  # past 131,072 bytes, and a list that long is what tidy is run to shrink.
+  closable=$(SWARM_OWN="$(own_panes)" binary_run _tidy-panes "${STATE_DIR}" "${HERDR_PANE_ID:-}" \
+    < <(printf '%s\0%s' "${agents}" "${panes}")) || die "tidy: could not read herdr's lists"
   # A line with a fifth field, keep, is a pane tidy keeps and names.
   while IFS= read -r line; do
     [[ -n "${line}" ]] || continue

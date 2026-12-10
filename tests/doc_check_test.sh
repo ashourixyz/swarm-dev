@@ -9,8 +9,8 @@
 # and .github/swarm-board-only.sh the gate init writes from templates/ci/board-only.sh. The repo paths
 # include the Go tree, cmd/ and internal/, and every go.mod in code, bare or under a directory (go.sum
 # is not checked: the Go rules keep it absent). A path in code may also be one of the own-repo protected
-# Go packages in bin/lib/board.sh's OWN_PROTECTED, or a directory above one (internal/), since the docs
-# name them before the port writes them; a file under one must still exist. AGENTS.md is checked for
+# Go packages, as the binary's _reader own-dir --list prints them, or a directory above one (internal/),
+# since the docs name them before the port writes them; a file under one must still exist. AGENTS.md is checked for
 # links only, so a Go path in its code is not caught. Every
 # `](<path>#<slug>)` or `](#<slug>)` link in those files, AGENTS.md and llms.txt must name a heading of
 # its markdown target, slugged as GitHub does. AGENTS.md and llms.txt get only their links checked:
@@ -30,12 +30,17 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KNOWN="${REPO}/tests/doc_check_known.txt"
 LINE_CAP=150   # under the shortest line a replay of the docs' conflicts found hot (155 words)
 COMMANDS="$(swarm_commands "${REPO}")" || exit 1
+# OWN_DIRS: the own-repo protected directories, one a line, each with its trailing slash, from the
+# binary make test hands every test (internal/merge's list), run with a frame of its own.
+OWN_DIRS="$(SWARMDEV_PROJECT="${REPO}" SWARMDEV_BOARD="${REPO}/board" \
+  "${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}" _reader own-dir --list)" || exit 1
 
 # doc_check <docs root> [<repo>] — one `file<TAB>text` line per stale reference in the docs under
-# <docs root>, checked against ${REPO}'s commands (COMMANDS), and against <repo>'s (default ${REPO}) tree
-# and settings: the keys its bin/settings/ files name. Fails, naming the folder, when it gives no setting.
+# <docs root>, checked against ${REPO}'s commands (COMMANDS) and own-repo directories (OWN_DIRS), and
+# against <repo>'s (default ${REPO}) tree and settings: the keys its bin/settings/ files name. Fails,
+# naming the folder, when it gives no setting.
 doc_check() {
-  python3 - "${2:-${REPO}}" "$1" "${COMMANDS}" <<'EOF'
+  python3 - "${2:-${REPO}}" "$1" "${COMMANDS}" "${OWN_DIRS}" <<'EOF'
 import glob, os, re, subprocess, sys
 repo, root = sys.argv[1], sys.argv[2]
 commands = set(sys.argv[3].split())
@@ -45,12 +50,11 @@ keys = {m.group(1) for m in (re.fullmatch(r"[0-9]{3}-([a-z_]+)", n) for n in nam
 if not keys:
     sys.exit("FAIL doc_check: found no settings in " + settings_dir)
 ROOTS = r"(?:bin|cmd|commands|docs|hooks|internal|scripts|skills|templates|tests|\.claude-plugin|\.github)/"
-# OWN_PROTECTED's whole directories, each with its trailing slash: a doc may name one that does not
-# exist yet. Its form is an alternation of plain paths; any other form stops the check.
-own = re.search(r"^OWN_PROTECTED='([^']+)'", open(os.path.join(repo, "bin/lib/board.sh")).read(), re.M)
-protected = [p.replace("\\.", ".") for p in own.group(1).split("|")] if own else []
+# The own-repo protected directories (OWN_DIRS), each with its trailing slash: a doc may name one that
+# does not exist yet. Each must be a plain path; none, or any other form, stops the check.
+protected = sys.argv[4].split("\n") if sys.argv[4] else []
 if not protected or not all(re.fullmatch(r"[\w.-]+(?:/[\w.-]+)*/", p) for p in protected):
-    sys.exit("doc_check: bin/lib/board.sh's OWN_PROTECTED is not an alternation of plain directories")
+    sys.exit("doc_check: _reader own-dir --list printed no list of plain directories: " + repr(sys.argv[4]))
 
 def exists(path):
     if glob.glob(os.path.join(repo, path)):
@@ -311,10 +315,7 @@ fi
 # The settings: a copy of the files doc_check reads its settings and paths from, with docs of its own.
 # With no setting file, doc_check fails naming bin/settings. With a setting file added, a doc naming its
 # key passes while an unknown key is still caught, so the keys come from the folder.
-settings_repo() {   # settings_repo <dir> — <dir> holds a copy of bin/lib/board.sh and an empty bin/settings/
-  mkdir -p "$1/bin/lib" "$1/bin/settings"
-  cp "${REPO}/bin/lib/board.sh" "$1/bin/lib/board.sh"
-}
+settings_repo() { mkdir -p "$1/bin/settings"; }   # settings_repo <dir> — <dir> holds an empty bin/settings/
 settings_repo "${tmp}/settings-none"
 cp "${REPO}/bin/settings/settings.go" "${tmp}/settings-none/bin/settings/"   # not a setting
 mkdir -p "${tmp}/settings-docs"

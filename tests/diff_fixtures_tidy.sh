@@ -113,7 +113,8 @@ fx_tidy_status_object() {
 
 # The pick alone, on fx_tidy's records and lists: the binary's _tidy-panes run directly, with the frame
 # bin/swarm.sh would hand it and own_panes' ids, on a tree with its marker, so the run starts nothing
-# but the binary; tidy_panes.py on an older tree. Four lines, and exit 0.
+# but the binary; tidy_panes.py on an older tree. A tree with cmd/swarm/stdin_lists.go takes the two
+# lists on stdin, a NUL between them; an older one takes them as arguments. Four lines, and exit 0.
 fx_tidy_panes_body() {
   local bin
   tidy_project; tidy_mixed
@@ -122,7 +123,13 @@ fx_tidy_panes_body() {
   if [[ -f "${TREE}/bin/ported/_tidy-panes" ]]; then
     bin="$(tidy_bin)"
     FX_ENV=("${own}" "SWARMDEV_PROJECT=${P}" "SWARMDEV_BOARD=${P}/docs")
-    FX_CMD=("${bin}" _tidy-panes "${P}/.swarm/state" "${agents}" "${panes}" w:1)
+    if [[ -f "${TREE}/cmd/swarm/stdin_lists.go" ]]; then
+      printf '%s\0%s' "${agents}" "${panes}" > "${ROOT}/lists.in"
+      FX_STDIN="${ROOT}/lists.in"
+      FX_CMD=("${bin}" _tidy-panes "${P}/.swarm/state" w:1)
+    else
+      FX_CMD=("${bin}" _tidy-panes "${P}/.swarm/state" "${agents}" "${panes}" w:1)
+    fi
   else
     FX_ENV=("${own}")
     FX_CMD=(python3 "${TREE}/bin/lib/tidy_panes.py" "${P}/.swarm/state" "${agents}" "${panes}" w:1)
