@@ -102,9 +102,10 @@ check() { # <name> <want> <got>
 }
 # nextrun <deadline> [slow-file] — run next with the stubs under SWARM_REPORT_SECONDS=<deadline>, with
 # ROOT/<slow-file> there if named; OUT holds its stdout, ERR its stderr, ENDED when it exited (epoch
-# seconds), and LISTS how many agent lists herdr answered.
+# seconds), and LISTS how many agent lists herdr answered. Each run starts with no repo name kept
+# (.swarm/repo-names), so the slow origin read is asked for, not answered from an earlier run's.
 nextrun() {
-  : > "${ROOT}/slow.log"; : > "${ROOT}/herdr.log"; rm -f "${ROOT}"/*.at; [[ -z "${2:-}" ]] || touch "${ROOT}/$2"
+  : > "${ROOT}/slow.log"; : > "${ROOT}/herdr.log"; rm -f "${ROOT}"/*.at "${p}/.swarm/repo-names"; [[ -z "${2:-}" ]] || touch "${ROOT}/$2"
   OUT="$(cd "${p}" && env -u SWARM_PROJECT HERDR_ENV=1 SWARM_REPORT_SECONDS="$1" PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" next 2> "${ROOT}/next.err")" || true
   ENDED="$(date +%s)"; ERR="$(cat "${ROOT}/next.err")"
   [[ -z "${2:-}" ]] || rm "${ROOT}/$2"
