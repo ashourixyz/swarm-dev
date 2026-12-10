@@ -16,8 +16,8 @@ const rolesCheckRoot = "../.."
 // A command file's agent line passes its role as the fourth word after `swarm.sh agent`; a file whose
 // agent line takes <role> names each role it starts as role `x`.
 var (
-	rolesCheckAgentLine  = regexp.MustCompile("swarm\\.sh agent [^ `]* [^ `]* [^ `]* ([a-z-]+)(?:[ `]|$)")
-	rolesCheckRoleArg    = regexp.MustCompile("swarm\\.sh agent .*<role>")
+	rolesCheckAgentLine  = regexp.MustCompile(`swarm\.sh agent [^ \x60]* [^ \x60]* [^ \x60]* ([a-z-]+)(?:[ \x60]|$)`)
+	rolesCheckRoleArg    = regexp.MustCompile(`swarm\.sh agent .*<role>`)
 	rolesCheckRoleNamed  = regexp.MustCompile("role `([a-z-]+)`")
 	rolesCheckMDComment  = regexp.MustCompile(`(?s)<!--.*?-->`)
 	rolesCheckStartLit   = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* ([a-z-]+)(?: |$)`)
