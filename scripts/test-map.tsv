@@ -84,6 +84,9 @@ internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cas
 # flow's ci_health in Go, its marker and internal/cihealth: the flow sections' tests below, and
 # ci_health_limit_test.sh, which runs it before merge_ins: once ci_health spends gh's limit, merge_ins calls nothing.
 internal/sections/flow_ci_health.go bin/sections/flow/ci_health internal/cihealth/**	tests/flow_holds_test.sh tests/flow_panes_test.sh tests/flow_start_failures_test.sh tests/flow_tell_refusals_test.sh tests/flow_run_times_test.sh tests/flow_test_runs_test.sh tests/gh_calls_test.sh tests/incidents_test.sh tests/intervene_test.sh tests/ci_health_test.sh tests/lead_queue_wait_test.sh tests/events_tail_flow_test.sh tests/exact_names_test.sh tests/flow_test.sh tests/time_in_state_test.sh tests/features_test.sh tests/flow_sections_test.sh tests/start_cold_shell_test.sh tests/nopy_test.sh tests/conductor_wakes_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/ci_health_limit_test.sh
+# wait --lead's outage kind: leadqueue's outage rules and the herdr adapter's Reach, which _stuck-kinds runs; the
+# outage test drives both through a stub network, and the Go row's tests are its floor.
+internal/leadqueue/outage*.go internal/adapter/herdr/reach*.go	tests/wait_lead_outage_test.sh tests/wait_lead_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # The flow sections this stage ports to Go, their markers and the packages they share: each section's
 # test, and the tests that drive flow or run its fixtures, name no Go file. conductor_wakes_test.sh
 # keeps bin/sections/flow/conductor_wakes, which this row takes from the internal/sections/** row below.

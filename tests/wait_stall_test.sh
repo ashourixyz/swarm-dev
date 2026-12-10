@@ -96,12 +96,15 @@ printf '[{"sessionId":"sess-1","status":"busy"},{"sessionId":"sess-2","status":"
 cat > "${ROOT}/bin/herdr" <<'STUB'
 #!/bin/sh
 case "$1 $2" in
-  "agent list") echo '{"result":{"agents":[{"name":"conduct-e1","agent_status":"working","pane_id":"w1:p1","agent_session":{"value":"sess-1"}},{"name":"conduct-e2","agent_status":"idle","pane_id":"w1:p8"},{"name":"s-one","agent_status":"blocked","pane_id":"w1:p2"},{"name":"foreign","agent_status":"working","pane_id":"w9:p1"},{"name":"old-done","agent_status":"idle","pane_id":"w1:p4"},{"name":"odd","agent_status":"idle","pane_id":"w1:p5","agent_session":"not-an-object"},{"name":"prose","agent_status":"working","pane_id":"w1:p6"},{"name":"halfway","agent_status":"working","pane_id":"w1:p7"},{"name":"s-three","agent_status":"done","pane_id":"w1:p9"},{"name":"aaaaaaaaaa-bbbbbbbbbb-cccccccccc","agent_status":"working","pane_id":"w1:p10"},{"name":"s-two","agent_status":"starting","pane_id":"w1:p11"},{"name":"s-re-done","agent_status":"idle","pane_id":"w2:p1"},{"name":"s-re","agent_status":"'"${RE_HERDR:-working}"'","pane_id":"w2:p2"},{"name":"s-lost","agent_status":"idle","pane_id":"w2:p3"},{"name":"s-odd","agent_status":"working","pane_id":"w2:p4"},{"name":"cx","agent_status":"blocked","pane_id":"w2:p5"},{"name":"s-dash","agent_status":"working","pane_id":"w2:p6"},{"name":"s-auth","agent_status":"idle","pane_id":"w2:p7"},{"name":"x-esc","agent_status":"working","pane_id":"w2:p8"},{"name":"plan-e9","agent_status":"working","pane_id":"w2:p9"}]}}' ;;
+  "agent list") if [ -n "${LIST_FILE:-}" ]; then cat "${LIST_FILE}"; exit 0; fi   # the wait-ends checks' own list
+    echo '{"result":{"agents":[{"name":"conduct-e1","agent_status":"working","pane_id":"w1:p1","agent_session":{"value":"sess-1"}},{"name":"conduct-e2","agent_status":"idle","pane_id":"w1:p8"},{"name":"s-one","agent_status":"blocked","pane_id":"w1:p2"},{"name":"foreign","agent_status":"working","pane_id":"w9:p1"},{"name":"old-done","agent_status":"idle","pane_id":"w1:p4"},{"name":"odd","agent_status":"idle","pane_id":"w1:p5","agent_session":"not-an-object"},{"name":"prose","agent_status":"working","pane_id":"w1:p6"},{"name":"halfway","agent_status":"working","pane_id":"w1:p7"},{"name":"s-three","agent_status":"done","pane_id":"w1:p9"},{"name":"aaaaaaaaaa-bbbbbbbbbb-cccccccccc","agent_status":"working","pane_id":"w1:p10"},{"name":"s-two","agent_status":"starting","pane_id":"w1:p11"},{"name":"s-re-done","agent_status":"idle","pane_id":"w2:p1"},{"name":"s-re","agent_status":"'"${RE_HERDR:-working}"'","pane_id":"w2:p2"},{"name":"s-lost","agent_status":"idle","pane_id":"w2:p3"},{"name":"s-odd","agent_status":"working","pane_id":"w2:p4"},{"name":"cx","agent_status":"blocked","pane_id":"w2:p5"},{"name":"s-dash","agent_status":"working","pane_id":"w2:p6"},{"name":"s-auth","agent_status":"idle","pane_id":"w2:p7"},{"name":"x-esc","agent_status":"working","pane_id":"w2:p8"},{"name":"plan-e9","agent_status":"working","pane_id":"w2:p9"}]}}' ;;
   "pane list") echo '{"result":{"panes":[{"pane_id":"w1:p1"},{"pane_id":"w1:p2"},{"pane_id":"w1:p3"},{"pane_id":"w9:p1"},{"pane_id":"w1:p4"},{"pane_id":"w1:p5"},{"pane_id":"w1:p6"},{"pane_id":"w1:p7"},{"pane_id":"w1:p8"},{"pane_id":"w1:p9"},{"pane_id":"w1:p10"},{"pane_id":"w1:p11"},{"pane_id":"w2:p1"},{"pane_id":"w2:p2"},{"pane_id":"w2:p3"},{"pane_id":"w2:p4"},{"pane_id":"w2:p5"},{"pane_id":"w2:p6"},{"pane_id":"w2:p7"},{"pane_id":"w2:p8"},{"pane_id":"w2:p9"}]}}' ;;
   "agent wait") echo "$*" >> "${WAIT_LOG:-/dev/null}"
     [ -z "${WAIT_TIMES:-}" ] || python3 -c 'import time; print(int(time.time() * 1000))' >> "${WAIT_TIMES}"
     [ -z "${WAIT_SLEEP:-}" ] || sleep "${WAIT_SLEEP}"
     if [ -n "${WAIT_SWAP:-}" ] && [ -e "${WAIT_SWAP}.new" ]; then mv "${WAIT_SWAP}.new" "${WAIT_SWAP}"; fi   # the session changes while herdr waits
+    if [ -n "${LIST_SWAP:-}" ] && [ -e "${LIST_SWAP}.new" ]; then mv "${LIST_SWAP}.new" "${LIST_SWAP}"; fi   # herdr's list changes while it waits
+    if [ -n "${GONE:-}" ] && [ -e "${GONE}" ]; then mv "${GONE}" "${GONE}.away"; fi   # a file leaves the board while herdr waits
     echo "herdr: a notice on stderr" >&2
     case "${WAIT_MODE:-done}" in
       timeout) echo '{"error":{"code":"timeout","message":"timed out waiting for agent status"}}' >&2; exit 1 ;;
@@ -228,6 +231,61 @@ ago 1 > "${ROOT}/pr8.updated"
 awk 'NR > 1 && /^---$/ && !d { print "prs: https://github.com/o/r/pull/8"; d = 1 } { print }' "${P}/docs/stories/s-three.md" > "${ROOT}/s3" && mv "${ROOT}/s3" "${P}/docs/stories/s-three.md"
 if out="$(long_ago --stall s-three 3000)"; then rc=0; else rc=$?; fi
 check "a recent PR update is not a stall in wait --stall" test "${rc}:$(grep -c stalled <<< "${out}")" == "1:0"
+
+# wait --stall ends once its agent is gone or done, or its story left the board, within one poll and
+# with a line saying why (wait_ends); a working agent keeps it waiting (the checks above time out busy).
+# herdr's list for s-three's pane, from LIST_FILE: as it began, then what LIST_SWAP moves in at the first wake.
+list_of() { printf '{"result":{"agents":[{"name":"%s","agent_status":"%s","pane_id":"w1:p9"}]}}' "$1" "$2"; }
+list_of s-three working > "${ROOT}/list.json"
+list_of s-three-done idle > "${ROOT}/list.json.new"
+t0=${SECONDS}
+if out="$(SWARM_STALL_POLL_MS=1000 LIST_FILE="${ROOT}/list.json" LIST_SWAP="${ROOT}/list.json" waitfor --stall s-three 30000)"; then rc=0; else rc=$?; fi
+took=$((SECONDS - t0))
+check "wait --stall on a builder retired while it waits ends with exit 6, saying so" test "${rc}:${out}" == "6:ended: s-three was retired as s-three-done"
+check "wait --stall ends within one poll of its builder's retirement" test "${took}" -le 5
+# Retired once its session went idle, as retire_agent retires only a finished agent: still ended.
+list_of s-three working > "${ROOT}/list.json"; list_of s-three-done idle > "${ROOT}/list.json.new"
+cp "${ROOT}/claude.json" "${ROOT}/claude.json.flip"; printf '[{"sessionId":"sess-today","status":"idle"}]' > "${ROOT}/claude.json.flip.new"
+if out="$(WAIT_SWAP="${ROOT}/claude.json.flip" CLAUDE_STUB_AGENTS="${ROOT}/claude.json.flip" LIST_FILE="${ROOT}/list.json" LIST_SWAP="${ROOT}/list.json" waitfor --stall s-three 30000)"; then rc=0; else rc=$?; fi
+check "wait --stall on a builder retired once idle ends with exit 6, not idle" test "${rc}:${out}" == "6:ended: s-three was retired as s-three-done"
+printf '{"result":{"agents":[]}}' > "${ROOT}/list.json.new"; list_of s-three working > "${ROOT}/list.json"
+if out="$(LIST_FILE="${ROOT}/list.json" LIST_SWAP="${ROOT}/list.json" waitfor --stall s-three 30000)"; then rc=0; else rc=$?; fi
+check "wait --stall on a builder whose pane closed ends with exit 6, saying so" test "${rc}:${out}" == "6:ended: s-three was closed (herdr lists no agent in its pane w1:p9)"
+list_of s-three working > "${ROOT}/list.json"
+if out="$(LIST_FILE="${ROOT}/list.json" GONE="${P}/docs/stories/s-three.md" waitfor --stall s-three 30000)"; then rc=0; else rc=$?; fi
+mv "${P}/docs/stories/s-three.md.away" "${P}/docs/stories/s-three.md"
+check "wait --stall on a working builder whose story left the board ends with exit 6, saying so" test "${rc}:${out}" == "6:ended: its story s-three has left the board"
+# A codex builder herdr answers for (herdr_wait) whose pane closed while herdr waited: herdr's wait
+# fails, and the wait ends on the closed line, not on herdr's failure.
+printf '{"result":{"agents":[{"name":"aaaaaaaaaa-bbbbbbbbbb-cccccccccc","agent_status":"working","pane_id":"w1:p10"}]}}' > "${ROOT}/list.json"
+printf '{"result":{"agents":[]}}' > "${ROOT}/list.json.new"
+sed -i.bak '$d' "${P}/.swarm/agents.tsv" && rm -f "${P}/.swarm/agents.tsv.bak"   # the codex line is its last again
+if out="$(WAIT_MODE=error LIST_FILE="${ROOT}/list.json" LIST_SWAP="${ROOT}/list.json" waitfor --stall aaaaaaaaaa-bbbbbbbbbb-cccccccccc-2 30000)"; then rc=0; else rc=$?; fi
+check "a codex builder's wait --stall whose pane closed ends with exit 6, saying so" \
+  test "${rc}:${out##*$'\n'}" == "6:ended: aaaaaaaaaa-bbbbbbbbbb-cccccccccc was closed (herdr lists no agent in its pane w1:p10)"
+# herdr reads s-three done, its session stays busy, and its log's turn ended with no task live: done.
+cp -p "${ROOT}/projects/p/sess-today.jsonl" "${ROOT}/sess-today.keep"
+echo '{"type":"assistant","message":{"model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"done"}]}}' >> "${ROOT}/projects/p/sess-today.jsonl"
+t0=${SECONDS}
+if out="$(waitfor --stall s-three 30000)"; then rc=0; else rc=$?; fi
+took=$((SECONDS - t0))
+cp -p "${ROOT}/sess-today.keep" "${ROOT}/projects/p/sess-today.jsonl"
+check "wait --stall on a builder done with nothing live ends with done, exit 0" test "${rc}:${out}" == "0:done"
+check "wait --stall ends at once on a builder already done" test "${took}" -le 5
+
+# Only one wait --stall on an agent runs from one pane: a second ends at once, naming the first.
+claim="${P}/.swarm/stall-waits/s-three@w1_p1"
+(HERDR_PANE_ID=w1:p1 waitfor --stall s-three 4000 > "${ROOT}/first.out") & first=$!
+for _ in $(seq 1 100); do [[ ! -s "${claim}" ]] || break; sleep 0.1; done
+t0=${SECONDS}
+if out="$(HERDR_PANE_ID=w1:p1 waitfor --stall s-three 4000)"; then rc=0; else rc=$?; fi
+took=$((SECONDS - t0))
+check "a second wait --stall on the same agent from the same pane ends with exit 7, naming the first" \
+  test "${rc}:${out}" == "7:already waiting: a wait --stall on s-three from this pane already runs as pid $(cat "${claim}" 2>/dev/null); act on its line when it ends"
+check "the second wait --stall ends at once" test "${took}" -le 2
+wait "${first}" || true
+check "the first wait --stall runs to its own end" test "$(cat "${ROOT}/first.out")" == "busy"
+check "the first wait --stall drops its claim as it ends" test ! -e "${claim}"
 
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
