@@ -1,0 +1,19 @@
+two-trailing-newlines	0	LS0tCnN0YXR1czogYWN0aXZlCi0tLQoK		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+crlf	0	LS0tDQpzdGF0dXM6IGFjdGl2ZQ0KLS0tDQo=		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+lone-cr	0	b25lDXR3bw0=		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+not-utf8	0	Ynl0ZXMg//7DIGhlcmUK		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+nul	0	YQBiCg==		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+no-trailing-newline	0	bm8gbmV3bGluZSBhdCB0aGUgZW5k		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+empty	0			api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+ok-with-stderr	0	eAo=		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=1111111111111111111111111111111111111111
+404	1			api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/none.md?ref=1111111111111111111111111111111111111111
+500	2		Z2g6IEludGVybmFsIFNlcnZlciBFcnJvciAoSFRUUCA1MDApCg==	api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/b.md?ref=1111111111111111111111111111111111111111
+no-stderr	2			api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/b.md?ref=1111111111111111111111111111111111111111
+stderr-lines	2		Zmlyc3QKICBzZWNvbmQK	api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/b.md?ref=1111111111111111111111111111111111111111
+hang	2		Z2ggYXBpIHRvb2sgb3ZlciAxcwo=	api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/b.md?ref=1111111111111111111111111111111111111111
+path-space-hash	0	c3BhY2Vk		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a%20b%23c.md?ref=1111111111111111111111111111111111111111
+path-hash-query	0	b2Rk		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a%23b%3Fc.md?ref=1111111111111111111111111111111111111111
+path-unicode	0	YWNjZW50cw==		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/caf%C3%A9%20~%C3%BC%2B%26%3D.md?ref=1111111111111111111111111111111111111111
+ref-slash-hash	0	YnJhbmNo		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=feature%2Fx%231
+ref-hash-plus	0	cmVmZA==		api	-H	Accept: application/vnd.github.raw	repos/o/r/contents/docs/a.md?ref=r%23s%2Bt
+path-not-utf8	2		VW5pY29kZUVuY29kZUVycm9yOiAndXRmLTgnIGNvZGVjIGNhbid0IGVuY29kZSBjaGFyYWN0ZXIgJ1x1ZGNmZicgaW4gcG9zaXRpb24gNTogc3Vycm9nYXRlcyBub3QgYWxsb3dlZAo=
