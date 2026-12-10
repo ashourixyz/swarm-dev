@@ -105,7 +105,7 @@ func waitEndsClaimer(c *call, pid int) stall.WaitEndsClaimer {
 
 // waitEndsCheck is the check form.
 func waitEndsCheck(c *call, runner iface.AgentRunner) int {
-	name, target, slug, log, projects := c.args[1], c.args[2], c.args[3], c.args[4], c.args[5]
+	name, target, slug, log, projects := c.args[1], c.args[2], c.args[3], c.args[4], c.args[5] // outcome-scan: ok the entry's own arguments; c.args[4] names agents.tsv, and no events.tsv is read
 	w := stall.WaitEndsWatch{Name: name, Target: target}
 	there := true
 	if slug != waitEndsNone && slug != "" {
