@@ -94,7 +94,11 @@ Repeat until a step below says stop:
    `swarm.sh merge --lead <PR URL>` once its checks are green: it merges the PR as yours, under the
    same holds as a story PR. Under `merge = human`, tell the user the PR waits on them. An
    `unlisted: not checked (<why>)` line means the check could not run, so such a PR may be missed;
-   run `swarm.sh next` again later. Lines that
+   run `swarm.sh next` again later.
+   A `lead-hold: <slug> (<why>): ...` line names a story you held with `swarm.sh hold --lead <slug> <why>`: no conductor starts it and no step-up runs until you run `swarm.sh hold --release <slug>`.
+   To keep a story back, hold it that way, never with a bare `swarm.sh hold`, which only logs a conductor's wave.
+   To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
+   Lines that
    start `idle:` come after the step and name capacity no step uses; do the step, and handle each
    one too:
    - `idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it`: the
