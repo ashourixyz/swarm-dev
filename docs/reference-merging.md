@@ -106,6 +106,17 @@ left by a merge that died: merge takes it over and says so, one merge at a time.
 GitHub merge a moved base into its PR frees the lock while it waits for the new head's CI, and takes
 it again before it checks the base once more (§ Merging, Waiting for the new head).
 A merge through a merge queue takes the same lock for its enqueue alone, and `merge --release` holds it until the release has merged (§ Merge queue).
+One merge of a PR runs at a time in a project: every form of `swarm.sh merge` claims its PR as it starts, in `.swarm/merge-waiters/<owner>/<repo>/<n>`, with its pid, start and command.
+A second merge of a PR whose claim's pid still runs refuses at once and merges nothing: `another swarm.sh merge already waits on <PR URL> (pid <pid>, swarm.sh <command>, since <time>): this run did nothing, and that one says how the merge ends`.
+A claim whose pid no longer runs, or one more than an hour past the limit below, is taken over.
+While a merge waits for the lock, it reads its PR when it first finds the lock held, every 20 seconds (`MERGE_POLL`) after that, and once more as it takes the lock.
+A PR merged meanwhile ends the wait with `already merged: <PR URL> merged while this run waited, by another swarm.sh merge or by hand; this run merged nothing`, as after a base merge's wait (§ Merging, Waiting for the new head).
+A PR closed meanwhile refuses.
+The whole wait, from the merge's start until the PR merges, has a limit of 2 hours (`WaitLimit` in `internal/merge/waiter_ends.go`).
+A merge past it merges nothing and refuses with `timed out: this run has waited on <PR URL> for <time>, past merge's limit of 2h0m0s on the whole wait; nothing was merged: run this swarm.sh merge again`.
+The lock's wait checks the limit on each read of the PR, and a merge checks it again before it enqueues and before each wait for a new head's CI (§ Merging, Waiting for the new head).
+That wait for a new head's CI gets no more than the whole wait has left, and one cut short there refuses with the limit's line.
+In the merge queue the wait ends at the limit as for a signal: `merge` turns auto-merge off, takes the PR out of the queue, and adds what that did to the line (§ Merge queue).
 `swarm.sh unblock` then readies a
 blocked story once every slug in its `depends_on` is finished.
 A story waits on its epic's `depends_on` too: while one of those slugs is open, unblock leaves it blocked and does not stack it.
@@ -720,7 +731,9 @@ just joined it. It prints `merge queue: <base> has one` first, whatever happens 
 the PR every 20 seconds until it merges or leaves the queue, and checks its head on every read. The
 30 minutes for CI start when the PR's own merge group starts, and again for each group the queue
 rebuilds; waiting its turn behind other PRs, or for auto-merge to enqueue it, has a bound of its own,
-six times that (3 hours), which starts again when the queue takes its group apart. A head other than the one it checked stops the wait:
+six times that (3 hours), which starts again when the queue takes its group apart.
+The whole wait's limit of 2 hours (§ Merging) ends a longer wait first.
+A head other than the one it checked stops the wait:
 `merge` turns auto-merge off and takes the PR out of the queue (GraphQL
 `disablePullRequestAutoMerge` and `dequeuePullRequest`), so a push made before the PR reached the
 queue never merges unreviewed. If the PR has already merged at another head, `merge` logs
