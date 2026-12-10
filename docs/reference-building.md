@@ -734,7 +734,10 @@ Before it prints the line, it lists each repo again past the poll cache, since a
 That second list also takes in the repos the epic's stories name at that moment, so a story added in another repo after the watch started is checked too.
 It leaves out a repo with no clone, since no agent can have opened a PR there, so a lead story whose repo has no clone does not hold the line.
 It reads those repos from the story files alone, since the epic's last story PR deletes the epic file.
-Each such repo is resolved once per watch, with one `gh repo view`.
+Each such repo is resolved once per watch.
+Its owner and name come from `.swarm/repo-names`, which keeps a line for each origin URL read, so `gh repo view` is asked only for a URL the file does not hold yet, such as a changed origin.
+A read that fails, or is cut at a deadline, keeps no line, so the next resolve asks gh again.
+`swarm.sh merge` reads the board's repo from the same file.
 When that resolve or the second list fails, the watch says so once on stderr, until the read next succeeds, and polls on.
 A watch given repos sees only those, so it never prints the line.
 The conductor then writes its report.

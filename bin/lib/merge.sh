@@ -521,17 +521,45 @@ story_elsewhere() {
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" != "${own}" ]]
 }
 
+# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and origin_repo have read,
+# kept in .swarm/repo-names as "<origin URL> <owner/name>" lines, the name as gh gave it. get prints the
+# name of that URL's last line and fails when it has none. So a repo's name is read from gh once, and
+# again only once its origin URL changes, as origin_nwo (board.sh) keeps the project's. put appends one
+# line in one short write, so two runs that add a repo each at once keep both lines, where a rewrite of
+# the file would keep only the later one. A line still being written has no newline yet, and get never
+# reads a last line with none. put writes nothing for a name that is not owner/name, a URL with a space
+# in it, or a project with no .swarm folder. Callers put only an answer gh gave in full: a cut or failed
+# read is never kept, so the next call asks gh again.
+REPO_NAME_RE='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
+repo_name() {
+  local f="${PROJECT_DIR}/.swarm/repo-names" url own got=""
+  [[ -n "$2" && "$2" != *[[:space:]]* ]] || return 1
+  if [[ "$1" == get ]]; then
+    [[ -r "${f}" ]] || return 1
+    while read -r url own; do
+      if [[ "${url}" == "$2" && "${own}" =~ ${REPO_NAME_RE} ]]; then got="${own}"; fi
+    done < "${f}"
+    [[ -n "${got}" ]] || return 1
+    echo "${got}"; return 0
+  fi
+  [[ "${3:-}" =~ ${REPO_NAME_RE} && -d "${f%/*}" ]] || return 0
+  { printf '%s %s\n' "$2" "$3" >> "${f}"; } 2>/dev/null || true
+}
+
 # origin_repo — the project's origin as gh names it, owner/name in lower case: the board's repo, and
-# the project's for --release. Read within BASE_MOVED_WAIT. Fails with nothing printed when the project
-# has no origin, and with gh's reason when gh cannot name it.
+# the project's for --release. Read within BASE_MOVED_WAIT, and kept (repo_name) while the origin URL
+# is unchanged. Fails with nothing printed when the project has no origin, and with gh's reason when gh
+# cannot name it.
 origin_repo() {
   local origin own rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
   origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 1
+  if own="$(repo_name get "${origin}")"; then tr '[:upper:]' '[:lower:]' <<< "${own}"; return 0; fi
   own="$(within "${limit}" gh repo view "${origin}" --json nameWithOwner </dev/null 2>&1)" || rc=$?
   [[ ${rc} -ne 142 ]] || { echo "gh did not say within ${limit}s which GitHub repo ${origin} is"; return 1; }
   [[ ${rc} -eq 0 ]] || { echo "gh repo view failed (${own##*$'\n'})"; return 1; }
-  own="$(json "d['nameWithOwner'].lower()" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
-  echo "${own}"
+  own="$(json "d['nameWithOwner']" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
+  repo_name put "${origin}" "${own}"
+  tr '[:upper:]' '[:lower:]' <<< "${own}"
 }
 
 # merge_hold <pr-url> — stop merge when pr_held holds the PR for the user (a story's costs:). The
@@ -4256,14 +4284,20 @@ watch_scope() {
 }
 
 # repo_slug <name> — the repo's owner/name, from its own origin: repos on one board need not share an
-# owner. Prints why and fails when there is no such repo, it has no GitHub origin, or the read was cut
-# at a report's deadline (report_read's 142, under next's next_reads), which says nothing of the origin.
+# owner. The name is kept (repo_name) while that origin URL is unchanged, so each watch poll does not
+# ask gh again. Prints why and fails when there is no such repo, it has no GitHub origin, or the read
+# was cut at a report's deadline (report_read's 142, under next's next_reads), which says nothing of the
+# origin; none of those is kept.
 repo_slug() {
-  local src rc=0
+  local src origin own rc=0
   src="$(repo_dir "$1")" || { echo "watch $1: ${src}"; return 1; }
-  gh repo view "$(git -C "${src}" remote get-url origin)" --json nameWithOwner -q .nameWithOwner || rc=$?
+  origin="$(git -C "${src}" remote get-url origin)" || true
+  if own="$(repo_name get "${origin}")"; then echo "${own}"; return 0; fi
+  own="$(gh repo view "${origin}" --json nameWithOwner -q .nameWithOwner)" || rc=$?
   (( rc != 142 )) || { echo "the read of ${src}'s GitHub origin was cut at the report's deadline"; return 1; }
   (( rc == 0 )) || { echo "no GitHub origin for ${src}"; return 1; }
+  repo_name put "${origin}" "${own}"
+  echo "${own}"
 }
 
 # watch_repos die|warn — set WATCH_REPOS to WATCH_NAMES resolved (repo_slug), each owner/name once: a
