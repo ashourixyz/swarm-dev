@@ -10,8 +10,8 @@
 # or missing folder, and with no --memory reads the folder named for the project's main checkout
 # under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, the Go fixture section with a 3 in <memory>/fixture-exit
 # prints its error and fails the run while every section still runs, in name order. A full run makes no gh call.
-# In the copy, every list is a Go section with a marker in bin/sections/retro/, and a missing binary
-# (SWARMDEV_BIN naming no file) prints no section: retro fails with the binary's line and still removes its
+# In the copy, every list is a Go section with a marker in bin/sections/retro/, and a binary gone after
+# load_settings (SWARMDEV_BIN naming no file by then) prints no section: retro fails with the binary's line and still removes its
 # findings_open temp file. Given the fixture's marker bin/sections/retro/fixture, the Go fixture section runs
 # through the binary (SWARMDEV_BIN, which make test sets) in name order and prints each context key in order,
 # the findings_open lines and SWARM_FINDING_REVIEWERS; a 3 in <memory>/fixture-exit is its error, and the
