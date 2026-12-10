@@ -34,6 +34,14 @@ shim() { PATH="${REPO}/bin/gh-shim:${dir}/stub:${PATH}" SWARM_GH_LOG="${LOG}" SW
 rc=0; out="$(echo hello | STUB_RC=3 shim gh pr view 12 --json state)" || rc=$?
 check "stdout and stdin pass through" "${out}" "$(printf 'args: pr view 12 --json state\nhello')"
 check "the exit code passes through" "${rc}" 3
+# The real gh runs with none of the agent variables a session sets (rent: if the shim stops unsetting
+# them, a gh that prints hints for an agent writes them beside every answer). A second stub prints
+# each variable's value, or "unset".
+mkdir -p "${dir}/envstub"
+# shellcheck disable=SC2016 # the stub expands them
+printf '#!/bin/sh\necho "CLAUDECODE=${CLAUDECODE-unset} CLAUDE_CODE_ENTRYPOINT=${CLAUDE_CODE_ENTRYPOINT-unset} AI_AGENT=${AI_AGENT-unset}"\n' > "${dir}/envstub/gh"; chmod +x "${dir}/envstub/gh"
+out="$(PATH="${REPO}/bin/gh-shim:${dir}/envstub:${PATH}" CLAUDECODE=1 CLAUDE_CODE_ENTRYPOINT=cli AI_AGENT=claude gh api user < /dev/null)"
+check "the real gh runs with CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and AI_AGENT unset" "${out}" "CLAUDECODE=unset CLAUDE_CODE_ENTRYPOINT=unset AI_AGENT=unset"
 # A token-like argument, put together here so the secret scanners never see one in the file.
 TOKEN="ghp_$(printf 'SECRET%s' 123)"
 shim gh api -H "Authorization: token ${TOKEN}" repos/o/r/pulls/12/comments?per_page=100 < /dev/null > /dev/null
