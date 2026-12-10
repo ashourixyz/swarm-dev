@@ -574,3 +574,14 @@ func TestReaderHeadUnreadable(t *testing.T) {
 		}
 	}
 }
+
+// The stage gate reads a reader's absent as its own: a board PR that deletes an epic passes the gate,
+// which skips an epic the head does not have. If ErrReaderAbsent stops wrapping errStageAbsent,
+// StageGate reads every missing epic as a failed read and refuses the PR, and this goes red.
+func TestReaderStageGateAbsent(t *testing.T) {
+	r := BoardPRReader{Store: store.Files{}, Worktree: t.TempDir(), BaseBranch: readerDefaultBase}
+	g := StageGate{Reader: r, BoardRel: "board/"}
+	if line, err := g.Check("board/epics/gone.md", ""); line != "" || err != nil {
+		t.Errorf("StageGate.Check(board/epics/gone.md) = %q, %v; want no refusal and no error", line, err)
+	}
+}

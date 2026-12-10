@@ -29,8 +29,9 @@ import (
 
 // ErrReaderAbsent is what Base and Head give for a file that is not there at that end: the bash
 // reader's exit 1. Any other error is a read that failed, its exit 2, so a caller that checks only
-// errors.Is(err, ErrReaderAbsent) never reads a failed read as a missing file.
-var ErrReaderAbsent = errors.New("absent")
+// errors.Is(err, ErrReaderAbsent) never reads a failed read as a missing file. It wraps
+// errStageAbsent, so StageGate reads it as a StageReader's absent.
+var ErrReaderAbsent = fmt.Errorf("%w", errStageAbsent)
 
 const (
 	// readerGitBound is the longest one git call of BoardPRReader may run. The bash's calls have no bound.
