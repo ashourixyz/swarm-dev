@@ -137,6 +137,8 @@ It treats `internal/layers/` the same way: its Go checks keep the guard, merge, 
 It does so after the story lookup and the head's CI check, reading the PR's files at the head it pinned, from GitHub's compare of the base with that head, so a later push cannot hide one (the review agent sends its conductor a stop note on either hold, and the conductor closes the builder); a transient gh error is read again, three reads in all, and the read stops after 60 seconds (`BASE_MOVED_WAIT`).
 When it still cannot read them, it holds the PR and says why.
 A hold from a passing error (three 5xx in a row, a read past the bound, a file count GitHub briefly reports wrong) clears on the next `swarm.sh merge`, so run it again; a PR of over 300 files (the most the compare lists) or of no file is never readable, so that hold stands.
+When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
+`swarm.sh grants` then puts the PR under no HLD, so a merge grant does not cover it either.
 `--board` PRs cannot change those paths; a `--release` PR changes `.claude-plugin/plugin.json`, and goes unheld because its route never runs this hold.
 Nothing else lifts a protected-path hold for one PR: you merge it by hand, and the next reconcile finishes the story.
 With `merge_protected = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a story PR that changes a protected path.
@@ -151,7 +153,7 @@ Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does
 With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the grant passes `swarm.sh merge` prints and logs the same `protected path:` line and merges the PR.
 With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
 The grant reads the paths as written, so after it passes, `swarm.sh merge` still holds a path that `code` does not lift when it differs only in case of letters (`Hooks/x.sh`).
-`swarm.sh merge` records either hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
+`swarm.sh merge` records each hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.
 A held PR's review agent leaves it for your merge.
@@ -1234,6 +1236,7 @@ A read of GitHub that fails ends the reads: the releases left unread name their 
 A detached run's starter prints that block from the log too.
 After the block, it prints the lead-notes report, `swarm.sh _scar-review --notes - --upgrade` over the block: the lead's memory notes and `CLAUDE.md` lines that name swarm-dev, each covered, unclear or still needed ([reference-lead.md](reference-lead.md#commands)).
 It names each one by its id alone, so no note's text goes into the log, and it prints nothing when no note or line names swarm-dev and no script is there to list.
+A note can also be `check`, with the docs lines changed since the agents' old version that name a command, flag or setting key it quotes.
 It lists the lead's scripts too, each with the command that now does its job when it does a known one.
 The starter prints it from the log too.
 upgrade never touches a worktree, so uncommitted and unpushed work stays as it is. When it is done
@@ -1243,6 +1246,7 @@ never left, and fails nothing), the `skipped (closed):` line when it skipped any
 done: <n> moved, <m> left (exit <code>)`.
 A run that stopped ends instead on `upgrade stopped: <n> moved, <m> left (exit <code>); not moved: <names>`, with `(time limit)` after `stopped` when its time limit stopped it.
 `not moved:` names the agents it left on their old version, or says `none`.
+As each agent moves, the log gets a `moved: <name>: <old> to <new>` line at once, so it shows the run's progress before its end.
 A log that ends on none of these lines was cut off. Only an agent whose version changed counts as moved. The
 run is logged as one event, the detached worker's, with its epic as the target. `swarm.sh version` in a pane confirms the version. If a restart
 fails from the first ctrl+c on, upgrade leaves the pane open, and the agent's line names the
@@ -1262,7 +1266,11 @@ A KILL or a reboot
 cannot, and leaves that conductor waiting for a prompt. An agent that leaves herdr's agent list
 before it is moved is named as left, never forgotten; when it is a paused conductor, its builders no
 longer wait on it. A session Claude Code reports as unknown (a bad read of its list) waits for the
-next round, as a busy one does; a gone one is skipped as closed. A run that never reads herdr's list exits
+next round, as a busy one does; a gone one is skipped as closed.
+An agent that reads unknown 5 times in a row, one read a round, over at least 5 rounds, is left at once, on a `not moved: <name> (its state read gave no answer <n> times in a row, over <s>s)` line.
+A review agent left that way holds its builder no longer.
+A conductor left that way is told to carry on as before, and its builders are left with it, named for that reason.
+A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
 or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
 its old version. A conductor whose session is gone by then is told nothing: it is skipped as
@@ -1637,6 +1645,7 @@ Before it moves any agent, and before its closed check, it prints a `will move:`
 Before that line, it prints what changed since the oldest version among those agents: each release's `What every project gets on upgrade` section from its release PR, newest first, then the release pages.
 After those, it prints the lead's notes on swarm-dev, each covered, unclear or still needed by those releases (`swarm.sh _scar-review`, in [reference-lead.md](reference-lead.md#commands)), when any note names swarm-dev.
 It lists the lead's own scripts there too, with the swarm-dev command that now does each known one's job.
+A note can also be `check` there, beside the docs lines changed since the agents' old version that name a command, flag or setting key it quotes.
 A builder with no session to resume starts fresh from a handover brief, as `swarm.sh restart` starts one.
 
 **`swarm.sh wait-pr [--timeout <seconds>] --head <sha> <PR URL>`**

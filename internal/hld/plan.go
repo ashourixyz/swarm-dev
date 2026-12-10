@@ -2,8 +2,9 @@
 //
 // plan.go holds the planning reads: hld_due, hld_epics, hld_planned, hld_resumable and hld_resuming,
 // which say whether an HLD is due for /plan-hld, and epics_last with hld_top, hld_lines and
-// epic_links, which say whether its last section is its ## Epics. It has no caller yet. Every file is
-// read through iface.Store, and every front-matter value through frontmatter.Reader and graph.FMList,
+// epic_links, which say whether its last section is its ## Epics. cmd/swarm/reader_hld.go's _reader
+// forms run them for bash's hld_due, hld_epics, epics_last and plannable_epics. Every file is read
+// through iface.Store, and every front-matter value through frontmatter.Reader and graph.FMList,
 // so a value is the one get_fm and fm_list give.
 //
 // A read that fails is one bash prints a message for and then reads as no value. Each method here
@@ -47,8 +48,8 @@ const (
 	planItemSuffix = ".md"
 	planReadme     = "README.md"
 	planItemGlob   = "*" + planItemSuffix
-	// planMarker is bin/lib/board.sh's HLD_MARKER: the file /plan-hld writes in
-	// <project>/.swarm/<hld name>/ on a board outside the repo, one epic slug a line.
+	// planMarker is the file /plan-hld writes in <project>/.swarm/<hld name>/ on a board outside the
+	// repo, one epic slug a line (commands/plan-hld.md).
 	planMarker = "writing-epics"
 	// planSwarmDir is the project's .swarm folder.
 	planSwarmDir = ".swarm"

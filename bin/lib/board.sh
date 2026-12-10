@@ -484,9 +484,9 @@ NO_AGENT_NOW=""; NO_AGENT_SET=""; NO_AGENT_CHECKED=""; NEXT_NO_AGENT=""
 #   plan-epic <epic>  an active epic has no stories yet and nothing it depends on holds it up
 #                     (plannable_epic), a child epic of a split one included; while a conductor
 #                     works, this (then unblocked_epic's, below) comes before its wait
-#   plan-hld <hld>    an agreed HLD with no planned: (hld_planned), no epic carrying its hld:
+#   plan-hld <hld>    an agreed HLD with no planned: (hld_due), no epic carrying its hld:
 #                     (hld_epics) or, on a board outside the repo, only epics an interrupted run of
-#                     /plan-hld wrote and no work has started on (hld_resumable), and no plan board PR's worktree
+#                     /plan-hld wrote and no work has started on (hld_due), and no plan board PR's worktree
 #                     (<repo>-wt/_board-plan-<hld>); with one, this falls through to the steps below
 #                     and the gate lists it (plan PR awaiting merge: <hld>). One that hld_blocked
 #                     names is never offered: the gate lists it (hld cannot be planned: <hld>, <why>)
@@ -514,7 +514,7 @@ NO_AGENT_NOW=""; NO_AGENT_SET=""; NO_AGENT_CHECKED=""; NEXT_NO_AGENT=""
 #   plan-epic <epic>  (again) a later epic whose depends_on are listed and all done, with no stories
 #                     and no unasked plan yet (unblocked_epic): planning is read-only and its stories
 #                     wait for approval
-#   hld <hld>         an agreed HLD with planned: (hld_planned) that no epic names in hld: (hld_epics):
+#   hld <hld>         an agreed HLD with planned: (hld_due) that no epic names in hld: (hld_epics):
 #                     finish it with swarm.sh finish <hld>; while <repo>-wt/_board-finish-<hld> exists,
 #                     it is a gate row instead (finish PR awaiting merge: <hld>)
 #   gate              only the user can move the board: lead stories, blocked
@@ -522,7 +522,7 @@ NO_AGENT_NOW=""; NO_AGENT_SET=""; NO_AGENT_CHECKED=""; NEXT_NO_AGENT=""
 #                     finish PRs, and PRs awaiting the user's merge (waiting_on_user)
 #   done              nothing open; start the next epic with /epic <title>
 next_step() {
-  local f slug epic story_epic buildable="" waiting="" when held n tag base sha stop stage since line
+  local f slug epic story_epic buildable="" waiting="" when held n tag base sha stop stage since line dues due
   RELEASE_HELD=""
   # A red main's fix comes first while no one has started it: every merge waits on it. Once it is
   # building, in review or waiting on a merge, the steps below name it (resume, wait, collect, gate).
@@ -619,13 +619,14 @@ next_step() {
   epic="$(plannable_epic)"
   if [[ -n "${epic}" ]]; then echo "plan-epic ${epic}"; echo "the active epic ${epic} has no stories yet"; return; fi
   # Neither HLD arm calls gh: status runs next on every call, and the lead's Stop hook on every turn. An open plan PR (its worktree) lets the
-  # steps below go on, and is a gate row (waiting_on_user).
-  while IFS= read -r f; do
+  # steps below go on, and is a gate row (waiting_on_user). Both arms read the one hlds_due.
+  dues="$(hlds_due)"
+  while read -r due f; do
     slug="${f##*/}"; slug="${slug%.md}"
-    [[ "$(hld_due "${f}")" == plan && -z "$(hld_blocked "${f}")" ]] || continue
+    [[ "${due}" == plan && -z "$(hld_blocked "${f}")" ]] || continue
     ! hld_pr_open "${slug}" plan || continue
     echo "plan-hld ${slug}"; echo "the agreed HLD ${slug} has not been planned into epics yet: run /plan-hld ${slug}"; return
-  done < <(board hld)
+  done <<< "${dues}"
   while IFS= read -r f; do
     is_escalated "${f}" || continue
     slug="${f##*/}"; slug="${slug%.md}"; when="$(reset_at "${slug}")"; held="$(get_fm "${f}" held_for)"
@@ -672,12 +673,12 @@ next_step() {
     echo "plan-epic ${epic}"; echo "the later epic ${epic}'s dependencies are done; planning is read-only, and its stories wait for approval"; return
   fi
   # A planned HLD with no epic left is finished; while its finish PR is open, it is a gate row.
-  while IFS= read -r f; do
+  while read -r due f; do
     slug="${f##*/}"; slug="${slug%.md}"
-    [[ "$(hld_due "${f}")" == finish ]] || continue
+    [[ "${due}" == finish ]] || continue
     ! hld_pr_open "${slug}" finish || continue
     echo "hld ${slug}"; echo "the planned HLD ${slug} has no epics left on the board: run swarm.sh finish ${slug}"; return
-  done < <(board hld)
+  done <<< "${dues}"
   waiting="$(waiting_on_user)"
   if [[ -n "${waiting}" ]]; then
     echo "gate"; echo "only you can move the board now:"; printf '%s\n' "${waiting}"; return
@@ -936,27 +937,34 @@ idle_now() {
 # an active epic with no open story, the board's history (epic_planned, through epic_holding_deps): no
 # gh or herdr call.
 idle_epic_lines() {
-  local f slug st v deps exit plannable named="" current line i j=0 files=() states=() asks=() at=() opened=()
+  local f slug st v deps exit plannable named="" current line i j=0 files=() sts=() waits=() asks=() at=() opened=() staged=$'\n'
   if [[ "${1:-}" == "plan-epic "* ]]; then named="${1#plan-epic }"; named="${named%% *}"; fi
   plannable="$(plannable_epics)"; current="$(idle_stage)"
-  # Each draft or later epic's open depends_on, `-` for one with none, from one open_deps for them all.
   while IFS= read -r f; do
     [[ -n "${f}" ]] || continue
-    st="$(fm "${f}" status)"; files+=("${f}"); states+=("${st}"); opened+=(-)
+    slug="${f##*/}"; slug="${slug%.md}"; st="$(fm "${f}" status)"
+    [[ "${slug}" != "${named}" ]] || continue
     case "${st}" in
-      draft|later) deps="$(story_deps "${f}")"; [[ -z "${deps// /}" ]] || { asks+=("${deps}"); at+=("$((${#files[@]} - 1))"); } ;;
+      draft|later) [[ -z "$(fm "${f}" unasked_plan)" && -z "$(fm_list "${f}" parent)" ]] || continue; waits+=("${f}") ;;
+      active) ;;
+      *) continue ;;
     esac
+    files+=("${f}"); sts+=("${st}"); opened+=(-)
+    if [[ "${st}" != active ]]; then
+      deps="$(story_deps "${f}")"; [[ -z "${deps// /}" ]] || { asks+=("${deps}"); at+=("$((${#files[@]} - 1))"); }
+    fi
   done < <(board epics)
+  # One staged_draft for every draft and later epic left: one start of the binary for their HLDs.
+  [[ ${#waits[@]} -eq 0 ]] || staged+="$(staged_draft "${waits[@]}")"$'\n'
+  # Each draft or later epic's open depends_on, `-` for one with none: one open_deps for them all.
   if [[ ${#asks[@]} -gt 0 ]]; then
     while IFS= read -r line; do [[ ${j} -ge ${#at[@]} ]] || opened[at[j]]="${line}"; j=$((j + 1)); done < <(open_deps "${asks[@]}")
   fi
   for ((i = 0; i < ${#files[@]}; i++)); do
-    f="${files[i]}"; slug="${f##*/}"; slug="${slug%.md}"; st="${states[i]}"
-    [[ "${slug}" != "${named}" ]] || continue
+    f="${files[i]}"; st="${sts[i]}"; slug="${f##*/}"; slug="${slug%.md}"
     case "${st}" in
       draft|later)
-        [[ -z "$(fm "${f}" unasked_plan)" && -z "$(fm_list "${f}" parent)" ]] || continue
-        ! staged_draft "${f}" >/dev/null || continue
+        [[ "${staged}" != *$'\n'"${slug} "* ]] || continue   # loose-match: ok a whole record's first field: a newline, the slug, a space
         v="$(stage_of "$(get_fm "${f}" stage)")"
         [[ "${v}" == - || "${v}" == "${current}" ]] || continue
         if [[ "${opened[i]}" != - && -z "${opened[i]}" ]] || epic_ready_story "${slug}"; then
@@ -1131,7 +1139,8 @@ for p in prs:
 # next_report — swarm.sh next: first the binary's _next-front lines (a `conduct <epic>` for each active
 # epic with its dependencies closed and no conductor's tab record, then a `held <slug> ...` for each
 # held story; the held ones alone while main_red names a fix-main to build; then an idle: line for
-# each conductor report the lead has not collected), worked out from the board, its state,
+# each conductor report the lead has not collected; then a `lead <slug> is ready and holds <epics>`
+# line for each ready lead story that holds an epic open), worked out from the board, its state,
 # .swarm/state, the report files and events.tsv alone and printed at once, before
 # report_start and the herdr read, so no deadline can cut them; a failed read of them is a warning on
 # stderr (with no binary, none and no warning). Then next_step's step (with conduct_ready's lines on a wait, then
@@ -1280,7 +1289,7 @@ reopened_ready() {
 # agent_work_left <epic> count — the same exit status, after printing how many such stories there are
 # (reported_lines' n); without count it stops at the first.
 agent_work_left() {
-  local f slug e n=0
+  local f slug e n=0 review=()
   while IFS= read -r f; do
     slug="$(basename "${f}" .md)"; e="$(fm "${f}" epic)"
     agent_kind "$(fm "${f}" kind)" || continue
@@ -1291,13 +1300,21 @@ agent_work_left() {
       case "$(fm "${f}" status)" in
         ready) ! reopened_ready "${f}" || continue ;;
         blocked) ! lead_held "${f}" || continue ;;
-        review) review_agent_owns "${f}" || continue ;;
+        # Read after the loop, in one review_agent_owns, which reads their HLDs' grants in one start.
+        review) review+=("${f}"); continue ;;
         *) continue ;;
       esac
     fi
     [[ "${2:-}" == count ]] || return 0
     n=$((n + 1))
   done < <(board stories)
+  if [[ ${#review[@]} -gt 0 ]]; then
+    while IFS= read -r f; do
+      [[ -n "${f}" ]] || continue
+      [[ "${2:-}" == count ]] || return 0
+      n=$((n + 1))
+    done < <(review_agent_owns "${review[@]}")
+  fi
   [[ "${2:-}" != count ]] || echo "${n}"
   [[ ${n} -gt 0 ]]
 }
@@ -1363,22 +1380,33 @@ lead_held() {
   done
 }
 
-# review_agent_owns <story-file> — true for a story in review that a review agent has still to act on.
-# A story with several PRs (story_prs) is the lead's, kept or not, as review_rule says: no review agent
-# acts on it. Otherwise: one a close kept unreviewed (kept:) with one PR, which waits for its review
-# agent, or one its review agent merges next, under merge = agent or an HLD merge grant
-# (no_agent_granted), unless it costs money (costs_tag) or swarm.sh merge has handed it to the user or
-# the lead since its last review (merge_refused).
+# review_agent_owns <story-file>... — each of these stories in review that a review agent has still
+# to act on, one file a line: the kept ones first, then the rest in their order. A story with several
+# PRs (story_prs) is the lead's, kept or not, as review_rule says: no review agent acts on it.
+# Otherwise: one a close kept unreviewed (kept:) with one PR, which waits for its review agent, or one
+# its review agent merges next, under merge = agent or an HLD merge grant (granted_merge, read for all
+# of them in one start of the binary), unless it costs money (costs_tag) or swarm.sh merge has handed
+# it to the user or the lead since its last review (merge_refused).
 review_agent_owns() {
-  local slug n
-  slug="$(basename "$1" .md)"
-  n="$(story_prs "$1" | wc -w)"
-  [[ ${n} -le 1 ]] || return 1
-  if [[ -n "$(get_fm "$1" kept)" ]]; then [[ ${n} -eq 1 ]]; return; fi
+  local f slug n g granted=" " owns=() ask=()
+  for f in "$@"; do
+    n="$(story_prs "${f}" | wc -w)"
+    [[ ${n} -le 1 ]] || continue
+    if [[ -n "$(get_fm "${f}" kept)" ]]; then [[ ${n} -eq 0 ]] || echo "${f}"; continue; fi
+    owns+=("${f}")
+  done
+  [[ ${#owns[@]} -gt 0 ]] || return 0
   # shellcheck disable=SC2154 # load_config assigns it with printf -v
-  [[ "${CFG_merge}" == agent ]] || no_agent_granted "${slug}" || return 1
-  [[ -z "$(costs_tag "$1")" ]] || return 1
-  ! merge_refused "${slug}"
+  if [[ "${CFG_merge}" != agent ]]; then
+    for f in "${owns[@]}"; do slug="${f##*/}"; ask+=("${slug%.md}"); done
+    g="$(granted_merge "${ask[@]}")"; granted+="${g//$'\n'/ } "
+  fi
+  for f in "${owns[@]}"; do
+    slug="${f##*/}"; slug="${slug%.md}"
+    [[ "${CFG_merge}" == agent || "${granted}" == *" ${slug} "* ]] || continue
+    [[ -z "$(costs_tag "${f}")" ]] || continue
+    merge_refused "${slug}" || echo "${f}"
+  done
 }
 
 # merge_refused <slug> — true when the last merge line for <slug> in events.tsv after its last ok
@@ -1403,17 +1431,27 @@ epic_held() {
 
 # plannable_epics — every active epic with no stories whose depends_on holds nothing up
 # (epic_holding_deps), one slug a line in board order. A split epic (status: split) is never planned:
-# its child epics are. An epic an interrupted /plan-hld's rerun will overwrite (hld_resuming) waits for
-# that rerun. A built epic (epic_built) is left out: next's conduct step has it until it reports. The
-# first is next's plan-epic step (plannable_epic); idle_epic_lines reads them all.
+# its child epics are. An epic an interrupted /plan-hld's rerun will overwrite waits for that rerun: on
+# a board outside the repo, one whose hld: names an HLD file in the board's hld/ that hld_due says
+# plan, read for every epic in one start of the binary's _reader hld-resuming (internal/hld's
+# PlanBoard.Resuming); in the repo there is no such rerun, so the binary is not started. A built epic
+# (epic_built) is left out: next's conduct step has it until it reports. The first is next's
+# plan-epic step (plannable_epic); idle_epic_lines reads them all.
 plannable_epics() {
-  local f held files=() i=0
+  local f held r i=0 files=() resuming=$'\n'
   while IFS= read -r f; do files+=("${f}"); done < <(board epics)
   [[ ${#files[@]} -gt 0 ]] || return 0
+  if [[ ${BOARD_IN_REPO} != 1 ]]; then
+    while IFS= read -r r && [[ ${i} -lt ${#files[@]} ]]; do
+      [[ "${r}" != yes ]] || resuming+="${files[i]}"$'\n'
+      i=$((i + 1))
+    done < <(binary_run _reader hld-resuming "${files[@]}")
+  fi
+  i=0
   while IFS= read -r held; do
     f="${files[i]-}"; i=$((i + 1))
     [[ -n "${f}" && "${held}" == + ]] || continue
-    ! hld_resuming "${f}" || continue
+    [[ "${resuming}" != *$'\n'"${f}"$'\n'* ]] || continue   # loose-match: ok a whole line: the file between newlines
     ! epic_built "$(basename "${f}" .md)" || continue
     basename "${f}" .md
   done < <(epic_holding_deps "${files[@]}")
@@ -1981,25 +2019,35 @@ retro_fm() {
     END { if (closed && seen) print v }'
 }
 
-# staged_draft <epic file> — "<stage> <prev>" (x.y.z each) for a staged draft: status: draft, a
-# stage: v<x.y.z> (stage_of) whose minor is above 0, and its own hld: naming an agreed HLD whose
-# grants: list epics (the ticket epic_unticketed reads, so the board PR that sets it active lands
-# under it; a parent:'s hld: does not count). <prev> is the minor before the stage (v0.30.0 gives 0.29.0). Fails for any
-# other epic: a v<x>.0.0 stage has no minor before it, and a draft without the grant waits on /epic,
-# as does every draft on a board outside the repo (board-pr refuses it, and release_stage reads none).
+# staged_draft <epic file>... — "<slug> <stage> <prev>" (x.y.z each) for each staged draft among the
+# epic files, in their order: status: draft, a stage: v<x.y.z> (stage_of) whose minor is above 0, and
+# its own hld: naming an agreed HLD whose grants: list epics (the ticket epic_unticketed reads, so the
+# board PR that sets it active lands under it; a parent:'s hld: does not count). <prev> is the minor
+# before the stage (v0.30.0 gives 0.29.0). Nothing for any other epic: a v<x>.0.0 stage has no minor
+# before it, and a draft without the grant waits on /epic, as does every draft on a board outside the
+# repo (board-pr refuses it, and release_stage reads none). The HLDs' grants are read in one start of
+# the binary's _reader hld-grants for every file, and none when no file passes the checks before it;
+# a grants: that cannot be read grants nothing.
 staged_draft() {
-  local v minor h g
-  [[ ${BOARD_IN_REPO} == 1 && "$(fm "$1" status)" == draft ]] || return 1
-  v="$(stage_of "$(get_fm "$1" stage)")"
-  [[ "${v}" =~ ^[0-9]+\.([0-9]+)\.[0-9]+$ ]] || return 1
-  minor=$((10#${BASH_REMATCH[1]}))
-  [[ ${minor} -gt 0 ]] || return 1
-  h="$(slug_list "$(get_fm "$1" hld)")"
-  [[ "${h}" =~ ^[A-Za-z0-9._-]+$ ]] || return 1   # item_hld's pattern: no /
-  h="${BOARD}/hld/${h}.md"
-  [[ -f "${h}" && "$(slug_list "$(get_fm "${h}" status)")" == agreed ]] || return 1
-  g="$(hld_grants "${h}" 2>/dev/null)" && grep -qxF epics <<< "${g}" || return 1
-  echo "${v} $((10#${v%%.*})).$((minor - 1)).0"
+  local f v minor h g slug i=0 rows=() hlds=()
+  [[ ${BOARD_IN_REPO} == 1 ]] || return 0
+  for f in "$@"; do
+    [[ "$(fm "${f}" status)" == draft ]] || continue
+    v="$(stage_of "$(get_fm "${f}" stage)")"
+    [[ "${v}" =~ ^[0-9]+\.([0-9]+)\.[0-9]+$ ]] || continue
+    minor=$((10#${BASH_REMATCH[1]}))
+    [[ ${minor} -gt 0 ]] || continue
+    h="$(slug_list "$(get_fm "${f}" hld)")"
+    [[ "${h}" =~ ^[A-Za-z0-9._-]+$ ]] || continue   # item_hld's pattern: no /
+    h="${BOARD}/hld/${h}.md"
+    [[ -f "${h}" && "$(slug_list "$(get_fm "${h}" status)")" == agreed ]] || continue
+    slug="${f##*/}"; rows+=("${slug%.md} ${v} $((10#${v%%.*})).$((minor - 1)).0"); hlds+=("${h}")
+  done
+  [[ ${#hlds[@]} -gt 0 ]] || return 0
+  while IFS= read -r g && [[ ${i} -lt ${#rows[@]} ]]; do
+    [[ " ${g} " != *" epics "* ]] || echo "${rows[i]}"
+    i=$((i + 1))
+  done < <(binary_run _reader hld-grants "${hlds[@]}" 2> /dev/null)
 }
 
 # stage_pr_open <x.y.z> — true while the stage's board PR's worktree (<repo>-wt/_board-stage-v<x-y-z>,
@@ -2011,13 +2059,14 @@ stage_pr_open() { [[ -e "$(worktree_for "${PROJECT_DIR}" "_board-stage-v${1//./-
 # refs) is at or above v<P>, the minor before T, and no stage_pr_open for T; the slugs are T's drafts.
 # Else nothing. Reads no git while no draft is staged: status runs next on every call, and the lead's Stop hook on every turn.
 stage_due() {
-  local f s p t="" tp="" slugs="" base n
-  while IFS= read -r f; do
-    s=""; read -r s p <<< "$(staged_draft "${f}")"
+  local f s p t="" tp="" slugs="" base n files=()
+  while IFS= read -r f; do files+=("${f}"); done < <(board epics)
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  while read -r f s p; do
     [[ -n "${s}" ]] || continue
     if [[ -z "${t}" ]] || version_gt "${t}" "${s}"; then t="${s}"; tp="${p}"; slugs=""; fi
-    [[ "${s}" != "${t}" ]] || slugs+=" $(basename "${f}" .md)"
-  done < <(board epics)
+    [[ "${s}" != "${t}" ]] || slugs+=" ${f}"
+  done < <(staged_draft "${files[@]}")
   [[ -n "${t}" ]] && ! stage_pr_open "${t}" || return 0
   base="$(git -C "${PROJECT_DIR}" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" || return 0
   base="${base#origin/}"
@@ -2109,48 +2158,20 @@ costs_lifted() {
 # front matter; split on spaces and commas) lists the PR in any spelling: owner and repo in any case,
 # the number with leading zeros. Fails when a story or its state file cannot be read. A story file
 # gone between the board's list and its read (a merge deleted it) is no such story: it lists the board
-# again, once, and reads it again; a story file on that list that is gone by its read fails.
-pr_stories() {
-  local rows
-  rows="$(stories_prs)" || { [[ $? -eq ${ITEM_GONE} ]] && rows="$(stories_prs)"; } || return 1
-  awk -v k="$1" 'function canon(u) { u = tolower(u); gsub(/[][,"\047]/, "", u); sub(/\/pull\/0+/, "/pull/", u); return u }
-    BEGIN { k = canon(k) }
-    { for (j = 2; j <= NF; j++) { m = split($j, u, ","); for (i = 1; i <= m; i++) if (canon(u[i]) == k) { print $1; next } } }' <<< "${rows}"
-}
+# again, once, and reads it again; a story file on that list that is gone by its read fails. The
+# binary's _reader pr-stories reads it (cmd/swarm/reader_storyprs.go, the rules in internal/storyprs).
+pr_stories() { binary_run _reader pr-stories "$1"; }
 
-# stories_prs — "<slug> <prs: value>" for each story on the board (get_fm_or_gone), failing as
-# get_fm_or_gone does at the first story it cannot read: with ITEM_GONE for one that is gone.
-stories_prs() {
-  local f v
-  while IFS= read -r f; do
-    v="$(get_fm_or_gone "${f}" prs)" || return
-    f="${f##*/}"; printf '%s %s\n' "${f%.md}" "${v}"
-  done < <(board stories)
-}
-
-# GRANTS: the values an HLD's grants: may hold.
-GRANTS="epics stories merge release"
+# stories_prs — "<slug> <prs: value>" for each story on the board (get_fm_or_gone), failing at the
+# first story it cannot read: with ITEM_GONE for one that is gone, else 1. The binary's _reader
+# stories-prs reads it (cmd/swarm/reader_storyprs.go, the rules in internal/storyprs).
+stories_prs() { binary_run _reader stories-prs; }
 
 # hld_grants <hld file> — the grants in its front matter's grants: (get_fm, as a slug_list), one per
 # line; none for an absent line. Any other value, a [ with no ] on its line, or a YAML block list
-# (after blank or comment lines too), dies with the file and line, as a bad config does.
-hld_grants() {
-  local g list n
-  n="$(awk '/^---$/ && ++c == 2 { exit }
-    c == 1 && !g && index($0, "grants:") == 1 { g = NR; v = substr($0, 8); sub(/#.*/, "", v)
-      if (index(v, "[") && !index(v, "]")) { print g; exit }
-      if (v ~ /[^[:space:]]/) exit
-      next }
-    g && /^[[:space:]]*(#.*)?$/ { next }
-    g { if (/^[[:space:]]*-/) print g; exit }' "$1")"
-  [[ -z "${n}" ]] || die "$1:${n}: grants must be a one-line [..] list"
-  read -r -a list <<< "$(slug_list "$(get_fm "$1" grants)")" || true
-  for g in ${list[@]+"${list[@]}"}; do
-    [[ " ${GRANTS} " == *" ${g} "* ]] && { echo "${g}"; continue; }
-    n="$(awk '/^---$/ && ++c == 2 { exit } c == 1 && index($0, "grants:") == 1 { print NR; exit }' "$1")"
-    die "$1:${n}: grants must be epics, stories, merge or release"
-  done
-}
+# (after blank or comment lines too), fails with the file and line on stderr, as a bad config dies.
+# The binary's _reader hld-grants (internal/hld's Grants) reads them, on one line, space-separated.
+hld_grants() { local g; g="$(binary_run _reader hld-grants "$1")" || return; [[ -z "${g}" ]] || printf '%s\n' "${g// /$'\n'}"; }
 
 # raw_status — the status in stdin's bytes as fm reads it (the first status: line anywhere, as a
 # slug_list), with no board-state override.
@@ -2492,56 +2513,39 @@ draft_lead_why() (
 # item_hld <story or epic file> [epics dir] [hld dir] — the agreed HLD file in [hld dir] (${BOARD}/hld)
 # over it: a story's epic:, then each epic's parent:, up to the first epic with hld:, read in [epics
 # dir] (${BOARD}/epics).
-# A seen list ends a parent: cycle. Prints nothing (fails closed) on a missing epic, a missing HLD
-# file, a draft or superseded HLD, a story with no epic, or a cycle.
-item_hld() {
-  local f="$1" e="${2:-${BOARD}/epics}" d="${3:-${BOARD}/hld}" seen=" " next h
-  [[ "${f%/*}" != */stories ]] || { next="$(slug_list "$(get_fm "${f}" epic)")"; f="${e}/${next}.md"; }
-  while [[ "${next:-}" =~ ^[a-z0-9-]*$ && -f "${f}" && "${seen}" != *" ${f} "* ]]; do
-    seen+="${f} "
-    h="$(slug_list "$(get_fm "${f}" hld)")"
-    if [[ -n "${h}" ]]; then
-      [[ "${h}" =~ ^[A-Za-z0-9._-]+$ ]] || return 0
-      h="${d}/${h}.md"
-      [[ ! -f "${h}" || "$(get_fm "${h}" status)" != agreed ]] || echo "${h}"
-      return 0
-    fi
-    next="$(slug_list "$(get_fm "${f}" parent)")"; f="${e}/${next}.md"
-  done
-}
+# A seen list ends a parent: cycle. Prints an empty line (fails closed) on a missing epic, a missing
+# HLD file, a draft or superseded HLD, a story with no epic, or a cycle. The binary's _reader item-hld
+# (cmd/swarm/reader_hld.go, internal/hld's ItemHLD) reads it.
+item_hld() { binary_run _reader item-hld "${2:-}" "${3:-}" "$1"; }
 
-# hld_epics <hld name> [-1] — the board's epic files whose front-matter hld: (get_fm, slug_list) is
-# <hld name> exactly, with no .md, as item_hld reads it; with -1, only the first, for a test of presence.
-hld_epics() {
-  local f
-  while IFS= read -r f; do
-    [[ "$(slug_list "$(get_fm "${f}" hld)")" == "$1" ]] || continue
-    echo "${f}"
-    [[ "${2:-}" != -1 ]] || return 0
-  done < <(board epics)
-  return 0
-}
+# hld_epics <hld name> — the slugs of the board's epics whose front-matter hld: (get_fm, slug_list) is
+# <hld name> exactly, with no .md, as item_hld reads it: space-separated in board order, on one line.
+# The binary's _reader hld-epics (internal/hld's PlanBoard.Epics) reads them.
+hld_epics() { binary_run _reader hld-epics "$1"; }
 
-# hld_planned <hld file> — true when its front matter's planned: (get_fm) holds a value once quotes,
-# brackets and a trailing comment are gone (slug_list), which /plan-hld's board PR sets. Links under
-# ## Epics decide nothing: one added by hand must not make it look planned.
-hld_planned() { local v; v="$(fm_list "$1" planned)"; [[ -n "${v//[[:space:]]/}" ]]; }
+# hld_due <hld file>... — one line for each HLD file, in their order: for an agreed HLD that no epic
+# names (hld_epics), plan with no planned: (one that holds a value once quotes, brackets and a
+# trailing comment are gone, which /plan-hld's board PR sets; links under ## Epics decide nothing),
+# finish with it. Else an empty line: an epic carrying its hld: means it was decomposed (an HLD
+# planned through /epic before planned: existed too), and is not planned again. One exception, on a
+# board outside the repo (BOARD_IN_REPO is not 1), where /plan-hld writes epics in place with no PR:
+# an interrupted run leaves epics naming the HLD and no planned:, and when its marker
+# (<project>/.swarm/<hld name>/writing-epics) lists each of them and no work has started on them
+# (no story names one in epic:, no epic in parent:, and the events log has no conduct or finish line
+# for one, or for an epic the marker lists) that is plan again, which overwrites them. The binary's
+# _reader hld-due (internal/hld's PlanBoard.Due) reads them all in one start.
+hld_due() { binary_run _reader hld-due "$@"; }
 
-# hld_due <hld file> — for an agreed HLD that no epic names (hld_epics): plan with no planned:
-# (hld_planned), finish with it. Else nothing: an epic carrying its hld: means it was decomposed (an
-# HLD planned through /epic before planned: existed too), and is not planned again. One exception, on
-# a board outside the repo (BOARD_IN_REPO is not 1), where /plan-hld writes epics in place with no PR:
-# an interrupted run leaves epics naming the HLD and no planned:, and when its marker says it wrote
-# them and no work has started on them (hld_resumable) that is plan again, which overwrites them.
-hld_due() {
-  local name; name="$(basename "$1" .md)"
-  [[ "$(get_fm "$1" status)" == agreed ]] || return 0
-  if [[ -z "$(hld_epics "${name}" -1)" ]]; then
-    if hld_planned "$1"; then echo finish; else echo plan; fi
-  elif [[ ${BOARD_IN_REPO} != 1 ]] && ! hld_planned "$1" && hld_resumable "${name}"; then
-    echo plan
-  fi
-  return 0
+# hlds_due — `<plan|finish> <file>` for each HLD on the board that hld_due says is due, in board
+# order: one start of the binary for them all, and none for a board with no HLD.
+hlds_due() {
+  local f d i=0 files=()
+  while IFS= read -r f; do files+=("${f}"); done < <(board hld)
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  while IFS= read -r d && [[ ${i} -lt ${#files[@]} ]]; do
+    [[ -z "${d}" ]] || printf '%s %s\n' "${d}" "${files[i]}"
+    i=$((i + 1))
+  done < <(hld_due "${files[@]}")
 }
 
 # hld_blocked <hld file> — why /plan-hld cannot plan the HLD, or nothing. A name board-pr refuses (a
@@ -2555,43 +2559,6 @@ hld_blocked() {
   elif [[ ${BOARD_IN_REPO} == 1 ]] && ! epics_last "$1"; then
     echo "end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board"
   fi
-}
-
-# The marker /plan-hld writes in <project>/.swarm/<hld name>/ on a board outside the repo: one epic
-# slug per line, every epic the run writes, before it writes any; it removes it once planned: is set.
-HLD_MARKER="writing-epics"
-
-# hld_resumable <hld name> — true when an interrupted /plan-hld wrote the epics naming the HLD and a
-# rerun may overwrite them: its marker (HLD_MARKER) is there and lists each of them, and no work has
-# started on them. Work has started when a story names one in epic: or an epic in parent:, done or not,
-# or when the project's log (EVENTS_LOG) has a conductor started for one (conduct <epic>) or one, or an
-# epic the marker lists, finished (finish <epic>): finish moves a story on a board outside the repo
-# into done/, which no board reader reads, so the log is what keeps it. An epic the marker does not list (an older or hand-written one) is not the run's.
-hld_resumable() {
-  local marker f e slugs=" "; marker="${PROJECT_DIR}/.swarm/$1/${HLD_MARKER}"
-  [[ -f "${marker}" ]] || return 1
-  while IFS= read -r f; do
-    f="$(basename "${f}" .md)"
-    grep -qxF -- "${f}" "${marker}" || return 1
-    slugs+="${f} "
-  done < <(hld_epics "$1")
-  while IFS= read -r f; do
-    e="$(fm_list "${f}" epic)"; [[ -z "${e}" || "${slugs}" != *" ${e} "* ]] || return 1
-  done < <(board stories)
-  while IFS= read -r f; do
-    e="$(fm_list "${f}" parent)"; [[ -z "${e}" || "${slugs}" != *" ${e} "* ]] || return 1
-  done < <(board epics)
-  ! awk -F'\t' -v s="${slugs}$(tr '\n' ' ' < "${marker}") " '($2 == "conduct" || $2 == "finish") && index(s, " " $3 " ") { f = 1 }
-    END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
-}
-
-# hld_resuming <epic file> — true when the epic's hld: names an HLD that a rerun of an interrupted
-# /plan-hld will overwrite (hld_due says plan): plannable_epic leaves it to that rerun.
-hld_resuming() {
-  local hld
-  [[ ${BOARD_IN_REPO} != 1 ]] || return 1
-  hld="$(slug_list "$(get_fm "$1" hld)")"
-  [[ -n "${hld}" && -f "${BOARD}/hld/${hld}.md" && "$(hld_due "${BOARD}/hld/${hld}.md")" == plan ]]
 }
 
 # hld_pr_open <hld name> <plan|finish> — true while the HLD's plan or finish board PR's worktree
@@ -2629,15 +2596,13 @@ epic_links() {
 
 # epics_last <hld file> — true when ## Epics is the HLD's last section: its body has a line that is
 # exactly ## Epics, and after the last one (hld_top) only blank lines and links to the board's epics
-# (epic_links), so no section after it is left for plan_head to leave open.
-epics_last() {
-  local n; n=$(( $(hld_top "$1" | wc -l) ))
-  [[ ${n} -gt 0 ]] && hld_lines "$1" | tail -n +$((n + 1)) | epic_links "${BOARD}/epics"
-}
+# (epic_links), so no section after it is left for plan_head to leave open. The binary's _reader
+# epics-last (internal/hld's PlanBoard.EpicsLast) reads it.
+epics_last() { [[ "$(binary_run _reader epics-last "$1")" == yes ]]; }
 
 # plan_head <hld file> <head copy> <epics dir> — true when <head copy> only plans <hld file>: one
 # planned: line, exactly `planned: YYYY-MM-DD` (what /plan-hld writes, and planned as next reads it,
-# hld_planned), on an HLD the board has due a plan as next reads it (hld_due): no epic on the board
+# hld_due), on an HLD the board has due a plan as next reads it (hld_due): no epic on the board
 # names it and its planned: is empty there. A planned HLD, or one an epic carries, is never due a
 # plan, so a second plan PR rides no grant. The board's hld_top as its first lines, and after them
 # only blank lines and links to epics in <epics dir>, the board's with the PR's added ones over them
@@ -2688,72 +2653,50 @@ plan_hld() {
   echo "${f}"
 }
 
-# OWN_PROTECTED — the paths only the user changes in this plugin's own repo, on top of the ones every
-# repo has (protected_paths): the four Go packages that hold its guard, merge, release and agent-start
-# rules, and its plugin manifests. internal/layers/ too: its Go checks keep those rules inside the four,
-# so a PR that could change it unheld could move a rule out of them and widen a check's short list in
-# one diff. internal/iface/ is not here: every port adds methods to it, so every port PR would wait for
-# the user. An extended regex of whole directories, each with its trailing slash, so internal/guardian/
-# and internal/layersx/ are none of them.
-OWN_PROTECTED='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/|\.claude-plugin/'
-
-# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_unlifted):
-# every one but .claude-plugin/, which the release reads. A directory added to OWN_PROTECTED and not
-# here stays held under code, so the two lists can only drift towards a hold.
-OWN_CODE='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/'
-
-# own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), both in lower
-# case, since a PR URL keeps the case it was written in: exit 0 when it is, 1 when it is not, and 2 when
-# plugin_repo cannot answer (plugin.json cannot be read or names no GitHub repository).
-own_repo() {
-  local own
-  own="$(plugin_repo)" || return 2
-  [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]]
-}
+# own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), in any case of
+# letters, since a PR URL keeps the case it was written in: the binary's _reader own-repo
+# (cmd/swarm/reader_protected.go). It exits 0 when it is, 1 when it is not, and 2 when plugin_repo
+# cannot answer (plugin.json cannot be read or names no GitHub repository). A binary that fails
+# exits as it does, so a 1 then reads as another repo: own_unknown, the one caller, then leaves out
+# a note, and the hold it explains stands.
+own_repo() { binary_run _reader own-repo "$1"; }
 
 # protected_paths <owner/repo> [any-case] — the paths on stdin, one a line, that only the user changes
-# in <owner/repo>, the PR's repo, in the order given: those under .claude/, .github/ or hooks/, and a
-# root Makefile, GNUmakefile or makefile (in any repo: what checks a merge or what the agents may do);
-# and those under OWN_PROTECTED in this plugin's own repo (own_repo), or in every repo when own_repo
-# cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written,
-# unless merge_protected lifts it (protected_unlifted); protected_hold holds a story PR touching one,
-# with any-case in any case of letters, since a case-insensitive checkout (macOS's default) reads
-# Hooks/x.sh as hooks/x.sh, unless merge_protected lifts the hold.
-protected_paths() {
-  local i="" rc=0 re='\.claude/|\.github/|hooks/|(GNUmakefile|makefile|Makefile)$'
-  [[ "${2:-}" != any-case ]] || i=i
-  own_repo "$1" || rc=$?
-  [[ ${rc} -eq 1 ]] || re+="|${OWN_PROTECTED}"
-  grep "-${i}E" "^(${re})" || true   # loose-match: ok the variables are the -i flag and a regex built from constant literals
-}
+# in <owner/repo>, the PR's repo, in the order given: the binary's _reader protected
+# (cmd/swarm/reader_protected.go), whose lists are internal/merge's (protected.go). Those are the
+# paths under .claude/, .github/ or hooks/, and a root Makefile, GNUmakefile or makefile, in any repo
+# (what checks a merge or what the agents may do); and in this plugin's own repo (own_repo), or in
+# every repo when own_repo cannot answer, the own-repo directories (_reader own-dir --list). pr_hld
+# puts a PR touching one under no HLD, the names as written, unless merge_protected lifts it
+# (protected_unlifted); protected_hold holds a story PR touching one, with any-case in any case of
+# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh, unless
+# merge_protected lifts the hold. It exits non-zero when the check could not run, and both callers
+# then hold the PR as if it touched one (they fail closed).
+protected_paths() { binary_run _reader protected "$@"; }
 
 # protected_unlifted — the protected paths on stdin (protected_paths' output), one a line, that
-# merge_protected does not lift, in the order given: none under on, those outside OWN_CODE (in any case
-# of letters) under code, and every one under off. pr_hld and protected_hold both filter through it, so
-# under merge = human an HLD merge grant covers a protected path exactly when merge = agent's hold
-# lifts it. Ported with protected_hold's code filter by protected-switch.
-protected_unlifted() {
-  # shellcheck disable=SC2154 # load_config assigns it with printf -v
-  case "${CFG_merge_protected}" in
-    on) cat > /dev/null ;;
-    code) grep -ivE "^(${OWN_CODE})" || true ;;   # loose-match: ok a constant regex of literal paths
-    *) cat ;;
-  esac
-}
+# merge_protected does not lift, in the order given: the binary's _reader unlifted, internal/merge's
+# Unlifted, the one copy of the filter. None under on, those outside the code directories (in any case
+# of letters) under code, and every one under off. pr_hld and protected_hold both filter through it,
+# so under merge = human an HLD merge grant covers a protected path exactly when merge = agent's hold
+# lifts it. It exits non-zero when the filter could not run, and both callers then hold the PR.
+protected_unlifted() { binary_run _reader unlifted; }
 
 # pr_hld <pr-url> [<sha> <base>] — the one agreed HLD over a PR (one_hld), or nothing: over the stories whose prs:
 # lists it (pr_stories) and, for a PR in the project's repo, over the epics/*.md and stories/*.md it
 # touches, each as the board has it (a file the PR deletes too) and as the PR's head has it, read in a
 # copy of the board's epics with the head's over them; the HLDs always the board's. A PR that touches
 # a protected path (protected_paths) that merge_protected does not lift (protected_unlifted), or the
-# board's hld/, is under none: only the user changes those. The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
+# board's hld/, is under none: only the user changes those.
+# So is a PR whose protected-path check could not run (it fails closed).
+# The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
 # lists that touches any file but the board's epics and stories is under none too. With <sha> and
 # <base>, the head and base branch merge pinned: the files are <base>...<sha>'s (300 at most, else it
 # cannot list them all), and a PR whose head or base is not those prints "<head> <base>" and exits
 # PR_MOVED.
 PR_MOVED=3
 pr_hld() (
-  local s url repo n own="" info="" st="" head="" count base pre p rc view="" err plan="" g pin="${2:-}" at=()
+  local s url repo n own="" info="" st="" head="" count base pre p rc view="" err plan="" g pin="${2:-}" at=() held=""
   url="$(tr '[:upper:]' '[:lower:]' <<< "$1")"
   trap 'rm -rf "${view}"' EXIT
   s="$(pr_stories "${url}")" || die "grants: a story on the board cannot be read"
@@ -2781,7 +2724,10 @@ pr_hld() (
   fi
   st="$(ci_gate files-status "${repo}" "${n}" "${count}" ${at[@]+"${at[@]}"})" || die "grants: cannot list every file ${url} changes: ${st}"
   info="$(cut -d' ' -f2- <<< "${st}")"
-  [[ -z "$(protected_paths "${repo}" <<< "${info}" | protected_unlifted)" ]] || return 0
+  # A protected path merge_protected does not lift puts the PR under none, and so does a check that
+  # could not run (it fails closed).
+  held="$(protected_paths "${repo}" <<< "${info}" | protected_unlifted)" || return 0
+  [[ -z "${held}" ]] || return 0
   if [[ "${repo}" != "${own}" ]]; then head=""   # the board is not in its repo, so none of its files is a board file
   # A PR that touches the board's hld/ is under none, but for the board PR that plans an HLD, whose
   # head can be read.
@@ -2970,8 +2916,8 @@ impossible_block() { grep -q '^\*\*Impossible\.\*\*' "$(escalated_file "$(basena
 # Every story's and epic's status is read first, so the blocked stories' reasons (blocked_why) and the
 # review items' costs tags (costs_tags) are one binary start each, read back in board order.
 waiting_on_user() {
-  local f kind slug st kept line i b=0 r=0 when start agreed stage prev why waiting="" holds="${1-}" hread="${1+1}"
-  local files=() states=() kepts=() efiles=() estates=() blocked=() whys=() rev=() tags=()
+  local f kind slug st kept s line i b=0 r=0 when start agreed stage prev why dues="" waiting="" holds="${1-}" hread="${1+1}"
+  local files=() states=() kepts=() efiles=() estates=() drafts=() blocked=() whys=() rev=() tags=() staged=""
   while IFS= read -r f; do
     st="$(fm "${f}" status)"; kept=""
     case "${st}" in
@@ -2981,12 +2927,15 @@ waiting_on_user() {
     esac
     files+=("${f}"); states+=("${st}"); kepts+=("${kept}")
   done < <(board stories)
+  # Each epic's status too: every draft goes to one staged_draft (one start of the binary for their
+  # HLDs' grants), and each epic in review joins the stories' costs tags.
   while IFS= read -r f; do
     st="$(fm "${f}" status)"; efiles+=("${f}"); estates+=("${st}")
-    [[ "${st}" != review ]] || rev+=("${f}")
+    case "${st}" in draft) drafts+=("${f}") ;; review) rev+=("${f}") ;; esac
   done < <(board epics)
   if [[ ${#blocked[@]} -gt 0 ]]; then while IFS= read -r line; do whys+=("${line}"); done < <(blocked_why "${blocked[@]}"); fi
   if [[ ${#rev[@]} -gt 0 ]]; then while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "${rev[@]}"); fi
+  [[ ${#drafts[@]} -eq 0 ]] || staged="$(staged_draft "${drafts[@]}")"
   for ((i = 0; i < ${#files[@]}; i++)); do
     f="${files[i]}"; kind=$(fm "${f}" kind); slug="${f##*/}"; slug="${slug%.md}"
     case "${states[i]}" in
@@ -3018,7 +2967,8 @@ waiting_on_user() {
         waiting+="  later epic: ${slug}${when}"$'\n' ;;
       # A staged draft is the lead's to set active once the stage before it is tagged (next's stage).
       # A draft the epic guard would let go active unagreed (draft_lead_why) is the lead's too.
-      draft) slug="${f##*/}"; slug="${slug%.md}"; stage=""; read -r stage prev <<< "$(staged_draft "${f}")"
+      draft) slug="${f##*/}"; slug="${slug%.md}"; stage=""
+        while read -r s stage prev; do [[ "${s}" != "${slug}" ]] || break; stage=""; done <<< "${staged}"
         if [[ -n "${stage}" ]]; then waiting+="  staged epic: ${slug}, stage v${stage}, after v${prev}"$'\n'
         elif why="$(draft_lead_why "${f}")" && [[ -n "${why}" ]]; then waiting+="  draft epic: ${slug}, the lead sets it active (${why})"$'\n'
         else waiting+="  draft epic: ${slug}, run /epic ${slug}"$'\n'; fi ;;
@@ -3033,11 +2983,13 @@ waiting_on_user() {
   done <<< "$(stage_worktrees)"
   while IFS= read -r f; do
     slug="${f##*/}"; slug="${slug%.md}"
-    # The directory test first: hld_due reads every epic, and each status and next runs this.
-    if [[ "$(fm "${f}" status)" == draft ]]; then waiting+="  draft hld: ${slug}, run /hld ${slug}"$'\n'
-    elif hld_pr_open "${slug}" plan && [[ "$(hld_due "${f}")" == plan ]]; then waiting+="  plan PR awaiting merge: ${slug}"$'\n'
-    elif hld_pr_open "${slug}" finish && [[ "$(hld_due "${f}")" == finish ]]; then waiting+="  finish PR awaiting merge: ${slug}"$'\n'
-    elif [[ "$(hld_due "${f}")" == plan ]] && why="$(hld_blocked "${f}")" && [[ -n "${why}" ]]; then waiting+="  hld cannot be planned: ${slug}, ${why}"$'\n'
+    if [[ "$(fm "${f}" status)" == draft ]]; then waiting+="  draft hld: ${slug}, run /hld ${slug}"$'\n'; continue; fi
+    # hld_due reads every epic, and each status and next runs this: hlds_due reads every HLD in one
+    # start, once an HLD that is no draft needs it.
+    [[ -n "${dues}" ]] || dues=$'\n'"$(hlds_due)"$'\n'
+    if hld_pr_open "${slug}" plan && [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]]; then waiting+="  plan PR awaiting merge: ${slug}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
+    elif hld_pr_open "${slug}" finish && [[ "${dues}" == *$'\n'"finish ${f}"$'\n'* ]]; then waiting+="  finish PR awaiting merge: ${slug}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
+    elif [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]] && why="$(hld_blocked "${f}")" && [[ -n "${why}" ]]; then waiting+="  hld cannot be planned: ${slug}, ${why}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
     fi
   done < <(board hld)
   printf '%s' "${waiting%$'\n'}"
@@ -3373,20 +3325,61 @@ delete_item() {
 # when no story or epic has the slug): delete its file (remove_item). An HLD hld_unfinished names a
 # reason for is refused before any board PR starts, and an earlier run's finish worktree and branch go
 # with it (unstart), closing a PR that would still delete it; remove_item checks it again on origin's base.
+# An epic one of whose story PRs is still open is refused too (finish_open_prs): on a board outside the repo
+# here, and on one in it by remove_item, before the board PR opens.
+# finish-port (port-board-writers) carries the bash left here into Go.
 finish_item() {
   local f="${BOARD}/hld/$1.md" why left=""
   [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "bad slug '$1'"
   if [[ -f "${BOARD}/stories/$1.md" || -f "${BOARD}/epics/$1.md" || ! -f "${f}" ]]; then
     f="$(item_file "$1")" || exit 1
+    # A board in the repo is checked in remove_item, against origin's base as the board PR has it.
+    if [[ "${f}" == "${BOARD}/epics/"* && ${BOARD_IN_REPO} != 1 ]]; then why="$(finish_open_prs "$1" 2>&1)" || die "${why#swarm: }"; fi
   else
-    while IFS= read -r why; do left+=" $(basename "${why}" .md)"; done < <(hld_epics "$1")
-    why="$(hld_unfinished "$1" "$(cat "${f}")" "${left}")"
+    left="$(hld_epics "$1")" || exit 1
+    why="$(hld_unfinished "$1" "$(cat "${f}")" "${left:+ ${left}}")"
     if [[ -n "${why}" ]]; then
       ! hld_pr_open "$1" finish || { unstart "finish-$1"; why+="; board/finish-$1 and its worktree are removed (an open PR on it closes)"; }
       die "finish: ${why}"
     fi
   fi
   remove_item finish "$1" "${f}"
+}
+
+# finish_open_prs <epic> [<stories dir>] — fail, saying why, while a story that counts in <epic> has an open PR:
+# each story epic_stories lists, and each story file in <stories dir> (the board PR's worktree, which holds
+# origin's base as just fetched) whose epic: names <epic> and that does not wait on it (waits_on_epic). The
+# binary's _finish-open (internal/finish) reads each one's story/<slug> PR in its repo (repo:, else the
+# project's, resolved once a repo by repo_slug) and each PR its prs: names, which reconcile points at the PR a
+# story's PR was combined into, and fails naming each open one. A repo it cannot resolve, or a read that fails,
+# fails too, since whether a PR is open is then not known. It prints its why on stderr, and never dies, so the
+# caller can undo what it started first.
+finish_open_prs() {
+  local s slug name nwo prs files args=() seen=""
+  files="$(epic_stories "$1")"
+  if [[ -n "${2:-}" ]]; then
+    for s in "$2"/*.md; do
+      [[ -f "${s}" && "${s##*/}" != README.md && "$(get_fm - epic < "${s}")" == "$1" ]] || continue
+      ! waits_on_epic "$(get_fm - kind < "${s}")" "$(get_fm - after < "${s}")" "$1" || continue
+      # The board's own file, when epic_stories has it, keeps its state's prs:.
+      grep -qxF "${BOARD}/stories/${s##*/}" <<< "${files}" || files+=$'\n'"${s}"
+    done
+  fi
+  while IFS= read -r s; do
+    [[ -n "${s}" ]] || continue
+    slug="${s##*/}"; slug="${slug%.md}"
+    name="$(get_fm "${s}" repo)"; name="${name//[\"\']/}"
+    nwo="$(awk -v n="${name:-.}" '$1 == n { print $2; exit }' <<< "${seen}")"
+    if [[ -z "${nwo}" ]]; then
+      nwo="$(repo_slug "${name}")" || { echo "swarm: finish: cannot tell the repo of story ${slug}, so whether its PR is open is not known: ${nwo}" >&2; return 1; }
+      seen+="${name:-.} ${nwo}"$'\n'
+    fi
+    # _finish-open splits the prs: value as pr_words does; - is none.
+    prs="$(get_fm "${s}" prs)"
+    args+=("${slug}" "${nwo}" "${prs:--}")
+  done <<< "${files}"
+  (( ${#args[@]} > 0 )) || return 0
+  binary_run _finish-open "$1" "${args[@]}"
 }
 
 # hld_unfinished <hld> <its text> <epics> — why finish refuses the HLD, or nothing: it is a draft (the
@@ -3397,7 +3390,7 @@ hld_unfinished() {
     draft) echo "the HLD $1 is a draft, the user's; run /hld $1"; return ;;
     superseded) echo "the HLD $1 is superseded: another HLD replaced it, and the user removes it"; return ;;
   esac
-  local v; v="$(slug_list "$(get_fm - planned <<< "$2")")"   # as hld_planned reads it
+  local v; v="$(slug_list "$(get_fm - planned <<< "$2")")"   # as hld_due reads it (internal/hld's Planned)
   [[ -n "${v//[[:space:]]/}" ]] || { echo "the HLD $1 has no planned:, so it was never planned; run /plan-hld $1"; return; }
   [[ -z "$3" ]] || echo "the HLD $1 still has epics on the board:$3"
 }
@@ -3438,6 +3431,16 @@ remove_item() {
     done < <(within "${w}" git -C "${PROJECT_DIR}" ls-tree --name-only "${ref}" -- "${rel%hld/*}epics/")
     left="$(hld_unfinished "${slug}" "$(within "${w}" git -C "${PROJECT_DIR}" show "${ref}:${rel}")" "${left}")"
     [[ -z "${left}" ]] || { unstart "${name}"; die "${verb}: on ${ref}, ${left}; board/${name} and its worktree are removed (an open PR on it closes), pull first"; }
+  fi
+  # An epic is checked as origin's base has it too (finish_open_prs over the worktree's stories): a story
+  # planned there and not yet pulled, whose PR is open, refuses it. As for an HLD, a refusal unstarts an
+  # earlier run's worktree too: its PR would still delete the epic.
+  if [[ "${verb}" == finish && "${f}" == "${BOARD}/epics/"* ]]; then
+    left="$(finish_open_prs "${slug}" "${wt}/${rel%epics/*}stories" 2>&1)" || {
+      unstart "${name}"
+      [[ -n "${new}" ]] || left+="; board/${name} and its worktree are removed (an open PR on it closes)"
+      die "${left#swarm: }"
+    }
   fi
   # An earlier run's worktree has the file deleted already; its PR is open, so a failure leaves it.
   [[ ! -e "${wt}/${rel}" ]] || within "${w}" git -C "${wt}" rm -q -- "${rel}" \
@@ -3641,7 +3644,7 @@ state_write() {
 get_fm() { get_fm_or_gone "$1" "$2" || gone_ok $?; }
 
 # get_fm_or_gone <file> <key> — get_fm, but failing with ITEM_GONE for a <file> that is gone
-# (item_read), so pr_stories can list the board again. During a report it answers from the board's
+# (item_read), which get_fm reads as no value. During a report it answers from the board's
 # snapshot when it can (board_snap_read), starting no process.
 get_fm_or_gone() {
   board_snap_read G "$1" "$2" && return 0

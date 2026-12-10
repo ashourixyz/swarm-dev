@@ -847,7 +847,7 @@ build_story() {
   repo=$(sed -n 's/^repo: *//p' "${story}" | head -1)   # a repo in repos_dir; empty is the project's own
   role="$(story_role "${slug}")" || die "${role}"
   names="$(story_env "${story}")" || die "${names}"
-  policy "${role}" >/dev/null
+  binary_run policy "${role}" >/dev/null || exit   # its die line is the outcome
   src="$(repo_dir "${repo}")" || die "${slug}: ${src}"
   # Before the worktree exists, so a refusal leaves nothing to clean up.
   require_trusted "${src}"
@@ -2672,10 +2672,13 @@ herdr_workspaces() {
   if [[ "$(json "len(d['result']['workspaces'])" <<< "${ws}")" != 0 ]]; then
     panes="$(herdr pane list 2>/dev/null)" || return 1
   fi
-  SWARM_WS="${ws}" SWARM_PANES="${panes}" python3 -I -c '
+  # The two lists go on stdin with a NUL between them, never as variables: Linux refuses one past
+  # 131,072 bytes, and this runs before every command.
+  python3 -I -c '
 import json, os, sys
+ws, panes = sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0")
 cwd, others = {}, set()
-for p in json.loads(os.environ["SWARM_PANES"])["result"]["panes"]:
+for p in json.loads(panes)["result"]["panes"]:
     d = (p.get("cwd") or "").rstrip("/"); parent = os.path.dirname(d)
     if parent == sys.argv[1] + "-wt":
         d = sys.argv[1]
@@ -2686,9 +2689,10 @@ for p in json.loads(os.environ["SWARM_PANES"])["result"]["panes"]:
         cwd.setdefault(w, d)
         if d != sys.argv[1]:
             others.add(w)
-for w in json.loads(os.environ["SWARM_WS"])["result"]["workspaces"]:
+for w in json.loads(ws)["result"]["workspaces"]:
     i = w["workspace_id"]
-    print("%s\t%s\t%s\t%d" % (i, w.get("label") or "", cwd.get(i, ""), i in others))' "${PROJECT_DIR}"
+    print("%s\t%s\t%s\t%d" % (i, w.get("label") or "", cwd.get(i, ""), i in others))' "${PROJECT_DIR}" \
+    < <(printf '%s\0%s' "${ws}" "${panes}")
 }
 
 # project_label [<herdr_workspaces lines>] — this project's part of its workspace labels: its dir's

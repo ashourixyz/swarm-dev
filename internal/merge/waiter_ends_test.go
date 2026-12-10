@@ -248,3 +248,23 @@ func TestWaiterReleaseRemovesOnlyItsOwn(t *testing.T) {
 		t.Fatalf("its own release left the claim: %v", err)
 	}
 }
+
+// If Waiting stopped reading the claim's liveness, wait --lead would hide a dropped PR behind a dead
+// merge's claim, or name one a live merge still waits on: red either way.
+func TestWaitingReadsTheClaimAsAMergeDoes(t *testing.T) {
+	w, st, _ := waiterRig(t, 42)
+	p := WaiterPR{Repo: "O/R", N: 7}
+	if got, err := w.Waiting(p); err != nil || got {
+		t.Fatalf("no claim: Waiting = %v, %v; want false, nil", got, err)
+	}
+	if _, err := w.WaiterClaim(WaiterPR{Repo: "o/r", N: 7, Pid: 42}, "swarm.sh merge "+waiterURL); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.Waiting(p); err != nil || !got {
+		t.Fatalf("a live merge's claim: Waiting = %v, %v; want true, nil", got, err)
+	}
+	st.alive[42] = false
+	if got, err := w.Waiting(p); err != nil || got {
+		t.Fatalf("a dead merge's claim: Waiting = %v, %v; want false, nil", got, err)
+	}
+}
