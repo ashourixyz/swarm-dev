@@ -959,10 +959,12 @@ idle_now() {
 # and the gate lists it until then). `idle: epic <epic> has no plan running, exit: /swarm-dev:plan-epic
 # <epic>` for each of plannable_epics while no plan of it runs: no scope-<epic> tab record (has_records)
 # and no open plan board PR (plan_pr_open). Board files, .swarm/state, the board PR worktrees and, for
-# an active epic with no open story, the board's history (epic_planned, through epic_holding_deps): no
-# gh or herdr call.
+# an active epic with no open story, the board's history (epic_planned, through epic_unplanned): no
+# gh or herdr call. Each epic's status is read once; the draft and later epics' parent: in one start
+# of the binary (fm_list_each), and for those with none, staged_draft and story_deps in one start each,
+# however many there are.
 idle_epic_lines() {
-  local f slug st v deps exit plannable named="" current i files=() sts=() waits=() staged=$'\n'
+  local f slug st v deps exit plannable named="" current i n=0 line files=() sts=() want=() parents=() waits=() wdeps=() staged=$'\n'
   if [[ "${1:-}" == "plan-epic "* ]]; then named="${1#plan-epic }"; named="${named%% *}"; fi
   plannable="$(plannable_epics)"; current="$(idle_stage)"
   while IFS= read -r f; do
@@ -970,22 +972,33 @@ idle_epic_lines() {
     slug="${f##*/}"; slug="${slug%.md}"; st="$(fm "${f}" status)"
     [[ "${slug}" != "${named}" ]] || continue
     case "${st}" in
-      draft|later) [[ -z "$(fm "${f}" unasked_plan)" && -z "$(fm_list "${f}" parent)" ]] || continue; waits+=("${f}") ;;
+      draft|later) [[ -z "$(fm "${f}" unasked_plan)" ]] || continue; want+=("${f}") ;;
       active) ;;
       *) continue ;;
     esac
     files+=("${f}"); sts+=("${st}")
   done < <(board epics)
-  # One staged_draft for every draft and later epic left: one start of the binary for their HLDs.
-  [[ ${#waits[@]} -eq 0 ]] || staged+="$(staged_draft "${waits[@]}")"$'\n'
+  # The draft and later epics' parent: in one start of the binary; those with none wait (waits).
+  if [[ ${#want[@]} -gt 0 ]]; then
+    while IFS= read -r line; do parents+=("${line}"); done < <(fm_list_each parent "${want[@]}")
+  fi
+  for i in ${want[@]+"${!want[@]}"}; do [[ -n "${parents[i]-}" ]] || waits+=("${want[i]}"); done
+  # One staged_draft for every epic that waits, one start of the binary for their HLDs, and one story_deps.
+  if [[ ${#waits[@]} -gt 0 ]]; then
+    staged+="$(staged_draft "${waits[@]}")"$'\n'
+    while IFS= read -r line; do wdeps+=("${line}"); done < <(story_deps "${waits[@]}")
+  fi
   for ((i = 0; i < ${#files[@]}; i++)); do
     f="${files[i]}"; st="${sts[i]}"; slug="${f##*/}"; slug="${slug%.md}"
     case "${st}" in
       draft|later)
+        # waits holds the draft and later epics with no parent: in this order, so the nth of them has
+        # the nth line; one with a parent: is not in it.
+        [[ "${f}" == "${waits[n]-}" ]] || continue
+        deps="${wdeps[n]-}"; n=$((n + 1))
         [[ "${staged}" != *$'\n'"${slug} "* ]] || continue   # loose-match: ok a whole record's first field: a newline, the slug, a space
         v="$(stage_of "$(get_fm "${f}" stage)")"
         [[ "${v}" == - || "${v}" == "${current}" ]] || continue
-        deps="$(story_deps "${f}")"
         if [[ -n "${deps// /}" && -z "$(open_deps "${deps}")" ]] || epic_ready_story "${slug}"; then
           if [[ "${st}" == draft ]]; then exit="tell the user it can start (/swarm-dev:epic ${slug})"
           elif epic_has_stories "${slug}"; then exit="the user's go, then set it active with agreed: <today> in a board PR"
@@ -1487,16 +1500,17 @@ epic_held() {
   return 1
 }
 
-# plannable_epics — every active epic with no stories whose depends_on holds nothing up
+# plannable_epics — every epic planning waits for (epic_unplanned) whose depends_on holds nothing up
 # (epic_holding_deps), one slug a line in board order. A split epic (status: split) is never planned:
 # its child epics are. An epic an interrupted /plan-hld's rerun will overwrite waits for that rerun: on
 # a board outside the repo, one whose hld: names an HLD file in the board's hld/ that hld_due says
 # plan, read for every epic in one start of the binary's _reader hld-resuming (internal/hld's
 # PlanBoard.Resuming); in the repo there is no such rerun, so the binary is not started. A built epic
 # (epic_built) is left out: next's conduct step has it until it reports. The first is next's
-# plan-epic step (plannable_epic); idle_epic_lines reads them all.
+# plan-epic step (plannable_epic); idle_epic_lines reads them all. The parent: and story_deps of the
+# epics planning waits for are read in one start of the binary each, and none when there are none.
 plannable_epics() {
-  local f held r i=0 files=() resuming=$'\n'
+  local f r i=0 line files=() unplanned=() parents=() udeps=() resuming=$'\n'
   while IFS= read -r f; do files+=("${f}"); done < <(board epics)
   [[ ${#files[@]} -gt 0 ]] || return 0
   if [[ ${BOARD_IN_REPO} != 1 ]]; then
@@ -1505,9 +1519,13 @@ plannable_epics() {
       i=$((i + 1))
     done < <(binary_run _reader hld-resuming "${files[@]}")
   fi
-  for f in "${files[@]}"; do
-    held="$(epic_holding_deps "${f}")" || continue
-    [[ -z "${held}" ]] || continue
+  for f in "${files[@]}"; do ! epic_unplanned "${f}" || unplanned+=("${f}"); done
+  [[ ${#unplanned[@]} -gt 0 ]] || return 0
+  while IFS= read -r line; do parents+=("${line}"); done < <(fm_list_each parent "${unplanned[@]}")
+  while IFS= read -r line; do udeps+=("${line}"); done < <(story_deps "${unplanned[@]}")
+  for i in "${!unplanned[@]}"; do
+    f="${unplanned[i]}"
+    [[ -z "$(epic_holding_deps "${parents[i]-}" "${udeps[i]-}")" ]] || continue
     [[ "${resuming}" != *$'\n'"${f}"$'\n'* ]] || continue   # loose-match: ok a whole line: the file between newlines
     ! epic_built "$(basename "${f}" .md)" || continue
     basename "${f}" .md
@@ -2067,9 +2085,10 @@ retro_fm() {
 # before it, and a draft without the grant waits on /epic, as does every draft on a board outside the
 # repo (board-pr refuses it, and release_stage reads none). The HLDs' grants are read in one start of
 # the binary's _reader hld-grants for every file, and none when no file passes the checks before it;
-# a grants: that cannot be read grants nothing.
+# a grants: that cannot be read grants nothing. The drafts' hld: values, and then those HLDs' status:,
+# are read in one start each too (fm_list_each).
 staged_draft() {
-  local f v minor h g slug i=0 rows=() hlds=()
+  local f v minor h g slug line i=0 cands=() crows=() named=() hfiles=() hrows=() hst=() rows=() hlds=()
   [[ ${BOARD_IN_REPO} == 1 ]] || return 0
   for f in "$@"; do
     [[ "$(fm "${f}" status)" == draft ]] || continue
@@ -2077,13 +2096,25 @@ staged_draft() {
     [[ "${v}" =~ ^[0-9]+\.([0-9]+)\.[0-9]+$ ]] || continue
     minor=$((10#${BASH_REMATCH[1]}))
     [[ ${minor} -gt 0 ]] || continue
-    h="$(slug_list "$(get_fm "${f}" hld)")"
+    slug="${f##*/}"; cands+=("${f}"); crows+=("${slug%.md} ${v} $((10#${v%%.*})).$((minor - 1)).0")
+  done
+  [[ ${#cands[@]} -gt 0 ]] || return 0
+  while IFS= read -r line; do named+=("${line}"); done < <(fm_list_each hld "${cands[@]}")
+  for i in "${!cands[@]}"; do
+    h="${named[i]-}"
     [[ "${h}" =~ ^[A-Za-z0-9._-]+$ ]] || continue   # item_hld's pattern: no /
     h="${BOARD}/hld/${h}.md"
-    [[ -f "${h}" && "$(slug_list "$(get_fm "${h}" status)")" == agreed ]] || continue
-    slug="${f##*/}"; rows+=("${slug%.md} ${v} $((10#${v%%.*})).$((minor - 1)).0"); hlds+=("${h}")
+    [[ -f "${h}" ]] || continue
+    hfiles+=("${h}"); hrows+=("${crows[i]}")
+  done
+  [[ ${#hfiles[@]} -gt 0 ]] || return 0
+  while IFS= read -r line; do hst+=("${line}"); done < <(fm_list_each status "${hfiles[@]}")
+  for i in "${!hfiles[@]}"; do
+    [[ "${hst[i]-}" == agreed ]] || continue
+    rows+=("${hrows[i]}"); hlds+=("${hfiles[i]}")
   done
   [[ ${#hlds[@]} -gt 0 ]] || return 0
+  i=0
   while IFS= read -r g && [[ ${i} -lt ${#rows[@]} ]]; do
     [[ " ${g} " != *" epics "* ]] || echo "${rows[i]}"
     i=$((i + 1))
