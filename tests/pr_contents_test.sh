@@ -105,7 +105,10 @@ UK="so whether ${URL} sets e1 active with no ticket is unknown"
 board_pr() { fresh; rm "${S}"; echo "[{\"filename\":\"${E}\",\"status\":\"${1:-modified}\"}]" > "${FX}/files"; }
 # guard_read <case> <ref>... — the case asked gh for e1 at each <ref> (asked): the guard reads in the
 # binary, which runs no pr_contents.
-guard_read() { local r; for r in "${@:2}"; do check "$1: asks gh for e1 at ${r}" asked "${r}" "${E}"; done; }
+guard_read() {
+  local r
+  for r in "${@:2}"; do check "$1: asks gh for e1 at ${r}" asked "${r}" "${E}"; done
+}
 board_pr; item_at main "${E}" "status: active"; item_at "${H1}" "${E}" "status: active"; merge --board "${URL}"
 is "--board, e1 active at both ends: exits 0" 0 "${rc}"
 check "--board, e1 active at both ends: merged" merged
