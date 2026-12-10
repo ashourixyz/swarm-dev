@@ -120,6 +120,7 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   The reports are listed from `.swarm`, not the board, since an epic's last story's PR deletes the epic file before its conductor reports.
   The lead has not collected it while `events.tsv` has no ok `close` of the conductor, and no `close-when-idle` that closed it, since that time.
   The line comes while a red main's fix-main is the step too, since collecting a report starts no build.
+  The drive's tick collects it once the conductor holds nothing open (below), and the line stays until then.
   When no conductor of that name runs any more, the lead reads the report, then deletes it, as the `no conductor started: <conductor> is gone` line says.
 
 While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
@@ -222,6 +223,12 @@ A newer `wait --lead` that takes over leaves the old run's tick to finish or die
 A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own bash runs neither.
 It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
+  It leaves a conductor open while a story of its epic has an open PR (`story/<slug>`) in the repo its `repo:` names, while its epic's finish PR (`board/finish-<epic>`) is open, and while herdr shows its pane in a turn (any status but `idle` or `done`).
+  It looks for the finish PR in the project's repo, and only when the board is in it, as `finish` opens it nowhere else.
+  An open PR that a story's `prs:` names counts too, on any branch, since reconcile points `prs:` at the PR a story's PR was combined into.
+  The backlog conductor's stories are those with no `epic:`, and it has no finish PR.
+  A gh or herdr read that fails leaves the conductor open too, with a warning on stderr, and so does a `prs:` word that is no GitHub PR URL.
+  Its report is then neither kept nor closed, nothing is printed for it, and `next` keeps its `idle: conductor <name> has reported` line; the next tick checks again.
   When `review-agent` refused a PR of the conductor's epic because it is in another repo than its story's worktree, it recorded the PR in `.swarm/unreviewed/`.
   Every record of the conductor's epic is listed in a `## PRs no review agent reviewed` section at the end of the copy, with when it was refused.
   A record stays until the lead deletes its lines from `.swarm/unreviewed/<slug>`, once that PR is reviewed or merged, so a conductor's restart cannot drop it.
