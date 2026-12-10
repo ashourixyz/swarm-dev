@@ -143,7 +143,9 @@ total="$(printf '%s\n' tests/*_test.sh | wc -l | tr -d ' ')"
 if (( selected * 100 > limit_pct * total )); then
   echo "local run skipped: ${selected} of ${total} test files selected, over ${limit_pct}%; CI's full run covers them"
   echo "the changed files that pulled in the most tests:"
-  python3 "${here}/select_tests.py" --pulls | head -3 | while IFS=$'\t' read -r count path; do
+  # Captured whole first: head closing a pipe the python still writes to would fail this under pipefail.
+  pulls="$(python3 "${here}/select_tests.py" --pulls || true)"
+  head -3 <<< "${pulls}" | while IFS=$'\t' read -r count path; do
     echo "  ${path}: ${count} test files"
   done
   exit 0
