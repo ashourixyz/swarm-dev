@@ -435,7 +435,8 @@ fi
 # reads them from disk in name order, which is CONFIG_KEYS' order, refuses a bad file with one line naming
 # it, and prints four lines a setting: its key, default, check and row. load_settings sets CFG_<key> (the
 # value), SRC_<key> (where it came from), CHECK_<key> (how load_config checks a value) and ROW_<key>
-# (what `config --table` prints) from them. A check is `positive`, `non-negative`, `one of <word>...`,
+# (its table row; the binary's config entry, cmd/swarm/config.go, prints the table from the files) from them.
+# A check is `positive`, `non-negative`, `one of <word>...`,
 # or `code` for a key load_config's case has an arm for. A new setting needs no change here.
 # It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
 # the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
@@ -570,31 +571,6 @@ STATE_DIR="${PROJECT_DIR}/.swarm/state"
 # Project rules every builder gets after the standard ones: commit trailers, secrets, ADR rules.
 PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
 PANES_PER_TAB=4
-
-show_config() {
-  local key v
-  if [[ "${1:-}" == --table ]]; then
-    printf '%s\n' '| Key | Default | What it does |' '|---|---|---|'
-    for key in ${CONFIG_KEYS}; do v="ROW_${key}"; printf '%s\n' "${!v}"; done
-    return
-  fi
-  if [[ -n "${1:-}" ]]; then
-    case "$1" in
-      board_dir) echo "${BOARD}" ;;
-      repos_dir) echo "${REPOS_DIR}" ;;
-      project) echo "${PROJECT_DIR}" ;;
-      *) [[ " ${CONFIG_KEYS} " == *" $1 "* ]] || die "unknown key '$1' (known: project ${CONFIG_KEYS})"
-         v="CFG_$1"; echo "${!v}" ;;
-    esac
-    return
-  fi
-  echo "project = ${PROJECT_DIR}"
-  for key in ${CONFIG_KEYS}; do
-    v="CFG_${key}"; local s="SRC_${key}"
-    case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; esac
-    echo "${key} = ${!v}    (${!s})"
-  done
-}
 
 # repo_dir <name> — where a story's repo is: the project itself when <name> is empty or the
 # project's own name, else <repos_dir>/<name>. Fails, printing why on stdout, when there is no such
@@ -902,7 +878,6 @@ dispatch() {
     wait-pr) wait_pr "$@" ;;
     board-pr) board_pr "$@" ;;
     findings) findings "${1:?repo}" "${2:?pr}" ;;
-    config) show_config "${1:-}" ;;
     init)   case "$*" in
               "") init_project ;;
               --auto-mode-done) auto_mode_done ;;
