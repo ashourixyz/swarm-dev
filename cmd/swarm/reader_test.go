@@ -1,8 +1,10 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,9 +65,11 @@ func TestReaderPluginRepo(t *testing.T) {
 
 // If a run with an argument after the form, or a frame with no home, read a plugin.json (the cwd's,
 // for an empty home), or if _reader ran with no frame, a row goes red: each must stop in one line
-// with exitUsage and print nothing on stdout.
+// with exitUsage and print nothing on stdout. The forms' names in the first two rows are the table's,
+// sorted here, so a form added in its own file edits no line of this test.
 func TestReaderRefusals(t *testing.T) {
 	home := readerHome(t, `{"repository": "https://github.com/o/r"}`)
+	forms := strings.Join(slices.Sorted(maps.Keys(readerForms)), ", ")
 	var noFrame, noFrameErr strings.Builder
 	c := &call{stdin: strings.NewReader(""), stdout: &noFrame, stderr: &noFrameErr, store: store.Files{}}
 	code := run(entries, []string{"_reader", "plugin-repo"}, c)
@@ -78,8 +82,8 @@ func TestReaderRefusals(t *testing.T) {
 		args       []string
 		want       string
 	}{
-		{"no form", home, []string{"_reader"}, "swarm: _reader takes a form (plugin-repo, pr-stories, repo-dir, stories-prs), and was given none\n"},
-		{"an unknown form", home, []string{"_reader", "plugin-version"}, "swarm: _reader has no form 'plugin-version' (forms: plugin-repo, pr-stories, repo-dir, stories-prs)\n"},
+		{"no form", home, []string{"_reader"}, "swarm: _reader takes a form (" + forms + "), and was given none\n"},
+		{"an unknown form", home, []string{"_reader", "plugin-version"}, "swarm: _reader has no form 'plugin-version' (forms: " + forms + ")\n"},
 		{"an argument after plugin-repo", home, []string{"_reader", "plugin-repo", "x"}, "swarm: _reader plugin-repo takes no arguments, and was given 1\n"},
 		{"no home", "", []string{"_reader", "plugin-repo"}, "swarm: _reader plugin-repo needs the frame's home (SWARMDEV_HOME), the plugin root plugin.json is under\n"},
 	} {
