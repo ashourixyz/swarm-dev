@@ -2203,7 +2203,9 @@ prs_held() {
       while IFS= read -r line && [[ ${j} -lt ${#at[@]} ]]; do said[at[j]]="${line}"; j=$((j + 1)); done <<< "${reply%$'\n'}"
     fi
   fi
-  for ((j = 0; j < i; j++)); do printf '%s\n' "${said[j]}"; done
+  for ((j = 0; j < i; j++)); do
+    printf '%s\n' "${said[j]}"
+  done
 }
 
 # costs_lifted — true with merge = agent and merge_costs = on: swarm.sh merge merges a PR whose story,
@@ -2419,9 +2421,13 @@ costs_tags() {
   done
   if [[ ${#urls[@]} -gt 0 ]]; then
     while IFS= read -r line; do [[ -z "${line}" ]] || held[at[j]]=1; j=$((j + 1)); done < <(prs_held - "${urls[@]}")
-    for ((; j < ${#urls[@]}; j++)); do held[at[j]]=1; done
   fi
-  for ((j = 0; j < i; j++)); do if [[ -n "${held[j]}" ]]; then echo " (costs money)"; else echo; fi; done
+  for ((; j < ${#urls[@]}; j++)); do
+    held[at[j]]=1
+  done
+  for ((j = 0; j < i; j++)); do
+    if [[ -n "${held[j]}" ]]; then echo " (costs money)"; else echo; fi
+  done
 }
 
 # protected_holds [urls] — `<PR URL> <what>` per PR that swarm.sh merge holds for the user under
@@ -2529,7 +2535,7 @@ impossible_block() { grep -q '^\*\*Impossible\.\*\*' "$(escalated_file "$(basena
 waiting_on_user() {
   local f kind slug when start agreed stage prev why dues="" waiting="" holds="${1-}" hread="${1+1}"
   local st s i files=() sts=() drafts=() staged=""
-  local kept line b=0 r=0 sfiles=() ssts=() kepts=() blocked=() whys=() rev=() tags=()
+  local kept line nb=0 r=0 sfiles=() ssts=() kepts=() blocked=() whys=() rev=() tags=()
   # Every story's status first, so the blocked stories' reasons (blocked_why) and the costs tags of the
   # items in review (costs_tags) are one start of the binary each, read back in board order below.
   while IFS= read -r f; do
@@ -2555,7 +2561,7 @@ waiting_on_user() {
     f="${sfiles[i]}"; kind=$(fm "${f}" kind); slug="${f##*/}"; slug="${slug%.md}"
     case "${ssts[i]}" in
       ready) agent_kind "${kind}" || is_escalated "${f}" || waiting+="  ${kind}: ${slug}"$'\n' ;;
-      blocked) waiting+="  blocked: ${slug} (${whys[b]:-why it waits could not be read})"$'\n'; b=$((b + 1)) ;;
+      blocked) waiting+="  blocked: ${slug} (${whys[nb]:-why it waits could not be read})"$'\n'; nb=$((nb + 1)) ;;
       later) waiting+="  later story: ${slug}"$'\n' ;;
       review) if [[ -n "${kepts[i]}" ]]; then waiting+="  kept: ${slug} $(fm "${f}" prs) (not reviewed)"$'\n'
               else [[ -n "${hread}" ]] || { holds="$(protected_holds)"; hread=1; }
