@@ -12,6 +12,7 @@ fix_main_slug_story_planner
 flow_ci_health
 flow_holds
 flow_idle_slots
+flow_model_fit
 flow_panes
 flow_sections
 flow_start_failures
