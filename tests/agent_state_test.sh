@@ -41,6 +41,7 @@ close_lists     close's guard, read once per close: herdr's word for an agent no
 merged_review   reconcile's close of a merged story's review agent: herdr's word when its session is gone, as close_lists reads it
 close_idle_wait close_when_idle's close of a review pane retired under its own merge: herdr's word when no session answers for it (none recorded, or gone), as merged_review reads it
 turn_ended      an API-error or auto-denied stop: herdr's done or idle, while open background shells keep the session busy
+upgrade_herdr_status upgrade_state's herdr word, read afresh within a deadline: read_state's fallback for an agent no session answers for, and turn_ended's done or idle for upgrade_api_stopped
 tell_state      tell's between-turns check: herdr's done or idle in tell's one list, while background shells keep the session busy; the session log (between_turns) decides
 between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's done or idle, while those background shells keep the session busy; its session log (_bg-running --between) decides
 turn_stopped    a conductor's wait --idle: herdr's done or idle, its session log's turn over and no background task live (_turn-stopped) decide, however Claude Code reads the session

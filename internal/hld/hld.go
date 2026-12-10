@@ -1,6 +1,7 @@
 // Package hld finds the agreed HLD over a story or epic and reads an HLD's grants, as
 // bin/lib/board.sh's item_hld, hld_grants and one_hld do. It reads only through frontmatter.Reader
-// and its iface.Store, and has no caller yet.
+// and its iface.Store. cmd/swarm/reader_hld.go's _reader forms run ItemHLD and Grants for bash's
+// item_hld, hld_grants, staged_draft and granted_merge; OneHLD has no caller yet.
 //
 // bash reads a value it cannot read as empty and goes on, with the read's error on stderr. ItemHLD
 // and Grants do the same: they give the answer bash prints, and the read errors beside it.
@@ -153,7 +154,7 @@ func Grants(r frontmatter.Reader, file string) ([]string, error) {
 	if block {
 		return nil, &DieError{Msg: file + ":" + strconv.Itoa(n) + ": " + errBlockList}
 	}
-	v, err := graph.FMList(r, file, grantsKey)
+	v, err := graph.FMList(r, file, grantsKey) // the grants: value, as get_fm and slug_list read it
 	if err != nil {
 		return nil, err
 	}

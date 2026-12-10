@@ -125,7 +125,7 @@ func TestStallsFailedStepUpLine(t *testing.T) {
 		}
 		var out, errs strings.Builder
 		c := &call{stdout: &out, stderr: &errs, frame: f.frame(), store: store.Files{}}
-		if code := stallsCmd(c, driveHost{t}, stallsRepo{}, driveHerdr{list: tc.herdr}); code != 0 || out.String() != tc.want {
+		if code := stallsCmd(c, driveHost{t: t}, stallsRepo{}, driveHerdr{list: tc.herdr}); code != 0 || out.String() != tc.want {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q; want %q", name, code, out.String(), errs.String(), tc.want)
 		}
 	}
