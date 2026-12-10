@@ -332,6 +332,29 @@ else echo "FAIL next_step makes ${n} git log call(s) when release_due is not due
 n="$(step_git_logs "${STAGE}" "${REVIEW}" "echo x > bin/x" "${FIX}")"
 if [[ "${n}" == 1 ]]; then echo "ok   next_step reads the stages with one git log call once a release is due"
 else echo "FAIL next_step makes ${n} git log call(s) once a release is due, not 1"; fails=$((fails + 1)); fi
+# The stages read the epic: of every story merged since the tag (first_slug). A bare slug starts no
+# binary for it, or next_step's starts would grow with each merge since the tag. BIN_LOG's swarm notes
+# each start of the binary, then runs make test's. A parent: in brackets is no bare word, so it is the
+# one `_reader slug-list` start, with one story merged since the tag and with three.
+BIN_LOG="${STUB_BIN}/bin-log"; BIN_CALLS="${STUB_BIN}/bin-calls"; mkdir -p "${BIN_LOG}"
+# shellcheck disable=SC2016 # the $1 and $2 are the wrapper's own
+printf '#!/bin/sh\necho "$1 $2" >> "%s"\nexec "%s" "$@"\n' "${BIN_CALLS}" "${SWARMDEV_BIN:?run this test through make test, which builds the binary}" > "${BIN_LOG}/swarm"
+chmod +x "${BIN_LOG}/swarm"
+step_slug_starts() { # <setup>... — how many `_reader slug-list` starts `swarm.sh _step` makes on release_repo's fixture
+  release_repo "$@"; rm -f "${BIN_CALLS}"
+  (cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" SWARMDEV_BIN="${BIN_LOG}/swarm" bash "${SWARM}" _step > /dev/null)
+  grep -c '^_reader slug-list$' "${BIN_CALLS}" || true
+  rm -rf "${rdir}"
+}
+CHILD="item epics/c1.md 'status: done' 'parent: [e1]'"   # done, so no arm before the release plans or builds it
+MERGED="item stories/m1.md 'status: ready' 'kind: code' 'epic: e1'"
+n="$(step_slug_starts "${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${COMMIT}" "git rm -q docs/stories/m1.md" "echo x > bin/x" "${COMMIT}")"
+if [[ "${n}" == 1 ]]; then echo "ok   next_step starts _reader slug-list once, for the bracketed parent:, with one story merged since the tag"
+else echo "FAIL next_step starts _reader slug-list ${n} time(s) with one story merged since the tag, not 1"; fails=$((fails + 1)); fi
+n="$(step_slug_starts "${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${MERGED//m1/m2}" "${MERGED//m1/m3}" "${COMMIT}" \
+  "git rm -q docs/stories/m1.md docs/stories/m2.md docs/stories/m3.md" "echo x > bin/x" "${COMMIT}")"
+if [[ "${n}" == 1 ]]; then echo "ok   next_step starts _reader slug-list once with three stories merged since the tag too"
+else echo "FAIL next_step starts _reader slug-list ${n} time(s) with three stories merged since the tag, not 1"; fails=$((fails + 1)); fi
 # status shows the release-held: line next prints. gh is the stub that lists the fix.
 release_repo "${STAGE}" "${REVIEW}" "echo x > bin/x" "${FIX}"
 out="$(cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" bash "${SWARM}" status 2> /dev/null)"

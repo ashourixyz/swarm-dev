@@ -183,6 +183,11 @@ board_pr() {
         [[ "${f}" != \"* ]] || die "board-pr: ${f} has a quote, backslash, tab or newline in its name; rename it"
         in_board "${f}" || die "board-pr: ${f} is outside ${where}"
       done <<< "${files}"
+      # The three checks below read status:, agreed: and the rest one value at a time through slug_list,
+      # the binary's. When it cannot run, each value would read as absent and the checks would pass,
+      # so it is asked once first.
+      slug_list active > /dev/null \
+        || die "board-pr: the binary's _reader slug-list cannot run, so whether an epic goes active with no ticket cannot be checked; nothing was pushed"
       # An epic that goes active with no ticket is refused before anything is pushed. Checked outside
       # the $(...), where a die would not stop this.
       f="$(epic_unticketed board_read "${files}")" || die "board-pr: ${f}"
@@ -2405,9 +2410,10 @@ TIDY_BOARD_DAYS=30
 # It changes no file and makes no gh call. The dates come from one git log over the board's stories/
 # and epics/, so a file with uncommitted changes, or none committed yet, counts as changed today. On a
 # board outside git it can read no dates or history, so it says so, judges no age and reads every
-# depends_on not on the board as gone. Every story's story_deps is read in one start of the binary.
+# depends_on not on the board as gone. Every story's story_deps is read in one start of the binary;
+# when that read fails (list_lines) it says so and judges no depends_on.
 tidy_board() {
-  local now hist="" dirty="" ingit=1 f slug st ep why line="" n=0 total=0 d dep when i l stories=() sdeps=()
+  local now hist="" dirty="" ingit=1 f slug st ep why line="" n=0 total=0 d dep when i stories=() sdeps=()
   now="$(date +%s)"
   board_snapshot "${TMPDIR:-/tmp}/swarm-tidy-board.$$.written" || true
   if git -C "${BOARD}" rev-parse -q --verify HEAD >/dev/null 2>&1; then
@@ -2429,7 +2435,8 @@ tidy_board() {
   fi
   while IFS= read -r f; do stories+=("${f}"); done < <(board stories)
   if [[ ${#stories[@]} -gt 0 ]]; then
-    while IFS= read -r l; do sdeps+=("${l}"); done < <(story_deps "${stories[@]}")
+    if list_lines story_deps "${stories[@]}"; then sdeps=("${LIST_LINES[@]}")
+    else echo "board: the stories' depends_on could not be read, so none is judged"; fi
   fi
   for i in ${stories[@]+"${!stories[@]}"}; do
     f="${stories[i]}"
@@ -3994,9 +4001,10 @@ restack_nudge() { ( binary_run _stack-text restack "$@" ); }
 # queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
 # was replaced, the child gets a `lead` line in RESTACK_DIR, which wait --lead prints as restack:. Each
 # one prints what it did, and a PR it could not read says so: the child's Stacked line in swarm.sh
-# status still names what to do. Those stories' story_deps are read in one start of the binary.
+# status still names what to do. Those stories' story_deps are read in one start of the binary; when
+# that read fails (list_lines) it says no child was told, and tells none.
 restack_children() {
-  local parent="$1" f child src row url head purl base nudge out how why told rc i line kids=() kdeps=()
+  local parent="$1" f child src row url head purl base nudge out how why told rc i kids=() kdeps=()
   shift
   [[ $# -gt 0 ]] || return 0
   while IFS= read -r f; do
@@ -4005,7 +4013,11 @@ restack_children() {
     case "$(fm "${f}" status)" in ready|blocked|review) kids+=("${f}") ;; esac
   done < <(board stories)
   [[ ${#kids[@]} -gt 0 ]] || return 0
-  while IFS= read -r line; do kdeps+=("${line}"); done < <(story_deps "${kids[@]}")
+  if ! list_lines story_deps "${kids[@]}"; then
+    echo "restack: could not read which stories depend on ${parent}, so none was told that it merged; each one's Stacked line in swarm.sh status says what to do"
+    return 0
+  fi
+  kdeps=("${LIST_LINES[@]}")
   for i in "${!kids[@]}"; do
     f="${kids[i]}"; child="$(basename "${f}" .md)"
     [[ " ${kdeps[i]-} " == *" ${parent} "* ]] || continue
