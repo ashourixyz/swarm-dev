@@ -21,7 +21,6 @@ clock	bin/lib/report.py	py
 events_outcome	bin/lib/flow_cost.py	py
 events_outcome	bin/lib/flow_features.py	py
 events_outcome	bin/lib/flow_merges.py	py
-events_outcome	bin/lib/flow_review_loops.py	py
 events_outcome	bin/lib/flow_reviewers.py	py
 events_outcome	bin/lib/flow_throughput.py	py
 events_outcome	bin/lib/touches_rows.py	py
@@ -53,7 +52,6 @@ report	bin/lib/flow_features.py	py
 report	bin/lib/flow_merge_ins.py	py
 report	bin/lib/flow_model_fit.py	py
 report	bin/lib/flow_predictions.py	py
-report	bin/lib/flow_review_loops.py	py
 report	bin/lib/flow_reviewers.py	py
 report	bin/lib/flow_throughput.py	py
 report	bin/lib/touches_rows.py	py

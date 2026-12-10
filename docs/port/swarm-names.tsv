@@ -51,7 +51,7 @@ SWARM_GOAL	handoff	bin/lib/flow_features.py bin/lib/reports.sh
 SWARM_HEAD	handoff	bin/lib/lifecycle.sh
 SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/board.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/reports.sh bin/swarm.sh
 SWARM_LABEL	handoff	bin/swarm.sh
-SWARM_LADDER	handoff	bin/lib/flow_review_loops.py bin/lib/reports.sh
+SWARM_LADDER	handoff	bin/lib/reports.sh internal/sections/flow_review_loops.go
 SWARM_LATEST_URL	seam	bin/swarm.sh
 SWARM_LEAD_DRIVE	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_HEADS_EVERY	setting	bin/lib/lifecycle.sh
