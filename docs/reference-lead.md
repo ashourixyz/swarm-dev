@@ -121,6 +121,18 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   The lead has not collected it while `events.tsv` has no ok `close` of the conductor, and no `close-when-idle` that closed it, since that time.
   The line comes while a red main's fix-main is the step too, since collecting a report starts no build.
   When no conductor of that name runs any more, the lead reads the report, then deletes it, as the `no conductor started: <conductor> is gone` line says.
+- `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>`: a ready story of a kind no agent builds, such as `kind: lead`, that holds an epic open, after the idle lines.
+  `<epics>` are its own epic and every epic that waits on it, in board order.
+  A story that is not done waits on it when its `depends_on`, or its epic's less that epic's `parent:`, names the story, a story that waits or an epic that waits.
+  So does an `after:` story whose own epic waits.
+  An epic waits on it when it holds a story that waits and counts in it (not an `after:` story), when its `depends_on`, less its `parent:`, names a story or an epic that waits, or when it is split and one of its child epics waits.
+  So an epic that depends on the split parent of the story's epic is named too, and so is an epic with a story blocked on it.
+  It leaves out a story whose `depends_on`, or its epic's less that epic's `parent:`, still names something open, as `unblock` would not have readied it.
+  It leaves out an `after:` story (one whose `after:` names its own epic) while that epic is open; once the epic counts as done, the story is the lead's to do.
+  It leaves out an escalated one, a held one (its `held` line names it) and one in a `later` or `draft` epic.
+  A ready lead story that holds no epic, or only `later` and `draft` ones, gets no line, since the gate lists it.
+  With one other epic held, the line names the `later` and `draft` ones too.
+  The line comes while a red main's fix-main is the step too, since the lead's own steps start no build.
 
 While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
 A record left by a conductor whose pane has closed still counts, since these lines read no herdr.
