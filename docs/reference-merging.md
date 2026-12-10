@@ -783,6 +783,7 @@ It was a flake when every red check on the merge group's commit is an Actions jo
 A failing test is a file `scripts/test.sh` prints as `FAIL <file> <n>s` or `TIMEOUT <file> after <n>s`, or a Go package `go test` prints as `FAIL <package> <time>`.
 A Go package counts as changed when the PR changes any file under its folder, and a package that did not build is never a flake.
 A red job whose log names no failing test passes only when its workflow says it `needs:` a red job of the same run that names one, as CI's `test` needs `test-shard`.
+A board-only PR, whose every file is on the board's paths and none a `README.md`, changes no test, and its failing tests need not have passed on its head, since CI runs no test there.
 `merge` then logs `merge requeued (flake: <tests>)`, takes the merge lock again and enqueues the same head, and a second dequeue fails as the first would have.
 When the check finds no flake, `merge` prints `not requeued: <why>` and fails as before, and so does any other dequeue, without that line.
 A release never requeues: it joins only an empty queue.
