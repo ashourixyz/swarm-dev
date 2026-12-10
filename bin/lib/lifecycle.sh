@@ -6946,8 +6946,8 @@ upgrade_stories() {
 
 # upgrade_unanswered <name> <state> — the bound on an agent whose state read gives no answer. While
 # <state> is unknown, the binary's _upgrade-round unanswered keeps when <name> first read so (its
-# unanswered- file), and once 5 rounds have passed with no known state between
-# (internal/upgraderound's UnansweredRounds), <name> is left: logged `not moved: <name> (<why>)` at
+# unanswered- file) and counts the reads, and once 5 unknown reads in a row have come over at least
+# 5 rounds (internal/upgraderound's UnansweredRounds), <name> is left: logged `not moved: <name> (<why>)` at
 # once, named in the summary, and marked noanswer-, so as a review agent it no longer holds its
 # builder (upgrade_review_busy); this then succeeds. Any other state clears the mark. It fails while
 # the agent is still waited on, and when the binary cannot answer, so the agent waits as before.

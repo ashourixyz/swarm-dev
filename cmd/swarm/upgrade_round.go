@@ -32,7 +32,8 @@ const (
 )
 
 // upgradeRoundMark starts the file in the run's folder that holds when an agent first read unknown,
-// in milliseconds since the epoch: unanswered-<name>.
+// in milliseconds since the epoch, and how many unknown reads in a row it has had: unanswered-<name>,
+// one line "<ms> <reads>".
 const upgradeRoundMark = "unanswered-"
 
 // upgradeRoundUsage is the line each refusal of a bad call ends with.
@@ -48,8 +49,9 @@ func init() {
 // a story, sorted by slug. A story gone since the list was made is left out; one that cannot be read
 // fails with 1 and one line, as a table that missed it could give an agent the wrong epic.
 // `_upgrade-round unanswered <dir> <name> <round-ms>` is the bound on <name>, which has just read
-// unknown: the first time, it writes the time to <dir>/unanswered-<name> and prints nothing; later, it
-// prints the reason once upgraderound.Unanswered says the bound has passed. Either form exits 0, 1 with
+// unknown: the first time, it writes the time and a count of 1 to <dir>/unanswered-<name> and prints
+// nothing; each later time, it counts the read and prints the reason once upgraderound.Unanswered says
+// the bound has passed. Either form exits 0, 1 with
 // one line when a file cannot be read or written, and exitUsage with one line for a bad call.
 func upgradeRound(c *call) int {
 	if len(c.args) == 1 && c.args[0] == upgradeRoundStories {
@@ -111,20 +113,31 @@ func upgradeRoundBound(c *call, dir, name, roundArg string) int {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return c.die(1, "_upgrade-round: cannot read "+mark+": "+err.Error())
 	}
-	first, perr := strconv.ParseInt(strings.TrimSpace(string(data)), 10, 64)
-	if err != nil || perr != nil {
-		// The first unknown read, or a mark that holds no time: the bound starts now.
-		if werr := c.store.WriteLine(mark, strconv.FormatInt(now, 10)); werr != nil {
-			return c.die(1, "_upgrade-round: cannot write "+mark+": "+werr.Error())
-		}
-		return 0
+	first, reads, ok := upgradeRoundMarkRead(data)
+	if err != nil || !ok {
+		first, reads = now, 0 // the first unknown read, or a mark that holds no time: the bound starts now
 	}
-	if over, why := upgraderound.Unanswered(first, now, roundMs); over {
+	reads++
+	if werr := c.store.WriteLine(mark, strconv.FormatInt(first, 10)+" "+strconv.Itoa(reads)); werr != nil {
+		return c.die(1, "_upgrade-round: cannot write "+mark+": "+werr.Error())
+	}
+	if over, why := upgraderound.Unanswered(first, now, roundMs, reads); over {
 		if _, err := c.stdout.Write([]byte(why + "\n")); err != nil {
 			return 1
 		}
 	}
 	return 0
+}
+
+// upgradeRoundMarkRead reads a mark's "<ms> <reads>" line; ok is false for anything else.
+func upgradeRoundMarkRead(data []byte) (first int64, reads int, ok bool) {
+	f := strings.Fields(string(data))
+	if len(f) != 2 {
+		return 0, 0, false
+	}
+	first, ferr := strconv.ParseInt(f[0], 10, 64)
+	reads, rerr := strconv.Atoi(f[1])
+	return first, reads, ferr == nil && rerr == nil && reads > 0
 }
 
 // upgradeRoundName reports whether name is an agent name, as bash's agent_name gives them: lower-case

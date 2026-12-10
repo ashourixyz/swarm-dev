@@ -40,8 +40,9 @@ func TestUpgradeRoundStoriesTable(t *testing.T) {
 	}
 }
 
-// If the unanswered form gave up on the first unknown read, kept no time, never gave up once the
-// bound had passed, or took a name that reaches outside the run's folder, a step goes red.
+// If the unanswered form gave up on the first unknown read, kept no time or count, gave up an old
+// time with too few reads, never gave up once both had passed, or took a name that reaches outside
+// the run's folder, a step goes red.
 func TestUpgradeRoundUnansweredBound(t *testing.T) {
 	dir := t.TempDir()
 	mark := filepath.Join(dir, "unanswered-b2")
@@ -55,12 +56,22 @@ func TestUpgradeRoundUnansweredBound(t *testing.T) {
 	if again.code != 0 || again.stdout != "" {
 		t.Errorf("within the bound: code %d, stdout %q; want 0 and nothing", again.code, again.stdout)
 	}
-	old := time.Now().Add(-time.Duration(upgraderound.UnansweredRounds+1) * time.Second).UnixMilli()
-	if err := os.WriteFile(mark, []byte(strconv.FormatInt(old, 10)+"\n"), 0o600); err != nil {
+	if held, _ := os.ReadFile(mark); !strings.HasSuffix(string(held), " 2\n") {
+		t.Errorf("after two reads the mark is %q; want its time and 2", held)
+	}
+	old := strconv.FormatInt(time.Now().Add(-time.Duration(upgraderound.UnansweredRounds+1)*time.Second).UnixMilli(), 10)
+	if err := os.WriteFile(mark, []byte(old+" 2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	few := runFixture(t, upgradeRoundFrame("/proj/docs"), "", "_upgrade-round", "unanswered", dir, "b2", round)
+	if few.code != 0 || few.stdout != "" {
+		t.Errorf("past the time, three reads: code %d, stdout %q; want 0 and nothing", few.code, few.stdout)
+	}
+	if err := os.WriteFile(mark, []byte(old+" 4\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	over := runFixture(t, upgradeRoundFrame("/proj/docs"), "", "_upgrade-round", "unanswered", dir, "b2", round)
-	if over.code != 0 || !strings.HasPrefix(over.stdout, "its state read gave no answer for 5 rounds (") {
+	if over.code != 0 || !strings.HasPrefix(over.stdout, "its state read gave no answer 5 times in a row, over ") {
 		t.Errorf("past the bound: code %d, stdout %q; want 0 and the reason", over.code, over.stdout)
 	}
 	for _, args := range [][]string{

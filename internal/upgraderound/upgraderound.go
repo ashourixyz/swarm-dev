@@ -7,7 +7,7 @@
 // held a run for over half an hour before it asked any agent for anything.
 //
 // The second is the bound on an agent whose state read gives no answer: after UnansweredRounds
-// rounds of reading unknown, the run stops waiting on it.
+// unknown reads in a row, over as many rounds, the run stops waiting on it.
 //
 // The port-upgrade epic moves the rest of the round to Go around them.
 package upgraderound
@@ -27,8 +27,9 @@ const BacklogEpic = "backlog"
 // reviewPrefix starts the slug a review agent's name is cut from: review-<slug>.
 const reviewPrefix = "review-"
 
-// UnansweredRounds is how many rounds an agent may read unknown, with no known state between, before
-// the run stops waiting on it.
+// UnansweredRounds is how many unknown reads in a row, one a round, and how many rounds of time since
+// the first, an agent may have before the run stops waiting on it. Both count: a slow round, as on a
+// loaded machine, must not turn a few bad reads into a bound passed.
 const UnansweredRounds = 5
 
 // msPerSecond turns milliseconds into the seconds the reason names.
@@ -70,13 +71,14 @@ func Rows(stories []Story) []Row {
 	return rows
 }
 
-// Unanswered says whether an agent that first read unknown at firstMs, and still reads unknown at
-// nowMs, has waited past the bound: UnansweredRounds rounds of roundMs each. When it has, why says so,
-// for the run's `not moved:` line and its summary.
-func Unanswered(firstMs, nowMs, roundMs int64) (bool, string) {
+// Unanswered says whether an agent that first read unknown at firstMs, and has read unknown reads
+// times in a row by nowMs, has waited past the bound: at least UnansweredRounds reads, and
+// UnansweredRounds rounds of roundMs each. When it has, why says so, for the run's `not moved:` line
+// and its summary.
+func Unanswered(firstMs, nowMs, roundMs int64, reads int) (bool, string) {
 	waited := nowMs - firstMs
-	if roundMs <= 0 || waited < UnansweredRounds*roundMs {
+	if roundMs <= 0 || reads < UnansweredRounds || waited < UnansweredRounds*roundMs {
 		return false, ""
 	}
-	return true, fmt.Sprintf("its state read gave no answer for %d rounds (%ds)", UnansweredRounds, waited/msPerSecond)
+	return true, fmt.Sprintf("its state read gave no answer %d times in a row, over %ds", reads, waited/msPerSecond)
 }

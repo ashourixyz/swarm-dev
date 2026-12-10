@@ -27,23 +27,25 @@ func TestRowsNameEachStorysAgents(t *testing.T) {
 	}
 }
 
-// If the bound gave up before UnansweredRounds rounds, never gave up, or gave up on a round of no
-// length, a row goes red; so does a reason that does not name the rounds and the seconds.
+// If the bound gave up before UnansweredRounds reads or rounds, never gave up, or gave up on a round of
+// no length, a row goes red; so does a reason that does not name the reads and the seconds.
 func TestUnansweredGivesUpAfterTheBound(t *testing.T) {
 	const round = 60000
 	for _, c := range []struct {
 		name           string
 		first, now, ms int64
+		reads          int
 		over           bool
 		why            string
 	}{
-		{"a round short of the bound", 0, (UnansweredRounds - 1) * round, round, false, ""},
-		{"a millisecond short", 0, UnansweredRounds*round - 1, round, false, ""},
-		{"at the bound", 0, UnansweredRounds * round, round, true, "its state read gave no answer for 5 rounds (300s)"},
-		{"past it", 1000, 1000 + 7*round, round, true, "its state read gave no answer for 5 rounds (420s)"},
-		{"a round of no length", 0, 1 << 40, 0, false, ""},
+		{"a round short of the bound", 0, (UnansweredRounds - 1) * round, round, 9, false, ""},
+		{"a millisecond short", 0, UnansweredRounds*round - 1, round, 9, false, ""},
+		{"a read short, however long", 0, 100 * round, round, UnansweredRounds - 1, false, ""},
+		{"at the bound", 0, UnansweredRounds * round, round, UnansweredRounds, true, "its state read gave no answer 5 times in a row, over 300s"},
+		{"past it", 1000, 1000 + 7*round, round, 7, true, "its state read gave no answer 7 times in a row, over 420s"},
+		{"a round of no length", 0, 1 << 40, 0, 99, false, ""},
 	} {
-		over, why := Unanswered(c.first, c.now, c.ms)
+		over, why := Unanswered(c.first, c.now, c.ms, c.reads)
 		if over != c.over || why != c.why {
 			t.Errorf("%s: got %v %q, want %v %q", c.name, over, why, c.over, c.why)
 		}

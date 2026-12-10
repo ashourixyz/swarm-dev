@@ -72,16 +72,16 @@ check "three done agents each get a moved: line, before the summary, and the run
   "0|moved: b1: 0.21.0 to ${NEW}|moved: b2: 0.21.0 to ${NEW}|moved: conduct-e: 0.21.0 to ${NEW}|yes|upgrade done: 3 moved, 0 left (exit 0)" \
   "${rc}|$(grep '^moved: ' "${H}/out" | sort | paste -sd'|' -)|$(if [[ "$(line_no 'moved: conduct-e')" -lt "$(line_no "conduct-e: 0.21.0 -> ${NEW}")" ]]; then echo yes; else echo no; fi)|$(tail -1 "${H}/out")"
 
-# --- b2's state read never answers (Claude Code lists its session with no state): five rounds on, it
+# --- b2's state read never answers (Claude Code lists its session with no state): five reads and rounds on, it
 # is logged `not moved: b2 (<why>)` and left, and conduct-e and b1 still move, long before the wait's
 # end. If the bound were gone, b2 would hold conduct-e to the end of the wait and be left there as busy.
 for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
 claude_list idle idle ""
 start=${SECONDS}; WAIT_MS=90000 upgrade e; took=$((SECONDS - start))
-why="its state read gave no answer for 5 rounds"
+why="its state read gave no answer [0-9]* times in a row, over [0-9]*s"
 check "an agent whose state never answers is left within the bound, and the rest move" \
   "1|1|yes|1|0|moved: b1: 0.21.0 to ${NEW}|moved: conduct-e: 0.21.0 to ${NEW}|upgrade done: 2 moved, 1 left (exit 1)" \
-  "${rc}|$(grep -c "^not moved: b2 (${why} ([0-9]*s))$" "${H}/out")|$(if ((took < 80)); then echo yes; else echo "no, it took ${took}s, past the wait"; fi)|$(grep -c "^b2: left on 0.21.0: ${why}" "${H}/out")|$(grep -c 'still busy at the end of the wait' "${H}/out")|$(grep '^moved: ' "${H}/out" | sort | paste -sd'|' -)|$(tail -1 "${H}/out")"
+  "${rc}|$(grep -c "^not moved: b2 (${why})$" "${H}/out")|$(if ((took < 80)); then echo yes; else echo "no, it took ${took}s, past the wait"; fi)|$(grep -c "^b2: left on 0.21.0: ${why}$" "${H}/out")|$(grep -c 'still busy at the end of the wait' "${H}/out")|$(grep '^moved: ' "${H}/out" | sort | paste -sd'|' -)|$(tail -1 "${H}/out")"
 
 # --- A review agent whose state never answers: left as above, it holds its builder no longer, and b1
 # moves. If upgrade_review_busy still read the left review agent's unknown as busy, b1 would be held to
@@ -95,7 +95,7 @@ WAIT_MS=40000 upgrade e
 cp "${H}/agents.tsv.keep" "${P}/.swarm/agents.tsv"; rm -f "${P}/.swarm/versions/review-b1"
 check "a review agent left for no answer holds its builder no longer" \
   "1|1|0|moved: b1: 0.21.0 to ${NEW}|moved: b2: 0.21.0 to ${NEW}|moved: conduct-e: 0.21.0 to ${NEW}|upgrade done: 3 moved, 1 left (exit 1)" \
-  "${rc}|$(grep -c "^not moved: review-b1 (${why} ([0-9]*s))$" "${H}/out")|$(grep -c 'its review agent review-b1 stayed busy' "${H}/out")|$(grep '^moved: ' "${H}/out" | sort | paste -sd'|' -)|$(tail -1 "${H}/out")"
+  "${rc}|$(grep -c "^not moved: review-b1 (${why})$" "${H}/out")|$(grep -c 'its review agent review-b1 stayed busy' "${H}/out")|$(grep '^moved: ' "${H}/out" | sort | paste -sd'|' -)|$(tail -1 "${H}/out")"
 
 # --- conduct-e's state read never answers: five rounds on it is left, unpaused and told to carry on,
 # and its builders are left with it for that reason, long before the wait's end. If the bound left
@@ -105,7 +105,7 @@ claude_list "" idle idle
 start=${SECONDS}; WAIT_MS=90000 upgrade e; took=$((SECONDS - start))
 check "a conductor whose state never answers is left within the bound, unpaused, its builders with it" \
   "1|1|yes|no|2|1|upgrade done: 0 moved, 3 left (exit 1)" \
-  "${rc}|$(grep -c "^not moved: conduct-e (${why} ([0-9]*s))$" "${H}/out")|$(if ((took < 80)); then echo yes; else echo "no, it took ${took}s, past the wait"; fi)|$([[ -e "${P}/.swarm/inbox/conduct-e.upgrade" ]] && echo yes || echo no)|$(grep -c "^b[12]: left on 0.21.0: its conductor's state read gave no answer$" "${H}/out")|$(cat "${P}/.swarm/inbox/conduct-e.md" 2>/dev/null | grep -c 'could not read your state' || true)|$(tail -1 "${H}/out")"
+  "${rc}|$(grep -c "^not moved: conduct-e (${why})$" "${H}/out")|$(if ((took < 80)); then echo yes; else echo "no, it took ${took}s, past the wait"; fi)|$([[ -e "${P}/.swarm/inbox/conduct-e.upgrade" ]] && echo yes || echo no)|$(grep -c "^b[12]: left on 0.21.0: its conductor's state read gave no answer$" "${H}/out")|$(cat "${P}/.swarm/inbox/conduct-e.md" 2>/dev/null | grep -c 'could not read your state' || true)|$(tail -1 "${H}/out")"
 
 # --- b2 reads busy, and herdr's read of its pane, for an API error stop, hangs: each read is cut off at
 # its deadline, so the round goes on and the run ends at its wait. If the pane read had no deadline, the

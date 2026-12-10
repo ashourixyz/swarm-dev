@@ -1264,7 +1264,7 @@ cannot, and leaves that conductor waiting for a prompt. An agent that leaves her
 before it is moved is named as left, never forgotten; when it is a paused conductor, its builders no
 longer wait on it. A session Claude Code reports as unknown (a bad read of its list) waits for the
 next round, as a busy one does; a gone one is skipped as closed.
-An agent that reads unknown for 5 rounds, with no known state between, is left at once, on a `not moved: <name> (its state read gave no answer for 5 rounds (<n>s))` line.
+An agent that reads unknown 5 times in a row, one read a round, over at least 5 rounds, is left at once, on a `not moved: <name> (its state read gave no answer <n> times in a row, over <s>s)` line.
 A review agent left that way holds its builder no longer.
 A conductor left that way is told to carry on as before, and its builders are left with it, named for that reason.
 A run that never reads herdr's list exits
