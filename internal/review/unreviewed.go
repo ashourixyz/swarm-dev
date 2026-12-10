@@ -98,23 +98,14 @@ const UnreviewedHeading = "## PRs no review agent reviewed"
 // which the section says to do once that PR is reviewed or merged, leaving the story's other PRs: neither a new conductor nor a story
 // leaving the board shows that a report the lead read named it.
 func UnreviewedSection(records []Unreviewed, epic string, to time.Time) string {
-	var b strings.Builder
-	seen := map[[2]string]bool{}
-	for _, r := range records {
-		key := [2]string{r.Slug, r.URL}
-		if r.Epic != epic || r.At.After(to) || seen[key] {
-			continue
-		}
-		seen[key] = true
-		b.WriteString("- " + r.Slug + ": " + r.URL + " (" + r.Why + "; refused at " + r.At.UTC().Format(UnreviewedTimeLayout) + ")\n")
-	}
-	if b.Len() == 0 {
+	lines := recordLines(records, epic, to, "refused at")
+	if lines == "" {
 		return ""
 	}
 	return "\n" + UnreviewedHeading + "\n\n" +
 		"swarm.sh added this section. review-agent refused each PR below, because it is not in its story's worktree's repo, " +
 		"so it went on with no review agent's review. Review it by hand before it merges. " +
-		"Once it is reviewed or merged, delete its lines from .swarm/unreviewed/<slug> (the whole file once none of its PRs is left), so later reports stop naming it.\n\n" + b.String()
+		"Once it is reviewed or merged, delete its lines from .swarm/unreviewed/<slug> (the whole file once none of its PRs is left), so later reports stop naming it.\n\n" + lines
 }
 
 // recordLines are a section's lines for the records of group epic made no later than to, one
