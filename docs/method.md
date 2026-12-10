@@ -120,6 +120,10 @@ The conductor then logs a `hold` line for the story with that load, and starts i
 Builds already running go on.
 It is `off` by default (reference-models.md § Settings).
 
+`watch_poll` sets how many seconds `swarm.sh watch` waits between polls, 60 by default.
+Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a board with many conductors raises it to stay inside GitHub's hourly limit.
+[reference-models.md § Settings](reference-models.md#settings) gives the cost per poll.
+
 `codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.
 It is `live` by default, so a plan review can look things up, and `off` turns search off.
 Under `live`, a codex whose provider is Bedrock starts with search off, and the start says so, since Bedrock cannot run it.

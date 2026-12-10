@@ -4,7 +4,8 @@
 # missing HLD, a story with no epic and a parent: cycle print none; a bad grant dies with the file and
 # line. A name that is no story or epic but an HLD in hld/ is that HLD (an agreed one prints itself and
 # its grants, any other none); a story or epic of the same name wins; a path as the name dies with bad
-# slug. gh is a stub on PATH answering a PR's files and head contents from ${FX}.
+# slug. A PR whose protected-path check cannot run is under none. gh is a stub on PATH answering a
+# PR's files and head contents from ${FX}.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -238,6 +239,18 @@ norepo_expect() { local SWARM="${NOREPO}/bin/swarm.sh"; expect "$@"; }
 norepo_expect no-plugin-repo-story-pr-touching-internal-merge-none https://github.com/o/r/pull/15 none
 echo '[{"filename":"bin/x.sh"},{"filename":"README.md"}]' > "${FX}/repos_o_r_pulls_15_files_per_page=100"
 norepo_expect no-plugin-repo-story-pr-touching-no-protected-path https://github.com/o/r/pull/15 "$(printf '%s\nmerge\nstories' "${A}")"
+# The protected-path check runs inside the binary's grants entry (internal/merge's Protected and
+# Unlifted), with no process of its own to fail. When the binary fails on that entry, story PR #15,
+# touching no protected path, gets no HLD and no grant: grants exits non-zero (it fails closed).
+# SWARMDEV_BIN is a script that exits 1 on grants and runs the real binary for every other call, as
+# swarm.sh's own start runs the binary too.
+REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
+# shellcheck disable=SC2016 # the script expands $1 and $@ when it runs
+printf '#!/bin/sh\n[ "$1" != grants ] || exit 1\nexec "%s" "$@"\n' "${REAL_BIN}" > "${ROOT}/fail-grants"
+chmod +x "${ROOT}/fail-grants"
+SWARMDEV_BIN="${ROOT}/fail-grants" grants https://github.com/o/r/pull/15
+if [[ ${rc} -ne 0 ]] && ! grep -q '/hld/' "${ROOT}/out"; then echo "ok   binary-failing-on-grants-story-pr-no-hld"
+else echo "FAIL binary-failing-on-grants-story-pr-no-hld (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out"; fails=$((fails + 1)); fi
 # In the plugin's own repo (plugin.json's repository, read as merge_fixture.sh reads it), with the
 # board in it: story PR #20 (s-own, under A) touching internal/merge/ is under none; touching
 # bin/x.sh alone, it is A's.
@@ -397,7 +410,7 @@ bypass list $'- ## Epics\nhidden\n'
 bypass indented $'   ## Epics\nhidden\n'
 bypass setext $'Epics\n-----\nhidden\n'
 # A line after the board's last ## Epics that is no blank line or list-item link (a heading in any
-# form, HTML, text, a link with no bullet) opens a section plan_head would leave unpinned: none, though
+# form, HTML, text, a link with no bullet) opens a section the plan check would leave unpinned: none, though
 # the PR adds only the Epics links (#60), and none when it drops that line and adds them (#65).
 for c in 'h1:# Appendix' 'h3:### Sub' 'indented:   ## Risks' $'setext:Risks\n-----' 'list:- ## Risks' 'quoted:> # Note' \
   'html:<h2>Risks</h2>' 'text:the risk' 'bare-link:[p-x](../epics/p-x.md)'; do

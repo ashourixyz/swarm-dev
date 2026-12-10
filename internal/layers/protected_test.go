@@ -7,20 +7,26 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // protectedDirs are the four packages that hold the guard, merge, release and agent-environment
-// rules, each a module-relative directory with its trailing slash. They are OWN_PROTECTED's Go paths
-// (bin/lib/board.sh), which ship-gates fixed: the paths only the user merges in this repo. Keep the
-// two in step.
+// rules, each a module-relative directory with its trailing slash. They are internal/merge's own-repo
+// list (merge.OwnList), the paths only the user merges in this repo, less protectedNotChecked.
+// TestProtectedDirsMatchMerge fails when the two differ either way.
 var protectedDirs = []string{"internal/guard/", "internal/merge/", "internal/release/", "internal/agentenv/"}
+
+// protectedNotChecked are the own-repo directories this check leaves out: internal/layers/, the
+// checks themselves, which run in tests only, and .claude-plugin/, which holds no Go.
+var protectedNotChecked = []string{"internal/layers/", ".claude-plugin/"}
 
 // shortList is every module package a protected package may import beside the four: the interfaces
 // with the store's types, and the clock. Each must be a package in the tree.
 var shortList = []string{ifaceDir, clockDir}
 
 // isProtected reports whether the package at the module-relative path rel is one of the four or a
-// package below one, matched as OWN_PROTECTED matches a path: a prefix with its trailing slash, so
+// package below one, matched as merge.OwnDir matches a path: a prefix with its trailing slash, so
 // internal/merge/x is protected and internal/guardian is not. It ignores the case of letters, as
 // protected_hold does, so a rule cannot leave the check by spelling its package internal/Merge.
 func isProtected(rel string) bool {
@@ -149,7 +155,7 @@ func TestRealTreeProtected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("protected packages, matched as OWN_PROTECTED matches them: %s", strings.Join(protectedDirs, " "))
+	t.Logf("protected packages, matched as merge.OwnDir matches them: %s", strings.Join(protectedDirs, " "))
 	t.Logf("module packages a protected package may import beside the four (the short list): %s", strings.Join(shortList, " "))
 	if pkgs := protectedPackages(records, module); len(pkgs) == 0 {
 		t.Log("protected packages in the tree: none exists yet, so the rule has nothing to check")
@@ -161,5 +167,30 @@ func TestRealTreeProtected(t *testing.T) {
 	}
 	for _, f := range protectedFindings(records, module) {
 		t.Error(f)
+	}
+}
+
+// TestProtectedDirsMatchMerge: protectedDirs is merge.OwnList less protectedNotChecked, both ways. A
+// directory added to the own list and not here would be held for the user and still escape the
+// import check; one here and not there would be checked and merge unheld.
+func TestProtectedDirsMatchMerge(t *testing.T) {
+	own := merge.OwnList()
+	for _, d := range own {
+		if !slices.Contains(protectedNotChecked, d) && !slices.Contains(protectedDirs, d) {
+			t.Errorf("merge.OwnList has %s, which protectedDirs lacks: add it, or to protectedNotChecked with why", d)
+		}
+	}
+	for _, d := range protectedDirs {
+		if !slices.Contains(own, d) {
+			t.Errorf("protectedDirs has %s, which merge.OwnList lacks", d)
+		}
+	}
+	for _, d := range protectedNotChecked {
+		if !slices.Contains(own, d) {
+			t.Errorf("protectedNotChecked has %s, which merge.OwnList lacks", d)
+		}
+		if slices.Contains(protectedDirs, d) {
+			t.Errorf("%s is in both protectedDirs and protectedNotChecked", d)
+		}
 	}
 }

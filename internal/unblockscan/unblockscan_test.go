@@ -57,6 +57,10 @@ func TestScanRules(t *testing.T) {
 	}{
 		{"a dep whose file is gone is closed", files{st + "a.md": item("status: blocked", "depends_on: [gone]")},
 			[]Row{{"a", ""}}},
+		{"a lead story whose deps have merged is visited like any other", files{
+			st + "l.md": item("status: blocked", "kind: lead", "epic: e", "depends_on: [gone, d]"),
+			st + "d.md": item("status: done"), ep + "e.md": item("status: active"),
+		}, []Row{{"l", ""}}},
 		{"a done dep is closed", files{st + "a.md": item("status: blocked", "depends_on: [d]"), st + "d.md": item("status: done")},
 			[]Row{{"a", ""}}},
 		{"a blocked dep is open, and stacked_on refuses it", files{st + "a.md": item("status: blocked", "depends_on: [d]"), st + "d.md": item("status: blocked")},

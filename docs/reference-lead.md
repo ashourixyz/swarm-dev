@@ -114,15 +114,35 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
 - `conduct <epic>`: an active epic with a ready story an agent builds, whose `depends_on`, less its `parent:`, has nothing open (as `unblock` reads it).
   It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
   Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
+  Every such epic gets its own line, not only the first, and the drive's tick starts their conductors (below).
+- `finish <epic>: no story left on the board`: an active epic with no story on the board whose `epic:` names it, in any status, and no child epic.
+  It has an ok `conduct` line in `events.tsv`, which shows it was planned, since an epic nobody planned has no stories either.
+  No conductor is at work on it: it has no conductor's record and no report the lead has not collected, as for the conduct line.
+  The lead checks its **Done when** and runs `swarm.sh finish <epic>`, and the drive's tick runs it under a grant (below).
+  On 2026-12-10 an epic stayed `active` after its last story left, and held every epic after it while `next` named only another epic's conductor (https://github.com/ashourixyz/swarm-dev/pull/1768).
 - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
 - `idle: conductor <name> has reported (<time>), exit: collect it`: a conductor's report that the lead has not collected, after the held lines.
   It is any `.swarm/conduct-<epic>.report.md`, the backlog's too, and `<time>` is the file's modification time in UTC, as `events.tsv` writes times.
   The reports are listed from `.swarm`, not the board, since an epic's last story's PR deletes the epic file before its conductor reports.
   The lead has not collected it while `events.tsv` has no ok `close` of the conductor, and no `close-when-idle` that closed it, since that time.
   The line comes while a red main's fix-main is the step too, since collecting a report starts no build.
+  The drive's tick collects it once the conductor holds nothing open (below), and the line stays until then.
   When no conductor of that name runs any more, the lead reads the report, then deletes it, as the `no conductor started: <conductor> is gone` line says.
+- `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>`: a ready story of a kind no agent builds, such as `kind: lead`, that holds an epic open, after the idle lines.
+  `<epics>` are its own epic and every epic that waits on it, in board order.
+  A story that is not done waits on it when its `depends_on`, or its epic's less that epic's `parent:`, names the story, a story that waits or an epic that waits.
+  So does an `after:` story whose own epic waits.
+  An epic waits on it when it holds a story that waits and counts in it (not an `after:` story), when its `depends_on`, less its `parent:`, names a story or an epic that waits, or when it is split and one of its child epics waits.
+  So an epic that depends on the split parent of the story's epic is named too, and so is an epic with a story blocked on it.
+  It leaves out a story whose `depends_on`, or its epic's less that epic's `parent:`, still names something open, as `unblock` would not have readied it.
+  It leaves out an `after:` story (one whose `after:` names its own epic) while that epic is open; once the epic counts as done, the story is the lead's to do.
+  It leaves out an escalated one, a held one (its `held` line names it) and one in a `later` or `draft` epic.
+  A ready lead story that holds no epic, or only `later` and `draft` ones, gets no line, since the gate lists it.
+  With one other epic held, the line names the `later` and `draft` ones too.
+  The line comes while a red main's fix-main is the step too, since the lead's own steps start no build.
 
 While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
+Nor does it print a finish line then, as a finish opens a board PR to merge, and nothing else merges while main is red.
 A record left by a conductor whose pane has closed still counts, since these lines read no herdr.
 After them, `next` prints what it printed before, in the same order.
 A front read that fails is a `warning:` line on stderr, and `next` goes on without its front lines.
@@ -222,6 +242,12 @@ A newer `wait --lead` that takes over leaves the old run's tick to finish or die
 A tick runs `swarm.sh reconcile`, then `swarm.sh unblock`; `wait --lead`'s own bash runs neither.
 It then does the steps a lead's `/loop` did by hand:
 - `swarm.sh close <conductor>` for each conductor whose report nobody has collected, after keeping a copy of the report in `.swarm/drive/reports/`.
+  It leaves a conductor open while a story of its epic has an open PR (`story/<slug>`) in the repo its `repo:` names, while its epic's finish PR (`board/finish-<epic>`) is open, and while herdr shows its pane in a turn (any status but `idle` or `done`).
+  It looks for the finish PR in the project's repo, and only when the board is in it, as `finish` opens it nowhere else.
+  An open PR that a story's `prs:` names counts too, on any branch, since reconcile points `prs:` at the PR a story's PR was combined into.
+  The backlog conductor's stories are those with no `epic:`, and it has no finish PR.
+  A gh or herdr read that fails leaves the conductor open too, with a warning on stderr, and so does a `prs:` word that is no GitHub PR URL.
+  Its report is then neither kept nor closed, nothing is printed for it, and `next` keeps its `idle: conductor <name> has reported` line; the next tick checks again.
   When `review-agent` refused a PR of the conductor's epic because it is in another repo than its story's worktree, it recorded the PR in `.swarm/unreviewed/`.
   Every record of the conductor's epic is listed in a `## PRs no review agent reviewed` section at the end of the copy, with when it was refused.
   A record stays until the lead deletes its lines from `.swarm/unreviewed/<slug>`, once that PR is reviewed or merged, so a conductor's restart cannot drop it.
@@ -229,7 +255,10 @@ It then does the steps a lead's `/loop` did by hand:
   A red run that a review agent could not close after its story passed review is recorded in `.swarm/red-runs/<slug>`.
   The copy lists each one for the epic under `## For the lead: red-run PRs left open`.
   Close it by hand, then delete its lines so later reports stop naming it.
-- `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
+- `swarm.sh finish <epic>` for each epic that `next` names in a `finish <epic>` line, when the agreed HLD over it grants `epics` (`swarm.sh grants <epic>`) or `lead_epics` is `on`.
+  Otherwise it finishes nothing and says `need: finish: epic <epic> has no story left on the board, and no HLD over it grants epics with lead_epics off: check its Done when, then run swarm.sh finish <epic>`.
+  When the grants cannot be read, the line names the failed `swarm.sh grants <epic>` in place of the grant, and the tick finishes nothing.
+  It runs the finish while a red main's fix-main waits too, as the board PR it opens still waits for its merge.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
 - `swarm.sh merge --head <sha> <PR URL>` right after that review, on the same head, when the swarm merges the story's PR and GitHub reads the PR as mergeable, so no new review round runs.
   The swarm merges it under `merge = agent`, or where `swarm.sh grants <slug>` names `merge`.
@@ -239,10 +268,20 @@ It then does the steps a lead's `/loop` did by hand:
   `swarm.sh merge` still applies every rule it has, and the tick waits for it, CI on main included.
 - `swarm.sh tell <conductor> note <file>` for each conductor that `stalls` shows idle with stories it could start.
 - `swarm.sh step-up --resume <slug>` for a failed step-up that `stalls` lists, one story a tick and at most 3 times a story.
+- `swarm.sh conduct <epic>` for an epic that `next` names in a `conduct <epic>` line, one epic a tick.
+  It starts the epic it tried longest ago, one never tried first, so an epic whose start keeps failing does not hold up the rest.
+  It starts none while herdr cannot list its agents, or while a running conductor with no report, its turn ended, shows its pane stopped on an expired login or an API error, as `next` starts none then.
+  A pane read that fails or is cut short stops every start too, since it could hide such a stop.
+  It says `need: conduct: no conductor started: <conductor> stopped on an API error, which would stop a new one too` (or `on an expired login`) instead.
+  It starts none for an epic whose conductor's last report is newer than every story and epic file, the board's two folders and the board state of the epic and its stories, as `next` starts none then.
+  It says `need: conduct: no conductor started for epic <epic>: no story or epic changed after <report>, so a new one would stop as the last did; read it` instead.
+  It starts conductors while a red main's fix-main waits too, as every conductor builds a fix-main first.
 - `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
 
 It never acts on a `kind: lead` story or epic, never releases or edits code, and merges only a held review pass's PR, as above.
 While `load_hold` would hold a new build (`max_load`), `wait --lead` passes `--load-held`, and the tick wakes no conductor and resumes no step-up.
+Nor does it start a conductor: it says `need: load: over max_load, so no conductor is started for epic <epic>` for each epic that waits.
+With `max_load = off`, `load_hold` holds nothing, so the tick always starts one.
 Each step prints a `drive: <form>` line, such as `drive: close conduct-<epic>` or `drive: tidy --yes`, with ` failed (<why>)` after a step that failed.
 Those lines do not end the wait.
 Each thing that needs a person prints a `need: <line>` line: a report it collected (`need: report: <conductor> reported, kept in <file>`), a ready `kind: lead` story or epic, a conductor still idle after the last tick's wake, a wake or a step-up resume held for load, a held review pass whose head moved, a failed step-up its 3 resumes did not start, or a report it could not keep.
@@ -280,6 +319,13 @@ whether a builder is at work or not. For each one it prints:
   `.swarm/lead/seen`, and gets no new one until a poll reads the process list again.
 - `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` when GitHub reads the PR as
   conflicting with its base, which runs no checks on it. A PR with a `stuck:` line gets that line instead.
+- `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no swarm.sh merge waits on it), exit: find why with gh pr view <PR URL>, have its builder fix it, then queue it again`
+  when the PR's last merge-queue event is its removal, it is not in the queue now, and no live `swarm.sh merge` claims it (`.swarm/merge-waiters`).
+  `<reason>` is GitHub's, such as `failed_checks`.
+  A PR a story's `prs:` names counts as that story's on any branch, such as the PR its own PR was combined into.
+  The heads pass reads each repo's open PRs and their last queue event in one GraphQL read and writes `.swarm/lead/queue-dropped`; each poll reads that file and the claims, with no gh call.
+  A repo whose read fails keeps its rows as last read, so its lines stand, and so does every repo the pass did not name while it could not read one.
+  This covers a PR the user queued by hand, which no `swarm.sh merge` watches.
 - `stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`
   when the story's builder has sat on a pending item for N minutes on the same head. N is 60
   (`SWARM_STUCK_MINUTES` overrides it). The item is either findings told to the builder (an `events.tsv`
@@ -988,8 +1034,8 @@ the step's lines, `next` prints one line per open PR in the project's origin tha
 no story or epic lists: `unlisted: <PR URL> (<head>): no story or epic lists it; list it under the kind:
 lead story that covers it with swarm.sh review <slug> <PR URL>, then swarm.sh merge <PR URL>; with none, it
 waits on the user`. It is one gh call, the last of `next`'s reads, under the same deadline. When that
-read fails, is cut at the deadline or gets no list of PRs back, `next` prints `unlisted: not checked
-(<why>): an open PR of yours that no story or epic lists would not show here` in its place. Only that
+read fails, is cut at the deadline or gets no list of PRs back, `next` prints `unlisted: not checked:
+open PRs of yours that no story or epic lists (<why>)` in its place, such as `(gh pr list cut at 30 s)`. Only that
 line names a cut of this read; the `skipped` line keeps naming the reads the step was worked out
 without. A project with no origin has no PR to list, and `next` prints no unlisted line for it.
 With no lead story to list it under, `swarm.sh merge --lead <PR URL>` merges it under `merge = agent`, as yours ([reference-merging.md § Merging](reference-merging.md#merging)).
@@ -1053,7 +1099,7 @@ project. Anywhere else it prints nothing. It never blocks a message.
 **`/swarm-dev:swarm`**
 Run everything after the design, stopping when a decision is yours.
 
-**`swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--upgrade]`, `swarm.sh _scar-review [--memory <dir>] delete|issue <id>`**
+**`swarm.sh _scar-review [--memory <dir>] [--notes <file>|-] [--since <version>] [--upgrade]`, `swarm.sh _scar-review [--memory <dir>] delete|issue <id>`**
 The upgrade scar review: it finds the lead's notes that work around a swarm-dev gap a newer version closed.
 A lead that keeps a swarm running gathers such notes, and a note keeps steering the lead after a release fixes its gap.
 It reads, on this machine only, the memory notes in Claude Code's folder for the project (`--memory <dir>` names another), the user's `CLAUDE.md` (in `CLAUDE_CONFIG_DIR`, else `~/.claude`) and the project's `CLAUDE.md`.
@@ -1063,7 +1109,15 @@ It reads only the regular `*.md` files in the memory folder, never `MEMORY.md`, 
 Each one gets a verdict against the installed version's `AGENTS.md` and `docs/*.md` and, with `--notes`, the release notes `swarm.sh upgrade` prints (`-` reads them on stdin).
 `covered`: a release note names a PR or issue the note names; the line names that PR.
 `unclear`: a doc line names a PR or issue it names (a doc may name a PR as history), or a release note names a `swarm.sh` command or setting key it names; the line names that doc line or PR.
+A PR or issue that two or more notes or lines name does not count on a doc line, since notes that cite one PR say nothing about whether a doc covers either.
+`check`: a docs line that changed since the older version names a `swarm.sh` command, a flag of one, a swarm-dev slash command or a setting key with an underscore that the note quotes; the line names up to three such docs lines as `<file>:<n>`, for the lead to read and decide.
+A `check` wins over an `unclear` that rests only on a release note's command or setting key, since `check` names the docs lines to read.
 `still needed`: nothing in the installed version names it.
+The older version is `--since <version>`, or else the version the `--notes` start from.
+It reads that version's docs from its install beside this one in Claude Code's plugin cache, and only when that install's `plugin.json` names that version.
+A changed line is one the older version's same doc does not hold, once both are trimmed.
+A command counts as named by `swarm.sh <cmd>` or by a code span that starts with it, such as `` `finish <slug>` ``, never by a word that only holds it, such as `review-finished`; a flag counts when its command is named on the same line.
+With no older version named, or no install of it on this machine, the report's first line says so and lists no `check` lines.
 It matches only the exact PR or issue number on the plugin's repo.
 The report prints one line per note or line, by id (`memory:<file>`, `user-claude:<n>` or `project-claude:<n>`), then a `Lead notes:` line with the counts and how many memory notes it left out.
 It writes nothing and runs no gh.
@@ -1084,6 +1138,7 @@ Taking out a line moves the line numbers below it, so run the report again befor
 A no sends nothing.
 Nothing a note holds leaves the machine but the issue a yes files.
 The lead shows the user the report, asks about each covered and still-needed one, and runs `delete` or `issue` with the user's answer on stdin (`echo y | swarm.sh _scar-review delete <id>`); the lead never answers for the user.
+For a `check` one, the lead reads the docs lines it names, tells the user whether they cover the note, and asks whether to delete it.
 
 **`swarm.sh board-pr start|open|done <name>`**
 Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as a PR.
@@ -1099,6 +1154,7 @@ The lead runs it for each board edit.
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
 Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
+Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
 A second record of the slug goes to `<slug>.2.md`, so none is written over.
@@ -1106,6 +1162,13 @@ When the board folder is a git checkout and git has not committed the file's edi
 A move that fails stops the command and leaves the file where it was.
 A file that is a symlink is refused the same way, since moving the link would not keep the record.
 `reconcile` takes a merged item's file off such a board the same way.
+For an epic, `finish` first reads the open PR on each story's branch (`story/<slug>`, in the story's repo) for every story that still counts in the epic.
+It also reads the state of each PR the story's `prs:` names, since reconcile points `prs:` at the PR a story's PR was combined into, which can be on any branch.
+While one is open it refuses, naming each open PR and its story, and opens no board PR: `finish: epic <epic> has an open story PR: <PR URL> (<slug>); ...`.
+A read that fails, or a story whose repo it cannot tell, refuses too, since whether a PR is open is then not known.
+On a board in the repo it also checks the stories of origin's base as the board PR's worktree has them, just fetched, so a story planned there and not yet pulled counts too.
+That refusal removes the board PR's worktree and branch, and closes an earlier run's PR on it.
+This stops an epic being finished on the word that its last PR merged when the merge queue had dropped that PR.
 
 **`swarm.sh hold <slug> <why>`**
 Log that a conductor held a ready story back this wave, and why: what it clashes with (a story or PR) and the shared files, or the other reason.
@@ -1123,6 +1186,27 @@ It dies, writing nothing, on:
 - one whose PR was closed unmerged (its last event is reconcile's reopen): that story is the lead's, and a `hold` line would drop the mark `unblock --startable` prints for it
 
 The conductor runs it for each `startable:` story it does not start, other than a closed-unmerged one: at most once per wave for a story, and in a later wave only when the reason changed.
+
+**`swarm.sh hold --lead <slug> <why>`, `swarm.sh hold --release <slug>`**
+The lead's hold: keep a story back from every build until the lead lifts it.
+`hold --lead` takes any story on the board, ready or not, and a why that is not blank.
+It writes one `hold` line with outcome `lead (<why>)` and prints what it held.
+While the hold stands:
+
+- `unblock --startable` prints no `startable:` line for the story, whatever `hold` line a conductor logs after the lead's
+- `swarm.sh story` and `swarm.sh restart` refuse it, starting nothing
+- `swarm.sh step-up` refuses it, so no ladder trigger steps it up
+- `swarm.sh close` of its builder pauses the build: it counts no attempt, logs no `idle-no-pr` incident and starts no rung, even with `escalate_ladder` set, and it needs no cause with goal on
+- `next` and `status` print a `lead-hold: <slug> (<why>): no conductor starts it and no step-up runs; swarm.sh hold --release <slug> lifts it` line after the step
+
+A builder already running when the hold starts goes on until the lead closes it.
+The paused close clears the build the way a `paused` close does.
+It keeps a worktree that holds work origin does not have.
+With a PR open, the story goes to review, as with any close.
+`hold --release` writes one `hold` line with outcome `released`, and the next `unblock --startable` prints the story once it is ready.
+It is refused for a story under no lead hold.
+Both refuse, writing nothing, when `events.tsv` cannot be read or written.
+A start, close or step-up that cannot read the holds stops, doing nothing.
 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
@@ -1352,6 +1436,7 @@ Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>`
 That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
 An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
 Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.
+Each git and gh call it makes to find a parent's open PR, or a story's branch, stops after 60 seconds (`SWARM_UNBLOCK_WAIT`), and then counts as a call that failed.
 It then lets go of any lock it holds and exits 1 with `swarm: unblock: stopped after <N>s at <what it was reading>`: a story's file, or the board read it was in.
 Run it again.
 If it stops at the same place again, the read it names is the one that hangs.
@@ -1375,6 +1460,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
+- a story PR the merge queue dropped that no `swarm.sh merge` waits on (`queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no swarm.sh merge waits on it), exit: <exit>`)
 - a stacked story whose parent merged and that has no builder to restack it (`restack: <slug> <PR URL> (parent <p> merged), exit: <exit>`)
 - a brief still unsent after its resend (`unsent brief: <stem>, exit: <exit>`)
 - with `usage_warn_percent` set, a usage estimate that reaches it, once a usage week (`usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...`; reference-models.md § Settings)
@@ -1384,6 +1470,8 @@ Wait until the lead's queue gains one of these, and print each new one:
   It logs `drive step-up started on=<slug>` before each resume, so a tick killed in one still counts it.
   After three resumes since the first failure it stops, and says `need: step-up: <slug>'s step-up failed to start, and the drive's 3 resumes did not start it, exit: swarm.sh step-up --resume <slug> once the cause is fixed`.
   While load is over `max_load` it resumes nothing and says `need: load: over max_load, so <slug>'s failed step-up is not resumed`.
+- once its poll runs the drive, a conductor for an epic that `next` names in a `conduct <epic>` line, one epic a tick (`drive: conduct <epic>`).
+  While load is over `max_load` it starts none and says `need: load: over max_load, so no conductor is started for epic <epic>`.
 - any other line [§ The lead](reference-lead.md#the-lead) lists
 
 A PR `swarm.sh merge` held for a protected path is `merge: <slug> <PR URL> (held: changes <path>; exit: the user merges it)`.

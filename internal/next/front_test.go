@@ -21,7 +21,7 @@ type frontFiles map[string]string
 func frontItem(lines ...string) string { return "---\n" + strings.Join(lines, "\n") + "\n---\n\n# x\n" }
 
 // frontRun writes fs under a new temp project and returns Front's lines over it. An epic has a report
-// when fs holds .swarm/conduct-<epic>.report.md.
+// when fs holds .swarm/conduct-<epic>.report.md, and Front reads .swarm/events.tsv's rows.
 func frontRun(t *testing.T, fs frontFiles) []string {
 	t.Helper()
 	root := t.TempDir()
@@ -51,7 +51,8 @@ func frontRun(t *testing.T, fs frontFiles) []string {
 	}
 	reported := func(e string) bool { _, ok := fs[".swarm/conduct-"+e+".report.md"]; return ok }
 	_, heldOnly := fs[frontHeldOnly]
-	lines, err := Front(FrontBoard{Opener: o, Records: records, Reported: reported, HeldOnly: heldOnly})
+	lines, err := Front(FrontBoard{Opener: o, Records: records, Reported: reported, HeldOnly: heldOnly,
+		Events: FrontEventRows([]byte(fs[frontEvents]))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +66,10 @@ const (
 	frontOv    = ".swarm/board-state/stories/"
 	// frontHeldOnly, as a file in a case, runs Front with HeldOnly set.
 	frontHeldOnly = "held-only"
+	frontEvents   = ".swarm/events.tsv"
+	// frontConductedG is events.tsv with an ok conduct line for epic g, whose conductor has run.
+	frontConductedG = "2026-12-10T09:00:00Z\tconduct\tg\t-\tok\n"
+	frontFinishG    = "finish g" + FrontFinishWhy
 )
 
 // TestFront is one case per rule Front reads. If someone drops a rule, its case's lines change.
@@ -159,13 +164,25 @@ func TestFront(t *testing.T) {
 			frontSt + "r.md": frontItem("status: review", "kind: code", "epic: f"),
 			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: f"),
 			frontSt + "v.md": frontItem("status: ready", "kind: verify", "epic: f"),
-		}, nil},
+		}, []string{
+			"lead l is ready and holds f, exit: do its steps, then swarm.sh finish l",
+			"lead v is ready and holds f, exit: do its steps, then swarm.sh finish v",
+		}},
 		{"a ready story with no kind:, or a docs one, is an agent's", frontFiles{
 			frontEp + "e.md": frontItem("status: active"),
 			frontEp + "f.md": frontItem("status: active"),
 			frontSt + "s.md": frontItem("status: ready", "epic: e"),
 			frontSt + "t.md": frontItem("status: ready", "kind: docs", "epic: f"),
 		}, []string{"conduct e", "conduct f"}},
+		{"every epic that can start gets its own line, and one whose conductor runs gets none", frontFiles{
+			frontEp + "a.md":  frontItem("status: active"),
+			frontEp + "b.md":  frontItem("status: active"),
+			frontEp + "c.md":  frontItem("status: active"),
+			frontSt + "a1.md": frontItem("status: ready", "kind: code", "epic: a"),
+			frontSt + "b1.md": frontItem("status: ready", "kind: code", "epic: b"),
+			frontSt + "c1.md": frontItem("status: ready", "kind: code", "epic: c"),
+			frontState + "c":  "w1:p1 conductor\n",
+		}, []string{"conduct a", "conduct b"}},
 		{"a held story gets a held line, from its board state", frontFiles{
 			frontSt + "h.md":    frontItem("status: ready", "kind: lead"),
 			frontOv + "h":       "kind: lead\nheld_for: top-rung\n",
@@ -177,6 +194,169 @@ func TestFront(t *testing.T) {
 			frontSt + "s.md": ready,
 			frontHeldOnly:    "",
 		}, []string{"held a (paused), exit: swarm.sh reset a <reason>"}},
+		{"an active epic with no story left, once conducted, gets a finish line after the conduct lines, before the held lines", frontFiles{
+			frontSt + "a.md": frontItem("status: ready", "kind: lead", "held_for: paused"),
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontEp + "g.md": frontItem("status: active"),
+			frontEvents:      frontConductedG,
+		}, []string{"conduct e", frontFinishG, "held a (paused), exit: swarm.sh reset a <reason>"}},
+		{"an ok conduct line with a detail counts, and its epic's board state makes it active", frontFiles{
+			frontEp + "g.md":             frontItem("status: later"),
+			".swarm/board-state/epics/g": "status: active\n",
+			frontEvents:                  "2026-12-10T09:00:00Z\tconduct\tg\t-\tok (started) ~~ pane=w1:p1\n",
+		}, []string{frontFinishG}},
+		{"an epic with a story left gets no finish line, whatever the story's status", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEp + "h.md": frontItem("status: active"),
+			frontSt + "s.md": frontItem("status: done", "kind: code", "epic: g"),
+			frontSt + "l.md": frontItem("status: blocked", "kind: code", "epic: h"),
+			frontEvents:      frontConductedG + "2026-12-10T09:00:00Z\tconduct\th\t-\tok\n",
+		}, nil},
+		{"an epic nobody conducted gets no finish line: it is not planned yet", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEvents: "2026-12-10T09:00:00Z\tconduct\tg\t-\trefused: no story\n" +
+				"2026-12-10T09:00:00Z\tconduct\tgg\t-\tok\n2026-12-10T09:00:00Z\tclose\tg\t-\tok\n",
+		}, nil},
+		{"an epic with a child epic gets no finish line", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEp + "c.md": frontItem("status: later", "parent: g"),
+			frontEvents:      frontConductedG,
+		}, nil},
+		{"an epic whose conductor is at work gets no finish line", frontFiles{
+			frontEp + "g.md":  frontItem("status: active"),
+			frontState + "zz": "w1:p1 conduct-g\n",
+			frontEvents:       frontConductedG,
+		}, nil},
+		{"an epic whose conductor's tab is there gets no finish line", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontState + "g": "w1:p1 conductor\n",
+			frontEvents:      frontConductedG,
+		}, nil},
+		{"an epic whose conductor's report waits to be collected gets no finish line", frontFiles{
+			frontEp + "g.md":             frontItem("status: active"),
+			".swarm/conduct-g.report.md": "report\n",
+			frontEvents:                  frontConductedG,
+		}, nil},
+		{"an epic that is not active gets no finish line", frontFiles{
+			frontEp + "g.md": frontItem("status: review"),
+			frontEvents:      frontConductedG,
+		}, nil},
+		{"with HeldOnly the finish lines are left out too", frontFiles{
+			frontEp + "g.md": frontItem("status: active"),
+			frontEvents:      frontConductedG,
+			frontHeldOnly:    "",
+		}, nil},
+		{"a ready lead story names the epics that wait on it, directly, through a parent and down a chain", frontFiles{
+			frontEp + "c.md":     frontItem("status: active", "parent: p"),
+			frontEp + "d.md":     frontItem("status: done", "depends_on: [c]"),
+			frontEp + "p.md":     frontItem("status: split"),
+			frontEp + "q.md":     frontItem("status: later", "depends_on: [p]"),
+			frontEp + "r.md":     frontItem("status: draft", "depends_on: [q]"),
+			frontEp + "s.md":     frontItem("status: active", "depends_on: [l]"),
+			frontEp + "u.md":     frontItem("status: active", "depends_on: [other]"),
+			frontEp + "v.md":     frontItem("status: active", "parent: c", "depends_on: [c]"),
+			frontSt + "l.md":     frontItem("status: ready", "kind: lead", "epic: c"),
+			frontSt + "other.md": frontItem("status: blocked", "kind: code"),
+		}, []string{"lead l is ready and holds c p q r s, exit: do its steps, then swarm.sh finish l"}},
+		{"an epic with a story that waits on the lead story waits too, and so does one after it", frontFiles{
+			frontEp + "a.md":  frontItem("status: active"),
+			frontEp + "b.md":  frontItem("status: active"),
+			frontEp + "c.md":  frontItem("status: active"),
+			frontEp + "z.md":  frontItem("status: later", "depends_on: [b]"),
+			frontEp + "y.md":  frontItem("status: active"),
+			frontSt + "l.md":  frontItem("status: ready", "kind: lead", "epic: a"),
+			frontSt + "b1.md": frontItem("status: blocked", "kind: code", "epic: b", "depends_on: [l]"),
+			frontSt + "l2.md": frontItem("status: ready", "kind: lead"),
+			frontSt + "c1.md": frontItem("status: blocked", "kind: code", "epic: c", "depends_on: [l2]"),
+			frontSt + "y1.md": frontItem("status: done", "kind: code", "epic: y", "depends_on: [l]"),
+		}, []string{
+			"lead l is ready and holds a b z, exit: do its steps, then swarm.sh finish l",
+			"lead l2 is ready and holds c, exit: do its steps, then swarm.sh finish l2",
+		}},
+		{"a story whose epic waits on the lead story waits too, and so does an epic after that story", frontFiles{
+			frontEp + "a.md": frontItem("status: active"),
+			frontEp + "b.md": frontItem("status: active", "depends_on: [a]"),
+			frontEp + "c.md": frontItem("status: active", "depends_on: [s]"),
+			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: a"),
+			frontSt + "s.md": frontItem("status: blocked", "kind: code", "epic: b"),
+		}, []string{"lead l is ready and holds a b c, exit: do its steps, then swarm.sh finish l"}},
+		{"an after: story that waits on the lead story holds up no epic", frontFiles{
+			frontEp + "a.md":  frontItem("status: active"),
+			frontEp + "b.md":  frontItem("status: active"),
+			frontSt + "l.md":  frontItem("status: ready", "kind: lead", "epic: a"),
+			frontSt + "ba.md": frontItem("status: blocked", "kind: lead", "epic: b", "after: [b]", "depends_on: [l]"),
+			frontSt + "bc.md": frontItem("status: ready", "kind: code", "epic: b"),
+		}, []string{"conduct b", "lead l is ready and holds a, exit: do its steps, then swarm.sh finish l"}},
+		{"an after: story waits when its own epic does, and so do the epics after it", frontFiles{
+			frontEp + "a.md":      frontItem("status: active"),
+			frontEp + "b.md":      frontItem("status: active", "depends_on: [post-a]"),
+			frontSt + "l.md":      frontItem("status: ready", "kind: lead", "epic: a"),
+			frontSt + "post-a.md": frontItem("status: ready", "kind: lead", "epic: a", "after: [a]"),
+		}, []string{"lead l is ready and holds a b, exit: do its steps, then swarm.sh finish l"}},
+		{"an after: that names another epic is ignored", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: e", "after: [other]"),
+			frontSt + "m.md": frontItem("status: ready", "kind: lead", "epic: e", "after: []"),
+		}, []string{
+			"lead l is ready and holds e, exit: do its steps, then swarm.sh finish l",
+			"lead m is ready and holds e, exit: do its steps, then swarm.sh finish m",
+		}},
+		{"a lead story that holds only epics the user holds gets no line", frontFiles{
+			frontEp + "ed.md": frontItem("status: draft"),
+			frontEp + "el.md": frontItem("status: later", "depends_on: [ed]"),
+			frontSt + "l.md":  frontItem("status: ready", "kind: lead"),
+			frontSt + "x.md":  frontItem("status: blocked", "kind: code", "epic: ed", "depends_on: [l]"),
+		}, nil},
+		{"a lead story whose own or epic's dependencies are open gets no line", frontFiles{
+			frontEp + "d.md": frontItem("status: active"),
+			frontEp + "e.md": frontItem("status: active", "depends_on: [d]"),
+			frontEp + "f.md": frontItem("status: active"),
+			frontSt + "t.md": frontItem("status: blocked", "kind: code", "epic: d"),
+			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: e"),
+			frontSt + "m.md": frontItem("status: ready", "kind: lead", "epic: f", "depends_on: [t]"),
+		}, nil},
+		{"an after: story whose epic counts as done holds the epics after it", frontFiles{
+			frontEp + "a.md":  frontItem("status: active"),
+			frontEp + "b.md":  frontItem("status: active", "depends_on: [l]"),
+			frontEp + "g.md":  frontItem("status: active", "depends_on: [m]"),
+			frontSt + "a1.md": frontItem("status: done", "kind: code", "epic: a"),
+			frontSt + "l.md":  frontItem("status: ready", "kind: lead", "epic: a", "after: [a]"),
+			frontSt + "m.md":  frontItem("status: ready", "kind: lead", "epic: gone", "after: [gone]"),
+		}, []string{
+			"lead l is ready and holds b, exit: do its steps, then swarm.sh finish l",
+			"lead m is ready and holds g, exit: do its steps, then swarm.sh finish m",
+		}},
+		{"a lead story's board state readies it", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "l.md": frontItem("status: blocked", "kind: lead", "epic: e"),
+			frontOv + "l":    "status: ready\n",
+		}, []string{"lead l is ready and holds e, exit: do its steps, then swarm.sh finish l"}},
+		{"no lead line for a lead story blocked, after:, escalated, held, in a held epic or holding nothing", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontEp + "g.md": frontItem("status: later"),
+			frontEp + "h.md": frontItem("status: draft"),
+			frontSt + "b.md": frontItem("status: blocked", "kind: lead", "epic: e", "depends_on: [x]"),
+			frontSt + "a.md": frontItem("status: ready", "kind: lead", "epic: e", "after: [e]"),
+			frontSt + "x.md": frontItem("status: ready", "kind: lead", "epic: e", "escalated_from: code"),
+			frontSt + "k.md": frontItem("status: ready", "kind: lead", "epic: e", "held_for: paused"),
+			frontSt + "m.md": frontItem("status: ready", "kind: lead", "epic: g"),
+			frontSt + "n.md": frontItem("status: ready", "kind: lead", "epic: h"),
+			frontSt + "o.md": frontItem("status: ready", "kind: lead"),
+			frontSt + "w.md": frontItem("status: ready", "kind: lead", "epic: gone"),
+		}, []string{"held k (paused), exit: swarm.sh reset k <reason>"}},
+		{"with HeldOnly the lead lines come too", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: e"),
+			frontHeldOnly:    "",
+		}, []string{"lead l is ready and holds e, exit: do its steps, then swarm.sh finish l"}},
+		{"lead lines come after the conduct and held lines", frontFiles{
+			frontSt + "a.md": frontItem("status: ready", "kind: lead", "held_for: paused"),
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: e"),
+		}, []string{"conduct e", "held a (paused), exit: swarm.sh reset a <reason>", "lead l is ready and holds e, exit: do its steps, then swarm.sh finish l"}},
 		{"conduct lines come before held lines", frontFiles{
 			frontSt + "a.md": frontItem("status: ready", "kind: lead", "held_for: paused"),
 			frontEp + "e.md": frontItem("status: active"),

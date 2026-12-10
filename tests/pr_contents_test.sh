@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the three that read
-# through it: merge --board's epic guard (merge_read), swarm.sh grants (pr_hld) and merge --release
-# (release_check). On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
+# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the readers of a
+# file at a PR's head: merge --board's epic guard (merge_read) and merge --release (release_check),
+# which read through pr_contents, and swarm.sh grants, whose Go reads internal/merge's Contents itself.
+# On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
 # <path> at <ref> answers ${FX}/ct/<ref as gh was asked for it>/<path as gh was asked for it>, byte for
 # byte; with .500 beside it a 500, and with neither a 404, each with a JSON body on stdout as gh prints
-# one. With ${FX}/gone.fail, merge_gone's read of the PR's files fails. The consumers run from a copy
-# of the plugin whose pr_contents first logs "<ref> <path>" to ${FX}/spy, so a consumer that stops
-# calling it fails.
+# one. Each read logs "<ref> <path>", as gh was asked for them, to ${FX}/asked. With ${FX}/gone.fail,
+# merge_gone's read of the PR's files fails. merge --board and merge --release run from a copy of the
+# plugin whose pr_contents first logs "<ref> <path>" to ${FX}/spy, so a consumer that stops calling it
+# fails. swarm.sh grants runs from the repo itself, sourcing nothing: its cases read the stub's log.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -30,7 +32,7 @@ case "$1 ${path}" in
   "api repos/"*/contents/.github/*) ;;
   "api repos/"*/contents/*)
     echo "$*" >> "${LOG}"
-    f="${path#repos/*/*/contents/}"; ref="${f##*\?ref=}"; f="${CT}/${ref}/${f%\?ref=*}"
+    f="${path#repos/*/*/contents/}"; ref="${f##*\?ref=}"; f="${f%\?ref=*}"; echo "${ref} ${f}" >> "${FX}/asked"; f="${CT}/${ref}/${f}"
     if [ -f "${f}" ]; then cat "${f}"; exit 0; fi
     if [ -e "${f}.500" ]; then echo '{"message":"Server Error"}'; echo "gh: Internal Server Error (HTTP 500)" >&2; exit 1; fi
     echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
@@ -47,7 +49,16 @@ cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${ROOT}/plugin/"
 # shellcheck disable=SC2016 # expanded in the copy's merge.sh, as swarm.sh loads it
 { echo 'eval "real_$(declare -f pr_contents)"'
   printf 'pr_contents() { printf "%%s %%s\\n" "$2" "$3" >> %q; real_pr_contents "$@"; }\n' "${FX}/spy"; } >> "${ROOT}/plugin/bin/lib/merge.sh"
+# shellcheck disable=SC2034 # merge_fixture.sh's merge runs it
 SWARM="${ROOT}/plugin/bin/swarm.sh"
+
+# EXIT1_BIN: a binary that exits 1 for _reader contents, as binary_run's own die does when there is no
+# binary to run, and runs make test's binary for every other entry, so a command still reaches
+# pr_contents. Each case that sets SWARMDEV_BIN to it must read as unreadable, never as absent.
+EXIT1_BIN="${ROOT}/exit1-swarm"
+# shellcheck disable=SC2016 # $1, $2 and $@ are the stand-in's, expanded when it runs
+printf '#!/bin/sh\n[ "$1 $2" != "_reader contents" ] || { echo "binary: no swarm binary" >&2; exit 1; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN:?}" > "${EXIT1_BIN}"
+chmod +x "${EXIT1_BIN}"
 
 # serve_at <ref> <path> <text> — <path> at <ref>: <text>, byte for byte.
 serve_at() { mkdir -p "$(dirname "${FX}/ct/$1/$2")"; printf '%s' "$3" > "${FX}/ct/$1/$2"; }
@@ -57,37 +68,40 @@ item_at() { serve_at "$1" "$2" "$(printf -- '---\n'; printf '%s\n' "${@:3}"; pri
 err_at() { mkdir -p "$(dirname "${FX}/ct/$1/$2")"; : > "${FX}/ct/$1/$2.500"; }
 # via <ref> <path> — the spy saw pr_contents read <path> at <ref>.
 via() { grep -qxF -- "$1 $2" "${FX}/spy" 2>/dev/null; }
+# asked <ref> <path> — the contents stub was asked for <path> at <ref>.
+asked() { grep -qxF -- "$1 $2" "${FX}/asked" 2>/dev/null; }
 
-# --- pr_contents on its own, from the repo's merge.sh: 0 with the bytes, 1 on a 404, 2 on a 500.
-# pc <ref> <path> — pr_contents o/r <ref> <path>, the stub on PATH; sets rc, its stdout in
-# ${ROOT}/pc.out and its stderr in ${ROOT}/pc.err.
+# --- pr_contents's reader on its own: swarm.sh _reader contents from the project, sourcing nothing.
+# It exits 0 with the bytes, 3 on a 404 (which pr_contents turns into its 1) and 2 on a 500.
+# pc <ref> <path> — swarm.sh _reader contents o/r <ref> <path> in the project, the stub on PATH; sets
+# rc, its stdout in ${ROOT}/pc.out and its stderr in ${ROOT}/pc.err.
 pc() {
   rc=0
-  PATH="${ROOT}/bin:${PATH}" PROJECT_DIR="${P}" bash -c '. "$1/bin/lib/merge.sh"; pr_contents o/r "$2" "$3"' _ "${REPO}" "$1" "$2" \
-    > "${ROOT}/pc.out" 2> "${ROOT}/pc.err" || rc=$?
+  (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" \
+    bash "${REPO}/bin/swarm.sh" _reader contents o/r "$1" "$2") > "${ROOT}/pc.out" 2> "${ROOT}/pc.err" || rc=$?
 }
 fresh
 serve_at "${H1}" docs/a.md $'---\nstatus: active\n---\n\n'   # two trailing newlines, which a $(...) would drop
 pc "${H1}" docs/a.md
-is "pr_contents, ok: exits 0" 0 "${rc}"
-check "pr_contents, ok: the file's bytes on stdout" cmp -s "${FX}/ct/${H1}/docs/a.md" "${ROOT}/pc.out"
+is "_reader contents, ok: exits 0" 0 "${rc}"
+check "_reader contents, ok: the file's bytes on stdout" cmp -s "${FX}/ct/${H1}/docs/a.md" "${ROOT}/pc.out"
 pc "${H1}" docs/none.md
-is "pr_contents, a 404: exits 1" 1 "${rc}"
-check "pr_contents, a 404: nothing on stdout" test ! -s "${ROOT}/pc.out"
+is "_reader contents, a 404: exits 3" 3 "${rc}"
+check "_reader contents, a 404: nothing on stdout" test ! -s "${ROOT}/pc.out"
 err_at "${H1}" docs/b.md; pc "${H1}" docs/b.md
-is "pr_contents, a 500: exits 2" 2 "${rc}"
-check "pr_contents, a 500: gh's error on stderr" grep -qxF "gh: Internal Server Error (HTTP 500)" "${ROOT}/pc.err"
-check "pr_contents, a 500: nothing on stdout" test ! -s "${ROOT}/pc.out"
+is "_reader contents, a 500: exits 2" 2 "${rc}"
+check "_reader contents, a 500: gh's error on stderr" grep -qxF "gh: Internal Server Error (HTTP 500)" "${ROOT}/pc.err"
+check "_reader contents, a 500: nothing on stdout" test ! -s "${ROOT}/pc.out"
 serve_at "${H1}" 'docs/a%23b%3Fc.md' odd
 pc "${H1}" 'docs/a#b?c.md'
-is "pr_contents, a path holding # and ?: exits 0" 0 "${rc}"
-is "pr_contents, a path holding # and ?: reads that file" odd "$(cat "${ROOT}/pc.out")"
-check "pr_contents, a path holding # and ?: asks for it quoted" grep -qxF "api -H Accept: application/vnd.github.raw repos/o/r/contents/docs/a%23b%3Fc.md?ref=${H1}" "${ROOT}/gh.log"
+is "_reader contents, a path holding # and ?: exits 0" 0 "${rc}"
+is "_reader contents, a path holding # and ?: reads that file" odd "$(cat "${ROOT}/pc.out")"
+check "_reader contents, a path holding # and ?: asks for it quoted" grep -qxF "api -H Accept: application/vnd.github.raw repos/o/r/contents/docs/a%23b%3Fc.md?ref=${H1}" "${ROOT}/gh.log"
 serve_at 'r%23s%2Bt' docs/a.md refd
 pc 'r#s+t' docs/a.md
-is "pr_contents, a ref holding # and +: exits 0" 0 "${rc}"
-is "pr_contents, a ref holding # and +: reads that file" refd "$(cat "${ROOT}/pc.out")"
-check "pr_contents, a ref holding # and +: asks for it quoted" grep -qxF "api -H Accept: application/vnd.github.raw repos/o/r/contents/docs/a.md?ref=r%23s%2Bt" "${ROOT}/gh.log"
+is "_reader contents, a ref holding # and +: exits 0" 0 "${rc}"
+is "_reader contents, a ref holding # and +: reads that file" refd "$(cat "${ROOT}/pc.out")"
+check "_reader contents, a ref holding # and +: asks for it quoted" grep -qxF "api -H Accept: application/vnd.github.raw repos/o/r/contents/docs/a.md?ref=r%23s%2Bt" "${ROOT}/gh.log"
 
 # --- merge_read, through merge --board's epic guard on a board PR that changes docs/epics/e1.md: read
 # at the base branch (main) and the head (${H1}).
@@ -123,41 +137,49 @@ board_pr; item_at "${H1}" "${E}" "status: active"; err_at main "${E}"; merge --b
 refused "--board, a 500 on e1 at the base: unreadable" "--board: gh cannot read ${E} at main, ${UK}"
 guard_read "--board, a 500 on e1 at the base" main
 
-# --- pr_hld, through swarm.sh grants on a PR that story s lists: s is under epic g, under the agreed
-# HLD h granting merge. The PR's own board files are read at its head (${H1}).
+# --- swarm.sh grants on a PR: s is under epic g, under the agreed HLD h granting merge. The PR's own
+# board files are read at its head (${H1}), by the binary's grants entry. grants runs the repo's
+# swarm.sh, not the spy's copy, so these cases reach the head read only through the command and the
+# gh stub.
 mkdir -p "${P}/docs/hld" "${P}/docs/epics"
 printf -- '---\nstatus: agreed\ngrants: [merge]\n---\n\n# h\n' > "${P}/docs/hld/h.md"
 printf -- '---\nstatus: active\nhld: h\n---\n\n# g\n' > "${P}/docs/epics/g.md"
 UNDER_H="$(printf '%s\nmerge' "${P}/docs/hld/h.md")"
-# grants_pr <path> <status> — fresh, s under g and listing the PR, whose one file is <path>, its
-# status <status>.
+# grants_pr <path> <status> [board] — fresh, the PR's one file <path>, its status <status>; s under g
+# lists the PR, or with board no story does: a board PR in the board's own repo.
 grants_pr() {
-  fresh; item s "status: review" "prs: ${URL}" "epic: g"
+  fresh
+  if [[ "${3:-}" == board ]]; then rm "${S}"; else item s "status: review" "prs: ${URL}" "epic: g"; fi
   echo "[{\"filename\":\"$1\",\"status\":\"$2\"}]" > "${FX}/files"
 }
 # grants — swarm.sh grants ${URL} in the project; sets rc, its output in ${ROOT}/out.
 grants() {
   rc=0
   (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" \
-    bash "${SWARM}" grants "${URL}" > "${ROOT}/out" 2>&1) || rc=$?
+    bash "${REPO}/bin/swarm.sh" grants "${URL}" > "${ROOT}/out" 2>&1) || rc=$?
 }
 # The PR adds epic n under h: under h only when n is read at the head and kept.
 grants_pr docs/epics/n.md added; item_at "${H1}" docs/epics/n.md "status: draft" "hld: h"; grants
 is "grants, an epic the head has: exits 0" 0 "${rc}"
 is "grants, an epic the head has: keeps it, so the PR is under h" "${UNDER_H}" "$(cat "${ROOT}/out")"
-check "grants, an epic the head has: reads it at the head through pr_contents" via "${H1}" docs/epics/n.md
+check "grants, an epic the head has: asks gh for it at the head" asked "${H1}" docs/epics/n.md
 # The PR deletes story old, under g on the board: a 404 at the head drops it, and the board's copy
-# keeps the PR under h.
-grants_pr docs/stories/old.md removed; item old "status: ready" "epic: g"; grants
-is "grants, a story absent at the head: exits 0" 0 "${rc}"
-is "grants, a story absent at the head: drops it, so the PR is under h" "${UNDER_H}" "$(cat "${ROOT}/out")"
-check "grants, a story absent at the head: reads it at the head through pr_contents" via "${H1}" docs/stories/old.md
-rm "${P}/docs/stories/old.md"
-grants_pr docs/epics/n.md added; err_at "${H1}" docs/epics/n.md; grants
-is "grants, a 500 on an epic at the head: exits 1" 1 "${rc}"
-check "grants, a 500 on an epic at the head: dies naming the file and gh's error" \
-  grep -qxF "swarm: grants: gh cannot read docs/epics/n.md at ${URL}'s head: gh: Internal Server Error (HTTP 500)" "${ROOT}/out"
-check "grants, a 500 on an epic at the head: reads it through pr_contents" via "${H1}" docs/epics/n.md
+# keeps the PR under h. The same for a board PR, which no story lists.
+for c in "a story absent at the head:" "a board PR's story absent at the head:board"; do
+  grants_pr docs/stories/old.md removed "${c#*:}"; item old "status: ready" "epic: g"; grants; c="${c%:*}"
+  is "grants, ${c}: exits 0" 0 "${rc}"
+  is "grants, ${c}: drops it, so the PR is under h" "${UNDER_H}" "$(cat "${ROOT}/out")"
+  check "grants, ${c}: asks gh for it at the head" asked "${H1}" docs/stories/old.md
+  rm "${P}/docs/stories/old.md"
+done
+# A 500 on an epic at the head stops grants, for a PR a story lists and for a board PR.
+for c in "a 500 on an epic at the head:" "a 500 on a board PR's epic at the head:board"; do
+  grants_pr docs/epics/n.md added "${c#*:}"; err_at "${H1}" docs/epics/n.md; grants; c="${c%:*}"
+  is "grants, ${c}: exits 1" 1 "${rc}"
+  check "grants, ${c}: dies naming the file and gh's error" \
+    grep -qxF "swarm: grants: gh cannot read docs/epics/n.md at ${URL}'s head: gh: Internal Server Error (HTTP 500)" "${ROOT}/out"
+  check "grants, ${c}: asks gh for it at the head" asked "${H1}" docs/epics/n.md
+done
 rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
 # --- release_check, through merge --release on a PR that bumps .claude-plugin/plugin.json from
@@ -186,6 +208,9 @@ release_read "--release, a 404 on plugin.json at main" "${MAIN}"
 bump; rm "${FX}/ct/${MAIN}/${J}"; err_at "${MAIN}" "${J}"; merge --release "${URL}"
 refused "--release, a 500 on plugin.json at main" "--release: gh cannot read ${J} on main at ${MAIN:0:7}"
 release_read "--release, a 500 on plugin.json at main" "${MAIN}"
+bump; merge SWARMDEV_BIN="${EXIT1_BIN}" --release "${URL}"
+refused "--release, plugin.json at main read by a binary that exits 1: unreadable, never absent" "--release: gh cannot read ${J} on main at ${MAIN:0:7}"
+release_read "--release, plugin.json at main read by a binary that exits 1" "${MAIN}"
 bump; rm "${FX}/ct/${H1}/${J}"; merge --release "${URL}"
 refused "--release, a 404 on plugin.json at the head" "--release: there is no ${J} at 1111111"
 release_read "--release, a 404 on plugin.json at the head" "${H1}"

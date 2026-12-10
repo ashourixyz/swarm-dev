@@ -794,11 +794,32 @@ expect_conductor "a working conductor's wait names a lead story that blocks one"
   "item stories/op.md 'status: ready' 'kind: operator'" "item stories/y.md 'status: blocked' 'kind: code' 'depends_on: [op]'"
 if [[ "$(sed -n '3,$p' <<< "${out}")" == "also: lead l blocks s t"$'\n'"also: lead op blocks y" ]]; then echo "ok   the wait is followed by also: lead l blocks s t and also: lead op blocks y (kind: operator), and nothing for l2, the escalated esc, aft with after:, ll (only a lead story waits), lat or l3 (later and draft epics)"
 else echo "FAIL the wait's also: lines: ${out}"; fails=$((fails + 1)); fi
+# A ready lead story whose dependencies have merged holds its epic open, and every epic that waits on
+# it: here c, c's split parent p, and x, which depends on p. next names it in a front line ahead of the
+# conductor's wait, so the lead sees it before it waits. If someone drops the lead line, or the walk
+# through a parent epic, this goes red.
+expect_conductor "a working conductor's wait follows a ready lead story's line" "wait conduct-e1" no e1 "*" \
+  "item epics/e1.md 'status: active'" "item stories/s1.md 'status: review' 'kind: code' 'epic: e1'" \
+  "item epics/p.md 'status: split'" "item epics/c.md 'status: active' 'parent: p'" \
+  "item epics/x.md 'status: later' 'depends_on: [p]'" "item stories/l.md 'status: ready' 'kind: lead' 'epic: c'"
+if [[ "$(sed -n 1,2p <<< "${out}")" == "lead l is ready and holds c p x, exit: do its steps, then swarm.sh finish l"$'\n'"wait conduct-e1" ]]; then
+  echo "ok   the lead story's line, naming c, p and x, comes just before the wait"
+else echo "FAIL the lead line before the wait: ${out}"; fails=$((fails + 1)); fi
 expect_conductor "a working conductor's wait with no blocked dependant" "wait conduct-e1" no e1 "*" \
   "item stories/l.md 'status: ready' 'kind: lead'" \
   "item stories/s.md 'status: ready' 'kind: code' 'epic: e1' 'depends_on: [l]'"
 if [[ "${out}" != *"also:"* ]]; then echo "ok   no also: line when no blocked story depends on the lead story"
 else echo "FAIL an also: line with no blocked story depending on the lead story: ${out}"; fails=$((fails + 1)); fi
+# An active epic whose conductor ran (an ok conduct line) and whose stories have all merged and left
+# the board (the board's history shows it built) is a finish front line, first, ahead of another epic's
+# working conductor's wait, which held it unseen on 2026-12-10. If someone drops the line, or prints
+# it after the step, this goes red.
+expect_conductor "an epic with no story left gets a finish line before a working conductor's wait" \
+  "finish ef: no story left on the board" no e1 "wait conduct-e1" \
+  "item epics/ef.md 'status: active'" "item stories/sf.md 'status: review' 'kind: code' 'epic: ef'" \
+  "\"\${GIT_T[@]}\" add -A && \"\${GIT_T[@]}\" commit -qm plan" \
+  "git rm -q docs/stories/sf.md && \"\${GIT_T[@]}\" commit -qm 'Merge story/sf'" \
+  "printf '%s\tconduct\tef\t-\tok\n' 2026-12-10T09:00:00Z > .swarm/events.tsv"
 
 expect_release "a commit outside the board since the tag, from a fix: true story PR: release" release 0 "echo x > bin/x" "${FIX}"
 if [[ "${out}" != *release-held:* ]]; then echo "ok   a board with no stage: prints no release-held: line"

@@ -767,7 +767,8 @@ The list gives each PR's last update as a time, and watch takes the PR's age fro
 The list asks for the most recently updated PRs first, so a PR that opens or reopens heads the first page and changes it, and a 304 never hides it on a second page.
 `swarm.sh next`'s `queued:` lines use the same cached check-run and status reads: a `next` run within 59 seconds of a watch's poll takes that poll's reads of a head instead of asking GitHub, and a watch takes `next`'s.
 A head that moved since is read fresh, as its reads are kept by head.
-The open, mergeable PR list that `next` reads first is never shared, for the same reason.
+The open, mergeable PR list that `next` reads first is never shared with a watch, for the same reason.
+`next` keeps that list, and each repo's origin, in its own report cache for 90 seconds (§ Commands, `swarm.sh next`), so a PR that conflicts with its base can keep its `queued:` line for up to 90 seconds.
 A codex
 agent, or one with no session recorded, counts as waiting when herdr says it is blocked. Each agent's
 wait is reported once, and again only after a poll finds that agent no longer waiting; a poll that
@@ -1158,13 +1159,17 @@ For a conductor that herdr reads done or idle with only its own `swarm.sh` waits
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
+The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then each repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest read.
+It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
+A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
+A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
 A cut read can change the step.
 Without herdr's agent list it can miss a working conductor.
 Without `claude agents` or `herdr agent read` it can show a conductor stopped on an expired login, an API error or a model error as still working. For a conductor stopped on a model error, the step is `wait <conductor>` with a `stuck:` line: a resume in the same session cannot clear it, so the restart rule starts the conductor in a fresh session.
 Once a read that decides a start is cut, next starts no conductor, and names each one it would have started: `no conductor started: <conductor>: a read it needs was cut at the report's deadline; run swarm.sh next again`.
 So run `next` again whenever it prints a skipped line.
 Writes, and a start once begun, are never cut, so a slow start runs to its end.
-After the step it prints an `unlisted: <PR URL> (<head>): ...` line for each open PR you opened whose head is not a `story/*`, `board/*` or `release/v*` branch and that no story or epic lists, or `unlisted: not checked (<why>): ...` when that one gh read fails or is cut ([§ The lead](reference-lead.md#the-lead)).
+After the step it prints an `unlisted: <PR URL> (<head>): ...` line for each open PR you opened whose head is not a `story/*`, `board/*` or `release/v*` branch and that no story or epic lists, or `unlisted: not checked: ... (<why>)` when that one gh read fails or is cut ([§ The lead](reference-lead.md#the-lead)).
 Each run reads the board's story, epic and HLD files, and their board state, once at its start, so an edit made to them during the run shows on the next run.
 A board-state change next makes itself, such as a conductor it starts, shows at once.
 
@@ -1230,6 +1235,7 @@ One network read is left out on purpose: `git remote set-head origin --auto`, wh
 It writes `refs/remotes/origin/HEAD`, and cutting it mid-write would leave a stale ref lock.
 A `git fetch` cut at the deadline can leave the same kind of lock: a `.lock` file under the repo's `.git/refs/` that fails later fetches of that ref, builds' and merges' included.
 Deleting the file clears it.
+A base pick (`swarm.sh base`, or the one a build start, a merge or a stacked check makes) also stops each of its git runs after 5 minutes, that set-head included, and then fails, its line ending `(git ran past 300 s)`.
 A read cut off there, or due after it, counts as a failed read, so its section shows what it shows when that read fails, and a last line such as `skipped (over 30 s): herdr agent list, gh pr list` names it.
 Each run reads the board's story, epic and HLD files, and their board state, once at its start, so an edit made to them during the run shows on the next run.
 A board-state change any swarm.sh makes during the run shows on the next run too, as a file edit does.

@@ -14,7 +14,8 @@
 # untracked one. gh is a stub on PATH that logs every call to gh.log: pr
 # view answers the state in ${ROOT}/pr-<n> (OPEN without one) and a head. mv is a wrapper that, on a
 # board-state path, waits 0.5s while ${ROOT}/mv.slow exists, and fails while ${ROOT}/mv.fail exists,
-# after the number of moves it holds (none when it is empty).
+# after the number of moves it holds. Only the cases no fault from outside can make use it: one write
+# for several keys, and two writers overlapping.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -87,7 +88,7 @@ clean() { git -C "${P}" status --porcelain; }
 # bs sets what binary_run reads: the plugin root, no config keys and no die file.
 # shellcheck source=/dev/null disable=SC2317,SC2329,SC2034   # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export PATH="${ROOT}/bin:${PATH}" BOARD="${P}/board" PROJECT_DIR="${P}"; die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${SWARM%/bin/swarm.sh}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
   . "${SWARM%/*}/lib/binary.sh"; . "${SWARM%/*}/lib/board.sh"; "$@"); }
 v() { bs get_fm "${P}/board/stories/$1.md" "$2"; }   # <slug> <key>: as swarm.sh reads it
 
@@ -120,8 +121,8 @@ item stories same "status: ready" "kind: code"
 item stories s3 "status: ready" "kind: code"
 commit more
 
-# --- A state write that fails (its mv) fails review, and s3 is not in review.
-touch "${ROOT}/mv.fail"; sw review s3 "${U}/11"; rm "${ROOT}/mv.fail"
+# --- A state write that fails (s3's state folder cannot be written) fails review, and s3 is not in review.
+chmod a-w "${ST}/stories"; sw review s3 "${U}/11"; chmod u+w "${ST}/stories"
 is "review s3 with its state write failing: exits non-zero, no state file" "1|none" "${rc}|$([[ -e "${ST}/stories/s3" ]] && echo some || echo none)"
 
 sw review m "${U}/20"

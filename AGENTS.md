@@ -122,6 +122,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
+- `watch_poll`: how many seconds `swarm.sh watch` waits between polls. A longer wait costs GitHub fewer points an hour, which a board with many conductors needs to stay inside its limit, and a change reaches a conductor later. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ### Cost
 
@@ -176,6 +177,7 @@ Moving work:
 - `swarm.sh merge [--board|--lead|--release [--upgrade]] <pr-url>`: merge a green PR with its head pinned, wait for CI on main, then reconcile ([merging](docs/reference-merging.md#merging)).
 - `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default).
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
+- `swarm.sh hold --lead <slug> <why>`: keep a story out of every conductor's start and every step-up until `swarm.sh hold --release <slug>`; a close of its builder then counts no attempt.
 - `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.
 
 Records:
@@ -207,7 +209,7 @@ For every other stop, see [docs/running.md](docs/running.md#every-stop-and-what-
 ## Working on this repository
 
 ```
-bin/swarm.sh          the entry point: usage, settings, the model policy, the command dispatch
+bin/swarm.sh          the entry point: usage, settings, the command dispatch
 bin/lib/*.sh          the commands by group (agents, board, build, lifecycle, merge, reports)
 bin/lib/*.py          the Python helpers the commands run
 bin/lib/binary.sh     finds, fetches, checks and builds the swarm binary an installed copy runs
@@ -227,6 +229,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also makes a folder only where none is, as mkdir(2) does
                       the store also writes a file whole and renames a file over another
                       the store also lists a folder, and copies a file's mode and times to another
+                      the store also removes a tree as rm -rf does, and makes a folder at 0700 and a file at 0600 whatever the umask
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
@@ -281,7 +284,10 @@ claude plugin validate .
 ```
 
 Run `scripts/select-tests.sh --run` before a push. It never runs the full suite, even for a file the
-map does not know. CI's sharded run is the gate: `test` is the required check, and it passes when its
+map does not know.
+When the tests it selects are over half of `tests/*_test.sh`, it runs none of them: it prints `local run skipped: <n> of <m> test files selected, over 50%; CI's full run covers them`, names the changed files that pulled in the most, and exits 0.
+`SELECT_TESTS_LOCAL_LIMIT_PCT` sets that percent; a test sets it.
+CI's sharded run is the gate: `test` is the required check, and it passes when its
 14 `test-shard` jobs do. The full `make test` is for when you want the whole suite locally.
 `make test` needs Go wherever it runs, and so does `scripts/select-tests.sh --run`, which runs make test.
 On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
@@ -329,6 +335,7 @@ Development rules for anyone, agent or person, working in this repository:
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
+  `signals.go` also gives the bridge's bounded form its process group and the kill of that group, so `_lead-stop` leaves no `swarm.sh _step` running past its deadline.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.

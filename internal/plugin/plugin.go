@@ -1,7 +1,9 @@
 // Package plugin holds the rules over the plugin's own files. Version is bin/swarm.sh's
 // plugin_version, rule for rule: the top-level "version" string of a plugin.json. bash-retired
 // deletes the bash; until then bash_compare_test.go runs both over every case in testdata/ and
-// compares what they print.
+// compares what they print. Repo (repo.go) is the GitHub owner/name a plugin.json names, which
+// bash's plugin_repo read with Python; repo_test.go checks it against the Python's recorded answers
+// in testdata/repo/.
 package plugin
 
 import "bytes"

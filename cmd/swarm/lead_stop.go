@@ -100,11 +100,10 @@ func init() {
 //   - The verdict line (leadstop.LogVerdict), and for a step that has not started, leadstop.Block's
 //     JSON on stdout.
 //
-// Every swarm.sh, git and herdr call runs under the deadline, and one past it allows. Two parts
-// differ from that hook until the adapters catch up. At the deadline the entry stops waiting for
-// swarm.sh, but the bridge has no handle to kill it, so swarm.sh runs on to its own end with its
-// output dropped, where the hook's within kills its process group. And herdr is the one on PATH,
-// where the hook runs ${HERDR_BIN_PATH:-herdr}.
+// Every swarm.sh, git and herdr call runs under the deadline, and one past it allows. At the deadline
+// the bridge kills swarm.sh's process group, as the hook's within does, so no swarm.sh of a turn
+// end runs on. One part differs from that hook until the herdr adapter catches up: herdr is the one
+// on PATH, where the hook runs ${HERDR_BIN_PATH:-herdr}.
 //
 // It exits 0 on every path but wrong arguments, which exit leadStopUsageExit with one line.
 func leadStop(c *call, d leadStopDeps) int {
@@ -194,29 +193,22 @@ func (r *leadStopRun) left() time.Duration {
 	return r.deadline.Sub(clock.Real())
 }
 
-// swarmOut runs the root's swarm.sh with args through the bridge, stdin empty and stderr dropped, as
-// the hook's swarm() runs it under within, and gives its stdout and whether it exited 0 before the
-// deadline. A deadline already past starts nothing.
+// swarmOut runs the root's swarm.sh with args through the bridge's bounded form, stdin empty and
+// stderr dropped, as the hook's swarm() runs it under within, and gives its stdout and whether it
+// exited 0 before the deadline. A deadline already past starts nothing, and at the deadline the
+// bridge kills swarm.sh with everything it started.
 func (r *leadStopRun) swarmOut(args ...string) (string, bool) {
 	ctx, cancel := context.WithDeadline(context.Background(), r.deadline)
 	defer cancel()
-	if ctx.Err() != nil {
-		return "", false
-	}
 	out := &bytes.Buffer{}
 	sub := &call{
 		stdin: bytes.NewReader(nil), stdout: out, stderr: io.Discard,
 		frame: frame{home: r.root, project: r.project}, store: r.c.store,
 	}
-	// Buffered, so the goroutine ends once swarm.sh does even when nothing waits for it.
-	done := make(chan int, 1)
-	go func() { done <- sub.swarm(out, args[0], args[1:]...) }()
-	select {
-	case code := <-done:
-		return out.String(), code == 0
-	case <-ctx.Done():
+	if sub.bridgeWithin(ctx, out, args[0], args[1:]...) != 0 {
 		return "", false
 	}
+	return out.String(), true
 }
 
 // boardDir is the hook's board(): the folder `swarm.sh config board_dir` names, once that is a folder.

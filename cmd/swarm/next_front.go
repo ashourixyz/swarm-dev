@@ -42,8 +42,8 @@ func init() {
 const nextFrontHeldOnly = "--held-only"
 
 // nextFront is the _next-front entry, which next_report runs as `binary_run _next-front
-// [--held-only]`. It prints next.Front's lines, one a line, and exits 0: none when no epic or story
-// needs one. An epic's
+// [--held-only]`. It prints next.Front's lines (conduct, held, idle and lead lines), one a line, and
+// exits 0: none when no epic or story needs one. An epic's
 // after-only check that needs the board's history goes to bash's _epic-planned form, as _unblock-scan's
 // does. A board or tab record it cannot read exits nextFrontFailed with one line. With any other
 // argument, or more than one, it exits exitUsage with one line.
@@ -83,8 +83,9 @@ func nextFront(c *call) int {
 }
 
 // nextFrontReported is true when the epic's conductor report is there and the lead has not collected
-// it (next.FrontReportOutstanding over events.tsv). An events log that cannot be read collects
-// nothing, as report_collected's awk then fails.
+// it (next.FrontReportOutstanding over events.tsv) under either of its conductor's names: the cut
+// agent_name gives, or the full conduct-<epic> the drive closes it by, as two long epics can share a
+// cut. An events log that cannot be read collects nothing, as report_collected's awk then fails.
 func (c *call) nextFrontReported(epic string) bool {
 	info, err := c.store.Stat(c.frame.project + nextFrontReportPrefix + epic + nextFrontReportSuffix)
 	if err != nil {
@@ -94,7 +95,9 @@ func (c *call) nextFrontReported(epic string) bool {
 	if err != nil {
 		return true
 	}
-	return next.FrontReportOutstanding(events, next.FrontConductor(epic), info.ModTime().UTC().Format(nextFrontReportTime))
+	at := info.ModTime().UTC().Format(nextFrontReportTime)
+	return next.FrontReportOutstanding(events, next.FrontConductor(epic), at) &&
+		next.FrontReportOutstanding(events, nextFrontReportFile+epic, at)
 }
 
 // nextFrontBacklog is the backlog's group, whose report is conduct-backlog.report.md and whose

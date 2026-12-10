@@ -54,6 +54,7 @@ func handoff(dieFile, fieldsFile string) []string {
 	return []string{
 		"PATH=/usr/bin",
 		"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=/proj", "SWARMDEV_BOARD=/proj/docs",
+		"SWARMDEV_BOARD_REL=docs/", "SWARMDEV_BOARD_IN_REPO=1",
 		"SWARMDEV_DIE_FILE=" + dieFile, "SWARMDEV_FIELDS_FILE=" + fieldsFile,
 		"SWARMDEV_CFG_merge=agent", "SWARMDEV_SRC_merge=config",
 		"SWARMDEV_CFG_board_dir=/proj/docs", "SWARMDEV_SRC_board_dir=default",
@@ -68,6 +69,7 @@ func TestFixturePrintsTheFrame(t *testing.T) {
 	r := runFixture(t, handoff("", ""), "one\ntwo\n", "wrapper-fixture", "x", "y z")
 	want := strings.Join([]string{
 		"project = /proj", "board = /proj/docs", "home = /plugin",
+		"board_rel = docs/", "board_in_repo = 1",
 		"arg = x", "arg = y z",
 		"stdin = one", "stdin = two",
 		"board_dir = /proj/docs    (default)",
@@ -218,6 +220,25 @@ func TestMarkerCheckCatchesEachSide(t *testing.T) {
 		bad, err := markerMismatch(tc.table, tc.dir)
 		if err != nil || !slices.Equal(bad, tc.want) {
 			t.Errorf("%s: markerMismatch = %q (%v), want %q", tc.name, bad, err, tc.want)
+		}
+	}
+}
+
+// If readFrame ignores SWARMDEV_BOARD_REL or SWARMDEV_BOARD_IN_REPO, or reads an empty rel as unset or
+// a 0 as true, this goes red.
+func TestFrameReadsTheBoardFields(t *testing.T) {
+	for _, tc := range []struct {
+		name, rel, inRepo string
+		wantRel           string
+		wantIn            bool
+	}{
+		{"board at the root", "", "1", "", true},
+		{"board in a subdirectory", "docs/", "1", "docs/", true},
+		{"board outside the repo", "/elsewhere/board/", "0", "/elsewhere/board/", false},
+	} {
+		f := readFrame([]string{"SWARMDEV_PROJECT=/proj", "SWARMDEV_BOARD_REL=" + tc.rel, "SWARMDEV_BOARD_IN_REPO=" + tc.inRepo})
+		if f.boardRel != tc.wantRel || f.boardInRepo != tc.wantIn {
+			t.Errorf("%s: read rel %q and in-repo %v; want %q and %v", tc.name, f.boardRel, f.boardInRepo, tc.wantRel, tc.wantIn)
 		}
 	}
 }
