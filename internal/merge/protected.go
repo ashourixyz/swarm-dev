@@ -58,15 +58,15 @@ func OwnList() []string {
 }
 
 // OwnRepo is own_repo's answer for repo, an owner/repo, given plugin_repo's: pluginRepo, with ok false
-// when plugin_repo could not answer. It compares the two in lower case, since a PR URL keeps the case
-// it was written in. plugin_repo's answer is lower case already, so lowering it changes nothing there,
-// and a caller that passes one in another case still gets Own. An empty pluginRepo is OwnUnknown even
-// with ok, as plugin_repo never answers with nothing.
+// when plugin_repo could not answer. It compares the two in any case of letters (strings.EqualFold),
+// as own_repo compares them in lower case, since a PR URL keeps the case it was written in. So a
+// caller that passes plugin_repo's answer in another case still gets Own. An empty pluginRepo is
+// OwnUnknown even with ok, as plugin_repo never answers with nothing.
 func OwnRepo(repo, pluginRepo string, ok bool) OwnState {
 	if !ok || pluginRepo == "" {
 		return OwnUnknown
 	}
-	if strings.ToLower(repo) == strings.ToLower(pluginRepo) {
+	if strings.EqualFold(repo, pluginRepo) {
 		return Own
 	}
 	return NotOwn
