@@ -26,9 +26,15 @@ import (
 // arguments, one line a call, to bin/log beside it. A close then logs each kept report it finds
 // under .swarm/drive/reports/ as `kept <file>`, and writes the ok close line swarm.sh's main writes
 // to events.tsv. A form named on a line of bin/block waits there until bin/release exists. A call
-// whose first two arguments are a line of bin/fail exits 1.
+// whose first two arguments are a line of bin/fail exits 1. A grants <slug>, a read, logs nothing: it
+// prints bin/grants-<slug>, or none when there is none, and exits 1 while bin/grants-fails is there.
 const driveStub = `#!/usr/bin/env bash
 dir="$(dirname "$0")"
+if [ "$1" = grants ]; then
+  if [ -e "$dir/grants-fails" ]; then exit 1; fi
+  if [ -f "$dir/grants-$2" ]; then cat "$dir/grants-$2"; else echo none; fi
+  exit 0
+fi
 echo "$*" >> "$dir/log"
 if [ -f "$dir/fail" ] && grep -qxF -- "$1 $2" "$dir/fail"; then exit 1; fi
 if [ "$1" = close ]; then
@@ -130,6 +136,7 @@ type driveFixture struct {
 	prs         map[string]string // gh's open PR list of each owner/repo, none for a repo it does not name
 	bare        string            // a checkout with no origin (driveRepo)
 	boardInRepo bool              // the board is in the project's repo, so a finish PR opens there
+	settings    []setting         // settings on top of the frame's own
 }
 
 // driveRow is an events.tsv line at at.
@@ -170,8 +177,19 @@ func newDriveFixture(t *testing.T, files map[string]string, rows ...string) driv
 // frame is the fixture's frame, as bin/swarm.sh hands it over.
 func (f driveFixture) frame() frame {
 	return frame{home: f.home, project: f.proj, board: filepath.Join(f.proj, "docs"), boardInRepo: f.boardInRepo,
-		settings: []setting{{key: "queue_minutes", value: "30"}, {key: "tidy_minutes", value: "60"},
-			{key: reposDirKey, value: filepath.Join(f.home, "repos")}}}
+		settings: append([]setting{{key: "queue_minutes", value: "30"}, {key: "tidy_minutes", value: "60"},
+			{key: reposDirKey, value: filepath.Join(f.home, "repos")}}, f.settings...)}
+}
+
+// driveGrantsEpics is what swarm.sh grants prints for an epic under an agreed HLD that grants epics.
+const driveGrantsEpics = "docs/hld/h.md\nepics\n"
+
+// grant makes the stub's swarm.sh grants <slug> print text.
+func (f driveFixture) grant(slug, text string) {
+	f.t.Helper()
+	if err := os.WriteFile(filepath.Join(f.home, "bin", "grants-"+slug), []byte(text), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 // driveRun is what one tick left.
@@ -245,6 +263,7 @@ func driveBoardRows() []string {
 func TestDriveTickRunsEachFormOnce(t *testing.T) {
 	f := newDriveFixture(t, driveBoard(), driveBoardRows()...)
 	f.herdr = driveIdleList
+	f.grant("f", driveGrantsEpics)
 	info, err := os.Stat(filepath.Join(f.proj, ".swarm", "conduct-r.report.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -454,6 +473,7 @@ func TestDriveLoadHeldDropsTheWake(t *testing.T) {
 	delete(board, ".swarm/conduct-r.report.md")
 	f := newDriveFixture(t, board, append(driveBoardRows(), driveRow(time.Now(), "tidy", "-", "-", "ok"))...)
 	f.herdr = driveIdleList
+	f.grant("f", driveGrantsEpics)
 	r := f.tick(driveLoadHeld)
 	if got := f.log(); !slices.Equal(got, []string{"reconcile", "unblock", "finish f"}) {
 		t.Errorf("with --load-held the tick ran %q; want reconcile, unblock and the finish alone", got)
@@ -463,6 +483,63 @@ func TestDriveLoadHeldDropsTheWake(t *testing.T) {
 		t.Errorf("with --load-held: exit %d, stdout %q, stderr %q; want exit %d, %q", r.code, r.stdout, r.stderr, driveNeedExit, want)
 	}
 	f.unlocked()
+}
+
+// An epic with no story left is finished by the tick only where next names it in a finish line and a
+// grant lets the drive: the HLD over it grants epics, or lead_epics = on. If the tick finishes one with
+// no grant, or with a grant other than epics, or takes a failed grants read as a grant, it takes the
+// lead's check of the Done when; if it drops the finish under a grant, the epic holds every epic after
+// it; if it says nothing where it does not finish, nobody is told. If it finishes one with a story
+// left, or one whose conductor is at work (stalls still lists that one as having no stories left),
+// it finishes what next does not name. Each case goes red.
+func TestDriveFinishNeedsAGrant(t *testing.T) {
+	asked := "need: finish: epic f has no story left on the board, and no HLD over it grants epics with lead_epics off: " +
+		"check its Done when, then run swarm.sh finish f\n"
+	for _, c := range []struct {
+		name, grants string
+		failing      bool
+		settings     []setting
+		files        map[string]string
+		finish       bool
+		stdout       string
+	}{
+		{name: "no grant", stdout: asked},
+		{name: "an HLD that grants epics", grants: driveGrantsEpics, finish: true, stdout: "drive: finish f\n"},
+		{name: "an HLD that grants stories alone", grants: "docs/hld/h.md\nstories\nmerge\n", stdout: asked},
+		{name: "lead_epics = on", settings: []setting{{key: driveLeadEpicsKey, value: driveSettingOn}}, finish: true, stdout: "drive: finish f\n"},
+		{name: "a grants read that fails", grants: driveGrantsEpics, failing: true,
+			stdout: "need: finish: epic f has no story left on the board, and swarm.sh grants f failed (exit 1), so it is not finished: " +
+				"check its Done when, then run swarm.sh finish f\n"},
+		{name: "a story left", grants: driveGrantsEpics,
+			files: map[string]string{"docs/stories/s.md": "---\nstatus: blocked\nepic: f\nkind: code\n---\n\n# s\n"}},
+		{name: "its conductor at work", grants: driveGrantsEpics, files: map[string]string{".swarm/state/f": "w1:p1 conductor\n"}},
+	} {
+		files := map[string]string{"docs/epics/f.md": "---\nstatus: active\n---\n\n# f\n"}
+		for k, v := range c.files {
+			files[k] = v
+		}
+		now := time.Now()
+		f := newDriveFixture(t, files, driveRow(now.Add(-driveAgo), "conduct", "f", "-", "ok"), driveRow(now, "tidy", "-", "-", "ok"))
+		f.settings = c.settings
+		if c.grants != "" {
+			f.grant("f", c.grants)
+		}
+		if c.failing {
+			f.grant("fails", "")
+		}
+		r := f.tick()
+		want, code := []string{"reconcile", "unblock"}, 0
+		if c.finish {
+			want = append(want, "finish f")
+		}
+		if strings.HasPrefix(c.stdout, "need: ") {
+			code = driveNeedExit
+		}
+		if got := f.log(); !slices.Equal(got, want) || r.stdout != c.stdout || r.code != code {
+			t.Errorf("%s: exit %d, ran %q, stdout %q, stderr %q; want exit %d, ran %q, stdout %q", c.name, r.code, got, r.stdout, r.stderr, code, want, c.stdout)
+		}
+		f.unlocked()
+	}
 }
 
 // If a need line is printed again on the next tick while it stands, or the exit says a need when none

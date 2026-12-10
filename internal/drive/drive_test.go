@@ -113,11 +113,15 @@ func busy() Inputs {
 		Lead:        []LeadItem{{Slug: "owner-call", Status: "ready"}, {Slug: "later-call", Status: "blocked"}},
 		Note:        note,
 		Conducts:    []Conduct{{Epic: "web-next"}},
+		Finishes: []Finish{{Epic: "old-epic", Granted: true}, {Epic: "old-epic", Granted: true}, {Epic: "asked-epic"},
+			{Epic: "unread-epic", Why: "swarm.sh grants unread-epic failed (exit 2)"}},
 	}
 }
 
 // If any action or need went missing, or took another form, the drive would skip a lead's step or
-// run a command swarm.sh does not take.
+// run a command swarm.sh does not take. If it finished an epic with no grant, or one whose grants it
+// could not read, it would take the lead's check of the Done when; if it finished one twice, or from
+// a stalls line in place of next's finish line, a finish would run that next does not name.
 func TestPlanActionsAndNeeds(t *testing.T) {
 	acts, needs := Plan(busy())
 	sameLines(t, "actions", commands(acts), []string{
@@ -134,6 +138,10 @@ func TestPlanActionsAndNeeds(t *testing.T) {
 	sameLines(t, "needs", needs, []string{
 		"lead: owner-call is a ready kind: lead story, an owner's decision",
 		"report: conduct-api reported, kept in .swarm/drive/conduct-api.md",
+		"finish: epic asked-epic has no story left on the board, and no HLD over it grants epics with lead_epics off: " +
+			"check its Done when, then run swarm.sh finish asked-epic",
+		"finish: epic unread-epic has no story left on the board, and swarm.sh grants unread-epic failed (exit 2), " +
+			"so it is not finished: check its Done when, then run swarm.sh finish unread-epic",
 		"review: moved's held pass was on abc123, but its head is now def456 (" + prURL + ")",
 		"idle: conductor conduct-ops is still idle after the last tick's wake",
 	})
@@ -222,6 +230,7 @@ func TestLeadLeftAlone(t *testing.T) {
 	in := Inputs{
 		Now:         t0,
 		Stalls:      []string{finishEmpty},
+		Finishes:    []Finish{{Epic: "old-epic", Granted: true}, {Epic: "lead-story"}},
 		Held:        []HeldPass{{Slug: "lead-story", URL: prURL, Recorded: "abc", Current: "abc", Cleared: true}},
 		Last:        Times{Tidy: t0},
 		TidyMinutes: 30,

@@ -81,7 +81,7 @@ has draft-otherwise 'Without it, write each epic `status: draft`'
 has own-epics 'An epic file there that already carries `hld: \$1` is this plan.s own, from the run you resume: overwrite it'
 has slug-clash 'Any other file of that slug in `docs/epics/` or `docs/stories/` would overwrite an unrelated epic or story, and a PR that changes an epic the board already has is no plan: rename that epic first'
 has hld-on-epic '[Ff]ront matter `status:` as above, `hld: \$1`'
-# The plan PR's exact shape, the one plan_head and epic_links (bin/lib/board.sh) put under the HLD.
+# The plan PR's exact shape, the one the grant read's plan check (internal/merge's planHead) puts under the HLD.
 has planned 'set the HLD.s front matter to one `planned: YYYY-MM-DD` line, today.s date and nothing after it'
 has epics-link 'the lines under its last `## Epics` to one `- \[<slug>\]\(\.\./epics/<slug>\.md\)` per epic, the same slug in the text and the path and nothing else on the line, replacing what a run you resume wrote rather than adding to it'
 has hld-top-unchanged 'Change no line of the HLD above `## Epics`, write nothing after the links, and change nothing else on the board: the PR adds its epics, each carrying `hld: \$1`, and touches no other file'
