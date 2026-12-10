@@ -4972,9 +4972,12 @@ status_report() {
     workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
     tabs="$(herdr tab list 2>/dev/null)" || tabs=""
     # The binary's _status-agents entry (cmd/swarm/status_agents.go) draws the Agents rows. Its pane reads, one per
-    # agent, keep to the same deadline and name themselves in the same skip file.
-    SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" SWARM_WORKSPACES="${workspaces}" SWARM_TABS="${tabs}" \
-      SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" binary_run _status-agents "${STATE_DIR}" "${agents}" "${panes}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}"
+    # agent, keep to the same deadline and name themselves in the same skip file. The five lists go on
+    # stdin with a NUL between each two, never as arguments or variables: Linux refuses either past
+    # 131,072 bytes.
+    SWARM_OWN="$(own_panes)" SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" \
+      binary_run _status-agents "${STATE_DIR}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" \
+      < <(printf '%s\0%s\0%s\0%s\0%s' "${agents}" "${panes}" "${workspaces}" "${tabs}" "${sessions}")
     upgrade_status
   fi
   status_time agents
