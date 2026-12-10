@@ -11,6 +11,7 @@ dropped_entry_scan
 fix_main_slug_story_planner
 flow_ci_health
 flow_holds
+flow_review_loops
 flow_idle_slots
 flow_panes
 flow_sections
@@ -59,4 +60,3 @@ watch_waiting
 where
 flow_run_times
 finished_story_merge
-flow_review_loops
