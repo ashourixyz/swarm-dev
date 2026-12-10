@@ -1,6 +1,6 @@
 // Package reviewers holds the rules of flow's reviewers section, which counts what each reviewer
-// raised and what came of it. It is a port of bin/lib/flow_reviewers.py, since deleted, and the
-// line numbers below are that file's. internal/sections/flow_reviewers.go runs it.
+// raised and what came of it. It is a port of bin/lib/flow_reviewers.py, and the line numbers
+// below are that file's. Nothing runs it yet: the section still runs the Python.
 //
 // splits.go is the split block (flow_reviewers.py:38-102): per split, a large epic's board PR, the
 // split critic's fixed and declined findings beside the split-gaps it missed. It reads the

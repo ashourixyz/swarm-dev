@@ -71,6 +71,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | `swarm.sh review` refuses with "also has <url>" after a repo move | run `swarm.sh review <slug>` again with both PR URLs |
 | "API rate limit exceeded" (HTTP 403) | wait for the reset `gh api rate_limit` names; with REST spent, create the PR through the GraphQL budget |
 | "Your computer went to sleep mid-response" on an agent | nothing: `wait --lead` resumes it once per stop |
+| "API Error: Can't reach the API server (ENOTFOUND)" or another network error on an agent | nothing: once the network answers, `wait --lead` resumes it once per stop |
 | `swarm.sh merge` refuses with "the read failed on the network after 3 tries" | run `swarm.sh merge <url>` again: the head was never read as red |
 | a reviewed green PR conflicts at merge in a list file (`docs/port/*.tsv`, `tests/*_list.txt`) | pull, merge origin/main into its branch, keep both sides of the list, push |
 | the guard refuses a merge as "joined to another command" or "written to a file" | run `swarm.sh merge <url>` alone in its Bash call, and write text that quotes a merge with the Write tool |
