@@ -26,7 +26,8 @@ roles="$({ swarm policy no-such-role || true; } | sed -n "s/^.*unknown role 'no-
 reached=""   # one role per line
 # shellcheck disable=SC2016 # the backticks are Markdown's, matched literally
 # The fourth word after `swarm.sh agent` (or start_agent) is the role; a literal one counts.
-# A command file is read without its <!-- --> comments.
+# A command file is read without its <!-- --> comments, and bash without its comments, whole-line or
+# trailing (" # ..."), so a comment that names start_agent starts no role.
 for f in "${REPO}"/commands/*.md; do
   md="$(perl -0pe 's/<!--.*?-->//gs' "${f}")"
   reached+=$'\n'"$(sed -n 's/.*swarm\.sh agent \([^ `]*\) \([^ `]*\) \([^ `]*\) \([a-z-]*\)\([ `].*\)\{0,1\}$/\4/p' <<< "${md}")"
@@ -34,7 +35,7 @@ for f in "${REPO}"/commands/*.md; do
     reached+=$'\n'"$(grep -o 'role `[a-z-]*`' <<< "${md}" | sed 's/role `\(.*\)`/\1/' || true)"
   fi
 done
-reached+=$'\n'"$(cat "${SWARM}" "${REPO}"/bin/lib/*.sh | grep -v '^[[:space:]]*#' \
+reached+=$'\n'"$(cat "${SWARM}" "${REPO}"/bin/lib/*.sh | grep -v '^[[:space:]]*#' | sed 's/[[:space:]]#.*$//' \
   | sed -n 's/.*start_agent \([^ ]*\) \([^ ]*\) \([^ ]*\) \([a-z-]*\)\( .*\)\{0,1\}$/\4/p')"
 
 # _role for one fixture story per arm of story_role. With sonnet_share = 4, slug e4-f marked easy: true
@@ -80,12 +81,13 @@ for r in ${roles}; do
 done
 # The other way: every role something starts is one swarm.sh policy lists, since a start of a role
 # policy does not know dies at the start.
-for r in $(sort -u <<< "${reached}"); do
+while IFS= read -r r; do
+  [[ -n "${r}" ]] || continue
   if grep -qx -- "${r}" <<< "${roles}"; then
     echo "ok   ${r}, which something starts, is listed"
   else
     echo "FAIL ${r}: something starts it, but swarm.sh policy does not list it"; fails=$((fails + 1))
   fi
-done
+done < <(sort -u <<< "${reached}")
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
