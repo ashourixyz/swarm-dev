@@ -2995,19 +2995,23 @@ REQUEUE_SECONDS=300   # how long queue_flake's reads of the merge group's checks
 
 # queue_flake <n> <owner/repo> <head> <base> <bin> <dequeue line> — succeed when the merge
 # queue dropped #<n> on checks that failed only on tests the PR leaves alone and that passed on its
-# head (the binary's `_ci-gate requeue`): log `merge requeued (flake: <tests>)`, say so, and take
+# head, or on tests alone when every file the PR changes is on the board's paths (board_paths) and
+# none is a README.md, since CI runs no test for such a PR (the binary's `_ci-gate requeue`): log
+# `merge requeued (flake: <tests>)`, say so, and take
 # merge's lock again for the caller's enqueue. A release never requeues: it keeps the lock
 # (QUEUE_FREE empty) and joins only an empty queue. Any other dequeue, a requeue that says no and
 # one that fails return 1, after a `not requeued: <why>` line when requeue gave one.
 queue_flake() {
-  local out rc=0 lock
+  local out rc=0 lock tests how
   [[ -n "${QUEUE_FREE}" && "$6" == "${QUEUE_FLAKY}"* ]] || return 1   # loose-match: ok a prefix of dequeued's own fixed line, QUEUE_FLAKY quoted
-  out="$(within "${REQUEUE_SECONDS}" "$5" _ci-gate requeue "$2" "$1" "$3" "$4" "$6" < /dev/null)" || rc=$?
-  if (( rc != 0 )) || [[ "${out}" != "flake "* ]]; then
-    out="${out#no }"; echo "not requeued: ${out:-requeue exited ${rc}}"; return 1
-  fi
-  record_event merge "${MERGE_TARGET}" "requeued (flake: ${out#flake })"
-  echo "requeued: #$1 at ${3:0:7}, once: the merge queue's run failed only on ${out#flake }, which #$1 does not change and which passed on its head"
+  out="$(within "${REQUEUE_SECONDS}" "$5" _ci-gate requeue "$2" "$1" "$3" "$4" "$6" "$(board_paths)" < /dev/null)" || rc=$?
+  case "${rc} ${out}" in
+    "0 flake "*) tests="${out#flake }"; how="which #$1 does not change and which passed on its head" ;;
+    "0 board-flake "*) tests="${out#board-flake }"; how="which #$1 cannot have broken: it changes only the board's files, and CI runs no test on its head" ;;
+    *) out="${out#no }"; echo "not requeued: ${out:-requeue exited ${rc}}"; return 1 ;;
+  esac
+  record_event merge "${MERGE_TARGET}" "requeued (flake: ${tests})"
+  echo "requeued: #$1 at ${3:0:7}, once: the merge queue's run failed only on ${tests}, ${how}"
   merge_lock "$2" "$4"; lock="${MERGE_LOCK}"
   # shellcheck disable=SC2064 # the path is fixed now
   trap "rm -rf '${lock}'" EXIT
