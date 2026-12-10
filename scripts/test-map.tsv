@@ -123,6 +123,10 @@ internal/listfile/** internal/touchesrows/** cmd/swarm/union_file*.go	tests/merg
 # found by a glob, so no function names one; retro_test.sh runs them all, and a section's own test goes
 # on this row. The Go row's tests are its floor. It sits above the internal/sections/** row, since a path takes the first row it matches.
 internal/sections/retro_*.go bin/sections/retro/*	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# Run, the one section runner: retro's _retro-sections entry runs it, and so does flow's _flow-sections,
+# which bash does not run yet, so retro's tests are its checks. The Go row's tests are its floor. It sits
+# above the internal/sections/** row, since a path takes the first row it matches.
+internal/sections/run.go internal/sections/run_test.go	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/retro_done_test.sh tests/flow_sections_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # flow's Go sections: flow_sections_test.sh runs the runner over the Go sections, and
 # conductor_wakes_test.sh drives flow's conductor_wakes. A section's marker under bin/sections/ is read
 # by a glob, so no test names it. The Go row's tests are its floor, since a path takes this row and not that one.
