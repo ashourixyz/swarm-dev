@@ -70,6 +70,16 @@ hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_
 # nopy_test.sh runs the fx_trusted_* fixtures with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 internal/trust/** cmd/swarm/trusted*.go	tests/config_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# pr_stories' and stories_prs' Go (internal/storyprs) and their _reader forms: merge_rules_test.sh,
+# merge_rules_who_test.sh and grants_test.sh drive pr_stories through swarm.sh merge and grants, and
+# nopy_test.sh runs fx_reader_storyprs_body with python3, awk, sed and perl stubbed. It comes before
+# the _reader row, which would take cmd/swarm/reader_storyprs.go. The Go row's tests are its floor.
+internal/storyprs/** cmd/swarm/reader_storyprs*.go	tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/grants_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The model policy and its entry (the Go of bin/swarm.sh's policy()): roles_test.sh lists every role through
+# swarm.sh policy, config_test.sh and fallback_reviewer_test.sh check the settings it reads, features_test.sh the
+# roles docs/features.tsv names, restart_test.sh and outcomes_test.sh two of its bash callers, and nopy_test.sh
+# runs fx_policy_body with python3, awk, sed and perl stubbed. Its floor is the Go row's.
+internal/policy/** cmd/swarm/policy*.go	tests/roles_test.sh tests/config_test.sh tests/fallback_reviewer_test.sh tests/features_test.sh tests/restart_test.sh tests/outcomes_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # base_for's and repo_dir's Go (internal/base's Pick and RepoDir), the base and _base entries and _reader's
 # repo-dir form: config_test.sh runs _base on real origins, the other tests assert one of their lines (no
 # repo at, bad repo, cannot fetch) through a command that reaches repo_dir or base_for, the status and
@@ -110,6 +120,9 @@ internal/sections/flow_ci_health.go bin/sections/flow/ci_health internal/cihealt
 # wait --lead's outage kind: leadqueue's outage rules and the herdr adapter's Reach, which _stuck-kinds runs; the
 # outage test drives both through a stub network, and the Go row's tests are its floor.
 internal/leadqueue/outage*.go internal/adapter/herdr/reach*.go	tests/wait_lead_outage_test.sh tests/wait_lead_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# wait --lead's queue-dropped: line: leadqueue's queue read and line rules, which _queue-dropped runs; the bash
+# test drives both through wait --lead with a stub gh, and the Go row's tests are its floor.
+internal/leadqueue/queuedrop*.go cmd/swarm/queue_dropped*.go	tests/queue_dropped_test.sh tests/wait_lead_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # The flow sections this stage ports to Go, their markers and the packages they share: each section's
 # test, and the tests that drive flow or run its fixtures, name no Go file. conductor_wakes_test.sh
 # keeps bin/sections/flow/conductor_wakes, which this row takes from the internal/sections/** row below.
@@ -213,6 +226,9 @@ internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.
 # delete_item's _finish-safe entry, which moves a finished item's file into done/ on a board outside the repo:
 # finish_test.sh drives finish, next and unblock through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/finishsafe/** cmd/swarm/finish_safe*.go	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# finish's refusal of an epic with an open story PR: internal/finish's rule, which _finish-open runs for
+# finish_item; finish_test.sh drives it through finish with a stub gh.
+internal/finish/** cmd/swarm/finish_open*.go	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's _whats-new entry: upgrade_test.sh and upgrade_detached_test.sh drive it through upgrade
 internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's _scar-review entry, the lead-notes report: upgrade_detached_test.sh drives it through upgrade, and
@@ -221,6 +237,9 @@ internal/scarreview/** cmd/swarm/scar_review*.go	tests/upgrade_detached_test.sh 
 # upgrade's _upgrade-closed entry, the closed check: the upgrade tests drive it through upgrade, and
 # upgrade_reads_test.sh counts its process starts
 internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# upgrade's _upgrade-round entry, the round's table of the board's stories and its bound on a state read
+# that gives no answer: upgrade_reads_test.sh drives both through upgrade, and the other upgrade tests the table
+internal/upgraderound/** cmd/swarm/upgrade_round*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # A held review's record: review_held_test.sh drives swarm.sh review through mark_review to the _review-held entry.
 internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A story in two repos: board_pr_test.sh drives board-pr open to the _story-repos entry, and

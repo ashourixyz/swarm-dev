@@ -16,6 +16,8 @@
 # ${H}/nohandover exists) and runs ${H}/onhandover if there is one; agent start hangs while
 # ${H}/slowstart exists, and while ${H}/hangstart does, for 2 minutes at most, ignoring a TERM, as a
 # prompt telling a conductor the upgrade stopped before it moved it does while ${H}/hangprompt exists;
+# agent list gives each agent the status in ${H}/status (idle when there is none); agent read hangs for
+# 40 seconds while ${H}/readhang exists, then logs "agent read woke", unless killed first;
 # agent list fails three times once ${H}/listfail exists, and always while ${H}/listdown does, and once
 # while ${H}/listfail1 does; agent list hangs for 40 seconds once while ${H}/listhang exists, then
 # logs "agent list woke", unless killed first; agent list runs ${H}/onlist once, after printing, once the claude stub's
@@ -82,11 +84,13 @@ case "$1 $2" in
                 if [ -n "$mine" ] && [ -e "$H/listfail" ]; then   # fails three times, then is gone
                   n=$(($(cat "$H/listfail.count" 2>/dev/null || echo 0) + 1)); echo "$n" > "$H/listfail.count"
                   [ "$n" -lt 3 ] || rm -f "$H/listfail" "$H/listfail.count"; exit 1; fi
-                awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
-                     { printf "%s{\"name\":\"%s\",\"pane_id\":\"%s\",\"agent_status\":\"idle\"%s}", (NR > 1 ? "," : ""), $1, $2, ($3 == "-" ? "" : ",\"agent_session\":{\"value\":\"" $3 "\"}") }
+                st="$(cat "$H/status" 2>/dev/null)" || st=idle
+                awk -v st="${st:-idle}" 'BEGIN { printf "{\"result\":{\"agents\":[" }
+                     { printf "%s{\"name\":\"%s\",\"pane_id\":\"%s\",\"agent_status\":\"%s\"%s}", (NR > 1 ? "," : ""), $1, $2, st, ($3 == "-" ? "" : ",\"agent_session\":{\"value\":\"" $3 "\"}") }
                      END { print "]}}" }' "$H/agents"
                 [ -z "$mine" ] || [ ! -e "$H/armed" ] || [ ! -x "$H/onlist" ] || { rm -f "$H/armed"; "$H/onlist"; } ;;   # after the list it printed
   "agent wait") echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
+  "agent read") [ ! -e "$H/readhang" ] || { sleep 40; echo "agent read woke" >> "$H/herdr.log"; } ;;
   "pane process-info") p="$4"; [ -e "$H/pifail" ] && exit 1
                 if [ -e "$H/exited-$p" ]; then echo '{"result":{"process_info":{"foreground_processes":[{"argv":["zsh"]}]}}}'
                 else python3 -c 'import json, sys; print(json.dumps({"result": {"process_info": {"foreground_processes": [{"argv": open(sys.argv[1]).read().splitlines(), "cwd": sys.argv[2]}]}}}))' "$H/argv-$p" "$H/wt $p"; fi ;;

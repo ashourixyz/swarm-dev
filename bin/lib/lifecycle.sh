@@ -922,8 +922,8 @@ step_up() {
   # What start_rung and start_agent would refuse on, before the builder is closed: a role policy no
   # longer knows (one of LEGACY_BUILDER_ROLES), an env: name not set here, an untrusted folder, a /goal,
   # a worktree git cannot read (which exits with git's status: a refusal, not a failure partway).
-  role="$(step_role "${fromrole}" "${to}")"
-  (policy "${role}") >/dev/null 2>&1 \
+  role="$(step_role "${fromrole}" "${to}")" || die "step-up: swarm.sh policy could not be read (see above); nothing was closed"
+  (binary_run policy "${role}") >/dev/null 2>&1 \
     || die "step-up: ${slug}'s build is ${fromrole}, which steps up as ${role}, a role nothing starts now; nothing was closed"
   names="$(story_env "${f}")" || die "${names}"
   require_trusted "${wt}"; goal_preflight "${slug}" "${src}"; git -C "${wt}" rev-parse --git-dir >/dev/null
@@ -1447,10 +1447,11 @@ RESTART_BASE=""
 # too old), and an origin whose default branch cannot be read (base_for, into RESTART_BASE).
 # restart_build's check runs it too, so upgrade hears of them before it stops a builder.
 restart_fresh_ready() {
-  (policy "$3") >/dev/null 2>&1 \
+  local line
+  line="$(binary_run policy "$3" 2>/dev/null)" \
     || die "restart: $1's last build ran as $3, a role nothing starts now; nothing was started"
   goal_preflight "$1" "$2"
-  if [[ "$(policy "$3" | cut -d' ' -f1)" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
+  if [[ "${line%% *}" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
   RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
 }
 
@@ -1502,7 +1503,7 @@ step_due() {
 }
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
-# min_model, which policy() starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
+# min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
 ladder_next() {
   local m r rank floor
   rank="$(model_rank "$1")" || return 1
@@ -3664,6 +3665,31 @@ pr_lines() {
   done < <(story_pr_rows)
 }
 
+# LEAD_DROPPED: the open story PRs the merge queue dropped, as the last heads pass read them (queue_dropped_read).
+LEAD_DROPPED="${LEAD_DIR}/queue-dropped"
+
+# queue_dropped_read — the heads pass's read, through the binary's _queue-dropped read (internal/leadqueue's
+# queuedrop.go), of the open story PRs, and the PRs the stories' prs: name, whose last merge-queue event is a removal, over each owner/repo the
+# pass's open_story_prs named (LEAD_PRS' = lines): one gh GraphQL read a repo. A repo whose read fails keeps its
+# rows as last read, and so does each repo the pass did not name while it could not read one (a - line). With no binary, binary_run's die ends only its subshell, and the file stands.
+queue_dropped_read() {
+  local r repos=()
+  # A repo open_story_prs could not read (a `- <name>` line) may be one gh could not name: its rows stand.
+  ! grep -q '^- ' "${LEAD_PRS}" 2>/dev/null || repos+=(--keep-unnamed)
+  while IFS= read -r r; do [[ -z "${r}" ]] || repos+=("${r}"); done < <(awk '$1 == "=" && !seen[$3]++ { print $3 }' "${LEAD_PRS}" 2>/dev/null)
+  # Each story's prs: on stdin, so a PR one names (the PR its PR was combined into) counts on any branch.
+  stories_fm prs 2>/dev/null | tr '\037' '\t' | ( binary_run _queue-dropped read "${LEAD_DROPPED}" ${repos[@]+"${repos[@]}"} ) > /dev/null 2>&1 || true
+}
+
+# queue_dropped_lines — `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no
+# swarm.sh merge waits on it), exit: ...` for each row the last heads pass wrote (queue_dropped_read) whose PR no
+# live swarm.sh merge claims (.swarm/merge-waiters), through the binary's _queue-dropped lines, with no gh call.
+# A poll whose read fails keeps the queue-dropped: lines LEAD_SEEN has. With no file, it starts no process.
+queue_dropped_lines() {
+  [[ -f "${LEAD_DROPPED}" ]] || return 0
+  ( binary_run _queue-dropped lines "${LEAD_DROPPED}" ) 2>/dev/null || grep '^queue-dropped: ' "${LEAD_SEEN}" 2>/dev/null || true
+}
+
 # STOP_GRACE: how many seconds a stop note waits before stop_lines reports it (SWARM_STOP_GRACE). The
 # review agent writes the note, then tells it a model turn later; a poll between the two would wake the
 # lead with a note its conductor is about to get, and the conductor would get it twice.
@@ -4060,7 +4086,7 @@ restack_lines() {
 # <stem>, exit: <exit>` lines (unsent_lines) after its resend pass, which writes their .unsent markers,
 # then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
 # come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
-# with stuck_lines' just before them, restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
+# with stuck_lines' just before them, queue_dropped_lines' `queue-dropped:` lines and restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
 # last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after, and unpushed_lines' `unpushed:`
 # lines last.
 # It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read. It never calls gh. It drops
@@ -4108,6 +4134,7 @@ lead_queue() {
   plan_lines
   stuck_lines
   pr_lines
+  queue_dropped_lines
   restack_lines
   main_red_lines
   reported_lines
@@ -5802,7 +5829,7 @@ usage_warned() {
 # lead_wake [quiet] — read the lead's queue once, taking herdr's agent list for it (lead_agents)
 # and running a heads pass first when this run has none yet, LEAD_HEADS_EVERY seconds have passed
 # since its last, or events.tsv gained a merge line since the last poll (lead_events) (lead_heads,
-# open_story_prs, lead_bases), start a fix-main story's writer for each red base
+# open_story_prs, queue_dropped_read, lead_bases), start a fix-main story's writer for each red base
 # head none covers (main_red_fix), run resend_pass off that list, add the .unsent markers' lines
 # (unsent_lines) after it, then prompt_lines', which share resend_pass's reads and budget, then, after
 # handing on the queued tells whose check stopped (tell_queue_strays), the `tell undelivered:` or
@@ -5824,6 +5851,8 @@ lead_wake() {
     # When the pass started, for restack_lines: a head it read is no newer than that.
     prs_start="$(date +%s)"
     open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
+    # The open story PRs the merge queue dropped, for queue_dropped_lines, over the repos open_story_prs listed.
+    queue_dropped_read
     # Each base's head and its CI, for main_red_lines, over the repos open_story_prs has just resolved.
     lead_bases > /dev/null
   fi
@@ -6115,7 +6144,9 @@ UPGRADE_UNWIND_SECONDS=10
 # review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
 # resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
 # session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
-# skip it); herdr.json and claude.json, the two lists the closed check read (upgrade_skip_closed);
+# skip it), unanswered- (when its state first read unknown, upgrade_unanswered's), noanswer- (left
+# when that went on too long); herdr.json and claude.json, the two lists the closed check read (upgrade_skip_closed);
+# stories, the round's table of the board's stories (upgrade_stories);
 # summary, the lines it prints at the end; closed, the names skipped as closed; checked,
 # made once the closed check ran (upgrade_reread); why, a failed restart's; limit, made when the
 # rounds reach UPGRADE_WAIT_MS; and ended, made when they ran to their end (upgrade_work). UPGRADE_SAID: how
@@ -6619,6 +6650,7 @@ upgrade_round() {
       wait) held+="${e} "; continue ;;
     esac
     st="$(upgrade_state "${name}" "${pane}")"
+    ! upgrade_unanswered "${name}" "${st}" || continue
     # Its review agent holds it only once its own session is known to be there: a gone one is skipped now.
     if [[ "${st}" != gone ]]; then
       h="$(upgrade_hold "${e}" "${list}" "$(upgrade_reviewer "${name}" "${role}")")"
@@ -6628,7 +6660,7 @@ upgrade_round() {
       idle) rc=0; upgrade_restart "${name}" "${pane}" "${role}" "$2" "$(upgrade_round_end "$3")" || rc=$?
             [[ ${rc} -ne 2 ]] || held+="${e} " ;;
       gone) upgrade_closed "${name}" "${pane}" ;;
-      *) held+="${e} " ;;   # busy, or unknown: a bad read of Claude Code's list, read again next round
+      *) held+="${e} " ;;   # busy, or unknown: a bad read of Claude Code's list, read again next round (upgrade_unanswered bounds it)
     esac
   done <<< "${list}"
   while IFS=$'\t' read -r name pane role cur; do
@@ -6640,8 +6672,10 @@ upgrade_round() {
   [[ -z "${waits}" && "${held}" == " " ]]
 }
 
-# upgrade_reread <want> <version> — read herdr's list (upgrade_read_herdr, for the round) and save the
-# run's agents (list); fails when herdr's list cannot be read. Not in $(...): the round keeps the read.
+# upgrade_reread <want> <version> — read herdr's list (upgrade_read_herdr, for the round), then the
+# board's stories (the binary's _upgrade-round stories, the table upgrade_stories reads), and save the
+# run's agents (list); fails when herdr's list cannot be read, and dies when the stories cannot be.
+# Not in $(...): the round keeps the read.
 # The first time, before the first round acts on any agent, it prints the run's `will move:` line
 # from that read (upgrade_will_move), then runs the closed check over it (upgrade_skip_closed), whose
 # read of Claude Code's list may take UPGRADE_READ_MS; when that first read fails, it says so, the
@@ -6661,6 +6695,9 @@ upgrade_reread() {
     return 1
   fi
   prev=""; [[ ! -f "${d}/list" ]] || prev="$(upgrade_open < "${d}/list")"
+  # The table before the list, so no agent of the list is looked up in a table older than it.
+  binary_run _upgrade-round stories > "${d}/stories" </dev/null \
+    || die "upgrade: the binary could not read the board's stories, so which story each agent builds is not known"
   upgrade_list "$1" "$2" > "${d}/list"
   if [[ -e "${d}/checked" ]]; then upgrade_whats_new_once "$2"; upgrade_reopen; else : > "${d}/checked"; upgrade_will_move "$2"; upgrade_skip_closed "$1"; fi
   while IFS=$'\t' read -r name pane role cur; do
@@ -6773,11 +6810,12 @@ upgrade_herdr() {
 }
 
 # upgrade_held_why <epic> <hold> — why a builder of <epic> was held, from its upgrade_hold: `review
-# <name>`, its review agent stayed busy; else its conductor wrote its handover but stayed busy, or it
-# wrote none.
+# <name>`, its review agent stayed busy; else its conductor's state read gave no answer (noanswer-),
+# it wrote its handover but stayed busy, or it wrote none.
 upgrade_held_why() {
   local f
   [[ "$2" != "review "* ]] || { echo "its review agent ${2#review } stayed busy"; return; }
+  [[ ! -e "${UPGRADE_DIR}/noanswer-$(conductor_name "$1")" ]] || { echo "its conductor's state read gave no answer"; return; }
   f="$(cat "${UPGRADE_DIR}/hand-$(conductor_name "$1")" 2>/dev/null)" || f=""
   if [[ -n "${f}" && -s "${f}" ]]; then echo "its conductor wrote its handover but stayed busy"; else echo "its conductor wrote no handover"; fi
 }
@@ -6923,7 +6961,9 @@ upgrade_reopen() {
 # already on this version (a conductor paused for its builders) is never left: it is kept, named
 # with <why>, and fails nothing. One whose fresh start had not finished (its freshrun- file,
 # upgrade_fresh's) is left, whatever version restart recorded, on its own line.
-upgrade_moved() { : > "${UPGRADE_DIR}/done-$1"; echo "$2" >> "${UPGRADE_DIR}/summary"; }
+# upgrade_moved also logs `moved: <line>` at once, its -> written as to, so a log shows each agent as
+# it moves and not only in the summary at the end.
+upgrade_moved() { : > "${UPGRADE_DIR}/done-$1"; echo "$2" >> "${UPGRADE_DIR}/summary"; echo "moved: ${2/ -> / to }"; }
 upgrade_left() {
   if [[ -e "${UPGRADE_DIR}/freshrun-$1" ]]; then
     rm -f "${UPGRADE_DIR}/freshrun-$1"; : > "${UPGRADE_DIR}/left-$1"
@@ -6935,18 +6975,45 @@ upgrade_left() {
   : > "${UPGRADE_DIR}/left-$1"; echo "$1: left on $(agent_version "$1"): $2" >> "${UPGRADE_DIR}/summary"
 }
 
+# upgrade_stories <name> builder|either — the rows of the round's table of the board's stories
+# (stories, which upgrade_reread has the binary's _upgrade-round stories make) whose builder is <name>,
+# or with either whose builder or review agent is: slug, builder, review agent and epic (backlog for
+# none), tab-separated, in the board's order. One process per lookup: bash once ran agent_name on
+# every story's slug for each agent, and on a board of 656 stories with 117 closed agents the run
+# asked no agent for anything in 31 minutes.
+upgrade_stories() {
+  local either=""
+  [[ "$2" != either ]] || either=1
+  awk -F'\t' -v n="$1" -v either="${either}" '$2 == n || (either && $3 == n)' "${UPGRADE_DIR}/stories" 2>/dev/null || true
+}
+
+# upgrade_unanswered <name> <state> — the bound on an agent whose state read gives no answer. While
+# <state> is unknown, the binary's _upgrade-round unanswered keeps when <name> first read so (its
+# unanswered- file) and counts the reads, and once 5 unknown reads in a row have come over at least
+# 5 rounds (internal/upgraderound's UnansweredRounds), <name> is left: logged `not moved: <name> (<why>)` at
+# once, named in the summary, and marked noanswer-, so as a review agent it no longer holds its
+# builder (upgrade_review_busy); this then succeeds. Any other state clears the mark. It fails while
+# the agent is still waited on, and when the binary cannot answer, so the agent waits as before.
+upgrade_unanswered() {
+  local why
+  [[ "$2" == unknown ]] || { rm -f "${UPGRADE_DIR}/unanswered-$1"; return 1; }
+  why="$(binary_run _upgrade-round unanswered "${UPGRADE_DIR}" "$1" "$(upgrade_round_ms)" </dev/null)" || return 1
+  [[ -n "${why}" ]] || return 1
+  echo "not moved: $1 (${why})"
+  : > "${UPGRADE_DIR}/noanswer-$1"
+  upgrade_left "$1" "${why}"
+}
+
 # upgrade_epic <name> <role> — the epic whose conductor <name> answers to, kept for the run: a
-# conductor's own (conduct_epic), a builder's or review agent's story's (backlog: none), - for one
-# with no story.
+# conductor's own (conduct_epic), a builder's or review agent's story's (upgrade_stories; backlog:
+# none), - for one with no story.
 upgrade_epic() {
-  local f="${UPGRADE_DIR}/epic-$1" s e=-
+  local f="${UPGRADE_DIR}/epic-$1" s="" e=-
   [[ ! -s "${f}" ]] || { cat "${f}"; return; }
   if [[ "$2" == conduct ]]; then e="$(conduct_epic "$1")"
   else
-    while IFS= read -r s; do
-      [[ "$(agent_name "$(basename "${s}" .md)")" == "$1" || "$(agent_name "review-$(basename "${s}" .md)")" == "$1" ]] || continue
-      e="$(fm "${s}" epic)"; e="${e:-backlog}"; break
-    done < <(board stories)
+    IFS=$'\t' read -r s _ _ e <<< "$(upgrade_stories "$1" either)" || true
+    [[ -n "${s}" ]] || e=-
   fi
   echo "${e}" > "${f}"
   echo "${e}"
@@ -6971,17 +7038,13 @@ upgrade_hold() {
 }
 
 # upgrade_reviewer <name> <role> — the agent name of the review agent of the story whose builder is
-# <name> (agent_name of review-<slug>, exact), kept for the run; nothing for an agent in no builder
-# role, or with no story.
+# <name> (agent_name of review-<slug>, exact, from upgrade_stories), kept for the run; nothing for an
+# agent in no builder role, or with no story.
 upgrade_reviewer() {
-  local f="${UPGRADE_DIR}/reviewer-$1" s r=""
+  local f="${UPGRADE_DIR}/reviewer-$1" r=""
   [[ " ${BUILDER_ROLES} " == *" $2 "* ]] || return 0
   [[ ! -e "${f}" ]] || { cat "${f}"; return; }
-  while IFS= read -r s; do
-    s="$(basename "${s}" .md)"
-    [[ "$(agent_name "${s}")" == "$1" ]] || continue
-    r="$(agent_name "review-${s}")"; break
-  done < <(board stories)
+  IFS=$'\t' read -r _ _ r _ <<< "$(upgrade_stories "$1" builder)" || true
   echo "${r}" > "${f}"
   echo "${r}"
 }
@@ -6990,13 +7053,18 @@ upgrade_reviewer() {
 # (list, a Claude agent) on its old version, not moved since, and neither idle nor gone (upgrade_state).
 # One left on its old version still holds: it is still reviewing its builder's PR. A codex review agent
 # is in no list, so it holds nothing; one skipped as closed (upgrade_closed) holds nothing either, and
-# its state is not read.
+# its state is not read. Nor does one left because its state read gave no answer (noanswer-,
+# upgrade_unanswered): its unknown would hold the builder to the end of the wait.
+# A known state it reads clears the reviewer's unanswered- mark, as its own read in the round does.
 upgrade_review_busy() {
-  local name pane role cur
-  [[ -n "$1" && -f "${UPGRADE_DIR}/list" && ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 1
+  local name pane role cur st
+  [[ -n "$1" && -f "${UPGRADE_DIR}/list" && ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" && ! -e "${UPGRADE_DIR}/noanswer-$1" ]] || return 1
   while IFS=$'\t' read -r name pane role cur; do
     [[ "${name}" == "$1" && "${cur}" == old ]] || continue
-    case "$(upgrade_state "${name}" "${pane}" </dev/null)" in idle|gone) return 1 ;; *) return 0 ;; esac
+    st="$(upgrade_state "${name}" "${pane}" </dev/null)"
+    # A known state here is an answer too, so the bound counts only reads with none between (upgrade_unanswered).
+    [[ "${st}" == unknown ]] || rm -f "${UPGRADE_DIR}/unanswered-$1"
+    case "${st}" in idle|gone) return 1 ;; *) return 0 ;; esac
   done < "${UPGRADE_DIR}/list"
   return 1
 }
@@ -7006,8 +7074,9 @@ upgrade_review_busy() {
 # (upgrade_request). One asked by note, in its inbox, that is idle with no handover is asked again by
 # prompt. Ready while the file is written and it is idle, read again each round, since an ended turn
 # reads idle while a background watch can still wake it. One whose session is gone is skipped as
-# closed (upgrade_closed) once its handover is written, and left at once before that. Fails while it
-# waits.
+# closed (upgrade_closed) once its handover is written, and left at once before that. One whose state
+# read gives no answer for 5 rounds is left (upgrade_unanswered), unpaused and told to carry on as
+# before; its builders are left with it. Fails while it waits.
 upgrade_ask() {
   local d="${UPGRADE_DIR}" names day file n=1 st
   if [[ ! -e "${d}/hand-$1" ]]; then
@@ -7019,6 +7088,12 @@ upgrade_ask() {
   fi
   : > "$(upgrade_paused "$1")" || true
   st="$(upgrade_state "$1" "$2")"
+  if upgrade_unanswered "$1" "${st}"; then   # left: unpaused, and told to carry on, as at the end of the wait
+    rm -f "$(upgrade_paused "$1")" "${d}/ready-$1"
+    upgrade_say "$1" "$2" "swarm.sh upgrade could not read your state, so it does not move you: ignore its request, and carry on as before, on the version you run." \
+      || echo "$1: could not be told to carry on; tell it by hand" >> "${d}/summary"
+    return 0
+  fi
   case "${st}" in
     gone) upgrade_conductor_gone "$1" "$2"; return 0 ;;
     idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
@@ -7180,7 +7255,8 @@ upgrade_told() {
 }
 
 # upgrade_env <name> <role> [epic] — the env: names clean_env gives <name> again: a conductor's epic's
-# (epic_env, empty for the backlog's), a builder's story's (story_env), none for any other agent.
+# (epic_env, empty for the backlog's), a builder's story's (story_env, its story from upgrade_stories),
+# none for any other agent.
 upgrade_env() {
   local f
   if [[ "$2" == conduct ]]; then
@@ -7188,9 +7264,8 @@ upgrade_env() {
     return
   fi
   [[ " ${BUILDER_ROLES} " == *" $2 "* ]] || return 0
-  while IFS= read -r f; do
-    [[ "$(agent_name "$(basename "${f}" .md)")" != "$1" ]] || { story_env "${f}"; return; }
-  done < <(board stories)
+  f=""; IFS=$'\t' read -r f _ <<< "$(upgrade_stories "$1" builder)" || true
+  [[ -z "${f}" ]] || story_env "${BOARD}/stories/${f}.md"
 }
 
 # upgrade_paused <conductor> — the file that says upgrade asked <conductor> for a handover and has not
@@ -7326,17 +7401,14 @@ upgrade_fresh() {
 # upgrade_story <name> — the slug of the one story on the board whose builder <name> is, by its newest
 # agents.tsv line's role (one of BUILDER_ROLES); fails for any other agent, and when two stories'
 # slugs cut to the same agent name (agent_name keeps 32 characters), as which one it builds is not known.
+# The stories are the round's table (upgrade_stories).
 upgrade_story() {
-  local f role slug=""
+  local rows role
   role="$(awk -F'\t' -v n="$1" 'NF == 7 && $3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" || role=""
   [[ -n "${role}" && " ${BUILDER_ROLES} " == *" ${role} "* ]] || return 1
-  while IFS= read -r f; do
-    f="$(basename "${f}" .md)"
-    [[ "$(agent_name "${f}")" == "$1" ]] || continue
-    [[ -z "${slug}" ]] || return 1
-    slug="${f}"
-  done < <(board stories)
-  [[ -n "${slug}" ]] && printf '%s\n' "${slug}"
+  rows="$(upgrade_stories "$1" builder)"
+  [[ -n "${rows}" && "${rows}" != *$'\n'* ]] || return 1
+  printf '%s\n' "${rows%%$'\t'*}"
 }
 
 # upgrade_flags <pane> — claude_flags over herdr pane process-info for <pane>; exits 4 when herdr's
@@ -7357,19 +7429,46 @@ upgrade_flags() {
 # one waiting on a prompt, or on a tool call's result, is busy.
 # upgrade_sid finds that session and upgrade_session reads its state, by the rules the closed check's
 # Go (internal/upgradeclosed) keeps: for agents.tsv's session it is session_state's word, the one read_state gives,
-# over upgrade_claude's list, and read_state itself is called only when no session is recorded, for
-# herdr's status.
+# over upgrade_claude's list; when no session is recorded it is herdr's status for <pane>
+# (upgrade_herdr_status), as read_state gives it, read afresh with a deadline.
+# Every read it makes has a deadline (UPGRADE_READ_MS) or is the round's copy of herdr's list, so no hung
+# claude or herdr holds the round: read_state and api_stopped read herdr with none.
 upgrade_state() {
   local s sid
   sid="$(upgrade_sid "$1" "$2")"
   s="$(upgrade_session "$1" "${sid}" </dev/null)"
-  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  [[ "${s}" != herdr ]] || s="herdr:$(upgrade_herdr_status "$2")"   # no session anywhere: herdr's status
   case "${s}" in
     idle|herdr:idle|herdr:done) echo idle ;;
     gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
-    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    busy|herdr:working) if upgrade_api_stopped "$2" || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
     *) echo busy ;;
   esac
+}
+
+# upgrade_herdr_status <pane> — herdr's agent_status for <pane> in its agent list, read now within
+# UPGRADE_READ_MS, never the round's copy (UPGRADE_HERDR): upgrade_one's last idle check before its
+# ctrl+c must see a builder that went busy since the round began. Unknown when the list cannot be read
+# or has no status for the pane. A herdr that is a function of the caller's keeps its own deadline.
+upgrade_herdr_status() {
+  local st list rc=0
+  if declare -F herdr >/dev/null; then list="$(herdr agent list </dev/null 2>/dev/null)" || rc=$?
+  else list="$(within "$(upgrade_read_s)" herdr agent list </dev/null 2>/dev/null)" || rc=$?; fi
+  [[ ${rc} -eq 0 ]] || { echo unknown; return; }
+  st="$(json "next((a.get('agent_status') or '' for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" <<< "${list}" 2>/dev/null)" || st=""
+  echo "${st:-unknown}"
+}
+
+# upgrade_api_stopped <pane> — api_stopped (stop_kind) with its reads bounded: succeed when <pane>'s
+# text, read within UPGRADE_READ_MS, ends its turn on an api-error or model-error stop (pane_stop) and
+# herdr says the agent is done or idle (upgrade_herdr_status). A read the deadline cuts off is no stop.
+# A herdr that is a function of the caller's keeps its own deadline, as upgrade_herdr's does.
+upgrade_api_stopped() {
+  local text k
+  if declare -F herdr >/dev/null; then text="$(herdr agent read "$1" --source recent-unwrapped </dev/null 2>/dev/null)" || text=""
+  else text="$(within "$(upgrade_read_s)" herdr agent read "$1" --source recent-unwrapped </dev/null 2>/dev/null)" || text=""; fi
+  k="$(printf '%s\n' "${text}" | pane_stop | cut -f2)"
+  [[ "${k}" =~ ^(api|model)-error$ && "$(upgrade_herdr_status "$1")" =~ ^(done|idle)$ ]]
 }
 
 # upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
