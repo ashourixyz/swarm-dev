@@ -195,6 +195,8 @@ internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tes
 # A story in two repos: board_pr_test.sh drives board-pr open to the _story-repos entry, and
 # review_agent_test.sh drives review-agent to the _unreviewed entry. The Go row's tests are its floor.
 internal/review/repos*.go internal/review/unreviewed*.go cmd/swarm/story_repos*.go cmd/swarm/unreviewed*.go	tests/board_pr_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A passed story's red runs: review_handoff_gaps_test.sh checks the pass step runs the _red-runs entry. The Go row's tests are its floor.
+internal/review/redruns*.go cmd/swarm/red_runs*.go	tests/review_handoff_gaps_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and
 # next on a conductor, review_agent_test.sh an unclear review-agent start, and nopy_test.sh runs
 # fx_login_expired_body with python3 stubbed. The Go row's tests are its floor, since a path takes this row and not that one.

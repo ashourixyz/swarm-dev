@@ -102,6 +102,8 @@ for t in tests/upgrade_test.sh tests/upgrade_detached_test.sh; do echo 'echo flo
 echo 'echo floor' > "${G}/tests/upgrade_reads_test.sh"
 # The held review record's row (internal/review/held*.go cmd/swarm/review_held*.go) names this too.
 echo 'echo floor' > "${G}/tests/review_held_test.sh"
+# A passed story's red runs' row (internal/review/redruns*.go cmd/swarm/red_runs*.go) names this too.
+echo 'echo floor' > "${G}/tests/review_handoff_gaps_test.sh"
 # delete_item's _finish-safe row (internal/finishsafe/** cmd/swarm/finish_safe*.go) names this too.
 echo 'echo floor' > "${G}/tests/finish_test.sh"
 # login_expired's _login-expired row (cmd/swarm/login_expired*.go) names these too.

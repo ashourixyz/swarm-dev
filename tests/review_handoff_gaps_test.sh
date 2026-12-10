@@ -15,6 +15,7 @@
 # 10. a decline the builder gave a reason for is logged with --because;
 # 11. the round cap: from round 2 (CAP_ROUND) the brief and review-agent --next send only regressions and
 #     false lines and defer the rest, and finding_rule logs a deferred finding proved real as escaped.
+# 12. the pass step closes the story's red runs (the binary's _red-runs), its check in section 1.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -88,6 +89,14 @@ check "1 merge's moved-head refusal in the pass step writes head moved: and send
 sbrief="$(flat "$(lib "review_handoff s1 ${URL} '${ROOT}/a b/s1.md' ${HB} swarm.sh")")"
 check "1 the move of a refused pass quotes both paths for the shell, so a path with a space does not split it" yes \
   "$(has "with \`mv ${ROOT}/a\\ b/s1.md ${ROOT}/a\\ b/s1.md.prev\`, so no review file is there while you follow" "${sbrief}")"
+# A pass closes the story's red runs before review, which can tell the conductor its last story is done.
+# If the brief stops naming the command, runs it on another story or PR, or runs it after review (a
+# failed close recorded after the conductor's report never reaches it), this goes red.
+check "1 the pass step closes s1's red runs, then hands the PR on" yes \
+  "$(has 'Next, before you hand the PR on, run `swarm.sh _red-runs s1 '"${URL}"'`.' "${sbrief}")"
+after_red="${sbrief#*_red-runs s1 "${URL}"\`}"
+check "1 the red runs close before review, not after" yes \
+  "$(has 'Then hand the PR on: run `swarm.sh review s1 --head '"${HB}"' '"${URL}"'`' "${after_red}")"
 check "1 the stop note goes to s1's epic conductor" yes "$(has 'tell conduct-e note '"${F%.md}"'.stop.md`' "${brief}")"
 rule="$(flat "$(lib review_rule)")"
 check "1 the conductor starts a new review on a head moved: note" yes \

@@ -424,7 +424,7 @@ func (d driveTick) reports(rows [][]string) ([]drive.Report, []string, error) {
 			continue
 		}
 		kept := d.path(driveReportDir, epic[r.File]+"-"+r.Time.UTC().Format(driveKeptLayout)+boardFileExt)
-		if why := d.keep(r.File, kept, d.unreviewed(epic[r.File], r.Time)); why != "" {
+		if why := d.keep(r.File, kept, d.unreviewed(epic[r.File], r.Time)+d.redRunsLeft(epic[r.File], r.Time)); why != "" {
 			needs = append(needs, "report: "+full[r.File]+" reported in "+r.File+", but it could not be kept, so it was not collected: "+why)
 			continue
 		}
@@ -648,13 +648,27 @@ func (d driveTick) keep(file, kept, extra string) string {
 // deletes its file. A record file that cannot be read is warned of and left out, so the report is
 // still kept.
 func (d driveTick) unreviewed(epic string, at time.Time) string {
+	return d.recordSection(unreviewedDir, epic, at, review.UnreviewedSection)
+}
+
+// redRunsLeft is the section a kept report of epic, written at at, gains for the red runs a review
+// agent's _red-runs recorded in .swarm/red-runs/ as left open (review.RedRunsSection), read as
+// unreviewed reads its records.
+func (d driveTick) redRunsLeft(epic string, at time.Time) string {
+	return d.recordSection(redRunsDir, epic, at, review.RedRunsSection)
+}
+
+// recordSection is section's text for the records of epic's group (review.NoEpic for driveBacklog)
+// in the files of dir, under the project, made by at. A file that cannot be read is warned of and left
+// out, and a dir that cannot be listed gives "", so the report is still kept.
+func (d driveTick) recordSection(dir, epic string, at time.Time, section func([]review.Unreviewed, string, time.Time) string) string {
 	group := epic
 	if epic == driveBacklog {
 		group = review.NoEpic
 	}
-	files, err := d.c.store.Glob(filepath.Join(d.c.frame.project, unreviewedDir), "*")
+	files, err := d.c.store.Glob(filepath.Join(d.c.frame.project, dir), "*")
 	if err != nil {
-		d.warn("the records in " + unreviewedDir + " could not be listed, so the report of " + epic + " names none: " + err.Error())
+		d.warn("the records in " + dir + " could not be listed, so the report of " + epic + " names none: " + err.Error())
 		return ""
 	}
 	var records []review.Unreviewed
@@ -666,7 +680,7 @@ func (d driveTick) unreviewed(epic string, at time.Time) string {
 		}
 		records = append(records, review.ParseUnreviewed(filepath.Base(f), string(data))...)
 	}
-	return review.UnreviewedSection(records, group, at)
+	return section(records, group, at)
 }
 
 // write makes path hold data, its folder made first, and says why it could not, or "".

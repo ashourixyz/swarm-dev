@@ -226,6 +226,9 @@ It then does the steps a lead's `/loop` did by hand:
   Every record of the conductor's epic is listed in a `## PRs no review agent reviewed` section at the end of the copy, with when it was refused.
   A record stays until the lead deletes its lines from `.swarm/unreviewed/<slug>`, once that PR is reviewed or merged, so a conductor's restart cannot drop it.
   The file goes once none of its PRs is left.
+  A red run that a review agent could not close after its story passed review is recorded in `.swarm/red-runs/<slug>`.
+  The copy lists each one for the epic under `## For the lead: red-run PRs left open`.
+  Close it by hand, then delete its lines so later reports stop naming it.
 - `swarm.sh finish <epic>` for each active epic that `swarm.sh stalls` shows with no stories left.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.
 - `swarm.sh merge --head <sha> <PR URL>` right after that review, on the same head, when the swarm merges the story's PR and GitHub reads the PR as mergeable, so no new review round runs.

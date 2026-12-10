@@ -559,6 +559,8 @@ Repeat until a step below says stop:
      waits on the user, then `swarm.sh close <agent>`.
      Tell the user of each PR in another repo that no review agent reviewed: the drive's copy of the report names it under `## PRs no review agent reviewed`, and with no drive, `.swarm/unreviewed/<slug>` lists it under the epic.
      Once that PR is reviewed or merged, delete its lines from `.swarm/unreviewed/<slug>`, and the file once none of its PRs is left, so later reports stop naming it.
+     Close each red-run PR that the copy lists under `## For the lead: red-run PRs left open` with `gh pr close <url>`, then delete its lines from `.swarm/red-runs/<slug>`.
+     With no drive, that file is where to find them.
      Leave a finding kind that recurs with no
      check to `swarm.sh retro`'s recurring list, which names it before a minor release for you and
      the user to decide. The close refuses, closing
