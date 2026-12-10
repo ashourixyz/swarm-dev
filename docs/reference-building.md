@@ -669,6 +669,22 @@ adds none unless a `sign-clear: <slug>` incident (the probe reading `clear` on a
 or a new commit came between. When two waits on one builder probe at once, the one that takes the lock
 (`.swarm/panes/<agent>.sign.lock`) logs and the other logs nothing. A probe that cannot tell (`unknown`)
 changes nothing, and the builder can stall.
+
+`wait --stall` also ends once there is nothing left to watch.
+On each poll of a busy agent, the first one too, it reads herdr's agent list once.
+It exits 6 with `ended: <agent> was retired as <new name>` when herdr lists the agent's pane under its retired `-done` name.
+It exits 6 with `ended: <agent> was closed (...)` when herdr lists no agent in that pane, or another agent there.
+It exits 6 with `ended: its story <slug> has left the board` once the story file it began with is gone from the board.
+It reads these once more when the session settles idle, waiting or gone, since an agent is retired only once its turn is over, so a retired agent exits 6 there too.
+It prints herdr's `done` or `idle` and exits 0 when the agent's turn is over with nothing live, as a conductor's `wait --idle` reads it, even while Claude Code still reads the session as busy.
+When herdr gives no list, the wait goes on.
+Only one `wait --stall` on an agent runs from one pane at a time.
+A second one, from the pane that started the first, exits 7 at once with `already waiting: a wait --stall on <agent> from this pane already runs as pid <pid>; act on its line when it ends`.
+Each wait holds its claim in `.swarm/stall-waits/<agent>@<pane>`, which it removes as it exits.
+A claim whose pid no longer runs is taken over, by one wait at a time.
+A second wait that starts while the first is still writing its claim also exits 7, with `already runs (it is starting)` in place of the pid.
+A wait from another pane, such as a review agent's beside its conductor's, still runs.
+
 `wait --lead` reads these incidents for its `sign-blocked:` line (§ The lead).
 So `wait` exits 0 when the agent settles (idle, waiting, gone or `auth`), 1 at the timeout or when
 herdr's wait fails, 3 on a stall (`--stall` only) and 4 when stuck. `watch` is what the lead waits on: it
