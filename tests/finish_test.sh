@@ -23,11 +23,12 @@ export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 
-# gh: pr create answers the fixture's URL; every other call is merge_fixture's stub.
+# gh: pr create answers the fixture's URL, logged in gh.log; every other call is merge_fixture's stub.
 mv "${ROOT}/bin/gh" "${ROOT}/bin/gh-fixture"
 printf '#!/usr/bin/env bash\nURL="%s"; FIXTURE="%s"; R="%s"\n' "${URL}" "${ROOT}/bin/gh-fixture" "${ROOT}" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'STUB'
-[ "$1 $2" != "pr create" ] || { echo "${URL}"; exit 0; }
+# It logs the call first, as the fixture's stub does, so a check that no board PR opened can see one.
+[ "$1 $2" != "pr create" ] || { echo "$*" >> "${R}/gh.log"; echo "${URL}"; exit 0; }
 # repo_slug's read of the origin, which the fixture answers with JSON and no -q.
 case "$*" in "repo view "*"-q .nameWithOwner"*) echo o/r; exit 0 ;; esac
 # A story's prs: PR, read for its state: ${R}/pr<n>.state.
