@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# record.sh — rewrites expected.tsv from bin/lib/board.sh, the bash the Go in lists.go replaces.
+# record.sh — rewrites expected.tsv from bin/lib/board.sh, the bash the Go in lists.go replaces, and
+# v0.43.0's for raw_status and epic_heading, which the checkout's no longer has.
 # Run it from anywhere, with no argument: `bash internal/graph/testdata/lists/record.sh`.
 #
 # It copies board/ and state/ to a temp project, sources board.sh as bin/swarm.sh does (with die),
@@ -30,6 +31,9 @@ PROJECT_DIR="${tmp}"
 BOARD="${tmp}/board"
 # shellcheck source=/dev/null
 source "${root}/bin/lib/board.sh"
+# raw_status and epic_heading as v0.43.0's board.sh has them, the last release that holds them: the
+# epic guard that ran them runs the binary since. Each is one line there.
+eval "$(git -C "${root}" show v0.43.0:bin/lib/board.sh | grep -E '^(raw_status|epic_heading)\(\) ')"
 BOARD_STATE_DIR="${tmp}/.swarm/board-state"
 
 # row <function> <item> <key> <output> — one expected row.

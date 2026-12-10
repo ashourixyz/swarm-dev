@@ -1,1 +1,1 @@
-writes nothing: it prints what a reader form reads, such as plugin-repo's owner/name from plugin.json
+writes nothing but what merge's epic guard reads through it (the PR's file list, kept in the file the form is handed, and the base it fetches): it prints what a reader form reads, such as plugin-repo's owner/name from plugin.json

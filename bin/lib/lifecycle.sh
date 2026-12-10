@@ -28,10 +28,11 @@ origin_has() {
   return "${rc}"
 }
 
-# board_read base|head <path> — epic_unticketed's reader for board_pr open: <path> at origin/<base>, or
+# board_read base|head <path> — story_taken's reader for board_pr open: <path> at origin/<base>, or
 # in the worktree <wt> (board_pr's locals); fails 1 when it is absent and 2 when it cannot be read.
 # board_read from <path> — the old path of the rename to <path> in board_pr's local changes
-# (board_changes), or nothing. board_read ref — origin/<base>, which open has fetched (stage_gate's).
+# (board_changes), or nothing. board_read ref — origin/<base>, which open has fetched. The epic guard
+# reads the same ends in the binary, from the locals open hands it (epic_unticketed's board reader).
 board_read() {
   local t
   if [[ "$1" == from ]]; then
@@ -184,15 +185,16 @@ board_pr() {
         in_board "${f}" || die "board-pr: ${f} is outside ${where}"
       done <<< "${files}"
       # An epic that goes active with no ticket is refused before anything is pushed. Checked outside
-      # the $(...), where a die would not stop this.
-      f="$(epic_unticketed board_read "${files}")" || die "board-pr: ${f}"
+      # the $(...), where a die would not stop this. The guard reads the base at origin/<base> and the
+      # head in the worktree, its renames from changes.
+      f="$(epic_unticketed board "${wt}" "${base}" "${changes}" "${files}")" || die "board-pr: ${f}"
       if [[ -n "${f}" ]]; then
         # The first epic; after a tab, the clause naming the deleted epic whose agreed: it carries.
         f="${f%%$'\n'*}"; why=""; [[ "${f}" != *$'\t'* ]] || { why="${f#*$'\t'}"; f="${f%%$'\t'*}"; }
         die "board-pr: ${f} goes active with no ticket (agreed: within the last ${AGREED_MAX_AGE} days, parent:, hld: of an agreed HLD granting epics, or lead_epics = on)${why}; commit it as status: draft first, then run /swarm-dev:epic ${f}"
       fi
       # So is one that goes active above the stage the base allows, whatever lead_epics says.
-      f="$(stage_gate board_read "${files}")" || die "board-pr: ${f}"
+      f="$(stage_gate board "${wt}" "${base}" "${changes}" "${files}")" || die "board-pr: ${f}"
       [[ -z "${f}" ]] || die "board-pr: ${f}"
       # A plan writes over no story another plan owns, unless its body names the fold (story_taken).
       if [[ "$(board_pr_kind "${name}" "${wt}${rel:+/${rel%/}}")" == plan ]]; then

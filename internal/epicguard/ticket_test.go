@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/hld"
 )
 
 // The files under testdata/ticket/: cases.txt holds the cases (its header gives the format), and
@@ -276,7 +277,19 @@ func ticketRun(t *testing.T, c *ticketCase, grants Grants) (exit, out string) {
 // window, the hld: grant at either end), the case that shows it goes red.
 func TestTicketRecorded(t *testing.T) {
 	cases := ticketLoadCases(t)
-	grants := ticketRecordedGrants(t, cases)
+	ticketCheckRecorded(t, cases, ticketRecordedGrants(t, cases))
+}
+
+// TestTicketRecordedHLDGrants: the same cases with internal/hld's GrantsData as the grants, as the
+// binary's forms wire it, in place of bash's recorded hld_grants answers. If GrantsData read a grants:
+// another way than hld_grants (a block list, a bad value and its line, a NUL), a case goes red.
+func TestTicketRecordedHLDGrants(t *testing.T) {
+	ticketCheckRecorded(t, ticketLoadCases(t), func(_ string, b []byte) ([]string, int, error) { return hld.GrantsData(b) })
+}
+
+// ticketCheckRecorded runs every case with grants and checks each against expected.tsv's row.
+func ticketCheckRecorded(t *testing.T, cases []*ticketCase, grants Grants) {
+	t.Helper()
 	byName := map[string]*ticketCase{}
 	for _, c := range cases {
 		byName[c.name] = c
