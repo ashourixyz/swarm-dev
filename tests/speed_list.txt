@@ -20,6 +20,7 @@ flow_test_runs
 flow_time_in_state
 flow_lead_queue
 flow_merges
+flow_predictions
 flow_tell_refusals
 flow_merge_ins
 gate_next_cached
@@ -61,3 +62,4 @@ watch_waiting
 where
 flow_run_times
 finished_story_merge
+flow_cost
