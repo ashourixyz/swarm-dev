@@ -571,7 +571,7 @@ nobin_pass() (
   source "${REPO}/bin/lib/merge.sh"
   # shellcheck source=bin/lib/binary.sh
   source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
+  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
   conductor_name() { echo conduct-backlog; }
   if [[ -n "$1" ]]; then export SWARMDEV_BIN="$1"; else unset SWARMDEV_BIN; fi
   PATH="${ROOT}/nobin-bin:${PATH}"; : > "${NL}"

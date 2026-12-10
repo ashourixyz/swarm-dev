@@ -51,7 +51,7 @@ timed() (
   # shellcheck source=/dev/null # not followed: binary.sh unsets SWARMDEV_BIN in its own subshells
   source "${REPO}/bin/lib/binary.sh"   # binary_run, which a codex start's flags (codex_web_search) need
   # shellcheck disable=SC2030,SC2034 # binary_run reads them, in timed's own subshell
-  local SWARM_HOME="${REPO}" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""
+  local SWARM_HOME="${REPO}" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
   die() { echo "die: $*"; exit 1; }
   json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
   policy() { echo "codex gpt-5 high"; }

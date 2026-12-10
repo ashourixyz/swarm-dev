@@ -412,7 +412,7 @@ dp() {
   fi
   PROJECT_DIR="${D}" BOARD="${D}/docs" SWARM_HOME="${HERE}/.." CLAUDE_PROJECTS_DIR="${D}/projects" SWARM_SLEEP_SCALE=0.01 SWARM_PROMPT_TIMEOUT_MS="${PTO:-15000}" bash -c 'source "$1/../bin/lib/agents.sh"
     source "$1/../bin/lib/binary.sh"   # binary_run, which a session read that runs the binary needs
-    die() { echo "$*" > "${PROJECT_DIR}/died"; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
+    die() { echo "$*" > "${PROJECT_DIR}/died"; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
     json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
     nth() { echo $2 | awk -v n="$1" "{ print (n <= NF ? \$n : \$NF) }"; }
     claude() {

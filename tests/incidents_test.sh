@@ -39,7 +39,7 @@ agent_name() { local n; n=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -
 lib_frame() {
   # shellcheck source=bin/lib/binary.sh
   source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
+  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
 }
 # sites <case> [status] — run one case in a fresh project, in a subshell with agents.sh and lifecycle.sh
 # sourced and their helpers stubbed, and print the incident lines' command, target and outcome (without
