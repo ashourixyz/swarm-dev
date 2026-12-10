@@ -553,6 +553,7 @@ and 5000 REST requests). swarm.sh puts `bin/gh-shim` first on its own PATH and o
 restored agent's too. The lead's own gh calls outside swarm.sh, and a person's, do not go through it
 and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.
+A shim that finds itself as the next gh on PATH (a copy outside a `gh-shim` folder), or that runs 4 shims deep (`SWARM_GH_SHIM_DEPTH`), prints which gh it found and exits 1 at once, instead of starting itself over and over.
 A conditional read (wait-pr's and watch's, below) differs: the shim adds `-i` and, once it holds an ETag, `If-None-Match`, and on a 304 prints the kept output and exits 0, so the caller sees what a plain call prints.
 The shim runs the real `gh` with the same arguments, stdin and exit code (an
 INT ends it and exits 130, as an interrupted gh would), then appends a line to the project's
@@ -578,7 +579,7 @@ one row per role (the agent's `agents.tsv` role; an agent it does not name as it
 any agent), most runs first, with how many were `many` runs and the share of the 5000 (`<0.1%` below
 that, and `-` for `none`). After a blank line it prints the same per subcommand, `via swarm.sh
 <command>` added when swarm.sh ran it. With no log yet, or no lines in the window, it prints a line
-that says which. The section reads the log from the end and stops two days before `--since`. The
+that says which. The section walks the log from its end and stops two days before `--since`. The
 shim keeps the log from growing without end: about one call in 1000 counts its lines, and past
 50,000 keeps the newest 50,000. GitHub's hour starts at a budget's first call, not on the clock, so
 one hour here can straddle two of GitHub's. `--epic` does not narrow it.
@@ -1094,6 +1095,12 @@ A removed line counts only where an added one would: in a test file, outside a h
 A test named on no line the diff adds, such as a Go test whose body changed below its `func` line, needs no FAIL line.
 A new `tests/*_test.sh` file is one test, named by its path.
 A FAIL line covers it when it names the file by its path or bare file name, such as make test's `FAIL tests/fail_lines_test.sh 3s`, or names one of its checks.
+A stacked PR's diff holds its parents' commits until it merges the base in, and its body names each parent's PR after `Merge after`.
+findings reads each parent's diff and skips each test a parent adds in the same file under the same name, so only the PR's own new tests need a FAIL line.
+A new `tests/*_test.sh` file that a parent also creates is not one test: each check in it that the parent lacks needs its own FAIL line.
+Each parent's diff is read from its base to the merge base of its head and the PR's head: the newest parent commit the PR holds, as the parent may have moved on after the PR's branch took it in.
+A parent that `story` left out of the branch, for a conflict, has a merge base already on the base, so its diff is empty and it skips no test.
+A parent gh cannot read gets a line, `FAIL lines: stacked parent <PR URL> not read (<the gh call> failed), so its new tests count as this PR's`.
 
 ### swarm.sh retro
 

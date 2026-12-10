@@ -666,6 +666,31 @@ git -C "${P}" fetch -q origin
 bpr start fm-tracked; ep fm-tracked stories/st-fm-tracked.md '---\nstatus: ready\n---\n\n# st-fm-tracked\n'
 guard_opens fm-tracked "a board PR on a base that already tracks fix-main-old.md"
 
+# --- A new kind: code story (or one with no kind:, built as code) that no plan wrote gets a warning on stderr naming it and /plan-epic, and
+# the PR still opens. A lead story, a fix: true story, one whose body links the GitHub issue it came
+# from, one its epic's lead.json names and one in its own epic's scope-<epic> PR get none.
+# warned — the stories open's warning names, in order, one per line.
+warned() { sed -n 's/^board-pr: warning: \([^ ]*\) is a kind: code story that no \/plan-epic or \/plan-hld run wrote; plan its work with \/plan-epic <epic>, .*/\1/p' "${ROOT}/err"; }
+on_main board/epics/pe-w.md '---\nstatus: draft\n---\n\n# pe-w\n'
+git -C "${P}" fetch -q origin
+mkdir -p "${P}/.swarm/pe-w"; printf '{"stories":[{"slug":"w-planned"},{"slug":"w-planned-2"}]}\n' > "${P}/.swarm/pe-w/lead.json"
+bpr start warn
+ep warn stories/w-plain.md '---\nkind: code\nstatus: ready\nepic: pe-w\n---\n\n# w-plain\n'
+ep warn stories/w-lead.md '---\nkind: lead\nstatus: ready\n---\n\n# w-lead\n'
+ep warn stories/w-fix.md '---\nkind: code\nfix: true\nstatus: ready\n---\n\n# w-fix\n'
+ep warn stories/w-issue.md '---\nkind: code\nstatus: ready\n---\n\n# w-issue\n\nhttps://github.com/o/r/issues/12, ask 2.\n'
+ep warn stories/w-nokind.md '---\nstatus: ready\n---\n\n# w-nokind, built as code\n'
+ep warn stories/w-planned.md '---\nkind: code\nstatus: ready\nepic: pe-w\n---\n\n# w-planned\n'
+ep warn stories/w-planne.md '---\nkind: code\nstatus: ready\nepic: pe-w\n---\n\n# w-planne, a prefix of a planned slug\n'
+guard_opens warn "a board PR adding seven stories"
+is "the warning names only the plain code stories (one with no kind:) and the one lead.json does not name exactly" "w-nokind
+w-plain
+w-planne" "$(warned)"
+bpr start scope-pe-w; ep scope-pe-w stories/w-scoped.md '---\nkind: code\nstatus: ready\nepic: pe-w\n---\n\n# w-scoped\n'
+ep scope-pe-w stories/w-stray.md '---\nkind: code\nstatus: ready\nepic: pe-other\n---\n\n# w-stray\n'
+guard_opens scope-pe-w "pe-w's scope PR"
+is "pe-w's scope PR warns only for a story of another epic" w-stray "$(warned)"
+
 # --- board_dir = .: the board is its own paths at the root (board_paths), as merge --board has it, so
 # open takes a story and refuses any other file.
 printf 'board_dir = .\n' > "${P}/.claude/swarm/config"

@@ -156,7 +156,9 @@ func TestRetroRecurringFails(t *testing.T) {
 		}
 	}
 
-	os.Unsetenv("SWARM_FINDING_REVIEWERS") // t.Setenv above restores it
+	if err := os.Unsetenv("SWARM_FINDING_REVIEWERS"); err != nil { // t.Setenv above restores it
+		t.Fatal(err)
+	}
 	code, out, errOut := retroRecurringRun(t, args, retroRecurringRepo{board: board})
 	if want := "recurring: " + report.ErrNoReviewers.Error() + "\n"; code != 1 || out != "" || errOut != want {
 		t.Errorf("no reviewer list: exit %d, stdout %q, stderr %q; want exit 1, nothing, %q", code, out, errOut, want)
