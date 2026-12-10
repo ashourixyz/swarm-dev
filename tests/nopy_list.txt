@@ -92,3 +92,4 @@ flow_holds_body python3
 flow_idle_slots_body python3
 flow_test_runs_body python3
 flow_panes_body python3
+flow_cost_body python3

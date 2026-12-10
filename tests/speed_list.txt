@@ -58,3 +58,4 @@ watch_waiting
 where
 flow_run_times
 finished_story_merge
+flow_cost
