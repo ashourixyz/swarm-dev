@@ -31,20 +31,20 @@ P="${ROOT}/p"; mkdir -p "${P}/.swarm" "${P}/docs/stories"; git -C "${P}" init -q
 EV="${P}/.swarm/events.tsv"
 sw() { (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" "$@"); }
 lines() { if [[ -f "${EV}" ]]; then wc -l < "${EV}" | tr -d ' '; else echo 0; fi; }
-# The kinds, read from swarm.sh's INTERVENE_KINDS, so this test counts what intervene does.
-KINDS="$(sed -n 's/^INTERVENE_KINDS="\(.*\)"$/\1/p' "${REPO}/bin/swarm.sh")"
-check "swarm.sh names the two kinds" "${KINDS}" "lead-hand user-caught"
-CAUSES="$(sed -n 's/^INTERVENE_CAUSES="\(.*\)"$/\1/p' "${REPO}/bin/swarm.sh")"
-check "swarm.sh names the causes" "$(wc -w <<< "${CAUSES}" | tr -d ' ')" 23
 # outcome() and fields() of events.tsv's last line, read by bin/lib/events_outcome.py.
 last_line() { python3 -c 'import csv, sys; sys.path.insert(0, sys.argv[1]); import events_outcome as e; row = list(csv.reader(open(sys.argv[2]), delimiter="\t"))[-1]; print(e.outcome(row)); print(" ".join("%s=%s" % kv for kv in sorted(e.fields(row).items())))' "${REPO}/bin/lib" "${EV}" | no_version; }
 
-rc=0; sw intervene lead-typo flaky-test "typed into a pane" >/dev/null 2>&1 || rc=$?
+# The kinds and the causes, read from the lists intervene's refusals give, so this test counts what
+# intervene accepts.
+rc=0; out="$(sw intervene lead-typo flaky-test "typed into a pane" 2>&1)" || rc=$?
 check "intervene with an unknown kind fails" "${rc}" 1
 check "intervene with an unknown kind logs nothing" "$(lines)" 0
+KINDS="$(sed -n "s/^swarm: intervene: the kind must be one of \(.*\), not 'lead-typo'\$/\1/p" <<< "${out}")"
+check "swarm.sh names the two kinds" "${KINDS}" "lead-hand user-caught"
 rc=0; out="$(sw intervene lead-hand flaky-tests "a test failed twice" 2>&1)" || rc=$?
 check "intervene with an unknown cause fails and logs nothing" "${rc} $(lines)" "1 0"
-check "its error lists every cause" "$(grep -cF -- "${CAUSES}" <<< "${out}")" 1
+CAUSES="$(sed -n "s/^swarm: intervene: the cause must be one of \(.*\), not 'flaky-tests': .*\$/\1/p" <<< "${out}")"
+check "swarm.sh names the causes" "$(wc -w <<< "${CAUSES}" | tr -d ' ')" 23
 check "its error lists hold and budget" "$(grep -cE -- ' hold budget other, not' <<< "${out}")" 1
 rc=0; sw intervene user-caught other "  " >/dev/null 2>&1 || rc=$?
 check "intervene with an empty line fails and logs nothing" "${rc} $(lines)" "1 0"
@@ -71,14 +71,14 @@ check "intervene fails when it cannot write events.tsv, and logs nothing" "${rc}
 check "it says nothing was logged" "$(grep -c 'nothing was logged' <<< "${out}") $(grep -c '^logged:' <<< "${out}")" "1 0"
 
 # review-stopped: a review the lead started again by hand. In a project of its own, so the counts below stay.
-# Without review-stopped in INTERVENE_CAUSES, intervene refuses the cause and logs nothing.
+# Without review-stopped in swarm.sh's causes, intervene refuses the cause and logs nothing.
 lines2() { if [[ -f "${P2}/.swarm/events.tsv" ]]; then wc -l < "${P2}/.swarm/events.tsv" | tr -d ' '; else echo 0; fi; }
 P2="${ROOT}/p2"; mkdir -p "${P2}/.swarm" "${P2}/docs/stories"; git -C "${P2}" init -q; touch "${P2}/docs/stories/README.md"
 (cd "${P2}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" intervene lead-hand review-stopped "restarted a review that stopped on a moved head" >/dev/null 2>&1) || true
 check "intervene lead-hand review-stopped logs one incident with cause=review-stopped" \
   "$(lines2) $(cut -f2,3 "${P2}/.swarm/events.tsv" 2>/dev/null) $(grep -c 'cause=review-stopped' "${P2}/.swarm/events.tsv" 2>/dev/null || true)" $'1 incident\t- 1'
 # hold (a story held back by hand) and budget (work paused for the GitHub API or usage budget): without
-# them in INTERVENE_CAUSES, intervene refuses each and logs nothing, so the retro could not count them.
+# them in swarm.sh's causes, intervene refuses each and logs nothing, so the retro could not count them.
 for c in hold budget; do
   (cd "${P2}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" intervene lead-hand "${c}" "a ${c} line" >/dev/null 2>&1) || true
 done
