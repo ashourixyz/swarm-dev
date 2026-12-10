@@ -13,9 +13,14 @@ tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${tmp}"' EXIT
 export CLAUDE_CONFIG_DIR="${tmp}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 
-roles="$(sed -n 's/^ROLE_GROUPS="\(.*\)"$/\1/p' "${SWARM}")"
-[[ -n "${roles}" ]] || { echo "FAIL no ROLE_GROUPS line in ${SWARM}"; exit 1; }
-roles="$(tr ' ' '\n' <<< "${roles}" | sed 's/^[^:]*://' | tr ',' '\n')"
+# The test's own project, so `swarm.sh policy` runs from outside the repo.
+mkdir -p "${tmp}/docs/stories" "${tmp}/.claude/swarm"
+printf '%s\n' "sonnet_share = 4" "escalate_after = 2" > "${tmp}/.claude/swarm/config"
+swarm() { (cd "${tmp}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" "$@" 2>&1); }
+
+# The roles come from the die text of an unknown role, which lists roles(): "unknown role 'x' (a b c)".
+roles="$({ swarm policy no-such-role || true; } | sed -n "s/^.*unknown role 'no-such-role' (\(.*\))\$/\1/p" | tr ' ' '\n')"
+[[ -n "${roles}" ]] || { echo "FAIL swarm.sh policy no-such-role listed no roles"; exit 1; }
 
 reached=""   # one role per line
 # shellcheck disable=SC2016 # the backticks are Markdown's, matched literally
@@ -33,12 +38,10 @@ reached+=$'\n'"$(cat "${SWARM}" "${REPO}"/bin/lib/*.sh | grep -v '^[[:space:]]*#
 
 # _role for one fixture story per arm of story_role. With sonnet_share = 4, slug e4-f marked easy: true
 # lands in the code-sonnet sample and slug e4-a does not. escalate_after is set too, so its default can change.
-mkdir -p "${tmp}/docs/stories" "${tmp}/.claude/swarm"
-printf '%s\n' "sonnet_share = 4" "escalate_after = 2" > "${tmp}/.claude/swarm/config"
 story() { # <slug> <front-matter line>... — write the story, add its _role to reached
   local s="$1" out; shift
   { echo ---; echo "status: ready"; printf '%s\n' "$@"; echo ---; } > "${tmp}/docs/stories/${s}.md"
-  if ! out="$(cd "${tmp}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" _role "${s}" 2>&1)"; then
+  if ! out="$(swarm _role "${s}")"; then
     echo "FAIL _role ${s} ($*) failed: ${out}"; exit 1
   fi
   reached+=$'\n'"${out}"
@@ -51,16 +54,21 @@ story a "kind: chore"
 story a "kind: code" "attempts: 2"
 
 fails=0
+# Every role swarm.sh lists is one policy answers for, as "<cli> <model> <effort>". A role in
+# ROLE_GROUPS with no policy arm, or a policy arm the list lacks, fails here.
+for r in ${roles}; do
+  if out="$(swarm policy "${r}")" && [[ "${out}" =~ ^[a-z]+\ [a-z0-9.-]+\ [a-z]+$ ]]; then
+    echo "ok   swarm.sh policy ${r} prints ${out}"
+  else echo "FAIL ${r}: swarm.sh policy ${r} should print '<cli> <model> <effort>', got '${out}'"; fails=$((fails + 1)); fi
+done
 # /epic's reviewer is epic-review, /hld's roles are hld and hld-review, and /plan-hld's decomposer is
-# hld-lead: each is in ROLE_GROUPS and policy, and `swarm.sh policy` answers for it.
-pol="$(sed -n '/^policy() {$/,/^}$/p' "${SWARM}")"
+# hld-lead: each is listed, and `swarm.sh policy` answers for it.
 for rp in "epic-review:claude fable xhigh" "hld:claude fable high" "hld-review:claude fable xhigh" \
   "hld-lead:claude fable xhigh"; do
   r="${rp%%:*}"; out=""
-  if grep -qx -- "${r}" <<< "${roles}" && grep -q "^ *${r})" <<< "${pol}" \
-    && out="$(cd "${tmp}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" policy "${r}" 2>&1)" && [[ "${out}" == "${rp#*:}" ]]; then
-    echo "ok   ${r} is in ROLE_GROUPS and policy, and swarm.sh policy ${r} prints ${out}"
-  else echo "FAIL ${r}: want it in ROLE_GROUPS and policy, and swarm.sh policy ${r} to print '${rp#*:}', got '${out}'"; fails=$((fails + 1)); fi
+  if grep -qx -- "${r}" <<< "${roles}" && out="$(swarm policy "${r}")" && [[ "${out}" == "${rp#*:}" ]]; then
+    echo "ok   ${r} is listed, and swarm.sh policy ${r} prints ${out}"
+  else echo "FAIL ${r}: want it listed, and swarm.sh policy ${r} to print '${rp#*:}', got '${out}'"; fails=$((fails + 1)); fi
 done
 for r in ${roles}; do
   if grep -qx -- "${r}" <<< "${reached}"; then

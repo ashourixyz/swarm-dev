@@ -1,0 +1,464 @@
+git	open_item	stories/after-committed-lead.md	true
+git	open_parents	stories/after-committed-lead.md	
+git	blocked_why	stories/after-committed-lead.md	by hand: no depends_on
+git	lead_blocked	stories/after-committed-lead.md	false
+git	open_deps		
+git	open_item	stories/after-never-lead.md	true
+git	open_parents	stories/after-never-lead.md	
+git	blocked_why	stories/after-never-lead.md	by hand: no depends_on
+git	lead_blocked	stories/after-never-lead.md	false
+git	open_deps		
+git	open_item	stories/after-rescope-lead.md	true
+git	open_parents	stories/after-rescope-lead.md	
+git	blocked_why	stories/after-rescope-lead.md	by hand: no depends_on
+git	lead_blocked	stories/after-rescope-lead.md	false
+git	open_deps		
+git	open_item	stories/after-uncommitted-lead.md	true
+git	open_parents	stories/after-uncommitted-lead.md	
+git	blocked_why	stories/after-uncommitted-lead.md	by hand: no depends_on
+git	lead_blocked	stories/after-uncommitted-lead.md	false
+git	open_deps		
+git	open_item	stories/after-with-done-code.md	false
+git	open_parents	stories/after-with-done-code.md	
+git	blocked_why	stories/after-with-done-code.md	by hand: no depends_on
+git	lead_blocked	stories/after-with-done-code.md	false
+git	open_deps		
+git	open_item	stories/after-with-done-lead.md	true
+git	open_parents	stories/after-with-done-lead.md	
+git	blocked_why	stories/after-with-done-lead.md	by hand: no depends_on
+git	lead_blocked	stories/after-with-done-lead.md	false
+git	open_deps		
+git	open_item	stories/blocked-comment.md	true
+git	open_parents	stories/blocked-comment.md	open-story
+git	blocked_why	stories/blocked-comment.md	by open-story
+git	lead_blocked	stories/blocked-comment.md	false
+git	open_deps	done-story  open-story	open-story
+git	open_item	stories/blocked-cr.md	true
+git	open_parents	stories/blocked-cr.md	open-story
+git	blocked_why	stories/blocked-cr.md	by open-story
+git	lead_blocked	stories/blocked-cr.md	false
+git	open_deps	open-story	open-story
+git	open_item	stories/blocked-crlf-dep.md	true
+git	open_parents	stories/blocked-crlf-dep.md	crlf-done
+git	blocked_why	stories/blocked-crlf-dep.md	by crlf-done
+git	lead_blocked	stories/blocked-crlf-dep.md	false
+git	open_deps	crlf-done	crlf-done
+git	open_item	stories/blocked-done-deps.md	true
+git	open_parents	stories/blocked-done-deps.md	
+git	blocked_why	stories/blocked-done-deps.md	its depends_on is finished: swarm.sh unblock readies it
+git	lead_blocked	stories/blocked-done-deps.md	false
+git	open_deps	done-story  state-done  missing-story	
+git	open_item	stories/blocked-graph.md	true
+git	open_parents	stories/blocked-graph.md	
+git	blocked_why	stories/blocked-graph.md	by split-open after-rescope after-never draft-after
+git	lead_blocked	stories/blocked-graph.md	false
+git	open_deps	split-open  split-closed  loop-a  self-loop  after-committed  after-uncommitted  after-rescope  after-never  after-with-done  draft-after	split-open after-rescope after-never draft-after
+git	open_item	stories/blocked-hand.md	true
+git	open_parents	stories/blocked-hand.md	
+git	blocked_why	stories/blocked-hand.md	by operator:x, which no agent builds
+git	lead_blocked	stories/blocked-hand.md	true
+git	open_deps	operator:x	operator:x
+git	open_item	stories/blocked-lead-kind.md	true
+git	open_parents	stories/blocked-lead-kind.md	lead-task
+git	blocked_why	stories/blocked-lead-kind.md	by lead-task, which no agent builds
+git	lead_blocked	stories/blocked-lead-kind.md	true
+git	open_deps	lead-task  done-story	lead-task
+git	open_item	stories/blocked-on-byhand.md	true
+git	open_parents	stories/blocked-on-byhand.md	byhand
+git	blocked_why	stories/blocked-on-byhand.md	by byhand operator:x, which no agent builds
+git	lead_blocked	stories/blocked-on-byhand.md	true
+git	open_deps	byhand  operator:x	byhand operator:x
+git	open_item	stories/blocked-on-epic.md	true
+git	open_parents	stories/blocked-on-epic.md	
+git	blocked_why	stories/blocked-on-epic.md	by wip-epic operator:x
+git	lead_blocked	stories/blocked-on-epic.md	false
+git	open_deps	wip-epic  operator:x	wip-epic operator:x
+git	open_item	stories/blocked-open.md	true
+git	open_parents	stories/blocked-open.md	open-story
+git	blocked_why	stories/blocked-open.md	by open-story
+git	lead_blocked	stories/blocked-open.md	false
+git	open_deps	open-story  done-story	open-story
+git	open_item	stories/blocked-stacked.md	true
+git	open_parents	stories/blocked-stacked.md	open-story
+git	blocked_why	stories/blocked-stacked.md	by open-story
+git	lead_blocked	stories/blocked-stacked.md	false
+git	open_deps	done-story open-story	open-story
+git	open_item	stories/byhand.md	true
+git	open_parents	stories/byhand.md	
+git	blocked_why	stories/byhand.md	by hand: no depends_on
+git	lead_blocked	stories/byhand.md	false
+git	open_deps		
+git	open_item	stories/child-story.md	true
+git	open_parents	stories/child-story.md	
+git	blocked_why	stories/child-story.md	by hand: no depends_on
+git	lead_blocked	stories/child-story.md	false
+git	open_deps		
+git	open_item	stories/crlf-done.md	true
+git	open_parents	stories/crlf-done.md	
+git	blocked_why	stories/crlf-done.md	by hand: no depends_on
+git	lead_blocked	stories/crlf-done.md	false
+git	open_deps		
+git	open_item	stories/deps-story.md	true
+git	open_parents	stories/deps-story.md	
+git	blocked_why	stories/deps-story.md	by hand: no depends_on
+git	lead_blocked	stories/deps-story.md	false
+git	open_deps		
+git	open_item	stories/done-story.md	false
+git	open_parents	stories/done-story.md	
+git	blocked_why	stories/done-story.md	by hand: no depends_on
+git	lead_blocked	stories/done-story.md	false
+git	open_deps		
+git	open_item	stories/draft-after-lead.md	true
+git	open_parents	stories/draft-after-lead.md	
+git	blocked_why	stories/draft-after-lead.md	by hand: no depends_on
+git	lead_blocked	stories/draft-after-lead.md	false
+git	open_deps		
+git	open_item	stories/epic-waits.md	true
+git	open_parents	stories/epic-waits.md	
+git	blocked_why	stories/epic-waits.md	its depends_on is finished, but its epic deps-epic waits on wip-epic
+git	lead_blocked	stories/epic-waits.md	false
+git	open_deps	done-story	
+git	open_item	stories/lead-task.md	true
+git	open_parents	stories/lead-task.md	
+git	blocked_why	stories/lead-task.md	by hand: no depends_on
+git	lead_blocked	stories/lead-task.md	false
+git	open_deps		
+git	open_item	stories/open-story.md	true
+git	open_parents	stories/open-story.md	
+git	blocked_why	stories/open-story.md	by hand: no depends_on
+git	lead_blocked	stories/open-story.md	false
+git	open_deps		
+git	open_item	stories/parents.md	true
+git	open_parents	stories/parents.md	open-story child-story
+git	blocked_why	stories/parents.md	by open-story child-story operator:x wip-epic
+git	lead_blocked	stories/parents.md	false
+git	open_deps	open-story  child-story  operator:x  done-story  wip-epic	open-story child-story operator:x wip-epic
+git	open_item	stories/state-done.md	false
+git	open_parents	stories/state-done.md	
+git	blocked_why	stories/state-done.md	by hand: no depends_on
+git	lead_blocked	stories/state-done.md	false
+git	open_deps		
+git	open_item	stories/wip-story.md	true
+git	open_parents	stories/wip-story.md	
+git	blocked_why	stories/wip-story.md	by hand: no depends_on
+git	lead_blocked	stories/wip-story.md	false
+git	open_deps		
+git	open_item	stories/missing.md	false
+git	open_item	epics/after-committed.md	false
+git	epic_after_only	epics/after-committed.md	true
+git	has_child_epics	after-committed	false
+git	epic_planned	after-committed	true
+git	epic_deleted_here	after-committed	false
+git	open_item	epics/after-never.md	true
+git	epic_after_only	epics/after-never.md	false
+git	has_child_epics	after-never	false
+git	epic_planned	after-never	false
+git	epic_deleted_here	after-never	false
+git	open_item	epics/after-rescope.md	true
+git	epic_after_only	epics/after-rescope.md	false
+git	has_child_epics	after-rescope	false
+git	epic_planned	after-rescope	false
+git	epic_deleted_here	after-rescope	false
+git	open_item	epics/after-uncommitted.md	false
+git	epic_after_only	epics/after-uncommitted.md	true
+git	has_child_epics	after-uncommitted	false
+git	epic_planned	after-uncommitted	true
+git	epic_deleted_here	after-uncommitted	true
+git	open_item	epics/after-with-done.md	false
+git	epic_after_only	epics/after-with-done.md	true
+git	has_child_epics	after-with-done	false
+git	epic_planned	after-with-done	true
+git	epic_deleted_here	after-with-done	false
+git	open_item	epics/child-done.md	false
+git	epic_after_only	epics/child-done.md	false
+git	has_child_epics	child-done	false
+git	epic_planned	child-done	false
+git	epic_deleted_here	child-done	false
+git	open_item	epics/child-open.md	true
+git	epic_after_only	epics/child-open.md	false
+git	has_child_epics	child-open	false
+git	epic_planned	child-open	true
+git	epic_deleted_here	child-open	false
+git	open_item	epics/deps-epic.md	true
+git	epic_after_only	epics/deps-epic.md	false
+git	has_child_epics	deps-epic	false
+git	epic_planned	deps-epic	true
+git	epic_deleted_here	deps-epic	false
+git	open_item	epics/done-epic.md	false
+git	epic_after_only	epics/done-epic.md	false
+git	has_child_epics	done-epic	false
+git	epic_planned	done-epic	false
+git	epic_deleted_here	done-epic	false
+git	open_item	epics/draft-after.md	true
+git	epic_after_only	epics/draft-after.md	false
+git	has_child_epics	draft-after	false
+git	epic_planned	draft-after	false
+git	epic_deleted_here	draft-after	false
+git	open_item	epics/loop-a.md	false
+git	epic_after_only	epics/loop-a.md	false
+git	has_child_epics	loop-a	false
+git	epic_planned	loop-a	false
+git	epic_deleted_here	loop-a	false
+git	open_item	epics/loop-b.md	false
+git	epic_after_only	epics/loop-b.md	false
+git	has_child_epics	loop-b	false
+git	epic_planned	loop-b	false
+git	epic_deleted_here	loop-b	false
+git	open_item	epics/open-epic.md	true
+git	epic_after_only	epics/open-epic.md	false
+git	has_child_epics	open-epic	true
+git	epic_planned	open-epic	true
+git	epic_deleted_here	open-epic	false
+git	open_item	epics/self-loop.md	false
+git	epic_after_only	epics/self-loop.md	false
+git	has_child_epics	self-loop	false
+git	epic_planned	self-loop	false
+git	epic_deleted_here	self-loop	false
+git	open_item	epics/split-closed.md	false
+git	epic_after_only	epics/split-closed.md	false
+git	has_child_epics	split-closed	false
+git	epic_planned	split-closed	false
+git	epic_deleted_here	split-closed	false
+git	open_item	epics/split-open.md	true
+git	epic_after_only	epics/split-open.md	false
+git	has_child_epics	split-open	true
+git	epic_planned	split-open	false
+git	epic_deleted_here	split-open	false
+git	open_item	epics/wip-epic.md	true
+git	epic_after_only	epics/wip-epic.md	false
+git	has_child_epics	wip-epic	false
+git	epic_planned	wip-epic	true
+git	epic_deleted_here	wip-epic	false
+git	open_deps	operator:x\tdone-story missing-story\nwip-epic	operator:x wip-epic
+nohist	open_item	stories/after-committed-lead.md	true
+nohist	open_parents	stories/after-committed-lead.md	
+nohist	blocked_why	stories/after-committed-lead.md	by hand: no depends_on
+nohist	lead_blocked	stories/after-committed-lead.md	false
+nohist	open_deps		
+nohist	open_item	stories/after-never-lead.md	true
+nohist	open_parents	stories/after-never-lead.md	
+nohist	blocked_why	stories/after-never-lead.md	by hand: no depends_on
+nohist	lead_blocked	stories/after-never-lead.md	false
+nohist	open_deps		
+nohist	open_item	stories/after-rescope-lead.md	true
+nohist	open_parents	stories/after-rescope-lead.md	
+nohist	blocked_why	stories/after-rescope-lead.md	by hand: no depends_on
+nohist	lead_blocked	stories/after-rescope-lead.md	false
+nohist	open_deps		
+nohist	open_item	stories/after-uncommitted-lead.md	true
+nohist	open_parents	stories/after-uncommitted-lead.md	
+nohist	blocked_why	stories/after-uncommitted-lead.md	by hand: no depends_on
+nohist	lead_blocked	stories/after-uncommitted-lead.md	false
+nohist	open_deps		
+nohist	open_item	stories/after-with-done-code.md	false
+nohist	open_parents	stories/after-with-done-code.md	
+nohist	blocked_why	stories/after-with-done-code.md	by hand: no depends_on
+nohist	lead_blocked	stories/after-with-done-code.md	false
+nohist	open_deps		
+nohist	open_item	stories/after-with-done-lead.md	true
+nohist	open_parents	stories/after-with-done-lead.md	
+nohist	blocked_why	stories/after-with-done-lead.md	by hand: no depends_on
+nohist	lead_blocked	stories/after-with-done-lead.md	false
+nohist	open_deps		
+nohist	open_item	stories/blocked-comment.md	true
+nohist	open_parents	stories/blocked-comment.md	open-story
+nohist	blocked_why	stories/blocked-comment.md	by open-story
+nohist	lead_blocked	stories/blocked-comment.md	false
+nohist	open_deps	done-story  open-story	open-story
+nohist	open_item	stories/blocked-cr.md	true
+nohist	open_parents	stories/blocked-cr.md	open-story
+nohist	blocked_why	stories/blocked-cr.md	by open-story
+nohist	lead_blocked	stories/blocked-cr.md	false
+nohist	open_deps	open-story	open-story
+nohist	open_item	stories/blocked-crlf-dep.md	true
+nohist	open_parents	stories/blocked-crlf-dep.md	crlf-done
+nohist	blocked_why	stories/blocked-crlf-dep.md	by crlf-done
+nohist	lead_blocked	stories/blocked-crlf-dep.md	false
+nohist	open_deps	crlf-done	crlf-done
+nohist	open_item	stories/blocked-done-deps.md	true
+nohist	open_parents	stories/blocked-done-deps.md	
+nohist	blocked_why	stories/blocked-done-deps.md	its depends_on is finished: swarm.sh unblock readies it
+nohist	lead_blocked	stories/blocked-done-deps.md	false
+nohist	open_deps	done-story  state-done  missing-story	
+nohist	open_item	stories/blocked-graph.md	true
+nohist	open_parents	stories/blocked-graph.md	
+nohist	blocked_why	stories/blocked-graph.md	by split-open draft-after
+nohist	lead_blocked	stories/blocked-graph.md	false
+nohist	open_deps	split-open  split-closed  loop-a  self-loop  after-committed  after-uncommitted  after-rescope  after-never  after-with-done  draft-after	split-open draft-after
+nohist	open_item	stories/blocked-hand.md	true
+nohist	open_parents	stories/blocked-hand.md	
+nohist	blocked_why	stories/blocked-hand.md	by operator:x, which no agent builds
+nohist	lead_blocked	stories/blocked-hand.md	true
+nohist	open_deps	operator:x	operator:x
+nohist	open_item	stories/blocked-lead-kind.md	true
+nohist	open_parents	stories/blocked-lead-kind.md	lead-task
+nohist	blocked_why	stories/blocked-lead-kind.md	by lead-task, which no agent builds
+nohist	lead_blocked	stories/blocked-lead-kind.md	true
+nohist	open_deps	lead-task  done-story	lead-task
+nohist	open_item	stories/blocked-on-byhand.md	true
+nohist	open_parents	stories/blocked-on-byhand.md	byhand
+nohist	blocked_why	stories/blocked-on-byhand.md	by byhand operator:x, which no agent builds
+nohist	lead_blocked	stories/blocked-on-byhand.md	true
+nohist	open_deps	byhand  operator:x	byhand operator:x
+nohist	open_item	stories/blocked-on-epic.md	true
+nohist	open_parents	stories/blocked-on-epic.md	
+nohist	blocked_why	stories/blocked-on-epic.md	by wip-epic operator:x
+nohist	lead_blocked	stories/blocked-on-epic.md	false
+nohist	open_deps	wip-epic  operator:x	wip-epic operator:x
+nohist	open_item	stories/blocked-open.md	true
+nohist	open_parents	stories/blocked-open.md	open-story
+nohist	blocked_why	stories/blocked-open.md	by open-story
+nohist	lead_blocked	stories/blocked-open.md	false
+nohist	open_deps	open-story  done-story	open-story
+nohist	open_item	stories/blocked-stacked.md	true
+nohist	open_parents	stories/blocked-stacked.md	open-story
+nohist	blocked_why	stories/blocked-stacked.md	by open-story
+nohist	lead_blocked	stories/blocked-stacked.md	false
+nohist	open_deps	done-story open-story	open-story
+nohist	open_item	stories/byhand.md	true
+nohist	open_parents	stories/byhand.md	
+nohist	blocked_why	stories/byhand.md	by hand: no depends_on
+nohist	lead_blocked	stories/byhand.md	false
+nohist	open_deps		
+nohist	open_item	stories/child-story.md	true
+nohist	open_parents	stories/child-story.md	
+nohist	blocked_why	stories/child-story.md	by hand: no depends_on
+nohist	lead_blocked	stories/child-story.md	false
+nohist	open_deps		
+nohist	open_item	stories/crlf-done.md	true
+nohist	open_parents	stories/crlf-done.md	
+nohist	blocked_why	stories/crlf-done.md	by hand: no depends_on
+nohist	lead_blocked	stories/crlf-done.md	false
+nohist	open_deps		
+nohist	open_item	stories/deps-story.md	true
+nohist	open_parents	stories/deps-story.md	
+nohist	blocked_why	stories/deps-story.md	by hand: no depends_on
+nohist	lead_blocked	stories/deps-story.md	false
+nohist	open_deps		
+nohist	open_item	stories/done-story.md	false
+nohist	open_parents	stories/done-story.md	
+nohist	blocked_why	stories/done-story.md	by hand: no depends_on
+nohist	lead_blocked	stories/done-story.md	false
+nohist	open_deps		
+nohist	open_item	stories/draft-after-lead.md	true
+nohist	open_parents	stories/draft-after-lead.md	
+nohist	blocked_why	stories/draft-after-lead.md	by hand: no depends_on
+nohist	lead_blocked	stories/draft-after-lead.md	false
+nohist	open_deps		
+nohist	open_item	stories/epic-waits.md	true
+nohist	open_parents	stories/epic-waits.md	
+nohist	blocked_why	stories/epic-waits.md	its depends_on is finished, but its epic deps-epic waits on wip-epic
+nohist	lead_blocked	stories/epic-waits.md	false
+nohist	open_deps	done-story	
+nohist	open_item	stories/lead-task.md	true
+nohist	open_parents	stories/lead-task.md	
+nohist	blocked_why	stories/lead-task.md	by hand: no depends_on
+nohist	lead_blocked	stories/lead-task.md	false
+nohist	open_deps		
+nohist	open_item	stories/open-story.md	true
+nohist	open_parents	stories/open-story.md	
+nohist	blocked_why	stories/open-story.md	by hand: no depends_on
+nohist	lead_blocked	stories/open-story.md	false
+nohist	open_deps		
+nohist	open_item	stories/parents.md	true
+nohist	open_parents	stories/parents.md	open-story child-story
+nohist	blocked_why	stories/parents.md	by open-story child-story operator:x wip-epic
+nohist	lead_blocked	stories/parents.md	false
+nohist	open_deps	open-story  child-story  operator:x  done-story  wip-epic	open-story child-story operator:x wip-epic
+nohist	open_item	stories/state-done.md	false
+nohist	open_parents	stories/state-done.md	
+nohist	blocked_why	stories/state-done.md	by hand: no depends_on
+nohist	lead_blocked	stories/state-done.md	false
+nohist	open_deps		
+nohist	open_item	stories/wip-story.md	true
+nohist	open_parents	stories/wip-story.md	
+nohist	blocked_why	stories/wip-story.md	by hand: no depends_on
+nohist	lead_blocked	stories/wip-story.md	false
+nohist	open_deps		
+nohist	open_item	stories/missing.md	false
+nohist	open_item	epics/after-committed.md	false
+nohist	epic_after_only	epics/after-committed.md	true
+nohist	has_child_epics	after-committed	false
+nohist	epic_planned	after-committed	true
+nohist	epic_deleted_here	after-committed	false
+nohist	open_item	epics/after-never.md	false
+nohist	epic_after_only	epics/after-never.md	true
+nohist	has_child_epics	after-never	false
+nohist	epic_planned	after-never	true
+nohist	epic_deleted_here	after-never	false
+nohist	open_item	epics/after-rescope.md	false
+nohist	epic_after_only	epics/after-rescope.md	true
+nohist	has_child_epics	after-rescope	false
+nohist	epic_planned	after-rescope	true
+nohist	epic_deleted_here	after-rescope	false
+nohist	open_item	epics/after-uncommitted.md	false
+nohist	epic_after_only	epics/after-uncommitted.md	true
+nohist	has_child_epics	after-uncommitted	false
+nohist	epic_planned	after-uncommitted	true
+nohist	epic_deleted_here	after-uncommitted	false
+nohist	open_item	epics/after-with-done.md	false
+nohist	epic_after_only	epics/after-with-done.md	true
+nohist	has_child_epics	after-with-done	false
+nohist	epic_planned	after-with-done	true
+nohist	epic_deleted_here	after-with-done	false
+nohist	open_item	epics/child-done.md	false
+nohist	epic_after_only	epics/child-done.md	false
+nohist	has_child_epics	child-done	false
+nohist	epic_planned	child-done	true
+nohist	epic_deleted_here	child-done	false
+nohist	open_item	epics/child-open.md	true
+nohist	epic_after_only	epics/child-open.md	false
+nohist	has_child_epics	child-open	false
+nohist	epic_planned	child-open	true
+nohist	epic_deleted_here	child-open	false
+nohist	open_item	epics/deps-epic.md	true
+nohist	epic_after_only	epics/deps-epic.md	false
+nohist	has_child_epics	deps-epic	false
+nohist	epic_planned	deps-epic	true
+nohist	epic_deleted_here	deps-epic	false
+nohist	open_item	epics/done-epic.md	false
+nohist	epic_after_only	epics/done-epic.md	false
+nohist	has_child_epics	done-epic	false
+nohist	epic_planned	done-epic	true
+nohist	epic_deleted_here	done-epic	false
+nohist	open_item	epics/draft-after.md	true
+nohist	epic_after_only	epics/draft-after.md	false
+nohist	has_child_epics	draft-after	false
+nohist	epic_planned	draft-after	true
+nohist	epic_deleted_here	draft-after	false
+nohist	open_item	epics/loop-a.md	false
+nohist	epic_after_only	epics/loop-a.md	false
+nohist	has_child_epics	loop-a	false
+nohist	epic_planned	loop-a	true
+nohist	epic_deleted_here	loop-a	false
+nohist	open_item	epics/loop-b.md	false
+nohist	epic_after_only	epics/loop-b.md	false
+nohist	has_child_epics	loop-b	false
+nohist	epic_planned	loop-b	true
+nohist	epic_deleted_here	loop-b	false
+nohist	open_item	epics/open-epic.md	true
+nohist	epic_after_only	epics/open-epic.md	false
+nohist	has_child_epics	open-epic	true
+nohist	epic_planned	open-epic	true
+nohist	epic_deleted_here	open-epic	false
+nohist	open_item	epics/self-loop.md	false
+nohist	epic_after_only	epics/self-loop.md	false
+nohist	has_child_epics	self-loop	false
+nohist	epic_planned	self-loop	true
+nohist	epic_deleted_here	self-loop	false
+nohist	open_item	epics/split-closed.md	false
+nohist	epic_after_only	epics/split-closed.md	false
+nohist	has_child_epics	split-closed	false
+nohist	epic_planned	split-closed	true
+nohist	epic_deleted_here	split-closed	false
+nohist	open_item	epics/split-open.md	true
+nohist	epic_after_only	epics/split-open.md	false
+nohist	has_child_epics	split-open	true
+nohist	epic_planned	split-open	true
+nohist	epic_deleted_here	split-open	false
+nohist	open_item	epics/wip-epic.md	true
+nohist	epic_after_only	epics/wip-epic.md	false
+nohist	has_child_epics	wip-epic	false
+nohist	epic_planned	wip-epic	true
+nohist	epic_deleted_here	wip-epic	false
+nohist	open_deps	operator:x\tdone-story missing-story\nwip-epic	operator:x wip-epic

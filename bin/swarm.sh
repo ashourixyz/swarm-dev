@@ -23,6 +23,8 @@
 #   swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr-url> <text>  log one review finding that was fixed (or, --declined, declined for <reason>: out-of-scope, nit, wrong or deferred, with --because the builder's own reason in one line; or, --filed, a declined out-of-scope or deferred one filed as a story, so next stops offering it), by its kind and the reviewer that raised it: codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic, or escaped for a defect found after its PR merged, and with --round the review round it came from, 0 for a plan or board PR (the outer loop)
 #   swarm.sh intervene <kind> <cause> "<one line>"          log a time a person had to step in, as an incident line: lead-hand (the lead acted by hand where a command should have) or user-caught (the user found a problem first), and why, one of INTERVENE_CAUSES
 #   swarm.sh hold <slug> <why>                              log that a conductor held a ready story back this wave, and why (what it clashes with and the shared files, or the other reason), as a hold line with outcome ok (<why>); refused for a story whose PR was closed unmerged, which is the lead's
+#   swarm.sh hold --lead <slug> <why>                       the lead's hold: keep a story on the board out of unblock --startable, story, restart and step-up until hold --release, logged as a hold line with outcome lead (<why>); a close of its builder counts no attempt and starts no step-up, and next and status list it as a lead-hold: line
+#   swarm.sh hold --release <slug>                          lift the lead's hold on a story, logged as a hold line with outcome released; refused for a story under none
 #   swarm.sh lessons [--all]                                moved: prints that recurring kinds are in outcomes' recurring block
 #   swarm.sh next                                           the chain's next step, read from the board (resumable)
 #   swarm.sh status [--all]                                 agents that need a look, stacked builds whose parent moved or merged, what waits on you, and the next step
@@ -816,13 +818,33 @@ intervene() {
 # ok (<why>). Its only line, as intervene's (target !), so a slug that is not a ready story logs nothing.
 # A story whose last event is reconcile's reopen is refused: a hold line after it would drop the
 # (its PR <url> was closed unmerged) mark unblock --startable reads from that event.
+# hold --lead <slug> <why> and hold --release <slug> are the lead's hold, which the binary's _hold
+# (cmd/swarm/hold.go) logs and reads; last_event skips its lines, so they drop no reopen mark.
 hold() {
+  case "${1:-}" in
+    --lead) binary_run _hold --lead "${2:-}" "${*:3}"; return ;;
+    --release) [[ $# -eq 2 ]] || die "hold --release: takes one slug (swarm.sh hold --release <slug>)"
+      binary_run _hold --release "$2"; return ;;
+  esac
+  set -- "${1:-}" "${*:2}"
   [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "hold: bad slug '$1': swarm.sh hold <slug> <why>"
   [[ -f "${BOARD}/stories/$1.md" && "$(get_fm "${BOARD}/stories/$1.md" status)" == ready ]] || die "hold: $1 is not a ready story on the board"
   [[ "$(last_event "$1")" != $'reconcile\tok (reopened)' ]] || die "hold: $1's PR was closed unmerged; it is the lead's: list it in your report"
   [[ -n "${2//[[:space:]]/}" ]] || die "hold: say why: swarm.sh hold $1 '<why>'"
   append_event hold "$1" "ok ($2)" || die "hold: could not write ${EVENTS_LOG}; nothing was logged"
   echo "logged: hold $1: $2"
+}
+
+# under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
+# LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
+# cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
+LEAD_HOLD_WHY=""; LEAD_HOLD_NONE=4
+under_lead_hold() {
+  local rc=0
+  LEAD_HOLD_WHY="$(binary_run _hold --why "$1" 2>/dev/null)" || rc=$?
+  [[ ${rc} == 0 || ${rc} == "${LEAD_HOLD_NONE}" ]] \
+    || die "$2: the lead's holds in ${EVENTS_LOG} could not be read (exit ${rc}), so whether $1 is held is not known; nothing was done"
+  [[ ${rc} == 0 ]]
 }
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
@@ -885,7 +907,7 @@ dispatch() {
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
     intervene) intervene "$@" ;;
-    hold)   hold "${1:-}" "${*:2}" ;;
+    hold)   hold "$@" ;;
     lessons) [[ $# -eq 0 || ( $# -eq 1 && "$1" == --all ) ]] || die "usage: swarm.sh lessons [--all]"
             moved lessons "outcomes' recurring block" "outcomes [--since YYYY-MM-DD]" ;;
     features) moved features "flow's features section" "flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]" ;;
