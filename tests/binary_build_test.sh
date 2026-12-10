@@ -47,7 +47,7 @@ main_go() {
   local f="$1/cmd/swarm/main.go"
   case "$2" in
     raw:*) printf '%s\n' "${2#raw:}" > "${f}" ;;
-    *) printf 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("%s") }\n' "$2" > "${f}" ;;
+    *) stub_main_go "$2" "${SWARMDEV_BIN}" > "${f}" ;;
   esac
 }
 # checkout <dir> <word> — a copy of the plugin with the config marker, a main.go printing <word>, a .go
@@ -126,7 +126,9 @@ for f in internal/stub/stub.go go.mod; do
 done
 
 # SWARMDEV_BIN set in the checkout, with a newer .go file: the named binary runs, and nothing builds.
-printf '#!/bin/sh\necho named\n' > "${ROOT}/named"; chmod +x "${ROOT}/named"
+# It hands load_settings' _settings-load to make test's binary, as stub_main_go's stub does.
+# shellcheck disable=SC2016 # the $1 and $@ are the stand-in script's own
+printf '#!/bin/sh\n[ "$1" = _settings-load ] && exec "%s" "$@"\necho named\n' "${SWARMDEV_BIN}" > "${ROOT}/named"; chmod +x "${ROOT}/named"
 touch -t "${NEW}" "${C}/cmd/swarm/main.go"
 sw "${C}" "${GOPATH_RUN}" "SWARMDEV_BIN=${ROOT}/named"
 check "SWARMDEV_BIN set: the named binary runs" "0|named" "${rc}|${out}"

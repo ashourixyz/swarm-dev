@@ -429,39 +429,31 @@ fi
 
 # Settings: one file per key in bin/settings/, named <NNN>-<key>, so two PRs that each add a setting
 # touch only their own files. Each holds `default: <value>`, `check: <kind>` and `row: <its line in the
-# settings table>`; internal/config reads the same files. load_settings reads them in name order,
-# which is CONFIG_KEYS' order, and sets CFG_<key> (the value), SRC_<key> (where it came from),
-# CHECK_<key> (how load_config checks a value) and ROW_<key> (what `config --table` prints). A check is `positive`, `non-negative`,
-# `one of <word>...`, or `code` for a key load_config's case has an arm for. It reads with builtins
-# only, so a setting adds no process start.
+# settings table>`. The binary's _settings-load (cmd/swarm/settings_load.go, its rules in internal/config)
+# reads them from disk in name order, which is CONFIG_KEYS' order, refuses a bad file with one line naming
+# it, and prints four lines a setting: its key, default, check and row. load_settings sets CFG_<key> (the
+# value), SRC_<key> (where it came from), CHECK_<key> (how load_config checks a value) and ROW_<key>
+# (what `config --table` prints) from them. A check is `positive`, `non-negative`, `one of <word>...`,
+# or `code` for a key load_config's case has an arm for. A new setting needs no change here.
+# It runs before the frame exists, so the call passes no die file a parent binary_run exported. It keeps
+# the binary's path in BINARY_EXE_PATH (bin/lib/binary.sh), so the call checks the binary only here.
 SETTINGS_DIR="${SWARM_HOME}/bin/settings"
 load_settings() {
-  local LC_ALL=C f key line def chk row
+  local bin out key def chk row
+  bin="$(binary_exe 2>&1)" || die "${bin}"
+  [[ "${bin}" != /* ]] || BINARY_EXE_PATH="${bin}"
+  out="$(SWARMDEV_DIE_FILE="" "${bin}" _settings-load "${SETTINGS_DIR}")" || exit 1
   CONFIG_KEYS=""
-  for f in "${SETTINGS_DIR}"/[0-9][0-9][0-9]-*; do
-    [[ -f "${f}" ]] || die "${SETTINGS_DIR}: no settings: each is a file <NNN>-<key>"
-    key="${f##*/}"; key="${key#*-}"
-    [[ "${key}" =~ ^[a-z_]+$ ]] || die "${f}: a setting's name is lowercase letters and _, not '${key}'"
-    [[ " ${CONFIG_KEYS} " != *" ${key} "* ]] || die "${f}: ${key} has another file in ${SETTINGS_DIR}"
-    def="" chk="" row=""
-    while IFS= read -r line || [[ -n "${line}" ]]; do
-      case "${line}" in
-        default:*) def="${line#default:}"; def="${def# }" ;;
-        check:*) chk="${line#check: }" ;;
-        row:*) row="${line#row: }" ;;
-      esac
-    done < "${f}"
-    [[ "${row}" == "| \`${key}\` | "*" |" ]] || die "${f}: its row must be the table's line for ${key}: | \`${key}\` | <default> | <what it does> |"   # loose-match: ok key is only [a-z_], checked above
-    case "${chk}" in
-      positive|non-negative|code|"one of "?*) ;;
-      *) die "${f}: check must be positive, non-negative, one of <words> or code, not '${chk}'" ;;
-    esac
+  # From a process substitution, not read <<<: bash 3.2 writes a here-string to a temp file, which a
+  # read-only TMPDIR refuses, and splitting with expansions took 90 ms.
+  while IFS= read -r key && IFS= read -r def && IFS= read -r chk && IFS= read -r row; do
     printf -v "CFG_${key}" '%s' "${def}"
     printf -v "SRC_${key}" default
     printf -v "CHECK_${key}" '%s' "${chk}"
     printf -v "ROW_${key}" '%s' "${row}"
     CONFIG_KEYS+="${CONFIG_KEYS:+ }${key}"
-  done
+  done < <(printf '%s\n' "${out}")
+  [[ -n "${CONFIG_KEYS}" ]] || die "${bin} _settings-load printed no settings: it is not this copy's swarm binary"
 }
 load_settings
 # Keys an older swarm-dev read: a config that sets one still loads, with a warning, whatever its value.
@@ -1117,7 +1109,8 @@ codex_story_prompt() {
   [[ -n "${done_when}" ]] || return 1
   from_review="$(story_items "$2" 'From review')"
   [[ -z "${from_review}" ]] || from_review=$'\n\nIts From review:\n'"${from_review}"
-  # The binary prints the list (cmd/swarm/declines.go). With no binary, its die ends only this $(...):
+  # The binary prints the list (cmd/swarm/declines.go). With no binary (one gone since load_settings ran
+  # it), its die ends only this $(...):
   # the prompt goes out with no list, and stderr has the binary's line.
   [[ -z "${SWARM_PR:-}" ]] \
     || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
