@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, which runs the binary's
-# _reader contents, and the three that read through it: merge --board's epic guard (merge_read),
-# swarm.sh grants (pr_hld) and merge --release (release_check). The reader's own checks run swarm.sh
-# _reader contents from the project, sourcing nothing. On merge_fixture.sh, with a stub of gh's contents
-# API in front of its gh: a read of
+# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the three that read
+# through it: merge --board's epic guard (merge_read), swarm.sh grants (pr_hld) and merge --release
+# (release_check). On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
 # <path> at <ref> answers ${FX}/ct/<ref as gh was asked for it>/<path as gh was asked for it>, byte for
 # byte; with .500 beside it a 500, and with neither a 404, each with a JSON body on stdout as gh prints
 # one. Each read logs "<ref> <path>", as gh was asked for them, to ${FX}/asked. With ${FX}/gone.fail,

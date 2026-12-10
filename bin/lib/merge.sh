@@ -358,14 +358,14 @@ merge_grant() {
 }
 
 # pr_contents <owner/repo> <ref> <path> [wait] — <path> at <ref> (a branch or a SHA), its bytes on stdout,
-# through gh's contents API, both URL-quoted; fails 1 when it is absent there (HTTP 404) and 2 on any
-# other failure, with gh's error on stderr and nothing on stdout. With <wait>, the read stops after that
-# many seconds (at least 1) and fails 2, saying so on stderr: without it a hung gh hangs the caller. The
-# binary's _reader contents reads it (cmd/swarm/reader_contents.go, the rules in internal/merge's
-# Contents) and exits 3 (absent) for an absent file. Every other non-zero exit is 2, binary_run's own
+# through gh's contents API, both URL-quoted, read by the binary's _reader contents
+# (cmd/swarm/reader_contents.go, the rules in internal/merge's Contents). The form exits 3 for a file
+# absent there (HTTP 404), and pr_contents fails 1. Every other non-zero exit fails 2, binary_run's own
 # die (exit 1, no binary to run) included, so a reader that cannot run never reads as an absent file.
-# The shell's reader of a file at a PR's ref: merge_read, pr_hld and release_check read through it
-# (ci_gate's expected reads in the binary have their own).
+# On a failure gh's error is on stderr and nothing is on stdout (gh prints the error's JSON body there).
+# With <wait>, the read stops after that many seconds (at least 1, as within) and fails 2, saying so on
+# stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref:
+# merge_read, pr_hld and release_check read through it (ci_gate's expected reads in the binary have their own).
 pr_contents() {
   local rc=0 absent=3   # _reader contents' exit for an absent file (readerContentsExitAbsent)
   ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
