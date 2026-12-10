@@ -17,7 +17,7 @@ FLOW_PRED_TZ=Asia/Tokyo
 # flow_pred_line <slug> <inputs> <results> [<was_easy>] — one dataset.jsonl line, as swarm.sh dataset
 # writes it: inputs and results are JSON objects' members, without their braces.
 flow_pred_line() {
-  printf '{"slug": "%s", "inputs": {%s}, "results": {%s}, "was_easy": %s}\n' "$1" "$2" "$3" "${4:-null}"
+  printf '{"slug": "%s", "inputs": {%s}, "results": {%s}, "was_easy": %s}\n' "$1" "$2" "$3" "${4:-null}" # vacuous-test: ok, a printf template, JSON once its %s are filled
 }
 
 # flow_predictions_scene — an empty project whose .swarm/dataset.jsonl holds, by planner model:
