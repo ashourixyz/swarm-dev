@@ -21,3 +21,7 @@ stack_on_clash = on
 # Builders' test runs take about 101 min at p90 (optimise, 2026-12-09: 1458 runs in 30 days), so the
 # default 30 called builders stalled while their tests were still running.
 stall_minutes = 105
+
+# On 2026-12-10 the readers conductor started 11 builders at once and load reached 55 on 14 cores (about 4 per core).
+# Conductors start no new build above 3 per core, about 42 here; running builds carry on.
+max_load = 3

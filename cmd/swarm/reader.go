@@ -25,8 +25,8 @@ func registerReader(name string, f readerForm) {
 }
 
 func init() {
-	// bash runs `binary_run _reader <form> ...` where a reader moved to Go. Each form's file names
-	// the bash function that runs it.
+	// bash runs `binary_run _reader <form> ...` where a reader of the board or the plugin's files
+	// moved to Go: plugin_repo (bin/lib/merge.sh) runs plugin-repo.
 	register("_reader", entry{needsFrame: true, run: reader})
 }
 

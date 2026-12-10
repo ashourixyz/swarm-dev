@@ -265,6 +265,9 @@ internal/outcomesrows/** cmd/swarm/outcomesrows*.go	tests/outcomes_test.sh tests
 # through a stub of the entry and once through the real one. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/drive/** cmd/swarm/drive*.go	tests/wait_lead_drive_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The lead's hold and its _hold entry: lead_hold_test.sh runs both through swarm.sh hold, unblock --startable,
+# close and next, and hold_test.sh the conductor's form beside it.
+internal/hold/** cmd/swarm/hold*.go	tests/lead_hold_test.sh tests/hold_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # outcomes' join, recurring's rules and retro's runner, with their _outcomes-join and _retro-sections
 # entries: outcomes_test.sh, subagent_cost_test.sh, recurring_kinds_test.sh and flow_test.sh drive outcomes
 # and flow through the join, retro_recurring_test.sh and retro_test.sh drive retro through the runner,
