@@ -16,13 +16,15 @@ import (
 // SWARMDEV_CFG_<key> (its value) and SWARMDEV_SRC_<key> (where the value came from). The binary keeps
 // no list of the keys: it reads every SWARMDEV_CFG_ name it finds.
 const (
-	envHome       = "SWARMDEV_HOME"
-	envProject    = "SWARMDEV_PROJECT"
-	envBoard      = "SWARMDEV_BOARD"
-	envDieFile    = "SWARMDEV_DIE_FILE"
-	envFieldsFile = "SWARMDEV_FIELDS_FILE"
-	envCfgPrefix  = "SWARMDEV_CFG_"
-	envSrcPrefix  = "SWARMDEV_SRC_"
+	envHome        = "SWARMDEV_HOME"
+	envProject     = "SWARMDEV_PROJECT"
+	envBoard       = "SWARMDEV_BOARD"
+	envBoardRel    = "SWARMDEV_BOARD_REL"
+	envBoardInRepo = "SWARMDEV_BOARD_IN_REPO"
+	envDieFile     = "SWARMDEV_DIE_FILE"
+	envFieldsFile  = "SWARMDEV_FIELDS_FILE"
+	envCfgPrefix   = "SWARMDEV_CFG_"
+	envSrcPrefix   = "SWARMDEV_SRC_"
 )
 
 // fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
@@ -37,6 +39,8 @@ type setting struct {
 // frame is what bin/swarm.sh hands the binary. project is empty when no frame was handed over.
 type frame struct {
 	home, project, board string
+	boardRel             string    // the board's path from the project root, with a trailing /; empty for a board at the root, the full path for one outside the repo
+	boardInRepo          bool      // the board is inside the project's git repo (bash's BOARD_IN_REPO)
 	dieFile, fieldsFile  string    // empty: the run records no outcome line or fields
 	settings             []setting // sorted by key
 }
@@ -51,6 +55,7 @@ func readFrame(environ []string) frame {
 	}
 	f := frame{
 		home: env[envHome], project: env[envProject], board: env[envBoard],
+		boardRel: env[envBoardRel], boardInRepo: env[envBoardInRepo] == "1",
 		dieFile: env[envDieFile], fieldsFile: env[envFieldsFile],
 	}
 	for k, v := range env {
@@ -144,7 +149,8 @@ var fixtureBashForms = []string{"name", "board-rel"}
 
 // wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
 // form in bash (bridge). Otherwise it is the Go form: it prints the frame's project, board and home,
-// each argument, each line of stdin and each setting with its source, one per line in that order.
+// the board's path in the repo and whether it is in the repo, each argument, each line of stdin and each
+// setting with its source, one per line in that order.
 // Then, told to by its arguments, it writes fields and fails:
 //
 //	--field <key>=<value>   add the pair to the fields file (repeatable)
@@ -159,7 +165,8 @@ func wrapperFixture(c *call) int {
 		return c.die(1, "wrapper-fixture: reading stdin: "+err.Error())
 	}
 	f := c.frame
-	out := []string{"project = " + f.project, "board = " + f.board, "home = " + f.home}
+	out := []string{"project = " + f.project, "board = " + f.board, "home = " + f.home,
+		"board_rel = " + f.boardRel, "board_in_repo = " + boolBit(f.boardInRepo)}
 	for _, a := range c.args {
 		out = append(out, "arg = "+a)
 	}
@@ -204,4 +211,12 @@ func fixtureActs(c *call) int {
 		return c.die(code, line)
 	}
 	return code
+}
+
+// boolBit is 1 for true and 0 for false, the form bash hands booleans over in.
+func boolBit(b bool) string {
+	if b {
+		return "1"
+	}
+	return "0"
 }

@@ -75,9 +75,9 @@ func TestMainExitsWithRunsCode(t *testing.T) {
 // entry, this goes red.
 func TestMainHandsTheFrameToTheEntry(t *testing.T) {
 	env := []string{"SWARMDEV_PROJECT=/proj", "SWARMDEV_BOARD=/proj/docs", "SWARMDEV_HOME=/plugin",
-		"SWARMDEV_CFG_merge=agent", "SWARMDEV_SRC_merge=config"}
+		"SWARMDEV_BOARD_REL=docs/", "SWARMDEV_BOARD_IN_REPO=1", "SWARMDEV_CFG_merge=agent", "SWARMDEV_SRC_merge=config"}
 	code, stdout, stderr := runMain(t, env, "in\n", "wrapper-fixture", "a")
-	want := "project = /proj\nboard = /proj/docs\nhome = /plugin\narg = a\nstdin = in\nmerge = agent    (config)\n"
+	want := "project = /proj\nboard = /proj/docs\nhome = /plugin\nboard_rel = docs/\nboard_in_repo = 1\narg = a\nstdin = in\nmerge = agent    (config)\n"
 	if code != 0 || stdout != want || stderr != "" {
 		t.Errorf("main() wrapper-fixture: code %d, stdout %q, stderr %q; want 0, %q, nothing", code, stdout, stderr, want)
 	}

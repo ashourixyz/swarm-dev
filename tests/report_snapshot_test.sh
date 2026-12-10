@@ -86,7 +86,7 @@ printf 'status: draft\n' > "${ST}/hld/h"
 # shellcheck source=/dev/null disable=SC2030,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
 bs() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${B}" PROJECT_DIR="${E}"
   die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
   . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
 
 # KEYS — every key named in a line of the fixture's files, those swarm.sh writes, and one no file has.
@@ -185,7 +185,7 @@ wput stories/README.md '# stories'
 # shellcheck source=/dev/null disable=SC2030,SC2031,SC2317,SC2329,SC2034 # die is board.sh's, called from there; binary_run reads the rest
 ws() { (export PATH="${ROOT}/count:${ROOT}/bin:${PATH}" BOARD="${W}/docs" PROJECT_DIR="${W}"
   die() { echo "swarm: $*" >&2; exit 1; }
-  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; DIE_FILE=""; DIE_LEVEL=-1
+  SWARM_HOME="${REPO}"; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; DIE_FILE=""; DIE_LEVEL=-1
   . "${REPO}/bin/lib/binary.sh"; . "${REPO}/bin/lib/board.sh"; "$@"); }
 # walks — epic_stories for every epic of W, one with none and "": "<epic>: <names>" lines.
 walks() {
