@@ -12,7 +12,7 @@ The Python raised there: flow_report.py printed `error: merges: year must be in 
 The Go section fails through its Input's Fail with the same message, so stdout is the same, and it prints no traceback (P14).
 flow still exits 1.
 The fixtures are in tests/diff_fixtures_flow_merges.sh.
-The traceback is the diff-run job's, from Ubuntu's python3 3.14, whose runpy has run_path at line 287 (a macOS 3.14.7 has it at 294) and whose standard library is under /usr/lib/python3.14.
+The traceback is the diff-run job's, from Ubuntu's python3 3.14: runpy's run_path is at line 287, and the two collections frames are at lines 614 and 709 of /usr/lib/python3.14/collections/__init__.py. A macOS 3.14.7 has them at 294, 617 and 712.
 
 ## flow_merges_fails stderr
 
@@ -26,10 +26,10 @@ The traceback is the diff-run job's, from Ubuntu's python3 3.14, whose runpy has
 -  File "<frozen runpy>", line 88, in _run_code
 -  File "<tree>/bin/lib/flow_merges.py", line 34, in <module>
 -    days = collections.Counter(datetime.date.fromtimestamp(t).isoformat() for t in last.values())
--  File "/usr/lib/python3.14/collections/__init__.py", line 617, in __init__
+-  File "/usr/lib/python3.14/collections/__init__.py", line 614, in __init__
 -    self.update(iterable, **kwds)
 -    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
--  File "/usr/lib/python3.14/collections/__init__.py", line 712, in update
+-  File "/usr/lib/python3.14/collections/__init__.py", line 709, in update
 -    _count_elements(self, iterable)
 -    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
 -  File "<tree>/bin/lib/flow_merges.py", line 34, in <genexpr>
