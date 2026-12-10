@@ -2090,24 +2090,14 @@ costs_lifted() {
 # front matter; split on spaces and commas) lists the PR in any spelling: owner and repo in any case,
 # the number with leading zeros. Fails when a story or its state file cannot be read. A story file
 # gone between the board's list and its read (a merge deleted it) is no such story: it lists the board
-# again, once, and reads it again; a story file on that list that is gone by its read fails.
-pr_stories() {
-  local rows
-  rows="$(stories_prs)" || { [[ $? -eq ${ITEM_GONE} ]] && rows="$(stories_prs)"; } || return 1
-  awk -v k="$1" 'function canon(u) { u = tolower(u); gsub(/[][,"\047]/, "", u); sub(/\/pull\/0+/, "/pull/", u); return u }
-    BEGIN { k = canon(k) }
-    { for (j = 2; j <= NF; j++) { m = split($j, u, ","); for (i = 1; i <= m; i++) if (canon(u[i]) == k) { print $1; next } } }' <<< "${rows}"
-}
+# again, once, and reads it again; a story file on that list that is gone by its read fails. The
+# binary's _reader pr-stories reads it (cmd/swarm/reader_storyprs.go, the rules in internal/storyprs).
+pr_stories() { binary_run _reader pr-stories "$1"; }
 
-# stories_prs — "<slug> <prs: value>" for each story on the board (get_fm_or_gone), failing as
-# get_fm_or_gone does at the first story it cannot read: with ITEM_GONE for one that is gone.
-stories_prs() {
-  local f v
-  while IFS= read -r f; do
-    v="$(get_fm_or_gone "${f}" prs)" || return
-    f="${f##*/}"; printf '%s %s\n' "${f%.md}" "${v}"
-  done < <(board stories)
-}
+# stories_prs — "<slug> <prs: value>" for each story on the board (get_fm_or_gone), failing at the
+# first story it cannot read: with ITEM_GONE for one that is gone, else 1. The binary's _reader
+# stories-prs reads it (cmd/swarm/reader_storyprs.go, the rules in internal/storyprs).
+stories_prs() { binary_run _reader stories-prs; }
 
 # GRANTS: the values an HLD's grants: may hold.
 GRANTS="epics stories merge release"
@@ -3597,7 +3587,7 @@ state_write() {
 get_fm() { get_fm_or_gone "$1" "$2" || gone_ok $?; }
 
 # get_fm_or_gone <file> <key> — get_fm, but failing with ITEM_GONE for a <file> that is gone
-# (item_read), so pr_stories can list the board again. During a report it answers from the board's
+# (item_read), which get_fm reads as no value. During a report it answers from the board's
 # snapshot when it can (board_snap_read), starting no process.
 get_fm_or_gone() {
   board_snap_read G "$1" "$2" && return 0
