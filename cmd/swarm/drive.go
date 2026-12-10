@@ -377,7 +377,7 @@ func (d driveTick) inputs(last time.Time, loadHeld bool, src driveStalls) (drive
 		return drive.Inputs{}, nil, err
 	}
 	holds := &driveHolds{d: d, src: src}
-	reports, unkept, err := d.reports(rows, &driveHolds{d: d, src: src})
+	reports, unkept, err := d.reports(rows, holds)
 	if err != nil {
 		return drive.Inputs{}, nil, err
 	}

@@ -81,7 +81,8 @@ func (f driveFixture) herdrList() string {
 	return f.herdr
 }
 
-// driveHerdr is a herdr whose agent list is list.
+// driveHerdr is a herdr whose agent list is list, and whose every pane shows pane, or whose pane read
+// is cut short when cut is set.
 type driveHerdr struct {
 	iface.AgentRunner
 	list, pane string
@@ -185,7 +186,7 @@ func (f driveFixture) tick(args ...string) driveRun {
 	f.t.Helper()
 	var out, errs bytes.Buffer
 	c := &call{args: append([]string{driveTickArg}, args...), stdout: &out, stderr: &errs, frame: f.frame(), store: store.Files{}}
-	code := driveCmd(c, driveHost{t: f.t, prs: f.prs}, driveRepo{bare: f.bare}, driveHerdr{list: f.herdrList()})
+	code := driveCmd(c, driveHost{t: f.t, prs: f.prs}, driveRepo{bare: f.bare}, driveHerdr{list: f.herdrList(), pane: f.pane, cut: f.paneCut})
 	if b, err := os.ReadFile(f.pidFile()); err == nil && strings.TrimSpace(string(b)) == strconv.Itoa(os.Getpid()) {
 		f.t.Errorf("the tick left its pid in %s", f.pidFile())
 	}
