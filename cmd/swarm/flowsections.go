@@ -21,10 +21,10 @@ func init() {
 // through sections.RunFlow, as bin/lib/flow_report.py runs them. The names are the ones given after the
 // twelve context arguments, as given, or with none given, one for each marker under the plugin root's
 // bin/sections/flow/, in name order; a name report is skipped. Each section gets the context
-// arguments, the environment the entry was given (SWARM_ROWS, SWARM_DEPS, SWARM_STORIES and
-// SWARM_GH_STATE among it), this call's streams, gh from PATH, this call's store and git from PATH. It
-// exits 1 when a section failed, else 0. Too few arguments, a frame with no plugin root, or markers it
-// cannot list fail with one line.
+// arguments, the environment the entry was given, which holds the rest of the context and the file
+// that hands gh's spent limit from one section to the next, this call's streams, gh from PATH, this
+// call's store and git from PATH. It exits 1 when a section failed, else 0. Too few arguments, a
+// frame with no plugin root, or markers it cannot list fail with one line.
 func flowSections(c *call) int {
 	keys := len(sections.FlowKeys)
 	if len(c.args) < keys {

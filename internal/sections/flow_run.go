@@ -8,8 +8,8 @@ const flowRunSkip = "report"
 
 // FlowNames returns the sections a flow run runs, as bin/lib/flow_report.py picks them: given, as
 // given, repeats and all, or with none given, flow's markers under home in name order. Either way it
-// leaves out every report. A name is never split, on a comma or anything else: bash splits
-// SWARM_FLOW_SECTIONS into words before they reach here.
+// leaves out every report. A name is never split, on a comma or anything else: bash splits the names
+// into words before they reach here.
 func FlowNames(store iface.Store, home string, given []string) ([]string, error) {
 	names := given
 	if len(names) == 0 {
