@@ -340,13 +340,15 @@ review_pane() {
 
 # merge_grant <pr-url> <head> <base> — under merge = human, why the lead, or review-<slug> for its
 # story's PR (merge_caller), may not merge the PR, or nothing when the one agreed HLD over it at
-# <head> into <base>, the head and base merge pinned (pr_hld), grants merge (hld_grants). A PR whose
-# head or base moved off them, a PR it cannot resolve, or an HLD whose grants: cannot be read
+# <head> into <base>, the head and base merge pinned, grants merge (hld_grants). The binary's _reader
+# pr-hld (cmd/swarm/reader_prhld.go, internal/merge's PRHLD) finds that HLD; for a PR whose head or base
+# moved off them it prints "<head> <base>", the PR's now, and exits 3. Such a PR, a PR it cannot
+# resolve (any other failure, binary_run's own die included), or an HLD whose grants: cannot be read
 # (hld_grants' own line says why), waits on the user too.
 merge_grant() {
-  local h g="" rc=0 now base
-  h="$(pr_hld "$1" "$2" "$3")" || rc=$?
-  if [[ ${rc} -eq ${PR_MOVED} ]]; then
+  local h g="" rc=0 now base moved=3   # _reader pr-hld's exit for a moved head or base (merge.PRHLDMovedExit)
+  h="$(binary_run _reader pr-hld "$1" "$2" "$3")" || rc=$?
+  if [[ ${rc} -eq ${moved} ]]; then
     read -r now base <<< "${h}"
     if [[ "${now}" != "$2" ]]; then echo "the head of $1 is ${now:0:7}, not ${2:0:7}, so no grant covers it: review the new head"
     else echo "the base of $1 is ${base}, not $3, so no grant covers it: review it against ${base}"; fi
@@ -365,7 +367,7 @@ merge_grant() {
 # On a failure gh's error is on stderr and nothing is on stdout (gh prints the error's JSON body there).
 # With <wait>, the read stops after that many seconds (at least 1, as within) and fails 2, saying so on
 # stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref:
-# merge_read, pr_hld and release_check read through it (ci_gate's expected reads in the binary have their own).
+# merge_read and release_check read through it (ci_gate's expected reads and the grant read in the binary have their own).
 pr_contents() {
   local rc=0 absent=3   # _reader contents' exit for an absent file (readerContentsExitAbsent)
   ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
@@ -571,7 +573,7 @@ costs_note() {
 # hold=protected. --board changes only board paths, never a protected path. --release changes
 # .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
 # its route never calls this. With merge = human and merge_protected = off it does not run: merge_grant
-# refuses such a PR (pr_hld puts it under no HLD). Which paths merge_protected lifts is
+# refuses such a PR (the grant read puts it under no HLD). Which paths merge_protected lifts is
 # protected_unlifted's. With merge_protected = on, a PR that changes a protected path is not held: it
 # prints the first one and the setting, logs that line as a merge line with no hold= field and drops
 # the record, and merge_pr goes on to its other holds. With merge_protected = code, the same goes only
@@ -681,7 +683,7 @@ lead_pr() {
 
 # grant_protected — under merge = human, once merge_grant has passed on the story route, protected_hold
 # on the files story_files read at the pinned head, when merge_protected is not off (story_files set
-# GRANT_FILES_RC); else nothing. pr_hld reads the paths as written, so a PR under an HLD may still
+# GRANT_FILES_RC); else nothing. The grant read takes the paths as written, so a PR under an HLD may still
 # change a protected path: this says merge_protected lifted it, or holds the PR for a path the setting
 # does not lift, read in any case of letters (Hooks/x.sh under code). After the grant, so a PR no grant
 # covers is refused as such and never logs a lifted hold.

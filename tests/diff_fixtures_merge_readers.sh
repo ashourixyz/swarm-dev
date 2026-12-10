@@ -70,10 +70,11 @@ fx_merge_readers_norepo() {
 }
 
 # merge = human, story s under epic g under HLD h granting merge, and the head moves to ${H2} once
-# ${H1}'s checks are read, before merge_grant's pr_hld reads the PR: refused, as no grant covers a head
-# merge did not pin (pr_hld's PR_MOVED). The call named is the read that moves the head. Both trees
-# print bash's "view: unbound variable" too: pr_hld's EXIT trap runs after its exit has dropped the
-# subshell function's locals.
+# ${H1}'s checks are read, before merge_grant's grant read (_reader pr-hld, once bash's pr_hld) reads
+# the PR: refused, as no grant covers a head merge did not pin (the read's exit 3). The call named is the
+# read that moves the head. Under macOS's bash 3.2 a tree with bash's pr_hld also printed "view: unbound
+# variable": its EXIT trap ran after its exit had dropped the subshell function's locals. bash 5 prints
+# no such line, and the Go read none.
 fx_merge_readers_grant_moved() {
   diff_merge_project "merge = human"; hld h merge g; item s "status: review" "prs: ${URL}" "epic: g"
   readers_changes bin/x.sh; echo "${H2}" > "${FX}/move-head"
