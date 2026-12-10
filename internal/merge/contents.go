@@ -48,9 +48,10 @@ func (e *ContentsError) Error() string { return cmp.Or(e.Stderr, e.why) }
 // Unwrap is ctx's cause when ctx cut the read short, and why when gh could not start.
 func (e *ContentsError) Unwrap() error { return e.cause }
 
-// Contents is pr_contents <repo> <ref> <path> (bin/lib/merge.sh): path at ref, a branch or a SHA, in
-// repo (owner/name). It runs gh api with the raw Accept header and stdin closed, and gives gh's stdout
-// byte for byte: CR, NUL and bytes that are not UTF-8 included, as pr_contents's cat prints them.
+// Contents is pr_contents <repo> <ref> <path> (bin/lib/merge.sh), which runs it through the binary's
+// _reader contents (cmd/swarm/reader_contents.go): path at ref, a branch or a SHA, in repo
+// (owner/name). It runs gh api with the raw Accept header and stdin closed, and gives gh's stdout
+// byte for byte: CR, NUL and bytes that are not UTF-8 included, as pr_contents's cat printed them.
 // The path is quoted as Python's urllib.parse.quote(path) and the ref as quote(ref, safe=""), so a #
 // or ? in a name, or a / or + in a ref, is read as itself.
 //

@@ -3167,14 +3167,16 @@ swarms() {
   ws="$(swarms_read workspace)" || die "swarms: ${ws}"
   panes="$(swarms_read pane)" || die "swarms: ${panes}"
   agents="$(swarms_read agent)" || die "swarms: ${agents}"
-  SWARM_WS="${ws}" SWARM_PANES="${panes}" SWARM_AGENTS="${agents}" SWARM_SEP="${WORKSPACE_SEP}" \
-  SWARM_RECORD=".swarm/lead/${LEAD_AGENTS_RECORD}" python3 -I -c '
+  # The three lists go on stdin with a NUL between each two, never as variables: Linux refuses one
+  # past 131,072 bytes.
+  SWARM_SEP="${WORKSPACE_SEP}" SWARM_RECORD=".swarm/lead/${LEAD_AGENTS_RECORD}" python3 -I -c '
 import functools, json, os, subprocess, sys
 e = os.environ
 sep = e["SWARM_SEP"]; lead = "swarm-lead" + sep
-def items(name, key):
+lists = dict(zip(("workspaces", "panes", "agents"), sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0")))
+def items(key):
     try:
-        return [x for x in json.loads(e[name])["result"][key] if isinstance(x, dict)]
+        return [x for x in json.loads(lists[key])["result"][key] if isinstance(x, dict)]
     except (ValueError, KeyError, TypeError):
         sys.exit("swarm: swarms: herdr gave a %s list that is not JSON" % key[:-1])
 def ws_of(x):
@@ -3213,8 +3215,8 @@ def home(ld, d):
 def fits(part, own, d):
     base = os.path.basename(d)
     return part in (own, base) or part == base + "-" + path_hash(d)
-workspaces = [w for w in items("SWARM_WS", "workspaces") if w.get("workspace_id")]
-panes, agents = items("SWARM_PANES", "panes"), items("SWARM_AGENTS", "agents")
+workspaces = [w for w in items("workspaces") if w.get("workspace_id")]
+panes, agents = items("panes"), items("agents")
 dirs, held = {}, {}
 for p in panes:
     c = (p.get("cwd") or "").rstrip("/")
@@ -3251,7 +3253,8 @@ labels = {w["workspace_id"]: w.get("label") or "" for w in workspaces}
 for i, own, d in leads:
     print("%s  %s" % (own, d or "(no pane)"))
     for w in [i] + [x["workspace_id"] for x in owned.get(i, [])]:
-        print("  %s: %s" % (labels[w], ", ".join(held.get(w, [])) or "no agents"))'
+        print("  %s: %s" % (labels[w], ", ".join(held.get(w, [])) or "no agents"))' \
+    < <(printf '%s\0%s\0%s' "${ws}" "${panes}" "${agents}")
 }
 
 # swarms_read <workspace|pane|agent> — herdr's <kind> list, cut at REPORT_SECONDS; prints why and

@@ -25,7 +25,7 @@ import (
 
 // The fixtures: cases.json holds each case's git, worktree, stub gh answers and reader calls, written
 // by hand; expected.json holds what bash's board_read and merge_read answered on each, which the
-// -reader-record run writes from stageBashTag's bin/.
+// -reader-record run writes.
 const (
 	readerCasesJSON    = "testdata/reader/cases.json"
 	readerExpectedJSON = "testdata/reader/expected.json"
@@ -447,7 +447,10 @@ func readerBash(t *testing.T, root string, c readerCase) readerRun {
 // readerRecordAll runs the bash on every case and writes expected.json.
 func readerRecordAll(t *testing.T, cases []readerCase) {
 	t.Helper()
-	root := stageBashRoot(t)
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
 	expected := map[string]readerRun{}
 	for _, c := range cases {
 		expected[c.Name] = readerBash(t, root, c)

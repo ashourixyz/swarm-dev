@@ -496,16 +496,15 @@ got="$(sed -n 's/^status: //p' "${dir}/docs/epics/e.md")|$(ls "${es}")"; rm -rf 
 if [[ "${got}" == "later|" && "${out}" == *"epic e: could not write its state in "*"/.swarm/board-state/epics, so it is still later"*"exit 0" ]]; then
   echo "ok   conduct on a later epic it cannot write leaves it later, says so, and exits 0"; else
   echo "FAIL conduct on a later epic it cannot write: got '${got}': ${out}"; fails=$((fails + 1)); fi
-# The same when only the state file's mv fails (a wrapper on PATH): conduct tests set_fm in an if,
-# where set -e is off, so set_fm must fail by itself.
-printf '#!/bin/sh\ncase "$*" in *board-state*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v mv)" > "${dir}/bin/mv"; chmod +x "${dir}/bin/mv"
-(cd "${dir}" && item epics/e.md "status: later"); rm -rf "${es}"
-out="$(conduct; echo "exit $?")"; rm -f "${dir}/bin/mv"
+# The same when the epic's state folder cannot be made (board-state cannot be written): conduct tests
+# set_fm in an if, where set -e is off, so set_fm must fail by itself.
+(cd "${dir}" && item epics/e.md "status: later"); rm -rf "${es}"; chmod a-w "${es%/*}"
+out="$(conduct; echo "exit $?")"; chmod u+w "${es%/*}"
 waits=no; grep -q 'later epic: e' <<< "$(cd "${dir}" && env -u HERDR_ENV bash "${SWARM}" status)" && waits=yes
-got="${waits}|$(ls "${es}" 2>/dev/null)"
+got="${waits}|$(ls "${es}" 2>/dev/null || true)"   # no folder: the write never made it
 if [[ "${got}" == "yes|" && "${out}" == *"epic e: could not write its state in "*", so it is still later"*"exit 0" ]]; then
-  echo "ok   conduct whose state mv fails leaves the epic later, says so, and exits 0"; else
-  echo "FAIL conduct whose state mv fails: got '${got}': ${out}"; fails=$((fails + 1)); fi
+  echo "ok   conduct whose state folder cannot be made leaves the epic later, says so, and exits 0"; else
+  echo "FAIL conduct whose state folder cannot be made: got '${got}': ${out}"; fails=$((fails + 1)); fi
 # The same when the epic's lock is held: set_fm dies after SWARM_LOCK_WAIT, and conduct says why.
 rm -rf "${dir}/.swarm/state"; (cd "${dir}" && item epics/e.md "status: later"); rm -rf "${es}"; mkdir -p "${es}/e.lock"
 echo "$$ 2026-12-08T09:08:00Z" > "${es}/e.lock/holder"   # held by this test, which runs

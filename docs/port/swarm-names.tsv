@@ -10,7 +10,6 @@
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
 SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh
-SWARM_AGENTS	handoff	bin/lib/agents.sh
 SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/reports.sh bin/lib/touches_rows.py internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	bin/lib/reports.sh internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh
@@ -79,7 +78,7 @@ SWARM_NO_AGENT_STARTS	handoff	bin/lib/reports.sh internal/sections/flow_lead_que
 SWARM_ORIGIN_ASK_SECONDS	seam	bin/lib/lifecycle.sh
 SWARM_OWN	handoff	bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh cmd/swarm/panes_env.go
 SWARM_PANE	handoff	bin/lib/merge.sh
-SWARM_PANES	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/build.sh bin/lib/lifecycle.sh
+SWARM_PANES	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh
 SWARM_POLL_CACHE	handoff	bin/lib/merge.sh internal/merge/pollcache_lock.go
 SWARM_POLL_CACHE_AGE	handoff	bin/lib/merge.sh internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh internal/merge/pollcache_lock.go
@@ -93,6 +92,7 @@ SWARM_RECONCILE_WAIT	setting	bin/lib/board.sh
 SWARM_RECORD	handoff	bin/lib/agents.sh
 SWARM_RELEASE_WAIT	setting	bin/lib/merge.sh
 SWARM_REMOVE_WAIT	setting	bin/lib/board.sh
+SWARM_REPORT_CACHE_SECONDS	setting	bin/lib/merge.sh
 SWARM_REPORT_END	handoff	bin/lib/merge.sh cmd/swarm/status_agents.go
 SWARM_REPORT_SECONDS	setting	bin/lib/merge.sh
 SWARM_REPORT_SKIP_FILE	handoff	bin/lib/merge.sh cmd/swarm/status_agents.go
@@ -116,7 +116,7 @@ SWARM_STOP_GRACE	setting	bin/lib/lifecycle.sh
 SWARM_STORIES	handoff	bin/lib/reports.sh internal/sections/flow.go
 SWARM_STORY	setting	bin/lib/build.sh bin/swarm.sh
 SWARM_STUCK_MINUTES	setting	bin/lib/lifecycle.sh
-SWARM_TABS	handoff	bin/lib/agents.sh bin/lib/merge.sh cmd/swarm/panes_env.go
+SWARM_TABS	handoff	bin/lib/agents.sh cmd/swarm/panes_env.go
 SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh
 SWARM_TIP	handoff	bin/lib/lifecycle.sh
 SWARM_UNBLOCK_SECONDS	seam	bin/lib/board.sh
@@ -134,5 +134,3 @@ SWARM_WAIT_PR_POLL_MAX	seam	bin/lib/merge.sh
 SWARM_WAIT_PR_RETRY	seam	bin/lib/merge.sh
 SWARM_WAIT_SLICE	handoff	bin/lib/agents.sh
 SWARM_WAIT_STARTED	seam	bin/lib/agents.sh
-SWARM_WORKSPACES	handoff	bin/lib/merge.sh cmd/swarm/status_agents.go
-SWARM_WS	handoff	bin/lib/agents.sh bin/lib/build.sh

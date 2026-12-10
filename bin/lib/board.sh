@@ -867,25 +867,64 @@ conductor_stop() {
 }
 
 # conductors_queued — queued_lines for each working conductor (running_conductors with no report yet),
-# each line ending in (<conductor>): the conductor the lead sends it to.
+# each line ending in (<conductor>): the conductor the lead sends it to. With the report cache on,
+# queued_prefetch reads every repo they cover at once in the background while the lines are worked out,
+# so each repo's lines take its answer from the cache as soon as it lands (or wait on the prefetch's
+# lock for that one read): a slow read holds the lines only once they reach it, and never holds those
+# of a repo whose answer is in. It waits for the prefetch before it returns, so none is left running:
+# every read the prefetch makes is one the lines reach, so the wait adds nothing past theirs.
 conductors_queued() {
-  local c
+  local c cs="" pre=""
   [[ "${HERDR_ENV:-}" == 1 ]] || return 0
   while IFS= read -r c; do
     [[ -n "${c}" && ! -f "$(conductor_report "${c}")" ]] || continue
-    queued_lines "${c}" | sed "s/\$/ (${c})/"
+    cs+="${c}"$'\n'
   done <<< "$(running_conductors)"
+  [[ -n "${cs}" ]] || return 0
+  if [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]]; then queued_prefetch "${cs}" </dev/null >/dev/null 2>&1 & pre=$!; fi
+  while IFS= read -r c; do
+    [[ -z "${c}" ]] || queued_lines "${c}" | sed "s/\$/ (${c})/"
+  done <<< "${cs}"
+  [[ -z "${pre}" ]] || wait "${pre}" 2>/dev/null || true
 }
 
-# queued_lines <conductor> — queued_prs's lines for the PRs the conductor's watch covers (its epic's,
-# or the backlog's), once per repo (watch_repos warn: one that cannot be resolved is warned of and
-# skipped). Nothing when the scope cannot be read (watch_scope dies): next goes on.
+# queued_prefetch <conductors> — read, through report_prefetch, what queued_lines will read for these
+# conductors (one a line), each read once: first the origin of each repo their watches cover
+# (origin_read), all at once; then, from those answers, each repo's open PRs (queued_read), all at once.
+# unlisted_prs' list is not among them: conductors_queued waits for these, and conduct_ready's reads
+# come after it, so a stalled list of the user's own PRs would cut them. A repo whose scope, dir or
+# origin cannot be read is left to queued_lines, which says so. With the report cache off
+# (REPORT_CACHE_RUN empty) it reads nothing, as its answers would not be kept.
+queued_prefetch() {
+  local c names="" name src origin r
+  [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 0
+  while IFS= read -r c; do
+    [[ -z "${c}" ]] || names+="$(queued_lines "${c}" names)"$'\n'
+  done <<< "$1"
+  names="$(awk 'NF && !seen[$0]++' <<< "${names}")"
+  while IFS= read -r name; do
+    [[ -n "${name}" ]] || continue
+    src="$(repo_dir "${name}")" && origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" \
+      && [[ -n "${origin}" ]] && origin_read "${origin}"
+  done <<< "${names}" | report_prefetch
+  while IFS= read -r name; do
+    [[ -n "${name}" ]] || continue
+    r="$(repo_slug "${name}" 2>/dev/null)" && queued_read "${r}"
+  done <<< "${names}" | report_prefetch
+}
+
+# queued_lines <conductor> [names] — queued_prs's lines for the PRs the conductor's watch covers (its
+# epic's, or the backlog's), once per repo (watch_repos warn: one that cannot be resolved is warned of,
+# or named on a not checked: line, and skipped); with names, only the repos watch_scope names for it,
+# one a line. Nothing when the scope cannot be read (watch_scope dies): next goes on.
 queued_lines() {
   local e scope r
   e="$(conduct_epic "$1")"
   if [[ "${e}" == backlog ]]; then scope=(--backlog); else scope=(--epic "${e}"); fi
   (
-    watch_scope "${scope[@]}"; watch_repos warn
+    watch_scope "${scope[@]}"
+    if [[ "${2:-}" == names ]]; then printf '%s\n' "${WATCH_NAMES[@]}"; exit 0; fi
+    watch_repos warn
     # Guarded: bash 3.2's set -u calls an empty array unbound, and no repo may have resolved.
     for r in ${WATCH_REPOS[@]+"${WATCH_REPOS[@]}"}; do queued_prs "${r}" "${WATCH_HEADS}"; done
   ) || true
@@ -1098,20 +1137,25 @@ next_queued() (
 # unlisted_prs — next's unlisted: lines: one per open PR in the project's origin that the gh user opened
 # (gh pr list --author @me), whose head is no story/*, board/* or release/v* branch, and whose URL no
 # story or epic lists on its prs: line (the match merge_pr makes). swarm.sh merge refuses such a PR (no
-# story or epic lists), so without this line it waits unseen. One gh call, within the report's deadline
-# (REPORT_END, so after report_start), but not through report_read: a cut read is named on its own
-# not-checked line, and the skipped: line keeps naming only the reads the step was worked out without.
-# next_step, which status runs on every call, never calls it. A check that cannot run prints one
-# `unlisted: not checked (<why>)` line, never nothing: a gh read that fails or is cut at the deadline, or
-# an answer that is not a list of PRs (a gh stub that does not know the call). A project with no origin
-# has no PR on GitHub for merge to take, so it prints nothing and calls no gh. Returns 0.
+# story or epic lists), so without this line it waits unseen. One gh call (unlisted_read), within the
+# report's deadline (REPORT_END, so after report_start), through the report cache (REPORT_CACHE_RUN),
+# so its answer can be up to REPORT_CACHE_SECONDS old, but not through report_read: a cut read is named
+# on its own not-checked line, and the skipped: line keeps naming only the reads the step was worked
+# out without. next_step, which status runs on every call, never calls it. A check that cannot run
+# prints one `unlisted: not checked: <what> (<why>)` line, never nothing: a gh read that fails or is
+# cut at the deadline, or an answer that is not a list of PRs (a gh stub that does not know the call).
+# A project with no origin has no PR on GitHub for merge to take, so it prints nothing and calls no gh.
+# Returns 0.
 UNLISTED_LIMIT=1000   # the most open PRs of the gh user's one list reads
 unlisted_prs() {
-  local origin json rows rc=0 why="" listed=" " f url head
+  local origin json rows rc=0 why="" listed=" " f url head argv
   origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 0
-  json="$(within "@${REPORT_END:?unlisted_prs: no report_start}" gh pr list -R "${origin}" --author @me --state open \
-    --limit "${UNLISTED_LIMIT}" --json url,headRefName </dev/null 2>/dev/null)" || rc=$?
-  if (( rc == 142 )); then why="gh pr list was cut at the report's ${REPORT_SECONDS} s deadline"
+  IFS=$'\t' read -r -a argv <<< "$(unlisted_read "${origin}")"
+  # A kept answer is taken even past the deadline (kept_read), as it costs no read.
+  json="$(kept_read "${argv[@]}")" \
+    || json="$(within "@${REPORT_END:?unlisted_prs: no report_start}" ${REPORT_CACHE_RUN[@]+"${REPORT_CACHE_RUN[@]}"} "${argv[@]}" \
+    </dev/null 2>/dev/null)" || rc=$?
+  if (( rc == 142 )); then why="gh pr list cut at ${REPORT_SECONDS} s"
   elif (( rc != 0 )); then why="gh pr list failed, exit ${rc}"
   elif ! rows="$(python3 -I -c '
 import json, re, sys
@@ -1127,7 +1171,7 @@ for p in prs:
 ' <<< "${json}" 2>/dev/null)"; then why="gh pr list gave no list of PRs"
   fi
   if [[ -n "${why}" ]]; then
-    echo "unlisted: not checked (${why}): an open PR of yours that no story or epic lists would not show here"
+    echo "unlisted: not checked: open PRs of yours that no story or epic lists (${why})"
     return 0
   fi
   [[ -n "${rows}" ]] || return 0
@@ -1137,6 +1181,12 @@ for p in prs:
     echo "unlisted: ${url} (${head}): no story or epic lists it; list it under the kind: lead story that covers it with swarm.sh review <slug> ${url}, then swarm.sh merge ${url}; with none, it waits on the user"
   done <<< "${rows}"
   return 0
+}
+
+# unlisted_read <origin URL> — unlisted_prs' list of the gh user's open PRs in the project's origin, as
+# read_args prints it.
+unlisted_read() {
+  read_args gh pr list -R "$1" --author @me --state open --limit "${UNLISTED_LIMIT}" --json url,headRefName
 }
 
 # next_report — swarm.sh next: first the binary's _next-front lines (a `conduct <epic>` for each active
@@ -1174,6 +1224,7 @@ next_report() {
   [[ -z "${front}" ]] || { ( trap '' PIPE; printf '%s\n' "${front}" ) 2>/dev/null || true; }
   tmp="$(mktemp)" || die "next: cannot make a temp file"
   report_start || die "next: cannot set the report's deadline (perl)"
+  report_cache_on
   # shellcheck disable=SC2064 # the path is fixed now
   trap "rm -f '${tmp}'; report_cleanup" EXIT
   # herdr's agent list, read once, first: next_reads' herdr answers every later list from it, and
