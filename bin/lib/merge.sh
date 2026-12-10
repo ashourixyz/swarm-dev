@@ -530,19 +530,18 @@ story_elsewhere() {
 # reads a last line with none. put writes nothing for a name that is not owner/name, a URL with a space
 # in it, or a project with no .swarm folder. Callers put only an answer gh gave in full: a cut or failed
 # read is never kept, so the next call asks gh again.
-REPO_NAME_RE='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
 repo_name() {
   local f="${PROJECT_DIR}/.swarm/repo-names" url own got=""
   [[ -n "$2" && "$2" != *[[:space:]]* ]] || return 1
   if [[ "$1" == get ]]; then
     [[ -r "${f}" ]] || return 1
     while read -r url own; do
-      if [[ "${url}" == "$2" && "${own}" =~ ${REPO_NAME_RE} ]]; then got="${own}"; fi
+      if [[ "${url}" == "$2" && "${own}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then got="${own}"; fi
     done < "${f}"
     [[ -n "${got}" ]] || return 1
     echo "${got}"; return 0
   fi
-  [[ "${3:-}" =~ ${REPO_NAME_RE} && -d "${f%/*}" ]] || return 0
+  [[ "${3:-}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && -d "${f%/*}" ]] || return 0
   { printf '%s %s\n' "$2" "$3" >> "${f}"; } 2>/dev/null || true
 }
 

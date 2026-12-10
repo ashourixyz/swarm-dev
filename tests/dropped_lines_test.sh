@@ -1340,10 +1340,11 @@ check "dropped-lines with no --story (a board or lead PR): the same line prints,
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(dl "${OWNM}")"
 check "dropped-lines --story t, another story: the same line prints, exit 1" \
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(DL_STORY=t dl "${OWNM}")"
-echo '{"nameWithOwner":"acme/board"}' > "${ROOT}/origin.json"
+# gh names P's origin anew from here: drop the name origin_repo kept for that URL (.swarm/repo-names).
+echo '{"nameWithOwner":"acme/board"}' > "${ROOT}/origin.json"; rm -f "${P}/.swarm/repo-names"
 check "dropped-lines --story s, the PR's repo not the board's (gh names P's origin acme/board): the line prints, exit 1" \
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(DL_STORY=s dl "${OWNM}")"
-rm -f "${ROOT}/origin.json"
+rm -f "${ROOT}/origin.json" "${P}/.swarm/repo-names"
 check "dropped-lines --story s, gh unable to name P's repo: the line prints, exit 1" \
   "${OWNM:0:7} docs/stories/s.md: fix: true"$'\n'"exit 1" "$(DL_STORY=s dl "${OWNM}")"
 
