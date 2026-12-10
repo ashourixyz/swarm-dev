@@ -2716,72 +2716,50 @@ plan_hld() {
   echo "${f}"
 }
 
-# OWN_PROTECTED — the paths only the user changes in this plugin's own repo, on top of the ones every
-# repo has (protected_paths): the four Go packages that hold its guard, merge, release and agent-start
-# rules, and its plugin manifests. internal/layers/ too: its Go checks keep those rules inside the four,
-# so a PR that could change it unheld could move a rule out of them and widen a check's short list in
-# one diff. internal/iface/ is not here: every port adds methods to it, so every port PR would wait for
-# the user. An extended regex of whole directories, each with its trailing slash, so internal/guardian/
-# and internal/layersx/ are none of them.
-OWN_PROTECTED='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/|\.claude-plugin/'
-
-# OWN_CODE — the directories of OWN_PROTECTED that merge_protected = code merges unheld (protected_unlifted):
-# every one but .claude-plugin/, which the release reads. A directory added to OWN_PROTECTED and not
-# here stays held under code, so the two lists can only drift towards a hold.
-OWN_CODE='internal/guard/|internal/merge/|internal/release/|internal/agentenv/|internal/layers/'
-
-# own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), both in lower
-# case, since a PR URL keeps the case it was written in: exit 0 when it is, 1 when it is not, and 2 when
-# plugin_repo cannot answer (plugin.json cannot be read or names no GitHub repository).
-own_repo() {
-  local own
-  own="$(plugin_repo)" || return 2
-  [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]]
-}
+# own_repo <owner/repo> — whether <owner/repo> is this plugin's own repo (plugin_repo), in any case of
+# letters, since a PR URL keeps the case it was written in: the binary's _reader own-repo
+# (cmd/swarm/reader_protected.go). It exits 0 when it is, 1 when it is not, and 2 when plugin_repo
+# cannot answer (plugin.json cannot be read or names no GitHub repository). A binary that fails
+# exits as it does, so a 1 then reads as another repo: own_unknown, the one caller, then leaves out
+# a note, and the hold it explains stands.
+own_repo() { binary_run _reader own-repo "$1"; }
 
 # protected_paths <owner/repo> [any-case] — the paths on stdin, one a line, that only the user changes
-# in <owner/repo>, the PR's repo, in the order given: those under .claude/, .github/ or hooks/, and a
-# root Makefile, GNUmakefile or makefile (in any repo: what checks a merge or what the agents may do);
-# and those under OWN_PROTECTED in this plugin's own repo (own_repo), or in every repo when own_repo
-# cannot answer (it fails closed). pr_hld puts a PR touching one under no HLD, the names as written,
-# unless merge_protected lifts it (protected_unlifted); protected_hold holds a story PR touching one,
-# with any-case in any case of letters, since a case-insensitive checkout (macOS's default) reads
-# Hooks/x.sh as hooks/x.sh, unless merge_protected lifts the hold.
-protected_paths() {
-  local i="" rc=0 re='\.claude/|\.github/|hooks/|(GNUmakefile|makefile|Makefile)$'
-  [[ "${2:-}" != any-case ]] || i=i
-  own_repo "$1" || rc=$?
-  [[ ${rc} -eq 1 ]] || re+="|${OWN_PROTECTED}"
-  grep "-${i}E" "^(${re})" || true   # loose-match: ok the variables are the -i flag and a regex built from constant literals
-}
+# in <owner/repo>, the PR's repo, in the order given: the binary's _reader protected
+# (cmd/swarm/reader_protected.go), whose lists are internal/merge's (protected.go). Those are the
+# paths under .claude/, .github/ or hooks/, and a root Makefile, GNUmakefile or makefile, in any repo
+# (what checks a merge or what the agents may do); and in this plugin's own repo (own_repo), or in
+# every repo when own_repo cannot answer, the own-repo directories (_reader own-dir --list). pr_hld
+# puts a PR touching one under no HLD, the names as written, unless merge_protected lifts it
+# (protected_unlifted); protected_hold holds a story PR touching one, with any-case in any case of
+# letters, since a case-insensitive checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh, unless
+# merge_protected lifts the hold. It exits non-zero when the check could not run, and both callers
+# then hold the PR as if it touched one (they fail closed).
+protected_paths() { binary_run _reader protected "$@"; }
 
 # protected_unlifted — the protected paths on stdin (protected_paths' output), one a line, that
-# merge_protected does not lift, in the order given: none under on, those outside OWN_CODE (in any case
-# of letters) under code, and every one under off. pr_hld and protected_hold both filter through it, so
-# under merge = human an HLD merge grant covers a protected path exactly when merge = agent's hold
-# lifts it. Ported with protected_hold's code filter by protected-switch.
-protected_unlifted() {
-  # shellcheck disable=SC2154 # load_config assigns it with printf -v
-  case "${CFG_merge_protected}" in
-    on) cat > /dev/null ;;
-    code) grep -ivE "^(${OWN_CODE})" || true ;;   # loose-match: ok a constant regex of literal paths
-    *) cat ;;
-  esac
-}
+# merge_protected does not lift, in the order given: the binary's _reader unlifted, internal/merge's
+# Unlifted, the one copy of the filter. None under on, those outside the code directories (in any case
+# of letters) under code, and every one under off. pr_hld and protected_hold both filter through it,
+# so under merge = human an HLD merge grant covers a protected path exactly when merge = agent's hold
+# lifts it. It exits non-zero when the filter could not run, and both callers then hold the PR.
+protected_unlifted() { binary_run _reader unlifted; }
 
 # pr_hld <pr-url> [<sha> <base>] — the one agreed HLD over a PR (one_hld), or nothing: over the stories whose prs:
 # lists it (pr_stories) and, for a PR in the project's repo, over the epics/*.md and stories/*.md it
 # touches, each as the board has it (a file the PR deletes too) and as the PR's head has it, read in a
 # copy of the board's epics with the head's over them; the HLDs always the board's. A PR that touches
 # a protected path (protected_paths) that merge_protected does not lift (protected_unlifted), or the
-# board's hld/, is under none: only the user changes those. The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
+# board's hld/, is under none: only the user changes those.
+# So is a PR whose protected-path check could not run (it fails closed).
+# The one exception is the board PR that plans an HLD, under that HLD (plan_hld). A PR no story
 # lists that touches any file but the board's epics and stories is under none too. With <sha> and
 # <base>, the head and base branch merge pinned: the files are <base>...<sha>'s (300 at most, else it
 # cannot list them all), and a PR whose head or base is not those prints "<head> <base>" and exits
 # PR_MOVED.
 PR_MOVED=3
 pr_hld() (
-  local s url repo n own="" info="" st="" head="" count base pre p rc view="" err plan="" g pin="${2:-}" at=()
+  local s url repo n own="" info="" st="" head="" count base pre p rc view="" err plan="" g pin="${2:-}" at=() held=""
   url="$(tr '[:upper:]' '[:lower:]' <<< "$1")"
   trap 'rm -rf "${view}"' EXIT
   s="$(pr_stories "${url}")" || die "grants: a story on the board cannot be read"
@@ -2809,7 +2787,10 @@ pr_hld() (
   fi
   st="$(ci_gate files-status "${repo}" "${n}" "${count}" ${at[@]+"${at[@]}"})" || die "grants: cannot list every file ${url} changes: ${st}"
   info="$(cut -d' ' -f2- <<< "${st}")"
-  [[ -z "$(protected_paths "${repo}" <<< "${info}" | protected_unlifted)" ]] || return 0
+  # A protected path merge_protected does not lift puts the PR under none, and so does a check that
+  # could not run (it fails closed).
+  held="$(protected_paths "${repo}" <<< "${info}" | protected_unlifted)" || return 0
+  [[ -z "${held}" ]] || return 0
   if [[ "${repo}" != "${own}" ]]; then head=""   # the board is not in its repo, so none of its files is a board file
   # A PR that touches the board's hld/ is under none, but for the board PR that plans an HLD, whose
   # head can be read.

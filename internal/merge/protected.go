@@ -1,10 +1,9 @@
 package merge
 
-// The paths only the user changes, and whether a PR's repo is this plugin's own: bin/lib/board.sh's
-// protected_paths, own_repo, OWN_PROTECTED and OWN_CODE, and the two questions bin/lib/merge.sh asks
-// of them, own_unknown's and protected_unlifted's code filter. Only PRHLD (prhld.go) calls them, and
-// nothing calls it yet. While bash
-// keeps its own lists, protected_bash_test.go runs them beside these and fails on any difference.
+// The paths only the user changes, whether a PR's repo is this plugin's own, and which of those paths
+// the merge_protected setting lifts: the one copy of each list and rule. bash asks them through the
+// binary's _reader forms (cmd/swarm/reader_protected.go): bin/lib/board.sh's protected_paths, own_repo
+// and protected_unlifted, and bin/lib/merge.sh's own_unknown. PRHLD (prhld.go) calls them too.
 
 import (
 	"slices"
@@ -33,21 +32,20 @@ var protectedEveryRepo = []string{".claude/", ".github/", "hooks/"}
 // name make reads. A file of that name below the root is none of them.
 var protectedMakefiles = []string{"GNUmakefile", "makefile", "Makefile"}
 
-// protectedOwn is OWN_PROTECTED: the directories only the user changes in this plugin's own repo, on
-// top of every repo's. They are the four Go packages that hold its guard, merge, release and
-// agent-start rules, its plugin manifests, and internal/layers/, whose checks keep those rules inside
-// the four: a PR that could change it unheld could move a rule out of them and widen a check's short
-// list in one diff. internal/iface/ is not here, since every port adds methods to it. Each is a whole
+// protectedOwn is the directories only the user changes in this plugin's own repo, on top of every
+// repo's. They are the four Go packages that hold its guard, merge, release and agent-start rules, its
+// plugin manifests, and internal/layers/, whose checks keep those rules inside the four: a PR that
+// could change it unheld could move a rule out of them and widen a check's short list in one diff. internal/iface/ is not here, since every port adds methods to it. Each is a whole
 // directory with its trailing slash, so internal/guardian/ and internal/layersx/ are none of them.
 var protectedOwn = []string{
 	"internal/guard/", "internal/merge/", "internal/release/", "internal/agentenv/", "internal/layers/",
 	".claude-plugin/",
 }
 
-// protectedOwnCode is OWN_CODE: the directories of protectedOwn that merge_protected = code merges
-// unheld, every one but .claude-plugin/, which the release reads. It is written out, not derived, so
-// a directory added to protectedOwn and not here stays held under code: the two lists can only drift
-// towards a hold.
+// protectedOwnCode is the directories of protectedOwn that merge_protected = code merges unheld
+// (Unlifted), every one but .claude-plugin/, which the release reads. It is written out, not derived,
+// so a directory added to protectedOwn and not here stays held under code: the two lists can only
+// drift towards a hold.
 var protectedOwnCode = []string{
 	"internal/guard/", "internal/merge/", "internal/release/", "internal/agentenv/", "internal/layers/",
 }
@@ -101,6 +99,33 @@ func CodeDir(path string, anyCase bool) bool {
 	return protectedUnder(path, protectedOwnCode, anyCase)
 }
 
+// The merge_protected values that lift a protected path: on lifts every one, code those under CodeDir.
+const (
+	protectedLiftAll  = "on"
+	protectedLiftCode = "code"
+)
+
+// Unlifted is protected_unlifted: the protected paths, in the order given, that the merge_protected
+// value setting does not lift. on lifts every one, so it returns nil; code lifts those under CodeDir,
+// in any case of letters; any other value, off or one nobody set, lifts none. PRHLD and the merge
+// hold both filter through it, so under merge = human an HLD merge grant covers a protected path
+// exactly when merge = agent's hold lifts it.
+func Unlifted(paths []string, setting string) []string {
+	switch setting {
+	case protectedLiftAll:
+		return nil
+	case protectedLiftCode:
+		var held []string
+		for _, p := range paths {
+			if !CodeDir(p, true) {
+				held = append(held, p)
+			}
+		}
+		return held
+	}
+	return paths
+}
+
 // protectedAnyRepo reports whether path is one only the user changes in every repo: under
 // protectedEveryRepo, or a root protectedMakefiles name.
 func protectedAnyRepo(path string, anyCase bool) bool {
@@ -120,8 +145,8 @@ func protectedUnder(path string, dirs []string, anyCase bool) bool {
 // protectedPrefix reports whether path starts with dir. With anyCase it compares a rune at a time as
 // strings.EqualFold does, by Unicode simple case folding. So it reads the long s (ſ) as s and the
 // Kelvin sign as k, as macOS's case-insensitive APFS does: there hookſ/x.sh is hooks/x.sh. macOS's
-// grep -i matches neither, so on those two letters the Go holds a path that bash's protected_paths
-// misses. On ASCII paths the two agree.
+// grep -i, which bash's protected_paths ran before it asked this, matches neither, so on those two
+// letters this holds a path the grep missed. On ASCII paths the two agree.
 func protectedPrefix(path, dir string, anyCase bool) bool {
 	if !anyCase {
 		return strings.HasPrefix(path, dir)
