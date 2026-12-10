@@ -3699,6 +3699,25 @@ stop_lines() {
   done
 }
 
+# review_idle_lines — `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close
+# review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for a story, ready or in review, whose review agent's turn ended
+# stall_minutes or more ago with no review file and no stop note: the binary's _review-idle entry
+# (cmd/swarm/review_idle.go, internal/stalls), over the poll's herdr list (LEAD_AGENTS). N is stall_minutes,
+# never the minutes elapsed, so the line reads the same each poll. With no review brief it starts nothing. A
+# poll with no herdr list, or an entry that fails, keeps the review-idle: lines LEAD_SEEN has.
+review_idle_lines() {
+  local out
+  # No review brief, no candidate: no process start, as on a board with no review under way.
+  compgen -G "${PROJECT_DIR}/.swarm/briefs/review-*.md" > /dev/null || return 0
+  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
+  # With no binary, binary_run's die ends only the $(...), and the poll keeps the lines it had.
+  if [[ -n "${LEAD_AGENTS_OK}" ]] && out="$(binary_run _review-idle <<< "${LEAD_AGENTS}" 2>/dev/null)"; then
+    [[ -z "${out}" ]] || printf '%s\n' "${out}"
+    return 0
+  fi
+  grep '^review-idle: ' "${LEAD_SEEN}" 2>/dev/null || true
+}
+
 # PLAN_START_GRACE: seconds after a plan agent's start mark (plan_mark) before plan_lines may call it ended.
 # The mark is written before its pane opens, and the agent sits idle until its brief lands, so a poll in
 # between would see an agent that has not begun. It is the longest start_agent can take after the mark:
@@ -4008,7 +4027,8 @@ restack_lines() {
 # on, and `no-review: <slug> <pr>, exit: ...` for one whose review agent never started or went. Those read the poll's herdr list (lead_agents) and one ps, and write a `no-agent <slug>`
 # events.tsv line for a story whose missing agent no event explains yet, and start again a review agent
 # whose start was cut short with tries left (no_review_line's restart). Then stop_lines' `stopped: <slug>
-# (<note>), exit: ...` for a review agent's stop note no running conductor has, off the same list, and plan_lines'
+# (<note>), exit: ...` for a review agent's stop note no running conductor has, off the same list, review_idle_lines'
+# `review-idle: <slug> ...` for a review agent idle past stall_minutes with no review file, and plan_lines'
 # `planned: <epic> (<names> done), exit: ...` for a plan swarm whose agents have all written their output and
 # `plan-missing: <epic> <name> ended without its output, exit: ...` for one of its agents that ended without it,
 # and `plan-stalled: <epic> <name> (output unchanged <N> min, working), exit: ...` for one that wrote nothing for that long. wait --lead adds `unsent brief:
@@ -4059,6 +4079,7 @@ lead_queue() {
   # A list it could not check (2) wakes no one; the other lines above still do.
   no_agent_lines record || true
   stop_lines
+  review_idle_lines
   plan_lines
   stuck_lines
   pr_lines
