@@ -33,6 +33,7 @@ archive_no_session python3
 dropped_entry_scan python3 sed perl curl
 merge_rule_body python3 awk sed perl curl
 reader_plugin_body python3 awk sed perl
+reader_storyprs_body python3 awk sed perl
 reader_epicguard_body python3 awk sed perl
 base_body python3 awk sed perl
 touches_rows_body python3
@@ -94,6 +95,7 @@ flow_time_in_state_body python3
 flow_ci_health_body python3
 flow_epic_totals_body python3
 codex_web_body awk
+policy_body python3 awk sed perl
 flow_features_body python3
 flow_holds_body python3
 flow_review_loops_body python3

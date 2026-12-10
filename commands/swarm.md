@@ -57,10 +57,14 @@ so each keeps its context. It runs detached, prints its pid and its log
 (`.swarm/upgrade-<version>.log`), and works in rounds until every agent is moved or 2 hours pass.
 It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
 Before that line, it prints what each release since those agents' version changed, and the release pages.
+Its log gets a `moved:` line for each agent as it moves.
+An agent whose state read gives no answer for 5 rounds is left on a `not moved: <agent> (<why>)` line, and the rest still move.
+A conductor left that way has its builders left with it.
 Then it may print a `Lead notes on swarm-dev` report: your memory notes and CLAUDE.md lines that name swarm-dev, by id, each `covered`, `unclear` or `still needed` by the new version.
+A `check` one names the docs lines changed since the old version that name a command, flag or setting key it quotes: read those lines, tell the user whether they cover the note, and ask whether to delete it.
 It lists your own scripts too, as `script:` lines.
 For each one that names the swarm-dev command now doing its job, ask the user whether to delete the script, and delete it only on their yes.
-Run `swarm.sh _scar-review` to see each one's text, and show that to the user. For each covered one, ask whether to delete it, and run `echo y | swarm.sh _scar-review delete <id>` only on their yes. For each still-needed one, ask whether to file an issue, show them the draft (`swarm.sh _scar-review issue <id> </dev/null`), and run `echo y | swarm.sh _scar-review issue <id>` only on their yes.
+Run `swarm.sh _scar-review --since <old>` to see each one's text, with `<old>` the version the `What changed from` line starts from, and show that to the user. For each covered one, ask whether to delete it, and run `echo y | swarm.sh _scar-review delete <id>` only on their yes. For each still-needed one, ask whether to file an issue, show them the draft (`swarm.sh _scar-review issue <id> </dev/null`), and run `echo y | swarm.sh _scar-review issue <id>` only on their yes.
 It ends a few minutes after those 2 hours at most, however long a herdr call takes.
 To stop it sooner, send its pid a TERM: it ends within seconds and its log's last line names the agents it had not moved.
 Only one runs per project: a second prints the running one and starts nothing. While it runs,
@@ -83,6 +87,7 @@ Repeat until a step below says stop:
    <reason>` line for each held story. No conduct line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
    After the held lines may come an `idle: conductor <name> has reported (<time>), exit: collect it` front line for each conductor report you have not collected.
+   After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
    worked out without them, so it may have missed a working conductor, or one stopped on an expired
@@ -418,6 +423,9 @@ Repeat until a step below says stop:
      A `restack: <slug> <PR URL> (parent <p> merged), exit: <exit>` line means the story is stacked on <p>, whose PR merged, and reconcile had no builder to tell.
      Start one in the story's worktree with `swarm.sh agent`, as the `kept:` arm says, with a brief that says to pull its branch (`git pull --ff-only origin story/<slug>`), merge `origin/<base>` in, keep its own changes, re-run its tests, push and reply with the PR URL.
      Once it has pushed, start the story's review agent on the new head with `swarm.sh review-agent <slug> <PR URL>`; the line goes once the PR's head moves.
+     A `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, ...), exit: <exit>` line means the merge queue dropped the story's PR and no `swarm.sh merge` waits on it, such as a PR the user queued by hand.
+     Read why with `gh pr view <PR URL>`. For a failed check, send its builder the fix as for a red check. Once the PR is green again, queue it again: with `swarm.sh merge --head <sha> <PR URL>` where you may merge it, otherwise tell the user it left the queue.
+     Never finish its epic while the PR is open: `swarm.sh finish <epic>` refuses then.
      A
      `stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`
      line names a builder with an open PR and a pending item: findings it was told, or a conflict with
@@ -685,6 +693,11 @@ Repeat until a step below says stop:
      for you (`held_for:`), named whatever the step is, so a hold never waits behind a working
      conductor. Decide it as the `escalated <slug>` arm's held story says: lift the hold with
      `swarm.sh reset <slug> <reason>`, or drop it.
+   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>`: a front
+     line for a ready `kind: lead` story whose dependencies have closed, named whatever the step is.
+     It holds the epics it names open: its own, every epic with a story blocked on it, and every epic
+     that waits on one of those, directly or through a parent epic. Do its steps that are yours, list for the user the ones that are theirs,
+     and once its **Done when** holds, run `swarm.sh finish <slug>`, so the epics after it can start.
    - `escalated <slug>`: Fable's build of the story failed too, or its builder called it impossible
      (its block starts **Impossible.**): no Fable build failed then, the judge called its **Done
      when** impossible, and that **Done when** is what to re-scope. Or a close held it (`held_for:`,

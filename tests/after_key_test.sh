@@ -47,7 +47,8 @@ commit() { # <subject> — commit the whole board
   git -C "${P}" add -A && git -C "${P}" -c user.name=t -c user.email=t@example.com commit -qm "$1"
 }
 # first <output> — its first line: next's step.
-first() { printf '%s\n' "${1%%$'\n'*}"; }
+# first <out> — next's step: its first line past the `lead <slug> is ready and holds ...` front lines.
+first() { sed '/^lead .* is ready and holds .*, exit: do its steps, then swarm.sh finish /d' <<< "$1" | sed -n 1p; }
 # step <status output> — the step under status's Next heading.
 step() { sed -n '/^Next$/{n;s/^  //;p;}' <<< "$1"; }
 
@@ -131,6 +132,7 @@ rm -r "${P}/.swarm/board-state"
 item stories/check.md 'status: ready' 'kind: lead' 'epic: alpha'
 out="$(run next)"
 check "next: without after: the lead story holds its epic open" test "$(first "${out}")" = "gate"
+check "next: its front line names alpha and beta, which waits on alpha" has "lead check is ready and holds alpha beta, exit: do its steps, then swarm.sh finish check" "${out}"
 check "next: the gate lists it as a lead story" has "lead: check" "${out}"
 out="$(run status)"
 check "status: without after: the epic is open" test "$(step "${out}")" = "gate"

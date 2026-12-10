@@ -44,6 +44,11 @@ INBOX="${P}/.swarm/inbox/conduct-e.md"; LOCK="${P}/.swarm/reconcile.lock"
 held() { mkdir "${LOCK}"; echo "$$ 2026-12-08T09:08:00Z reconcile" > "${LOCK}/holder"; }
 mkdir -p "${P}/docs/epics"; printf -- '---\nstatus: active\n---\n' > "${P}/docs/epics/e.md"
 notes() { grep -c '^From the lead' "${INBOX}" 2>/dev/null || true; }
+# ev_lines — each events.tsv line's command, target and outcome, the outcome cut at its tail's
+# separator (" ~~ ", docs/reference-logs.md), read from the file alone.
+ev_lines() { awk -F'\t' '{ o = $5; i = index(o, " ~~ "); if (i) o = substr(o, 1, i - 1); print $2 " " $3 " " o }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
+# ev_logged <pattern> — ev_lines has a line matching the extended regex <pattern>.
+ev_logged() { grep -qE -- "$1" <<< "$(ev_lines)"; }
 noted() { grep -qF -- "$1" "${INBOX}" 2>/dev/null; }
 no_inbox() { [[ ! -e "${INBOX}" ]]; }
 # story_pr [epic] — fresh, with no inbox and no other story: s, the PR's story, in review in [epic]
@@ -61,7 +66,7 @@ story_pr() {
 # --- A story merge that readies s2: one note to conduct-e naming the PR and s2 alone.
 story_pr; merge "${URL}"
 is "a story merge that readies s2: exits 0" 0 "${rc}"
-is "a story merge: merge, main-ci, reconcile, as before" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+is "a story merge: merge, main-ci, reconcile, as before" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(ev_lines | paste -sd'|' -)"
 is "a story merge that readies s2: one note to conduct-e" 1 "$(notes)"
 check "a story merge that readies s2: the note names the PR and s2" \
   noted "The PR ${URL} of story s just merged, and these stories of epic e are ready now: s2. Start them now"
@@ -141,7 +146,7 @@ check "a story merge whose herdr list does not parse: warns that conduct-e was n
 story_pr; held; merge SWARM_RECONCILE_WAIT=0 "${URL}"; rm -rf "${LOCK}"
 is "a story merge whose reconcile fails: exits non-zero" 1 "${rc}"
 check "a story merge whose reconcile fails: says so" said "merge: reconcile failed after the merge; run swarm.sh reconcile"
-check "a story merge whose reconcile fails: logs reconcile's die line" logged "^reconcile - board state: .* is locked"
+check "a story merge whose reconcile fails: logs reconcile's die line" ev_logged "^reconcile - board state: .* is locked"
 is "a story merge whose reconcile fails: one note to conduct-e" 1 "$(notes)"
 check "a story merge whose reconcile fails: the note names the PR and the failure" \
   noted "The PR ${URL} of story s just merged, but reconcile failed after it (board state: ${P}/.swarm/reconcile is locked"
