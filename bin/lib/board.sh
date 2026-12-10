@@ -31,7 +31,8 @@ BOARD_SNAP_RE='^_BS_[seh]_[A-Za-z0-9_]+$'
 # key (BOARD_SNAP_RE): _ - and . in a file's name are encoded as _5f, _2d and _2e. A file whose name
 # has any other character, or that cannot be read, and an item whose state file cannot be read, are
 # left out, so they are read as before (and fail as before). <mark-file> becomes BOARD_SNAP_MARK.
-# Then it indexes each story's epic from that read (board_snap_index), which epic_stories answers from.
+# Then it indexes each story's epic from that read (board_snap_index), which epic_stories answers from;
+# that starts the binary once when a lead story may wait on its epic.
 # Fails, with no snapshot, when awk does; every read then goes to the files.
 board_snapshot() {
   local d f s line out files=()
@@ -92,15 +93,23 @@ board_snapshot() {
 # epic:, but none for an after_story), empty for none. epic_stories answers from it during the report,
 # so one report reads each story's epic once, not once per epic. It goes with the rest of the snapshot
 # (board_snap_drop), so a board-state write that changes a story's kind, after or epic drops it too.
+# The after: values of the stories that may wait on their epic (may_wait_on_epic) are read in one
+# start of the binary (fm_list_each), so the index costs one start however many stories the board has.
 board_snap_index() {
-  local f v e
+  local f v e i line files=() vars=() epics=() afters=()
   for f in "${BOARD}/stories"/*.md; do
     board_snap_var s "${f##*/}" || continue
     v="${BOARD_SNAP_VAR}"
     [[ -n "${!v:-}" ]] || continue
     e="$(fm "${f}" epic)"
-    [[ -z "${e}" ]] || ! after_story "${f}" || e=""
     printf -v "${v}__I" '%s' "${e}"
+    may_wait_on_epic "$(get_fm "${f}" kind)" "$(get_fm "${f}" after)" "${e}" || continue
+    files+=("${f}"); vars+=("${v}"); epics+=("${e}")
+  done
+  [[ ${#files[@]} -gt 0 ]] || return 0
+  while IFS= read -r line; do afters+=("${line}"); done < <(fm_list_each after "${files[@]}")
+  for i in "${!files[@]}"; do
+    ! slugs_name "${afters[i]-}" "${epics[i]}" || printf -v "${vars[i]}__I" '%s' ""
   done
 }
 
@@ -261,11 +270,18 @@ board() {
 # does not count in it (the epic goes, and reads as done, without it); it stays on the board and is
 # listed with the lead's stories. An after: that does not name its own epic is ignored. after_story
 # reads a story file with it, stories_finished and epic_deleted_here a deleted one.
-waits_on_epic() {
+waits_on_epic() { may_wait_on_epic "$@" && slugs_name "$(slug_list "$2")" "$3"; }
+
+# may_wait_on_epic <kind> <after> <epic> — waits_on_epic's test before it reads <after>'s slugs: kind
+# lead, an epic, and an after: value. An empty after: names no slug, so it starts no binary for one.
+may_wait_on_epic() { [[ -n "$3" && -n "$2" && "$1" == lead ]]; }
+
+# slugs_name <slugs> <slug> — true when <slug> is one of the words on <slugs>' first line, as
+# waits_on_epic reads an after:'s slugs for its epic.
+slugs_name() {
   local a list
-  [[ -n "$3" && "$1" == lead ]] || return 1
-  read -r -a list <<< "$(slug_list "$2")" || true
-  for a in ${list[@]+"${list[@]}"}; do [[ "${a}" != "$3" ]] || return 0; done
+  read -r -a list <<< "$1" || true
+  for a in ${list[@]+"${list[@]}"}; do [[ "${a}" != "$2" ]] || return 0; done
   return 1
 }
 
@@ -942,23 +958,34 @@ idle_now() {
 # and the gate lists it until then). `idle: epic <epic> has no plan running, exit: /swarm-dev:plan-epic
 # <epic>` for each of plannable_epics while no plan of it runs: no scope-<epic> tab record (has_records)
 # and no open plan board PR (plan_pr_open). Board files, .swarm/state, the board PR worktrees and, for
-# an active epic with no open story, the board's history (epic_planned, through epic_holding_deps): no
-# gh or herdr call.
+# an active epic with no open story, the board's history (epic_planned, through epic_unplanned): no
+# gh or herdr call. Each epic's status is read once, and the draft and later epics' parent: and
+# story_deps in one start of the binary each (fm_list_each, story_deps), however many there are.
 idle_epic_lines() {
-  local f slug st v deps exit plannable named="" current
+  local f slug st v deps parent exit plannable named="" current i n=0 line files=() sts=() want=() parents=() wdeps=()
   if [[ "${1:-}" == "plan-epic "* ]]; then named="${1#plan-epic }"; named="${named%% *}"; fi
   plannable="$(plannable_epics)"; current="$(idle_stage)"
   while IFS= read -r f; do
     [[ -n "${f}" ]] || continue
-    slug="${f##*/}"; slug="${slug%.md}"; st="$(fm "${f}" status)"
+    st="$(fm "${f}" status)"; files+=("${f}"); sts+=("${st}")
+    case "${st}" in draft|later) want+=("${f}") ;; esac
+  done < <(board epics)
+  if [[ ${#want[@]} -gt 0 ]]; then
+    while IFS= read -r line; do parents+=("${line}"); done < <(fm_list_each parent "${want[@]}")
+    while IFS= read -r line; do wdeps+=("${line}"); done < <(story_deps "${want[@]}")
+  fi
+  for i in ${files[@]+"${!files[@]}"}; do
+    f="${files[i]}"; st="${sts[i]}"
+    slug="${f##*/}"; slug="${slug%.md}"
+    # want holds the draft and later epics in this order, so the nth of them has the nth line.
+    case "${st}" in draft|later) deps="${wdeps[n]-}"; parent="${parents[n]-}"; n=$((n + 1)) ;; esac
     [[ "${slug}" != "${named}" ]] || continue
     case "${st}" in
       draft|later)
-        [[ -z "$(fm "${f}" unasked_plan)" && -z "$(fm_list "${f}" parent)" ]] || continue
+        [[ -z "$(fm "${f}" unasked_plan)" && -z "${parent}" ]] || continue
         ! staged_draft "${f}" >/dev/null || continue
         v="$(stage_of "$(get_fm "${f}" stage)")"
         [[ "${v}" == - || "${v}" == "${current}" ]] || continue
-        deps="$(story_deps "${f}")"
         if [[ -n "${deps// /}" && -z "$(open_deps "${deps}")" ]] || epic_ready_story "${slug}"; then
           if [[ "${st}" == draft ]]; then exit="tell the user it can start (/swarm-dev:epic ${slug})"
           elif epic_has_stories "${slug}"; then exit="the user's go, then set it active with agreed: <today> in a board PR"
@@ -970,7 +997,7 @@ idle_epic_lines() {
         if has_records "scope-${slug}" || plan_pr_open "${slug}"; then continue; fi
         echo "idle: epic ${slug} has no plan running, exit: /swarm-dev:plan-epic ${slug}" ;;
     esac
-  done < <(board epics)
+  done
 }
 
 # idle_stage — the current stage, x.y.z: the lowest stage: (stage_of) an epic on the board carries,
@@ -1232,43 +1259,62 @@ next_seen() {
 # An escalated story is left out (wait --lead hands it to the escalated step), and so is one with
 # after: (it waits for its epic to finish, as epic_has_stories says). Only a blocked story an agent
 # builds counts, and neither story may sit in an epic the user holds (epic_held).
+# Each story's status is read once, and the blocked stories' story_deps in one start of the binary,
+# which every lead story then reads: the board costs one start, not one a story for each lead story.
 blocking_leads() {
-  local f b slug blocks
+  local f b i k n=0 st slug blocks fdeps line files=() sts=() bfiles=() bdeps=()
   while IFS= read -r f; do
+    st="$(fm "${f}" status)"; files+=("${f}"); sts+=("${st}")
+    [[ "${st}" != blocked ]] || bfiles+=("${f}")
+  done < <(board stories)
+  if [[ ${#bfiles[@]} -gt 0 ]]; then
+    while IFS= read -r line; do bdeps+=("${line}"); done < <(story_deps "${bfiles[@]}")
+  fi
+  for i in ${files[@]+"${!files[@]}"}; do
+    f="${files[i]}"; st="${sts[i]}"
+    # bfiles holds the blocked stories in this order, so the nth of them has the nth line.
+    if [[ "${st}" == blocked ]]; then fdeps="${bdeps[n]-}"; n=$((n + 1)); fi
     [[ -z "$(get_fm "${f}" after)" ]] || continue
-    case "$(fm "${f}" status)" in
+    case "${st}" in
       ready)
         if agent_kind "$(fm "${f}" kind)"; then continue; fi
         if is_escalated "${f}" || epic_held "${f}"; then continue; fi ;;
-      blocked) by_hand_blocked "${f}" || continue
+      blocked) by_hand_blocked "${f}" "${fdeps}" || continue
         if agent_kind "$(fm "${f}" kind)" || epic_held "${f}"; then continue; fi ;;
       *) continue ;;
     esac
     slug=$(basename "${f}" .md); blocks=""
-    while IFS= read -r b; do
-      [[ "$(fm "${b}" status)" == blocked && " $(story_deps "${b}") " == *" ${slug} "* ]] || continue
+    for k in ${bfiles[@]+"${!bfiles[@]}"}; do
+      [[ " ${bdeps[k]-} " == *" ${slug} "* ]] || continue
+      b="${bfiles[k]}"
       agent_kind "$(fm "${b}" kind)" || continue
       if epic_held "${b}"; then continue; fi
       blocks+=" $(basename "${b}" .md)"
-    done < <(board stories)
+    done
     if [[ -n "${blocks}" ]]; then echo "also: lead ${slug} blocks${blocks}"; fi
-  done < <(board stories)
+  done
 }
 
-# by_hand_blocked <story-file> — true for a blocked story with no depends_on: no merge readies it,
-# so only the lead does (blocked_why's "by hand").
+# by_hand_blocked <story-file> [<its story_deps>] — true for a blocked story with no depends_on: no
+# merge readies it, so only the lead does (blocked_why's "by hand"). A caller that has read the
+# story's story_deps passes them, and no binary starts.
 by_hand_blocked() {
-  [[ "$(fm "$1" status)" == blocked && -z "$(story_deps "$1" | tr -d ' ')" ]]
+  local deps
+  [[ "$(fm "$1" status)" == blocked ]] || return 1
+  if [[ $# -gt 1 ]]; then deps="$2"; else deps="$(story_deps "$1")"; fi
+  [[ -z "${deps// /}" ]]
 }
 
-# lead_blocked <story-file> — true when the story is blocked and every depends_on still open is
-# work no agent builds: a hand step (not a plain slug, such as operator:<x>), a story of a kind no
-# agent builds (agent_kind fails) in any status, or a story blocked by hand. It waits on the lead,
-# not on an agent. An open epic is not one: a conductor builds its stories.
+# lead_blocked <story-file> [<its story_deps>] — true when the story is blocked and every depends_on
+# still open is work no agent builds: a hand step (not a plain slug, such as operator:<x>), a story of
+# a kind no agent builds (agent_kind fails) in any status, or a story blocked by hand. It waits on the
+# lead, not on an agent. An open epic is not one: a conductor builds its stories. A caller that has
+# read the story's story_deps passes them, and they are not read again.
 lead_blocked() {
-  local open p f
+  local open p f deps
   [[ "$(fm "$1" status)" == blocked ]] || return 1
-  open="$(open_deps "$(story_deps "$1")")"
+  if [[ $# -gt 1 ]]; then deps="$2"; else deps="$(story_deps "$1")"; fi
+  open="$(open_deps "${deps}")"
   [[ -n "${open}" ]] || return 1
   for p in ${open}; do
     [[ "${p}" =~ ^[a-z0-9-]+$ ]] || continue
@@ -1363,13 +1409,15 @@ note_group() {
 # reads it (a hand step, or a story of a kind no agent builds or blocked by hand), or an agent's story
 # that is itself lead_held, so a chain of agent stories under a lead story waits too, or a ready story
 # reconcile reopened (reopened_ready), which the lead restarts. A depends_on
-# cycle ([seen], space-separated slugs) waits on the lead as well: no merge can break it.
+# cycle ([seen], space-separated slugs) waits on the lead as well: no merge can break it. Its
+# story_deps is read once, for both tests.
 lead_held() {
-  local p f open seen
+  local p f open seen deps
   seen="${2:-} $(basename "$1" .md)"
   [[ "$(fm "$1" status)" == blocked ]] || return 1
-  ! by_hand_blocked "$1" || return 0
-  open="$(open_deps "$(story_deps "$1")")"
+  deps="$(story_deps "$1")"
+  ! by_hand_blocked "$1" "${deps}" || return 0
+  open="$(open_deps "${deps}")"
   [[ -n "${open}" ]] || return 1
   for p in ${open}; do
     [[ "${p}" =~ ^[a-z0-9-]+$ && " ${seen} " != *" ${p} "* ]] || continue
@@ -1419,20 +1467,28 @@ epic_held() {
   return 1
 }
 
-# plannable_epics — every active epic with no stories whose depends_on holds nothing up
+# plannable_epics — every epic planning waits for (epic_unplanned) whose depends_on holds nothing up
 # (epic_holding_deps), one slug a line in board order. A split epic (status: split) is never planned:
 # its child epics are. An epic an interrupted /plan-hld's rerun will overwrite (hld_resuming) waits for
 # that rerun. A built epic (epic_built) is left out: next's conduct step has it until it reports. The
 # first is next's plan-epic step (plannable_epic); idle_epic_lines reads them all.
+# Those epics' parent: and story_deps are read in one start of the binary each, however many there
+# are, and none when there are none.
 plannable_epics() {
-  local f held
+  local f i line unplanned=() parents=() udeps=()
   while IFS= read -r f; do
-    held="$(epic_holding_deps "${f}")" || continue
-    [[ -z "${held}" ]] || continue
+    ! epic_unplanned "${f}" || unplanned+=("${f}")
+  done < <(board epics)
+  [[ ${#unplanned[@]} -gt 0 ]] || return 0
+  while IFS= read -r line; do parents+=("${line}"); done < <(fm_list_each parent "${unplanned[@]}")
+  while IFS= read -r line; do udeps+=("${line}"); done < <(story_deps "${unplanned[@]}")
+  for i in "${!unplanned[@]}"; do
+    f="${unplanned[i]}"
+    [[ -z "$(epic_holding_deps "${parents[i]-}" "${udeps[i]-}")" ]] || continue
     ! hld_resuming "${f}" || continue
     ! epic_built "$(basename "${f}" .md)" || continue
     basename "${f}" .md
-  done < <(board epics)
+  done
 }
 
 # plannable_epic — the first of plannable_epics, or nothing. sed, not head: head can exit before the
@@ -1445,16 +1501,23 @@ plannable_epic() { plannable_epics | sed -n 1p; }
 # (waiting_on_user). An active epic is plannable_epic's. A later epic with no depends_on waits on nothing but
 # the user, and a split later epic's later children wait for the user to start them, so both stay
 # the user's. Board files only, no gh: status runs next on every call, and the lead's Stop hook on every turn.
+# The later epics' parent: and story_deps are read in one start of the binary each, however many there are.
 unblocked_epic() {
-  local f slug deps
+  local f slug deps i line later=() parents=() ldeps=()
   while IFS= read -r f; do
-    [[ "$(fm "${f}" status)" == later && -z "$(fm "${f}" unasked_plan)" && -z "$(fm_list "${f}" parent)" ]] || continue
-    deps="$(story_deps "${f}")"
-    [[ -n "${deps// /}" && -z "$(open_deps "${deps}")" ]] || continue
+    [[ "$(fm "${f}" status)" == later && -z "$(fm "${f}" unasked_plan)" ]] || continue
+    later+=("${f}")
+  done < <(board epics)
+  [[ ${#later[@]} -gt 0 ]] || return 0
+  while IFS= read -r line; do parents+=("${line}"); done < <(fm_list_each parent "${later[@]}")
+  while IFS= read -r line; do ldeps+=("${line}"); done < <(story_deps "${later[@]}")
+  for i in "${!later[@]}"; do
+    f="${later[i]}"; deps="${ldeps[i]-}"
+    [[ -z "${parents[i]-}" && -n "${deps// /}" && -z "$(open_deps "${deps}")" ]] || continue
     slug="$(basename "${f}" .md)"
     epic_has_stories "${slug}" && continue
     echo "${slug}"; return
-  done < <(board epics)
+  done
 }
 
 
@@ -1478,16 +1541,19 @@ plan_unasked() {
 }
 
 
-# epic_holding_deps <epic file> — fails unless it is an active epic with no stories (epic_has_stories;
-# an after: story is none) that does not count as done (epic_after_only): the epics planning waits
-# for; else prints its depends_on slugs that still hold its planning up (dep_holds),
-# space-separated, none when it can be planned. Its deps are read only once it has no stories. A child
-# epic's own parent: never holds it: the split parent is open for as long as the child is.
+# epic_unplanned <epic file> — true for an active epic with no stories (epic_has_stories; an after:
+# story is none) that does not count as done (epic_after_only): the epics planning waits for.
+epic_unplanned() {
+  [[ "$(fm "$1" status)" == active ]] && ! epic_has_stories "$(basename "$1" .md)" && ! epic_after_only "$1"
+}
+
+# epic_holding_deps <parent> <deps> — of an epic_unplanned epic's <deps> (its story_deps), the slugs
+# that still hold its planning up (dep_holds), space-separated, none when it can be planned. <parent>
+# is its parent: (fm_list), which never holds it: the split parent is open for as long as the child is.
+# plannable_epics reads both for every such epic in one start each.
 epic_holding_deps() {
-  local b held="" parent
-  [[ "$(fm "$1" status)" == active ]] && ! epic_has_stories "$(basename "$1" .md)" && ! epic_after_only "$1" || return 1
-  parent="$(fm_list "$1" parent)"
-  for b in $(story_deps "$1"); do
+  local b held="" parent="$1"
+  for b in $2; do
     [[ "${b}" != "${parent}" ]] && dep_holds "${b}" && held+=" ${b}"
   done
   printf '%s' "${held# }"
@@ -3021,53 +3087,55 @@ open_item() {
 
 # has_child_epics <epic> [seen] — true while an open epic on the board (open_item) names <epic> as the
 # parent: in its front matter (fm_list). An epic is never its own child, and one in [seen] (space-
-# separated slugs) is skipped, so epics that name each other as parent: count as having none.
+# separated slugs) is skipped, so epics that name each other as parent: count as having none. The
+# epics' parent: values are read in one start of the binary (fm_list_each).
 has_child_epics() {
-  local f slug seen="${2:-} $1"
-  while IFS= read -r f; do
-    slug="$(basename "${f}" .md)"
-    [[ " ${seen} " != *" ${slug} "* && "$(fm_list "${f}" parent)" == "$1" ]] && open_item "${f}" "${seen}" && return 0
-  done < <(board epics)
+  local f i slug line seen="${2:-} $1" epics=() parents=()
+  while IFS= read -r f; do epics+=("${f}"); done < <(board epics)
+  [[ ${#epics[@]} -gt 0 ]] || return 1
+  while IFS= read -r line; do parents+=("${line}"); done < <(fm_list_each parent "${epics[@]}")
+  for i in "${!epics[@]}"; do
+    f="${epics[i]}"; slug="$(basename "${f}" .md)"
+    [[ " ${seen} " != *" ${slug} "* && "${parents[i]-}" == "$1" ]] && open_item "${f}" "${seen}" && return 0
+  done
   return 1
 }
 
-# story_deps <story> — the depends_on slugs in its front matter (fm_list), then the stacked_on: slug
-# build_story wrote to its state file when stack_on_clash stacked it on a story it clashes with: the
-# stories it waits on. The state file is read with builtins first, so a story with no stacked_on:
-# line costs no process more.
-story_deps() {
-  local l on=""
-  fm_list "$1" depends_on
-  state_path "$1" stacked_on
-  if [[ -r "${STATE_PATH}" ]]; then
-    while IFS= read -r l || [[ -n "${l}" ]]; do [[ "${l}" != stacked_on:* ]] || { on=1; break; }; done < "${STATE_PATH}"
-  fi
-  [[ -z "${on}" ]] || printf ' %s' "$(fm_list "$1" stacked_on)"
-}
+# story_deps <story>... — for each story or epic file, in order, one line: the depends_on slugs in its
+# front matter (fm_list), then the stacked_on: slug build_story wrote to its state file when
+# stack_on_clash stacked it on a story it clashes with: the stories it waits on. The rule is the
+# binary's (internal/graph's StoryDeps, through cmd/swarm/reader_lists.go), so each call starts it
+# once: a loop over the board passes every story it reads in one call, not one call a story.
+story_deps() { binary_run _reader story-deps "$@"; }
 
 # epic_deps <story> — the depends_on slugs of the story's epic (fm_list), less the epic's parent:,
 # which is open for as long as the child is (as epic_holding_deps reads it); none for a story with no
-# epic or whose epic file is gone. A story waits on these as well as on its own story_deps.
+# epic or whose epic file is gone. A story waits on these as well as on its own story_deps. The
+# parent: is read only when the depends_on lists a slug, so an epic with none costs one start.
 epic_deps() {
-  local e f b parent out=""
+  local e f b deps parent out=""
   e="$(fm "$1" epic)"; f="${BOARD}/epics/${e}.md"
   [[ -n "${e}" && -f "${f}" ]] || return 0
+  deps="$(fm_list "${f}" depends_on)"
+  [[ -n "${deps// /}" ]] || return 0
   parent="$(fm_list "${f}" parent)"
-  for b in $(fm_list "${f}" depends_on); do [[ " ${parent} " == *" ${b} "* ]] || out+=" ${b}"; done
+  for b in ${deps}; do [[ " ${parent} " == *" ${b} "* ]] || out+=" ${b}"; done
   printf '%s' "${out# }"
 }
 
-# fm_list <file> <key> — <key>'s slugs in its front matter (slug_list).
-fm_list() { slug_list "$(get_fm "$1" "$2")"; }
+# fm_list <file> <key> — <key>'s slugs in its front matter (slug_list of get_fm's value, its state
+# file first), one line; <file> may be - for stdin. The rule is the binary's (internal/graph's FMList,
+# through cmd/swarm/reader_lists.go), so each call starts it once.
+fm_list() { binary_run _reader fm-list "$2" "$1"; }
+
+# fm_list_each <key> <file>... — fm_list of <key> for each file, one line each in order, in one start:
+# a loop over the board reads its files' lists with it, not with a call a file.
+fm_list_each() { binary_run _reader fm-list "$@"; }
 
 # slug_list <value> — a front-matter value's slugs, space-separated, YAML brackets, quotes, a
-# trailing # comment and trailing whitespace (a CR too) gone.
-slug_list() {
-  local v="$1"
-  v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
-  v="${v#\[}"; v="${v%\]}"; v="${v//,/ }"; v="${v//\"/}"
-  printf '%s' "${v//\'/}"
-}
+# trailing # comment and trailing whitespace (a CR too) gone. The rule is the binary's (internal/graph's
+# SlugList, through cmd/swarm/reader_lists.go), so each call starts it once.
+slug_list() { binary_run _reader slug-list "$1"; }
 
 # open_deps <slugs> — the slugs (story_deps') still open: a story or epic on the board and not done,
 # or not a plain slug (a hand step such as "operator:planted-leak-proof" is cleared by hand, never by
@@ -3089,7 +3157,7 @@ blocked_why() {
   deps="$(story_deps "$1")"; open="$(open_deps "${deps}")"
   [[ -z "${deps// /}" ]] || eopen="$(open_deps "$(epic_deps "$1")")"
   if [[ -n "${open}" ]]; then
-    if lead_blocked "$1"; then echo "by ${open}, which no agent builds"; else echo "by ${open}"; fi
+    if lead_blocked "$1" "${deps}"; then echo "by ${open}, which no agent builds"; else echo "by ${open}"; fi
   elif [[ -n "${eopen:-}" ]]; then echo "its depends_on is finished, but its epic $(fm "$1" epic) waits on ${eopen}"
   elif [[ -n "${deps// /}" ]]; then echo "its depends_on is finished: swarm.sh unblock readies it"
   else echo "by hand: no depends_on"
@@ -3240,14 +3308,16 @@ unblock_stop() {
 # The binary's _unblock-scan reads the board in one pass and names the stories left to visit, each
 # with its open deps. The loop skips every other story, and reads only a named one's status again, as
 # another agent may have moved it since. When the scan cannot run (it fails, or the binary has no
-# _unblock-scan), the loop reads each story itself, as it did before the scan; each write still takes
-# its lock through the binary (state_lock).
+# _unblock-scan), the loop reads each story itself, as it did before the scan, but for the blocked
+# stories' story_deps, read for all of them in one start (unblock_deps); each write still takes its
+# lock through the binary (state_lock).
 # It runs under unblock_bounded's deadline: called outside it, it starts it.
 unblock() {
   [[ -n "${UNBLOCK_SECS}" ]] || { unblock_bounded unblock; return; }
-  local story slug deps open on why src rc drop rows="" scanned=""
+  local story slug deps open on why src rc drop rows="" scanned="" deprows=""
   UNBLOCK_AT="the board (_unblock-scan)"
-  if rows="$(binary_run _unblock-scan 2>/dev/null)"; then scanned=1; rows=$'\n'"${rows}"$'\n'; fi
+  if rows="$(binary_run _unblock-scan 2>/dev/null)"; then scanned=1; rows=$'\n'"${rows}"$'\n'
+  else UNBLOCK_AT="the board (unblock_deps)"; deprows="$(unblock_deps)"$'\n'; fi
   while IFS= read -r story; do
     UNBLOCK_AT="${story}"
     slug="${story##*/}"; slug="${slug%.md}"
@@ -3258,7 +3328,9 @@ unblock() {
       open="${rows#*$'\n'"${slug}"$'\t'}"; open="${open%%$'\n'*}"
     else
       [[ "$(fm "${story}" status)" == blocked ]] || continue
-      deps=$(story_deps "${story}")
+      # A story blocked only since unblock_deps read the board has no row, and waits for the next unblock.
+      [[ "${deprows}" == *$'\n'"${slug}"$'\t'* ]] || continue   # loose-match: ok the quoted slug sits between a row's newline and its tab, so it matches one row's whole slug
+      deps="${deprows#*$'\n'"${slug}"$'\t'}"; deps="${deps%%$'\n'*}"
       [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
       [[ -z "$(open_deps "$(epic_deps "${story}")")" ]] || continue   # its epic still waits
       open="$(open_deps "${deps}")"
@@ -3280,6 +3352,22 @@ unblock() {
     record_event unblock "${slug}"
     echo "ready: ${slug}${why:+ (${why})}"
   done < <(board stories)
+}
+
+# unblock_deps — unblock's rows when its scan cannot run: a newline, then "<slug> TAB <its story_deps>"
+# and a newline for each blocked story in board order, their story_deps read in one start.
+unblock_deps() {
+  local f i line files=() deps=() out=$'\n'
+  while IFS= read -r f; do
+    [[ "$(fm "${f}" status)" != blocked ]] || files+=("${f}")
+  done < <(board stories)
+  if [[ ${#files[@]} -gt 0 ]]; then
+    while IFS= read -r line; do deps+=("${line}"); done < <(story_deps "${files[@]}")
+  fi
+  for i in ${files[@]+"${!files[@]}"}; do
+    f="${files[i]##*/}"; out+="${f%.md}"$'\t'"${deps[i]-}"$'\n'
+  done
+  printf '%s' "${out}"
 }
 
 # unblock_startable <epic>|--backlog — unblock, then a startable: line per story of that epic (--backlog:

@@ -2377,8 +2377,9 @@ herdr_from() {
 # in review (reconcile held its pull, or could not read its PR), the note says that in their place.
 # Without a why, the note ends with conductor_note's finish: line once <epic> has no agent work left.
 # For a fix-main story the conductor that started it (note_group) also gets a note that it merged.
+# The blocked stories of <epic> have their story_deps read in one start of the binary, however many.
 story_note() {
-  local f e s src slugs="" held="" list live=1 why="${4:-}" msg note fin to
+  local f e s src slugs="" held="" list live=1 why="${4:-}" msg note fin to i line blocked=() bdeps=()
   [[ -n "${why}" || "$(fm "${BOARD}/stories/$2.md" status 2>/dev/null)" != review ]] \
     || why="reconcile has not finished $2 yet (it is still in review), so which stories it made ready is not known until swarm.sh reconcile finishes it"
   msg="The PR $1 of story $2 just merged"
@@ -2387,13 +2388,21 @@ story_note() {
     msg+=", but ${why%.}."
   else
     while IFS= read -r f; do
-      e="$(fm "${f}" epic)"; s="$(basename "${f}" .md)"
-      [[ "${e:--}" == "$3" && "$(fm "${f}" status)" == blocked && " $(story_deps "${f}") " == *" $2 "* ]] || continue
-      [[ -z "$(open_deps "$(story_deps "${f}") $(epic_deps "${f}")")" ]] || continue
+      e="$(fm "${f}" epic)"
+      [[ "${e:--}" == "$3" && "$(fm "${f}" status)" == blocked ]] || continue
+      blocked+=("${f}")
+    done < <(board stories)
+    if [[ ${#blocked[@]} -gt 0 ]]; then
+      while IFS= read -r line; do bdeps+=("${line}"); done < <(story_deps "${blocked[@]}")
+    fi
+    for i in ${blocked[@]+"${!blocked[@]}"}; do
+      f="${blocked[i]}"; s="$(basename "${f}" .md)"
+      [[ " ${bdeps[i]-} " == *" $2 "* ]] || continue
+      [[ -z "$(open_deps "${bdeps[i]-} $(epic_deps "${f}")")" ]] || continue
       if [[ -n "$(get_fm "${f}" held_by)" ]] && src="$(repo_dir "$(fm "${f}" repo)")" && [[ -d "$(worktree_for "${src}" "${s}")" ]]; then
         held+="${held:+ }${s}"
       elif [[ -n "${live}" ]] && agent_kind "$(fm "${f}" kind)" && ! one_off_started "${s}"; then slugs+="${slugs:+ }${s}"; fi
-    done < <(board stories)
+    done
     if [[ -n "${slugs}" ]]; then
       msg+=", and these stories $(group_of "$3") are ready now: ${slugs}. Start them now, within your builder limits, rather than on your next pass."
     else

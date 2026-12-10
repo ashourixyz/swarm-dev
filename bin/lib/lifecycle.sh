@@ -2402,9 +2402,9 @@ TIDY_BOARD_DAYS=30
 # It changes no file and makes no gh call. The dates come from one git log over the board's stories/
 # and epics/, so a file with uncommitted changes, or none committed yet, counts as changed today. On a
 # board outside git it can read no dates or history, so it says so, judges no age and reads every
-# depends_on not on the board as gone.
+# depends_on not on the board as gone. Every story's story_deps is read in one start of the binary.
 tidy_board() {
-  local now hist="" dirty="" ingit=1 f slug st ep why line="" n=0 total=0 d dep when
+  local now hist="" dirty="" ingit=1 f slug st ep why line="" n=0 total=0 d dep when i l stories=() sdeps=()
   now="$(date +%s)"
   board_snapshot "${TMPDIR:-/tmp}/swarm-tidy-board.$$.written" || true
   if git -C "${BOARD}" rev-parse -q --verify HEAD >/dev/null 2>&1; then
@@ -2424,7 +2424,12 @@ tidy_board() {
     ingit=0
     echo "board: ${BOARD} has no git history, so no age is judged and every depends_on not on the board reads as gone"
   fi
-  while IFS= read -r f <&3; do
+  while IFS= read -r f; do stories+=("${f}"); done < <(board stories)
+  if [[ ${#stories[@]} -gt 0 ]]; then
+    while IFS= read -r l; do sdeps+=("${l}"); done < <(story_deps "${stories[@]}")
+  fi
+  for i in ${stories[@]+"${!stories[@]}"}; do
+    f="${stories[i]}"
     slug="${f##*/}"; slug="${slug%.md}"; why=""; total=$((total + 1))
     when="$(tidy_board_when "stories/${slug}.md")"
     st="$(fm "${f}" status)"
@@ -2434,7 +2439,7 @@ tidy_board() {
     fi
     ep="$(fm "${f}" epic)"
     [[ -z "${ep}" || -f "${BOARD}/epics/${ep}.md" ]] || why+="; its epic ${ep} is not on the board"
-    for dep in $(story_deps "${f}"); do
+    for dep in ${sdeps[i]-}; do
       [[ "${dep}" =~ ^[a-z0-9-]+$ ]] || continue
       [[ ! -f "${BOARD}/stories/${dep}.md" && ! -f "${BOARD}/epics/${dep}.md" ]] || continue
       ! awk -F'\t' -v a="stories/${dep}.md" -v b="epics/${dep}.md" '$1 == a || $1 == b { f = 1; exit } END { exit !f }' <<< "${hist}" \
@@ -2443,7 +2448,7 @@ tidy_board() {
     done
     [[ -n "${why}" ]] || continue
     line+="  story  ${slug}  ${why#; }  (last changed ${when#* })"$'\n'; n=$((n + 1))
-  done 3< <(board stories)
+  done
   while IFS= read -r f <&3; do
     slug="${f##*/}"; slug="${slug%.md}"; total=$((total + 1))
     epic_built "${slug}" || continue
@@ -3961,16 +3966,21 @@ restack_nudge() { ( binary_run _stack-text restack "$@" ); }
 # queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
 # was replaced, the child gets a `lead` line in RESTACK_DIR, which wait --lead prints as restack:. Each
 # one prints what it did, and a PR it could not read says so: the child's Stacked line in swarm.sh
-# status still names what to do.
+# status still names what to do. Those stories' story_deps are read in one start of the binary.
 restack_children() {
-  local parent="$1" f child src row url head purl base nudge out how why told rc
+  local parent="$1" f child src row url head purl base nudge out how why told rc i line kids=() kdeps=()
   shift
   [[ $# -gt 0 ]] || return 0
   while IFS= read -r f; do
     child="$(basename "${f}" .md)"
     [[ "${child}" != "${parent}" && "${child}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
-    case "$(fm "${f}" status)" in ready|blocked|review) ;; *) continue ;; esac
-    [[ " $(story_deps "${f}") " == *" ${parent} "* ]] || continue
+    case "$(fm "${f}" status)" in ready|blocked|review) kids+=("${f}") ;; esac
+  done < <(board stories)
+  [[ ${#kids[@]} -gt 0 ]] || return 0
+  while IFS= read -r line; do kdeps+=("${line}"); done < <(story_deps "${kids[@]}")
+  for i in "${!kids[@]}"; do
+    f="${kids[i]}"; child="$(basename "${f}" .md)"
+    [[ " ${kdeps[i]-} " == *" ${parent} "* ]] || continue
     src="$(repo_dir "$(fm "${f}" repo)")" || continue
     if ! row="$(stacked_pr "${child}" "${src}" "$@")"; then
       echo "restack: could not read ${child}'s open PR, so it was not told that ${parent} merged; its Stacked line in swarm.sh status says what to do"
@@ -4009,7 +4019,7 @@ restack_children() {
     printf '%s %s %s %s %s %s\n' "${parent}" "${purl}" "${url}" "${head}" "${how}" "$(date +%s)" >> "${RESTACK_DIR}/${child}" \
       || echo "restack: cannot write ${RESTACK_DIR}/${child}, so ${child} may be restacked again"
     [[ -z "${why}" ]] || echo "restack: ${child} ${url} (parent ${parent} merged) ${why}, so wait --lead lists it"
-  done < <(board stories)
+  done
 }
 
 # restack_lines — `restack: <child> <PR URL> (parent <p> merged), exit: ...` for each `lead` line in
