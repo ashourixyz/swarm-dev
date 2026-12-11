@@ -1,0 +1,228 @@
+[
+  {
+    "name": "blocked-waits-for-nothing",
+    "why": "if a blocked story stopped getting its line when its dependency shares no touches part with it, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b]", "touches: [x.go]"]},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 5}
+    ],
+    "want": ["idle: a waits on b but shares no touches part with it and needs nothing from it"]
+  },
+  {
+    "name": "blocked-dependency-in-review-or-done",
+    "why": "if a dependency in review or done still held a line (unblock stacks on a PR), this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b, c]", "touches: [x.go]"]},
+      {"slug": "b", "front": ["status: review", "touches: [y.go]"]},
+      {"slug": "c", "front": ["status: done", "touches: [z.go]"]}
+    ],
+    "want": []
+  },
+  {
+    "name": "blocked-shares-a-part",
+    "why": "if Idle stopped comparing touches parts, the dependency that shares lib.go's Foo would get a line",
+    "stories": [
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b, c]", "touches: [lib.go:Foo]"]},
+      {"slug": "b", "front": ["status: blocked", "touches: [lib.go:Foo bar]"]},
+      {"slug": "c", "front": ["status: blocked", "touches: [lib.go:Baz]"]}
+    ],
+    "want": ["idle: a waits on c but shares no touches part with it and needs nothing from it"]
+  },
+  {
+    "name": "blocked-dependency-in-needs",
+    "why": "if Idle ignored needs:, b (named as b's) and c (named as c.) would get lines",
+    "stories": [
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b, c, d]", "needs: b's API, and c.", "touches: [x.go]"]},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 5},
+      {"slug": "c", "front": ["status: ready", "touches: [z.go]"], "age": 5},
+      {"slug": "d", "front": ["status: ready", "touches: [w.go]"], "age": 5}
+    ],
+    "want": ["idle: a waits on d but shares no touches part with it and needs nothing from it"]
+  },
+  {
+    "name": "blocked-filters",
+    "why": "if a lead story, a held one, one with no touches, or a dependency no agent builds, has no touches or is off the board got a line, this goes red",
+    "kinds": ["code", "docs"],
+    "stories": [
+      {"slug": "lead1", "front": ["status: blocked", "kind: lead", "depends_on: [free]", "touches: [x.go]"]},
+      {"slug": "held1", "front": ["status: blocked", "held_by: review-x", "depends_on: [free]", "touches: [x.go]"]},
+      {"slug": "bare1", "front": ["status: blocked", "depends_on: [free]"]},
+      {"slug": "chore1", "front": ["status: blocked", "kind: chore", "depends_on: [free]", "touches: [x.go]"]},
+      {"slug": "docs1", "front": ["status: blocked", "kind: docs", "depends_on: [free, leaddep, nodep, gone, chore2]", "touches: [x.go]"]},
+      {"slug": "free", "front": ["status: ready", "touches: [y.go]"], "age": 5},
+      {"slug": "leaddep", "front": ["status: ready", "kind: lead", "touches: [y.go]"], "age": 5},
+      {"slug": "nodep", "front": ["status: ready"], "age": 5},
+      {"slug": "chore2", "front": ["status: ready", "kind: chore", "touches: [y.go]"], "age": 5}
+    ],
+    "want": ["idle: docs1 waits on free but shares no touches part with it and needs nothing from it"]
+  },
+  {
+    "name": "ready-under-and-past-queue",
+    "why": "if the queue_minutes wait were dropped or doubled, a or b would flip",
+    "queue": 30,
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [x.go]"], "age": 10},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 45}
+    ],
+    "want": ["idle: b is ready with no build, exit: swarm.sh story --strict b"]
+  },
+  {
+    "name": "ready-queue-setting",
+    "why": "if Idle used a fixed 30 minutes in place of QueueMinutes, b (50 minutes ready, queue 60) would get a line",
+    "queue": 60,
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [x.go]"], "age": 90},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 50}
+    ],
+    "want": ["idle: a is ready with no build, exit: swarm.sh story --strict a"]
+  },
+  {
+    "name": "ready-since-events",
+    "why": "if a recent unblock or reset:held stopped restarting the wait, a and c would get lines",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [x.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 120},
+      {"slug": "c", "front": ["status: ready", "touches: [z.go]"], "age": 120}
+    ],
+    "events": [
+      [-5, "unblock", "a", "lead", "ok"],
+      [-100, "reset", "b", "lead", "ok"],
+      [-5, "reset:held", "c", "lead", "ok (held)"],
+      [-5, "unblock", "b", "lead", "failed"]
+    ],
+    "want": ["idle: b is ready with no build, exit: swarm.sh story --strict b"]
+  },
+  {
+    "name": "ready-started",
+    "why": "if a worktree or a story event since it went ready stopped counting as a started build, a or b would get a line",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [x.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 120},
+      {"slug": "c", "front": ["status: ready", "touches: [z.go]"], "age": 120}
+    ],
+    "worktrees": [{"repo": "", "slug": "a"}],
+    "events": [
+      [-60, "story", "b", "lead", "ok"],
+      [-200, "story", "c", "lead", "ok"]
+    ],
+    "want": ["idle: c is ready with no build, exit: swarm.sh story --strict c"]
+  },
+  {
+    "name": "ready-epic",
+    "why": "if a story of a draft or missing epic got a line, or an epic's state file stopped winning over its file, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "epic: e1", "touches: [a.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "epic: e2", "touches: [b.go]"], "age": 120},
+      {"slug": "c", "front": ["status: ready", "epic: e3", "touches: [c.go]"], "age": 120},
+      {"slug": "d", "front": ["status: ready", "epic: gone", "touches: [d.go]"], "age": 120}
+    ],
+    "epics": [
+      {"slug": "e1", "front": ["status: active"]},
+      {"slug": "e2", "front": ["status: draft"]},
+      {"slug": "e3", "front": ["status: draft"], "state": ["status: active"]}
+    ],
+    "want": [
+      "idle: a is ready with no build, exit: swarm.sh story --strict a",
+      "idle: c is ready with no build, exit: swarm.sh story --strict c"
+    ]
+  },
+  {
+    "name": "ready-epic-conductor",
+    "why": "if a running conductor stopped getting the note, or a closed or reported one still got it, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "epic: e1", "touches: [a.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "epic: e2", "touches: [b.go]"], "age": 120},
+      {"slug": "c", "front": ["status: ready", "epic: e3", "touches: [c.go]"], "age": 120},
+      {"slug": "d", "front": ["status: ready", "epic: e4", "touches: [d.go]"], "age": 120}
+    ],
+    "epics": [
+      {"slug": "e1", "front": ["status: active"]},
+      {"slug": "e2", "front": ["status: active"]},
+      {"slug": "e3", "front": ["status: active"]},
+      {"slug": "e4", "front": ["status: active"]}
+    ],
+    "events": [
+      [-20, "conduct", "e1", "lead", "ok"],
+      [-20, "conduct", "e2", "lead", "ok"],
+      [-10, "close", "conduct-e2", "lead", "ok"],
+      [-20, "conduct", "e3", "lead", "ok"],
+      [-10, "report", "e3", "conduct-e3", "ok"],
+      [-20, "conduct", "e4", "lead", "ok"]
+    ],
+    "reports": ["e4"],
+    "want": [
+      "idle: a is ready with no build, exit: swarm.sh tell conduct-e1 note <file>",
+      "idle: b is ready with no build, exit: swarm.sh story --strict b",
+      "idle: c is ready with no build, exit: swarm.sh story --strict c",
+      "idle: d is ready with no build, exit: swarm.sh story --strict d"
+    ]
+  },
+  {
+    "name": "ready-backlog-conductor",
+    "why": "if the backlog conductor's name from conductor_name were not used, a would get conduct-backlog",
+    "backlog": "conduct-backlog-1a2b3c",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [a.go]"], "age": 120}
+    ],
+    "events": [
+      [-20, "conduct", "--backlog", "lead", "ok"],
+      [-10, "close:held", "conduct-backlog-zzz", "lead", "ok"]
+    ],
+    "want": ["idle: a is ready with no build, exit: swarm.sh tell conduct-backlog-1a2b3c note <file>"]
+  },
+  {
+    "name": "ready-backlog-conductor-closed",
+    "why": "if a close of the older name conduct-backlog stopped ending the backlog's run, a would get the note",
+    "backlog": "conduct-backlog-1a2b3c",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [a.go]"], "age": 120}
+    ],
+    "events": [
+      [-20, "conduct", "--backlog", "lead", "ok"],
+      [-10, "close:dropped", "conduct-backlog", "lead", "ok"]
+    ],
+    "want": ["idle: a is ready with no build, exit: swarm.sh story --strict a"]
+  },
+  {
+    "name": "ready-clashes-running-build",
+    "why": "if a clash with a story in review stopped holding the line, or a stacked child lost its line, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [lib.go:Foo]"], "age": 120},
+      {"slug": "b", "front": ["status: review", "touches: [lib.go:Foo]"]},
+      {"slug": "c", "front": ["status: ready", "depends_on: [b]", "touches: [lib.go:Foo]"], "age": 120},
+      {"slug": "d", "front": ["status: ready", "touches: [lib.go:Bar]"], "age": 120}
+    ],
+    "want": [
+      "idle: c is ready with no build, exit: swarm.sh story --strict c",
+      "idle: d is ready with no build, exit: swarm.sh story --strict d"
+    ]
+  },
+  {
+    "name": "ready-branch-pushed",
+    "why": "if a story/<slug> branch already there stopped holding the line, a or c would get one",
+    "repos": ["other"],
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [a.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "touches: [b.go]"], "age": 120},
+      {"slug": "c", "front": ["status: ready", "repo: other", "touches: [c.go]"], "age": 120},
+      {"slug": "d", "front": ["status: ready", "repo: other", "touches: [d.go]"], "age": 120},
+      {"slug": "e", "front": ["status: ready", "repo: proj", "touches: [e.go]"], "age": 120}
+    ],
+    "branches": {"": ["a", "e"], "other": ["c"]},
+    "want": [
+      "idle: b is ready with no build, exit: swarm.sh story --strict b",
+      "idle: d is ready with no build, exit: swarm.sh story --strict d"
+    ]
+  },
+  {
+    "name": "git-read-cut",
+    "why": "if a read past 5 s stopped ending the call's git reads, or each checkout got its own 5 s after one was cut, b in the other checkout would get a line",
+    "repos": ["other"],
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [a.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "repo: other", "touches: [b.go]"], "age": 120}
+    ],
+    "hang": [""],
+    "want": []
+  }
+]

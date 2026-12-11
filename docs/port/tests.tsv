@@ -28,6 +28,7 @@ internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bas
 internal/policy/policy_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/release/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/reportwindow/bash_compare_test.go	text	rewrite-from-outside	retired-with: port-status	port-status
+internal/touchesrows/idle_compare_test.go	py	rewrite-from-outside		port-next
 tests/agent_liveness_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/agent_state_test.sh	py,text	rewrite-from-outside	a Go check fails a read of herdr's agent status outside the allowlisted places, so a Claude agent's state still comes from its session	helpers-panes
 tests/bg_running_test.sh	lib	rewrite-from-outside		port-wait-pr
