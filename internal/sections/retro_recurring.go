@@ -54,7 +54,7 @@ func retroRecurringLines(in Input, r Retro) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	fixes, err := recurring.DatedFixes(report.Findings{Store: in.Store}, r.Value("findings"), today)
+	fixes, err := recurring.DatedFixes(report.Findings{Store: in.Store, Getenv: in.Getenv}, r.Value("findings"), today)
 	if err != nil {
 		return nil, err
 	}

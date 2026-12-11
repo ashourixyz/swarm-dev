@@ -3156,6 +3156,91 @@ report_wrappers() {
 # report_herdr <args>... — herdr <args> through report_read, as report_wrappers' herdr runs it.
 report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 
+# next_bridge_reads <kind> [arg...] — the _next-reads arm: reads next makes that other epics port,
+# answered for the binary in one bash start, one `<key><TAB><value>` record a line. Kinds:
+#   step              main_red's line as `red <sha> <owner/repo> <base> <checks>` (tab-separated, its
+#                     checks as ci_data makes them), when it has one; then `no-agent <line>` for each line
+#                     no_agent_lines prints, and `no-agent-exit <its exit>` (2: it could not check).
+#   report <name>...  `own <pane>` for each of own_panes' panes, once; then for each agent name
+#                     `name <name>`, `pane <agent_field pane_id>`, `status <agent_field agent_status any>`,
+#                     `stop <stop_kind on that pane, none with no pane>`, `epic <conduct_epic>` (an empty value for none),
+#                     and `queued <line>` for each line queued_lines prints, in next_queued's poll-cache
+#                     context (WATCH_SHARE set, and ci_gate cut at the deadline).
+#   holds <slug>...   `hold <slug> <yes|no> <yes|no>` for each: no_agent_granted, then has_records.
+#   rows <file>...    for each item file in review, `item <file>`, then `row <line>` for each of
+#                     merge_rows' lines, with protected_holds and costs_tags read once for them all, as
+#                     waiting_on_user reads them. A story's rows name its slug, an epic's `epic <slug>`.
+# herdr's agent list is the file SWARM_REPORT_AGENTS_FILE names: the one list the caller read, so every
+# reader here sees the same agents and none asks herdr for it again. With no file, or one that cannot
+# be read, the list failed, and every reader fails alike, as an empty LEAD_AGENTS_OK says. With
+# SWARM_REPORT_END set (the report's deadline, epoch seconds to the millisecond, as REPORT_END), herdr's
+# other reads, gh and claude are report_wrappers', so each read is cut at that deadline and named in
+# SWARM_REPORT_SKIP_FILE, and queued_lines' gh reads go through the report cache (report_cache_on). It
+# writes nothing but those caches and the skip file, as next writes them. Dies on an unknown kind or a
+# deadline that is not epoch seconds.
+# shellcheck disable=SC2329 # herdr and ci_gate are called by the readers it runs
+next_bridge_reads() {
+  local kind="${1:-}" file="${SWARM_REPORT_AGENTS_FILE:-}" line rc sha repo base checks n pane k f slug granted=" "
+  shift || true
+  # shellcheck disable=SC2034 # the readers below (no_agent_lines, herdr) read them
+  local LEAD_AGENTS="" LEAD_AGENTS_OK="" LEAD_AGENTS_READ=1
+  if [[ -n "${file}" ]] && LEAD_AGENTS="$(cat "${file}" 2>/dev/null)"; then LEAD_AGENTS_OK=1; else LEAD_AGENTS=""; fi
+  if [[ -n "${SWARM_REPORT_END:-}" ]]; then
+    [[ "${SWARM_REPORT_END}" =~ ^[0-9]+(\.[0-9]+)?$ ]] \
+      || die "_next-reads: SWARM_REPORT_END is '${SWARM_REPORT_END}', not epoch seconds"
+    REPORT_END="${SWARM_REPORT_END}"; REPORT_SKIP_FILE="${SWARM_REPORT_SKIP_FILE:-}"
+    report_wrappers; report_cache_on
+  fi
+  herdr() {
+    if [[ "$*" == "agent list" ]]; then
+      [[ -n "${LEAD_AGENTS_OK}" ]] || return 1
+      printf '%s\n' "${LEAD_AGENTS}"; return 0
+    fi
+    if [[ -n "${REPORT_END:-}" ]]; then report_herdr "$@"; else command herdr "$@"; fi
+  }
+  case "${kind}" in
+    step)
+      read -r sha repo base checks <<< "$(main_red)" || true
+      [[ -z "${sha}" ]] || printf 'red\t%s\t%s\t%s\t%s\n' "${sha}" "${repo}" "${base}" "$(ci_data <<< "${checks}")"
+      rc=0; line="$(no_agent_lines)" || rc=$?
+      while IFS= read -r n; do [[ -z "${n}" ]] || printf 'no-agent\t%s\n' "${n}"; done <<< "${line}"
+      printf 'no-agent-exit\t%s\n' "${rc}" ;;
+    report)
+      while IFS= read -r pane; do [[ -z "${pane}" ]] || printf 'own\t%s\n' "${pane}"; done < <(own_panes)
+      for n in "$@"; do
+        # With no pane of this project, no pane text is read: stop_kind would find no stop in none.
+        pane="$(agent_field "${n}" pane_id)"; k=""; [[ -z "${pane}" ]] || k="$(stop_kind "${n}" "${pane}")" || k=""
+        printf 'name\t%s\npane\t%s\nstatus\t%s\nstop\t%s\nepic\t%s\n' "${n}" "${pane}" \
+          "$(agent_field "${n}" agent_status any)" "${k}" "$(conduct_epic "${n}")"
+        while IFS= read -r line; do [[ -z "${line}" ]] || printf 'queued\t%s\n' "${line}"; done < <(
+          # shellcheck disable=SC2034 # queued_line reads it
+          WATCH_SHARE="$(watch_share)"
+          [[ -z "${REPORT_END:-}" ]] || ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
+          queued_lines "${n}")
+      done ;;
+    holds)
+      if [[ $# -gt 0 ]]; then granted+="$(granted_merge "$@" | tr '\n' ' ')"; fi
+      for slug in "$@"; do
+        line="no"; [[ "${granted}" != *" ${slug} "* ]] || line="yes"
+        k="no"; if has_records "${slug}"; then k="yes"; fi
+        printf 'hold\t%s\t%s\t%s\n' "${slug}" "${line}" "${k}"
+      done ;;
+    rows)
+      [[ $# -gt 0 ]] || return 0
+      local holds tags=() i=0
+      holds="$(protected_holds)"
+      while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "$@")
+      for f in "$@"; do
+        slug="${f##*/}"; slug="${slug%.md}"
+        [[ "${f}" != "${BOARD}/epics/"* ]] || slug="epic ${slug}"
+        printf 'item\t%s\n' "${f}"
+        while IFS= read -r line; do printf 'row\t%s\n' "${line}"; done < <(merge_rows "${f}" "${slug}" "${holds}" "${tags[i]-}")
+        i=$((i + 1))
+      done ;;
+    *) die "_next-reads: takes step, report <name>..., holds <slug>... or rows <file>..., not '${kind}'" ;;
+  esac
+}
+
 # report_cuts — how many reads report_read has cut or skipped since report_start or the last
 # report_skipped, 0 outside a report: a count that changed between two calls means a read between
 # them was cut.
@@ -5138,27 +5223,4 @@ status_reads() {
       *) command git "$@" ;;   # remote set-head too: unbounded on purpose (above)
     esac
   }
-}
-
-# stacked_on <story> <open slugs> — print <open slugs> when a blocked story with no build yet can
-# start on them: each is a story in its own repo, ready or in review, with an open PR (review's prs:
-# line, else gh's on story/<p>). Fails otherwise, a gh failure too, and a child review held
-# (held_by:) waits until its parents finish. Fails with 2 when only a build already there (its
-# worktree or story/<slug>) is in the way.
-stacked_on() {
-  local story="$1" p f src
-  [[ -z "$(get_fm "${story}" held_by)" ]] || return 1
-  src="$(repo_dir "$(fm "${story}" repo)")" || return 1
-  for p in $2; do
-    f="${BOARD}/stories/${p}.md"
-    [[ -f "${f}" && "$(repo_dir "$(fm "${f}" repo)")" == "${src}" ]] || return 1
-    case "$(fm "${f}" status)" in
-      review) [[ -z "$(fm "${f}" prs)" ]] || continue ;;
-      ready) ;;
-      *) return 1 ;;
-    esac
-    open_pr "${src}" "${p}" >/dev/null || return 1
-  done
-  ! build_exists "${src}" "$(basename "${story}" .md)" || return 2
-  echo "$2"
 }

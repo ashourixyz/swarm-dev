@@ -1,16 +1,21 @@
 // Package unblock holds the rules of bin/lib/board.sh's unblock and unblock_startable, with the
 // readers they call: stacked_on (bin/lib/merge.sh), open_pr, build_exists, story_base and
-// clash_parent. Nothing runs it yet: bash's unblock still does the work.
+// clash_parent. The binary's unblock entry (cmd/swarm/unblock.go) runs Unblock and Startable, and
+// its _reader forms open-pr, build-exists and clash-parent (cmd/swarm/reader_unblock.go) run OpenPR,
+// BuildExists and ClashParent for bash's callers.
 //
 // The board is read through internal/frontmatter's Reader, its graph through internal/graph, and the
 // stories unblock visits come from internal/unblockscan's Scan, as bash's loop takes them from the
 // binary's _unblock-scan. git runs through iface.Repo, gh through iface.CodeHost, each bounded by
-// Board.Wait (bash's UNBLOCK_WAIT, which the caller passes in, so no SWARM_ name is read here).
+// Board.Wait (bash's UNBLOCK_WAIT, which the caller passes in, so no SWARM_ name is read here). gh is
+// cut at Board.Ctx's deadline, the walk's own (UNBLOCK_SECONDS); the caller gives a Repo that cuts git
+// there too. Once that deadline has passed, the walk stops at its next step with ErrStopped, before
+// any state write it has not begun, and Board.At has last been told where it was.
 //
 // What this package does not own comes in as funcs the caller gives: Set (state_set), and next's
-// board_ready, last_event and worktree_for, which have no Go of their own yet. The epic port-next
-// adds them (its stories next-ready-go, next-story-reads-go and next-epic-reads-go); the caller then
-// passes those.
+// board_ready, last_event and worktree_for, which have no Go package of their own yet. The epic
+// port-next adds them (its stories next-ready-go, next-story-reads-go and next-epic-reads-go); the
+// caller then passes those.
 //
 // A front-matter read that fails stops the walk with its error, where bash prints the error and reads
 // no value. A git or gh run that fails, or passes its bound, is a no, as bash reads one.
@@ -81,6 +86,17 @@ const (
 // listSep is what bash's unquoted for splits a slug list at: IFS's space, tab and newline.
 const listSep = " \t\n"
 
+// ErrStopped is the walk's error once Ctx's deadline has passed: bash's unblock_stop, whose line the
+// caller prints, naming the last place At was given.
+var ErrStopped = errors.New("unblock: the walk's deadline passed")
+
+// What At is told while the walk reads the whole board, as bash's UNBLOCK_AT names it.
+const (
+	atScan  = "the board (its scan)"
+	atHolds = "the lead's holds (events.tsv)"
+	atReady = "the board (board_ready)"
+)
+
 // Stack is stacked_on's answer.
 type Stack int
 
@@ -120,6 +136,12 @@ type Board struct {
 	BoardReady func() ([]Ready, error)
 	// LastEvent is last_event <slug>: the command and outcome of its last events.tsv line, tab-separated.
 	LastEvent func(slug string) (string, error)
+	// Ctx bounds the walk: each gh and git run ends at its deadline, if it has one, and the walk
+	// stops with ErrStopped at its next step once Ctx is done. nil is context.Background().
+	Ctx context.Context
+	// At is told what the walk reads now, a story file or the board, as bash's UNBLOCK_AT was set;
+	// nil tells nobody.
+	At func(what string)
 }
 
 // Unblock is unblock: each blocked story Scan names, read again in case another agent moved it since,
@@ -130,13 +152,21 @@ type Board struct {
 // with every key, logs `unblock <slug>` and prints `ready: <slug>`, with why in brackets, in that order.
 // An event that cannot be logged is dropped, as record_event drops it. A read or a Set that fails
 // stops it with that error.
+//
+// Once Ctx is done it stops with ErrStopped before its next story, after a read it cut short and
+// after a Set, which it never cuts.
 func (b Board) Unblock() error {
 	g := graph.Graph{Reader: b.Reader, Repo: b.Repo}
+	b.at(atScan)
 	rows, err := unblockscan.Scan(unblockscan.Board{Reader: b.Reader, Planned: g.EpicPlanned})
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
+		if err := b.stopped(); err != nil {
+			return err
+		}
+		b.at(b.storyFile(row.Slug))
 		if err := b.visit(row); err != nil {
 			return err
 		}
@@ -162,6 +192,9 @@ func (b Board) visit(row unblockscan.Row) error {
 		if err != nil {
 			return err
 		}
+		if err := b.stopped(); err != nil {
+			return err // a cut read is no answer, so it says nothing of the story
+		}
 		if st == BuildThere {
 			b.say("not stacked: " + row.Slug + " (its worktree or " + storyBranch + row.Slug + " is already there, so it cannot start on " +
 				row.Open + "; remove them, or let it wait until they merge)")
@@ -177,8 +210,14 @@ func (b Board) visit(row unblockscan.Row) error {
 			pairs = []string{"held_by", "", "prs", ""}
 		}
 	}
+	if err := b.stopped(); err != nil {
+		return err // a read past the deadline (the base read) is no answer to write on
+	}
 	if err := b.Set(story, append(pairs, "status", statusReady)...); err != nil {
 		return err
+	}
+	if err := b.stopped(); err != nil {
+		return err // the write is done, and the deadline passed during it: no event and no line
 	}
 	_ = b.Events.Append(b.Now(), eventCommand, row.Slug, "")
 	if why != "" {
@@ -192,8 +231,9 @@ func (b Board) visit(row unblockscan.Row) error {
 // BoardReady names of epic <want>, or with no epic for Backlog, whether or not Unblock readied it. An
 // epic with no file has finished, so after Unblock nothing is. A story under the lead's hold is never
 // printed. A line ends (stacked on <parents>) while depends_on has open stories, or, with none, for
-// the one story clashParent names; and (its PR <url> was closed unmerged) when the story's last event
+// the one story ClashParent names; and (its PR <url> was closed unmerged) when the story's last event
 // is reconcile's reopen. An events.tsv that is there but cannot be read stops it before any line.
+// Once Ctx is done it stops with ErrStopped, as Unblock does, before its next story.
 func (b Board) Startable(want string) error {
 	if err := b.Unblock(); err != nil {
 		return err
@@ -204,6 +244,7 @@ func (b Board) Startable(want string) error {
 	} else if !b.Reader.Store.IsFile(b.Reader.Board + epicsDir + want + itemSuffix) {
 		return nil
 	}
+	b.at(atHolds)
 	log := b.Reader.ProjectDir + "/" + events.LogFile
 	data, err := b.Reader.Store.ReadFile(log)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -213,6 +254,7 @@ func (b Board) Startable(want string) error {
 	for _, h := range hold.Leads(data) {
 		held[h.Slug] = true
 	}
+	b.at(atReady)
 	ready, err := b.BoardReady()
 	if err != nil {
 		return err
@@ -221,9 +263,16 @@ func (b Board) Startable(want string) error {
 		if r.Epic != epic || held[r.Slug] {
 			continue
 		}
+		if err := b.stopped(); err != nil {
+			return err
+		}
+		b.at(b.storyFile(r.Slug))
 		why, err := b.startWhy(r.Slug)
 		if err != nil {
 			return err
+		}
+		if err := b.stopped(); err != nil {
+			return err // a read it cut gives no bracket to trust
 		}
 		b.say(startPrefix + r.Slug + why)
 	}
@@ -238,7 +287,7 @@ func (b Board) startWhy(slug string) (string, error) {
 		return "", err
 	}
 	if open == "" {
-		if open, err = b.clashParent(f); err != nil {
+		if open, err = b.ClashParent(f); err != nil {
 			return "", err
 		}
 	}
@@ -323,13 +372,13 @@ func (b Board) StackedOn(story, open string) (string, Stack, error) {
 	return open, Stacked, nil
 }
 
-// clashParent is clash_parent <story>: with StackOnClash, the one story a ready <story> starts stacked
+// ClashParent is clash_parent <story>: with StackOnClash, the one story a ready <story> starts stacked
 // on in place of waiting for it to merge, or "". That is when <story> has no open deps, no held_by: and
 // no build yet, and of the stories whose touches clash with its own (touchesrows.Clashes) exactly one
 // is running: in review, held, or ready with its build started in its own repo, one whose repo cannot
 // be found counting as started. StackedOn must then let it start on that one. A board the clash read
 // cannot read gives "", as a failing _clashes does.
-func (b Board) clashParent(story string) (string, error) {
+func (b Board) ClashParent(story string) (string, error) {
 	if !b.StackOnClash {
 		return "", nil
 	}
@@ -381,14 +430,14 @@ func (b Board) clashParent(story string) (string, error) {
 }
 
 // OpenPR is open_pr <repo-dir> <slug>: the URL of the open PR on story/<slug> in the repo's origin,
-// and true; false when there is none, or git or gh fails or runs past Wait.
+// and true; false when there is none, or git or gh fails or runs past Wait, or gh past Ctx's deadline.
 func (b Board) OpenPR(dir, slug string) (string, bool) {
 	r, err := b.Repo.Run(iface.GitCall{Dir: dir, Bound: b.Wait, Args: []string{"remote", "get-url", originName}})
 	if err != nil || r.TimedOut || r.Code != 0 {
 		return "", false
 	}
 	url := strings.TrimRight(r.Stdout, "\n")
-	ctx, cancel := context.WithTimeout(context.Background(), b.Wait)
+	ctx, cancel := context.WithTimeout(b.ctx(), b.Wait)
 	defer cancel()
 	res := b.Host.Run(ctx, "pr", "list", "-R", url, "--head", storyBranch+slug, "--state", "open", "--json", "url", "--jq", prURLFilter)
 	if res.NoStart != nil || res.CutShort || res.Exit != 0 {
@@ -448,6 +497,29 @@ func (b Board) getFM(item, key string) (string, error) {
 func (b Board) isDir(p string) bool {
 	info, err := b.Reader.Store.Stat(p)
 	return err == nil && info.IsDir()
+}
+
+// ctx is Ctx, or context.Background() for none.
+func (b Board) ctx() context.Context {
+	if b.Ctx == nil {
+		return context.Background()
+	}
+	return b.Ctx
+}
+
+// stopped is ErrStopped once Ctx is done, else nil.
+func (b Board) stopped() error {
+	if b.ctx().Err() != nil {
+		return ErrStopped
+	}
+	return nil
+}
+
+// at tells At what the walk reads now.
+func (b Board) at(what string) {
+	if b.At != nil {
+		b.At(what)
+	}
 }
 
 // say prints one line on Out; a write that fails is dropped, as echo's is under bash's unblock.

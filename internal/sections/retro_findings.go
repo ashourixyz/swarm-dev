@@ -18,8 +18,8 @@ func init() {
 
 // retroFindings is retro's findings section: the findings declined as out-of-scope or deferred since
 // the window's day that are still open (their newest row is that decline) and that no story carries.
-// bin/lib/reports.sh's retro_report writes them to the findings_open file with
-// `out_of_scope_findings <day>`, which holds the rules; this prints that file's lines as they come,
+// swarm.sh retro (internal/retro's Run) writes them to the findings_open file with
+// findingsopen.Open from the day, which holds the rules; this prints that file's lines as they come,
 // newest first, one per finding: `<reason> <date> <kind> <pr>: <text>`, the line's first tab a space.
 // A blank line, one that is only whitespace as Python's str.strip sees it, is left out. A file with no
 // other line prints one line saying none were found since the tag. The file is read as UTF-8 with each

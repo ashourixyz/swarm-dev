@@ -15,16 +15,14 @@ import (
 // outcomesFailed is outcomes' exit code on every stop, the usage line too, as bash's die gave.
 const outcomesFailed = 1
 
-// The environment outcomes reads beside the frame. flow_report (bin/lib/reports.sh) sets both on its
-// run; once flow is in Go it hands them over itself.
-const (
-	outcomesFreshVar  = "SWARM_GH_FRESH"     // flow --no-cache: no cached record or PR line is read
-	outcomesReworkVar = "SWARM_REWORK_SINCE" // flow's --since, which bounds rework's search in place of outcomes' own
-)
+// outcomesReworkVar is the one setting outcomes reads beside the frame: a --since that bounds
+// rework's search in place of outcomes' own. flow hands its --since to outcomes.Report itself, and
+// the tests set this to run outcomes as flow runs it.
+const outcomesReworkVar = "SWARM_REWORK_SINCE"
 
 func init() {
-	// swarm.sh outcomes, and bash's flow_report, which runs `binary_run outcomes`; the dataset entry
-	// runs it in-process (outcomesIn).
+	// swarm.sh outcomes. The dataset and flow entries run outcomes.Report in their own process, with
+	// outcomesIn's input.
 	register("outcomes", entry{needsFrame: true, run: outcomesCmd})
 }
 
@@ -44,8 +42,8 @@ func outcomesCmd(c *call) int {
 }
 
 // outcomesIn is what outcomes.Report reads for a run with args: the frame's logs, lists, settings, gh
-// cache and backlog conductor, gh and git from PATH, and the environment's fresh and rework settings.
-// dataset runs outcomes in-process over the same.
+// cache and backlog conductor, gh and git from PATH, and the environment's rework setting. dataset
+// and flow run outcomes in-process over the same; flow sets its own rework bound and fresh read.
 func outcomesIn(c *call, args []string) outcomes.ReportIn {
 	f := c.frame
 	return outcomes.ReportIn{
@@ -61,7 +59,7 @@ func outcomesIn(c *call, args []string) outcomes.ReportIn {
 			FallbackReviewer: f.setting(policyFallbackKey),
 		},
 		Backlog: f.backlogConductor, GHCache: f.ghCache,
-		Fresh: os.Getenv(outcomesFreshVar) != "", ReworkSince: os.Getenv(outcomesReworkVar),
-		Loc: time.Local, Stderr: c.stderr,
+		ReworkSince: os.Getenv(outcomesReworkVar),
+		Loc:         time.Local, Stderr: c.stderr,
 	}
 }

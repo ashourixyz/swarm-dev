@@ -17,7 +17,7 @@ func init() {
 	Register(FlowRunner, flowIdleSlotsName, Section{Run: flowIdleSlots})
 }
 
-// The environment the section reads, as bin/lib/reports.sh's flow_sections sets it.
+// The environment the section reads, as internal/flow's Context sets it.
 const (
 	flowIdleSlotsEnvBoard   = "SWARM_BOARD"             // the board folder
 	flowIdleSlotsEnvRepos   = "SWARM_REPOS_DIR"         // where a story's other repos are checked out

@@ -100,8 +100,8 @@ tests/binary_build_test.sh drives the build in a git checkout of a copy of the t
 A name with no marker runs its bash arm, and the check for its marker starts no process.
 tests/swarm_commands.sh reads each marker as a command name for doc_check, skill_test, port_names and events_test.
 A Go report section has a marker too: an empty file `bin/sections/<runner>/<name>`, such as `bin/sections/flow/<name>` for a flow section.
-flow's runner is the binary's `_flow-sections` entry, which `flow_sections` in `bin/lib/reports.sh` calls.
-It runs each section that has a marker under `bin/sections/flow/` inside its own process.
+flow's runner is `sections.RunFlow`, which the binary's `flow` entry runs in its own process over each section that has a marker under `bin/sections/flow/`.
+The binary's `_flow-sections` entry runs the same runner alone, for the differential run's fixtures.
 retro's runner is the binary's `_retro-sections` entry, which runs each section that has a marker under `bin/sections/retro/` inside its own process, with no `_section` call.
 The `_section` entry, with its marker `bin/ported/_section`, runs one section alone as `<binary> _section <runner> <name> <context arguments>`, which the differential run's body fixtures use.
 `internal/sections` holds the Go sections by runner, each registering from its own file.

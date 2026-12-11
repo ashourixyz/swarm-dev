@@ -309,6 +309,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `MAKEFLAGS`, `MFLAGS` and `MAKELEVEL` are unset for the file, so a `make` a test runs starts clean.
   `PYTHONDONTWRITEBYTECODE` is `1` for the file, so a `python3` a test runs writes no `__pycache__` into the checkout, where another test's copy of the checkout could meet a half-written file.
   A `python3 -I` ignores that variable, so `test.sh` also puts a `python3` first on the file's `PATH` that runs the real one with `-B`.
+  `tests/test_helpers.sh` points git at `/dev/null` for its global config, with no system config and no `GIT_CONFIG_COUNT` or `GIT_CONFIG_PARAMETERS`, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths under `/nonexistent`, so a test's commits and tags sign nothing and no passphrase prompt opens.
   `SWARM_FORBID_PROJECT` (set by `test.sh` and by `tests/test_helpers.sh` to the checkout the tests run from, its main checkout from a worktree) names a project `swarm.sh` refuses to act on, named directly or through a worktree of it, with `SWARM_FORBID_PROJECT: <dir> is the checkout the tests run from, or a worktree of it`, so such a `swarm.sh` call stops before it writes.
   The hooks that write event lines (`hooks/merge-guard.sh` `record`, and `hooks/lead-stop.sh` through the binary's `_lead-stop`) are not `swarm.sh` calls, so each hook checks `SWARM_FORBID_PROJECT` itself and writes no line to that project
 

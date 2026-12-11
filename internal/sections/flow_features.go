@@ -72,7 +72,7 @@ const (
 	flowFeaturesExt      = ".md"
 )
 
-// The environment the effects read, as bin/lib/reports.sh's flow_sections sets it.
+// The environment the effects read, as internal/flow's Context sets it.
 const (
 	flowFeaturesEnvStall = "SWARM_STALL_MINUTES"
 	flowFeaturesEnvGoal  = "SWARM_GOAL"

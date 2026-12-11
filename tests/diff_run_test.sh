@@ -48,6 +48,9 @@ for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
   (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh tests/claude_stub.sh tests/fixtures/panes) | tar -C "${t}" -xf -
   cp "${REPO}/tests/merge_fixture.sh" "${t}/tests/"
+  # The next-step fixtures build on tests/next_fixture.sh, and their auth fixture reads the login transcript.
+  cp "${REPO}/tests/next_fixture.sh" "${t}/tests/"
+  mkdir -p "${t}/tests/fixtures"; cp "${REPO}/tests/fixtures/login-expired.jsonl" "${t}/tests/fixtures/"
 done
 
 # run <rc> [diff_run args...] — run a's diff_run.sh, its output in ${ROOT}/out, and check its exit.

@@ -16,9 +16,9 @@ const RetroRunner = "retro"
 // RetroKeys are retro_report.py's KEYS: the context a retro section gets as its arguments, in this order.
 var RetroKeys = strings.Fields("tag day project board events findings memory findings_open")
 
-// envFindingReviewers is the reviewer list bin/lib/reports.sh's retro_report sets, which report.py's
-// finding readers need to read findings.tsv.
-const envFindingReviewers = "SWARM_FINDING_REVIEWERS"
+// EnvFindingReviewers is the name a section reads the reviewer list by, which the finding readers need
+// to read findings.tsv. swarm.sh retro (cmd/swarm/retro.go) answers it from the frame through Getenv.
+const EnvFindingReviewers = "SWARM_FINDING_REVIEWERS"
 
 // Retro is a retro section's context, read as retro_report.py reads it.
 type Retro struct {
@@ -86,7 +86,7 @@ func retroFixture(in Input) int {
 	for _, l := range splitLines(string([]rune(string(open)))) {
 		b.WriteString("open = " + l + "\n")
 	}
-	b.WriteString("reviewers = " + in.Getenv(envFindingReviewers) + "\n")
+	b.WriteString("reviewers = " + in.Getenv(EnvFindingReviewers) + "\n")
 	if _, err := io.WriteString(in.Stdout, b.String()); err != nil {
 		return 1
 	}
