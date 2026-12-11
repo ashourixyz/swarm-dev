@@ -1,1 +1,1 @@
-writes only .swarm/dataset.jsonl, as dataset does: it is the writer dataset_report hands its rows to
+writes only .swarm/dataset.jsonl, as dataset does: it is the writer the binary's dataset entry runs in-process

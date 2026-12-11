@@ -76,8 +76,8 @@ conduct	1	bad epic name, missing epic file, name clash or a refused start; says 
 config	0	printed the config or one key	cmd/swarm/config.go:configShow	tests/removed_test.sh
 config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:configShow	none
 cost	0	prints that cost moved into flow's cost section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
-dataset	0	dataset.jsonl was written, or no finished story left it as it was	bin/swarm.sh:main	tests/dataset_test.sh
-dataset	1	extra argument, no agents log, outcomes failed or gh down; says why	bin/lib/reports.sh:dataset_report	tests/dataset_test.sh
+dataset	0	dataset.jsonl was written, or no finished story left it as it was	cmd/swarm/dataset_cmd.go:datasetCmd	tests/dataset_test.sh
+dataset	1	extra argument, no agents log, outcomes failed or gh down; says why	internal/dataset/report.go:Report	tests/dataset_test.sh
 dialog	0	the story's dialog answer was logged	bin/swarm.sh:main	none
 dialog	1	bad slug, no such story, or result not accepted or dismissed	bin/lib/board.sh:dialog_answered	none
 drop	0	the escalated story was taken off the board in a board PR	bin/swarm.sh:main	tests/board_pr_kinds_test.sh
