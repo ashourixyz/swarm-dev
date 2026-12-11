@@ -1,0 +1,69 @@
+# shellcheck shell=bash
+# diff_fixtures_moved.sh — tests/diff_run.sh's fixtures for swarm.sh cost, features and review-yield,
+# the reports folded into flow, which each print one line naming the flow section that holds its
+# numbers. The binary's moved entries print it on a tree with bin/ported/cost, and bin/swarm.sh's
+# moved() on an older one. Each runs on diff_fixtures_cmds.sh's empty project and makes no gh or herdr
+# call, so FX_CALLS names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh,
+# by a glob; its header says what a fixture sets.
+# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+
+# MOVED_NAMES: the three commands, in the order each run makes them.
+MOVED_NAMES=(cost review-yield features)
+
+# MOVED_CMD: fx_moved's run, the tree's swarm.sh as $1: each name with no argument and then with
+# flow's --since, printing its output and its exit status, so a name that stops ignoring an argument
+# shows. Builtins only between the runs.
+# shellcheck disable=SC2016 # the inner bash expands its own variables
+MOVED_CMD='s="$1"; shift
+for n in "$@"; do
+  for args in "" "--since 2026-01-01"; do
+    echo "== ${n} ${args}"
+    bash "${s}" "${n}" ${args} 2>&1 && echo "exit=0" || echo "exit=$?"
+  done
+done'
+
+# Each name through swarm.sh, with and without an argument.
+fx_moved() {
+  diff_empty_project
+  FX_CMD=(bash -c "${MOVED_CMD}" _ "${TREE}/bin/swarm.sh" "${MOVED_NAMES[@]}")
+}
+
+# moved_bin — the path of the tree's binary, as binary_path finds or builds it. A tree that is a git
+# checkout builds its own, as diff_run.sh passes it no SWARMDEV_BIN; one with no .git takes make test's.
+# Run in the fixture's build, which keeps the real programs.
+# shellcheck disable=SC2016 # the inner bash expands $1
+moved_bin() {
+  ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" )
+}
+
+# MOVED_BODY_CMD: fx_moved_body's run: $1 is how a name runs (swarm.sh or the binary), then the
+# names. Each name's output and exit status, in turn. A run through the binary sets SWARM_GH_VIA as
+# swarm.sh would for that name. Builtins only between the runs.
+# shellcheck disable=SC2016 # the inner bash expands its own variables
+MOVED_BODY_CMD='how="$1"; run="$2"; shift 2
+for n in "$@"; do
+  if [ "${how}" = bin ]; then SWARM_GH_VIA="swarm.sh ${n}" "${run}" "${n}"; else bash "${run}" "${n}"; fi
+  echo "exit=$?"
+done'
+
+# The body: the three in turn. A tree with bin/ported/cost runs the tree's binary directly, with the
+# frame bin/swarm.sh's binary_run hands it and the PATH and gh shim settings swarm.sh exports, never
+# through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check), so
+# tests/nopy_list.txt can bar awk, sed and perl for it. An older tree runs `swarm.sh <name>`, the bash.
+# Both trees run the same names, so stdout, stderr, exit, files and calls are all compared.
+fx_moved_body() {
+  local p
+  diff_empty_project
+  p="$(cd "${ROOT}/proj" && pwd -P)"
+  FX_CALLS=()
+  # As nopy_test.sh reads the kept stdout.
+  FX_EXPECT="swarm.sh cost is now flow's cost section: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD]"
+  if [[ -f "${TREE}/bin/ported/cost" ]]; then
+    FX_ENV=("PATH=${TREE}/bin/gh-shim:${PATH}" "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv"
+      "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
+      "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_DIE_FILE=" "SWARMDEV_FIELDS_FILE=")
+    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bin "$(moved_bin)" "${MOVED_NAMES[@]}")
+  else
+    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bash "${TREE}/bin/swarm.sh" "${MOVED_NAMES[@]}")
+  fi
+}
