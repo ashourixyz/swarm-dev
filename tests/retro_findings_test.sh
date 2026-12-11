@@ -5,7 +5,9 @@
 # `swarm.sh retro --since v0.2.0` lists exactly the first two, newest first, each with its reason; a tag
 # made today lists none and says so. `swarm.sh next`'s idle block keeps its 30-day window: with no story
 # to build, it lists the one from before the tag's day too, but not one from 40 days ago. retro leaves
-# its TMPDIR, an empty folder, empty, after a clean run and after one that exits 1.
+# its TMPDIR, an empty folder, empty, after a clean run and after one that exits 1. The window starts on
+# the tag commit's local day: a tag committed at 2026-11-18T01:00:00+13:00, read with TZ=UTC, starts it on
+# 2026-11-17, so an out-of-scope decline logged that day is listed.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -95,6 +97,20 @@ rc=0; out="$(TMPDIR="${EMPTY}" sw retro --since v0.2.0 --memory "${ROOT}/memory"
 rmdir "${P}/.swarm/events.tsv"; mv "${ROOT}/events.tsv.aside" "${P}/.swarm/events.tsv"
 check "a retro whose incidents section fails exits 1 and leaves its TMPDIR empty" \
   "${rc} $(grep -c '^error: incidents' <<< "${out}") $(left)" "1 1 0"
+
+# The local day: the tag's commit is 2026-11-18 in its committer's +13:00 and 2026-11-17 in UTC, the zone
+# log-finding dated the decline in. The window starts on the UTC day, so the decline is in it.
+L="${ROOT}/local-day"
+git init -q -b main "${L}"
+mkdir -p "${L}/.swarm" "${L}/docs/stories"; touch "${L}/docs/stories/README.md"
+git -C "${L}" add -A
+GIT_COMMITTER_DATE="2026-11-18T01:00:00+13:00" git -C "${L}" commit -q -m one
+git -C "${L}" tag v0.4.0
+row 2026-11-17 docs o/r#8 "logged on the tag's local day" out-of-scope > "${L}/.swarm/findings.tsv"
+rc=0; out="$(cd "${L}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" retro --since v0.4.0 --memory "${ROOT}/memory")" || rc=$?
+check "the window starts on the tag commit's local day, and lists a decline logged on it" \
+  "${rc} $(head -1 <<< "${out}")"$'\n'"$(section "${out}")" \
+  "0 retro since v0.4.0: from 2026-11-17, the day of its commit"$'\n'"## findings"$'\n'"out-of-scope 2026-11-17 docs o/r#8: logged on the tag's local day"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

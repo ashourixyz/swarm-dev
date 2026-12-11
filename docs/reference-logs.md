@@ -1130,7 +1130,8 @@ A parent gh cannot read gets a line, `FAIL lines: stacked parent <PR URL> not re
 
 `swarm.sh retro [--since <tag>] [--memory <dir>]` prints the report the lead works through at a release retro.
 It is read-only: it changes no file in the project, logs no event and makes no `gh` call.
-Its window starts on the day of the tag's commit (`git log -1 --format=%cs <tag>`).
+Its window starts on the tag commit's local day: the day its committer time (`git log -1 --format=%ct <tag>`) falls on in local time.
+`log-finding` dates each `findings.tsv` row in local time too, so a decline logged on that day is in the window.
 `--since` defaults to the newest `v<x.y.z>` tag on origin's default branch (the local `origin/HEAD`), without a fetch.
 With `origin/HEAD` unset it stops and asks for `--since <tag>`, and a tag the repo does not have stops it with an error that names the tag.
 The first line names the tag and the window's first day.
