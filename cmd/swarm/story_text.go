@@ -9,8 +9,7 @@ import (
 )
 
 func init() {
-	// bash's story_text (bin/lib/agents.sh) runs it, for outcomes, dataset, flow_sections and the
-	// step-up brief.
+	// bash's story_text (bin/lib/agents.sh) runs it, for dataset and the step-up brief.
 	register("_story-text", entry{needsFrame: true, run: func(c *call) int { return storyText(c, git.Repo{}) }})
 }
 

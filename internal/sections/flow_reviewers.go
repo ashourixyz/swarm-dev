@@ -15,7 +15,7 @@ import (
 // flowReviewersName is the reviewers section's name: its marker is bin/sections/flow/reviewers.
 const flowReviewersName = "reviewers"
 
-// flowReviewersEnvBoard is the board's folder, as bin/lib/reports.sh's flow_sections sets it, where
+// flowReviewersEnvBoard is the board's folder, as internal/flow's Context sets it, where
 // the split block reads a child epic's parent.
 const flowReviewersEnvBoard = "SWARM_BOARD"
 
