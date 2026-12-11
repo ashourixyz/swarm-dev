@@ -24,8 +24,8 @@ import (
 // recording run, so a fixture that no longer builds the same commits fails before any case runs.
 const nonfixRulesJSON = "testdata/nonfix_rules.json"
 
-// nonfixRulesFixtureEnv, when set, names a folder TestNonFixRulesFixture builds the fixture in and
-// keeps, with its SHAs in shas.tsv there, for the recording run. Unset, that test skips.
+// nonfixRulesFixtureEnv, when set, names a folder TestJudgeChange builds the fixture in and keeps,
+// with its SHAs in shas.tsv there, for the recording run: it then judges nothing.
 const nonfixRulesFixtureEnv = "NONFIX_RULES_FIXTURE"
 
 // nonfixRulesBoardRel is the fixture's board, docs/ from the repo root.
@@ -280,14 +280,10 @@ func nonfixRulesBuild(t *testing.T, root string) *nonfixRulesRepo {
 	return f
 }
 
-// TestNonFixRulesFixture builds the fixture in the folder nonfixRulesFixtureEnv names and keeps it,
-// for the recording run, with shas.tsv: each commit's name and SHA, a tab between, oldest first.
-// Unset, it skips.
-func TestNonFixRulesFixture(t *testing.T) {
-	root := os.Getenv(nonfixRulesFixtureEnv)
-	if root == "" {
-		t.Skip(nonfixRulesFixtureEnv + " is unset: no recording run")
-	}
+// nonfixRulesRecordFixture builds the fixture in root and keeps it, for the recording run, with
+// shas.tsv: each commit's name and SHA, a tab between, oldest first.
+func nonfixRulesRecordFixture(t *testing.T, root string) {
+	t.Helper()
 	f := nonfixRulesBuild(t, root)
 	var b strings.Builder
 	for _, n := range f.order {
@@ -414,9 +410,15 @@ func nonfixRulesFixture(t *testing.T, data nonfixRulesData) *nonfixRulesRepo {
 // rename, a story file that moved since its base standing, a control byte kept in a line, or an
 // answer cached that bash would not cache.
 //
-// It builds the fixture once, then runs nonfixRulesCutCases and nonfixRulesUnreadBase on it as subtests.
+// It builds the fixture once, checks it makes the recorded commits (so a fixture that drifted from
+// the wants goes red first), then runs nonfixRulesCutCases and nonfixRulesUnreadBase on it as
+// subtests. With nonfixRulesFixtureEnv set, it only builds the fixture for the recording run.
 func TestJudgeChange(t *testing.T) {
 	nonfixRulesUnsetGit(t)
+	if root := os.Getenv(nonfixRulesFixtureEnv); root != "" {
+		nonfixRulesRecordFixture(t, root)
+		return
+	}
 	data := nonfixRulesRead(t)
 	f := nonfixRulesFixture(t, data)
 	t.Run("cut", func(t *testing.T) { nonfixRulesCutCases(t, data, f) })

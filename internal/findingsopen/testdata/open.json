@@ -1,0 +1,65 @@
+{
+ "cases": [
+  {
+   "name": "a later fixed row",
+   "stdout": "out-of-scope\t2026-11-10 k o/r#5: on the day\nout-of-scope\t2026-11-12 k o/r#2: fixed then declined\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "an 8- and a 9-field row",
+   "stdout": "out-of-scope\t2026-11-12 k2 https://github.com/o/r/pull/2: with a because\ndeferred\t2026-11-11 k o/r#1: with a round\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "a short row",
+   "stdout": "deferred\t2026-11-15 k o/r#4: no newline\ndeferred\t2026-11-13 k o/r#3: kept\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "an empty text",
+   "stdout": "deferred\t2026-11-13 k o/r#3: named\n2026-11-12 k o/r#2: \t\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "a text a story carries",
+   "stdout": "deferred\t2026-11-14 k o/r#4: in a txt file\ndeferred\t2026-11-13 k o/r#3: in a dot file\ndeferred\t2026-11-12 k o/r#2: not carried\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "a story added on another branch since the day, one added before it",
+   "stdout": "out-of-scope\t2026-11-21 k o/r#3: The late\ndeferred\t2026-11-12 k o/r#2: early text\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "a board not in git",
+   "stdout": "deferred\t2026-11-12 k o/r#1: late text\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "a git that fails",
+   "stdout": "deferred\t2026-11-12 k o/r#1: late text\n",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "no findings file",
+   "stdout": "",
+   "stderr": "",
+   "code": 0
+  },
+  {
+   "name": "a day that is not YYYY-MM-DD",
+   "stdout": "",
+   "stderr": "swarm: out_of_scope_findings: not a YYYY-MM-DD day: 2026-11-1\n",
+   "code": 1
+  }
+ ],
+ "recorded": "bash 3.2.57(1)-release's out_of_scope_findings from bin/lib/reports.sh, over the fixtures TestOpenRecord builds"
+}
