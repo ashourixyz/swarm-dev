@@ -625,14 +625,15 @@ NO_AGENT_NOW=""; NO_AGENT_SET=""; NO_AGENT_CHECKED=""; NEXT_NO_AGENT=""
 #                     lead with escalated_from:: the lead re-scopes it or lifts the hold and runs
 #                     reset, or drops it
 #   release           origin/<base> has commits since the tag of plugin.json's version that change a
-#                     file outside the board (release_due) and every change is a fix (non_fix_change,
+#                     file outside the board (release_due) and every change is a fix (release_fixes,
 #                     release_bare): the lead cuts a patch. A change that is no fix makes a minor:
 #                     `release v<V>` once a done retros/v<V>.md above the tag's minor is on the base
 #                     (retro_done), else `retro v<x.y+1.0>` below. With epics that
 #                     carry stage: (release_stage), `release v<S>` once no epic of the next stage S
 #                     is left on the board and retros/v<S>.md is done, else `retro v<S>`; while one
 #                     is, `release v<x.y.z+1> (patch)` when no staged epic's story merged since the
-#                     tag and every change since it is a fix (non_fix_change), else no release step.
+#                     tag and every change since it is a fix (the same gate, run by release_stage's
+#                     binary), else no release step.
 #                     A held stage
 #                     sets RELEASE_HELD, its release-held: line, which next_lines and next_report
 #                     print after the step's lines
@@ -817,15 +818,15 @@ next_step() {
 }
 
 # release_bare <since> <tag v<x.y.z>> <base> — next_step's release arm when no epic carries a stage
-# (release_stage printed nothing). A tag that is not v<x.y.z> gives bare `release`, as before, and no gh. non_fix_change from the local tag's commit to origin/<base>, in the
+# (release_stage printed nothing). A tag that is not v<x.y.z> gives bare `release`, as before, and no gh. The patch gate (release_fixes) from the local tag's commit to origin/<base>, in the
 # repo origin_repo names, tells a patch from a minor: with every change a fix it prints bare `release`,
 # a patch. A change that is no fix, or a failure of either read (a board outside the repo among them),
 # makes it a minor. Then the lowest v<V> whose <board_rel>retros/v<V>.md on origin/<base> (git ls-tree)
 # is above the tag's major.minor and passes retro_done gives `release v<V>`, its why quoting the
 # covers line: a patch-version retro file never selects a release. With none, `retro v<x.(y+1).0>`
-# (retro_step). Its gh calls, origin_nwo's and non_fix_change's, are made only while their caches have
-# no answer, and an answer non_fix_change leaves uncached (a commit no PR lists yet) is kept for
-# NON_FIX_RETRY seconds (release_memo), so status, which runs next on every call, asks gh at most that often.
+# (retro_step). Its gh calls, the origin read's and the gate's (release_fixes), are made only while their
+# caches have no answer, and an answer the gate leaves uncached (a commit no PR lists yet) is kept for
+# five minutes in .swarm/release-memo, so status, which runs next on every call, asks gh at most that often.
 release_bare() {
   local since="$1" tag="$2" base="$3" ver="${2#v}" out rc=0 why f v got="" cov="" line
   # A version that is not x.y.z (1.2.0-beta) has no patch or minor to name: a release as before, as
@@ -859,81 +860,24 @@ release_bare() {
   retro_step "${since}, and ${why}, so the release is a minor" "${v}" "${line}" "${tag}"
 }
 
-# origin_nwo — the project's origin as gh names it, owner/name in lower case, as origin_repo (merge.sh)
-# reads it. The answer is kept in .swarm/origin-repo as "<origin URL> <owner/name>" and read from there
-# while the URL is unchanged, so only the first read asks gh. That gh repo view is bounded as
-# non_fix_change bounds its own: it ends at the report's deadline (REPORT_END) under a report (next,
-# status), else after SWARM_NON_FIX_WAIT seconds (60 by default), as under `swarm.sh _step`,
-# which the lead's Stop hook runs with no report. A call cut there fails, as gh failing
-# does. Fails with why on stdout.
-origin_nwo() {
-  local origin cache="${PROJECT_DIR}/.swarm/origin-repo" url own bound="${SWARM_NON_FIX_WAIT:-60}"
-  origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || { echo "the project has no origin remote"; return 1; }
-  # The braces carry the 2>: a redirect after the < would come too late to quiet a missing file.
-  if { read -r url own < "${cache}"; } 2>/dev/null && [[ "${url}" == "${origin}" && "${own}" =~ ^[a-z0-9._-]+/[a-z0-9._-]+$ ]]; then
-    echo "${own}"; return 0
-  fi
-  [[ "${bound}" =~ ^[1-9][0-9]*$ ]] || bound=60
-  [[ -z "${REPORT_END:-}" ]] || bound="@${REPORT_END}"
-  own="$(within "${bound}" gh repo view "${origin}" --json nameWithOwner < /dev/null 2>/dev/null | json "d['nameWithOwner'].lower()" 2>/dev/null)" \
-    && [[ "${own}" =~ ^[a-z0-9._-]+/[a-z0-9._-]+$ ]] || { echo "gh repo view named no GitHub repo for ${origin} (or gave no answer in time)"; return 1; }
-  if [[ -d "${cache%/*}" && "${origin}" != *[[:space:]]* ]]; then printf '%s %s\n' "${origin}" "${own}" > "${cache}" 2>/dev/null || true; fi
-  echo "${own}"
-}
-
-# release_memo get|put <owner/repo> <from> <ref> — next's short-lived copy of non_fix_change's answer
-# for <from>..<ref>, in .swarm/release-memo. Its key is the rule's version (NON_FIX_RULE, so a memo
-# written under an older rule is never read), the repo, both refs resolved to SHAs (a moved base is a
-# new key) and the board's path (board_rel), which non_fix_change reads. put writes stdin
-# with the time and the key to a file of its own, then renames it into place, so a reader never sees
-# half of one. get reads the file once and prints the answer while it is under NON_FIX_RETRY seconds
-# old and its key matches, else fails. An answer non_fix_change caches for good is kept here too,
-# harmlessly.
-NON_FIX_RETRY=300
-release_memo() {
-  local f="${PROJECT_DIR}/.swarm/release-memo" key text at rest
-  key="rule${NON_FIX_RULE} $2 $(git -C "${PROJECT_DIR}" rev-parse -q --verify "$3^{commit}" 2>/dev/null) $(git -C "${PROJECT_DIR}" rev-parse -q --verify "$4^{commit}" 2>/dev/null) $(board_rel)"
-  [[ "${key}" =~ ^rule[0-9]+\ [^\ ]+\ [0-9a-f]{40,}\ [0-9a-f]{40,}\  && "${key}" != *$'\n'* ]] || return 1
-  if [[ "$1" == put ]]; then
-    [[ -d "${f%/*}" ]] || return 0
-    if ! { { date +%s; echo "${key}"; cat; } > "${f}.$$" && mv -f "${f}.$$" "${f}"; } 2>/dev/null; then rm -f "${f}.$$"; fi
-    return 0
-  fi
-  text="$(cat "${f}" 2>/dev/null)" || return 1
-  at="${text%%$'\n'*}"; rest="${text#*$'\n'}"
-  [[ "${text}" == *$'\n'* && "${rest%%$'\n'*}" == "${key}" && "${at}" =~ ^[0-9]+$ ]] || return 1
-  (( $(date +%s) - at < NON_FIX_RETRY )) || return 1
-  [[ "${rest}" != *$'\n'* ]] || printf '%s\n' "${rest#*$'\n'}"
-}
-
-# release_fixes <tag> <base> — non_fix_change's lines for refs/tags/<tag>..origin/<base> in the repo
-# origin_nwo names, for release_bare: nothing when every change is a fix, else one line per change
+# release_fixes <tag> <base> — the patch gate's lines for refs/tags/<tag>..origin/<base> in the repo the
+# project's origin names, for release_bare, from the binary's `_reader release-fixes`
+# (internal/release's ReleaseFixes): nothing when every change is a fix, else one line per change
 # (release_stage's binary runs release.ReleaseFixes, which reads and writes the same memo). When
-# either read fails (a board outside the repo among them) it exits 1 and the last line is
-# `failed: <why>`. An answer is kept (see release_bare), so status, which runs next on every
-# call, asks gh at most every NON_FIX_RETRY seconds. A failure is not kept: gh is asked again on the
-# next call, so offline, or with gh logged out, every call asks it.
-release_fixes() {
-  local tag="$1" base="$2" repo="" out rc=0
-  if [[ ${BOARD_IN_REPO} == 1 ]] && ! repo="$(origin_nwo)"; then echo "failed: ${repo}"; return 1; fi
-  # On a board outside the repo, non_fix_change fails before it reads the empty repo.
-  if ! out="$(release_memo get "${repo}" "refs/tags/${tag}" "origin/${base}")"; then
-    out="$(release_changes "${repo}" "refs/tags/${tag}" "origin/${base}")" || rc=$?
-    [[ ${rc} != 0 ]] || release_memo put "${repo}" "refs/tags/${tag}" "origin/${base}" <<< "${out}"
-  fi
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  return "${rc}"
-}
+# a read fails (a board outside the repo among them), or the binary does, it exits non-zero and the last
+# line is `failed: <why>` (release_reader --failed-line). The origin's name is kept in
+# .swarm/origin-repo, and an answer for five minutes in .swarm/release-memo, so status, which runs
+# next on every call, asks gh at most that often.
+# A failure is not kept: gh is asked again on the next call, so offline, or with gh logged out, every
+# call asks it.
+release_fixes() { release_reader --failed-line release-fixes "$@"; }
 
-# release_changes <owner/repo> <from> <ref> — non_fix_change's lines on stdout, and when it fails, a
-# last line `failed: <its last line on stderr>`, with its exit code. Its stderr is read apart from its
-# stdout, so a warning a tool prints there is never read as a change.
-release_changes() {
-  local err rc=0
-  { err="$(non_fix_change "$@" 2>&1 1>&3 3>&-)" || rc=$?; } 3>&1
-  [[ ${rc} == 0 ]] || echo "failed: ${err##*$'\n'}"
-  return "${rc}"
-}
+# release_changes <owner/repo> <from> <ref> — the patch gate's lines for <from>..<ref> in <owner/repo>,
+# for merge.sh's release_retro, from the binary's `_reader non-fix-change` (internal/release's
+# NonFixChange, the one definition of a fix): nothing when every change is a fix, else one line per
+# change. When the gate fails, or the binary does, the last line is `failed: <why>` (release_reader
+# --failed-line) and it exits non-zero. It reads the gate's cache unless SWARM_GH_FRESH is set.
+release_changes() { release_reader --failed-line non-fix-change "$@"; }
 
 # retro_step <since> <x.y.z> <retro_done's why> <tag v<a.b.c>> — print `retro v<x.y.z>` and its why:
 # open the kind: lead story retro-v<x-y-z>, then swarm.sh retro --since <w>, with <w> the tag's
@@ -1805,8 +1749,7 @@ release_due() { release_reader release-due; }
 # walk over the repo from its root: the board's folder (board_rel), or for a board at the root its own
 # paths (board_paths), since an empty :(exclude) would exclude every path; nothing for a board outside
 # the repo. release_reader hands its lines to the binary, whose release forms read them (release.Deps'
-# Excludes: release_due's count and the patch gate's walk), and the bash non_fix_change reads them
-# too, so all agree on what is a board file.
+# Excludes: release_due's count and the patch gate's walk), so all agree on what is a board file.
 board_excludes() {
   local rel q
   rel="$(board_rel)"
@@ -1814,20 +1757,30 @@ board_excludes() {
   else while IFS= read -r q; do echo ":(exclude)${q}"; done < <(board_paths); fi
 }
 
-# release_reader [--snap] <form> <arg>... — run the binary's `_reader <form>`, a release form, as
+# release_reader [--failed-line] [--snap] <form> <arg>... — run the binary's `_reader <form>`, a release form, as
 # `_reader <form> <non-fix wait> <report deadline> <report seconds> <arg>... -- <board_excludes' lines>`:
 # SWARM_NON_FIX_WAIT (empty when unset), REPORT_END (- outside a report) and REPORT_SECONDS, which the
-# binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. SWARM_GH_CACHE and
-# SWARM_GH_FRESH (SWARM_GH_FRESH, else GH_FRESH) are exported as non_fix_cache exports them. stdin is
+# binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. GH_CACHE is exported as
+# SWARM_GH_CACHE, and SWARM_GH_FRESH (else GH_FRESH) as SWARM_GH_FRESH, for the gate's cache. stdin is
 # /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
 # and returns its exit code. release_due and release_stage call it.
+# release_fixes and release_changes call it with --failed-line. When the code is then not 0 and the
+# last line is not `failed: <why>` (binary_run died, as with no binary, or the binary crashed), it adds
+# `failed: the swarm binary exited <code>`, so next and merge --release name a reason.
+# Without --failed-line it adds no line: release_due's caller reads its words as a count, a tag and a
+# base, so a binary that fails there must print nothing.
+# binary_run runs in the command substitution, so its die ends that subshell alone.
 release_reader() {
-  local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=()
+  local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=() out rc=0 failed=""
+  if [[ "${1:-}" == --failed-line ]]; then failed=1; shift; fi
   if [[ "${1:-}" == --snap ]]; then in=/dev/stdin; shift; fi
   while IFS= read -r q; do ex+=("${q}"); done < <(board_excludes)
   # Assignments before a function call are exported to what it runs, for that call alone.
-  SWARM_GH_CACHE="${GH_CACHE:-}" SWARM_GH_FRESH="${fresh}" \
-    binary_run _reader "$1" "${SWARM_NON_FIX_WAIT:-}" "${REPORT_END:--}" "${REPORT_SECONDS}" "${@:2}" -- ${ex[@]+"${ex[@]}"} < "${in}"
+  out="$(SWARM_GH_CACHE="${GH_CACHE:-}" SWARM_GH_FRESH="${fresh}" \
+    binary_run _reader "$1" "${SWARM_NON_FIX_WAIT:-}" "${REPORT_END:--}" "${REPORT_SECONDS}" "${@:2}" -- ${ex[@]+"${ex[@]}"} < "${in}")" || rc=$?
+  [[ -z "${out}" ]] || printf '%s\n' "${out}"
+  [[ -z "${failed}" || ${rc} == 0 || "${out##*$'\n'}" == "failed: "* ]] || echo "failed: the swarm binary exited ${rc}"
+  return "${rc}"
 }
 
 # release_stage <tag> <base> — which release the commits since <tag> (v<x.y.z>) on origin/<base> make,
@@ -1841,12 +1794,12 @@ release_reader() {
 # the repo or the tag is not x.y.z: a release as today. Else its first line is
 #   release <S>        no epic file carrying stage S is left on the board or the base
 #   patch <x.y.z+1>    S is held, and above this patch of the tag's line, no staged work merged
-#                      since the tag, and non_fix_change (release_fixes) finds every change since the
+#                      since the tag, and the patch gate (release.ReleaseFixes) finds every change since the
 #                      tag a fix: what merged under an unstaged epic or none goes out in the patch
 #   held               S is held and staged work merged since the tag: a story of a staged epic (its
 #                      epic: chain) deleted since the tag (a story's PR deletes its file), or kept on
 #                      the board at status: done when it was not done at the tag; or no staged work
-#                      merged but a change since the tag is no fix, or non_fix_change failed: the
+#                      merged but a change since the tag is no fix, or the patch gate failed: the
 #                      release-held: line then ends `; no patch: <that change, or the failure>`; or
 #                      an epic's parent: or a merged story's epic: could not be read, so
 #                      a staged epic may be missed: the release-held: line then says that
@@ -1858,252 +1811,6 @@ release_reader() {
 # the binary fails, and next_step then reads no stage.
 release_stage() {
   board_snap_records stage parent status epic | release_reader --snap release-stage "$1" "$2"
-}
-
-# non_fix_change <owner/repo> <from> <ref> — the one definition of a fix, for next and merge --release:
-# each change in <from>..<ref> (a commit, or a ref git reads) that no fix made, one line each, oldest
-# first; nothing when every change is a fix. A change is a commit on the first-parent line that touches
-# a file outside the board (board_excludes, as release_due counts). --full-history keeps a --no-ff merge
-# that is TREESAME to its second parent; today's git compares a first-parent walk's merge with its first
-# parent alone, so the flag guards a git that does not. Its PR is the merged PR whose mergeCommit is that
-# commit, from one gh pr list --repo <owner/repo> --state merged of the PRs merged from the day before
-# <from>'s commit date (UTC), <limit> at most: a change whose PR is past that prints as having none.
-# That call ends at the report's deadline (REPORT_END) under a report (next, status), else after <wait>
-# seconds (SWARM_NON_FIX_WAIT, for tests); a call cut there is a failing gh.
-# The change is a fix when that PR's head is story/fix-main-<sha7> exactly (a fix-main build: fix_main
-# writes no other name, so a planner's slug such as fix-main-docs is no fix), or story/<slug> whose
-# <board>/stories/<slug>.md has fix: true in its first front matter (fm_text; a trailing # comment and
-# whitespace off, as stage_of takes them), read at the base the PR merged onto. For a merge commit (two
-# parents or more) that is its first parent, which git names. Else it is the nearest commit before it
-# on the first-parent line that is a merged PR's mergeCommit, else <from> when gh lists it as one (a
-# release tag's commit is): for a squash, its parent; for a rebase merge, whose earlier commits no PR
-# lists, the commit before the PR's first. With neither, <from> may sit inside the PR, so the base is
-# not known: the change is no fix, and the answer is not cached. Other commits
-# between that base and the commit's parent (a rebase merge's earlier ones, a direct push, or a PR gh's
-# search has not listed yet) may not touch the file, save one that only deletes it: any other change
-# to it there, adding fix: true or taking it away, makes the change no fix, and such an answer is not
-# cached, as it rests on gh's list being whole. So the board is read as the planner left it: a PR
-# cannot make its own feature a fix in any of its commits, and a PR that deleted its own file is read
-# too. In any repo, a dependency bot's version bump is a fix too (bot_bump), whatever its head's story:
-# gh names its author as the Dependabot or Renovate bot, its head starts with that bot's name and a /,
-# and its diff from its first parent changes only dependency pins. It is judged as one commit, after the
-# PR and shallow-edge checks. In this plugin's own repo (plugin_own; when plugin_repo cannot answer, the
-# rule above alone) two more changes are fixes, each judged as one commit, so a rebase merge's commits
-# are judged one by one.
-# After the PR, shallow-edge and fix-main checks, a change whose diff from its first parent, the board's
-# files aside, is all under tests/ is a fix, whatever its head. And a story/<slug> change whose story
-# file's fix: is missing or empty and whose port: is true (trimmed as fix: is) passes the same base-to-merge check, then
-# needs every tests/ path it changes (both sides of a rename) to be a file of this repo's in that
-# file's touches, as touches_rows.py's entries() reads them (port_touches.py). fix: true wins over
-# port:, and fix: x (any other value) is refused whatever port: says. Every other change prints one of
-#   <sha7> #<n> <head>: <why>                its story is no fix, its file is missing, or its head is no story branch
-#   <sha7>: no merged PR has this commit     a direct push, a rebase merge's earlier commits, or a PR the list missed
-# It reads git at those commits alone, never the board's state, and the checkout only where entries()
-# looks there to tell a bare file from a part, so a local edit changes no answer it gives in another
-# repo. Exits 1, why on stderr, when the board is outside the repo (git holds no story history then),
-# <owner/repo> is not one, git cannot read <from> or <ref>, or gh fails, is cut or gives no list. A
-# caller counts exit 1 as a non-fix change. The answer is cached through non_fix_cache (GH_CACHE;
-# SWARM_GH_FRESH set skips the cached read) under NON_FIX_RULE, the board's path and both SHAs, written only
-# once git and gh both answered, no line says no merged PR, no read passed a commit no PR lists (gh's
-# search can lag a fresh merge) and no change sits at a shallow clone's edge, which prints whatever its
-# head: a merged commit's PR and a file at a commit never change, so next, which status runs on every call,
-# pays one gh call per base move. A repo that merges PRs of several commits by rebase passes such
-# commits, so there it pays one per call.
-# NON_FIX_RULE: the rule's version, in the cache file's name and release_memo's key; a change to what
-# counts as a fix bumps it, so no answer kept under the old rule is read.
-NON_FIX_RULE=3
-non_fix_change() {
-  # limit: the most merged PRs the one gh pr list reads. wait: how long that call may take outside a
-  # report. own: set in this plugin's own repo, where tests-only and port: true changes are fixes too.
-  local rule="${NON_FIX_RULE}" limit=1000 wait="${SWARM_NON_FIX_WAIT:-60}" own=""
-  local repo="$1" from="" to="" rel q ex=() changes all day bound rc json map rows c base prev n head p txt v at line why out="" keep=1
-  [[ "${wait}" =~ ^[1-9][0-9]*$ ]] || wait=60
-  [[ ${BOARD_IN_REPO} == 1 ]] || { echo "non_fix_change: the board is outside the repo, so git holds no story history to read" >&2; return 1; }
-  [[ "${repo}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { echo "non_fix_change: '${repo}' is not <owner>/<repo>" >&2; return 1; }
-  for q in "$2" "$3"; do
-    if [[ "${q}" == -* ]] || ! c="$(git -C "${PROJECT_DIR}" rev-parse -q --verify "${q}^{commit}" 2>/dev/null)"; then
-      echo "non_fix_change: git cannot read the commit '${q}'" >&2; return 1
-    fi
-    if [[ -z "${from}" ]]; then from="${c}"; else to="${c}"; fi
-  done
-  rel="$(board_rel)"
-  if out="$(non_fix_cache get "${rule}" "${repo}" "${rel}" "${from}" "${to}" < /dev/null)"; then
-    [[ -z "${out}" ]] || printf '%s\n' "${out}"
-    return 0
-  fi
-  out=""
-  while IFS= read -r q; do ex+=("${q}"); done < <(board_excludes)
-  changes="$(git -C "${PROJECT_DIR}" rev-list --reverse --first-parent --full-history "${from}..${to}" -- . ${ex[@]+"${ex[@]}"} 2>/dev/null)" \
-    || { echo "non_fix_change: git cannot list the commits in ${from:0:7}..${to:0:7}" >&2; return 1; }
-  [[ -n "${changes}" ]] || return 0
-  # Every commit on the first-parent line, each with its parents, to find each change's base in.
-  all="$(git -C "${PROJECT_DIR}" rev-list --reverse --first-parent --parents "${from}..${to}" 2>/dev/null)" \
-    || { echo "non_fix_change: git cannot list the commits in ${from:0:7}..${to:0:7}" >&2; return 1; }
-  day="$(git -C "${PROJECT_DIR}" show -s --format=%ct "${from}" 2>/dev/null)" || day=""
-  [[ "${day}" =~ ^[0-9]+$ ]] || { echo "non_fix_change: git cannot read the date of ${from:0:7}" >&2; return 1; }
-  day="$(perl -MPOSIX -e 'print POSIX::strftime("%Y-%m-%d", gmtime($ARGV[0] - 86400))' "${day}")"
-  bound="${wait}"; [[ -z "${REPORT_END:-}" ]] || bound="@${REPORT_END}"
-  rc=0; json="$(within "${bound}" gh pr list --repo "${repo}" --state merged --search "merged:>=${day}" \
-    --json number,headRefName,mergeCommit,author --limit "${limit}" < /dev/null 2>/dev/null)" || rc=$?
-  if (( rc == 142 )) && [[ -n "${REPORT_END:-}" ]]; then
-    echo "non_fix_change: gh pr list --repo ${repo} --state merged was cut at the report's ${REPORT_SECONDS:-} s deadline" >&2; return 1
-  elif (( rc == 142 )); then
-    echo "non_fix_change: gh pr list --repo ${repo} --state merged gave no answer within ${wait} s" >&2; return 1
-  elif (( rc != 0 )); then
-    echo "non_fix_change: gh pr list --repo ${repo} --state merged failed" >&2; return 1
-  fi
-  # One "<mergeCommit> <number> <head> <author>" line per merged PR, <author> its login as gh gives it
-  # (app/<name> for a bot), - when there is none; one that does not read is left out, so its
-  # commit prints as having no PR, and the answer is not cached.
-  map="$(python3 -I -c '
-import json, re, sys
-prs = json.load(sys.stdin)
-if not isinstance(prs, list):
-    sys.exit(1)
-for p in prs:
-    m = p.get("mergeCommit") if isinstance(p, dict) else None
-    oid, n, head = m.get("oid") if isinstance(m, dict) else None, p.get("number"), p.get("headRefName")
-    if isinstance(oid, str) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", oid) and type(n) is int \
-       and isinstance(head, str) and re.fullmatch(r"[^\s\x00-\x1f\x7f]+", head):
-        a = p.get("author")
-        who = a.get("login") if isinstance(a, dict) else None
-        print(oid, n, head, who if isinstance(who, str) and re.fullmatch(r"[^\s\x00-\x1f\x7f]+", who) else "-")
-' <<< "${json}" 2>/dev/null)" || { echo "non_fix_change: gh pr list --repo ${repo} gave no list of merged PRs" >&2; return 1; }
-  # "<change> <base> <parent> [<number> <head> <author>]", oldest first: the parent is its first parent, - for
-  # none (a shallow clone's edge); the base is that parent for a merge commit, else the last commit
-  # before it, on the first-parent line, that the map names, else <from> when the map names it, else -.
-  # Each input ends in a newline, so an empty one is still one line and its file is still counted.
-  rows="$(awk -v from="${from}" 'FNR == 1 { f++ }
-    f == 1 { if (NF == 4) { n[$1] = $2; h[$1] = $3; a[$1] = $4 }; next }
-    f == 2 { if (!seen++) last = (from in n) ? from : "-"; if (NF) ch[$1] = 1; next }
-    NF { p = (NF > 1) ? $2 : "-"
-         if ($1 in ch) print $1, ((NF > 2) ? p : last), p, (($1 in n) ? n[$1] " " h[$1] " " a[$1] : "")
-         if ($1 in n) last = $1 }' \
-    <(printf '%s\n' "${map}") <(printf '%s\n' "${changes}") <(printf '%s\n' "${all}"))"
-  if plugin_own "${repo}"; then own=1; fi
-  while read -r c base prev n head author; do
-    [[ -n "${c}" ]] || continue
-    if [[ -z "${n}" ]]; then out+="${c:0:7}: no merged PR has this commit"$'\n'; keep=""; continue; fi
-    line="${c:0:7} #${n} ${head}:"
-    # A commit with no parent to read is a shallow clone's edge: the commits the clone never fetched,
-    # between <from> and it, may hold non-fixes, so it prints whatever its head, and is not cached.
-    if [[ "${prev}" == - ]]; then out+="${line} git cannot read the commit before it"$'\n'; keep=""; continue; fi
-    [[ ! "${head}" =~ ^story/fix-main-[0-9a-f]{7}$ ]] || continue
-    # The own repo's tests-only change: nothing outside tests/ and the board changed, and tests/ did. A
-    # git that cannot answer (exit 128) leaves the change to the rules below.
-    if [[ -n "${own}" ]] && tests_only "${prev}" "${c}" ${ex[@]+"${ex[@]}"}; then continue; fi
-    if bot_bump "${prev}" "${c}" "${author}" "${head}" ${ex[@]+"${ex[@]}"}; then continue; fi
-    if [[ ! "${head}" =~ ^story/([a-z0-9-]+)$ ]]; then out+="${line} not a story or fix-main branch"$'\n'; continue; fi
-    p="${rel}stories/${BASH_REMATCH[1]}.md"
-    # No listed PR's commit to stand on: <from> may be one of this PR's own commits.
-    if [[ "${base}" == - ]]; then out+="${line} its base is not known: ${from:0:7} is no listed PR's commit"$'\n'; keep=""; continue; fi
-    # A read that passes commits no PR lists rests on gh's list being whole: never cached.
-    at="before the merge"; [[ "${prev}" == "${base}" ]] || { at="at ${base:0:7}, the last listed PR before it"; keep=""; }
-    if ! txt="$(git -C "${PROJECT_DIR}" show "${base}:${p}" 2>/dev/null)"; then
-      # A base git cannot read (a shallow clone) is no answer: printed, but not cached.
-      if git -C "${PROJECT_DIR}" rev-parse -q --verify "${base}^{commit}" > /dev/null 2>&1; then out+="${line} no ${p} ${at}"$'\n'
-      else out+="${line} git cannot read the commit before it"$'\n'; keep=""; fi
-      continue
-    fi
-    v="$(fm_text fix <<< "${txt}")"; v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
-    if [[ "${v}" == true ]]; then
-      why="$(story_moved "${p}" "${base}" "${prev}")"
-      [[ -z "${why}" ]] || out+="${line} ${why}"$'\n'
-      continue
-    fi
-    if [[ -n "${v}" ]]; then out+="${line} ${p} had fix: ${v//[[:cntrl:]]/} ${at}, not true"$'\n'; continue; fi
-    if [[ -z "${own}" ]]; then out+="${line} ${p} had no fix: true ${at}"$'\n'; continue; fi
-    v="$(fm_text port <<< "${txt}")"; v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
-    if [[ -z "${v}" ]]; then out+="${line} ${p} had no fix: true or port: true ${at}"$'\n'; continue; fi
-    if [[ "${v}" != true ]]; then out+="${line} ${p} had port: ${v//[[:cntrl:]]/} ${at}, not true"$'\n'; continue; fi
-    why="$(story_moved "${p}" "${base}" "${prev}")"
-    if [[ -n "${why}" ]]; then out+="${line} ${why}"$'\n'; continue; fi
-    # A port: true story's tests/ changes must all be files its touches list at the base.
-    if ! why="$(port_unlisted "${prev}" "${c}" "${txt}")"; then
-      out+="${line} port: true, but git cannot list the tests/ files it changes, or ${p}'s touches cannot be read"$'\n'; keep=""
-    elif [[ -n "${why}" ]]; then out+="${line} port: true, but it changes ${why//[[:cntrl:]]/}, not in ${p}'s touches ${at}"$'\n'; fi
-  done <<< "${rows}"
-  out="${out%$'\n'}"
-  if [[ -n "${keep}" ]]; then non_fix_cache put "${rule}" "${repo}" "${rel}" "${from}" "${to}" <<< "${out}" || true; fi
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  return 0
-}
-
-# story_moved <story file> <base> <parent> — for non_fix_change: why the story file's fix: or port: at
-# <base> does not stand for a change whose first parent is <parent>, or nothing when it does. It stands
-# when <base> is <parent>, or no commit between them on the first-parent line touched the file, or the
-# one that did deleted it.
-story_moved() {
-  local b
-  [[ "$3" != "$2" ]] || return 0
-  b="$(git -C "${PROJECT_DIR}" rev-list --first-parent --full-history "$2..$3" -- "$1" < /dev/null 2>/dev/null)" \
-    || { echo "git cannot read $1's history before the merge"; return 0; }
-  [[ -n "${b}" ]] || return 0
-  [[ "${b}" == *$'\n'* ]] || git -C "${PROJECT_DIR}" rev-parse -q --verify "${b}:$1" > /dev/null 2>&1 < /dev/null || return 0
-  echo "$1 changed between ${2:0:7} and the merge"
-}
-
-# tests_only <parent> <change> [<exclude pathspec>...] — true when <change>'s diff from <parent>, past the
-# given excludes (board_excludes), changes files under tests/ and nothing else. False when git cannot
-# answer.
-tests_only() {
-  local a="$1" c="$2" rc=0; shift 2
-  git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- . ':(exclude)tests/' "$@" < /dev/null > /dev/null 2>&1 || rc=$?
-  [[ ${rc} == 0 ]] || return 1
-  rc=0; git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- tests/ < /dev/null > /dev/null 2>&1 || rc=$?
-  [[ ${rc} == 1 ]]
-}
-
-# BOT_PIN_FILES: the lock and manifest files, by name at any depth, that a dependency bot's version bump
-# may change beside the workflows and actions under .github/ (bot_bump).
-BOT_PIN_FILES="go.mod go.sum package.json package-lock.json npm-shrinkwrap.json yarn.lock pnpm-lock.yaml
-requirements.txt poetry.lock uv.lock Pipfile Pipfile.lock pyproject.toml Cargo.toml Cargo.lock Gemfile
-Gemfile.lock composer.json composer.lock .terraform.lock.hcl"
-
-# bot_bump <parent> <change> <author> <head> [<exclude pathspec>...] — true when <change> is a dependency
-# bot's version bump: <author> is app/dependabot or app/renovate exactly (gh pr list's login for that
-# bot), <head> starts with that bot's branch prefix (dependabot/, renovate/), and <change>'s diff from
-# <parent>, past the given excludes (board_excludes), changes something and nothing but files under
-# .github/workflows/ or .github/actions/ and files named in BOT_PIN_FILES. False when git cannot answer.
-bot_bump() {
-  local a="$1" c="$2" head="$4" pre f pins=() rc=0
-  case "$3" in
-    app/dependabot) pre=dependabot/ ;;
-    app/renovate) pre=renovate/ ;;
-    *) return 1 ;;
-  esac
-  shift 4
-  [[ "${head}" == "${pre}"?* ]] || return 1   # loose-match: ok pre is quoted, a fixed prefix from the case above
-  for f in ${BOT_PIN_FILES}; do pins+=(":(exclude,glob)**/${f}"); done
-  git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- . ':(exclude).github/workflows/' \
-    ':(exclude).github/actions/' "${pins[@]}" "$@" < /dev/null > /dev/null 2>&1 || rc=$?
-  [[ ${rc} == 0 ]] || return 1
-  rc=0; git -C "${PROJECT_DIR}" diff-tree --quiet -r --no-renames "${a}" "${c}" -- . "$@" < /dev/null > /dev/null 2>&1 || rc=$?
-  [[ ${rc} == 1 ]]
-}
-
-# port_unlisted <parent> <change> <story text> — the first tests/ path <change> changes from <parent>
-# (--no-renames, so both sides of a rename) that is no file of this repo's in the story's touches, as
-# port_touches.py reads them through touches_rows.py's entries(); nothing when every one is there.
-# Fails when git or port_touches.py cannot answer.
-port_unlisted() {
-  git -C "${PROJECT_DIR}" diff-tree -r -z --no-renames --name-only "$1" "$2" -- tests/ < /dev/null 2>/dev/null \
-    | python3 "${SWARM_HOME}/bin/lib/port_touches.py" "${PROJECT_DIR}" "${REPOS_DIR:-}" "$3"
-}
-
-# non_fix_cache get|put <rule> <owner/repo> <board rel> <from> <to> — non_fix_change's cached answer, through
-# the binary's _non-fix-cache entry (cmd/swarm/non_fix_cache.go), with GH_CACHE as SWARM_GH_CACHE: get prints it
-# and fails when there is none (or SWARM_GH_FRESH is set); put writes stdin, its last newline off. The file is
-# <GH_CACHE>/<owner--repo>/non-fix/rule<rule>-<board>-<from>-<to>.json, <board> the board's path from the repo
-# root (board_rel, which swarm.sh resolves from board_dir) with every byte but a-z, 0-9, ., _ and - as %XX. So
-# it stays one file name, and two paths that differ only in case stay two files on a disk that ignores case.
-# With no cache (GH_CACHE empty), or a get under SWARM_GH_FRESH, it fails at once, starting no process.
-# binary_run runs in a subshell of its own: with no binary, or a build that fails, it dies, and that ends the
-# subshell alone, so the cache fails and non_fix_change works its answer out.
-non_fix_cache() {
-  local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}"
-  [[ -n "${GH_CACHE:-}" && ( "$1" == put || -z "${fresh}" ) ]] || return 1
-  ( export SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${fresh}"; binary_run _non-fix-cache "$@" ) 2>/dev/null
 }
 
 # stage_of <stage: value> — x.y.z for v<x.y.z> (a trailing # comment and whitespace off, as slug_list
@@ -2911,7 +2618,8 @@ UNBLOCK_AT=""
 # read that hangs ends too, and the walk's TERM trap, unblock_stop, lets go of its lock and dies naming
 # where it was. The binary ignores the TERM while it takes or lets go of a lock, so neither is cut half
 # way; a lock the KILL leaves names this swarm.sh, so the next writer breaks it once it exits
-# (state_lock). Returns the function's status.
+# (state_lock), or the binary's _state-set, which the KILL ends, so the next writer breaks it at once.
+# Returns the function's status.
 unblock_bounded() {
   local secs="${SWARM_UNBLOCK_SECONDS:-${UNBLOCK_SECONDS}}" level="${DIE_LEVEL}" walk alarm rc=0
   set -m
@@ -3318,33 +3026,27 @@ set_status() { state_set "$1" status "$2" prs "${3:-}"; }
 SET_FM_KEYS="attempts kind escalated_from held_for held_by kept status prs protected unasked_plan stacked_on"
 
 # set_fm <file> <key> [value] — set <key> of a story or epic on the board to <value> (state_set);
-# an empty <value> clears it. <key> must be one of SET_FM_KEYS.
+# an empty <value> clears it. <key> must be one of SET_FM_KEYS: the binary's _state-set --fm
+# (cmd/swarm/state.go) refuses any other first.
 set_fm() {
-  [[ " ${SET_FM_KEYS} " == *" $2 "* ]] || die "set_fm: $2 is not in SET_FM_KEYS"
-  state_set "$1" "$2" "${3:-}"
+  board_snap_written
+  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _state-set --fm "$1" "$2" "${3:-}" || exit 1
 }
 
 # state_set <file> <key> <value> [<key> <value>]... — in one write to the item's state file
 # (state_path), never <file>: each <key>: <value> line, and <key>@base: with <file>'s front-matter
 # value now, which state_value compares. A value <file> already has needs no line, so its lines go and
 # the file's reads again; so do the lines of any key whose base <file> no longer has. A state file
-# left with no line goes. It holds the item's lock (state_lock) from its read to its write, so two
-# writers to one item keep each other's keys. Dies naming the state file when any step fails. During a
-# report it first ends the board's snapshot (board_snap_written), in every shell that holds it, so the
-# next read of the item sees the write.
+# left with no line goes. The binary's _state-set (cmd/swarm/state.go, internal/frontmatter's Writer)
+# writes it, holding the item's lock from its read to its write, taken as state_lock takes it, so two
+# writers to one item, bash or Go, keep each other's keys. Its holder file names this swarm.sh's
+# command (CALL_LINE, handed over as SWARM_CALL_LINE), as state_lock's does. It dies naming the state file when any step
+# fails, and the shell exits 1 then, in any context, as after die. During a report it first ends the
+# board's snapshot (board_snap_written), in every shell that holds it, so the next read of the item
+# sees the write; a write the binary refuses ends it too.
 state_set() {
-  local f="$1" s pairs="" rc=0
-  state_path "${f}"; s="${STATE_PATH}"
-  [[ -n "${s}" ]] || die "set_fm: ${f} is not a story or epic in ${BOARD}"
   board_snap_written
-  shift
-  while [[ $# -gt 0 ]]; do pairs+="$1"$'\t'"${2:-}"$'\n'; shift 2 || shift; done
-  # Checked first, or the lock's mkdir would fail as if it were held.
-  { mkdir -p "${s%/*}" && [[ -w "${s%/*}" ]]; } || die "board state: cannot write ${s}: ${s%/*} cannot be made or written"
-  state_lock "${s}.lock"
-  state_write "${f}" "${s}" "${pairs}" || rc=1
-  state_unlock "${s}.lock" || die "board state: cannot remove ${s}.lock; remove it by hand"
-  [[ ${rc} -eq 0 ]] || die "board state: cannot write ${s}"
+  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _state-set "$@" || exit 1
 }
 
 # STATE_LOCK_WAIT: seconds state_lock waits for an item's lock (SWARM_LOCK_WAIT).
@@ -3383,31 +3085,11 @@ state_unlock() {
   [[ "${BOARD_LOCK_HELD}" != "$1" ]] || BOARD_LOCK_HELD=""
 }
 
-# state_write <file> <state-file> <pairs> — state_set's read and write, under its lock: <pairs> (lines
-# of <key><tab><value>) over the state file, through a temp file of its own. Either step failing fails
-# the write, with no temp file left.
-state_write() {
-  local in="$2" t
-  [[ -f "$2" ]] || in=/dev/null
-  t="$(mktemp "$2.XXXXXX")" || return 1
-  if ! { SWARM_SET="$3" awk 'function val(l, n) { l = substr(l, n + 1); sub(/^ +/, "", l); return l }
-    function put(k, v) { print k ":" (v == "" ? "" : " " v) }
-    BEGIN { n = split(ENVIRON["SWARM_SET"], L, "\n")
-      for (i = 1; i <= n; i++) if ((p = index(L[i], "\t")) > 0) { k = substr(L[i], 1, p - 1); set[k] = substr(L[i], p + 1); order[++o] = k } }
-    FILENAME == ARGV[1] { if ($0 == "---") { m++; next }
-      if (m == 1 && (p = index($0, ":")) > 1 && !((k = substr($0, 1, p - 1)) in fv)) fv[k] = val($0, p)
-      next }
-    (p = index($0, ":")) > 1 { k = substr($0, 1, p - 1)
-      if (k ~ /@base$/) { k = substr(k, 1, length(k) - 5); if (!(k in b)) b[k] = val($0, p) }
-      else if (!(k in sv)) { sv[k] = val($0, p); keep[++c] = k } }
-    END { for (i = 1; i <= c; i++) { k = keep[i]
-        if (k in set || (k in b && b[k] != fv[k])) continue
-        put(k, sv[k]); if (k in b) put(k "@base", b[k]) }
-      for (i = 1; i <= o; i++) { k = order[i]; if (set[k] != fv[k]) { put(k, set[k]); put(k "@base", fv[k]) } } }' "$1" "${in}" > "${t}" && mv "${t}" "$2"; }; then
-    rm -f "${t}"; return 1
-  fi
-  [[ -s "$2" ]] || rm -f "$2"
-}
+# state_write <file> <state-file> <pairs> — state_set's read and write, for a caller that holds the
+# item's lock (protected_record): <pairs> (lines of <key><tab><value>) over the state file, through the
+# binary's _state-write (cmd/swarm/state.go), which takes no lock. A failed write leaves the state file
+# as it was and no temp file, says the step's error, and the shell exits 1, in any context.
+state_write() { binary_run _state-write "$1" "$2" "$3" || exit 1; }
 
 # get_fm <file> <key> — <key>'s value in the item's state file (state_value), else in <file>'s front
 # matter alone (fm takes the first line for <key> anywhere, so a story's body could answer). <file>

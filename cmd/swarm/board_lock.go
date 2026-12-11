@@ -80,20 +80,29 @@ func boardLock(c *call) int {
 	var err error
 	ignoreStops(func() { err = boardlock.Take(d, dir, time.Duration(secs)*time.Second) })
 	if errors.Is(err, boardlock.ErrHeld) {
-		if owner, left := boardlock.LeftClear(d, dir); left {
-			who := "a waiter that never wrote its owner file"
-			if owner > 0 {
-				who = "pid " + strconv.Itoa(owner) + ", which no longer runs"
-			}
-			_, _ = fmt.Fprintln(c.stderr, "swarm: board-lock: "+dir+boardlock.ClearSuffix+" was left by "+who+
-				", so no stale "+dir+" can be broken: if no swarm.sh is breaking it, remove "+dir+boardlock.ClearSuffix)
-		}
+		c.boardLockHeldNote(d, dir)
 		return boardLockHeld
 	}
 	if err != nil {
 		return c.boardLockFail("cannot take " + dir + ": " + err.Error())
 	}
 	return 0
+}
+
+// boardLockHeldNote is said after a take of dir ends held: when a .clear its breaker left is there
+// (boardlock.LeftClear), a line on stderr naming it, as no stale dir can be broken until it goes.
+// _state-set's take (cmd/swarm/state.go) says it too.
+func (c *call) boardLockHeldNote(d boardlock.Deps, dir string) {
+	owner, left := boardlock.LeftClear(d, dir)
+	if !left {
+		return
+	}
+	who := "a waiter that never wrote its owner file"
+	if owner > 0 {
+		who = "pid " + strconv.Itoa(owner) + ", which no longer runs"
+	}
+	_, _ = fmt.Fprintln(c.stderr, "swarm: board-lock: "+dir+boardlock.ClearSuffix+" was left by "+who+
+		", so no stale "+dir+" can be broken: if no swarm.sh is breaking it, remove "+dir+boardlock.ClearSuffix)
 }
 
 // boardLockBroke says that a take broke the stale lock dir, whose holder file named pid (0 for none)

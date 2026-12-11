@@ -42,7 +42,6 @@ report	bin/lib/touches_rows.py	py
 report	tests/flow_test.sh	test
 report	tests/log_finding_test.sh	test
 report	tests/model_fit_test.sh	test
-touches_rows	bin/lib/port_touches.py	py
 touches_rows	bin/lib/board.sh:idle_now	script
 touches_rows	tests/concurrency_check_test.sh	test
 touches_rows	tests/diff_fixtures_touches_rows.sh	test
