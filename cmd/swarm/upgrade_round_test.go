@@ -87,3 +87,60 @@ func TestUpgradeRoundUnansweredBound(t *testing.T) {
 		}
 	}
 }
+
+// If the gone form listed an agent whose story is on the board, missed one whose story left, skipped
+// a conductor of an epic that has a file, or ran with no stories folder (so every agent read as
+// gone), this goes red. It writes no file.
+func TestUpgradeRoundGone(t *testing.T) {
+	root := t.TempDir()
+	board := filepath.Join(root, "docs")
+	for dir, files := range map[string][]string{"stories": {"b1.md", "README.md"}, "epics": {"e.md", "README.md"}} {
+		if err := os.MkdirAll(filepath.Join(board, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if err := os.WriteFile(filepath.Join(board, dir, f), []byte("---\nepic: e\n---\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	table := filepath.Join(root, "stories")
+	list := filepath.Join(root, "list")
+	if err := os.WriteFile(table, []byte("b1\tb1\treview-b1\te\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	agents := "conduct-e\tw:c\tconduct\told\nb1\tw:b1\tcode\told\nb3\tw:b3\tcode\told\n" +
+		"review-b1\tw:r1\treview\told\nreview-b3\tw:r3\treview\told\nconduct-gone\tw:cg\tconduct\told\n" +
+		"conduct-backlog-p-1\tw:cb\tconduct\told\nplanner\tw:p\thld\told\n"
+	if err := os.WriteFile(list, []byte(agents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	frame := append(upgradeRoundFrame(board), "SWARMDEV_BUILDER_ROLES=code docs verify")
+	got := runFixture(t, frame, "", "_upgrade-round", "gone", list, table, "conduct-backlog-p-1")
+	want := "b3\nreview-b3\nconduct-gone\n"
+	if got.code != 0 || got.stdout != want || got.stderr != "" || len(got.writes) != 0 {
+		t.Errorf("code %d, stdout %q, stderr %q, writes %v; want 0 and %q", got.code, got.stdout, got.stderr, got.writes, want)
+	}
+	// A board with no epics folder holds no epic files; a story naming epic e still keeps conduct-e.
+	if err := os.RemoveAll(filepath.Join(board, "epics")); err != nil {
+		t.Fatal(err)
+	}
+	if noEpics := runFixture(t, frame, "", "_upgrade-round", "gone", list, table, "conduct-backlog-p-1"); noEpics.code != 0 || noEpics.stdout != want {
+		t.Errorf("no epics folder: code %d, stdout %q; want 0 and %q", noEpics.code, noEpics.stdout, want)
+	}
+	// An epics path that is no folder cannot be read: a conductor is not called gone for it.
+	if err := os.WriteFile(filepath.Join(board, "epics"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	unread := runFixture(t, frame, "", "_upgrade-round", "gone", list, table, "conduct-backlog-p-1")
+	if unread.code != 1 || unread.stdout != "" || unread.stderr == "" {
+		t.Errorf("unreadable epics: code %d, stdout %q, stderr %q; want 1, nothing and a line", unread.code, unread.stdout, unread.stderr)
+	}
+	if err := os.RemoveAll(filepath.Join(board, "stories")); err != nil {
+		t.Fatal(err)
+	}
+	none := runFixture(t, frame, "", "_upgrade-round", "gone", list, table, "conduct-backlog-p-1")
+	if none.code != 1 || none.stdout != "" || none.stderr == "" {
+		t.Errorf("no stories folder: code %d, stdout %q, stderr %q; want 1, nothing and a line", none.code, none.stdout, none.stderr)
+	}
+}

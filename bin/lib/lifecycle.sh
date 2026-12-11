@@ -6186,7 +6186,7 @@ UPGRADE_UNWIND_SECONDS=10
 # kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
 # review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
 # resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
-# session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
+# session it saw), storygone- (skipped as its story or epic left the board, upgrade_skip_gone), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
 # skip it), unanswered- (when its state first read unknown, upgrade_unanswered's), noanswer- (left
 # when that went on too long); herdr.json and claude.json, the two lists the closed check read (upgrade_skip_closed);
 # stories, the round's table of the board's stories (upgrade_stories);
@@ -6226,7 +6226,7 @@ UPGRADE_GUARD=""
 # naming the agents it moves, closed ones left out (upgrade_will_move): until no agent waits, or until
 # UPGRADE_WAIT_MS has passed (upgrade_end). It then prints
 # one line per agent: `<name>: <old> -> <new>`, `<name>: left on <old>: <why>`, or already on this
-# version, then one `skipped (closed):` line naming the agents it skipped as closed (upgrade_closed),
+# version (an agent whose story or epic left the board gets only a `skipped (story gone): <name>` line, at once, upgrade_skip_gone), then one `skipped (closed):` line naming the agents it skipped as closed (upgrade_closed),
 # and last a tally (upgrade_tally), so a log that stops before it was cut off. At the run's end
 # (UPGRADE_HALT, an alarm's USR1), on a TERM or an INT, or when the rounds fail, it stops that whole
 # group at once, however long a herdr call or a round takes, names the agents it had not moved and
@@ -6329,7 +6329,7 @@ upgrade_wait_work() {
 
 # upgrade_pending <name> — succeed while this run has neither moved, left, kept nor skipped <name>.
 upgrade_pending() {
-  [[ ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/left-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" ]]
+  [[ ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/left-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" && ! -e "${UPGRADE_DIR}/storygone-$1" ]]
 }
 
 # upgrade_mine — succeed in the shell that set the run's traps (UPGRADE_SHELL): bash 3.2 has no
@@ -6742,6 +6742,7 @@ upgrade_reread() {
   binary_run _upgrade-round stories > "${d}/stories" </dev/null \
     || die "upgrade: the binary could not read the board's stories, so which story each agent builds is not known"
   upgrade_list "$1" "$2" > "${d}/list"
+  upgrade_skip_gone   # before the `will move:` line, so it names no agent whose story is gone
   if [[ -e "${d}/checked" ]]; then upgrade_whats_new_once "$2"; upgrade_reopen; else : > "${d}/checked"; upgrade_will_move "$2"; upgrade_skip_closed "$1"; fi
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && ( "${cur}" == old || -e "${d}/hand-${name}" ) ]] || continue
@@ -6751,6 +6752,25 @@ upgrade_reread() {
       upgrade_left "${name}" "it left herdr's agent list while paused for its handover"
     else upgrade_left "${name}" "it left herdr's agent list before it was moved"; fi
   done <<< "${prev}"
+}
+
+# upgrade_skip_gone — skip each agent in the run's list (list) whose story (a builder's or review
+# agent's) or epic (a conductor's) is no longer on the board: it has nothing to be moved for, and
+# resuming it would start a session for a story that merged. The binary's _upgrade-round gone
+# (internal/upgraderound's Board.Gone) names them, from the round's table of the stories (stories) and
+# the board's epics. A conductor already paused for its handover is never skipped, so it is not left paused. Each is logged once, `skipped (story gone): <name>`, marked storygone- (upgrade_open
+# leaves it out of every later read), and counted as neither moved nor left. A binary that cannot
+# answer skips no agent, and says so, so those agents are moved as before.
+upgrade_skip_gone() {
+  local d="${UPGRADE_DIR}" out name
+  out="$(binary_run _upgrade-round gone "${d}/list" "${d}/stories" "$(conductor_name backlog)" </dev/null)" || {
+    echo "swarm: the binary could not tell which agents' stories have left the board, so none is skipped for that" >&2; return 0; }
+  while IFS= read -r name; do
+    # One already paused for its handover (hand-) is left to the round: it is told to carry on, or moved, as any is.
+    [[ -n "${name}" && ! -e "${d}/storygone-${name}" && ! -e "${d}/done-${name}" && ! -e "${d}/left-${name}" && ! -e "${d}/hand-${name}" ]] || continue
+    : > "${d}/storygone-${name}"
+    echo "skipped (story gone): ${name}"
+  done <<< "${out}"
 }
 
 # upgrade_will_move <version> — print the run's `will move:` line, once, before any agent is touched
@@ -6916,7 +6936,7 @@ upgrade_end() {
 upgrade_open() {
   local l
   while IFS= read -r l; do
-    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/storygone-${l%%$'\t'*}" ]] || continue
     printf '%s\n' "${l}"
   done
 }
@@ -7101,7 +7121,7 @@ upgrade_reviewer() {
 # A known state it reads clears the reviewer's unanswered- mark, as its own read in the round does.
 upgrade_review_busy() {
   local name pane role cur st
-  [[ -n "$1" && -f "${UPGRADE_DIR}/list" && ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" && ! -e "${UPGRADE_DIR}/noanswer-$1" ]] || return 1
+  [[ -n "$1" && -f "${UPGRADE_DIR}/list" && ! -e "${UPGRADE_DIR}/done-$1" && ! -e "${UPGRADE_DIR}/kept-$1" && ! -e "${UPGRADE_DIR}/closed-$1" && ! -e "${UPGRADE_DIR}/storygone-$1" && ! -e "${UPGRADE_DIR}/noanswer-$1" ]] || return 1
   while IFS=$'\t' read -r name pane role cur; do
     [[ "${name}" == "$1" && "${cur}" == old ]] || continue
     st="$(upgrade_state "${name}" "${pane}" </dev/null)"
