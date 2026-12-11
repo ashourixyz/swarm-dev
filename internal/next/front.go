@@ -1,8 +1,8 @@
-// Package next holds the rules of swarm.sh next as they move to Go. front.go is its front lines: the
-// lines next prints before its step, from the board, its board state, .swarm/state's tab records, the
-// conductors' reports and events.tsv alone, so no read of herdr or gh, and no time limit on one, can
-// cut them.
 package next
+
+// front.go is next's front lines: the lines next prints before its step, from the board, its board
+// state, .swarm/state's tab records, the conductors' reports and events.tsv alone, so no read of herdr
+// or gh, and no time limit on one, can cut them.
 
 import (
 	"regexp"
