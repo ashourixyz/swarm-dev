@@ -1,0 +1,84 @@
+out	staged_draft	-	
+out	stage_due	-	
+out	stage_step	-	
+out	stage_due_git	-	0
+out	stage_pr_open	0.9.0	false
+out	stage_pr_open	0.10.0	false
+out	stage_worktrees	-	
+out	hld_blocked	hld/Bad_Name.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+out	hld_blocked	hld/die-hld.md	
+out	hld_blocked	hld/draft-hld.md	
+out	hld_blocked	hld/grant-hld.md	
+out	hld_blocked	hld/nogrant-hld.md	
+none	staged_draft	-	
+none	stage_due	-	
+none	stage_step	-	
+none	stage_due_git	-	0
+none	stage_pr_open	0.9.0	false
+none	stage_pr_open	0.10.0	false
+none	stage_worktrees	-	
+none	hld_blocked	hld/Bad_Name.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+none	hld_blocked	hld/die-hld.md	
+none	hld_blocked	hld/draft-hld.md	
+none	hld_blocked	hld/grant-hld.md	
+none	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
+nohead	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
+nohead	stage_due	-	
+nohead	stage_step	-	
+nohead	stage_due_git	-	1
+nohead	stage_pr_open	0.9.0	false
+nohead	stage_pr_open	0.10.0	false
+nohead	stage_worktrees	-	
+nohead	hld_blocked	hld/Bad_Name.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+nohead	hld_blocked	hld/die-hld.md	
+nohead	hld_blocked	hld/draft-hld.md	
+nohead	hld_blocked	hld/grant-hld.md	
+nohead	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
+below	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
+below	stage_due	-	
+below	stage_step	-	
+below	stage_due_git	-	2
+below	stage_pr_open	0.9.0	false
+below	stage_pr_open	0.10.0	false
+below	stage_worktrees	-	
+below	hld_blocked	hld/Bad_Name.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+below	hld_blocked	hld/die-hld.md	
+below	hld_blocked	hld/draft-hld.md	
+below	hld_blocked	hld/grant-hld.md	
+below	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
+at	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
+at	stage_due	-	0.9.0 0.8.0 main d9 d9b
+at	stage_step	-	stage v0.9.0\norigin/main has a tag at or above v0.8.0, so stage v0.9.0 opens: set d9 d9b active (board PR under the epics grant)
+at	stage_due_git	-	2
+at	stage_pr_open	0.9.0	false
+at	stage_pr_open	0.10.0	false
+at	stage_worktrees	-	
+at	hld_blocked	hld/Bad_Name.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+at	hld_blocked	hld/die-hld.md	
+at	hld_blocked	hld/draft-hld.md	
+at	hld_blocked	hld/grant-hld.md	
+at	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
+above	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
+above	stage_due	-	0.9.0 0.8.0 trunk d9 d9b
+above	stage_step	-	stage v0.9.0\norigin/trunk has a tag at or above v0.8.0, so stage v0.9.0 opens: set d9 d9b active (board PR under the epics grant)
+above	stage_due_git	-	2
+above	stage_pr_open	0.9.0	false
+above	stage_pr_open	0.10.0	false
+above	stage_worktrees	-	
+above	hld_blocked	hld/Bad_Name.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+above	hld_blocked	hld/die-hld.md	
+above	hld_blocked	hld/draft-hld.md	
+above	hld_blocked	hld/grant-hld.md	
+above	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
+pr	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
+pr	stage_due	-	
+pr	stage_step	-	
+pr	stage_due_git	-	0
+pr	stage_pr_open	0.9.0	true
+pr	stage_pr_open	0.10.0	true
+pr	stage_worktrees	-	0.10.0\n0.9.0
+pr	hld_blocked	hld/Bad_Name.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+pr	hld_blocked	hld/die-hld.md	
+pr	hld_blocked	hld/draft-hld.md	
+pr	hld_blocked	hld/grant-hld.md	
+pr	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
