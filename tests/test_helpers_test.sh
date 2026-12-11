@@ -5,6 +5,8 @@
 # grandchild re-parented to init behind it; once its EXIT trap has run, its group has no process
 # left, and the trap has run to its end. Run from a shell that leads no group, it stops
 # nothing, and run by hand at the head of a pipe, it spares the pipe's other end, which is the caller's.
+# Last, the prelude itself: under any config that turns signing on, a test's git commit and git tag -a
+# sign nothing and call no signer.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -106,5 +108,52 @@ check "and so does an empty one" "$(stop_named '' 2>&1; echo "rc=$?")" "stop_nam
 rc=2"
 kill "${other}" 2>/dev/null || true
 stop_group "${named}" "${ROOT}/groups" || true
+
+# --- No test reaches the user's git config or signer. Each case turns commit and tag signing on through
+# one place git reads config from (the global config at its default path under HOME, a GIT_CONFIG_GLOBAL
+# file, a GIT_CONFIG_SYSTEM file, GIT_CONFIG_COUNT and GIT_CONFIG_PARAMETERS), with gpg.program a stub
+# that fails and logs its call. A shell that sources the prelude then runs git commit and git tag -a with
+# no -c flags: both succeed unsigned and the signer is never called. The same shell without the prelude
+# fails on the signer, so each case's config does turn signing on. GNUPGHOME and SSH_AUTH_SOCK, set to
+# real paths outside, name paths that do not exist, and the prelude writes nothing under TMPDIR, which
+# tests/diff_run.sh's fixtures that run a test file would see as a difference between their two runs.
+S="${ROOT}/sign"; signer_stubs "${S}"; echo 1 > "${S}/stub/gpg.rc"
+mkdir -p "${S}/home" "${S}/empty-home" "${S}/real-gnupg"; : > "${S}/real.sock"
+printf '[commit]\n\tgpgsign = true\n[tag]\n\tgpgsign = true\n[gpg]\n\tprogram = %s\n' "${S}/bin/gpg" > "${S}/signing.gitconfig"
+cp "${S}/signing.gitconfig" "${S}/home/.gitconfig"
+# commits <case> prelude|bare <VAR=value>... — in a new repo, from a shell with only the given config and
+# a new TMPDIR, sourcing the prelude or not: "commit=<rc> tag=<rc> signed=<gpgsig headers and tag
+# signatures> calls=<signer calls>", then for the prelude "global=<GIT_CONFIG_GLOBAL> gnupg=<GNUPGHOME>
+# sock=<SSH_AUTH_SOCK> tmp=<entries in TMPDIR>", gnupg and sock with " exists" after a path that does.
+commits() {
+  local c="${S}/$1-$2"
+  mkdir -p "${c}/tmp"; : > "${S}/log/gpg"
+  # shellcheck disable=SC2016 # expanded by the inner bash
+  env -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM -u GIT_CONFIG_SYSTEM -u GIT_CONFIG_COUNT -u GIT_CONFIG_PARAMETERS \
+    -u XDG_CONFIG_HOME HOME="${S}/empty-home" GNUPGHOME="${S}/real-gnupg" SSH_AUTH_SOCK="${S}/real.sock" \
+    TMPDIR="${c}/tmp" GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t "${@:3}" \
+    bash -c '
+      [ "$2" = bare ] || source "$1/tests/test_helpers.sh"
+      at() { printf "%s" "$1"; [ ! -e "$1" ] || printf " exists"; } # <path>
+      git init -q "$3/repo" 2>/dev/null && cd "$3/repo" || exit 1
+      git commit -q --allow-empty -m x > /dev/null 2>&1; c=$?
+      git tag -a -m t t1 > /dev/null 2>&1; t=$?
+      signed=$(( $(git cat-file commit HEAD 2>/dev/null | grep -c "^gpgsig") + $(git cat-file tag t1 2>/dev/null | grep -c "BEGIN PGP SIGNATURE") ))
+      printf "commit=%s tag=%s signed=%s calls=%s" "${c}" "${t}" "${signed}" "$(wc -l < "$4" | tr -d " ")"
+      [ "$2" = bare ] || printf " global=%s gnupg=%s sock=%s tmp=%s" "${GIT_CONFIG_GLOBAL}" "$(at "${GNUPGHOME}")" \
+        "$(at "${SSH_AUTH_SOCK}")" "$(find "${TMPDIR}" -mindepth 1 | wc -l | tr -d " ")"
+    ' _ "${REPO}" "$2" "${c}" "${S}/log/gpg"
+}
+clean="commit=0 tag=0 signed=0 calls=0 global=/dev/null gnupg=/nonexistent/gnupg sock=/nonexistent/agent.sock tmp=0"
+signing_case() { # <case> <VAR=value>... — the prelude's run is clean; the bare run fails on the signer
+  check "signing on in $1: under the prelude git commits and tags unsigned, and calls no signer" "$(commits "$1" prelude "${@:2}")" "${clean}"
+  check "and without the prelude the same commit fails on the signer" "$(commits "$1" bare "${@:2}" | cut -d' ' -f1)" "commit=128"
+}
+signing_case "the default global config" HOME="${S}/home"
+signing_case GIT_CONFIG_GLOBAL GIT_CONFIG_GLOBAL="${S}/signing.gitconfig"
+signing_case GIT_CONFIG_SYSTEM GIT_CONFIG_SYSTEM="${S}/signing.gitconfig"
+signing_case GIT_CONFIG_COUNT GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=true \
+  GIT_CONFIG_KEY_1=tag.gpgsign GIT_CONFIG_VALUE_1=true GIT_CONFIG_KEY_2=gpg.program GIT_CONFIG_VALUE_2="${S}/bin/gpg"
+signing_case GIT_CONFIG_PARAMETERS "GIT_CONFIG_PARAMETERS='commit.gpgsign'='true' 'tag.gpgsign'='true' 'gpg.program'='${S}/bin/gpg'"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

@@ -111,13 +111,22 @@ func stateWrite(c *call) int {
 // saying why. A take or release that fails says why on stderr, as _board-lock does, and Set then
 // gives bash's die text.
 func (c *call) stateLock(waitErr error) frontmatter.Lock {
+	return c.stateLockAs(waitErr, "")
+}
+
+// stateLockAs is stateLock with the holder file naming command, or stateHolderCommand's when it is "":
+// the unblock entry's writes name `unblock ...`, as state_set handed CALL_LINE over for them.
+func (c *call) stateLockAs(waitErr error, command string) frontmatter.Lock {
 	return func(path string, wait time.Duration) (func() error, error) {
 		if waitErr != nil {
 			_, _ = fmt.Fprintln(c.stderr, "swarm: "+stateSetName+": "+waitErr.Error())
 			return nil, waitErr
 		}
 		pid := os.Getpid()
-		d := boardlock.Deps{Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Pid: pid, Command: stateHolderCommand(), Self: pid, Broke: c.boardLockBroke}
+		if command == "" {
+			command = stateHolderCommand()
+		}
+		d := boardlock.Deps{Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Pid: pid, Command: command, Self: pid, Broke: c.boardLockBroke}
 		err := boardlock.Take(d, path, wait)
 		if errors.Is(err, boardlock.ErrHeld) {
 			c.boardLockHeldNote(d, path)

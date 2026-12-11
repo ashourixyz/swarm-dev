@@ -93,8 +93,8 @@ findings	1	a run's notes, the alerts or the PR body cannot be read	internal/find
 findings	1	a missing or empty <repo> or <pr>	cmd/swarm/findings.go:findingsRun	fx_findings_bad,cmd/swarm/findings_test.go
 finish	0	the finished story, epic or HLD was taken off the board	bin/swarm.sh:main	tests/board_pr_kinds_test.sh,tests/pr_removes_story_test.sh
 finish	1	bad slug, no such item, or an HLD that is not finished; says why	bin/lib/board.sh:finish_item	tests/pr_removes_story_test.sh
-flow	0	the report printed	bin/swarm.sh:main	tests/review_yield_test.sh
-flow	1	bad flag or date, or a section raised an error	bin/lib/reports.sh:flow_report	tests/flow_sections_test.sh
+flow	0	the report printed	cmd/swarm/flow.go:flowCmd	tests/review_yield_test.sh
+flow	1	bad flag or date, outcomes failed, or a section raised an error; says why	internal/flow/flow.go:Report	tests/flow_sections_test.sh,cmd/swarm/flow_test.go
 grants	0	the grants were printed	cmd/swarm/grants.go:grantsRun	tests/grants_test.sh
 grants	1	wrong argument count, or no item, PR or HLD to read grants from	cmd/swarm/grants.go:grantsRun	tests/pr_contents_test.sh,cmd/swarm/grants_test.go
 handover	0	the handover folder was written	bin/swarm.sh:main	tests/handover_test.sh
@@ -164,8 +164,8 @@ tell	1	bad kind or file, or the agent cannot be told now; says why	bin/lib/agent
 tidy	0	empty and retired panes were listed or closed	bin/swarm.sh:main	tests/reconcile_pull_test.sh
 tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none
-unblock	0	blocked stories whose parents are done were made ready	bin/swarm.sh:main	tests/backlog_test.sh,tests/board_state_test.sh
-unblock	1	bad --startable scope or an unknown argument	bin/swarm.sh:dispatch	none
+unblock	0	blocked stories whose parents are done were made ready	cmd/swarm/unblock.go:unblockCmd	tests/backlog_test.sh,tests/board_state_test.sh
+unblock	1	bad --startable scope or an unknown argument, a bad deadline, a read or write that failed, or the walk stopped at its deadline	cmd/swarm/unblock.go:unblockCmd	cmd/swarm/unblock_test.go,tests/board_lock_test.sh
 update	0	the plugin update ran, then the new version's swarm.sh version, or a line saying why not	bin/swarm.sh:(early case)	tests/update_test.sh
 upgrade	0	every agent moved to the new version	bin/swarm.sh:main	tests/upgrade_test.sh
 upgrade	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none

@@ -1,10 +1,11 @@
 # shellcheck shell=bash
 # diff_fixtures_flow_cmd.sh — tests/diff_run.sh's fixtures for the rules of swarm.sh flow itself
-# (bin/lib/reports.sh's flow_report), not of any one section: its flags and dates, a project with no
-# agents.tsv, the lead's session read from herdr, and --no-cache. fx_flow_args runs every bad flag;
-# fx_flow_no_agents runs two sections with no rows; fx_flow_lead and fx_flow_lead_not_json run the cost
-# section from a herdr pane, whose agent list names the pane's session or is not JSON; fx_flow_no_cache
-# runs --no-cache over flow_rows_scene with a stale gh cache.
+# (internal/flow's Report, once bin/lib/reports.sh's flow_report), not of any one section: its flags
+# and dates, a project with no agents.tsv, the lead's session read from herdr, and --no-cache.
+# fx_flow_args runs every bad flag; fx_flow_no_agents runs two sections with no rows; fx_flow_lead and
+# fx_flow_lead_not_json run the cost section from a herdr pane, whose agent list names the pane's
+# session or is not JSON; fx_flow_no_cache runs --no-cache over flow_rows_scene with a stale gh cache;
+# fx_flow_body runs flow alone, with no swarm.sh around it on a tree that has it in Go.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -95,4 +96,50 @@ fx_flow_no_cache() {
   FX_CALLS+=("gh pr list --head story/alpha" "gh pr view ${OUTCOMES_PR}/1")
   FX_ENV+=(TZ=UTC SWARM_FLOW_SECTIONS=throughput)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}" --no-cache)
+}
+
+# flow_cmd_frame <out> — write to <out> the environment bash's binary_run hands `flow` on this tree,
+# one NAME=value line each: the SWARMDEV_ frame (its die and fields files empty, as at a nested
+# level), the backlog conductor's name among it, and the gh shim's SWARM_GH_ settings. It runs the
+# tree's swarm.sh flow in the fixture's build, with SWARMDEV_BIN a wrapper that writes its environment
+# for `flow` and runs the tree's binary for every other entry (swarm.sh's own start runs a few), so the
+# run reads and writes nothing of the scene's. dataset_build_env (tests/diff_fixtures_dataset.sh)
+# gives the run the environment diff_run.sh gives a command.
+flow_cmd_frame() {
+  local wrap="${ROOT}/flow-cmd-frame" P
+  P="$(cd "${ROOT}/proj" && pwd -P)"
+  # shellcheck disable=SC2016 # the wrapper's own shell expands its variables
+  printf '%s\n' '#!/bin/sh' '[ "$1" = flow ] || exec "${FLOW_CMD_REAL}" "$@"' 'env > "${FLOW_CMD_OUT}"' > "${wrap}"
+  chmod +x "${wrap}"
+  (cd "${P}" && dataset_build_env SWARMDEV_BIN="${wrap}" FLOW_CMD_REAL="$(moved_bin)" FLOW_CMD_OUT="${ROOT}/flow-cmd-env" \
+    bash "${TREE}/bin/swarm.sh" flow)
+  rm -f "${wrap}"
+  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/flow-cmd-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='
+    printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=; } > "$1"
+  rm -f "${ROOT}/flow-cmd-env"
+}
+
+# fx_flow_body — flow alone over flow_rows_scene, both trees running the same command: the
+# time_in_state section over the window, whose rows outcomes builds from the scene's builds and gh
+# answers. A tree with bin/ported/flow runs its binary directly as `flow`, with flow_cmd_frame's
+# environment and the tree's bin/gh-shim first on PATH, before diff_run.sh's shims, as swarm.sh puts
+# it, so the gh call log is written as before. It never runs through swarm.sh, whose own start runs
+# awk, so tests/nopy_list.txt can bar awk, sed and perl for it. An older tree runs `swarm.sh flow`, the
+# bash. So stdout, stderr, exit, files and calls are all compared. Its FX_EXPECT is the section's
+# heading.
+fx_flow_body() {
+  local line
+  flow_rows_scene
+  FX_ENV+=(SWARM_FLOW_SECTIONS=time_in_state)
+  FX_EXPECT="## time_in_state"
+  if [[ -f "${TREE}/bin/ported/flow" ]]; then
+    flow_cmd_frame "${ROOT}/flow-cmd-frame.env"
+    while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/flow-cmd-frame.env"
+    rm -f "${ROOT}/flow-cmd-frame.env"
+    # shellcheck disable=SC2016 # the inner bash expands its own arguments
+    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" flow "${@:3}"' _ "${TREE}/bin/gh-shim" "$(moved_bin)"
+      --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
+  else
+    FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${FLOW_ROWS_SINCE}" --until "${FLOW_ROWS_UNTIL}")
+  fi
 }

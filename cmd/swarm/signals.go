@@ -79,6 +79,32 @@ func ignoreStops(f func()) {
 	f()
 }
 
+// holdStops runs f with TERM, HUP and INT held, and gives the first that came while it ran, or nil:
+// each is caught, not acted on, so unblock's state write is never cut half way, and once f returns
+// they are handled as before, at Go's default. The caller then stops on the one it was given, as
+// bash's walk ran its TERM trap once _state-set returned. A signal the process started with ignored
+// is left ignored, and never held.
+func holdStops(f func()) os.Signal {
+	var sigs []os.Signal
+	for _, s := range stopSignals() {
+		if !signal.Ignored(s) {
+			sigs = append(sigs, s)
+		}
+	}
+	caught := make(chan os.Signal, len(sigs))
+	if len(sigs) > 0 { // Notify with no signals would catch every one
+		signal.Notify(caught, sigs...)
+	}
+	f()
+	signal.Stop(caught)
+	select {
+	case s := <-caught:
+		return s
+	default:
+		return nil
+	}
+}
+
 // signalsGroupAttr is the start attribute that puts a program in a new process group, whose id is
 // the program's pid, as within's setpgrp does (bin/lib/merge.sh).
 func signalsGroupAttr() *syscall.SysProcAttr {

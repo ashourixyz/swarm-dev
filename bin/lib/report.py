@@ -178,7 +178,7 @@ GITHUB = re.compile(r"https://github\.com/([^/]+/[^/]+)/pull/\d+")
 
 # gh over REST for flow's sections: one flow run shares ERROR and LIMIT, so once one section spends
 # the hourly limit, the later ones make no calls either. A Go section runs in a process of its own, so
-# LIMIT also goes through the file SWARM_GH_STATE names (gh_state), which flow_sections makes for the run.
+# LIMIT also goes through the file SWARM_GH_STATE names (gh_state), which flow makes for the run.
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")   # gh's errors and a fork's job names are not ours to print raw
 ERROR = [""]   # the last gh call that failed, and why
 PASSES = re.compile(r"connection reset|unexpected EOF|i/o timeout|TLS handshake timeout|HTTP 5\d\d", re.I)   # tried again
