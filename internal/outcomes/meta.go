@@ -1,7 +1,7 @@
-// Package outcomes is swarm.sh outcomes moved to Go. meta.go is outcomes_report's per-story loop
-// (bin/lib/reports.sh): one meta line per story the rows name, with its kind, risk, PRs, epic and
-// whether gh answered, and the .swarm/outcomes-prs.tsv cache of a finished story's PRs. Nothing runs it
-// yet: the port of the outcomes command wires it in.
+// Package outcomes is swarm.sh outcomes moved to Go. meta.go is what was bash's outcomes_report's per-story loop
+// (bin/lib/reports.sh, before the port): one meta line per story the rows name, with its kind, risk, PRs, epic and
+// whether gh answered, and the .swarm/outcomes-prs.tsv cache of a finished story's PRs. Report
+// (report.go) runs it.
 package outcomes
 
 import (

@@ -1,0 +1,90 @@
+[
+ {
+  "name": "board_crlf",
+  "why": "a board file with CRLF and no final newline gives its bytes unchanged",
+  "setup": "repo; story s '---\\r\\nkind: code\\r\\n---\\r\\n\\r\\n# s'; c add",
+  "slug": "s",
+  "result": "found",
+  "out": "\"---\\r\\nkind: code\\r\\n---\\r\\n\\r\\n# s\""
+ },
+ {
+  "name": "board_not_utf8",
+  "why": "a board file holding a byte that is not UTF-8 gives it unchanged, outside git too",
+  "setup": "story s '---\\nkind: code\\n---\\n\\n# caf\\xe9 \\xff\\n'",
+  "slug": "s",
+  "result": "found",
+  "out": "\"---\\nkind: code\\n---\\n\\n# caf\\xe9 \\xff\\n\""
+ },
+ {
+  "name": "board_over_history",
+  "why": "a file on the board wins over a deleted version in its history",
+  "setup": "repo; story s 'old\\n'; c add; git rm -q docs/stories/s.md; c delete; story s 'new\\n'",
+  "slug": "s",
+  "result": "found",
+  "out": "\"new\\n\""
+ },
+ {
+  "name": "merge_deleted",
+  "why": "a story a merge deleted gives the version before the deleting commit, its trailing blank lines kept",
+  "setup": "repo; story s '---\\nkind: code\\nrepo: svc\\n---\\n\\n# s\\n\\n'; c add; git checkout -q -b story/s; story s '---\\nkind: code\\nrepo: svc\\n---\\n\\n# s, built\\n\\n'; c build; git rm -q docs/stories/s.md; c delete; git checkout -q main; story other 'x\\n'; c other; git merge -q --no-ff -m merge story/s",
+  "slug": "s",
+  "result": "found",
+  "out": "\"---\\nkind: code\\nrepo: svc\\n---\\n\\n# s, built\\n\\n\""
+ },
+ {
+  "name": "merge_deleted_not_utf8",
+  "why": "a deleted story holding CRLF and a byte that is not UTF-8 gives git's bytes unchanged",
+  "setup": "repo; story s 'kind: code\\r\\n\\xff'; c add; git rm -q docs/stories/s.md; c delete",
+  "slug": "s",
+  "result": "found",
+  "out": "\"kind: code\\r\\n\\xff\""
+ },
+ {
+  "name": "deleted_twice",
+  "why": "a story deleted twice gives the version before the newest deletion",
+  "setup": "repo; story s 'first\\n'; c add; git rm -q docs/stories/s.md; c delete; story s 'second\\n'; c again; git rm -q docs/stories/s.md; c delete-again",
+  "slug": "s",
+  "result": "found",
+  "out": "\"second\\n\""
+ },
+ {
+  "name": "never_on_board",
+  "why": "a story the board's history never deleted is absent",
+  "setup": "repo; story other 'x\\n'; c add",
+  "slug": "s",
+  "result": "absent",
+  "out": "\"\""
+ },
+ {
+  "name": "never_on_board_other_deleted",
+  "why": "a deletion of another story is no deletion of this one",
+  "setup": "repo; story other 'x\\n'; c add; git rm -q docs/stories/other.md; c delete",
+  "slug": "s",
+  "result": "absent",
+  "out": "\"\""
+ },
+ {
+  "name": "not_in_git",
+  "why": "a board in no git repo fails, printing nothing",
+  "setup": "mkdir -p docs/stories",
+  "slug": "s",
+  "result": "failed",
+  "out": "\"\""
+ },
+ {
+  "name": "no_commit_yet",
+  "why": "a repo with no commit fails at git log, printing nothing",
+  "setup": "repo",
+  "slug": "s",
+  "result": "failed",
+  "out": "\"\""
+ },
+ {
+  "name": "show_fails",
+  "why": "a story whose last version's blob is gone from the repo fails at git show, printing nothing",
+  "setup": "repo; story s 'x\\n'; c add; git rm -q docs/stories/s.md; c delete; b=\"$(git rev-parse HEAD~1:docs/stories/s.md)\"; rm \".git/objects/${b:0:2}/${b:2}\"",
+  "slug": "s",
+  "result": "failed",
+  "out": "\"\""
+ }
+]
