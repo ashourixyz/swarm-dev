@@ -696,5 +696,13 @@ check "idle_slots: a git call that fails warns once on stderr" \
 check "idle_slots: with nothing ready, a line says so in place of a zero row" \
   "$(idle --since 2026-09-01 --until 2026-09-01; idle --since 2026-10-02 --epic nope)" $'no story was ready in the window\nno story of epic nope was ready in the window'
 
+# The gh state file: flow makes it under TMPDIR for the run and removes it when the run ends, so an
+# empty TMPDIR is empty again after a clean run, and after a run whose fail_fixture section fails.
+mkdir "${dir}/flow-tmp"
+TMPDIR="${dir}/flow-tmp" SWARM_FLOW_SECTIONS=throughput run flow > /dev/null 2>&1 && code=0 || code=$?
+check "a clean run exits 0 and leaves TMPDIR empty" "${code}|$(ls -A "${dir}/flow-tmp")" "0|"
+TMPDIR="${dir}/flow-tmp" SWARM_FLOW_SECTIONS="fail_fixture throughput" run flow > /dev/null 2>&1 && code=0 || code=$?
+check "a run whose section fails exits 1 and leaves TMPDIR empty" "${code}|$(ls -A "${dir}/flow-tmp")" "1|"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

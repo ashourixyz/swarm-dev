@@ -25,7 +25,7 @@ func init() {
 	Register(FlowRunner, flowHoldsName, Section{Run: flowHolds})
 }
 
-// flowHoldsEnvBoard names the board folder, as bin/lib/reports.sh's flow_sections sets it.
+// flowHoldsEnvBoard names the board folder, as internal/flow's Context sets it.
 const flowHoldsEnvBoard = "SWARM_BOARD"
 
 // The board's story folder and its files' extension.

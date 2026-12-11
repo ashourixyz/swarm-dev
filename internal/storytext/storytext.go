@@ -1,8 +1,8 @@
 // Package storytext reads a story's text as bash's story_text read it: the story file on the board or,
 // once a merge deleted it, its last version in the board's git history.
 //
-// outcomes, dataset, flow_sections and the step-up brief all read a story this way, through the
-// binary's _story-text entry. flow_lead_queue.py's story_text is another rule (it falls back to HEAD and
+// outcomes, dataset, flow and the step-up brief all read a story this way: outcomes and flow call Text
+// in their own process, and bash's dataset and step-up brief through the binary's _story-text entry. flow_lead_queue.py's story_text is another rule (it falls back to HEAD and
 // drops bad bytes), which internal/leadqueue keeps.
 package storytext
 

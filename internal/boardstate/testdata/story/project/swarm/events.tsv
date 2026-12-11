@@ -1,0 +1,22 @@
+2026-12-01T10:00:00Z	reset	re-twice	w:lead	failed: dirty
+2026-12-01T10:01:00Z	reset	re-other	w:lead	ok
+2026-12-01T10:02:00Z	reset	re-twice	w:lead	ok ~~ round=1 version=0.44.0
+2026-12-01T10:03:00Z	reset	re-twice	w:lead	ok
+2026-12-01T10:04:00Z	start	re-none	w:lead	ok
+2026-12-01T10:05:00Z	reset	re-none	w:lead	failed: ok
+2026-12-01T10:06:00Z	reset	re-short	w:lead
+2026-12-01T11:00:00Z	start	le-many	w:lead	ok ~~ version=0.44.0
+2026-12-01T11:01:00Z	review	le-many	w:lead	round 1 ~~ round=1
+2026-12-01T11:02:00Z	build	le-other	w:lead	ok
+2026-12-01T11:03:00Z	hold	le-many	w:lead	held for the user
+2026-12-01T11:04:00Z	merged	le-many	w:lead	ok (round 2) ~~ round=2
+2026-12-01T11:05:00Z	hold	le-many	w:lead	released
+2026-12-01T11:06:00Z	hold	le-many	w:lead	lead (dropped by the user)
+2026-12-01T11:07:00Z	pane-closed	le-many	w:lead	ok
+2026-12-01T11:08:00Z	build	le-other	w:lead	failed
+
+2026-12-01T12:00:00Z	start	le-hold	w:lead	ok
+2026-12-01T12:01:00Z	hold	le-hold	w:lead	lead (no close
+2026-12-01T12:02:00Z	build	le-short	w:lead	ok
+2026-12-01T12:03:00Z	close	le-short
+2026-12-01T12:04:00Z	review	le-tail	w:lead	pass ~~ round=2

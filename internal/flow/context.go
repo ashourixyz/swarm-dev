@@ -1,5 +1,5 @@
-// Package flow is swarm.sh flow's rules in Go: what bin/lib/reports.sh's flow_sections builds before
-// flow's section runner (sections.RunFlow) runs. Nothing runs it yet.
+// Package flow is swarm.sh flow's rules in Go: Report (flow.go), which the binary's flow entry runs,
+// and Context, what it builds for flow's section runner (sections.RunFlow).
 package flow
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
-// The environment flow_sections sets for the runner, besides the context arguments.
+// The environment Context gives the runner, besides the context arguments, as bash's flow_sections set it.
 const (
 	contextEnvGoal             = "SWARM_GOAL"
 	contextEnvStallMinutes     = "SWARM_STALL_MINUTES"
@@ -30,7 +30,7 @@ const (
 	contextEnvGHFresh          = "SWARM_GH_FRESH"
 )
 
-// The story lines flow_sections reads, and how it marks a repo it cannot find.
+// The story lines Context reads, and how it marks a repo it cannot find.
 const (
 	contextDependsOn     = "depends_on:"
 	contextEstimateLines = "estimate_lines:"
@@ -42,7 +42,7 @@ const (
 // contextFeatures is the features file, under the project, when SWARM_FEATURES is empty.
 const contextFeatures = "/docs/features.tsv"
 
-// Given is what Context builds from: the values flow_sections takes from its arguments and from
+// Given is what Context builds from: the values bash's flow_sections took from its arguments and from
 // swarm.sh's settings and constants, each as bash has it.
 type Given struct {
 	Rows                                      string // outcomes' rows, TSV under a header line
@@ -60,7 +60,7 @@ type Given struct {
 	RepoDir func(name string) (string, error)
 }
 
-// Context is flow_sections' context for the runner: its twelve arguments, in sections.FlowKeys'
+// Context is the runner's context, as bash's flow_sections built it: its twelve arguments, in sections.FlowKeys'
 // order, and the environment it sets, in the order bash sets it. SWARM_DEPS, SWARM_STORIES and
 // SWARM_REPO_DIRS hold a line for each slug of the rows after the header whose date (the first
 // column) is within [Since, Until], read from that slug's text. The slugs are sorted by byte, as
@@ -77,10 +77,10 @@ func Context(g Given) ([]string, []sections.Field) {
 	var deps, stories, repos strings.Builder
 	for _, slug := range contextSlugs(g.Rows, g.Since, g.Until) {
 		text := g.Text(slug)
-		deps.WriteString(slug + "\t" + contextDeps(text) + "\n")
+		deps.WriteString(slug + "\t" + contextDeps(text) + "\n") // its depends_on
 		touches := strings.ReplaceAll(contextBracket(text, contextTouches), "\t", " ")
-		stories.WriteString(slug + "\t" + contextValue(text, contextEstimateLines) + "\t" + touches + "\n")
-		repos.WriteString(slug + "\t" + contextRepoDir(g.RepoDir, contextValue(text, contextRepo)) + "\n")
+		stories.WriteString(slug + "\t" + contextValue(text, contextEstimateLines) + "\t" + touches + "\n") // estimate_lines, touches
+		repos.WriteString(slug + "\t" + contextRepoDir(g.RepoDir, contextValue(text, contextRepo)) + "\n")  // its repo's folder
 	}
 	env := []sections.Field{
 		{Key: contextEnvGoal, Value: g.Goal},
@@ -134,7 +134,7 @@ func contextSlugShaped(s string) bool {
 	return s != ""
 }
 
-// contextDeps is depends_on as flow_sections reads it: the first `depends_on: [..]` line's list,
+// contextDeps is depends_on as bash's flow_sections read it: the first `depends_on: [..]` line's list,
 // commas as spaces and quotes dropped.
 func contextDeps(text string) string {
 	on := strings.ReplaceAll(contextBracket(text, contextDependsOn), ",", " ")

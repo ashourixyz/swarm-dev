@@ -14,12 +14,12 @@ import (
 // FlowRunner is flow's runner name: its markers are bin/sections/flow/<name>.
 const FlowRunner = "flow"
 
-// FlowKeys are the context a flow section gets as its arguments, in this order, as bin/lib/reports.sh's
-// flow_sections passes them (the Python runner's KEYS).
+// FlowKeys are the context a flow section gets as its arguments, in this order, as internal/flow's
+// Context gives them (the Python runner's KEYS).
 var FlowKeys = strings.Fields("since until epic agents events findings features roles projects archive lead own")
 
-// The environment a flow section reads the rest of its context from, as bin/lib/reports.sh's
-// flow_sections sets it.
+// The environment a flow section reads the rest of its context from, as internal/flow's
+// Context sets it.
 const (
 	envRows    = "SWARM_ROWS"    // outcomes' rows, as TSV under a header line
 	envDeps    = "SWARM_DEPS"    // <slug>\t<depends_on, space-separated>, a line each
