@@ -150,21 +150,22 @@ fx_outcomes_empty_text() {
   FX_CMD=(bash "${TREE}/bin/swarm.sh" outcomes)
 }
 
-# oc_frame <out> — write to <out> the environment bash's binary_run hands `outcomes` on this tree, one
-# NAME=value line each: the SWARMDEV_ frame (its die and fields files empty, as at a nested level) and
-# the gh shim's SWARM_GH_ settings. It runs the tree's swarm.sh outcomes in the fixture's build, with
-# SWARMDEV_BIN a wrapper that writes its environment for `outcomes` and runs the tree's binary for
+# oc_frame <out> [<command>] — write to <out> the environment bash's binary_run hands <command>
+# (outcomes by default) on this tree, one NAME=value line each: the SWARMDEV_ frame (its die and fields
+# files empty, as at a nested level) and the gh shim's SWARM_GH_ settings, which name the command. It
+# runs the tree's swarm.sh <command> in the fixture's build, with SWARMDEV_BIN a wrapper that writes its
+# environment for <command> and runs the tree's binary for
 # every other entry (swarm.sh's own start runs a few), so the run reads and writes nothing of the
 # scene's. dataset_build_env (tests/diff_fixtures_dataset.sh) gives the run the environment
 # diff_run.sh gives a command.
 oc_frame() {
-  local wrap="${ROOT}/oc-frame" P
+  local wrap="${ROOT}/oc-frame" P cmd="${2:-outcomes}"
   P="$(cd "${ROOT}/proj" && pwd -P)"
   # shellcheck disable=SC2016 # the wrapper's own shell expands its variables
-  printf '%s\n' '#!/bin/sh' '[ "$1" = outcomes ] || exec "${OC_REAL}" "$@"' 'env > "${OC_OUT}"' > "${wrap}"
+  printf '%s\n' '#!/bin/sh' '[ "$1" = "${OC_CMD}" ] || exec "${OC_REAL}" "$@"' 'env > "${OC_OUT}"' > "${wrap}"
   chmod +x "${wrap}"
-  (cd "${P}" && dataset_build_env SWARMDEV_BIN="${wrap}" OC_REAL="$(moved_bin)" OC_OUT="${ROOT}/oc-env" \
-    bash "${TREE}/bin/swarm.sh" outcomes)
+  (cd "${P}" && dataset_build_env SWARMDEV_BIN="${wrap}" OC_REAL="$(moved_bin)" OC_OUT="${ROOT}/oc-env" OC_CMD="${cmd}" \
+    bash "${TREE}/bin/swarm.sh" "${cmd}")
   rm -f "${wrap}"
   { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/oc-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='
     printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=; } > "$1"
