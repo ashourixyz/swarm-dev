@@ -199,3 +199,45 @@ func TestRunStartsNothingOnACancelledContext(t *testing.T) {
 		t.Errorf("the stub ran under a cancelled context (stat %s: %v)", mark, err)
 	}
 }
+
+// If Run ignores Dir, outcomes' and dataset's gh pr list reads the remotes of the folder the binary
+// runs in, not the repo they name: this goes red.
+func TestRunStartsGhInDir(t *testing.T) {
+	stub(t, "pwd -P")
+	dir := t.TempDir()
+	resolved, err := filepath.EvalSymlinks(dir) // pwd -P resolves the temp folder's symlinks, such as macOS's /var
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, Host{Dir: dir}.Run(context.Background()), want{stdout: resolved + "\n"})
+}
+
+// If the zero Host starts gh anywhere but this process's folder, every caller that builds Host{}
+// reads another repo's remotes: this goes red.
+func TestRunStartsGhHereWithNoDir(t *testing.T) {
+	stub(t, "pwd -P")
+	here, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(here)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, Host{}.Run(context.Background()), want{stdout: resolved + "\n"})
+}
+
+// If a Dir that does not exist runs gh in this process's folder, or reads as gh's own failure, a
+// caller takes another repo's pull requests, or "no gh run" for a red one: this goes red.
+func TestRunSaysGhCouldNotStartInAMissingDir(t *testing.T) {
+	mark := filepath.Join(t.TempDir(), "ran")
+	stub(t, ": > '"+mark+"'")
+	got := Host{Dir: filepath.Join(t.TempDir(), "missing")}.Run(context.Background())
+	check(t, got, want{exit: -1, noStart: true})
+	if !errors.Is(got.NoStart, os.ErrNotExist) {
+		t.Errorf("NoStart = %v, want one wrapping os.ErrNotExist", got.NoStart)
+	}
+	if _, err := os.Stat(mark); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the stub ran with a missing Dir (stat %s: %v)", mark, err)
+	}
+}
