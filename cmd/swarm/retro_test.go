@@ -9,10 +9,12 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/sections"
 )
 
-// retroTestReviewers is the frame's reviewer list in the test, which the section must be handed in
-// place of the one the environment holds.
+// retroTestReviewers is the frame's reviewer list in the test. The environment holds none, so a
+// section that prints it, or reads findings.tsv, can only have it from the frame.
 const retroTestReviewers = "codex lead"
 
 // retroTestProject is a project at <root>/proj with one commit tagged v0.1.0, a findings log with one
@@ -38,15 +40,19 @@ func retroTestProject(t *testing.T) (root, proj string) {
 	return root, proj
 }
 
-// If the entry stops answering the reviewer list from the frame, stops handing the sections the open
+// If the entry stops answering the reviewer list from the frame (the fixture section prints it, and
+// the recurring section's findings read fails without it), stops handing the sections the open
 // findings, drops a failing section's code, or leaves its temp file under TMPDIR after a clean run or
 // a failing one, this goes red.
 func TestRetroCmdRunsTheSections(t *testing.T) {
 	root, proj := retroTestProject(t)
-	env := []string{"SWARMDEV_HOME=" + markerTree(t, []string{"fixture"}), "SWARMDEV_PROJECT=" + proj,
+	t.Setenv(sections.EnvFindingReviewers, "")
+	if err := os.Unsetenv(sections.EnvFindingReviewers); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"SWARMDEV_HOME=" + markerTree(t, []string{"fixture", "recurring"}), "SWARMDEV_PROJECT=" + proj,
 		"SWARMDEV_BOARD=" + proj + "/docs", "SWARMDEV_FINDINGS_LOG=" + proj + "/.swarm/findings.tsv",
-		"SWARMDEV_FINDING_REVIEWERS=" + retroTestReviewers, "SWARM_FINDING_REVIEWERS=not the frame's",
-		"TMPDIR=" + root + "/tmp"}
+		"SWARMDEV_FINDING_REVIEWERS=" + retroTestReviewers, "TMPDIR=" + root + "/tmp"}
 	args := []string{"retro", "--since", "v0.1.0", "--memory", root + "/memory"}
 	for _, exit := range []string{"", "3"} {
 		if exit != "" {
@@ -67,6 +73,9 @@ func TestRetroCmdRunsTheSections(t *testing.T) {
 			if !strings.Contains(out, "\n"+line+"\n") {
 				t.Errorf("fixture exiting %q: stdout lacks the line %q:\n%s", exit, line, out)
 			}
+		}
+		if strings.Contains(out, "error: recurring") || !strings.Contains(out, "\n## recurring\n") {
+			t.Errorf("fixture exiting %q: the recurring section did not run clean:\n%s\nstderr %q", exit, out, stderr)
 		}
 		ents, err := os.ReadDir(root + "/tmp")
 		if err != nil || len(ents) != 0 {

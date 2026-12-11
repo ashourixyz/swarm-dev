@@ -17,7 +17,7 @@ const RetroRunner = "retro"
 var RetroKeys = strings.Fields("tag day project board events findings memory findings_open")
 
 // EnvFindingReviewers is the name a section reads the reviewer list by, which the finding readers need
-// to read findings.tsv. swarm.sh retro (cmd/swarm/retro.go) sets it from the frame.
+// to read findings.tsv. swarm.sh retro (cmd/swarm/retro.go) answers it from the frame through Getenv.
 const EnvFindingReviewers = "SWARM_FINDING_REVIEWERS"
 
 // Retro is a retro section's context, read as retro_report.py reads it.

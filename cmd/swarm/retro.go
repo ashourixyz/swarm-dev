@@ -53,22 +53,23 @@ func retroCmd(c *call) int {
 
 // retroCmdSections runs retro's Go sections over ctx, the 8 context arguments, as the _retro-sections
 // entry does: one for each marker under the plugin root's bin/sections/retro/, in name order, through
-// sections.Run, writing to stdout, with gh from PATH and this call's store, stderr and git. It first sets
-// sections.EnvFindingReviewers in this process's environment to the frame's reviewer list, as bash
-// set it for _retro-sections: the sections read it through Getenv, and internal/report's finding
-// readers from the environment itself. Markers it cannot list print _retro-sections' line with no die
-// file, as the entry did when bash ran it in a subshell, and exit retroCmdFailed. So does a list it
-// cannot set.
+// sections.Run, writing to stdout, with gh from PATH and this call's store, stderr and git. A section
+// reads the reviewer list by sections.EnvFindingReviewers through its Getenv, which answers it from
+// the frame, as bash set it for _retro-sections; every other name comes from this process's
+// environment. Markers it cannot list print _retro-sections' line with no die file, as the entry did
+// when bash ran it in a subshell, and exit retroCmdFailed.
 func retroCmdSections(c *call, ctx []string, stdout io.Writer) int {
 	names, err := sections.Markers(c.store, c.frame.home, sections.RetroRunner)
 	if err != nil {
 		_, _ = fmt.Fprintln(c.stderr, "swarm: _retro-sections: cannot list retro's markers: "+err.Error())
 		return retroCmdFailed
 	}
-	if err := os.Setenv(sections.EnvFindingReviewers, c.frame.findingReviewers); err != nil {
-		_, _ = fmt.Fprintln(c.stderr, "swarm: retro: cannot hand the sections the reviewer list: "+err.Error())
-		return retroCmdFailed
+	getenv := func(name string) string {
+		if name == sections.EnvFindingReviewers {
+			return c.frame.findingReviewers
+		}
+		return os.Getenv(name)
 	}
-	return sections.Run(sections.RetroRunner, names, sections.Input{Args: ctx, Getenv: os.Getenv,
+	return sections.Run(sections.RetroRunner, names, sections.Input{Args: ctx, Getenv: getenv,
 		Stdout: stdout, Stderr: c.stderr, Host: gh.Host{}, Store: c.store, Repo: git.Repo{}})
 }
