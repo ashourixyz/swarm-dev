@@ -9,6 +9,7 @@ config_show
 flow_incidents
 dataset
 dropped_entry_scan
+findings
 fix_main_slug_story_planner
 flow_ci_health
 flow_epic_totals
