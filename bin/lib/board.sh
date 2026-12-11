@@ -319,11 +319,31 @@ board() {
 # and after: (slug_list) names its own epic, alone or in a list. Such a story waits on the epic, so it
 # does not count in it (the epic goes, and reads as done, without it); it stays on the board and is
 # listed with the lead's stories. An after: that does not name its own epic is ignored. after_story
-# reads a story file with it, stories_finished and epic_deleted_here a deleted one.
+# and finish_open_prs read a story file with it. epic_planned reads one through counts_in_epic, and
+# stories_finished, epic_deleted_here and epic_story_gone read a deleted one through it.
 # An after: that is one bare word is its own slug (bare_word), so it starts no binary.
+# It exits 0 when the story waits, 1 when it does not, and 2 when slug_list fails (the binary gone or
+# broken), so whether it waits is not known. A caller that asks what is still open in an epic reads
+# any failure as "does not wait": the story stays in the epic and holds it open. A caller that asks
+# whether an epic was planned or finished counts the story only on 1 (counts_in_epic).
 waits_on_epic() {
+  local slugs
   may_wait_on_epic "$@" || return 1
-  if bare_word "$2"; then [[ "$2" == "$3" ]]; else slugs_name "$(slug_list "$2")" "$3"; fi
+  if bare_word "$2"; then
+    [[ "$2" == "$3" ]]
+  else
+    slugs="$(slug_list "$2")" || return 2
+    slugs_name "${slugs}" "$3"
+  fi
+}
+
+# counts_in_epic <kind> <after> <epic> — true when a story's front-matter values are known to count it
+# in <epic>: waits_on_epic read its after: and it does not wait. A read that failed counts nothing, so
+# an after: story never makes its epic look planned or built.
+counts_in_epic() {
+  local rc=0
+  waits_on_epic "$@" || rc=$?
+  [[ "${rc}" == 1 ]]
 }
 
 # bare_word <value> — true for a value that is one bare word (letters, digits, . _ and -). It is its
@@ -383,19 +403,28 @@ epic_has_stories() {
 }
 
 # epic_planned <epic> — true once code stories were planned for <epic>: one counts in it on the board
-# (epic_stories, done ones too), one of them finished and left the board (stories_finished, from its
-# repo's history) or was deleted and not committed yet (epic_deleted_here, as finish does on a board
-# outside the repo), or the board has no history to read (not in git, or no commit yet), which never
-# reads as unplanned.
+# (its epic:, and counts_in_epic, done ones too), one of them finished and left the board
+# (stories_finished, from its repo's history) or was deleted and not committed yet (epic_deleted_here,
+# as finish does on a board outside the repo), or the board has no history to read (not in git, or no
+# commit yet), which never reads as unplanned. A story whose after: could not be read counts nothing
+# here: _unblock-scan and _next-front ask this of an epic whose open stories are all after: ones, and a
+# yes reads that epic as done.
 epic_planned() {
-  [[ -n "$(epic_stories "$1")" ]] && return 0
+  local s list
+  # Taken whole first, as epic_stories takes it: a return inside the loop would close board's pipe.
+  list="$(board stories)"
+  while IFS= read -r s; do
+    [[ -n "${s}" && "$(fm "${s}" epic)" == "$1" ]] || continue
+    if counts_in_epic "$(get_fm "${s}" kind)" "$(get_fm "${s}" after)" "$1"; then return 0; fi
+  done <<< "${list}"
   git -C "${BOARD}" rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
   stories_finished | awk -F'\t' -v e="$1" '$2 == e && $3 > 0 { f = 1 } END { exit !f }' && return 0
   epic_deleted_here "$1"
 }
 
 # epic_deleted_here <epic> — true when a story file that counted in <epic> (its committed front matter:
-# epic, and not waits_on_epic) is deleted from the board but the deletion is not committed.
+# epic, and counts_in_epic: not an after: story, nor one whose after: could not be read) is deleted
+# from the board but the deletion is not committed.
 epic_deleted_here() {
   local p text gone
   gone="$(git -C "${BOARD}" diff --name-only --diff-filter=D HEAD -- stories/ 2>/dev/null)" || return 1
@@ -403,7 +432,7 @@ epic_deleted_here() {
     [[ "${p}" == *.md ]] || continue
     text="$(git -C "${BOARD}" show "HEAD:${p}" 2>/dev/null)" || continue
     [[ "$(get_fm - epic <<< "${text}")" == "$1" ]] || continue
-    waits_on_epic "$(get_fm - kind <<< "${text}")" "$(get_fm - after <<< "${text}")" "$1" || return 0
+    if counts_in_epic "$(get_fm - kind <<< "${text}")" "$(get_fm - after <<< "${text}")" "$1"; then return 0; fi
   done <<< "${gone}"
   return 1
 }
@@ -428,14 +457,15 @@ history_ref() {
 # the deleted file's last status was done or review (reconcile finishes only items in review) or it
 # listed prs. A re-scope (a board/ PR, or a commit that edits only the board and root notes such as
 # STATUS.md) has none of these, so it counts as nothing. An after: story (waits_on_epic, on the deleted
-# version's front matter) never counts in its epic. The binary's _finished entry (cmd/swarm/finished.go)
+# version's front matter) never counts in its epic, nor does one whose after: could not be read
+# (counts_in_epic). The binary's _finished entry (cmd/swarm/finished.go)
 # reads the history; a git that fails, or runs past 60 s, counts nothing.
 stories_finished() {
   local prefix tag epic kind after
   prefix="$(git -C "${BOARD}" rev-parse --show-prefix 2>/dev/null)" || return 0
   { binary_run _finished "${BOARD}" "${prefix}" "$(history_ref "${BOARD}")" "${EVENTS_LOG}" 2>/dev/null || true; } \
     | while IFS=$'\t' read -r tag epic kind after; do
-        if [[ "${tag}" == story ]] && ! waits_on_epic "${kind}" "${after}" "${epic}"; then printf '%s\n' "${epic}"; fi
+        if [[ "${tag}" == story ]] && counts_in_epic "${kind}" "${after}" "${epic}"; then printf '%s\n' "${epic}"; fi
       done | sort | uniq -c | awk '{ print "finished\t" $2 "\t" $1 }'
 }
 
@@ -476,7 +506,7 @@ epic_built() {
 
 # epic_story_gone <epic> <git log arg>... — true when a first-parent commit on the board's HEAD, among
 # those the <git log arg>s take in (--since=<date> HEAD, or an <added>..HEAD range), deleted a story
-# file whose front matter in the commit's parent names <epic> (and is not waits_on_epic), read as
+# file whose front matter in the commit's parent names <epic> (and counts_in_epic counts it), read as
 # release_stage reads deleted stories. epic_built and epic_report_stale read the history through it.
 epic_story_gone() {
   local epic="$1" pre p c="" s text; shift
@@ -489,7 +519,7 @@ epic_story_gone() {
     [[ "${s}" == *.md && "${s}" != */* && "${s}" != README.md ]] || continue
     text="$(git -C "${BOARD}" show "${c}^:${p}" 2>/dev/null)" || continue
     [[ "$(get_fm - epic <<< "${text}")" == "${epic}" ]] || continue
-    waits_on_epic "$(get_fm - kind <<< "${text}")" "$(get_fm - after <<< "${text}")" "${epic}" || return 0
+    if counts_in_epic "$(get_fm - kind <<< "${text}")" "$(get_fm - after <<< "${text}")" "${epic}"; then return 0; fi
   done < <(git -C "${BOARD}" log -z --first-parent --diff-merges=first-parent --no-renames --diff-filter=D --name-only \
     --format=%H "$@" -- stories/ 2>/dev/null)
   return 1
