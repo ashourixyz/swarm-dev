@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # merge_board_root_test.sh — swarm.sh merge --board when board_dir is the project root: the board
-# check holds the board's own paths (stories/, epics/, ...), not the whole repo. The gh and herdr stubs
-# are merge_fixture.sh's, trimmed to what a board merge reads.
+# check holds the board's own paths (stories/, epics/, ...), not the whole repo. Then the conductors a
+# board merge starts for the ready work it makes (conduct_ready): a started: line and an ok conduct
+# line in events.tsv for each start, a no conductor started: line for each case it starts none, and
+# the same start from swarm.sh next after its wait step. All from outside, through swarm.sh. The gh
+# and herdr stubs are merge_fixture.sh's, trimmed to what a board merge reads.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -143,6 +146,9 @@ case "$1 $2" in
   "workspace list") echo '{"result":{"workspaces":[]}}' ;;
   "workspace create") echo '{"result":{"workspace":{"workspace_id":"w"},"tab":{"tab_id":"t0"}}}' ;;
   "tab create") echo '{"result":{"root_pane":{"pane_id":"w:new"}}}' ;;
+  # A pane in a tab that has one: a second start into it reaches herdr's agent start, so a check that
+  # next starts no second conductor can go red.
+  "pane split") echo '{"result":{"pane":{"pane_id":"w:new"}}}' ;;
   "agent start") echo "$3 w:new" >> "$A" ;;
   "agent prompt") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "agent wait") echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
@@ -213,9 +219,9 @@ merge() {
   (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 SWARM_MERGE_CI_GRACE=0 \
     SWARM_MERGE_CI_SECONDS=5 SWARM_RELEASE_WAIT=0 ${envs[@]+"${envs[@]}"} bash "${SWARM}" merge "$@" > "${ROOT}/out" 2>&1) || rc=$?
 }
-# events — each events.tsv line's command, target and outcome(), the outcome without its key=value tail
-EVENT_AWK="$(PROJECT_DIR="${ROOT}" bash -c 'source "$1/agents.sh"; printf %s "${EVENT_OUTCOME_AWK}"' _ "${SWARM%/swarm.sh}/lib")"
-events() { awk -F'\t' "${EVENT_AWK}"'{ print $2 " " $3 " " outcome($5) }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
+# events — each events.tsv line's command, target and outcome, the outcome cut before its ` ~~ `
+# key=value tail, as swarm.sh writes it.
+events() { awk -F'\t' '{ o = $5; i = index(o, " ~~ "); if (i) o = substr(o, 1, i - 1); print $2 " " $3 " " o }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
 merge_lines() { events | grep -c '^merge ' || true; }
 logged() { events | grep -- "$1" > /dev/null; }
 # and_logged <pattern> <command>... — the command succeeds and events.tsv has a line matching
@@ -332,11 +338,13 @@ put epics/e2.md "status: active"; land; pulled
 put stories/r2.md "status: ready" "kind: code" "epic: e2"; land; lmerge
 check "a board merge that readies r2 of e2, no conductor running: says it started conduct-e2" said "started: conduct-e2 (swarm.sh conduct e2)"
 check "a board merge that readies r2 of e2, no conductor running: starts conduct-e2" started conduct-e2
+check "a board merge that readies r2 of e2, no conductor running: logs its conduct e2 line ok" logged '^conduct e2 ok$'
 # A PR that sets epic f active, with f1 ready already: f's conductor starts.
 put epics/f.md "status: draft"; put stories/f1.md "status: ready" "kind: code" "epic: f"; land; pulled
 put epics/f.md "status: active"; land; lmerge
 check "a board merge that sets epic f, with ready f1, active: starts conduct-f" started conduct-f
 check "a board merge that sets epic f, with ready f1, active: says it started conduct-f" said "started: conduct-f (swarm.sh conduct f)"
+check "a board merge that sets epic f, with ready f1, active: logs its conduct f line ok" logged '^conduct f ok$'
 # Epic g, set active with no stories, waits for its plan: no conductor, which would report at once.
 put epics/g.md "status: active"; land; lmerge
 check "a board merge that sets epic g, with no stories, active: says to plan it" \
@@ -357,6 +365,36 @@ git -C "${P}" branch -q --unset-upstream; lmerge; git -C "${P}" branch -q -u ori
 check "a board merge with no upstream: says why no conductor started" \
   said "no conductor started for ${URL}: the board's checkout has no upstream to pull it from; pull the board, then run swarm.sh next"
 check "a board merge with no upstream: logs no conduct line" no_conduct_line
+
+# --- swarm.sh next starts a conductor for ready work too, after its wait step (conduct_ready). Project
+# N: epic n1's conductor conduct-n1 works in pane w:n1, which N's tab record names, and the one-off story
+# b1, with no epic, is ready with no conductor. next waits on conduct-n1, starts the backlog's conductor,
+# says so on a started: line and logs its conduct --backlog line ok. A second next, which still gets as
+# far as its wait step, finds it running: no second start, line or conduct line.
+N="${ROOT}/nproj"
+mkdir -p "${N}/.claude/swarm" "${N}/docs/epics" "${N}/docs/stories" "${N}/.swarm/briefs" "${N}/.swarm/state"
+: > "${N}/.claude/swarm/config"; git -C "${N}" init -q
+printf -- '---\nstatus: active\n---\n' > "${N}/docs/epics/n1.md"
+printf -- '---\nstatus: ready\nkind: code\nepic: n1\n---\n' > "${N}/docs/stories/n1s.md"
+printf -- '---\nstatus: ready\nkind: code\n---\n' > "${N}/docs/stories/b1.md"
+# herdr lists conduct-n1 alone: the stub puts every agent it starts in pane w:new, so a conductor P's
+# merges started would share the pane N's backlog conductor gets, and next would take it for N's.
+touch "${N}/.swarm/briefs/conduct-n1.md"; echo "w:n1 conduct-n1" > "${N}/.swarm/state/tab"; echo "conduct-n1 w:n1" > "${ROOT}/agents"
+BLN="$(cd "${N}" && env -u SWARM_PROJECT bash "${SWARM}" _conductor backlog)"
+# nnext — swarm.sh next in N, in herdr, as the lead runs it; its output in ${ROOT}/out.
+nnext() { : > "${ROOT}/agents.log"; (cd "${N}" && env -u SWARM_PROJECT -u SWARM_AGENT HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_REPORT_SECONDS=600 PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" next > "${ROOT}/out" 2>&1) || true; }
+# conducts — N's events.tsv conduct lines, as "<target> <outcome>", one per line.
+conducts() { awk -F'\t' '$2 == "conduct" { o = $5; i = index(o, " ~~ "); if (i) o = substr(o, 1, i - 1); print $3 " " o }' "${N}/.swarm/events.tsv" 2>/dev/null || true; }
+nnext
+is "next with ready b1 and no backlog conductor: its step waits on conduct-n1" "wait conduct-n1" "$(sed -n 1p "${ROOT}/out")"
+check "next with ready b1 and no backlog conductor: says it started ${BLN}" said "started: ${BLN} (swarm.sh conduct --backlog)"
+check "next with ready b1 and no backlog conductor: starts ${BLN}" started "${BLN}"
+is "next with ready b1 and no backlog conductor: logs one conduct --backlog line, ok" "--backlog ok" "$(conducts)"
+nnext
+is "a second next, ${BLN} running: its step still waits on conduct-n1" "wait conduct-n1" "$(sed -n 1p "${ROOT}/out")"
+check "a second next, ${BLN} running: starts no second one" bash -c "! grep -q '^agent start ${BLN} ' '${ROOT}/agents.log'"
+check "a second next, ${BLN} running: prints no started: line" bash -c "! grep -q '^started: ' '${ROOT}/out'"
+is "a second next, ${BLN} running: logs no second conduct line" "--backlog ok" "$(conducts)"
 
 echo
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

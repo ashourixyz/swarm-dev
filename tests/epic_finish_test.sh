@@ -5,9 +5,9 @@
 # review, none blocked on an agent's work, none in review that its review agent merges next, and no
 # fix-main story started. A story in review that is the user's, and one blocked on a kind: lead story,
 # hold nothing up. The report is the lead's only finish sign, so a conductor told to finish early would
-# leave a review agent's PR with nobody to act on its escalations. On merge_fixture.sh, with a herdr
-# stub that also closes panes, so the last merge's reconcile can close review-s.
-# shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
+# leave a review agent's PR with nobody to act on its escalations. It drives swarm.sh merge, review and
+# next from outside, with gh, herdr and claude stubs on PATH: herdr's also closes panes, so the last
+# merge's reconcile can close review-s.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -19,8 +19,128 @@ ROOT="$(cd "${tmp}" && pwd -P)"
 settle() { local i; for ((i = 0; i < 50; i++)); do compgen -G "${ROOT}/proj/.swarm/inbox/*.later" >/dev/null || return 0; sleep 0.2; done; }
 trap 'settle; chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config" SWARM_NOTE_WAKE_SECS=1
-# shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
-. "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
+
+# The project and its stubs, as tests/merge_test.sh's are, cut to what these merges and handovers read.
+SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
+P="${ROOT}/proj"; FX="${ROOT}/fx"; S="${P}/docs/stories/s.md"
+H1=1111111111111111111111111111111111111111
+M=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; URL=https://github.com/o/r/pull/7
+mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/state" "${ROOT}/bin"
+# The user's settings allow swarm.sh merge, so a conductor may start under merge = agent.
+mkdir -p "${CLAUDE_CONFIG_DIR}"; echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${CLAUDE_CONFIG_DIR}/settings.json"
+git -C "${P}" init -q
+# The board's repo has an origin, a local bare repo the gh stub names o/r (${FX}/origin).
+git init -q --bare "${ROOT}/origin.git"; git -C "${P}" remote add origin "${ROOT}/origin.git"
+
+# gh: pr view (state ${FX}/state.<n>, else ${FX}/state), pr merge (fails unless --match-head-commit is
+# ${FX}/head; marks the PR merged with merge commit ${M}), repo view and pr list from ${FX}; each api
+# path from serve's fixture.
+printf '#!/usr/bin/env bash\nFX="%s"; LOG="%s"; M="%s"\n' "${FX}" "${ROOT}/gh.log" "${M}" > "${ROOT}/bin/gh"
+cat >> "${ROOT}/bin/gh" <<'STUB'
+echo "$*" >> "${LOG}"
+# serve <key> — the fixture <key>; with none, a 404 Not Found.
+serve() {
+  if [ -e "${FX}/$1" ]; then cat "${FX}/$1"
+  else echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+}
+case "$1 $2" in
+  "pr view")
+    st="$(cat "${FX}/state.${3##*/}" 2>/dev/null || cat "${FX}/state")"
+    q=""; prev=""; for a in "$@"; do [ "${prev}" != -q ] || q="${a}"; prev="${a}"; done
+    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isCrossRepository":false}\n' \
+      "${st}" "$(cat "${FX}/head")" "$(cat "${FX}/mergecommit")" "$(cat "${FX}/nfiles")")"
+    if [ -n "${q}" ]; then printf '%s\n' "${out}" | jq -r "${q}"; else printf '%s\n' "${out}"; fi ;;
+  "pr merge")
+    case " $* " in *" --disable-auto "*) exit 0 ;; esac
+    want=""; prev=""; for a in "$@"; do [ "${prev}" != --match-head-commit ] || want="${a}"; prev="${a}"; done
+    [ "${want}" = "$(cat "${FX}/head")" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
+    echo MERGED > "${FX}/state"; printf '{"oid":"%s"}' "${M}" > "${FX}/mergecommit" ;;
+  "repo view") case "$*" in *nameWithOwner*) cat "${FX}/origin" ;; *) cat "${FX}/repo" ;; esac ;;
+  "pr list") echo '[]' ;;
+  "pr diff") cat "${FX}/diff" ;;
+  api*)
+    [ "$2" != rate_limit ] || exit 0   # the budget is not spent
+    # The PR's commits, through merge's --jq filter: one plain commit at ${FX}/head, so no merge to scan.
+    case "$*" in *"/pulls/"*"/commits"*)
+      q=.; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done
+      printf '[{"sha":"%s","parents":[{"sha":"%040d"}]}]\n' "$(cat "${FX}/head")" 0 | jq -r "${q}"; exit ;;
+    esac
+    # reconcile's read of who closed a PR: no one named.
+    case "$2" in repos/*/issues/*) echo '{"closed_by":null}'; exit 0 ;; esac
+    for a in "$@"; do [ "${a}" = -i ] || path="${a}"; done   # the gh shim appends -i to a conditional read
+    sha="${path#*/commits/}"; sha="${sha%%/*}"
+    case "${path}" in
+      *statusCheckRollup*) serve poll ;;   # none: the caller reads by REST
+      *"mergeQueue(branch"*) serve mq ;;
+      *"mutation("*) echo '{"data":{}}' ;;
+      */check-runs*) serve "${sha}.checks" ;;
+      */commits/*/status*) serve "${sha}.status" ;;
+      */actions/runs*) sha="${path#*head_sha=}"; serve "${sha%%&*}.runs" ;;
+      */actions/workflows\?*) echo '{"total_count":0,"workflows":[]}' ;;
+      # --slurp (the epic guard's read) wraps the one page in a list of pages.
+      */pulls/*/files*) case " $* " in *" --slurp "*) echo "[$(cat "${FX}/files")]" ;; *) serve files ;; esac ;;
+      */rules/branches/*) serve rules ;;
+      */branches/*) echo "gh: Branch not protected (HTTP 404)" >&2; exit 1 ;;
+      # compare/<head>...<base branch>: the base gained nothing. compare/<base branch>...<head>: the PR's
+      # files. Two commits: the second holds the first.
+      */compare/*) c="${path##*/compare/}"; to="${c#*...}"; c="${c%%...*}"
+                   if [ "${#c}" = 40 ] && [ "${#to}" != 40 ]; then echo '{"ahead_by":0,"files":[]}'
+                   elif [ "${#c}" != 40 ]; then echo "{\"files\":$(cat "${FX}/files")}"
+                   else echo '{"status":"ahead","behind_by":0}'; fi ;;
+      # The PR's merge ref: a 422, as before GitHub makes one, so the workflows are read at the head.
+      */commits/refs/pull/*) echo "gh: No commit found for SHA: refs/pull/7/merge (HTTP 422)" >&2; exit 1 ;;
+      */contents/.github/workflows\?*) ref="${path##*ref=}"; if [ -e "${FX}/workflows.${ref}" ]; then serve "workflows.${ref}"; else serve workflows; fi ;;
+      */contents/*) f="${path%%\?*}"; serve "wf.${f##*/}" ;;
+      # A commit's files: one file outside the board.
+      */commits/*) echo '{"files":[{"filename":"bin/x"}]}' ;;
+      *) echo "stub: no fixture for ${path}" >&2; exit 1 ;;
+    esac ;;
+  *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
+esac
+STUB
+chmod +x "${ROOT}/bin/gh"
+
+# run <name> <status> [conclusion] [sha] — one check run, or with [sha] one workflow run on it.
+run() {
+  local c=null; [[ -z "${3:-}" ]] || c="\"$3\""
+  printf '{"name":"%s","status":"%s","conclusion":%s,"html_url":"https://github.com/o/r/runs/%s","path":".github/workflows/%s.yml","head_sha":"%s"}' \
+    "$1" "$2" "${c}" "$1" "$1" "${4:-${M}}"
+}
+# page <file> <key> <item>... — one page of a list.
+page() { local f="$1" k="$2" IFS=,; shift 2; printf '{"total_count":%s,"%s":[%s]}\n' "$#" "${k}" "$*" > "${f}"; }
+# item <slug> <front-matter line>... — a fresh story: its file, and no state file.
+item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } > "${P}/docs/stories/$1.md"; rm -f "${P}/.swarm/board-state/stories/$1"; }
+# fresh [config line]... — merge = agent (a later line overrides it); story s in review with prs:
+# ${URL}; head ${H1} with one green check run; squash allowed; on the merge commit a green check run and
+# a green run of ci, the one workflow that runs on push to main. At ${H1} .github/workflows lists
+# nothing, so merge waits on no pull_request workflow.
+fresh() {
+  rm -rf "${FX}" "${P}/.swarm/events.tsv" "${P}/.swarm/repo-names" "${ROOT}/gh.log" "${P}"/docs/stories/fix-main-*; mkdir -p "${FX}"; : > "${ROOT}/gh.log"
+  printf '%s\n' "merge = agent" "$@" > "${P}/.claude/swarm/config"
+  echo OPEN > "${FX}/state"; echo "${H1}" > "${FX}/head"; echo null > "${FX}/mergecommit"
+  echo '[{"filename":"docs/stories/s.md","status":"modified"}]' > "${FX}/files"; echo 1 > "${FX}/nfiles"; : > "${FX}/diff"
+  echo '{"nameWithOwner":"o/r"}' > "${FX}/origin"; echo '[]' > "${FX}/rules"
+  echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"
+  echo '{"squashMergeAllowed":true,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' > "${FX}/repo"
+  page "${FX}/${H1}.checks" check_runs "$(run test completed success)"; page "${FX}/${H1}.status" statuses
+  page "${FX}/${M}.checks" check_runs "$(run test completed success)"; page "${FX}/${M}.status" statuses
+  echo '[{"name":"ci.yml","path":".github/workflows/ci.yml","type":"file"}]' > "${FX}/workflows"; echo '[]' > "${FX}/workflows.${H1}"
+  printf 'name: ci\non:\n  pull_request:\n    types: [opened]\n  push:\n    branches: [main]   # main only\n' > "${FX}/wf.ci.yml"
+  page "${FX}/${M}.runs" workflow_runs "$(run ci completed success "${M}")"
+  item s "status: review" "prs: ${URL}"
+}
+# merge [VAR=value]... <args> — swarm.sh merge outside herdr unless VARs say otherwise; sets rc,
+# output in ${ROOT}/out.
+merge() {
+  local envs=()
+  while [[ "${1:-}" == [A-Z]*=* ]]; do envs+=("$1"); shift; done
+  rc=0
+  (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 SWARM_MERGE_CI_GRACE=0 \
+    SWARM_MERGE_CI_SECONDS=5 SWARM_RELEASE_WAIT=0 ${envs[@]+"${envs[@]}"} bash "${SWARM}" merge "$@" > "${ROOT}/out" 2>&1) || rc=$?
+}
+fails=0
+check() { local name="$1"; shift; if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi; }
+is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi; }
 
 # herdr: its tabs, panes and agents in ${H} ("<tab> <label>", "<pane> <tab>", "<name> <pane> <status>"),
 # enough for a note (agent list) and for reconcile's close of a merged story's review agent (pane close).
@@ -222,4 +342,5 @@ epic_pr; rm "${S}"; item s2 "status: ready" "prs: ${U2}" "epic: e" "costs: money
 ev review s3 w:r "ok (https://github.com/o/r/pull/9)"; ev merge s3 w:r "base-merged 2222222222222222222222222222222222222222 from 1111111111111111111111111111111111111111"; review s2 "${U2}"
 is "merge = agent, s2 handed over while s3's merge waits on CI after base-merged: no finish: line" hold "$(finished)"
 
-finish epic-finish
+echo
+if [[ ${fails} -eq 0 ]]; then echo "all epic-finish tests passed"; else echo "${fails} epic-finish test(s) failed"; exit 1; fi

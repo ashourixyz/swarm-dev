@@ -5,8 +5,9 @@
 # the time left is cut at the report's deadline, not REPORT_SECONDS from its own start; a read after
 # the deadline is skipped at once. Each read runs in a $( ) subshell, as a report runs it, so a skipped
 # name has to outlive the subshell. And a HUP, INT or TERM to within ends the read under it too.
-# status and next install one set of herdr, gh and claude wrappers (report_wrappers), so each
-# names a cut read the same way.
+# status installs report_wrappers' herdr, gh and claude, which name a cut read by its first words.
+# swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads that way too, and
+# never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
 # time), and the first read takes 8 of the report's 20 s, so a read cut at the deadline can be up to
 # 8 s late and still end before a per-read limit would have cut it.
@@ -111,11 +112,10 @@ signalled INT 130
 signalled TERM 143
 signalled HUP 129
 
-# --- status and next name a cut read the same way: each installs report_wrappers' herdr, gh and
-# claude. A slow gh api read is cut at the deadline and named `gh api` alone, and the reads after it are
-# skipped, each named for its first words, with fewer words than a name takes under set -u. Each runs in
-# a subshell of its own, as each report is a run of its own, with stubs on PATH; next with HERDR_ENV
-# unset, so its herdr reads go on to report_herdr rather than LEAD_AGENTS.
+# --- status names a cut read as report_wrappers names it: it installs their herdr, gh and claude. A
+# slow gh api read is cut at the deadline and named `gh api` alone, and the reads after it are
+# skipped, each named for its first words, with fewer words than a name takes under set -u. It runs in
+# a subshell of its own, as a report is a run of its own, with stubs on PATH.
 mkdir -p "${ROOT}/bin"
 printf '#!/bin/sh\nexec sleep 30\n' > "${ROOT}/bin/gh"
 printf '#!/bin/sh\nexit 0\n' > "${ROOT}/bin/herdr"
@@ -135,26 +135,49 @@ reads() {
   herdr agent >/dev/null 2>&1 || true
   claude agents --json >/dev/null 2>&1 || true
 }
-# as <caller> — start a report and install its wrappers as that caller does, run the reads, name the cuts.
-as() {
-  PATH="${ROOT}/bin:${PATH}"; unset HERDR_ENV
-  case "$1" in
-    status) report_start; status_reads ;;
-    next) report_start; next_reads on ;;
-  esac
-  reads; report_skipped
-}
-want="skipped (over 1 s): gh api, gh pr list, herdr agent, claude agents"
+# as_status — start a report and install its wrappers as status does, run the reads, name the cuts.
+as_status() { PATH="${ROOT}/bin:${PATH}"; unset HERDR_ENV; report_start; status_reads; reads; report_skipped; }
 REPORT_SECONDS=1
-for caller in status next; do
-  out="$(as "${caller}")" || out="exit $?"
-  is "${caller}: a slow gh api read and the reads after it are named as report_wrappers names them" "${want}" "${out}"
-done
-# And the functions each installs are report_wrappers' own, not a copy that names alike today: next's
-# herdr is its own (it answers herdr agent list), so its gh and claude only.
+out="$(as_status)" || out="exit $?"
+is "status: a slow gh api read and the reads after it are named as report_wrappers names them" \
+  "skipped (over 1 s): gh api, gh pr list, herdr agent, claude agents" "${out}"
+# And the functions it installs are report_wrappers' own, not a copy that names alike today.
 shared() { (report_wrappers; declare -f "$@"); }
 is "status installs report_wrappers' herdr, gh and claude" "$(shared herdr gh claude)" "$(status_reads; declare -f herdr gh claude)"
-is "next installs report_wrappers' gh and claude" "$(shared gh claude)" "$(next_reads on; declare -f gh claude)"
+
+# --- swarm.sh next, from outside, names a cut read the same way, and never one that finished in time.
+# Inside herdr, with a working conductor (conduct-e1) and its story s1 in review: next reads herdr's
+# agent list, then the conductor's pane (herdr agent read), then claude agents --json, then gh's repo
+# view. herdr answers at once; claude and gh sleep past the deadline. So claude's read is cut at the
+# deadline and gh's skipped, each named for its first words, and neither herdr read is named. The
+# deadline is NEXT_SECONDS, not 1 s: herdr's two reads must end before it on a loaded machine, or they
+# are named too.
+NEXT_SECONDS=20
+NP="${ROOT}/nproj" NB="${ROOT}/nbin"
+mkdir -p "${NP}/.claude/swarm" "${NP}/docs/epics" "${NP}/docs/stories" "${NP}/.swarm/briefs" "${NP}/.swarm/state" "${NB}"
+: > "${NP}/.claude/swarm/config"
+git -C "${NP}" init -q && git -C "${NP}" remote add origin https://github.com/o/svc
+printf -- '---\nstatus: active\n---\n' > "${NP}/docs/epics/e1.md"
+printf -- '---\nstatus: review\nkind: code\nepic: e1\nprs: https://github.com/o/svc/pull/3\n---\n' > "${NP}/docs/stories/s1.md"
+touch "${NP}/.swarm/briefs/conduct-e1.md"; echo "w:7 conduct-e1" > "${NP}/.swarm/state/tab"
+# Each stub logs its call to calls.log; gh and claude then sleep, herdr answers with conduct-e1 working.
+printf '#!/bin/sh\necho "gh $*" >> "%s/calls.log"\nexec sleep 60\n' "${ROOT}" > "${NB}/gh"
+printf '#!/bin/sh\necho "claude $*" >> "%s/calls.log"\nexec sleep 60\n' "${ROOT}" > "${NB}/claude"
+printf '#!/bin/sh\necho "herdr $*" >> "%s/calls.log"\n' "${ROOT}" > "${NB}/herdr"
+cat >> "${NB}/herdr" <<'STUB'
+case "$1 $2" in
+  "agent list") echo '{"result":{"agents":[{"name":"conduct-e1","agent_status":"working","pane_id":"w:7"}]}}' ;;
+esac
+STUB
+chmod +x "${NB}/gh" "${NB}/claude" "${NB}/herdr"
+nout="$(cd "${NP}" && env -u SWARM_PROJECT HERDR_ENV=1 SWARM_REPORT_SECONDS="${NEXT_SECONDS}" PATH="${NB}:${PATH}" \
+  bash "${REPO}/bin/swarm.sh" next 2>/dev/null)" || nout="${nout}"$'\n'"exit $?"
+is "next: a cut claude read and the skipped gh read after it are named by their first words, the herdr reads that ended in time not" \
+  "skipped (over ${NEXT_SECONDS} s): claude agents, gh repo view" "$(grep '^skipped ' <<< "${nout}" || echo "(no skipped line)")"
+# The stubs ran as described: herdr's two reads ended in time, and claude's started, so the line names
+# what next cut, not what it never asked for.
+is "next: asked herdr for its agent list and conduct-e1's pane, then claude" "herdr agent list|herdr agent read|claude agents --json" \
+  "$(sed -n 1,3p "${ROOT}/calls.log" 2>/dev/null | cut -d' ' -f1-3 | paste -sd'|' -)"
 
 if (( fails )); then echo "${fails} failed"; exit 1; fi
 echo "all passed"
