@@ -174,9 +174,9 @@ internal/leadqueue/queuedrop*.go cmd/swarm/queue_dropped*.go	tests/queue_dropped
 # keeps bin/sections/flow/conductor_wakes, which this row takes from the internal/sections/** row below.
 # The Go row's tests are its floor, since a path takes this row and not that one.
 internal/sections/flow_*.go bin/sections/flow/* internal/pyfmt/** internal/idleslots/** internal/leadqueue/** internal/cihealth/** internal/reviewloops/** internal/reviewers/** internal/flowcost/** internal/mergeins/** internal/throughput/**	tests/flow_holds_test.sh tests/flow_panes_test.sh tests/flow_start_failures_test.sh tests/flow_tell_refusals_test.sh tests/flow_run_times_test.sh tests/flow_test_runs_test.sh tests/gh_calls_test.sh tests/incidents_test.sh tests/intervene_test.sh tests/ci_health_test.sh tests/lead_queue_wait_test.sh tests/events_tail_flow_test.sh tests/exact_names_test.sh tests/flow_test.sh tests/time_in_state_test.sh tests/features_test.sh tests/flow_sections_test.sh tests/start_cold_shell_test.sh tests/nopy_test.sh tests/conductor_wakes_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/flow_review_loops_test.sh tests/review_yield_test.sh tests/rework_test.sh tests/cost_test.sh tests/model_fit_test.sh tests/flow_totals_test.sh tests/flow_merges_test.sh tests/prediction_scores_test.sh
-# The patch gate's non-fix cache (non_fix_cache's Go) and the gh cache files it reads and writes through:
-# non_fix_cache_test.sh drives swarm.sh _non-fix-cache and next, and non_fix_test.sh, next_test.sh and
-# next_release_test.sh run the gate through it. The Go row's tests are its floor, since a path takes this row and not that one.
+# The patch gate's non-fix cache (the _non-fix-cache entry, and the gh cache files internal/release's
+# gate reads and writes through): non_fix_cache_test.sh drives swarm.sh _non-fix-cache and next, and
+# next_test.sh and next_release_test.sh run the gate through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/doctor/** cmd/swarm/doctor*.go	tests/doctor_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The slow-machine check and its entry: go test covers its rules; scripts/test.sh runs it before a local run, which select_tests_test.sh drives; the rest are the Go floor.
@@ -192,7 +192,7 @@ internal/stackparents/** cmd/swarm/stack_parents*.go	tests/fail_lines_test.sh te
 # restack nudge write; the rest are the Go floor.
 internal/guard/** cmd/swarm/stack_allow*.go	tests/merge_guard_test.sh tests/stacked_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/stalls/** cmd/swarm/stalls*.go cmd/swarm/review_idle.go	tests/stalls_test.sh tests/review_idle_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/non_fix_test.sh tests/next_test.sh tests/next_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh tests/next_test.sh tests/next_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The clash check's rows and their entry (touches_rows' Go): story --strict reads them, which
 # concurrency_check_test.sh, epic_overlap_test.sh, stacked_test.sh and board_state_test.sh drive, and
 # nopy_test.sh runs fx_touches_rows_body with python3 stubbed. The Go row's tests are its floor, since a
@@ -252,6 +252,11 @@ internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh te
 # board_lock_test.sh drives it, and board_state_test.sh, reconcile_pull_test.sh and close_test.sh wait on a
 # lock a live pid holds. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/boardlock/** cmd/swarm/board_lock*.go	tests/board_lock_test.sh tests/board_state_test.sh tests/reconcile_pull_test.sh tests/close_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The board's state writer: the _state-set and _state-write entries that set_fm, state_set and state_write run,
+# and internal/frontmatter's Writer under them. state_lock_test.sh holds an item's lock from bash and from Go,
+# board_state_test.sh drives the writes through swarm.sh, and nopy_test.sh runs fx_state_body. The Go row's
+# tests are its floor, since a path takes this row and not that one.
+cmd/swarm/state*.go internal/frontmatter/writer*.go	tests/state_lock_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # watch's merged line and its _watch-merged entry: watch_test.sh drives watch through it, and
 # diff_fixtures_watch_merged.sh runs it against the base. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/watch/** cmd/swarm/watch_merged*.go	tests/watch_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

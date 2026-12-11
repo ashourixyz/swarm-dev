@@ -42,6 +42,7 @@ storytext_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
 reader_stage_body python3 awk sed perl curl tr date cat mv rm basename
 reader_hld_body python3 awk sed perl
+reader_nonfix_body python3 awk sed perl curl tr date cat mv rm
 reader_retro_body python3 awk sed perl curl
 grants_body python3 awk sed perl
 touches_rows_body python3
@@ -123,4 +124,5 @@ flow_panes_body python3
 flow_cost_body python3
 config_body python3 awk sed perl
 reader_graph_body python3 awk sed perl
+state_body python3 awk sed perl mkdir rmdir mktemp mv rm
 oosf_body python3 awk sed perl

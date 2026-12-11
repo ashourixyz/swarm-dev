@@ -17,6 +17,7 @@ SWARM_ANY	handoff	bin/lib/agents.sh
 SWARM_BACKLOG_CONDUCTOR	handoff	bin/lib/board.sh bin/lib/reports.sh bin/lib/touches_rows.py cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow_idle_slots.go
 SWARM_BASE_MOVED_WAIT	seam	bin/lib/merge.sh
 SWARM_BOARD	handoff	bin/lib/reports.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_holds.go internal/sections/flow_idle_slots.go internal/sections/flow_reviewers.go
+SWARM_CALL_LINE	handoff	bin/lib/board.sh cmd/swarm/state.go
 SWARM_CLOSE_IDLE_POLL	seam	bin/lib/lifecycle.sh
 SWARM_CLOSE_IDLE_SECONDS	seam	bin/lib/lifecycle.sh
 SWARM_CODEX_GRACE	seam	bin/swarm.sh
@@ -60,7 +61,7 @@ SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
-SWARM_LOCK_WAIT	handoff	bin/lib/board.sh
+SWARM_LOCK_WAIT	handoff	bin/lib/board.sh cmd/swarm/state.go
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
 SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh
 SWARM_MERGE_LOCK_PIDLESS	seam	bin/lib/merge.sh
@@ -106,7 +107,6 @@ SWARM_ROWS	handoff	bin/lib/reports.sh cmd/swarm/dataset.go cmd/swarm/outcomesjoi
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh
 SWARM_SEP	handoff	bin/lib/agents.sh
 SWARM_SESSIONS	handoff	bin/lib/merge.sh cmd/swarm/panes_env.go
-SWARM_SET	handoff	bin/lib/board.sh
 SWARM_SLEEP_SCALE	seam	bin/lib/agents.sh bin/lib/report.py bin/swarm.sh hooks/lead-stop.sh internal/clock/clock.go internal/leadstop/verdict.go
 SWARM_STALL_MINUTES	handoff	bin/lib/reports.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_STALL_POLL_MS	seam	bin/lib/agents.sh
