@@ -49,6 +49,7 @@ prompt_lines
 resend_box
 resend_delivery
 restart_took
+retro_default_tag
 retro_lists
 retro_sections
 screen_tell_typed
