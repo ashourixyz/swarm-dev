@@ -206,7 +206,9 @@ func reportJoin(in ReportIn, rows, meta, since string) outcomesjoin.Join {
 	if in.ReworkSince != "" {
 		since = in.ReworkSince
 	}
-	dir, reviewers := in.GHCache, in.FindingReviewers
+	dir := in.GHCache
+	// FINDING_REVIEWERS is never empty, so the list always reads as set.
+	reviewers := func(string) string { return in.FindingReviewers }
 	return outcomesjoin.Join{
 		Store: in.Store,
 		Repo:  in.Repo,
@@ -214,7 +216,7 @@ func reportJoin(in ReportIn, rows, meta, since string) outcomesjoin.Join {
 			// Outcomes runs before flow makes its gh state file, so this GH shares no limit through one.
 			GH:       &report.GH{Host: in.Host(""), Store: in.Store},
 			Cache:    ghcache.Cache{Store: in.Store, Dir: &dir},
-			Findings: report.Findings{Store: in.Store, Reviewers: &reviewers},
+			Findings: report.Findings{Store: in.Store, Getenv: reviewers},
 		},
 		Meta: meta, Rows: rows, Since: since, Stderr: in.Stderr,
 	}
