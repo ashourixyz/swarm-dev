@@ -816,7 +816,6 @@ dispatch() {
     outcomes) outcomes_report "$@" ;;
     flow)   flow_report "$@" ;;
     dataset) dataset_report "$@" ;;
-    retro)  retro_report "$@" ;;
     handover) handover_report "$@" ;;
     review-yield) moved review-yield "flow's reviewers section" "flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>]" ;;
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"

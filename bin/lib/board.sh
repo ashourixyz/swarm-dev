@@ -1196,7 +1196,7 @@ lead_bottleneck() {
 # idle_lines <step line> — what next prints after its step, given the step's first line: capacity no
 # step uses. idle_now's lines, less the epic that line names. And when the step leaves the builders idle (gate, done, escalated, release, retro: no planning
 # step, no conductor at work), no story is buildable (buildable_story) and there is an out-of-scope or
-# deferred finding to offer (out_of_scope_findings), idle: "<project>" (quoted: a slug never starts
+# deferred finding to offer (the binary's _out-of-scope-findings, over the last findingsopen.IdleFindingDays days), idle: "<project>" (quoted: a slug never starts
 # with a quote, and a space stays in the name) with up to IDLE_CANDIDATES of them to file as a
 # one-off, each labelled "<reason> finding:".
 # Later stories are the user's (waiting_on_user), never offered here.
@@ -1210,7 +1210,7 @@ idle_lines() {
     if buildable_story "${f}"; then return 0; fi
   done < <(board stories)
   # sed, not head: head can exit before the writers finish, and the broken pipe fails under pipefail.
-  found="$(out_of_scope_findings | sed -n "1,${IDLE_CANDIDATES}p")"
+  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" | sed -n "1,${IDLE_CANDIDATES}p")"
   [[ -n "${found}" ]] || return 0
   echo "idle: \"$(basename "${PROJECT_DIR}")\""
   printf '%s\n' "${found}" | awk '{ sub(/\t/, " finding: "); print "  " $0 }'

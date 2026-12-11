@@ -133,8 +133,8 @@ restart	0	the builder was started again	bin/swarm.sh:main	tests/restart_test.sh
 restart	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 restart	1	story is not restartable or its start failed; says why	bin/lib/lifecycle.sh:restart_build	tests/restart_test.sh
 restart	1	not exactly one slug given; prints usage	bin/swarm.sh:dispatch	none
-retro	0	the retro report printed	bin/swarm.sh:main	tests/retro_test.sh
-retro	1	bad flag, no tag to start from or no such tag; says why on stderr	bin/lib/reports.sh:retro_report	tests/retro_test.sh
+retro	0	the retro report printed	cmd/swarm/retro.go:retroCmd	tests/retro_test.sh
+retro	1	bad flag, no tag to start from, no such tag, no temp file, or a section failed; says why on stderr	cmd/swarm/retro.go:retroCmd	tests/retro_test.sh
 review	0	the story was set to review with its PRs	bin/swarm.sh:main	tests/handover_note_test.sh
 review	1	bad head SHA, no PR URL, or the story waits on a parent PR to merge	bin/lib/board.sh:mark_review	tests/handover_note_test.sh
 review-agent	0	the review agent started	bin/swarm.sh:main	tests/review_agent_test.sh

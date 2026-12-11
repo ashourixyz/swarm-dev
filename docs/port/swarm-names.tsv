@@ -49,7 +49,7 @@ SWARM_GH_VIA	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh cmd/swarm/bri
 SWARM_GOAL	handoff	bin/lib/reports.sh internal/sections/flow_features.go
 SWARM_HANDOVER_WAIT	setting	bin/lib/handover.sh
 SWARM_HEAD	handoff	bin/lib/lifecycle.sh
-SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/board.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/reports.sh bin/swarm.sh
+SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/board.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh internal/retro/reads.go internal/retro/retro.go internal/retro/testdata/reads.json
 SWARM_LABEL	handoff	bin/swarm.sh
 SWARM_LADDER	handoff	bin/lib/reports.sh internal/sections/flow_review_loops.go
 SWARM_LATEST_URL	seam	bin/swarm.sh
@@ -83,7 +83,7 @@ SWARM_POLL_CACHE	handoff	bin/lib/merge.sh internal/merge/pollcache_lock.go
 SWARM_POLL_CACHE_AGE	handoff	bin/lib/merge.sh internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh internal/merge/pollcache_lock.go
 SWARM_PR	setting	bin/swarm.sh
-SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/lib/reports.sh bin/swarm.sh cmd/swarm/bridge.go hooks/lead-session.sh hooks/merge-guard.sh
+SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go hooks/lead-session.sh hooks/merge-guard.sh
 SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	bin/lib/reports.sh cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_QUEUE_MINUTES	handoff	bin/lib/board.sh bin/lib/touches_rows.py

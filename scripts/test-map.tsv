@@ -193,9 +193,10 @@ internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh test
 # nopy_test.sh runs fx_touches_rows_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/touchesrows/rows*.go cmd/swarm/touches_rows*.go	tests/concurrency_check_test.sh tests/epic_overlap_test.sh tests/stacked_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The out-of-scope findings in Go (internal/findingsopen) and their _out-of-scope-findings entry, which no bash runs
-# yet: nopy_test.sh runs fx_oosf_body with python3, awk, sed and perl stubbed; the rest are the Go floor.
-internal/findingsopen/** cmd/swarm/oosf*.go	tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The out-of-scope findings in Go (internal/findingsopen) and their _out-of-scope-findings entry, which next's
+# idle lines run and retro calls: retro_findings_test.sh drives both, and nopy_test.sh runs fx_oosf_body with
+# python3, awk, sed and perl stubbed; the rest are the Go floor.
+internal/findingsopen/** cmd/swarm/oosf*.go	tests/retro_findings_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The Go-package siblings in a builder's brief: story_brief prints the _go-siblings entry's lines, which
 # epic_briefs_test.sh drives over a board fixture.
 internal/gosiblings/** cmd/swarm/go_siblings*.go	tests/epic_briefs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/events_test.sh
@@ -353,9 +354,10 @@ internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go	tests/wait_poll_loop_te
 # internal/dirlock, the perl-mkdir lock in Go, has no caller yet: CI's go-checks job runs its Go tests, and
 # port_locks_test.sh holds its take site's row. A story that wires a caller adds that caller's tests here.
 internal/dirlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/retro, retro's reads in Go, has no caller yet: CI's go-checks job runs its Go tests, whose wants
-# were recorded from retro_report's bash. retro's port wires it and adds retro_test.sh and its fixtures here.
-internal/retro/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# swarm.sh retro in Go (internal/retro) and its retro entry: the retro tests drive it through swarm.sh,
+# log_finding_test.sh logs the rows its findings read, and nopy_test.sh runs fx_retro_body with python3,
+# awk, sed and perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/retro/** cmd/swarm/retro.go cmd/swarm/retro_test.go	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/retro_done_test.sh tests/log_finding_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/faillines, fail_lines' rules in Go, has no caller yet: CI's go-checks job runs its Go tests.
 # The findings command's port wires it, and adds its tests here.
 internal/faillines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

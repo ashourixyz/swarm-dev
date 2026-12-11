@@ -359,7 +359,7 @@ func scarReviewMain(c *call, repo iface.Repo) string {
 }
 
 // scarReviewFolder is Claude Code's folder name for a project at path: each character outside
-// A-Za-z0-9 turned into -, as retro_report finds it.
+// A-Za-z0-9 turned into -, as swarm.sh retro names it.
 func scarReviewFolder(path string) string {
 	return strings.Map(func(r rune) rune {
 		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {

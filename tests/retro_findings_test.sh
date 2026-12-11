@@ -4,7 +4,8 @@
 # before the tag's day, one later logged --filed, one later fixed, and one a board story carries.
 # `swarm.sh retro --since v0.2.0` lists exactly the first two, newest first, each with its reason; a tag
 # made today lists none and says so. `swarm.sh next`'s idle block keeps its 30-day window: with no story
-# to build, it lists the one from before the tag's day too, but not one from 40 days ago.
+# to build, it lists the one from before the tag's day too, but not one from 40 days ago. retro leaves
+# its TMPDIR, an empty folder, empty, after a clean run and after one that exits 1.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -82,6 +83,18 @@ rc=0; out="$(sw next)" || rc=$?
 check "next exits 0" "${rc}" 0
 check "next's idle block keeps its 30-day window" "$(findings "${out}")" \
   "  deferred finding: ${D2} test-gap o/r#2: no case for an empty file"$'\n'"  out-of-scope finding: ${D1} docs o/r#1: the README names a gone flag"$'\n'"  out-of-scope finding: ${BEFORE} docs o/r#3: declined before the tag's day"
+
+# retro's temp file (the open findings it hands its sections) is gone after the run, clean or not. The
+# failing run's events.tsv is a folder, which the incidents section cannot read, so it exits 1.
+EMPTY="${ROOT}/empty-tmp"; mkdir -p "${EMPTY}"
+left() { find "${EMPTY}" -mindepth 1 | wc -l | tr -d ' '; }
+rc=0; TMPDIR="${EMPTY}" sw retro --since v0.2.0 --memory "${ROOT}/memory" > /dev/null 2>&1 || rc=$?
+check "a clean retro exits 0 and leaves its TMPDIR empty" "${rc} $(left)" "0 0"
+mv "${P}/.swarm/events.tsv" "${ROOT}/events.tsv.aside"; mkdir "${P}/.swarm/events.tsv"
+rc=0; out="$(TMPDIR="${EMPTY}" sw retro --since v0.2.0 --memory "${ROOT}/memory" 2> /dev/null)" || rc=$?
+rmdir "${P}/.swarm/events.tsv"; mv "${ROOT}/events.tsv.aside" "${P}/.swarm/events.tsv"
+check "a retro whose incidents section fails exits 1 and leaves its TMPDIR empty" \
+  "${rc} $(grep -c '^error: incidents' <<< "${out}") $(left)" "1 1 0"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
