@@ -17,17 +17,21 @@ import (
 const ghProgram = "gh"
 
 // Host reads and changes the code host through gh.
-type Host struct{}
+type Host struct {
+	// Dir is the folder Run starts gh in, so gh reads that repo's remotes, as bash's
+	// (cd <repo> && gh ...) does. The zero Host leaves it empty and runs gh in this process's folder.
+	Dir string
+}
 
 var _ iface.CodeHost = Host{}
 
-// Run runs gh from PATH with args, with stdin on /dev/null, as Python's stdin=subprocess.DEVNULL has
+// Run runs gh from PATH with args, in h.Dir when it is set, with stdin on /dev/null, as Python's stdin=subprocess.DEVNULL has
 // it, and every variable of this process's environment. It reads stdout and stderr to their end, as
 // Python's subprocess.run does, so output a process gh started writes after gh ends is kept. When ctx
 // ends first, gh gets SIGKILL, as a Python subprocess.run timeout or a signal handler's exception
 // sends it, Run stops reading at once, even where a process gh started still holds the output, and
-// the result is cut short.
-func (Host) Run(ctx context.Context, args ...string) iface.GhResult {
+// the result is cut short. A Dir that does not exist sets NoStart, as a failed cd runs no gh.
+func (h Host) Run(ctx context.Context, args ...string) iface.GhResult {
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return iface.GhResult{Exit: -1, NoStart: err}
@@ -38,6 +42,7 @@ func (Host) Run(ctx context.Context, args ...string) iface.GhResult {
 		return iface.GhResult{Exit: -1, NoStart: err}
 	}
 	cmd := exec.CommandContext(ctx, ghProgram, args...) // no-timeout: ctx is the caller's bound, as iface.CodeHost's Run says
+	cmd.Dir = h.Dir
 	// Files, not buffers, so Wait returns when gh ends and the reads below are Run's own to stop.
 	cmd.Stdout, cmd.Stderr = outW, errW
 	err = cmd.Start()
