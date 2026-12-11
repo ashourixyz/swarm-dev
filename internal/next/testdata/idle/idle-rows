@@ -1,0 +1,2 @@
+idle: s-a waits on s-b, exit: none
+idle: s-c has no build
