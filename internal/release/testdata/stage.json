@@ -1,0 +1,1544 @@
+[
+ {
+  "name": "an open stage epic, every change a fix",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "ae77110093eba64acc83228ed1830fa6fddc96dd",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "an open stage epic, a change that is no fix",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "fixes": [
+   "abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge",
+   "def5678 #4 story/s3: docs/stories/s3.md had no fix: true before the merge"
+  ],
+  "head": "ae77110093eba64acc83228ed1830fa6fddc96dd",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only; no patch: abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "an open stage epic, the fixes read fails",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "fixes": [
+   "abc1234 #3 story/s2: an earlier line"
+  ],
+  "fixes_fail": "non_fix_change: gh pr list --repo o/r --state merged failed",
+  "head": "ae77110093eba64acc83228ed1830fa6fddc96dd",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only; no patch: non_fix_change cannot tell the fixes (non_fix_change: gh pr list --repo o/r --state merged failed)"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a non-fix story merged before the tag, kept done: the patch",
+  "steps": [
+   [
+    "story",
+    "s2",
+    "status: done",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "f1cdf8e4397541a06909d87dc811f5a32def16ed",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a story of the stage epic deleted since the tag",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "aef836945fffd05fbb950dedc0174b0edd7f2892",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a deleted story of a child epic whose parent carries the stage",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: split",
+    "stage: v1.3.0"
+   ],
+   [
+    "epic",
+    "c1",
+    "status: active",
+    "parent: e1"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: c1"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: c1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "896bd8c20d1560dae2238905a6ffe9cd46253911",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "the stage epic deleted since the tag: release",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/epics/e1.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "0ddbc3e428b7734e579387e293111905c714cb31",
+  "want": [
+   "release 1.3.0"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "the stage epic deleted, a draft of the next stage on the board: release",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/epics/e1.md"
+   ],
+   [
+    "epic",
+    "e2",
+    "status: draft",
+    "stage: v1.4.0"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "698d972353b052411879a878a07e46d811cf2a98",
+  "want": [
+   "release 1.3.0"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a stage epic on the board at status: done holds it",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: done",
+    "stage: v1.3.0"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "0d8c3f7ac0630f0b2626ec311d0099ab4f4f560d",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a malformed stage: holds the release",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: 1.3"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "753ce3d7402996192b92913710387ffa2a515c32",
+  "want": [
+   "patch 1.2.1",
+   "release-held: no valid stage, open epics: e1, patches only (e1's stage: '1.3' is not v<x.y.z>)"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a child epic with parent: and no stage: gives nothing",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: split"
+   ],
+   [
+    "epic",
+    "c1",
+    "status: active",
+    "parent: e1"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: c1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "c4eac8cff180ee502d2afd315f43f831b5ad4740",
+  "want": [],
+  "fixes_called": false
+ },
+ {
+  "name": "no stage above the tag gives nothing",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.2.0"
+   ],
+   [
+    "epic",
+    "e0",
+    "status: done",
+    "stage: v1.1.0"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "d9243b5ef9fd1df3ed85c89b3b2631369b3bc618",
+  "want": [],
+  "fixes_called": false
+ },
+ {
+  "name": "a staged story kept done since the tag",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "story",
+    "s0",
+    "status: done",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "2d70d343cb0340f7b35c27905fc18db69e27b467",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a staged story done at the tag already",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "story",
+    "s0",
+    "status: done",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "0bd572ff9ab515265058760dbeaac8d82c6827be",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a staged epic deleted here, not pushed, still on the base",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ],
+   [
+    "rm",
+    "docs/epics/e1.md"
+   ],
+   [
+    "commit"
+   ]
+  ],
+  "head": "ae77110093eba64acc83228ed1830fa6fddc96dd",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a stage: removed here, not committed, still on the base",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ],
+   [
+    "epic",
+    "e1",
+    "status: active"
+   ]
+  ],
+  "head": "ae77110093eba64acc83228ed1830fa6fddc96dd",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a stage: with an unmatched quote is malformed",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.2.0\""
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "f0447ad79fa97ed625d9b35de99ea5ff2a92cd05",
+  "want": [
+   "patch 1.2.1",
+   "release-held: no valid stage, open epics: e1, patches only (e1's stage: 'v1.2.0\"' is not v<x.y.z>)"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a stage one patch above the tag: no patch",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.2.1"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "f4f5cc29489e0d3f91587e00e7bbf4eaa51148d0",
+  "want": [
+   "held",
+   "release-held: v1.2.1, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a stage: with a trailing comment is its version",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0  # the release that ships it"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "0267cb37f292b58a689d3ef874bd75a90a50073c",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a deleted epic's malformed stage is ignored",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "epic",
+    "d1",
+    "status: active",
+    "stage: 1.3"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: d1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md",
+    "docs/epics/d1.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "633049742628ad41e78970ff9f6516585605fa08",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a deleted epic's stage holds its merged story",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "epic",
+    "d1",
+    "status: active",
+    "stage: v1.4.0"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: d1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md",
+    "docs/epics/d1.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "2504e6447f67f2231eb88c64c6faef04840378ad",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a deleted epic is S, and none of it is left: release",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.4.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "epic",
+    "d1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: d1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md",
+    "docs/epics/d1.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "d1d19dddda40da3cc16af18623e0b75929475d98",
+  "want": [
+   "release 1.3.0"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a staged epic 8 deep up the chain: staged work",
+  "steps": [
+   [
+    "epic",
+    "c1",
+    "status: active",
+    "parent: c2"
+   ],
+   [
+    "epic",
+    "c2",
+    "status: active",
+    "parent: c3"
+   ],
+   [
+    "epic",
+    "c3",
+    "status: active",
+    "parent: c4"
+   ],
+   [
+    "epic",
+    "c4",
+    "status: active",
+    "parent: c5"
+   ],
+   [
+    "epic",
+    "c5",
+    "status: active",
+    "parent: c6"
+   ],
+   [
+    "epic",
+    "c6",
+    "status: active",
+    "parent: c7"
+   ],
+   [
+    "epic",
+    "c7",
+    "status: active",
+    "parent: c8"
+   ],
+   [
+    "epic",
+    "c8",
+    "status: split",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: c1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "54981958899e035f3c21ddd1ecb03dd91aa8d45f",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: c8, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a staged epic 9 deep up the chain: not found",
+  "steps": [
+   [
+    "epic",
+    "c1",
+    "status: active",
+    "parent: c2"
+   ],
+   [
+    "epic",
+    "c2",
+    "status: active",
+    "parent: c3"
+   ],
+   [
+    "epic",
+    "c3",
+    "status: active",
+    "parent: c4"
+   ],
+   [
+    "epic",
+    "c4",
+    "status: active",
+    "parent: c5"
+   ],
+   [
+    "epic",
+    "c5",
+    "status: active",
+    "parent: c6"
+   ],
+   [
+    "epic",
+    "c6",
+    "status: active",
+    "parent: c7"
+   ],
+   [
+    "epic",
+    "c7",
+    "status: active",
+    "parent: c8"
+   ],
+   [
+    "epic",
+    "c8",
+    "status: active",
+    "parent: c9"
+   ],
+   [
+    "epic",
+    "c9",
+    "status: split",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: c1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "4521cec553ad01a705408fbb458c4571c6bb005f",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: c9, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a parent: cycle ends",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "epic",
+    "a1",
+    "status: active",
+    "parent: a2"
+   ],
+   [
+    "epic",
+    "a2",
+    "status: active",
+    "parent: a1"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: a1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "64c604f76cad6299a9bfcab8c2f64f4f75371555",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "malformed stages named once each, in board order",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: 1.3"
+   ],
+   [
+    "epic",
+    "f1",
+    "status: active",
+    "stage: v1"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ],
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: 1.4"
+   ]
+  ],
+  "head": "8bf465aeda52f5e46914119deaf6fcade58d860d",
+  "want": [
+   "patch 1.2.1",
+   "release-held: no valid stage, open epics: e1 f1, patches only (e1's stage: '1.4' is not v<x.y.z>) (f1's stage: 'v1' is not v<x.y.z>)"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "the lowest stage above the tag",
+  "steps": [
+   [
+    "epic",
+    "a1",
+    "status: active",
+    "stage: v1.10.0"
+   ],
+   [
+    "epic",
+    "b1",
+    "status: draft",
+    "stage: v1.9.0"
+   ],
+   [
+    "epic",
+    "c1",
+    "status: done",
+    "stage: v1.2.0"
+   ],
+   [
+    "epic",
+    "d1",
+    "status: draft",
+    "stage: v1.9.0"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "0dc3673a17231a700eba73441116af22edf9cc7a",
+  "want": [
+   "patch 1.2.1",
+   "release-held: v1.9.0, open epics: b1 d1, patches only"
+  ],
+  "fixes_called": true
+ },
+ {
+  "name": "a parent: that cannot be read holds the release",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "epic",
+    "c1",
+    "status: active",
+    "parent: [unread]"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "b7972a3c11e9e41a3a7f2e95256430f20521e063",
+  "want": [
+   "held",
+   "release-held: an epic's parent: or a merged story's epic: could not be read, so no release is named"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a deleted story whose epic: cannot be read holds the release",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: [unread]"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "efebd72ce7a3e62f44d8547f69c313c59002e01e",
+  "want": [
+   "held",
+   "release-held: an epic's parent: or a merged story's epic: could not be read, so no release is named"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a kept done story whose epic: cannot be read is staged work",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "story",
+    "s0",
+    "status: done",
+    "kind: code",
+    "epic: [unread]"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "c918feb5da9d840829e990d63171b830f19b044c",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a parent: list read through slug_list",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: split",
+    "stage: v1.3.0"
+   ],
+   [
+    "epic",
+    "c1",
+    "status: active",
+    "parent: [e1, x1]"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: c1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "39b62418ffd44a91ae86f1de770ad03472b18dbe",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a parent: with a trailing pipe, read as bash's read takes it",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "epic",
+    "c1",
+    "status: active",
+    "parent: e1|"
+   ],
+   [
+    "story",
+    "s0",
+    "status: ready",
+    "kind: code",
+    "epic: c1"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "tag"
+   ],
+   [
+    "rm",
+    "docs/stories/s0.md"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "03479a57a3d8db18a4e0df79f22acfbc52b1474a",
+  "want": [
+   "held",
+   "release-held: v1.3.0, open epics: e1, patches only"
+  ],
+  "fixes_called": false
+ },
+ {
+  "name": "a tag that is not x.y.z gives nothing",
+  "tag": "v1.2",
+  "steps": [
+   [
+    "epic",
+    "e1",
+    "status: active",
+    "stage: v1.3.0"
+   ],
+   [
+    "story",
+    "s1",
+    "status: review",
+    "kind: code",
+    "epic: e1"
+   ],
+   [
+    "write",
+    "bin/x",
+    "x"
+   ],
+   [
+    "commit"
+   ],
+   [
+    "push"
+   ]
+  ],
+  "head": "ae77110093eba64acc83228ed1830fa6fddc96dd",
+  "want": [],
+  "fixes_called": false
+ }
+]

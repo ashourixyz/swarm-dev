@@ -206,6 +206,31 @@ board_snap_read() {
   [[ -z "${!n+x}" ]] || printf '%s\n' "${!n}"
 }
 
+# board_snap_records <key>... — the report's snapshot as lines a release form of the binary reads on
+# stdin (release_reader --snap), so its get_fm answers from the read report_start took, as
+# board_snap_read does here: for each file `board epics` and `board stories` list and each plain-name
+# <key> board_snap_read G answers for, one line `<e|s> <file name> <key>`, a tab, then the value (empty
+# for a key the file had none of). A file the snapshot left out has no line, and the binary reads it.
+# Prints nothing with no live snapshot (board_snap_live), as after this process's own board-state write
+# made the mark. Builtins only, as board_snap_read: it starts no process.
+board_snap_records() {
+  board_snap_live || return 0
+  local d f k n
+  for d in epics stories; do
+    for f in "${BOARD}/${d}"/*.md; do
+      [[ -e "${f}" && "${f##*/}" != README.md ]] || continue
+      board_snap_var "${d:0:1}" "${f##*/}" || continue
+      n="${BOARD_SNAP_VAR}"
+      [[ -n "${!n:-}" ]] || continue
+      for k in "$@"; do
+        [[ "${k}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+        n="${BOARD_SNAP_VAR}__G_${k}"
+        printf '%s %s %s\t%s\n' "${d:0:1}" "${f##*/}" "${k}" "${!n-}"
+      done
+    done
+  done
+}
+
 # board_snap_drop — end the snapshot in this shell: its variables go, and every read goes to the files.
 board_snap_drop() {
   BOARD_SNAP=""
@@ -1209,8 +1234,12 @@ idle_lines() {
   while IFS= read -r f; do
     if buildable_story "${f}"; then return 0; fi
   done < <(board stories)
+  # With no binary there is nothing to offer and no warning, as for next's front lines. A binary that
+  # starts and fails is a read that failed: its own line, then a warning, and no finding is offered.
+  binary_exe > /dev/null 2>&1 || return 0
   # sed, not head: head can exit before the writers finish, and the broken pipe fails under pipefail.
-  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" | sed -n "1,${IDLE_CANDIDATES}p")"
+  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" | sed -n "1,${IDLE_CANDIDATES}p")" \
+    || { echo "warning: the out-of-scope findings could not be read (exit $?), so no idle finding is offered" >&2; return 0; }
   [[ -n "${found}" ]] || return 0
   echo "idle: \"$(basename "${PROJECT_DIR}")\""
   printf '%s\n' "${found}" | awk '{ sub(/\t/, " finding: "); print "  " $0 }'
@@ -1787,6 +1816,22 @@ board_excludes() {
   rel="$(board_rel)"
   if [[ ${BOARD_IN_REPO} == 1 && -n "${rel}" ]]; then echo ":(exclude)${rel}"
   else while IFS= read -r q; do echo ":(exclude)${q}"; done < <(board_paths); fi
+}
+
+# release_reader [--snap] <form> <arg>... — run the binary's `_reader <form>`, a release form, as
+# `_reader <form> <non-fix wait> <report deadline> <report seconds> <arg>... -- <board_excludes' lines>`:
+# SWARM_NON_FIX_WAIT (empty when unset), REPORT_END (- outside a report) and REPORT_SECONDS, which the
+# binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. SWARM_GH_CACHE and
+# SWARM_GH_FRESH (SWARM_GH_FRESH, else GH_FRESH) are exported as non_fix_cache exports them. stdin is
+# /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
+# and returns its exit code. No caller yet.
+release_reader() {
+  local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=()
+  if [[ "${1:-}" == --snap ]]; then in=/dev/stdin; shift; fi
+  while IFS= read -r q; do ex+=("${q}"); done < <(board_excludes)
+  # Assignments before a function call are exported to what it runs, for that call alone.
+  SWARM_GH_CACHE="${GH_CACHE:-}" SWARM_GH_FRESH="${fresh}" \
+    binary_run _reader "$1" "${SWARM_NON_FIX_WAIT:-}" "${REPORT_END:--}" "${REPORT_SECONDS}" "${@:2}" -- ${ex[@]+"${ex[@]}"} < "${in}"
 }
 
 # release_stage <tag> <base> — which release the commits since <tag> (v<x.y.z>) on origin/<base> make,

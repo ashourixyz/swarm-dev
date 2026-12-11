@@ -849,9 +849,12 @@ AGENTS_LOG="${PROJECT_DIR}/.swarm/agents.tsv"
 # shellcheck disable=SC2034 # read in another file
 SESSIONS_DIR="${PROJECT_DIR}/.swarm/sessions"
 
-# session_for_pane <pane> — the Claude session id herdr reports for the agent in <pane>, or nothing.
+# session_for_pane <pane> — the Claude session id herdr reports for the agent in <pane>, or nothing:
+# the binary's _session-for-pane entry (cmd/swarm/session_for_pane.go), which reads herdr's agent list
+# within its sessionForPaneBound. The subshell holds binary_run's die when there is no binary, so the
+# || true keeps a caller under set -e going with nothing, as when herdr fails or the list cannot be read.
 session_for_pane() {
-  herdr agent list 2>/dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" 2>/dev/null || true
+  ( binary_run _session-for-pane "$1" ) 2>/dev/null || true
 }
 
 # recorded_session <name> — <name>'s Claude session id as agents.tsv recorded it (the binary's
@@ -1033,13 +1036,9 @@ record_incident() {
 }
 
 # story_text <slug> — the story file on the board or, once a merge deleted it, its last version in
-# the board's git history; nothing when neither has it.
-story_text() {
-  local f="${BOARD}/stories/$1.md" c
-  if [[ -f "${f}" ]]; then cat "${f}"; return; fi
-  c="$(git -C "${BOARD}" log --diff-filter=D -1 --format=%H -- "stories/$1.md" 2>/dev/null)" || return 0
-  [[ -z "${c}" ]] || git -C "${BOARD}" show "${c}^:./stories/$1.md" 2>/dev/null || true
-}
+# the board's git history; nothing when neither has it, or when git fails. The binary's _story-text
+# entry reads it (internal/storytext), bounding each git run.
+story_text() { binary_run _story-text "$1"; }
 
 # PROMPT_TIMEOUT_MS: how long a prompt has to be taken up (deliver_prompt), and a /goal to show in
 # the session log (send_goal). SLOW_PROMPT_TIMEOUT_MS: how long start_agent gives a fable brief in all,
