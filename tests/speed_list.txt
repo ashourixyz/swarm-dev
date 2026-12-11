@@ -44,6 +44,7 @@ hook_stop_agent
 hook_stop_kept
 login_expired
 longest_child
+moved
 mtime
 next
 next_board
@@ -61,6 +62,7 @@ screen_tell_typed
 session_state_waiting
 session_took_log
 sign_clean
+stage_next_held
 stall_skipped
 status
 status_board
