@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -161,7 +163,7 @@ func TestUnblockStopped(t *testing.T) {
 		t.Errorf("a state file was written for free past the deadline")
 	}
 	empty, eboard := unblockTestProject(t)
-	code, out, errs = unblockTestRun(empty, eboard, "unblock")
+	code, _, errs = unblockTestRun(empty, eboard, "unblock")
 	if want := "swarm: unblock: stopped after 0s at the board (its scan)\n"; code != unblockFailed || errs != want {
 		t.Errorf("an empty board past the deadline: exit %d, stderr %q; want %d, %q", code, errs, unblockFailed, want)
 	}
@@ -238,20 +240,29 @@ func TestUnblockDeadlineRepo(t *testing.T) {
 	}
 }
 
+// holdStopsChildVar, set to 1, makes TestHoldStops the child that runs holdStops: a fresh process,
+// as another test in this binary may have run ignoreStops, which leaves the stops ignored for good.
+const holdStopsChildVar = "UNBLOCK_TEST_HOLD_STOPS_CHILD"
+
 // TestHoldStops: a TERM that comes during a held write is caught, not acted on, and given back once
-// the write ends; a write with none gives nil. If the signal is dropped, or not held (the test process
-// would die), this goes red.
+// the write ends; a write with none gives nil. If the signal is dropped, or not held (the child would
+// die by it), this goes red.
 func TestHoldStops(t *testing.T) {
-	got := holdStops(func() {
-		if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(200 * time.Millisecond)
-	})
-	if got != syscall.SIGTERM {
-		t.Errorf("holdStops gave %v, want SIGTERM", got)
+	if os.Getenv(holdStopsChildVar) == "1" {
+		got := holdStops(func() {
+			_ = syscall.Kill(syscall.Getpid(), syscall.SIGTERM)
+			time.Sleep(200 * time.Millisecond)
+		})
+		none := holdStops(func() {})
+		fmt.Printf("held %v, then %v\n", got, none)
+		return
 	}
-	if got := holdStops(func() {}); got != nil {
-		t.Errorf("holdStops with no signal gave %v, want nil", got)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestHoldStops$")
+	cmd.Env = append(os.Environ(), holdStopsChildVar+"=1")
+	out, err := cmd.CombinedOutput()
+	if want := "held terminated, then <nil>"; err != nil || !strings.Contains(string(out), want) {
+		t.Errorf("the child ended %v with %q; want exit 0 and %q", err, out, want)
 	}
 }
