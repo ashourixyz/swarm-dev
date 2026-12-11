@@ -1,0 +1,10 @@
+2026-05-01T00:00:00Z	close	conduct-e-gone	w1:p1	ok
+2026-06-01T00:00:05Z	close	conduct-e-gone	w1:p1	refused: busy
+2026-06-01T00:00:05Z	close	conduct-e-collected	w1:p1	ok ~~ version=0.44.0
+2026-06-01T00:00:00Z	close-when-idle	conduct-e-idleclosed	w1:p1	closed by close_idle_wait
+2026-06-01T00:00:09Z	close-when-idle	conduct-e-idlebusy	w1:p1	not closed: busy
+2026-06-02T00:00:00Z	close:stalled	conduct-e-colon	w1:p1	ok
+2026-06-02T00:00:00Z	closex	conduct-e-closex	w1:p1	ok
+2026-06-03T00:00:00Z	close	conduct-e-short
+2026-06-01T00:00:00Z	close	conduct-e-same	w1:p1	ok
+2026-06-01T00:00:01Z	close	conduct-backlog-proj-abc123	w1:p1	ok
