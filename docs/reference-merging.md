@@ -1200,13 +1200,18 @@ new agent under the same name, in another pane or with another session (its cond
 again), upgrade moves the new one and counts it as moved. It drops the name from the
 `skipped (closed):` line and says so on a `<name>: a new agent in pane <pane> took its name after it
 was skipped as closed, so it is moved` line.
+upgrade also skips an agent whose story or epic has left the board.
+A builder or review agent whose story file is gone, and a conductor whose epic has no file and no story, is left off the `will move:` line, and is never waited on, sent a key or resumed.
+Each is logged once as `skipped (story gone): <name>`, ahead of that line.
+It counts as neither moved nor left, so a run that moves every other agent exits 0.
+An agent of any other role, such as a planner, has no story and is never skipped this way.
 A builder also waits while its story's review agent (`review-<slug>`), which reviews its PR, is a
 Claude agent on the old version that is not idle. The review agent is restarted once it is idle, as
 any agent is. One left on the old version (its restart failed) still holds its builder while it is
 busy. One still busy at the end of the wait is named as left, and so is its builder, with the reason
 `its review agent review-<slug> stayed busy`; so is a builder its review agent held in the last
 round, though that agent reads idle by the end. A codex review agent holds nothing, and neither does
-a review agent skipped as closed.
+a review agent skipped as closed or as its story gone.
 A restart sends ctrl+c twice at once (Claude Code exits only on a second press right after the first) until
 claude exits. It then starts claude again in the same pane: a fresh allowlisted environment whose
 `PATH` starts at the new version's `bin/` (an older plugin root's is dropped), and `claude --resume
@@ -1407,6 +1412,7 @@ to the steps after it. An epic on the board whose `stage:` is not
 release only when `next` prints it. A board where no epic has `stage:`
 reads no stages, so its release is a patch or a minor, as above. So does a
 board outside the project's repo, since git can't list its deleted epics.
+When `next` cannot read an epic or story file on the board, it names no release, and its `release-held:` line says which read failed.
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the

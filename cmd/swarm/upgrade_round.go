@@ -16,7 +16,12 @@ import (
 const (
 	upgradeRoundStories    = "stories"
 	upgradeRoundUnanswered = "unanswered"
+	upgradeRoundGone       = "gone"
 )
+
+// upgradeRoundGoneArgs is how many arguments the gone form takes after its name: <list> <stories>
+// <backlog-conductor>.
+const upgradeRoundGoneArgs = 3
 
 // upgradeRoundUnansweredArgs is how many arguments the unanswered form takes after its name: <dir>
 // <name> <round-ms>.
@@ -25,10 +30,18 @@ const upgradeRoundUnansweredArgs = 3
 // The board's story files, as bash's `board stories` lists them, and the front-matter key read.
 const (
 	upgradeRoundStoriesDir = "stories"
+	upgradeRoundEpicsDir   = "epics"
 	upgradeRoundStoryGlob  = "*.md"
 	upgradeRoundStoryExt   = ".md"
 	upgradeRoundReadme     = "README.md"
 	upgradeRoundEpicKey    = "epic"
+)
+
+// The fields of a line of the stories table (slug, builder, review agent, epic) and of the run's list
+// (name, pane, role, version).
+const (
+	upgradeRoundStoryFields = 4
+	upgradeRoundListFields  = 4
 )
 
 // upgradeRoundMark starts the file in the run's folder that holds when an agent first read unknown,
@@ -37,7 +50,7 @@ const (
 const upgradeRoundMark = "unanswered-"
 
 // upgradeRoundUsage is the line each refusal of a bad call ends with.
-const upgradeRoundUsage = "_upgrade-round takes stories, or unanswered <dir> <name> <round-ms>"
+const upgradeRoundUsage = "_upgrade-round takes stories, unanswered <dir> <name> <round-ms>, or gone <list> <stories> <backlog-conductor>"
 
 func init() {
 	// bash's upgrade_reread runs the stories form once a round, and upgrade_unanswered the unanswered form.
@@ -51,7 +64,11 @@ func init() {
 // `_upgrade-round unanswered <dir> <name> <round-ms>` is the bound on <name>, which has just read
 // unknown: the first time, it writes the time and a count of 1 to <dir>/unanswered-<name> and prints
 // nothing; each later time, it counts the read and prints the reason once upgraderound.Unanswered says
-// the bound has passed. Either form exits 0, 1 with
+// the bound has passed. `_upgrade-round gone <list> <stories> <backlog-conductor>` reads the run's
+// list (name, pane, role and version, tab-separated) and the table the stories form made, and prints
+// the name of each agent whose story or epic has left the board (upgraderound.Board.Gone), one a
+// line, in the list's order; it fails with 1 and one line when the board's stories folder cannot be
+// listed, so a board it cannot see skips no agent. Every form exits 0, 1 with
 // one line when a file cannot be read or written, and exitUsage with one line for a bad call.
 func upgradeRound(c *call) int {
 	if len(c.args) == 1 && c.args[0] == upgradeRoundStories {
@@ -59,6 +76,9 @@ func upgradeRound(c *call) int {
 	}
 	if len(c.args) == 1+upgradeRoundUnansweredArgs && c.args[0] == upgradeRoundUnanswered {
 		return upgradeRoundBound(c, c.args[1], c.args[2], c.args[3])
+	}
+	if len(c.args) == 1+upgradeRoundGoneArgs && c.args[0] == upgradeRoundGone {
+		return upgradeRoundGoneForm(c, c.args[1], c.args[2], c.args[3])
 	}
 	return c.die(exitUsage, upgradeRoundUsage+", and was given "+strconv.Quote(strings.Join(c.args, " ")))
 }
@@ -153,4 +173,56 @@ func upgradeRoundName(name string) bool {
 		}
 	}
 	return true
+}
+
+// upgradeRoundGoneForm is the gone form: the agents of the run's <list> whose story or epic is not in
+// the board's table <stories>, or in its epic files.
+func upgradeRoundGoneForm(c *call, list, stories, backlog string) int {
+	storiesDir := c.frame.board + "/" + upgradeRoundStoriesDir
+	if _, err := c.store.ReadDir(storiesDir); err != nil {
+		return c.die(1, "_upgrade-round: cannot list "+storiesDir+": "+err.Error())
+	}
+	epicsDir := c.frame.board + "/" + upgradeRoundEpicsDir
+	// Glob gives no paths and no error for a folder it cannot read, so read it first: only a folder that
+	// is not there (a board with no epics) may be treated as holding none.
+	if _, err := c.store.ReadDir(epicsDir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return c.die(1, "_upgrade-round: cannot list "+epicsDir+": "+err.Error())
+	}
+	epicFiles, err := c.store.Glob(epicsDir, upgradeRoundStoryGlob)
+	if err != nil {
+		return c.die(1, "_upgrade-round: cannot list "+epicsDir+": "+err.Error())
+	}
+	table, err := c.store.ReadFile(stories)
+	if err != nil {
+		return c.die(1, "_upgrade-round: cannot read "+stories+": "+err.Error())
+	}
+	agents, err := c.store.ReadFile(list)
+	if err != nil {
+		return c.die(1, "_upgrade-round: cannot read "+list+": "+err.Error())
+	}
+	board := upgraderound.Board{Backlog: backlog, BuilderRoles: strings.Fields(c.frame.builderRoles)}
+	for _, line := range strings.Split(string(table), "\n") {
+		if f := strings.Split(line, "\t"); len(f) == upgradeRoundStoryFields {
+			board.Rows = append(board.Rows, upgraderound.Row{Slug: f[0], Builder: f[1], Review: f[2], Epic: f[3]})
+		}
+	}
+	for _, item := range epicFiles {
+		if path.Base(item) != upgradeRoundReadme {
+			board.Epics = append(board.Epics, strings.TrimSuffix(path.Base(item), upgradeRoundStoryExt))
+		}
+	}
+	var b strings.Builder
+	for _, line := range strings.Split(string(agents), "\n") {
+		f := strings.Split(line, "\t")
+		if len(f) < upgradeRoundListFields || f[0] == "" {
+			continue
+		}
+		if board.Gone(upgraderound.Agent{Name: f[0], Role: f[2]}) {
+			b.WriteString(f[0] + "\n")
+		}
+	}
+	if _, err := c.stdout.Write([]byte(b.String())); err != nil {
+		return 1
+	}
+	return 0
 }
