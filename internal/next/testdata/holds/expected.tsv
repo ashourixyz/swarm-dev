@@ -1,0 +1,426 @@
+human	agent_work_left	e-draft	false
+human	agent_work_left_count	e-draft	0
+human	agent_work_left	e-later	false
+human	agent_work_left_count	e-later	0
+human	agent_work_left	e-lead	false
+human	agent_work_left_count	e-lead	0
+human	agent_work_left	w-agentdep	true
+human	agent_work_left_count	w-agentdep	2
+human	agent_work_left	w-chain	false
+human	agent_work_left_count	w-chain	0
+human	agent_work_left	w-cycle	false
+human	agent_work_left_count	w-cycle	0
+human	agent_work_left	w-done	true
+human	agent_work_left_count	w-done	1
+human	agent_work_left	w-epicdep	true
+human	agent_work_left_count	w-epicdep	1
+human	agent_work_left	w-fix	true
+human	agent_work_left_count	w-fix	2
+human	agent_work_left	w-gone	true
+human	agent_work_left_count	w-gone	1
+human	agent_work_left	w-hand	false
+human	agent_work_left_count	w-hand	0
+human	agent_work_left	w-lead	false
+human	agent_work_left_count	w-lead	0
+human	agent_work_left	w-ready	true
+human	agent_work_left_count	w-ready	1
+human	agent_work_left	w-reopen	false
+human	agent_work_left_count	w-reopen	0
+human	agent_work_left	w-rev-again	true
+human	agent_work_left_count	w-rev-again	1
+human	agent_work_left	w-rev-costs	false
+human	agent_work_left_count	w-rev-costs	0
+human	agent_work_left	w-rev-grant	true
+human	agent_work_left_count	w-rev-grant	2
+human	agent_work_left	w-rev-kept	true
+human	agent_work_left_count	w-rev-kept	1
+human	agent_work_left	w-rev-keptnone	false
+human	agent_work_left_count	w-rev-keptnone	0
+human	agent_work_left	w-rev-many	false
+human	agent_work_left_count	w-rev-many	0
+human	agent_work_left	w-rev-none	false
+human	agent_work_left_count	w-rev-none	0
+human	agent_work_left	w-rev-refused	false
+human	agent_work_left_count	w-rev-refused	0
+human	agent_work_left	-	true
+human	agent_work_left_count	-	2
+human	review_agent_owns	-	rk-1\nra-1\nrg-1\nrx-merged
+human	blocking_leads	-	also: lead lead-a blocks ag-a1 ag-a2 wl-1\nalso: lead lead-b blocks ag-b1\nalso: lead lead-typo blocks ag-typo
+human	by_hand_blocked	ag-a1	false
+human	lead_held	ag-a1	true
+human	reopened_ready	ag-a1	false
+human	epic_held	ag-a1	false
+human	merge_refused	ag-a1	false
+human	note_group	ag-a1 e-lead	e-lead
+human	by_hand_blocked	ag-a2	false
+human	lead_held	ag-a2	true
+human	reopened_ready	ag-a2	false
+human	epic_held	ag-a2	false
+human	merge_refused	ag-a2	false
+human	note_group	ag-a2 e-lead	e-lead
+human	by_hand_blocked	ag-aft	false
+human	lead_held	ag-aft	true
+human	reopened_ready	ag-aft	false
+human	epic_held	ag-aft	false
+human	merge_refused	ag-aft	false
+human	note_group	ag-aft e-lead	e-lead
+human	by_hand_blocked	ag-b1	false
+human	lead_held	ag-b1	true
+human	reopened_ready	ag-b1	false
+human	epic_held	ag-b1	false
+human	merge_refused	ag-b1	false
+human	note_group	ag-b1 	-
+human	by_hand_blocked	ag-draft	false
+human	lead_held	ag-draft	true
+human	reopened_ready	ag-draft	false
+human	epic_held	ag-draft	true
+human	merge_refused	ag-draft	false
+human	note_group	ag-draft e-draft	e-draft
+human	by_hand_blocked	ag-esc	false
+human	lead_held	ag-esc	true
+human	reopened_ready	ag-esc	false
+human	epic_held	ag-esc	false
+human	merge_refused	ag-esc	false
+human	note_group	ag-esc e-lead	e-lead
+human	by_hand_blocked	ag-hand	true
+human	lead_held	ag-hand	true
+human	reopened_ready	ag-hand	false
+human	epic_held	ag-hand	false
+human	merge_refused	ag-hand	false
+human	note_group	ag-hand e-lead	e-lead
+human	by_hand_blocked	ag-later	false
+human	lead_held	ag-later	true
+human	reopened_ready	ag-later	false
+human	epic_held	ag-later	true
+human	merge_refused	ag-later	false
+human	note_group	ag-later e-later	e-later
+human	by_hand_blocked	ag-ll	false
+human	lead_held	ag-ll	true
+human	reopened_ready	ag-ll	false
+human	epic_held	ag-ll	false
+human	merge_refused	ag-ll	false
+human	note_group	ag-ll e-lead	e-lead
+human	by_hand_blocked	ag-typo	false
+human	lead_held	ag-typo	true
+human	reopened_ready	ag-typo	false
+human	epic_held	ag-typo	false
+human	merge_refused	ag-typo	false
+human	note_group	ag-typo e-lead	e-lead
+human	by_hand_blocked	bl-1	false
+human	lead_held	bl-1	false
+human	reopened_ready	bl-1	false
+human	epic_held	bl-1	false
+human	merge_refused	bl-1	false
+human	note_group	bl-1 	-
+human	by_hand_blocked	cy-a	false
+human	lead_held	cy-a	true
+human	reopened_ready	cy-a	false
+human	epic_held	cy-a	false
+human	merge_refused	cy-a	false
+human	note_group	cy-a w-cycle	w-cycle
+human	by_hand_blocked	cy-b	false
+human	lead_held	cy-b	true
+human	reopened_ready	cy-b	false
+human	epic_held	cy-b	false
+human	merge_refused	cy-b	false
+human	note_group	cy-b w-cycle	w-cycle
+human	by_hand_blocked	done-1	false
+human	lead_held	done-1	false
+human	reopened_ready	done-1	false
+human	epic_held	done-1	false
+human	merge_refused	done-1	false
+human	note_group	done-1 w-done	w-done
+human	by_hand_blocked	fix-main-aaa1111	false
+human	lead_held	fix-main-aaa1111	false
+human	reopened_ready	fix-main-aaa1111	false
+human	epic_held	fix-main-aaa1111	false
+human	merge_refused	fix-main-aaa1111	false
+human	note_group	fix-main-aaa1111 	w-fix
+human	fix_main_owner	fix-main-aaa1111	w-fix
+human	by_hand_blocked	fix-main-bbb2222	false
+human	lead_held	fix-main-bbb2222	false
+human	reopened_ready	fix-main-bbb2222	false
+human	epic_held	fix-main-bbb2222	false
+human	merge_refused	fix-main-bbb2222	false
+human	note_group	fix-main-bbb2222 	-
+human	fix_main_owner	fix-main-bbb2222	
+human	by_hand_blocked	fix-main-ccc3333	false
+human	lead_held	fix-main-ccc3333	false
+human	reopened_ready	fix-main-ccc3333	false
+human	epic_held	fix-main-ccc3333	false
+human	merge_refused	fix-main-ccc3333	false
+human	note_group	fix-main-ccc3333 	w-fix
+human	fix_main_owner	fix-main-ccc3333	w-fix
+human	by_hand_blocked	fix-main-ddd4444	false
+human	lead_held	fix-main-ddd4444	false
+human	reopened_ready	fix-main-ddd4444	false
+human	epic_held	fix-main-ddd4444	false
+human	merge_refused	fix-main-ddd4444	false
+human	note_group	fix-main-ddd4444 	-
+human	fix_main_owner	fix-main-ddd4444	-
+human	by_hand_blocked	fix-main-eee5555	false
+human	lead_held	fix-main-eee5555	false
+human	reopened_ready	fix-main-eee5555	false
+human	epic_held	fix-main-eee5555	false
+human	merge_refused	fix-main-eee5555	false
+human	note_group	fix-main-eee5555 	-
+human	fix_main_owner	fix-main-eee5555	
+human	by_hand_blocked	fix-main-fff6666	false
+human	lead_held	fix-main-fff6666	false
+human	reopened_ready	fix-main-fff6666	false
+human	epic_held	fix-main-fff6666	false
+human	merge_refused	fix-main-fff6666	false
+human	note_group	fix-main-fff6666 w-fix	w-fix
+human	fix_main_owner	fix-main-fff6666	w-fix
+human	by_hand_blocked	lead-a	false
+human	lead_held	lead-a	false
+human	reopened_ready	lead-a	false
+human	epic_held	lead-a	false
+human	merge_refused	lead-a	false
+human	note_group	lead-a e-lead	e-lead
+human	by_hand_blocked	lead-aft	false
+human	lead_held	lead-aft	false
+human	reopened_ready	lead-aft	false
+human	epic_held	lead-aft	false
+human	merge_refused	lead-aft	false
+human	note_group	lead-aft e-lead	e-lead
+human	by_hand_blocked	lead-b	true
+human	lead_held	lead-b	true
+human	reopened_ready	lead-b	false
+human	epic_held	lead-b	false
+human	merge_refused	lead-b	false
+human	note_group	lead-b e-lead	e-lead
+human	by_hand_blocked	lead-c	false
+human	lead_held	lead-c	true
+human	reopened_ready	lead-c	false
+human	epic_held	lead-c	false
+human	merge_refused	lead-c	false
+human	note_group	lead-c e-lead	e-lead
+human	by_hand_blocked	lead-esc	false
+human	lead_held	lead-esc	false
+human	reopened_ready	lead-esc	false
+human	epic_held	lead-esc	false
+human	merge_refused	lead-esc	false
+human	note_group	lead-esc e-lead	e-lead
+human	by_hand_blocked	lead-later	false
+human	lead_held	lead-later	false
+human	reopened_ready	lead-later	false
+human	epic_held	lead-later	true
+human	merge_refused	lead-later	false
+human	note_group	lead-later e-later	e-later
+human	by_hand_blocked	lead-typo	false
+human	lead_held	lead-typo	false
+human	reopened_ready	lead-typo	false
+human	epic_held	lead-typo	false
+human	merge_refused	lead-typo	false
+human	note_group	lead-typo e-lead	e-lead
+human	by_hand_blocked	ra-1	false
+human	lead_held	ra-1	false
+human	reopened_ready	ra-1	false
+human	epic_held	ra-1	false
+human	merge_refused	ra-1	false
+human	note_group	ra-1 w-rev-again	w-rev-again
+human	by_hand_blocked	rc-1	false
+human	lead_held	rc-1	false
+human	reopened_ready	rc-1	false
+human	epic_held	rc-1	false
+human	merge_refused	rc-1	false
+human	note_group	rc-1 w-rev-costs	w-rev-costs
+human	by_hand_blocked	rf-1	false
+human	lead_held	rf-1	false
+human	reopened_ready	rf-1	false
+human	epic_held	rf-1	false
+human	merge_refused	rf-1	true
+human	note_group	rf-1 w-rev-refused	w-rev-refused
+human	by_hand_blocked	rg-1	false
+human	lead_held	rg-1	false
+human	reopened_ready	rg-1	false
+human	epic_held	rg-1	false
+human	merge_refused	rg-1	false
+human	note_group	rg-1 w-rev-grant	w-rev-grant
+human	by_hand_blocked	rk-1	false
+human	lead_held	rk-1	false
+human	reopened_ready	rk-1	false
+human	epic_held	rk-1	false
+human	merge_refused	rk-1	false
+human	note_group	rk-1 w-rev-kept	w-rev-kept
+human	by_hand_blocked	rk-2	false
+human	lead_held	rk-2	false
+human	reopened_ready	rk-2	false
+human	epic_held	rk-2	false
+human	merge_refused	rk-2	false
+human	note_group	rk-2 w-rev-keptnone	w-rev-keptnone
+human	by_hand_blocked	rm-1	false
+human	lead_held	rm-1	false
+human	reopened_ready	rm-1	false
+human	epic_held	rm-1	false
+human	merge_refused	rm-1	false
+human	note_group	rm-1 w-rev-many	w-rev-many
+human	by_hand_blocked	rn-1	false
+human	lead_held	rn-1	false
+human	reopened_ready	rn-1	false
+human	epic_held	rn-1	false
+human	merge_refused	rn-1	false
+human	note_group	rn-1 w-rev-none	w-rev-none
+human	by_hand_blocked	rx-hand	false
+human	lead_held	rx-hand	false
+human	reopened_ready	rx-hand	false
+human	epic_held	rx-hand	false
+human	merge_refused	rx-hand	true
+human	note_group	rx-hand w-rev-refused	w-rev-refused
+human	by_hand_blocked	rx-merged	false
+human	lead_held	rx-merged	false
+human	reopened_ready	rx-merged	false
+human	epic_held	rx-merged	false
+human	merge_refused	rx-merged	false
+human	note_group	rx-merged w-rev-grant	w-rev-grant
+human	by_hand_blocked	rx-ticket	false
+human	lead_held	rx-ticket	false
+human	reopened_ready	rx-ticket	false
+human	epic_held	rx-ticket	false
+human	merge_refused	rx-ticket	true
+human	note_group	rx-ticket w-rev-refused	w-rev-refused
+human	by_hand_blocked	rx-unconf	false
+human	lead_held	rx-unconf	false
+human	reopened_ready	rx-unconf	false
+human	epic_held	rx-unconf	false
+human	merge_refused	rx-unconf	true
+human	note_group	rx-unconf w-rev-refused	w-rev-refused
+human	by_hand_blocked	rx-user	false
+human	lead_held	rx-user	false
+human	reopened_ready	rx-user	false
+human	epic_held	rx-user	false
+human	merge_refused	rx-user	true
+human	note_group	rx-user w-rev-refused	w-rev-refused
+human	by_hand_blocked	wa-1	false
+human	lead_held	wa-1	false
+human	reopened_ready	wa-1	false
+human	epic_held	wa-1	false
+human	merge_refused	wa-1	false
+human	note_group	wa-1 w-agentdep	w-agentdep
+human	by_hand_blocked	wa-2	false
+human	lead_held	wa-2	false
+human	reopened_ready	wa-2	false
+human	epic_held	wa-2	false
+human	merge_refused	wa-2	false
+human	note_group	wa-2 w-agentdep	w-agentdep
+human	by_hand_blocked	wc-1	false
+human	lead_held	wc-1	true
+human	reopened_ready	wc-1	false
+human	epic_held	wc-1	false
+human	merge_refused	wc-1	false
+human	note_group	wc-1 w-chain	w-chain
+human	by_hand_blocked	wd-1	false
+human	lead_held	wd-1	false
+human	reopened_ready	wd-1	false
+human	epic_held	wd-1	false
+human	merge_refused	wd-1	false
+human	note_group	wd-1 w-done	w-done
+human	by_hand_blocked	we-1	false
+human	lead_held	we-1	false
+human	reopened_ready	we-1	false
+human	epic_held	we-1	false
+human	merge_refused	we-1	false
+human	note_group	we-1 w-epicdep	w-epicdep
+human	by_hand_blocked	wg-1	false
+human	lead_held	wg-1	false
+human	reopened_ready	wg-1	false
+human	epic_held	wg-1	false
+human	merge_refused	wg-1	false
+human	note_group	wg-1 w-gone	w-gone
+human	by_hand_blocked	wh-1	false
+human	lead_held	wh-1	true
+human	reopened_ready	wh-1	false
+human	epic_held	wh-1	false
+human	merge_refused	wh-1	false
+human	note_group	wh-1 w-hand	w-hand
+human	by_hand_blocked	wl-1	false
+human	lead_held	wl-1	true
+human	reopened_ready	wl-1	false
+human	epic_held	wl-1	false
+human	merge_refused	wl-1	false
+human	note_group	wl-1 w-lead	w-lead
+human	by_hand_blocked	wr-1	false
+human	lead_held	wr-1	false
+human	reopened_ready	wr-1	true
+human	epic_held	wr-1	false
+human	merge_refused	wr-1	false
+human	note_group	wr-1 w-reopen	w-reopen
+human	by_hand_blocked	wr-2	false
+human	lead_held	wr-2	true
+human	reopened_ready	wr-2	false
+human	epic_held	wr-2	false
+human	merge_refused	wr-2	false
+human	note_group	wr-2 w-reopen	w-reopen
+human	by_hand_blocked	wr-rev	false
+human	lead_held	wr-rev	false
+human	reopened_ready	wr-rev	false
+human	epic_held	wr-rev	false
+human	merge_refused	wr-rev	false
+human	note_group	wr-rev w-reopen	w-reopen
+human	by_hand_blocked	wy-1	false
+human	lead_held	wy-1	false
+human	reopened_ready	wy-1	false
+human	epic_held	wy-1	false
+human	merge_refused	wy-1	false
+human	note_group	wy-1 w-ready	w-ready
+human	by_hand_blocked	wy-done	false
+human	lead_held	wy-done	false
+human	reopened_ready	wy-done	false
+human	epic_held	wy-done	false
+human	merge_refused	wy-done	false
+human	note_group	wy-done w-ready	w-ready
+human	by_hand_blocked	wy-lead	false
+human	lead_held	wy-lead	false
+human	reopened_ready	wy-lead	false
+human	epic_held	wy-lead	false
+human	merge_refused	wy-lead	false
+human	note_group	wy-lead w-ready	w-ready
+human	fix_main_owner	wy-1	
+agent	agent_work_left	e-draft	false
+agent	agent_work_left_count	e-draft	0
+agent	agent_work_left	e-later	false
+agent	agent_work_left_count	e-later	0
+agent	agent_work_left	e-lead	false
+agent	agent_work_left_count	e-lead	0
+agent	agent_work_left	w-agentdep	true
+agent	agent_work_left_count	w-agentdep	2
+agent	agent_work_left	w-chain	false
+agent	agent_work_left_count	w-chain	0
+agent	agent_work_left	w-cycle	false
+agent	agent_work_left_count	w-cycle	0
+agent	agent_work_left	w-done	true
+agent	agent_work_left_count	w-done	1
+agent	agent_work_left	w-epicdep	true
+agent	agent_work_left_count	w-epicdep	1
+agent	agent_work_left	w-fix	true
+agent	agent_work_left_count	w-fix	2
+agent	agent_work_left	w-gone	true
+agent	agent_work_left_count	w-gone	1
+agent	agent_work_left	w-hand	false
+agent	agent_work_left_count	w-hand	0
+agent	agent_work_left	w-lead	false
+agent	agent_work_left_count	w-lead	0
+agent	agent_work_left	w-ready	true
+agent	agent_work_left_count	w-ready	1
+agent	agent_work_left	w-reopen	true
+agent	agent_work_left_count	w-reopen	1
+agent	agent_work_left	w-rev-again	true
+agent	agent_work_left_count	w-rev-again	1
+agent	agent_work_left	w-rev-costs	false
+agent	agent_work_left_count	w-rev-costs	0
+agent	agent_work_left	w-rev-grant	true
+agent	agent_work_left_count	w-rev-grant	2
+agent	agent_work_left	w-rev-kept	true
+agent	agent_work_left_count	w-rev-kept	1
+agent	agent_work_left	w-rev-keptnone	false
+agent	agent_work_left_count	w-rev-keptnone	0
+agent	agent_work_left	w-rev-many	false
+agent	agent_work_left_count	w-rev-many	0
+agent	agent_work_left	w-rev-none	true
+agent	agent_work_left_count	w-rev-none	1
+agent	agent_work_left	w-rev-refused	false
+agent	agent_work_left_count	w-rev-refused	0
+agent	agent_work_left	-	true
+agent	agent_work_left_count	-	2
+agent	review_agent_owns	-	rk-1\nfix-main-ddd4444\nra-1\nrg-1\nrn-1\nrx-merged\nwr-rev
