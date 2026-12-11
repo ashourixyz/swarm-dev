@@ -51,3 +51,37 @@ func TestUnansweredGivesUpAfterTheBound(t *testing.T) {
 		}
 	}
 }
+
+// If Gone stopped skipping a builder, review agent or conductor whose story or epic has left the board,
+// skipped one whose story is on it, matched a name by prefix instead of exactly, or skipped an agent
+// with no story (a planner, the backlog's conductor), a row goes red.
+func TestBoardGone(t *testing.T) {
+	b := Board{
+		Rows:         Rows([]Story{{Slug: "b1", Epic: "e"}, {Slug: "x1", Epic: "other"}, {Slug: "loose"}}),
+		Epics:        []string{"e", "quiet"},
+		Backlog:      "conduct-backlog-proj-abc123",
+		BuilderRoles: []string{"code", "docs"},
+	}
+	for _, c := range []struct {
+		name  string
+		agent Agent
+		gone  bool
+	}{
+		{"a builder of a story on the board", Agent{"b1", "code"}, false},
+		{"a builder whose story left", Agent{"b3", "code"}, true},
+		{"a builder named for a prefix of a story", Agent{"b", "docs"}, true},
+		{"a review agent of a story on the board", Agent{"review-b1", "review"}, false},
+		{"a review agent whose story left", Agent{"review-epic-guard-reader", "review"}, true},
+		{"a fallback review agent whose story left", Agent{"review-b3", "review-fallback"}, true},
+		{"a review agent named as a builder is no builder", Agent{"review-b1", "code"}, true},
+		{"a conductor of an epic with a file", Agent{"conduct-quiet", "conduct"}, false},
+		{"a conductor of an epic only a story names", Agent{"conduct-other", "conduct"}, false},
+		{"a conductor whose epic left", Agent{"conduct-old", "conduct"}, true},
+		{"the backlog's conductor", Agent{"conduct-backlog-proj-abc123", "conduct"}, false},
+		{"an agent with no story", Agent{"hld-draft", "hld"}, false},
+	} {
+		if got := b.Gone(c.agent); got != c.gone {
+			t.Errorf("%s: Gone(%+v) = %v, want %v", c.name, c.agent, got, c.gone)
+		}
+	}
+}
