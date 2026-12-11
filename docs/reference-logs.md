@@ -1125,6 +1125,9 @@ A new `tests/*_test.sh` file that a parent also creates is not one test: each ch
 Each parent's diff is read from its base to the merge base of its head and the PR's head: the newest parent commit the PR holds, as the parent may have moved on after the PR's branch took it in.
 A parent that `story` left out of the branch, for a conflict, has a merge base already on the base, so its diff is empty and it skips no test.
 A parent gh cannot read gets a line, `FAIL lines: stacked parent <PR URL> not read (<the gh call> failed), so its new tests count as this PR's`.
+Each gh call findings makes has 60 seconds; one that takes longer fails as gh failing would, with a line on stderr saying so.
+A check run's notes or the PR's body that findings cannot read, or code-scanning alerts that are not JSON, stop it with exit 1 and a line naming what it could not read.
+A list of check runs it cannot read prints no notes, and findings goes on.
 
 ### swarm.sh retro
 

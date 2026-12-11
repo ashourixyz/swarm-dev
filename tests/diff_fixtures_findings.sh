@@ -211,3 +211,23 @@ fx_findings_bad() {
     echo "exit ${rc}"
   done' _ "${TREE}")
 }
+
+# The body: fx_findings' run, both trees the same command. A tree with bin/ported/findings runs its
+# binary directly as `findings proj 7`, with the frame swarm.sh's binary_run hands it (the SWARMDEV_
+# names) and PATH and the gh shim's variables as swarm.sh sets them, never through swarm.sh, whose own
+# start runs awk, so tests/nopy_list.txt can bar awk, sed and perl for it. A tree with no marker runs
+# `swarm.sh findings proj 7`, the bash. So every stream is compared, and nopy_test.sh reads the first
+# line in the kept stdout. reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's binary.
+fx_findings_body() {
+  local p r
+  findings_project
+  FX_EXPECT="o/r#7 at ${FINDINGS_SHA:0:7}"
+  FX_CALLS=("${FINDINGS_CALLS[@]}" 'gh pr diff 7 --repo o/r')
+  if [[ ! -f "${TREE}/bin/ported/findings" ]]; then FX_CMD=(bash "${TREE}/bin/swarm.sh" findings proj 7); return 0; fi
+  p="$(cd "${ROOT}/proj" && pwd -P)"; r="$(cd "${ROOT}" && pwd -P)"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
+    "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_CFG_repos_dir=${r}" "SWARM_GH_VIA=swarm.sh findings")
+  # shellcheck disable=SC2016 # the inner bash expands $1, $2, $3 and PATH
+  FX_CMD=(bash -c 'PATH="$1:${PATH}" SWARM_GH_LOG="$2" exec "$3" findings proj 7' findings_body
+    "${TREE}/bin/gh-shim" "${p}/.swarm/gh-calls.tsv" "$(reader_plugin_bin)")
+}
