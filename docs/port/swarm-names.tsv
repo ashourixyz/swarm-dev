@@ -27,7 +27,7 @@ SWARM_CONDUCTOR_SLICE_MS	seam	bin/lib/agents.sh
 SWARM_DASH_NOW	seam	bin/lib/clock.py internal/clock/clock.go
 SWARM_DEPS	handoff	bin/lib/reports.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go
 SWARM_DROPPED_FETCH_WAIT	seam	bin/lib/merge.sh
-SWARM_ESCALATE_MODEL	handoff	bin/lib/reports.sh cmd/swarm/outcomesrows.go
+SWARM_ESCALATE_MODEL	handoff	cmd/swarm/outcomesrows.go
 SWARM_FALLBACK_MIN_SECONDS	seam	bin/swarm.sh
 SWARM_FEATURES	setting	bin/lib/reports.sh internal/flow/context.go
 SWARM_FIELD	handoff	bin/lib/agents.sh
@@ -38,7 +38,7 @@ SWARM_FORBID_PROJECT	seam	bin/swarm.sh hooks/lead-stop.sh hooks/merge-guard.sh i
 SWARM_GH_CACHE	setting	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_CALLER	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh hooks/lead-session.sh hooks/lead-stop.sh
 SWARM_GH_ETAG	handoff	bin/gh-shim/gh bin/lib/merge.sh
-SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/merge.sh bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/ghcache/files.go
+SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/merge.sh bin/lib/reports.sh cmd/swarm/outcomes.go cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_LOG	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh internal/flow/testdata/context.json
 SWARM_GH_LOG_KEEP	seam	bin/gh-shim/gh
 SWARM_GH_RATE	handoff	bin/gh-shim/gh bin/lib/merge.sh
@@ -69,7 +69,7 @@ SWARM_MERGE_POLL	setting	bin/lib/merge.sh
 SWARM_MERGE_POLL_MAX	setting	bin/lib/merge.sh
 SWARM_MERGE_READ_WAIT	seam	bin/lib/merge.sh
 SWARM_MERGE_WAIT_LIMIT	seam	cmd/swarm/merge_waiter.go
-SWARM_META	handoff	bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
+SWARM_META	handoff	cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
 SWARM_NAME	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh
 SWARM_NON_FIX_WAIT	seam	bin/lib/board.sh
 SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh
@@ -101,8 +101,8 @@ SWARM_REPOS_DIR	handoff	bin/lib/reports.sh internal/flow/context.go internal/flo
 SWARM_REPO_DIRS	handoff	bin/lib/reports.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_merge_ins.go
 SWARM_RESTART_READ_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_RESUME	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh hooks/agent-state.sh
-SWARM_REWORK_SINCE	handoff	bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
-SWARM_ROWS	handoff	bin/lib/reports.sh cmd/swarm/dataset.go cmd/swarm/outcomesjoin.go cmd/swarm/outcomesrows.go internal/dataset/dataset.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow.go
+SWARM_REWORK_SINCE	handoff	bin/lib/reports.sh cmd/swarm/outcomes.go cmd/swarm/outcomesjoin.go internal/outcomes/report.go internal/outcomesjoin/join.go
+SWARM_ROWS	handoff	bin/lib/reports.sh cmd/swarm/dataset.go cmd/swarm/outcomesjoin.go internal/dataset/dataset.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow.go
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh
 SWARM_SEP	handoff	bin/lib/agents.sh
 SWARM_SESSIONS	handoff	bin/lib/merge.sh cmd/swarm/panes_env.go
