@@ -361,6 +361,9 @@ internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go	tests/wait_poll_loop_te
 # internal/dirlock, the perl-mkdir lock in Go, has no caller yet: CI's go-checks job runs its Go tests, and
 # port_locks_test.sh holds its take site's row. A story that wires a caller adds that caller's tests here.
 internal/dirlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/retro, retro's reads in Go, has no caller yet: CI's go-checks job runs its Go tests, whose wants
+# were recorded from retro_report's bash. retro's port wires it and adds retro_test.sh and its fixtures here.
+internal/retro/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/faillines, fail_lines' rules in Go, has no caller yet: CI's go-checks job runs its Go tests.
 # The findings command's port wires it, and adds its tests here.
 internal/faillines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
