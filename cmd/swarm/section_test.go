@@ -269,7 +269,7 @@ exit 1
 `
 
 // sectionGHStateEnv names the file that hands gh's spent hourly limit from one flow section to the
-// next, as flow_sections sets it.
+// next, as internal/flow's Context sets it.
 const sectionGHStateEnv = "SWARM_GH_STATE"
 
 // sectionGHProbeName is a test-only flow section that calls gh once, as gh api sectionGHProbeCall,
@@ -303,7 +303,7 @@ func sectionGHProbe(in sections.Input) int {
 }
 
 // ghLimitEnv is the environment of a flow run whose gh is flowGhStub and whose SWARM_GH_STATE is an
-// empty file, as flow_sections makes it, and the file the stub logs its calls to.
+// empty file, as flow makes it, and the file the stub logs its calls to.
 func ghLimitEnv(t *testing.T) ([]string, string) {
 	t.Helper()
 	dir := t.TempDir()

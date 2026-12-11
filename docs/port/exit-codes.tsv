@@ -93,8 +93,8 @@ findings	1	a run's notes, the alerts or the PR body cannot be read	internal/find
 findings	1	a missing or empty <repo> or <pr>	cmd/swarm/findings.go:findingsRun	fx_findings_bad,cmd/swarm/findings_test.go
 finish	0	the finished story, epic or HLD was taken off the board	bin/swarm.sh:main	tests/board_pr_kinds_test.sh,tests/pr_removes_story_test.sh
 finish	1	bad slug, no such item, or an HLD that is not finished; says why	bin/lib/board.sh:finish_item	tests/pr_removes_story_test.sh
-flow	0	the report printed	bin/swarm.sh:main	tests/review_yield_test.sh
-flow	1	bad flag or date, or a section raised an error	bin/lib/reports.sh:flow_report	tests/flow_sections_test.sh
+flow	0	the report printed	cmd/swarm/flow.go:flowCmd	tests/review_yield_test.sh
+flow	1	bad flag or date, outcomes failed, or a section raised an error; says why	internal/flow/flow.go:Report	tests/flow_sections_test.sh,cmd/swarm/flow_test.go
 grants	0	the grants were printed	cmd/swarm/grants.go:grantsRun	tests/grants_test.sh
 grants	1	wrong argument count, or no item, PR or HLD to read grants from	cmd/swarm/grants.go:grantsRun	tests/pr_contents_test.sh,cmd/swarm/grants_test.go
 handover	0	the handover folder was written	bin/swarm.sh:main	tests/handover_test.sh
