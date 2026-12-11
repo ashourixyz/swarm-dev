@@ -1,0 +1,23 @@
+2026-12-01T00:00:01Z	story	wy-1	w1:p5	ok
+2026-12-01T00:00:02Z	reconcile	wr-1	-	ok (reopened)
+2026-12-01T00:00:03Z	pane-closed	wr-1	w1:p6	ok
+2026-12-01T00:00:04Z	reconcile	wr-rev	-	ok (reopened)
+2026-12-01T00:00:05Z	story	fix-main-aaa1111	w1:p1	ok ~~ version=0.44.0
+2026-12-01T00:00:06Z	story	fix-main-aaa1111	w1:p9	failed: no worktree
+2026-12-01T00:00:07Z	story	fix-main-bbb2222	w1:p2	ok
+2026-12-01T00:00:08Z	story	fix-main-ccc3333	w1:p1	ok
+2026-12-01T00:00:09Z	story	fix-main-ddd4444	w1:p3	ok
+2026-12-01T00:00:10Z	story	fix-main-eee5555	w1:p1	ok
+2026-12-01T00:00:11Z	story	fix-main-eee5555	-	ok
+2026-12-01T00:00:12Z	review	rf-1	w1:p7	ok
+2026-12-01T00:00:13Z	merge	rf-1	w1:p7	held: protected path .github/ ~~ head=abc
+2026-12-01T00:00:14Z	review	ra-1	w1:p7	ok
+2026-12-01T00:00:15Z	merge	ra-1	w1:p7	held: costs money
+2026-12-01T00:00:16Z	review	ra-1	w1:p7	ok (round 2)
+2026-12-01T00:00:17Z	merge	rx-merged	w1:p7	base-merged: wait on the new head's CI
+2026-12-01T00:00:18Z	merge	rx-user	w1:p7	merge = human: the user merges it
+2026-12-01T00:00:19Z	merge	rx-ticket	w1:p7	refused: the epic guard, with no ticket
+2026-12-01T00:00:20Z	merge	rx-unconf	w1:p7	unconfirmed: the merge did not show
+2026-12-01T00:00:21Z	review	rx-hand	w1:p7	failed: round cap
+2026-12-01T00:00:22Z	merge	rx-hand	w1:p7	refused: check it by hand
+2026-12-01T00:00:23Z	story	fix-main-fff6666	w1:p1	ok

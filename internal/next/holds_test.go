@@ -1,0 +1,300 @@
+package next
+
+import (
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/base"
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/graph"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+)
+
+// The folders and files under testdata/holds/. record.sh says how the project is built from them, and
+// writes expected.tsv: <merge> TAB <function> TAB <argument> TAB <output>, the last two Go-quoted.
+const (
+	holdsTestDir        = "testdata/holds"
+	holdsTestBoard      = "board"
+	holdsTestSwarm      = "swarm"
+	holdsTestWorktrees  = "worktrees"
+	holdsTestGranted    = "granted"
+	holdsTestCosts      = "costs"
+	holdsTestExpected   = "expected.tsv"
+	holdsTestProjectDir = "p"
+	holdsTestCostsTag   = " (costs money)"
+	holdsTestBacklog    = "conduct-backlog"
+	// holdsTestBound is how long TestHolds waits for every row's answer: well past the few seconds
+	// they take on a loaded machine.
+	holdsTestBound = 60 * time.Second
+	// holdsTestAgentKinds is bin/lib/build.sh's AGENT_KINDS, which record.sh's bash read.
+	holdsTestAgentKinds = "code docs chore"
+)
+
+// The functions a row names.
+const (
+	holdsFnBlocking  = "blocking_leads"
+	holdsFnByHand    = "by_hand_blocked"
+	holdsFnLeadHeld  = "lead_held"
+	holdsFnReopened  = "reopened_ready"
+	holdsFnEpicHeld  = "epic_held"
+	holdsFnRefused   = "merge_refused"
+	holdsFnNoteGroup = "note_group"
+	holdsFnOwner     = "fix_main_owner"
+	holdsFnWorkLeft  = "agent_work_left"
+	holdsFnWorkCount = "agent_work_left_count"
+	holdsFnOwns      = "review_agent_owns"
+)
+
+// holdsTestRow is one recorded answer.
+type holdsTestRow struct{ merge, fn, arg, want string }
+
+// TestHolds runs each rule of holds.go on record.sh's project and checks each answer is the one the
+// bash gave. If a rule drifts from its bash, its rows go red: a lead story in a later or draft epic
+// named as blocking, an escalated or after: lead story named, a by-hand lead story left out; a
+// reopened ready story counted as an agent's work, or a story blocked only behind it read as the
+// agent's; a depends_on cycle read as an agent's work (or walked for ever); a story in review counted
+// as a review agent's with several PRs, with no grant under merge = human, when it costs money, or
+// after a refused merge, or left out after a later review cleared that refusal; a fix-main story
+// counted for a conductor that did not start it, or before its build started.
+// The rules run in a goroutine under holdsTestBound, so a walk that never ends fails in place of
+// holding the run until go test's own timeout.
+func TestHolds(t *testing.T) {
+	rows := holdsTestRows(t)
+	d := holdsTestProject(t)
+	got := make([]string, len(rows))
+	errs := make([]error, len(rows))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i, c := range rows {
+			d.Merge = c.merge
+			got[i], errs[i] = holdsTestAnswer(d, c)
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(holdsTestBound):
+		t.Fatalf("the rules gave no answer within %s: a walk that never ends, such as lead_held round a depends_on cycle", holdsTestBound)
+	}
+	seen := map[string]bool{}
+	for i, c := range rows {
+		seen[c.fn] = true
+		if errs[i] != nil {
+			t.Errorf("%s %s %q: %v", c.merge, c.fn, c.arg, errs[i])
+		}
+		if got[i] != c.want {
+			t.Errorf("%s %s %q: got %q, want %q", c.merge, c.fn, c.arg, got[i], c.want)
+		}
+	}
+	for _, fn := range []string{holdsFnBlocking, holdsFnByHand, holdsFnLeadHeld, holdsFnReopened,
+		holdsFnEpicHeld, holdsFnRefused, holdsFnNoteGroup, holdsFnOwner, holdsFnWorkLeft,
+		holdsFnWorkCount, holdsFnOwns} {
+		if !seen[fn] {
+			t.Errorf("expected.tsv has no %s row", fn)
+		}
+	}
+}
+
+// holdsTestRows reads expected.tsv.
+func holdsTestRows(t *testing.T) []holdsTestRow {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(holdsTestDir, holdsTestExpected))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []holdsTestRow
+	for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
+		f := strings.Split(l, "\t")
+		if len(f) != 4 {
+			t.Fatalf("expected.tsv: %q has %d fields, want 4", l, len(f))
+		}
+		rows = append(rows, holdsTestRow{merge: f[0], fn: f[1], arg: readyTestUnquote(t, f[2]),
+			want: readyTestUnquote(t, f[3])})
+	}
+	return rows
+}
+
+// holdsTestProject builds the project as record.sh does: a git checkout with no commit holding the
+// board, .swarm/ and a <project>-wt/<slug> folder for each slug in worktrees. No rule here writes, so
+// TestHolds builds it once. Its HoldsDeps' funcs answer as bash's helpers do on this board, and
+// costs_tag, granted_merge and conduct_epic as record.sh's stand-ins do.
+func holdsTestProject(t *testing.T) HoldsDeps {
+	t.Helper()
+	root := filepath.Join(t.TempDir(), holdsTestProjectDir)
+	board := filepath.Join(root, holdsTestBoard)
+	readyTestCopy(t, filepath.Join(holdsTestDir, holdsTestBoard), board)
+	readyTestCopy(t, filepath.Join(holdsTestDir, holdsTestSwarm), filepath.Join(root, ".swarm"))
+	if err := os.MkdirAll(filepath.Join(root, ".swarm", "board-state"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	res, err := git.Repo{}.Run(iface.GitCall{Dir: root, Bound: readyTestBound, Args: []string{"init", "-q", root}})
+	if err != nil || res.Code != 0 || res.TimedOut {
+		t.Fatalf("git init: %v %+v", err, res)
+	}
+	for _, s := range holdsTestLines(t, holdsTestWorktrees) {
+		if err := os.MkdirAll(root+"-wt/"+s, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := frontmatter.Reader{Store: store.Files{}, Board: board, ProjectDir: root}
+	g := graph.Graph{Reader: r, Repo: git.Repo{}}
+	ready := ReadyDeps{
+		Graph:       g,
+		RepoDir:     func(name string) (string, error) { return base.RepoDir(r.Store, root, root+"/repos", name) },
+		WorktreeFor: func(src, slug string) string { return path.Dir(src) + "/" + path.Base(src) + "-wt/" + slug },
+	}
+	granted, costs := holdsTestLines(t, holdsTestGranted), holdsTestLines(t, holdsTestCosts)
+	events, err := os.ReadFile(root + holdEventsLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return HoldsDeps{
+		Graph:         g,
+		AgentKinds:    holdsTestAgentKinds,
+		OneOffStarted: ready.OneOffStarted,
+		IsEscalated:   func(f string) (bool, error) { return holdsTestEscalated(r, f), nil },
+		LastEvent:     func(slug string) (string, error) { return holdsTestLastEvent(events, slug), nil },
+		StoryPRs:      func(f string) ([]string, error) { return holdsTestPRs(r, f), nil },
+		CostsTag: func(f string) (string, error) {
+			if slices.Contains(costs, readySlug(f)) {
+				return holdsTestCostsTag, nil
+			}
+			return "", nil
+		},
+		ConductEpic: func(name string) (string, error) {
+			if name == holdsTestBacklog {
+				return holdBacklog, nil
+			}
+			return strings.TrimPrefix(name, holdConductor), nil
+		},
+		NoAgentGranted: func(slug string) (bool, error) { return slices.Contains(granted, slug), nil },
+	}
+}
+
+// holdsTestFM is `$(fm <file> <key>)`.
+func holdsTestFM(r frontmatter.Reader, f, key string) string {
+	out, _, _ := r.FM(f, key)
+	return strings.TrimRight(string(out), "\n")
+}
+
+// holdsTestEscalated is is_escalated: a ready lead story with escalated_from:.
+func holdsTestEscalated(r frontmatter.Reader, f string) bool {
+	esc, _, _ := r.GetFM(f, "escalated_from")
+	return holdsTestFM(r, f, readyKeyStatus) == readyReady && holdsTestFM(r, f, readyKeyKind) == "lead" &&
+		strings.TrimRight(string(esc), "\n") != ""
+}
+
+// holdsTestLastEvent is last_event: the command and outcome, tab-joined, of the slug's last events.tsv
+// line that is no pane-closed and no hold released or handed to the lead, read from events (its text).
+func holdsTestLastEvent(events []byte, slug string) string {
+	last := ""
+	for _, row := range FrontEventRows(events) {
+		out := eventsoutcome.Outcome(row)
+		if holdCol(row, holdColTarget) != slug || holdCol(row, holdColCommand) == "pane-closed" ||
+			(holdCol(row, holdColCommand) == "hold" && (out == "released" ||
+				(strings.HasPrefix(out, "lead (") && strings.HasSuffix(out, ")")))) {
+			continue
+		}
+		last = holdCol(row, holdColCommand) + "\t" + out
+	}
+	return last
+}
+
+// holdsTestPRs is story_prs as `wc -w` counts it: its prs: value less [ ] " and ', split at commas and
+// blanks.
+func holdsTestPRs(r frontmatter.Reader, f string) []string {
+	v := strings.NewReplacer("[", "", "]", "", `"`, "", "'", "", ",", " ").Replace(holdsTestFM(r, f, "prs"))
+	return holdWords(v)
+}
+
+// holdsTestAnswer is the Go's answer for one row, as record.sh prints it, and the rule's error. It takes
+// no *testing.T, as TestHolds runs it in a goroutine of its own.
+func holdsTestAnswer(d HoldsDeps, c holdsTestRow) (string, error) {
+	board := d.Graph.Reader.Board
+	file := board + "/stories/" + c.arg + ".md"
+	var yes bool
+	var lines []string
+	var one string
+	var err error
+	switch c.fn {
+	case holdsFnBlocking:
+		lines, err = d.BlockingLeads()
+		one = strings.Join(lines, "\n")
+	case holdsFnByHand:
+		yes, err = d.ByHandBlocked(file)
+	case holdsFnLeadHeld:
+		yes, err = d.LeadHeld(file)
+	case holdsFnReopened:
+		yes, err = d.ReopenedReady(file)
+	case holdsFnEpicHeld:
+		yes, err = d.EpicHeld(file)
+	case holdsFnRefused:
+		yes, err = d.MergeRefused(c.arg)
+	case holdsFnNoteGroup:
+		slug, epic, _ := strings.Cut(c.arg, " ")
+		one, err = d.NoteGroup(slug, epic)
+	case holdsFnOwner:
+		one, err = d.FixMainOwner(c.arg)
+	case holdsFnWorkLeft:
+		yes, err = d.AgentWorkLeft(c.arg)
+	case holdsFnWorkCount:
+		var n int
+		n, err = d.AgentWorkCount(c.arg)
+		one = strconv.Itoa(n)
+	case holdsFnOwns:
+		var reviews []string
+		if reviews, err = holdsTestReviews(d); err != nil {
+			return "", err
+		}
+		lines, err = d.ReviewAgentOwns(reviews)
+		for i, f := range lines {
+			lines[i] = readySlug(f)
+		}
+		one = strings.Join(lines, "\n")
+	default:
+		return "", fmt.Errorf("expected.tsv: no function %q", c.fn)
+	}
+	switch c.fn {
+	case holdsFnByHand, holdsFnLeadHeld, holdsFnReopened, holdsFnEpicHeld, holdsFnRefused, holdsFnWorkLeft:
+		if yes {
+			return readyTestTrue, err
+		}
+		return readyTestFalse, err
+	}
+	return one, err
+}
+
+// holdsTestReviews is every story in review, in board order, as record.sh hands review_agent_owns them.
+func holdsTestReviews(d HoldsDeps) ([]string, error) {
+	files, err := graph.BoardFiles(d.Graph.Reader.Store, d.Graph.Reader.Board, readyStories)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range files {
+		if holdsTestFM(d.Graph.Reader, f, readyKeyStatus) == readyReview {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+// holdsTestLines is the words of testdata/holds/<name>.
+func holdsTestLines(t *testing.T, name string) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(holdsTestDir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Fields(string(b))
+}
