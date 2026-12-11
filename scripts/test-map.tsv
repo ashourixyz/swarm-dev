@@ -343,6 +343,9 @@ internal/hold/** cmd/swarm/hold*.go	tests/lead_hold_test.sh tests/hold_test.sh t
 # project root, and nopy_test.sh runs the join's and retro's fixtures with python3 stubbed. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 internal/outcomesjoin/** internal/recurring/** cmd/swarm/outcomesjoin*.go cmd/swarm/retrosections*.go	tests/outcomes_test.sh tests/subagent_cost_test.sh tests/recurring_kinds_test.sh tests/retro_recurring_test.sh tests/retro_test.sh tests/lib_path_test.sh tests/flow_test.sh tests/flow_holds_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# outcomes' Go (internal/outcomes): no command runs it yet, so no bash test reaches it, and its Go test
+# checks it against bash's recorded loop. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/outcomes/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait's poll loop and its _poll-loop entry: wait_poll_loop_test.sh counts the process starts of a wait on
 # herdr's socket, and wait_stall_test.sh holds the wait's exit lines. The Go row's tests are its floor, since a
 # path takes this row and not that one.
