@@ -1,0 +1,1114 @@
+{
+ "commits": {
+  "init": "b705114a7615b28c845a5bfe21626b0a5c693280",
+  "old": "6181d60d80d548d0df91d076e86a06f6a7ff34cb",
+  "plan": "992b3b5710890f9c9219d79196cff43b1c52db13",
+  "s1": "f34a44ac0df63bbcef2959a5e76e438092c495e1",
+  "s2": "1090ffe56c19b65270dc7df556503c4466904122",
+  "s3": "cd4ff152da9e5cc41c2ae4bc55007e063bdb1828",
+  "handfix": "fa60db8658dbc4af27eab3fdc5d9d8745a78640e",
+  "nopr": "46b5dd641cb18702a996ae62acc1a1a07b628810",
+  "fixmain": "25426e6e7a4abc9c8d19c1bc20879ae94d615b91",
+  "s4": "c8f2d957aed2838e1caee0618df38fe246f33999",
+  "decoy": "918047ae184c8db7b59777b4f9722357bc0b16c7",
+  "s5": "2cb48862bee3bbd71339a7478e960cd73b3ee350",
+  "s6": "f515f22c3eb43512f65da1a8f57a90917a633e4f",
+  "s7side": "c39919aedb06c59eac7fe01563f25cca7f335de4",
+  "noff": "a36e8295d6e34a4c9ab54d4ceb401e80a7f024d4",
+  "mark": "3548808c84aaf3d039ef6add50bc34f8c3f2dbf3",
+  "reb": "c63ec4753ebfa49ef97de394b24906575b97bb7a",
+  "reb1": "dd082d5067c99fb522d507bc02273973d196fa0e",
+  "reb2": "528b1719a7cc8d53a8563db1ff7af39301e0ac2c",
+  "s10-unmark": "a0bed9d8606c37b494d85d532487f4b2e160b04b",
+  "unmark": "4c7be9014bc74fc41691fab728bda3c55a8f635c",
+  "s11-rm": "34bfe519b585c1fe59f2f4ccbfe8d52e7f950ef7",
+  "gone": "a735cd7a4ecede2e30482e1155be81469dc92987",
+  "s12-add": "f04f14e8bde36cb14295f018406bf9367cae42c9",
+  "s12side": "351f5767903169b1ac4183db14fbd6fff5adc9bf",
+  "noff2": "cbc48b6515d7a489b7388ade7f1cf369e5168b13",
+  "s13-unmark": "f82d5768c373e6e6bef12a858d92e233b4f2f244",
+  "s13-rm": "91221c77df42621d56eaada98dec2146fcd47fe6",
+  "s13": "7dc94ae3c0797726c0ff34233c379a83c1df5f8d",
+  "wf": "6d8bf6c8b174a81a6ac9600b091d094114e942b0",
+  "db": "14b934be74735fdcf2882a6e3210975c1332ec7a",
+  "db-more": "622d1e1352fcfe20a8c7754dd399ed11eae1aa1b",
+  "db-user": "205684a1bd494095af276895a566c256322a72eb",
+  "db-branch": "52d58fcbd2b5f4d8142339fa92ff46c58535b5b1",
+  "db-cross": "7bf7d24a708e816192f8626fcd2e86a0bbe58e2c",
+  "rv": "4c8ada4b9b2ce3cc273d45ed4a92531c79307f46"
+ },
+ "cases": [
+  {
+   "name": "every non-fix change since the tag, oldest first, none cached",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "s13",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [
+     "1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge",
+     "cd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true",
+     "fa60db8 #6 fix/x: not a story or fix-main branch",
+     "46b5dd6: no merged PR has this commit",
+     "918047a #9 story/fix-main-docs: no docs/stories/fix-main-docs.md before the merge",
+     "2cb4886 #10 story/s5: docs/stories/s5.md had no fix: true before the merge",
+     "f515f22 #11 story/s6: docs/stories/s6.md had no fix: true before the merge",
+     "a36e829 #12 story/s7: docs/stories/s7.md had no fix: true before the merge",
+     "c63ec47 #13 story/s8: docs/stories/s8.md had no fix: true at a36e829, the last listed PR before it",
+     "dd082d5: no merged PR has this commit",
+     "4c7be90 #15 story/s10: docs/stories/s10.md changed between 528b171 and the merge",
+     "7dc94ae #18 story/s13: docs/stories/s13.md changed between cbc48b6 and the merge"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "every change a fix: nothing printed, the answer cached",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "s1",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json": "\"\""
+    }
+   }
+  },
+  {
+   "name": "fix: true on s2 in the checkout and done in the board's state change nothing",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "s13",
+   "gh": "list",
+   "fresh": true,
+   "dirty": true,
+   "want": {
+    "code": 0,
+    "out": [
+     "1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge",
+     "cd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true",
+     "fa60db8 #6 fix/x: not a story or fix-main branch",
+     "46b5dd6: no merged PR has this commit",
+     "918047a #9 story/fix-main-docs: no docs/stories/fix-main-docs.md before the merge",
+     "2cb4886 #10 story/s5: docs/stories/s5.md had no fix: true before the merge",
+     "f515f22 #11 story/s6: docs/stories/s6.md had no fix: true before the merge",
+     "a36e829 #12 story/s7: docs/stories/s7.md had no fix: true before the merge",
+     "c63ec47 #13 story/s8: docs/stories/s8.md had no fix: true at a36e829, the last listed PR before it",
+     "dd082d5: no merged PR has this commit",
+     "4c7be90 #15 story/s10: docs/stories/s10.md changed between 528b171 and the merge",
+     "7dc94ae #18 story/s13: docs/stories/s13.md changed between cbc48b6 and the merge"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "from after s2's commit: s2 is out of the window",
+   "board": "docs",
+   "from": "s2",
+   "to": "s13",
+   "gh": "list",
+   "fresh": true,
+   "want": {
+    "code": 0,
+    "out": [
+     "cd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true",
+     "fa60db8 #6 fix/x: not a story or fix-main branch",
+     "46b5dd6: no merged PR has this commit",
+     "918047a #9 story/fix-main-docs: no docs/stories/fix-main-docs.md before the merge",
+     "2cb4886 #10 story/s5: docs/stories/s5.md had no fix: true before the merge",
+     "f515f22 #11 story/s6: docs/stories/s6.md had no fix: true before the merge",
+     "a36e829 #12 story/s7: docs/stories/s7.md had no fix: true before the merge",
+     "c63ec47 #13 story/s8: docs/stories/s8.md had no fix: true at a36e829, the last listed PR before it",
+     "dd082d5: no merged PR has this commit",
+     "4c7be90 #15 story/s10: docs/stories/s10.md changed between 528b171 and the merge",
+     "7dc94ae #18 story/s13: docs/stories/s13.md changed between cbc48b6 and the merge"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a range of board-only commits has no change: no gh, nothing cached",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "plan",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [],
+    "err": "",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "from and ref the same commit: no change",
+   "board": "docs",
+   "from": "s1",
+   "to": "s1",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [],
+    "err": "",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "an invalid ref",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "no-such-ref",
+   "gh": "list",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: git cannot read the commit 'no-such-ref'",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "an invalid from",
+   "board": "docs",
+   "from": "no-such-tag",
+   "to": "HEAD",
+   "gh": "list",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: git cannot read the commit 'no-such-tag'",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a ref that starts with -",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "--all",
+   "gh": "list",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: git cannot read the commit '--all'",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a repo that is no owner/repo",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "s13",
+   "repo": "o/r/x",
+   "gh": "list",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: 'o/r/x' is not <owner>/<repo>",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a failing gh",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "s13",
+   "gh": "fail",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a board outside the repo: no gh",
+   "board": "outside",
+   "from": "v1.2.0",
+   "to": "s13",
+   "gh": "list",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: the board is outside the repo, so git holds no story history to read",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a gh that hangs past the report's deadline is cut",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "gh": "sleep",
+   "report": "ahead",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged was cut at the report's 1 s deadline",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "outside a report, a gh that hangs past the wait is cut",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "gh": "sleep",
+   "wait": "1",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged gave no answer within 1 s",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a report's deadline already past cuts at once, with no gh",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "gh": "sleep",
+   "report": "past",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged was cut at the report's 1 s deadline",
+    "gh": [],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a run whose gh fails leaves no cache file",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "gh": "fail",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "the real answer is cached, named for the rule, the board and both SHAs",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [
+     "1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge",
+     "cd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true",
+     "fa60db8 #6 fix/x: not a story or fix-main branch"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+    }
+   }
+  },
+  {
+   "name": "a second run on the same SHAs reads the cache, with no gh",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "handfix"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 0,
+    "out": [
+     "1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge",
+     "cd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true",
+     "fa60db8 #6 fix/x: not a story or fix-main branch"
+    ],
+    "err": "",
+    "gh": [],
+    "cache": [
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+    }
+   }
+  },
+  {
+   "name": "the cache is keyed by the SHAs: the tag's SHA reads the tag's answer",
+   "board": "docs",
+   "from": "old",
+   "to": "handfix",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "handfix"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 0,
+    "out": [
+     "1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge",
+     "cd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true",
+     "fa60db8 #6 fix/x: not a story or fix-main branch"
+    ],
+    "err": "",
+    "gh": [],
+    "cache": [
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+    }
+   }
+  },
+  {
+   "name": "a fresh run reads no cache",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "handfix"
+    }
+   ],
+   "gh": "fail",
+   "fresh": true,
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+    }
+   }
+  },
+  {
+   "name": "an answer with a no-PR line is never read from the cache",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "s13",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "s13"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "from s9's PR to s10's: s10 changed past an unlisted commit",
+   "board": "docs",
+   "from": "reb2",
+   "to": "unmark",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [
+     "4c7be90 #15 story/s10: docs/stories/s10.md changed between 528b171 and the merge"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "an answer whose read passed an unlisted commit is not cached",
+   "board": "docs",
+   "from": "reb2",
+   "to": "unmark",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "reb2",
+     "to": "unmark"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a from no PR lists, inside a rebase merge: the base is not known",
+   "board": "docs",
+   "from": "mark",
+   "to": "reb",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [
+     "c63ec47 #13 story/s8: its base is not known: 3548808 is no listed PR's commit"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a base-not-known answer is not cached",
+   "board": "docs",
+   "from": "mark",
+   "to": "reb",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "mark",
+     "to": "reb"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a shallow clone's edge commit prints as unreadable",
+   "clone": "shallow",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "HEAD",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [
+     "7dc94ae #18 story/s13: git cannot read the commit before it"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a shallow edge's answer is not cached",
+   "clone": "shallow",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "HEAD",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "HEAD"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a shallow clone whose edge is a fix-main PR prints it as unreadable",
+   "clone": "shallow-fm",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "HEAD",
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [
+     "25426e6 #7 story/fix-main-abc1234: git cannot read the commit before it"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "a fix-main shallow edge's answer is not cached",
+   "clone": "shallow-fm",
+   "board": "docs",
+   "from": "v1.2.0",
+   "to": "HEAD",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "HEAD"
+    }
+   ],
+   "gh": "fail",
+   "want": {
+    "code": 1,
+    "out": [],
+    "err": "non_fix_change: gh pr list --repo o/r --state merged failed",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [],
+    "cache_text": {}
+   }
+  },
+  {
+   "name": "another board reads afresh and caches under its own name",
+   "board": "board",
+   "from": "v1.2.0",
+   "to": "handfix",
+   "prior": [
+    {
+     "board": "docs",
+     "from": "v1.2.0",
+     "to": "handfix"
+    }
+   ],
+   "gh": "list",
+   "want": {
+    "code": 0,
+    "out": [
+     "992b3b5 #2 board/plan: not a story or fix-main branch",
+     "f34a44a #3 story/s1: no board/stories/s1.md before the merge",
+     "1090ffe #4 story/s2: no board/stories/s2.md before the merge",
+     "cd4ff15 #5 story/s3: no board/stories/s3.md before the merge",
+     "fa60db8 #6 fix/x: not a story or fix-main branch"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [
+     "o--r/non-fix/rule3-board%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json",
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-board%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"992b3b5 #2 board/plan: not a story or fix-main branch\\nf34a44a #3 story/s1: no board/stories/s1.md before the merge\\n1090ffe #4 story/s2: no board/stories/s2.md before the merge\\ncd4ff15 #5 story/s3: no board/stories/s3.md before the merge\\nfa60db8 #6 fix/x: not a story or fix-main branch\"",
+     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+    }
+   }
+  },
+  {
+   "name": "a Dependabot PR that moves a workflow's pin is a fix",
+   "board": "docs",
+   "from": "wf",
+   "to": "db",
+   "gh": "list",
+   "fresh": true,
+   "want": {
+    "code": 0,
+    "out": [],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [
+     "o--r/non-fix/rule3-docs%2F-6d8bf6c8b174a81a6ac9600b091d094114e942b0-14b934be74735fdcf2882a6e3210975c1332ec7a.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-docs%2F-6d8bf6c8b174a81a6ac9600b091d094114e942b0-14b934be74735fdcf2882a6e3210975c1332ec7a.json": "\"\""
+    }
+   }
+  },
+  {
+   "name": "bot bumps: only a bot's pin-only change on its own branch is a fix",
+   "board": "docs",
+   "from": "db",
+   "to": "rv",
+   "gh": "list",
+   "fresh": true,
+   "want": {
+    "code": 0,
+    "out": [
+     "622d1e1 #32 dependabot/github_actions/more: not a story or fix-main branch",
+     "205684a #33 dependabot/github_actions/by-hand: not a story or fix-main branch",
+     "52d58fc #34 bump-actions: not a story or fix-main branch",
+     "7bf7d24 #35 renovate/actions: not a story or fix-main branch"
+    ],
+    "err": "",
+    "gh": [
+     "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
+    ],
+    "cache": [
+     "o--r/non-fix/rule3-docs%2F-14b934be74735fdcf2882a6e3210975c1332ec7a-4c8ada4b9b2ce3cc273d45ed4a92531c79307f46.json"
+    ],
+    "cache_text": {
+     "o--r/non-fix/rule3-docs%2F-14b934be74735fdcf2882a6e3210975c1332ec7a-4c8ada4b9b2ce3cc273d45ed4a92531c79307f46.json": "\"622d1e1 #32 dependabot/github_actions/more: not a story or fix-main branch\\n205684a #33 dependabot/github_actions/by-hand: not a story or fix-main branch\\n52d58fc #34 bump-actions: not a story or fix-main branch\\n7bf7d24 #35 renovate/actions: not a story or fix-main branch\""
+    }
+   }
+  }
+ ],
+ "parse": [
+  {
+   "name": "an empty list",
+   "input": "[]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "blanks around an empty list",
+   "input": "  [ ]  ",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "null",
+   "input": "null",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "an object",
+   "input": "{}",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "a string",
+   "input": "\"x\"",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "an item that is a number",
+   "input": "[1]",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "an item that is null",
+   "input": "[null]",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "an item that is a list",
+   "input": "[[]]",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "not JSON",
+   "input": "x",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "nothing",
+   "input": "",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "data after the list",
+   "input": "[] []",
+   "lines": [],
+   "fail": true
+  },
+  {
+   "name": "one row with an author",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": \"t\", \"is_bot\": false}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a t"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a 64-hex oid",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"3333333333333333333333333333333333333333333333333333333333333333\"}, \"author\": {\"login\": \"t\"}}]",
+   "lines": [
+    "3333333333333333333333333333333333333333333333333333333333333333 1 story/a t"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a 39-hex oid",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a 41-hex oid",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"11111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "an upper-case oid",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "an oid that is a number",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": 5}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "mergeCommit null",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": null}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "mergeCommit a string",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": \"1111111111111111111111111111111111111111\"}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "no mergeCommit",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\"}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "number 1.0",
+   "input": "[{\"number\": 1.0, \"headRefName\": \"a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "number 1e2",
+   "input": "[{\"number\": 1e2, \"headRefName\": \"a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "number true",
+   "input": "[{\"number\": true, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "number a string",
+   "input": "[{\"number\": \"7\", \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "number -0",
+   "input": "[{\"number\": -0, \"headRefName\": \"a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 0 a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "number -3",
+   "input": "[{\"number\": -3, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 -3 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a number past 64 bits",
+   "input": "[{\"number\": 123456789012345678901234567890, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 123456789012345678901234567890 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "no number",
+   "input": "[{\"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with a space",
+   "input": "[{\"number\": 1, \"headRefName\": \"a b\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with a tab",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\tb\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with a control byte",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\u0001b\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with DEL",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\u007f\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "an empty head",
+   "input": "[{\"number\": 1, \"headRefName\": \"\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with a no-break space",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\u00a0b\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with an em space",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\u2003b\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with an ideographic space",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\u3000b\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a head with a zero-width space",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\u200bb\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 a​b -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a head with an accent",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/caf\\u00e9\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/café -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a head that is a number",
+   "input": "[{\"number\": 1, \"headRefName\": 5, \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "no head",
+   "input": "[{\"number\": 1, \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a login with a space",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": \"a b\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a login that is empty",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": \"\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a login that is a number",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": 5}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "an author with no login",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "an author that is null",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"author\": null, \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "an author that is a string",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": \"t\"}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a bot's login",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": \"app/dependabot\", \"is_bot\": true}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a app/dependabot"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a login with an ideographic space",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": \"\\u3000x\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "two PRs with one merge commit: the later wins",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}, {\"number\": 2, \"headRefName\": \"story/b\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -",
+    "1111111111111111111111111111111111111111 2 story/b -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a row left out among rows kept",
+   "input": "[{\"number\": 1, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}, {\"number\": 2, \"headRefName\": \"story/a\", \"mergeCommit\": {\"oid\": \"x\"}}, {\"number\": 3, \"headRefName\": \"fix/x\", \"mergeCommit\": {\"oid\": \"2222222222222222222222222222222222222222\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 story/a -",
+    "2222222222222222222222222222222222222222 3 fix/x -"
+   ],
+   "fail": false
+  },
+  {
+   "name": "a head with a lone surrogate escape",
+   "input": "[{\"number\": 1, \"headRefName\": \"dependabot/\\ud800\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": \"app/dependabot\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 "
+   ],
+   "fail": true
+  },
+  {
+   "name": "a login with a lone surrogate escape",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}, \"author\": {\"login\": \"app/\\ud800\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 1 a "
+   ],
+   "fail": true
+  },
+  {
+   "name": "a lone surrogate escape in a row left out",
+   "input": "[{\"number\": 1, \"headRefName\": \"a\\ud800\", \"mergeCommit\": {\"oid\": \"x\"}}]",
+   "lines": [],
+   "fail": false
+  },
+  {
+   "name": "a number key twice: the later wins",
+   "input": "[{\"number\": 1, \"number\": 2, \"headRefName\": \"a\", \"mergeCommit\": {\"oid\": \"1111111111111111111111111111111111111111\"}}]",
+   "lines": [
+    "1111111111111111111111111111111111111111 2 a -"
+   ],
+   "fail": false
+  }
+ ]
+}

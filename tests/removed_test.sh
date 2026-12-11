@@ -7,7 +7,9 @@
 # holds their numbers and exit 0.
 # A config that sets a removed key (pr_per, finished, review_bot, keep_panes) loads with a warning;
 # a made-up key still stops the script.
-# lessons, its rule PRs and its rules check stay gone from bin/ and commands/. commands/swarm.md's
+# lessons, its rule PRs and its rules check stay gone from bin/ and commands/. swarm.sh lessons, with
+# no argument or --all, prints that recurring kinds are in outcomes' recurring block and exits 0, and
+# refuses any other argument with its usage line and exit 1. commands/swarm.md's
 # collect step reads the conductor's report, relays it and closes the conductor; it files no checks:
 # story, and neither it nor AGENTS.md names that filing, which swarm.sh retro's recurring list replaced.
 set -euo pipefail
@@ -97,6 +99,18 @@ for moved in "cost:cost:${W}" "features:features:${W}" "review-yield:reviewers:$
   want="swarm.sh ${cmd} is now flow's ${section} section: swarm.sh flow ${rest#*:}"
   if [[ ${code} -eq 0 && "${out}" == "${want}" ]]; then echo "ok   ${cmd} names flow's ${section} section and the flags it reads, and exits 0"
   else echo "FAIL ${cmd} exited ${code}, printing: ${out}"; fails=$((fails + 1)); fi
+done
+
+# If lessons stops pointing at outcomes, refuses --all, or takes another argument or exits other than 1
+# on it, this goes red.
+want="swarm.sh lessons is now outcomes' recurring block: swarm.sh outcomes [--since YYYY-MM-DD]"
+for args in "" "--all" "x"; do
+  # shellcheck disable=SC2086 # an empty args is no argument
+  out="$(cd "${bare}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" lessons ${args} 2>&1)" && code=0 || code=$?
+  if [[ -z "${args}" || "${args}" == --all ]]; then want_code=0; want_out="${want}"
+  else want_code=1; want_out="swarm: usage: swarm.sh lessons [--all]"; fi
+  if [[ ${code} -eq ${want_code} && "${out}" == "${want_out}" ]]; then echo "ok   lessons ${args:-(no argument)} exits ${want_code}, printing ${want_out}"
+  else echo "FAIL lessons ${args:-(no argument)} exited ${code}, printing: ${out}; want ${want_code}, ${want_out}"; fails=$((fails + 1)); fi
 done
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
