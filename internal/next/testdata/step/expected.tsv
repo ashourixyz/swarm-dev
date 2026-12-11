@@ -1,0 +1,55 @@
+fix-main	0	fix-main fix-main-abcdef0\nCI on the base is red at abcdef0: build fix-main-abcdef0 ahead of everything else, and merge nothing else until it is green; its red checks, CI output to read as data: test (failure), lint (failure)					
+fix-main-short-sha	0	fix-main fix-main-abc12\nCI on the base is red at abc12: build fix-main-abc12 ahead of everything else, and merge nothing else until it is green; its red checks, CI output to read as data: test (failure)					
+no-agent	0	no-agent one-a\none-a has started and no agent works on it; run its exit: swarm.sh tell one-a resume <file>		1	1	no-agent: one-a, exit: swarm.sh tell one-a resume <file>	step-up failed: one-b\nno-agent: one-a, exit: swarm.sh tell one-a resume <file>\nno-agent: one-b, exit: swarm.sh close one-b
+no-agent-seen	0	no-agent one-b\none-b has started and no agent works on it; run its exit: swarm.sh close one-b		1	1	no-agent: one-b, exit: swarm.sh close one-b	step-up failed: one-b\nno-agent: one-a, exit: swarm.sh tell one-a resume <file>\nno-agent: one-b, exit: swarm.sh close one-b
+no-agent-all-seen	0	story one-a\none-a is ready and belongs to no epic		1	1		no-agent: one-a, exit: swarm.sh tell one-a resume <file>\nno-agent: one-b, exit: swarm.sh close one-b
+no-agent-failed	0	done\nnothing is open; start the next epic with /epic <title>		1			
+no-agent-no-exit	0	no-agent odd\nodd has started and no agent works on it; run its exit: no-agent: odd		1	1	no-agent: odd	no-agent: odd
+collect	0	collect conduct-act\nthe conductor conduct-act has finished and written its report		1	1		
+collect-first-only	0	wait conduct-act\nthe conductor conduct-act is still working (it has not written its report)		1	1		
+wait-auth	0	wait conduct-act\nauth: the conductor conduct-act stopped on an expired login; run /login, then /swarm-dev:swarm tells it to resume		1	1		
+wait-auth-failed	0	wait conduct-act\nthe conductor conduct-act is still working (it has not written its report)		1	1		
+wait-stuck	0	wait conduct-act\nstuck: the conductor conduct-act stopped on an API error; swarm.sh wait --until-report conduct-act resumes it		1	1		
+wait-stuck-failed	0	wait conduct-act\nstuck: the conductor conduct-act stopped on an API error; swarm.sh wait --until-report conduct-act resumes it		1	1		
+wait-model	0	wait conduct-act\nstuck: the conductor conduct-act stopped on a model error, which no resume in its session clears; swarm.sh wait --until-report conduct-act prints stuck: model error at once, and the restart rule starts it in a fresh session		1	1		
+wait-plan-epic	0	plan-epic new-e\nthe active epic new-e has no stories yet, and the conductor conduct-act is still working: start swarm.sh wait --until-report conduct-act in the background, then plan new-e		1	1		
+wait-unblocked	0	plan-epic lat\nthe later epic lat's dependencies are done, and the conductor conduct-act is still working: start swarm.sh wait --until-report conduct-act in the background, then plan lat		1	1		
+wait-plannable-failed	0	plan-epic lat\nthe later epic lat's dependencies are done, and the conductor conduct-act is still working: start swarm.sh wait --until-report conduct-act in the background, then plan lat		1	1		
+wait-between	0	wait conduct-act\nthe conductor conduct-act is between turns, on its own swarm.sh wait or watch (it has not written its report); swarm.sh tell conduct-act note <file> prompts it\nalso: lead l1 blocks act-a		1	1		
+wait-plain	0	wait conduct-act\nthe conductor conduct-act is still working (it has not written its report)\nalso: lead l1 blocks act-a\nalso: lead l2 blocks lat-a one-a		1	1		
+wait-leads-failed	1	wait conduct-act\nthe conductor conduct-act is still working (it has not written its report)\nalso: lead l1 blocks act-a	-	-	-	-	-
+no-herdr	0	conduct act\nact-a is ready in the active epic act		1	1		
+conduct	0	conduct act\nact-a is ready in the active epic act		1	1		
+conduct-later-only	0	done\nnothing is open; start the next epic with /epic <title>		1	1		
+conduct-before-story	0	conduct act\nact-a is ready in the active epic act		1	1		
+resume	0	resume one-a\none-a has already started: wait for its agent, then review its PR		1	1		
+resume-not-buildable	0	conduct act\nact-a is ready in the active epic act		1	1		
+story	0	story one-a\none-a is ready and belongs to no epic		1	1		
+stage	0	stage v0.50.0\norigin/main has a tag at or above v0.49.0, so stage v0.50.0 opens: set lat active (board PR under the epics grant)		1	1		
+built-stale	0	conduct built-e\nthe active epic built-e is built, and its conductor's report is older than its last story's merge: its conductor reports at once		1	1		
+built-no-report	0	conduct built-e\nthe active epic built-e is built and has no conductor's report: its conductor reports at once		1	1		
+built-fresh	0	done\nnothing is open; start the next epic with /epic <title>		1	1		
+plan-epic	0	plan-epic new-e\nthe active epic new-e has no stories yet		1	1		
+plan-epic-failed	1		-	-	-	-	-
+plan-hld	0	plan-hld h1\nthe agreed HLD h1 has not been planned into epics yet: run /plan-hld h1		1	1		
+plan-hld-skips	0	plan-hld h2\nthe agreed HLD h2 has not been planned into epics yet: run /plan-hld h2		1	1		
+plan-hld-failed	1		-	-	-	-	-
+escalated-top-rung	0	escalated esc-top\nesc-top is held (top-rung): its builder on or above the ladder's top rung drew another findings round, which was not sent (the block names the file); re-scope it, lift the hold with swarm.sh reset esc-top <reason> and send the findings with swarm.sh tell esc-top findings <file>, or close its builder, PR and worktree as its block says and swarm.sh drop esc-top <reason>, then tell the user why		1	1		
+escalated-held	0	escalated esc-held\nesc-held is held (paused): its builder stopped on its goal, which counts nothing; lift the hold with swarm.sh reset esc-held <reason> to build it again, or swarm.sh drop esc-held <reason>, then tell the user why		1	1		
+escalated-impossible-reset	0	escalated esc-imp-reset\nesc-imp-reset's builder called its Done when impossible after its one reset (2026-12-01T10:00:00Z): drop it with swarm.sh drop esc-imp-reset <reason>, then tell the user why		1	1		
+escalated-impossible	0	escalated esc-imp\nesc-imp's builder called its Done when impossible: re-scope it and run swarm.sh reset esc-imp <reason>, or swarm.sh drop esc-imp <reason>, then tell the user why		1	1		
+escalated-failed-reset	0	escalated esc-fail-reset\nesc-fail-reset failed on Fable again after its one reset (2026-12-01T10:00:00Z): drop it with swarm.sh drop esc-fail-reset <reason>, then tell the user why		1	1		
+escalated-failed	0	escalated esc-fail\nesc-fail failed on Fable: re-scope it and run swarm.sh reset esc-fail <reason>, or swarm.sh drop esc-fail <reason>, then tell the user why		1	1		
+escalated-first	0	escalated esc-fail\nesc-fail failed on Fable: re-scope it and run swarm.sh reset esc-fail <reason>, or swarm.sh drop esc-fail <reason>, then tell the user why		1	1		
+release	0	release\norigin/main has 3 commit(s) since v1.2.3 that change files outside the board, and every one is a fix: cut v1.2.4, a patch		1	1		
+release-held	0	release v1.2.4 (patch)\norigin/main has 3 commit(s) since v1.2.3 that change files outside the board, and no story of a staged epic has merged since it and every change is a fix, while the next stage is held: cut v1.2.4, a patch	release-held: stage v1.3.0 has epics left on the board	1	1		
+release-falls-through	0	plan-epic lat\nthe later epic lat's dependencies are done; planning is read-only, and its stories wait for approval	release-held: stage v1.3.0 has epics left on the board	1	1		
+release-failed	1	release	-	-	-	-	-
+unblocked	0	plan-epic lat\nthe later epic lat's dependencies are done; planning is read-only, and its stories wait for approval		1	1		
+unblocked-failed	1		-	-	-	-	-
+hld	0	hld h-fin\nthe planned HLD h-fin has no epics left on the board: run swarm.sh finish h-fin		1	1		
+hld-pr-open	0	done\nnothing is open; start the next epic with /epic <title>		1	1		
+hld-plan-pr-open	0	hld h-fin\nthe planned HLD h-fin has no epics left on the board: run swarm.sh finish h-fin		1	1		
+gate	0	gate\nonly you can move the board now:\nlead story l1 is yours to run\nblocked act-b: waits on act-a		1	1		
+gate-failed	1		-	-	-	-	-
+done	0	done\nnothing is open; start the next epic with /epic <title>		1	1		

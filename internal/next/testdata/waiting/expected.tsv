@@ -1,0 +1,126 @@
+out	is_escalated	stories/blk-dep.md	false
+out	is_escalated	stories/blk-hand.md	false
+out	is_escalated	stories/code-ready.md	false
+out	is_escalated	stories/esc-a.md	true
+out	is_escalated	stories/kept-a.md	false
+out	is_escalated	stories/later-s.md	false
+out	is_escalated	stories/lead-a.md	false
+out	is_escalated	stories/planned-s.md	false
+out	is_escalated	stories/rev-dropped.md	false
+out	is_escalated	stories/rev-held.md	false
+out	is_escalated	stories/rev-money.md	false
+out	is_escalated	stories/rev-plain.md	false
+out	epic_has_stories	act	false
+out	epic_has_stories	draft-lead	false
+out	epic_has_stories	draft-plain	false
+out	epic_has_stories	draft-staged	false
+out	epic_has_stories	later-declined	false
+out	epic_has_stories	later-nostories	false
+out	epic_has_stories	later-plain	false
+out	epic_has_stories	later-planned	true
+out	epic_has_stories	later-today	false
+out	epic_has_stories	rev-epic	false
+out	staged_draft	epics/draft-lead.md epics/draft-plain.md epics/draft-staged.md	
+out	stage_worktrees	-	0.46.0
+out	hld_blocked	hld/h-draft.md	
+out	hld_pr_open	h-draft plan	false
+out	hld_pr_open	h-draft finish	false
+out	hld_blocked	hld/h-finish.md	
+out	hld_pr_open	h-finish plan	false
+out	hld_pr_open	h-finish finish	true
+out	hld_blocked	hld/h-grant.md	
+out	hld_pr_open	h-grant plan	false
+out	hld_pr_open	h-grant finish	false
+out	hld_blocked	hld/h-idle.md	
+out	hld_pr_open	h-idle plan	false
+out	hld_pr_open	h-idle finish	false
+out	hld_blocked	hld/h-notlast.md	
+out	hld_pr_open	h-notlast plan	false
+out	hld_pr_open	h-notlast finish	false
+out	hld_blocked	hld/h-plan.md	
+out	hld_pr_open	h-plan plan	true
+out	hld_pr_open	h-plan finish	false
+out	hld_blocked	hld/h_bad.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+out	hld_pr_open	h_bad plan	false
+out	hld_pr_open	h_bad finish	false
+out	merge_rows	stories/rev-dropped.md|-	  awaiting your merge (dropped base lines): rev-dropped https://github.com/o/r/pull/5\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/6
+out	merge_rows	stories/rev-held.md|-	  awaiting your merge (protected path): rev-held https://github.com/o/r/pull/2\n  awaiting your merge: rev-held https://github.com/o/r/pull/3
+out	merge_rows	stories/rev-money.md|-	  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4
+out	merge_rows	stories/rev-plain.md|-	  awaiting your merge: rev-plain https://github.com/o/r/pull/7
+out	merge_rows	epics/rev-epic.md|-	  awaiting your merge (protected path): epic rev-epic https://github.com/o/r/pull/8
+out	merge_rows	stories/rev-dropped.md|given=	  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6
+out	merge_rows	stories/rev-held.md|given=	  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3
+out	merge_rows	stories/rev-money.md|given=	  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4
+out	merge_rows	stories/rev-plain.md|given=	  awaiting your merge: rev-plain https://github.com/o/r/pull/7
+out	merge_rows	epics/rev-epic.md|given=	  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8
+out	merge_rows	stories/rev-dropped.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6
+out	merge_rows	stories/rev-held.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3
+out	merge_rows	stories/rev-money.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4
+out	merge_rows	stories/rev-plain.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge (protected path): rev-plain https://github.com/o/r/pull/7
+out	merge_rows	epics/rev-epic.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8
+out	waiting_on_user	-	  blocked: blk-dep (by code-ready)\n  blocked: blk-hand (by hand: no depends_on)\n  kept: kept-a https://github.com/o/r/pull/1 (not reviewed)\n  later story: later-s\n  lead: lead-a\n  awaiting your merge (dropped base lines): rev-dropped https://github.com/o/r/pull/5\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/6\n  awaiting your merge (protected path): rev-held https://github.com/o/r/pull/2\n  awaiting your merge: rev-held https://github.com/o/r/pull/3\n  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4\n  awaiting your merge: rev-plain https://github.com/o/r/pull/7\n  draft epic: draft-lead, the lead sets it active (parent act is active)\n  draft epic: draft-plain, run /epic draft-plain\n  draft epic: draft-staged, run /epic draft-staged\n  later epic: later-declined (its unasked plan was declined on 2026-12-01)\n  later epic: later-nostories (planned unasked on 2026-12-02, no stories yet; run /plan-epic later-nostories again if that plan stopped)\n  later epic: later-plain (set it active with agreed: <today> to start it)\n  later epic: later-planned (planned unasked on 2026-12-01; set it active with agreed: <today> to start it)\n  later epic: later-today (set it active with agreed: <today> to start it)\n  awaiting your merge (protected path): epic rev-epic https://github.com/o/r/pull/8\n  stage PR awaiting merge: v0.46.0\n  draft hld: h-draft, run /hld h-draft\n  finish PR awaiting merge: h-finish\n  plan PR awaiting merge: h-plan\n  hld cannot be planned: h_bad, its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+out	waiting_on_user	given=	  blocked: blk-dep (by code-ready)\n  blocked: blk-hand (by hand: no depends_on)\n  kept: kept-a https://github.com/o/r/pull/1 (not reviewed)\n  later story: later-s\n  lead: lead-a\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6\n  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3\n  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4\n  awaiting your merge: rev-plain https://github.com/o/r/pull/7\n  draft epic: draft-lead, the lead sets it active (parent act is active)\n  draft epic: draft-plain, run /epic draft-plain\n  draft epic: draft-staged, run /epic draft-staged\n  later epic: later-declined (its unasked plan was declined on 2026-12-01)\n  later epic: later-nostories (planned unasked on 2026-12-02, no stories yet; run /plan-epic later-nostories again if that plan stopped)\n  later epic: later-plain (set it active with agreed: <today> to start it)\n  later epic: later-planned (planned unasked on 2026-12-01; set it active with agreed: <today> to start it)\n  later epic: later-today (set it active with agreed: <today> to start it)\n  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8\n  stage PR awaiting merge: v0.46.0\n  draft hld: h-draft, run /hld h-draft\n  finish PR awaiting merge: h-finish\n  plan PR awaiting merge: h-plan\n  hld cannot be planned: h_bad, its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+out	waiting_on_user	given=https://github.com/o/r/pull/7 docs/x.md	  blocked: blk-dep (by code-ready)\n  blocked: blk-hand (by hand: no depends_on)\n  kept: kept-a https://github.com/o/r/pull/1 (not reviewed)\n  later story: later-s\n  lead: lead-a\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6\n  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3\n  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4\n  awaiting your merge (protected path): rev-plain https://github.com/o/r/pull/7\n  draft epic: draft-lead, the lead sets it active (parent act is active)\n  draft epic: draft-plain, run /epic draft-plain\n  draft epic: draft-staged, run /epic draft-staged\n  later epic: later-declined (its unasked plan was declined on 2026-12-01)\n  later epic: later-nostories (planned unasked on 2026-12-02, no stories yet; run /plan-epic later-nostories again if that plan stopped)\n  later epic: later-plain (set it active with agreed: <today> to start it)\n  later epic: later-planned (planned unasked on 2026-12-01; set it active with agreed: <today> to start it)\n  later epic: later-today (set it active with agreed: <today> to start it)\n  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8\n  stage PR awaiting merge: v0.46.0\n  draft hld: h-draft, run /hld h-draft\n  finish PR awaiting merge: h-finish\n  plan PR awaiting merge: h-plan\n  hld cannot be planned: h_bad, its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+in	is_escalated	stories/blk-dep.md	false
+in	is_escalated	stories/blk-hand.md	false
+in	is_escalated	stories/code-ready.md	false
+in	is_escalated	stories/esc-a.md	true
+in	is_escalated	stories/kept-a.md	false
+in	is_escalated	stories/later-s.md	false
+in	is_escalated	stories/lead-a.md	false
+in	is_escalated	stories/planned-s.md	false
+in	is_escalated	stories/rev-dropped.md	false
+in	is_escalated	stories/rev-held.md	false
+in	is_escalated	stories/rev-money.md	false
+in	is_escalated	stories/rev-plain.md	false
+in	epic_has_stories	act	false
+in	epic_has_stories	draft-lead	false
+in	epic_has_stories	draft-plain	false
+in	epic_has_stories	draft-staged	false
+in	epic_has_stories	later-declined	false
+in	epic_has_stories	later-nostories	false
+in	epic_has_stories	later-plain	false
+in	epic_has_stories	later-planned	true
+in	epic_has_stories	later-today	false
+in	epic_has_stories	rev-epic	false
+in	staged_draft	epics/draft-lead.md epics/draft-plain.md epics/draft-staged.md	draft-staged 0.46.0 0.45.0
+in	stage_worktrees	-	0.46.0
+in	hld_blocked	hld/h-draft.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
+in	hld_pr_open	h-draft plan	false
+in	hld_pr_open	h-draft finish	false
+in	hld_blocked	hld/h-finish.md	
+in	hld_pr_open	h-finish plan	false
+in	hld_pr_open	h-finish finish	true
+in	hld_blocked	hld/h-grant.md	
+in	hld_pr_open	h-grant plan	false
+in	hld_pr_open	h-grant finish	false
+in	hld_blocked	hld/h-idle.md	
+in	hld_pr_open	h-idle plan	false
+in	hld_pr_open	h-idle finish	false
+in	hld_blocked	hld/h-notlast.md	end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board
+in	hld_pr_open	h-notlast plan	false
+in	hld_pr_open	h-notlast finish	false
+in	hld_blocked	hld/h-plan.md	
+in	hld_pr_open	h-plan plan	true
+in	hld_pr_open	h-plan finish	false
+in	hld_blocked	hld/h_bad.md	its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+in	hld_pr_open	h_bad plan	false
+in	hld_pr_open	h_bad finish	false
+in	merge_rows	stories/rev-dropped.md|-	  awaiting your merge (dropped base lines): rev-dropped https://github.com/o/r/pull/5\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/6
+in	merge_rows	stories/rev-held.md|-	  awaiting your merge (protected path): rev-held https://github.com/o/r/pull/2\n  awaiting your merge: rev-held https://github.com/o/r/pull/3
+in	merge_rows	stories/rev-money.md|-	  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4
+in	merge_rows	stories/rev-plain.md|-	  awaiting your merge: rev-plain https://github.com/o/r/pull/7
+in	merge_rows	epics/rev-epic.md|-	  awaiting your merge (protected path): epic rev-epic https://github.com/o/r/pull/8
+in	merge_rows	stories/rev-dropped.md|given=	  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6
+in	merge_rows	stories/rev-held.md|given=	  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3
+in	merge_rows	stories/rev-money.md|given=	  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4
+in	merge_rows	stories/rev-plain.md|given=	  awaiting your merge: rev-plain https://github.com/o/r/pull/7
+in	merge_rows	epics/rev-epic.md|given=	  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8
+in	merge_rows	stories/rev-dropped.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6
+in	merge_rows	stories/rev-held.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3
+in	merge_rows	stories/rev-money.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4
+in	merge_rows	stories/rev-plain.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge (protected path): rev-plain https://github.com/o/r/pull/7
+in	merge_rows	epics/rev-epic.md|given=https://github.com/o/r/pull/7 docs/x.md	  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8
+in	waiting_on_user	-	  blocked: blk-dep (by code-ready)\n  blocked: blk-hand (by hand: no depends_on)\n  kept: kept-a https://github.com/o/r/pull/1 (not reviewed)\n  later story: later-s\n  lead: lead-a\n  awaiting your merge (dropped base lines): rev-dropped https://github.com/o/r/pull/5\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/6\n  awaiting your merge (protected path): rev-held https://github.com/o/r/pull/2\n  awaiting your merge: rev-held https://github.com/o/r/pull/3\n  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4\n  awaiting your merge: rev-plain https://github.com/o/r/pull/7\n  draft epic: draft-lead, the lead sets it active (parent act is active)\n  draft epic: draft-plain, run /epic draft-plain\n  staged epic: draft-staged, stage v0.46.0, after v0.45.0\n  later epic: later-declined (its unasked plan was declined on 2026-12-01)\n  later epic: later-nostories (planned unasked on 2026-12-02, no stories yet; run /plan-epic later-nostories again if that plan stopped)\n  later epic: later-plain (set it active with agreed: <today> to start it)\n  later epic: later-planned (planned unasked on 2026-12-01; it was agreed today, so drop its agreed: line in one board PR, then set it active with agreed: <today> in the next)\n  later epic: later-today (it was agreed today, so drop its agreed: line in one board PR, then set it active with agreed: <today> in the next)\n  awaiting your merge (protected path): epic rev-epic https://github.com/o/r/pull/8\n  stage PR awaiting merge: v0.46.0\n  draft hld: h-draft, run /hld h-draft\n  finish PR awaiting merge: h-finish\n  hld cannot be planned: h-notlast, end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board\n  plan PR awaiting merge: h-plan\n  hld cannot be planned: h_bad, its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+in	waiting_on_user	given=	  blocked: blk-dep (by code-ready)\n  blocked: blk-hand (by hand: no depends_on)\n  kept: kept-a https://github.com/o/r/pull/1 (not reviewed)\n  later story: later-s\n  lead: lead-a\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6\n  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3\n  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4\n  awaiting your merge: rev-plain https://github.com/o/r/pull/7\n  draft epic: draft-lead, the lead sets it active (parent act is active)\n  draft epic: draft-plain, run /epic draft-plain\n  staged epic: draft-staged, stage v0.46.0, after v0.45.0\n  later epic: later-declined (its unasked plan was declined on 2026-12-01)\n  later epic: later-nostories (planned unasked on 2026-12-02, no stories yet; run /plan-epic later-nostories again if that plan stopped)\n  later epic: later-plain (set it active with agreed: <today> to start it)\n  later epic: later-planned (planned unasked on 2026-12-01; it was agreed today, so drop its agreed: line in one board PR, then set it active with agreed: <today> in the next)\n  later epic: later-today (it was agreed today, so drop its agreed: line in one board PR, then set it active with agreed: <today> in the next)\n  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8\n  stage PR awaiting merge: v0.46.0\n  draft hld: h-draft, run /hld h-draft\n  finish PR awaiting merge: h-finish\n  hld cannot be planned: h-notlast, end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board\n  plan PR awaiting merge: h-plan\n  hld cannot be planned: h_bad, its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it
+in	waiting_on_user	given=https://github.com/o/r/pull/7 docs/x.md	  blocked: blk-dep (by code-ready)\n  blocked: blk-hand (by hand: no depends_on)\n  kept: kept-a https://github.com/o/r/pull/1 (not reviewed)\n  later story: later-s\n  lead: lead-a\n  awaiting your merge: rev-dropped https://github.com/o/r/pull/5 https://github.com/o/r/pull/6\n  awaiting your merge: rev-held https://github.com/o/r/pull/2 https://github.com/o/r/pull/3\n  awaiting your merge (costs money): rev-money https://github.com/o/r/pull/4\n  awaiting your merge (protected path): rev-plain https://github.com/o/r/pull/7\n  draft epic: draft-lead, the lead sets it active (parent act is active)\n  draft epic: draft-plain, run /epic draft-plain\n  staged epic: draft-staged, stage v0.46.0, after v0.45.0\n  later epic: later-declined (its unasked plan was declined on 2026-12-01)\n  later epic: later-nostories (planned unasked on 2026-12-02, no stories yet; run /plan-epic later-nostories again if that plan stopped)\n  later epic: later-plain (set it active with agreed: <today> to start it)\n  later epic: later-planned (planned unasked on 2026-12-01; it was agreed today, so drop its agreed: line in one board PR, then set it active with agreed: <today> in the next)\n  later epic: later-today (it was agreed today, so drop its agreed: line in one board PR, then set it active with agreed: <today> in the next)\n  awaiting your merge: epic rev-epic https://github.com/o/r/pull/8\n  stage PR awaiting merge: v0.46.0\n  draft hld: h-draft, run /hld h-draft\n  finish PR awaiting merge: h-finish\n  hld cannot be planned: h-notlast, end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board\n  plan PR awaiting merge: h-plan\n  hld cannot be planned: h_bad, its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it

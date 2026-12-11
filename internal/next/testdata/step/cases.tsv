@@ -1,0 +1,127 @@
+fix-main	main_red	abcdef0123456789 test (failure), lint (failure)
+fix-main	herdr	1
+fix-main	conductors	conduct-act
+fix-main	no_agent	no-agent: one-a, exit: swarm.sh tell one-a resume <file>
+fix-main-short-sha	main_red	abc12 test (failure)
+no-agent	herdr	1
+no-agent	conductors	conduct-act
+no-agent	no_agent	step-up failed: one-b\nno-agent: one-a, exit: swarm.sh tell one-a resume <file>\nno-agent: one-b, exit: swarm.sh close one-b
+no-agent-seen	herdr	1
+no-agent-seen	conductors	conduct-act
+no-agent-seen	no_agent	step-up failed: one-b\nno-agent: one-a, exit: swarm.sh tell one-a resume <file>\nno-agent: one-b, exit: swarm.sh close one-b
+no-agent-seen	seen	no-agent: one-a, exit: swarm.sh tell one-a resume <file>
+no-agent-all-seen	no_agent	no-agent: one-a, exit: swarm.sh tell one-a resume <file>\nno-agent: one-b, exit: swarm.sh close one-b
+no-agent-all-seen	seen	no-agent: one-b, exit: swarm.sh close one-b\nno-agent: one-a, exit: swarm.sh tell one-a resume <file>
+no-agent-all-seen	buildable	one-a
+no-agent-failed	no_agent	no-agent: one-a, exit: swarm.sh tell one-a resume <file>
+no-agent-failed	no_agent_fail	1
+no-agent-no-exit	no_agent	no-agent: odd
+collect	herdr	1
+collect	conductors	conduct-act\nconduct-lat
+collect	reported	conduct-act
+collect-first-only	herdr	1
+collect-first-only	conductors	conduct-act\nconduct-lat
+collect-first-only	reported	conduct-lat
+wait-auth	herdr	1
+wait-auth	conductors	conduct-act
+wait-auth	stop	auth
+wait-auth-failed	herdr	1
+wait-auth-failed	conductors	conduct-act
+wait-auth-failed	stop	auth
+wait-auth-failed	stop_fail	1
+wait-stuck	herdr	1
+wait-stuck	conductors	conduct-act
+wait-stuck	stop	stuck
+wait-stuck-failed	herdr	1
+wait-stuck-failed	conductors	conduct-act
+wait-stuck-failed	stop	stuck
+wait-stuck-failed	stop_fail	1
+wait-model	herdr	1
+wait-model	conductors	conduct-act
+wait-model	stop	model
+wait-plan-epic	herdr	1
+wait-plan-epic	conductors	conduct-act
+wait-plan-epic	plannable	new-e
+wait-plan-epic	unblocked	lat
+wait-unblocked	herdr	1
+wait-unblocked	conductors	conduct-act
+wait-unblocked	unblocked	lat
+wait-plannable-failed	herdr	1
+wait-plannable-failed	conductors	conduct-act
+wait-plannable-failed	plannable	new-e
+wait-plannable-failed	plannable_fail	1
+wait-plannable-failed	unblocked	lat
+wait-between	herdr	1
+wait-between	conductors	conduct-act
+wait-between	between	1
+wait-between	leads	also: lead l1 blocks act-a
+wait-plain	herdr	1
+wait-plain	conductors	conduct-act
+wait-plain	leads	also: lead l1 blocks act-a\nalso: lead l2 blocks lat-a one-a
+wait-leads-failed	herdr	1
+wait-leads-failed	conductors	conduct-act
+wait-leads-failed	leads	also: lead l1 blocks act-a
+wait-leads-failed	leads_fail	1
+no-herdr	conductors	conduct-act
+no-herdr	reported	conduct-act
+no-herdr	stop	auth
+no-herdr	buildable	act-a
+conduct	buildable	act-a lat-a
+conduct-later-only	buildable	lat-a
+conduct-before-story	buildable	act-a one-a
+resume	buildable	act-a one-a
+resume	started	one-a
+resume-not-buildable	buildable	act-a
+resume-not-buildable	started	one-a
+story	buildable	one-a one-b
+stage	stage	0.50.0 0.49.0 main lat
+built-stale	built	built-e
+built-stale	stale	built-e
+built-stale	epic_reported	built-e
+built-no-report	built	built-e
+built-no-report	stale	built-e
+built-fresh	built	built-e
+built-fresh	epic_reported	built-e
+plan-epic	plannable	new-e
+plan-epic-failed	plannable	new-e
+plan-epic-failed	plannable_fail	1
+plan-hld	hlds	plan h1
+plan-hld-skips	hlds	plan Bad_Name\nplan h-open\nfinish h-fin\nplan h2
+plan-hld-skips	hld_blocked	Bad_Name its name needs only a-z, 0-9 and -
+plan-hld-skips	pr_open	h-open plan
+plan-hld-failed	hlds	plan h1
+plan-hld-failed	hlds_fail	1
+escalated-top-rung	escalated	esc-top
+escalated-top-rung	reset	esc-top 2026-12-01T10:00:00Z
+escalated-top-rung	impossible	esc-top
+escalated-held	escalated	esc-held
+escalated-held	reset	esc-held 2026-12-01T10:00:00Z
+escalated-held	impossible	esc-held
+escalated-impossible-reset	escalated	esc-imp-reset
+escalated-impossible-reset	reset	esc-imp-reset 2026-12-01T10:00:00Z
+escalated-impossible-reset	impossible	esc-imp-reset
+escalated-impossible	escalated	esc-imp
+escalated-impossible	impossible	esc-imp
+escalated-failed-reset	escalated	esc-fail-reset
+escalated-failed-reset	reset	esc-fail-reset 2026-12-01T10:00:00Z
+escalated-failed	escalated	esc-fail
+escalated-first	escalated	esc-held esc-fail
+release	release	release\norigin/main has 3 commit(s) since v1.2.3 that change files outside the board, and every one is a fix: cut v1.2.4, a patch
+release-held	release	release v1.2.4 (patch)\norigin/main has 3 commit(s) since v1.2.3 that change files outside the board, and no story of a staged epic has merged since it and every change is a fix, while the next stage is held: cut v1.2.4, a patch
+release-held	release_held	release-held: stage v1.3.0 has epics left on the board
+release-falls-through	release_held	release-held: stage v1.3.0 has epics left on the board
+release-falls-through	unblocked	lat
+release-failed	release	release
+release-failed	release_fail	1
+unblocked	unblocked	lat
+unblocked-failed	unblocked	lat
+unblocked-failed	unblocked_fail	1
+hld	hlds	finish h-fin
+hld-pr-open	hlds	finish h-fin
+hld-pr-open	pr_open	h-fin finish
+hld-plan-pr-open	hlds	finish h-fin
+hld-plan-pr-open	pr_open	h-fin plan
+gate	waiting	lead story l1 is yours to run\nblocked act-b: waits on act-a
+gate-failed	waiting	lead story l1 is yours to run
+gate-failed	waiting_fail	1
+done	waiting

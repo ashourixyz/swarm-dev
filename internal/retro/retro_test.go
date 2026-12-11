@@ -57,6 +57,7 @@ func retroScene(t *testing.T) (Input, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	readsGitEnv(t)
 	t.Setenv("TZ", "UTC")
+	readsLocal(t, "+0000") // the TZ above does not reach this process's time.Local, which WindowDay reads in
 	root := readsRoot(t)
 	p, home, tmp := filepath.Join(root, "proj"), filepath.Join(root, "plugin"), filepath.Join(root, "tmp")
 	for _, d := range []string{p + "/.swarm", p + "/docs/stories", home + "/.claude-plugin", tmp} {
