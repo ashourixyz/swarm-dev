@@ -132,7 +132,8 @@ A git checkout also runs one `find`, once a call, to see whether the binary is o
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
 `release_reader` in `bin/lib/board.sh` runs the release gates' `_reader` forms that way too, inside a command substitution.
 With no binary, `binary_run` dies, which ends only that subshell.
-`release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `next` and `merge --release` say why the gate could not answer.
+For the patch gate's two forms, which pass `--failed-line`, `release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `next` and `merge --release` say why the gate could not answer.
+For `release-due` and `release-stage` it adds nothing, so `next` names no release.
 `load_settings` in `bin/swarm.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
 Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.
 It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again while the file is there.

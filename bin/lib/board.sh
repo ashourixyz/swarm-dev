@@ -632,7 +632,8 @@ NO_AGENT_NOW=""; NO_AGENT_SET=""; NO_AGENT_CHECKED=""; NEXT_NO_AGENT=""
 #                     carry stage: (release_stage), `release v<S>` once no epic of the next stage S
 #                     is left on the board and retros/v<S>.md is done, else `retro v<S>`; while one
 #                     is, `release v<x.y.z+1> (patch)` when no staged epic's story merged since the
-#                     tag and every change since it is a fix (release_fixes), else no release step.
+#                     tag and every change since it is a fix (the same gate, run by release_stage's
+#                     binary), else no release step.
 #                     A held stage
 #                     sets RELEASE_HELD, its release-held: line, which next_lines and next_report
 #                     print after the step's lines
@@ -860,75 +861,23 @@ release_bare() {
 }
 
 # release_fixes <tag> <base> — the patch gate's lines for refs/tags/<tag>..origin/<base> in the repo the
-# project's origin names, for release_bare and release_stage, from the binary's `_reader release-fixes`
-# (internal/release's ReleaseFixes): nothing when every change is a fix, else one line per change. When
+# project's origin names, for release_bare, from the binary's `_reader release-fixes`
+# (internal/release's ReleaseFixes): nothing when every change is a fix, else one line per change
+# (release_stage's binary runs release.ReleaseFixes, which reads and writes the same memo). When
 # a read fails (a board outside the repo among them), or the binary does, it exits non-zero and the last
-# line is `failed: <why>`. The origin's name is kept in .swarm/origin-repo, and an answer for five
-# minutes in .swarm/release-memo, so status, which runs next on every call, asks gh at most that often.
+# line is `failed: <why>` (release_reader --failed-line). The origin's name is kept in
+# .swarm/origin-repo, and an answer for five minutes in .swarm/release-memo, so status, which runs
+# next on every call, asks gh at most that often.
 # A failure is not kept: gh is asked again on the next call, so offline, or with gh logged out, every
 # call asks it.
-release_fixes() { release_reader release-fixes "$@"; }
-
-# release_memo get|put <owner/repo> <from> <ref> — next's short-lived copy of non_fix_change's answer
-# for <from>..<ref>, in .swarm/release-memo. Its key is the rule's version (NON_FIX_RULE, so a memo
-# written under an older rule is never read), the repo, both refs resolved to SHAs (a moved base is a
-# new key) and the board's path (board_rel), which non_fix_change reads. put writes stdin
-# with the time and the key to a file of its own, then renames it into place, so a reader never sees
-# half of one. get reads the file once and prints the answer while it is under NON_FIX_RETRY seconds
-# old and its key matches, else fails. An answer non_fix_change caches for good is kept here too,
-# harmlessly.
-NON_FIX_RETRY=300
-release_memo() {
-  local f="${PROJECT_DIR}/.swarm/release-memo" key text at rest
-  key="rule${NON_FIX_RULE} $2 $(git -C "${PROJECT_DIR}" rev-parse -q --verify "$3^{commit}" 2>/dev/null) $(git -C "${PROJECT_DIR}" rev-parse -q --verify "$4^{commit}" 2>/dev/null) $(board_rel)"
-  [[ "${key}" =~ ^rule[0-9]+\ [^\ ]+\ [0-9a-f]{40,}\ [0-9a-f]{40,}\  && "${key}" != *$'\n'* ]] || return 1
-  if [[ "$1" == put ]]; then
-    [[ -d "${f%/*}" ]] || return 0
-    if ! { { date +%s; echo "${key}"; cat; } > "${f}.$$" && mv -f "${f}.$$" "${f}"; } 2>/dev/null; then rm -f "${f}.$$"; fi
-    return 0
-  fi
-  text="$(cat "${f}" 2>/dev/null)" || return 1
-  at="${text%%$'\n'*}"; rest="${text#*$'\n'}"
-  [[ "${text}" == *$'\n'* && "${rest%%$'\n'*}" == "${key}" && "${at}" =~ ^[0-9]+$ ]] || return 1
-  (( $(date +%s) - at < NON_FIX_RETRY )) || return 1
-  [[ "${rest}" != *$'\n'* ]] || printf '%s\n' "${rest#*$'\n'}"
-}
-
-# release_fixes <tag> <base> — non_fix_change's lines for refs/tags/<tag>..origin/<base> in the repo
-# origin_nwo names, for release_bare: nothing when every change is a fix, else one line per change
-# (release_stage's binary runs release.ReleaseFixes, which reads and writes the same memo). When
-# either read fails (a board outside the repo among them) it exits 1 and the last line is
-# `failed: <why>`. An answer is kept (see release_bare), so status, which runs next on every
-# call, asks gh at most every NON_FIX_RETRY seconds. A failure is not kept: gh is asked again on the
-# next call, so offline, or with gh logged out, every call asks it.
-release_fixes() {
-  local tag="$1" base="$2" repo="" out rc=0
-  if [[ ${BOARD_IN_REPO} == 1 ]] && ! repo="$(origin_nwo)"; then echo "failed: ${repo}"; return 1; fi
-  # On a board outside the repo, non_fix_change fails before it reads the empty repo.
-  if ! out="$(release_memo get "${repo}" "refs/tags/${tag}" "origin/${base}")"; then
-    out="$(release_changes "${repo}" "refs/tags/${tag}" "origin/${base}")" || rc=$?
-    [[ ${rc} != 0 ]] || release_memo put "${repo}" "refs/tags/${tag}" "origin/${base}" <<< "${out}"
-  fi
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  return "${rc}"
-}
-
-# release_changes <owner/repo> <from> <ref> — non_fix_change's lines on stdout, and when it fails, a
-# last line `failed: <its last line on stderr>`, with its exit code. Its stderr is read apart from its
-# stdout, so a warning a tool prints there is never read as a change.
-release_changes() {
-  local err rc=0
-  { err="$(non_fix_change "$@" 2>&1 1>&3 3>&-)" || rc=$?; } 3>&1
-  [[ ${rc} == 0 ]] || echo "failed: ${err##*$'\n'}"
-  return "${rc}"
-}
+release_fixes() { release_reader --failed-line release-fixes "$@"; }
 
 # release_changes <owner/repo> <from> <ref> — the patch gate's lines for <from>..<ref> in <owner/repo>,
 # for merge.sh's release_retro, from the binary's `_reader non-fix-change` (internal/release's
 # NonFixChange, the one definition of a fix): nothing when every change is a fix, else one line per
-# change. When the gate fails, the last line is `failed: <why>` and it exits non-zero. It reads the
-# gate's cache unless SWARM_GH_FRESH is set.
-release_changes() { release_reader non-fix-change "$@"; }
+# change. When the gate fails, or the binary does, the last line is `failed: <why>` (release_reader
+# --failed-line) and it exits non-zero. It reads the gate's cache unless SWARM_GH_FRESH is set.
+release_changes() { release_reader --failed-line non-fix-change "$@"; }
 
 # retro_step <since> <x.y.z> <retro_done's why> <tag v<a.b.c>> — print `retro v<x.y.z>` and its why:
 # open the kind: lead story retro-v<x-y-z>, then swarm.sh retro --since <w>, with <w> the tag's
@@ -1796,8 +1745,7 @@ release_due() { release_reader release-due; }
 # walk over the repo from its root: the board's folder (board_rel), or for a board at the root its own
 # paths (board_paths), since an empty :(exclude) would exclude every path; nothing for a board outside
 # the repo. release_reader hands its lines to the binary, whose release forms read them (release.Deps'
-# Excludes: release_due's count and the patch gate's walk), and the bash non_fix_change reads them
-# too, so all agree on what is a board file.
+# Excludes: release_due's count and the patch gate's walk), so all agree on what is a board file.
 board_excludes() {
   local rel q
   rel="$(board_rel)"
@@ -1805,26 +1753,29 @@ board_excludes() {
   else while IFS= read -r q; do echo ":(exclude)${q}"; done < <(board_paths); fi
 }
 
-# release_reader [--snap] <form> <arg>... — run the binary's `_reader <form>`, a release form, as
+# release_reader [--failed-line] [--snap] <form> <arg>... — run the binary's `_reader <form>`, a release form, as
 # `_reader <form> <non-fix wait> <report deadline> <report seconds> <arg>... -- <board_excludes' lines>`:
 # SWARM_NON_FIX_WAIT (empty when unset), REPORT_END (- outside a report) and REPORT_SECONDS, which the
 # binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. GH_CACHE is exported as
 # SWARM_GH_CACHE, and SWARM_GH_FRESH (else GH_FRESH) as SWARM_GH_FRESH, for the gate's cache. stdin is
 # /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
 # and returns its exit code. release_due and release_stage call it.
-# and returns its exit code. When that code is not 0 and the last line is not `failed: <why>` (binary_run
-# died, as with no binary, or the binary crashed), it adds `failed: the swarm binary exited <code>`, so
-# next and merge --release name a reason. binary_run runs in the command substitution, so its die ends
-# that subshell alone.
+# release_fixes and release_changes call it with --failed-line. When the code is then not 0 and the
+# last line is not `failed: <why>` (binary_run died, as with no binary, or the binary crashed), it adds
+# `failed: the swarm binary exited <code>`, so next and merge --release name a reason.
+# Without --failed-line it adds no line: release_due's caller reads its words as a count, a tag and a
+# base, so a binary that fails there must print nothing.
+# binary_run runs in the command substitution, so its die ends that subshell alone.
 release_reader() {
-  local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=() out rc=0
+  local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=() out rc=0 failed=""
+  if [[ "${1:-}" == --failed-line ]]; then failed=1; shift; fi
   if [[ "${1:-}" == --snap ]]; then in=/dev/stdin; shift; fi
   while IFS= read -r q; do ex+=("${q}"); done < <(board_excludes)
   # Assignments before a function call are exported to what it runs, for that call alone.
   out="$(SWARM_GH_CACHE="${GH_CACHE:-}" SWARM_GH_FRESH="${fresh}" \
     binary_run _reader "$1" "${SWARM_NON_FIX_WAIT:-}" "${REPORT_END:--}" "${REPORT_SECONDS}" "${@:2}" -- ${ex[@]+"${ex[@]}"} < "${in}")" || rc=$?
   [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  [[ ${rc} == 0 || "${out##*$'\n'}" == "failed: "* ]] || echo "failed: the swarm binary exited ${rc}"
+  [[ -z "${failed}" || ${rc} == 0 || "${out##*$'\n'}" == "failed: "* ]] || echo "failed: the swarm binary exited ${rc}"
   return "${rc}"
 }
 
@@ -1839,12 +1790,12 @@ release_reader() {
 # the repo or the tag is not x.y.z: a release as today. Else its first line is
 #   release <S>        no epic file carrying stage S is left on the board or the base
 #   patch <x.y.z+1>    S is held, and above this patch of the tag's line, no staged work merged
-#                      since the tag, and non_fix_change (release_fixes) finds every change since the
+#                      since the tag, and the patch gate (release.ReleaseFixes) finds every change since the
 #                      tag a fix: what merged under an unstaged epic or none goes out in the patch
 #   held               S is held and staged work merged since the tag: a story of a staged epic (its
 #                      epic: chain) deleted since the tag (a story's PR deletes its file), or kept on
 #                      the board at status: done when it was not done at the tag; or no staged work
-#                      merged but a change since the tag is no fix, or non_fix_change failed: the
+#                      merged but a change since the tag is no fix, or the patch gate failed: the
 #                      release-held: line then ends `; no patch: <that change, or the failure>`; or
 #                      an epic's parent: or a merged story's epic: could not be read, so
 #                      a staged epic may be missed: the release-held: line then says that

@@ -18,11 +18,9 @@
 # and dies on the wrong arguments. Then swarm.sh next, on a gate project whose one change since its
 # tag is no fix: with the binary it writes the one file; with SWARMDEV_BIN naming a file gone after
 # load_settings it exits 0, offers no patch and writes no cache file, since no bash copy of the gate is
-# left to work the answer out; and on a cache seeded with an answer it could not work out, it prints
-# that answer.
-# tag is no fix: with a binary whose _non-fix-cache fails (the binary still answers next's release
-# forms) it prints what it prints with the binary, and writes no cache file; with the binary it
-# writes the one file; and on a cache seeded with an answer it could not work out, it prints that
+# left to work the answer out; with a binary whose release-fixes form fails (the binary still answers
+# next's other release forms) it exits 0, offers no patch, names the binary's exit as the reason and
+# writes no cache file; and on a cache seeded with an answer it could not work out, it prints that
 # answer.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -227,20 +225,24 @@ check "next with the binary caches its answer in the one file" "${GATE_FILE}|\"$
 # load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
 load_only_bin "${ROOT}/no-such-binary"
 gate_next "${ROOT}/c-none" SWARMDEV_BIN="${ROOT}/no-such-binary"
-# With no binary the gate cannot answer, and a gate that cannot answer is no patch: if release_reader
-# read a binary that never ran as an empty answer (every change a fix), next would offer one here.
+# release_due and release_stage run the binary's release forms, so a binary gone for the whole call
+# names no release at all. If release_reader gave release_due its `failed:` line, next would read the
+# line's words as a count, a tag and a base, and offer a release here.
 check "next with SWARMDEV_BIN naming a missing file exits 0 and offers no patch" "ran|no" \
   "$([[ "${OUT}" == "exit "* ]] && echo "${OUT%%:*}" || echo ran)|$(offers_patch "${OUT}")"
-# NO_CACHE's swarm fails _non-fix-cache and runs make test's binary for every other entry: release_due
-# and release_stage run the binary's release forms, so a binary gone for the whole call names no
-# release at all.
-NO_CACHE="${ROOT}/no-cache-bin"
-# shellcheck disable=SC2016 # the $1 and $@ are the wrapper's own
-printf '#!/bin/sh\n[ "$1" = _non-fix-cache ] && exit 1\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${NO_CACHE}"
-chmod +x "${NO_CACHE}"
-gate_next "${ROOT}/c-none" SWARMDEV_BIN="${NO_CACHE}"
-check "next with a binary whose _non-fix-cache fails prints what it prints with the binary" "${WITH_BIN}" "${OUT}"
 CACHE="${ROOT}/c-none"
+check "and writes no cache file" "" "$(files)"
+# NO_FIXES' swarm fails the release-fixes form and runs make test's binary for every other entry, so
+# next reaches the gate and the gate cannot answer. A gate that cannot answer is no patch: if
+# release_reader read that failure as an empty answer (every change a fix), next would offer one here.
+NO_FIXES="${ROOT}/no-fixes-bin"
+# shellcheck disable=SC2016 # the $1, $2 and $@ are the wrapper's own
+printf '#!/bin/sh\n[ "$1 $2" = "_reader release-fixes" ] && exit 3\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${NO_FIXES}"
+chmod +x "${NO_FIXES}"
+gate_next "${ROOT}/c-fail" SWARMDEV_BIN="${NO_FIXES}"
+check "next with a binary whose release-fixes form fails exits 0, offers no patch and names the binary's exit" "ran|no|yes" \
+  "$([[ "${OUT}" == "exit "* ]] && echo "${OUT%%:*}" || echo ran)|$(offers_patch "${OUT}")|$(grep -qF -- "non_fix_change cannot tell the fixes (the swarm binary exited 3)" <<< "${OUT}" && echo yes || echo "no: ${OUT}")"
+CACHE="${ROOT}/c-fail"
 check "and writes no cache file" "" "$(files)"
 GHOST="abc1234 #99 story/ghost: docs/stories/ghost.md had no fix: true before the merge"
 CACHE="${ROOT}/c-ghost"; seed "${GATE_FILE}" "\"${GHOST}\""
