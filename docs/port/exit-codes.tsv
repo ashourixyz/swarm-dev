@@ -162,8 +162,8 @@ tell	1	bad kind or file, or the agent cannot be told now; says why	bin/lib/agent
 tidy	0	empty and retired panes were listed or closed	bin/swarm.sh:main	tests/reconcile_pull_test.sh
 tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none
-unblock	0	blocked stories whose parents are done were made ready	bin/swarm.sh:main	tests/backlog_test.sh,tests/board_state_test.sh
-unblock	1	bad --startable scope or an unknown argument	bin/swarm.sh:dispatch	none
+unblock	0	blocked stories whose parents are done were made ready	cmd/swarm/unblock.go:unblockCmd	tests/backlog_test.sh,tests/board_state_test.sh
+unblock	1	bad --startable scope or an unknown argument, a bad deadline, a read or write that failed, or the walk stopped at its deadline	cmd/swarm/unblock.go:unblockCmd	cmd/swarm/unblock_test.go,tests/board_lock_test.sh
 update	0	the plugin update ran, then the new version's swarm.sh version, or a line saying why not	bin/swarm.sh:(early case)	tests/update_test.sh
 upgrade	0	every agent moved to the new version	bin/swarm.sh:main	tests/upgrade_test.sh
 upgrade	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none

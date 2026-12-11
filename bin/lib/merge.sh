@@ -5139,26 +5139,3 @@ status_reads() {
     esac
   }
 }
-
-# stacked_on <story> <open slugs> — print <open slugs> when a blocked story with no build yet can
-# start on them: each is a story in its own repo, ready or in review, with an open PR (review's prs:
-# line, else gh's on story/<p>). Fails otherwise, a gh failure too, and a child review held
-# (held_by:) waits until its parents finish. Fails with 2 when only a build already there (its
-# worktree or story/<slug>) is in the way.
-stacked_on() {
-  local story="$1" p f src
-  [[ -z "$(get_fm "${story}" held_by)" ]] || return 1
-  src="$(repo_dir "$(fm "${story}" repo)")" || return 1
-  for p in $2; do
-    f="${BOARD}/stories/${p}.md"
-    [[ -f "${f}" && "$(repo_dir "$(fm "${f}" repo)")" == "${src}" ]] || return 1
-    case "$(fm "${f}" status)" in
-      review) [[ -z "$(fm "${f}" prs)" ]] || continue ;;
-      ready) ;;
-      *) return 1 ;;
-    esac
-    open_pr "${src}" "${p}" >/dev/null || return 1
-  done
-  ! build_exists "${src}" "$(basename "${story}" .md)" || return 2
-  echo "$2"
-}

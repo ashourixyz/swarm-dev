@@ -1330,8 +1330,8 @@ next_report() {
   # A red main's fix-main (main_red, from the board and events.tsv alone) comes ahead of every build, so
   # while it is due the front lines are the held ones only.
   red="$(main_red)"
-  # binary_run's own die (exit 1) is a copy with no binary: next goes on without its front lines, as
-  # unblock goes on without _unblock-scan. Any other failure is a read that failed, and says so.
+  # binary_run's own die (exit 1) is a copy with no binary: next goes on without its front lines.
+  # Any other failure is a read that failed, and says so.
   front="$(binary_run _next-front ${red:+--held-only} 2>/dev/null)" || {
     rc=$?; front=""; [[ ${rc} == 1 ]] || echo "warning: next's front lines could not be read (exit ${rc})" >&2; }
   # In a subshell with SIGPIPE ignored, so a reader that stops after them leaves next running on.
@@ -2931,254 +2931,27 @@ open_deps() { (binary_run _reader open-deps "$@") || graph_failed deps "$@"; }
 # for each story that why it waits could not be read.
 blocked_why() { binary_run _reader blocked-why "$@"; }
 
-# build_exists <repo-dir> <slug> — true while a story's build is there: its worktree, or story/<slug>.
-# A show-ref past UNBLOCK_WAIT counts as no branch, as one that fails does.
-build_exists() {
-  [[ -e "$(worktree_for "$1" "$2")" ]] \
-    || within "${SWARM_UNBLOCK_WAIT:-${UNBLOCK_WAIT}}" git -C "$1" show-ref -q --verify "refs/heads/story/$2"
-}
-
-# story_base <story> — the base its repo's stories start from and merge into (base_for), or <base>
-# when that cannot be told.
-story_base() {
-  local src b
-  if src="$(repo_dir "$(fm "$1" repo)")" && b="$(base_for "${src}" 2>/dev/null)"; then echo "${b}"; else echo "<base>"; fi
-}
+# build_exists <repo-dir> <slug> — true while a story's build is there: its worktree, or story/<slug>
+# (the binary's _reader build-exists). A show-ref past the binary's unblock bound counts as no branch, as one
+# that fails does.
+build_exists() { binary_run _reader build-exists "$1" "$2"; }
 
 # open_parents <story>... — for each story, one line: its depends_on slugs (story_deps) that are
 # stories still on the board and not done, space-separated: the parents a stacked story starts on, and
 # waits for before review.
 open_parents() { (binary_run _reader open-parents "$@") || graph_failed parents "$@"; }
 
-# UNBLOCK_WAIT: how long, in seconds, each git and gh call of open_pr and build_exists may run
-# (SWARM_UNBLOCK_WAIT sets another). One killed there fails as one that fails does.
-UNBLOCK_WAIT=60
-
-# open_pr <repo-dir> <slug> — the URL of the open PR on story/<slug> in the repo's origin; fails when
-# there is none or gh cannot tell, a call past UNBLOCK_WAIT too. Inside status or next, gh is the report's
-# own function, which report_read bounds by the report's deadline and names when it cuts it: within would
-# run the program and skip that, so the function runs as it is.
-open_pr() {
-  local url pr wait="${SWARM_UNBLOCK_WAIT:-${UNBLOCK_WAIT}}" list
-  url="$(within "${wait}" git -C "$1" remote get-url origin 2>/dev/null)" || return 1
-  list=(gh pr list -R "${url}" --head "story/$2" --state open --json url --jq '.[0].url // empty')
-  declare -F gh >/dev/null || list=(within "${wait}" "${list[@]}")
-  pr="$("${list[@]}" </dev/null 2>/dev/null)" || return 1
-  [[ -n "${pr}" ]] && echo "${pr}"
-}
+# open_pr <repo-dir> <slug> — the URL of the open PR on story/<slug> in the repo's origin (the binary's
+# _reader open-pr); fails when there is none or gh cannot tell, a git or gh call past the binary's unblock bound
+# too.
+open_pr() { binary_run _reader open-pr "$1" "$2"; }
 
 # clash_parent <story> — with stack_on_clash = on, the one story a ready <story> starts stacked on in
-# place of waiting for it to merge, and succeed; fail with nothing printed otherwise. That is when
-# <story> has no open depends_on, no held_by: and no build yet, and of the stories whose touches clash
-# with its own (the binary's _clashes, any epic, its parents and children left out) exactly one is
-# running: in review, held, or ready with its build started in its own repo. That one must be one stacked_on would
-# start it on: in its repo, ready or in review, with an open PR. A clash with two running stories, or
-# with one that has no open PR yet, waits as with off. A board _clashes cannot read waits too, and so
-# does a story whose deps cannot be read (item_deps).
-clash_parent() {
-  local story="$1" slug rows other status src osrc deps running=""
-  # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
-  [[ "${CFG_stack_on_clash}" == on ]] || return 1
-  deps="$(item_deps "${story}")" || return 1
-  [[ -z "$(open_deps "${deps}")" && -z "$(get_fm "${story}" held_by)" ]] || return 1
-  slug="$(basename "${story}" .md)"
-  src="$(repo_dir "$(fm "${story}" repo)")" || return 1
-  rows="$(binary_run _clashes "${slug}" 2>/dev/null)" || return 1
-  while IFS=$'\t' read -r other status; do
-    case "${status}" in
-      review|held) ;;
-      # Its build is in its own repo; one whose repo cannot be resolved counts as running, so it waits.
-      ready) if osrc="$(repo_dir "$(fm "${BOARD}/stories/${other}.md" repo)")"; then build_exists "${osrc}" "${other}" || continue; fi ;;
-      *) continue ;;
-    esac
-    [[ -z "${running}" ]] || return 1
-    running="${other}"
-  done <<< "${rows}"
-  [[ -n "${running}" ]] && stacked_on "${story}" "${running}"
-}
-
-# UNBLOCK_SECONDS: how long unblock, or unblock --startable, may run before it stops (SWARM_UNBLOCK_SECONDS,
-# for tests). A board of hundreds of stories takes seconds; a read that hangs (a gh call) stops here.
-UNBLOCK_SECONDS=180
-# UNBLOCK_KILL_SECONDS: how long after its TERM, and after the lock wait (SWARM_LOCK_WAIT, else
-# STATE_LOCK_WAIT), unblock_alarm KILLs whatever is left in the walk's group: a lock take ignores the TERM
-# and may wait that long before it returns, and the walk's trap runs only after it does.
-UNBLOCK_KILL_SECONDS=5
-# UNBLOCK_SECS: the deadline's seconds, set only inside unblock_bounded's walk. UNBLOCK_AT: what the walk
-# reads now, which unblock_stop names.
-UNBLOCK_SECS=""
-UNBLOCK_AT=""
-
-# unblock_bounded <function> [args] — run <function> (unblock or unblock_startable) under a deadline of
-# SWARM_UNBLOCK_SECONDS, else UNBLOCK_SECONDS: in the background, in a process group of its own (set -m)
-# with stdin from /dev/null, while unblock_alarm waits. At the deadline the alarm TERMs that group, so a
-# read that hangs ends too, and the walk's TERM trap, unblock_stop, lets go of its lock and dies naming
-# where it was. The binary ignores the TERM while it takes or lets go of a lock, so neither is cut half
-# way; a lock the KILL leaves names this swarm.sh, so the next writer breaks it once it exits
-# (state_lock), or the binary's _state-set, which the KILL ends, so the next writer breaks it at once.
-# Returns the function's status.
-unblock_bounded() {
-  local secs="${SWARM_UNBLOCK_SECONDS:-${UNBLOCK_SECONDS}}" level="${DIE_LEVEL}" walk alarm rc=0
-  set -m
-  ( set +m; unblock_walk "${secs}" "${level}" "$@" ) </dev/null &
-  walk=$!
-  set +m
-  unblock_alarm "${secs}" "${walk}" "$(( ${SWARM_LOCK_WAIT:-${STATE_LOCK_WAIT}} + UNBLOCK_KILL_SECONDS ))" </dev/null >/dev/null 2>&1 &
-  alarm=$!
-  wait "${walk}" || rc=$?
-  # Before the deadline this ends the alarm; past it, the alarm ignores it, and KILLs what is left.
-  kill "${alarm}" 2>/dev/null || true
-  return "${rc}"
-}
-
-# unblock_walk <seconds> <caller's DIE_LEVEL> <function> [args] — unblock_bounded's walk, in its subshell:
-# a die in it is still the command's logged outcome when its caller's would be (as reconcile's
-# subshell does), UNBLOCK_SECS says the deadline runs, and a TERM runs unblock_stop.
-unblock_walk() {
-  [[ $((BASH_SUBSHELL - 1)) != "$2" ]] || DIE_LEVEL="${BASH_SUBSHELL}"
-  UNBLOCK_SECS="$1"
-  trap unblock_stop TERM
-  shift 2
-  "$@"
-}
-
-# unblock_alarm <seconds> <pgid> <kill-seconds> — run in the background: TERM process group <pgid> once
-# <seconds> have passed, read every 5 seconds at most so a machine that slept fires it on waking, then
-# KILL what is left in it <kill-seconds> later. A TERM before the deadline ends it with exit 0, so killing it
-# prints no "Terminated" line; from the deadline on it ignores one.
-unblock_alarm() {
-  exec perl -e '$SIG{TERM} = sub { exit 0 };
-    my ($s, $g, $k) = @ARGV; my $at = time + $s;
-    while ((my $t = $at - time) > 0) { sleep($t < 5 ? $t : 5) }
-    $SIG{TERM} = "IGNORE";
-    kill "TERM", -$g; sleep $k; kill "KILL", -$g; exit 0' -- "$1" "$2" "$3"
-}
-
-# unblock_stop — the walk's TERM trap (unblock_bounded): let go of the lock it holds (BOARD_LOCK_HELD;
-# state_unlock leaves one this swarm.sh does not hold, such as one it had already let go of and another
-# took since), and die `unblock: stopped after <N>s at <what it was reading>` (UNBLOCK_AT).
-unblock_stop() {
-  trap '' TERM
-  [[ -z "${BOARD_LOCK_HELD}" ]] || state_unlock "${BOARD_LOCK_HELD}" 2>/dev/null || true
-  die "unblock: stopped after ${UNBLOCK_SECS}s at ${UNBLOCK_AT}"
-}
-
-# unblock — a finished story is deleted or marked done, so a blocked story whose every depends_on
-# slug is finished, and names no hand step, is ready. So is one stacked_on its open ones; one that
-# only an old build keeps from it is printed as not stacked. Either waits, blocked and not stacked,
-# while its epic's depends_on (epic_deps) has an open slug. A child review held keeps its worktree
-# and held_by:, and its line says to merge the base in and review it again; with its worktree gone
-# it is readied plainly, without held_by: or the prs: line the hold kept, to be built fresh. An old
-# blocked_by line stays; nothing reads it. Prints each story it flips.
-# The binary's _unblock-scan reads the board in one pass and names the stories left to visit, each
-# with its open deps. The loop skips every other story, and reads only a named one's status again, as
-# another agent may have moved it since. When the scan cannot run (it fails, or the binary has no
-# _unblock-scan), the loop reads each story itself, as it did before the scan, but for the blocked
-# stories' story_deps, read for all of them in one start (unblock_deps); each write still takes its
-# lock through the binary (state_lock).
-# It runs under unblock_bounded's deadline: called outside it, it starts it.
-unblock() {
-  [[ -n "${UNBLOCK_SECS}" ]] || { unblock_bounded unblock; return; }
-  local story slug deps edeps open on why src rc drop rows="" scanned="" deprows=""
-  UNBLOCK_AT="the board (_unblock-scan)"
-  if rows="$(binary_run _unblock-scan 2>/dev/null)"; then scanned=1; rows=$'\n'"${rows}"$'\n'
-  else UNBLOCK_AT="the board (unblock_deps)"; deprows="$(unblock_deps)"$'\n'; fi
-  while IFS= read -r story; do
-    UNBLOCK_AT="${story}"
-    slug="${story##*/}"; slug="${slug%.md}"
-    if [[ -n "${scanned}" ]]; then
-      [[ "${rows}" == *$'\n'"${slug}"$'\t'* ]] || continue   # loose-match: ok the quoted slug sits between a row's newline and its tab, so it matches one row's whole slug
-      # Read again: another agent may have moved it since the scan (review, reconcile).
-      [[ "$(fm "${story}" status)" == blocked ]] || continue
-      open="${rows#*$'\n'"${slug}"$'\t'}"; open="${open%%$'\n'*}"
-    else
-      [[ "$(fm "${story}" status)" == blocked ]] || continue
-      # A story blocked only since unblock_deps read the board has no row, and waits for the next unblock.
-      [[ "${deprows}" == *$'\n'"${slug}"$'\t'* ]] || continue   # loose-match: ok the quoted slug sits between a row's newline and its tab, so it matches one row's whole slug
-      deps="${deprows#*$'\n'"${slug}"$'\t'}"; deps="${deps%%$'\n'*}"
-      [[ -n "${deps// /}" ]] || continue   # blocked for a reason no merge clears
-      edeps="$(epic_deps "${story}")" || continue   # its epic's deps cannot be read: it waits
-      [[ -z "$(open_deps "${edeps}")" ]] || continue   # its epic still waits
-      open="$(open_deps "${deps}")"
-    fi
-    drop=(); why=""
-    if [[ -n "${open}" ]]; then
-      rc=0; on="$(stacked_on "${story}" "${open}")" || rc=$?
-      [[ ${rc} -ne 2 ]] || echo "not stacked: ${slug} (its worktree or story/${slug} is already there, so it cannot start on ${open}; remove them, or let it wait until they merge)"
-      [[ ${rc} -eq 0 ]] || continue
-      why="stacked on ${on}"
-    elif [[ -n "$(get_fm "${story}" held_by)" ]]; then
-      if src="$(repo_dir "$(fm "${story}" repo)")" && [[ -d "$(worktree_for "${src}" "${slug}")" ]]; then
-        why="held: merge origin/$(story_base "${story}"), review again"
-      else
-        drop=(held_by "" prs "")
-      fi
-    fi
-    state_set "${story}" ${drop[@]+"${drop[@]}"} status ready
-    record_event unblock "${slug}"
-    echo "ready: ${slug}${why:+ (${why})}"
-  done < <(board stories)
-}
-
-# unblock_deps — unblock's rows when its scan cannot run: a newline, then "<slug> TAB <its story_deps>"
-# and a newline for each blocked story in board order, their story_deps read in one start. When that
-# read fails (list_lines) it prints the newline alone: no row, so unblock readies nothing.
-unblock_deps() {
-  local f i files=() deps=() out=$'\n'
-  while IFS= read -r f; do
-    [[ "$(fm "${f}" status)" != blocked ]] || files+=("${f}")
-  done < <(board stories)
-  if [[ ${#files[@]} -gt 0 ]]; then
-    # A read that fails gives no row, so unblock readies no story on it.
-    list_lines story_deps "${files[@]}" || { printf '\n'; return 0; }
-    deps=("${LIST_LINES[@]}")
-  fi
-  for i in ${files[@]+"${!files[@]}"}; do
-    f="${files[i]##*/}"; out+="${f%.md}"$'\t'"${deps[i]-}"$'\n'
-  done
-  printf '%s' "${out}"
-}
-
-# unblock_startable <epic>|--backlog — unblock, then a startable: line per story of that epic (--backlog:
-# with no epic) that next would build (board_ready: ready, its build not started), whether or not this
-# unblock readied it: unblock never prints a story a board PR added already ready. It reads the board as
-# reconcile last left it and never pulls: pulling is reconcile's. An epic whose file is gone has
-# finished, so after unblock (its last merge may ready another epic's stories) nothing is startable. A
-# line ends (stacked on <parents>) while depends_on has open stories (open_parents: never an epic or a
-# hand step, which no build starts on), as story stacks it, or, with
-# none, (stacked on <p>) for the one story clash_parent names, which story stacks it on too, and (its PR
-# <url> was closed unmerged) when the story's last event is reconcile's reopen, for the lead.
-# A story under the lead's hold (hold --lead, the binary's _hold --slugs, read once before the loop) is
-# never printed, whatever hold line a conductor logs after it; a read of those holds that fails stops it.
-# After unblock's writes it reads the board from one snapshot (board_snapshot), so board_ready's read
-# of every story starts no process; it writes nothing, so the snapshot holds to the end.
-# It runs under unblock_bounded's deadline, unblock with it: called outside it, it starts it.
-unblock_startable() {
-  [[ -n "${UNBLOCK_SECS}" ]] || { unblock_bounded unblock_startable "$@"; return; }
-  local want="$1" slug e f open why held
-  unblock
-  if [[ "${want}" == --backlog ]]; then want=-
-  else [[ -f "${BOARD}/epics/${want}.md" ]] || return 0; fi
-  UNBLOCK_AT="the lead's holds (_hold --slugs)"
-  held="$(binary_run _hold --slugs)" || die "unblock: the lead's holds in ${EVENTS_LOG} could not be read, so no story is printed startable"
-  held=$'\n'"${held}"$'\n'
-  UNBLOCK_AT="the board (board_ready)"
-  board_snapshot "${TMPDIR:-/tmp}/swarm-unblock-startable.$$.written" || true
-  while read -r slug e; do
-    [[ "${e}" == "${want}" && "${held}" != *$'\n'"${slug}"$'\n'* ]] || continue   # loose-match: ok the quoted slug sits between two newlines, so it matches one whole line
-    f="${BOARD}/stories/${slug}.md"; why=""; UNBLOCK_AT="${f}"
-    open="$(open_parents "${f}")" \
-      || { echo "warning: ${slug}'s depends_on could not be read, so it is not printed startable" >&2; continue; }
-    [[ -n "${open}" ]] || open="$(clash_parent "${f}")" || open=""
-    [[ -z "${open}" ]] || why="stacked on ${open}"
-    if [[ "$(last_event "${slug}")" == $'reconcile\tok (reopened)' ]]; then
-      why="its PR$(fm "${f}" prs | sed 's/^./ &/') was closed unmerged"
-    fi
-    echo "startable: ${slug}${why:+ (${why})}"
-  done < <(board_ready)
-  [[ -z "${BOARD_SNAP_MARK}" ]] || rm -f "${BOARD_SNAP_MARK}"
-  board_snap_drop
-}
+# place of waiting for it to merge, and succeed; fail with nothing printed otherwise. The binary's
+# _reader clash-parent decides it (internal/unblock's ClashParent): <story> has no open depends_on, no
+# held_by: and no build yet, and exactly one story whose touches clash with its own is running, which
+# it can start on as unblock would stack it. A board it cannot read waits, as with off.
+clash_parent() { binary_run _reader clash-parent "$1"; }
 
 # last_event <slug> — the command and outcome of the last events.tsv line for <slug>, tab-separated, the
 # outcome without its key=value tail (EVENT_OUTCOME_AWK), so `reconcile<tab>ok (reopened)` compares whole.
@@ -3451,9 +3224,9 @@ STATE_LOCK_WAIT=10
 # BOARD_LOCK_HELD_EXIT: _board-lock take's exit code for a lock still held after the wait
 # (boardLockHeld in cmd/swarm/board_lock.go).
 BOARD_LOCK_HELD_EXIT=3
-# BOARD_LOCK_HELD: the lock this shell takes, or took last with state_lock and has not let go of, for
-# unblock_stop, set before the take so a TERM between the take and its return still finds it; a
-# subshell's take or release changes only its own copy.
+# BOARD_LOCK_HELD: the lock this shell takes, or took last with state_lock and has not let go of, set
+# before the take so a TERM between the take and its return still finds it; a subshell's take or
+# release changes only its own copy.
 BOARD_LOCK_HELD=""
 
 # state_lock <dir> — take the lock <dir> for this swarm.sh: the binary's _board-lock take makes it with

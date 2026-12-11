@@ -6,9 +6,9 @@
 # these commands to Go compare their trees against these. fx_plan_unasked, fx_reset, fx_dialog and
 # fx_unblock are each command's main case, which tests/speed_list.txt times. Only the fixtures on
 # unblock's rules board make a gh call, `gh pr list` on story/<dep> for each open dep, which their stub
-# answers and FX_CALLS names. Those calls are in a background step, as unblock runs its walk as a
-# background job under its deadline (unblock_bounded). Every other fixture makes no gh or herdr call,
-# so FX_CALLS names none. diff_run.sh sources this file, and
+# answers and FX_CALLS names. The binary's unblock makes them on the foreground path; the bash it
+# replaced made them in a background step, as it ran its walk as a background job under its deadline.
+# Every other fixture makes no gh or herdr call, so FX_CALLS names none. diff_run.sh sources this file, and
 # every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
