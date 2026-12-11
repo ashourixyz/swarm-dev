@@ -2,7 +2,7 @@
 # Drawn at 42239208 on main, where bin/ and hooks/ are as v0.31.3 has them, so these are v0.31.3's fields. No code there reads a story's port: field. The patch-gate-port story adds that reader, and port: needs a row here once it merges.
 # Columns: kind, field, read_by. kind is story, epic, hld or retro: the kind of file the field belongs to.
 # A reader shared by stories and epics (story_elsewhere) is listed under the kind that has the field. Asked of an epic, a story field such as kind:, repo: or kept: reads as empty.
-# read_by is a space-separated list of <file>:<function>, each a function whose body reads the field: through fm, fm_gone, get_fm, get_fm_or_gone, fm_list, fm_text, retro_fm or stories_fm, an awk or sed over the front matter or the item's board-state file, or a Python reader.
+# read_by is a space-separated list of <file>:<function>, each a function whose body reads the field: through fm, fm_gone, get_fm, get_fm_or_gone, fm_list, fm_text or stories_fm, an awk or sed over the front matter or the item's board-state file, or a Python reader.
 # For Python, <file>:__main__ is the file's if __name__ == "__main__": block. For Go, the function is a func or a method.
 # A field read only through a wrapper is listed under the wrapper, and the readers that call it are not listed: story_deps reads depends_on for stories and epics, and graph's RawStatus (internal/graph/lists.go) reads an epic's status.
 # Code that reads keys without naming them (board_snapshot, which keeps every key of each file, and key_moves's loop over SET_FM_KEYS) is listed only for the fields its body names.
@@ -45,5 +45,5 @@ epic	unasked_plan	bin/lib/board.sh:idle_epic_lines bin/lib/board.sh:unblocked_ep
 hld	grants	internal/hld/hld.go:GrantsData
 hld	planned	bin/lib/board.sh:hld_unfinished internal/hld/plan.go:PlanLines internal/hld/plan.go:PlanTop internal/hld/plan.go:Planned internal/merge/planpr.go:planHead internal/merge/planpr.go:plannedLines
 hld	status	bin/lib/board.sh:hld_unfinished bin/lib/board.sh:staged_draft bin/lib/board.sh:waiting_on_user cmd/swarm/grants.go:grantsHLD internal/epicguard/ticket.go:HLDTicket internal/hld/hld.go:agreedHLD internal/hld/plan.go:Due internal/merge/planpr.go:PlanHLD
-retro	covers	bin/lib/board.sh:retro_done
-retro	done	bin/lib/board.sh:retro_done
+retro	covers	internal/release/retro.go:RetroDone
+retro	done	internal/release/retro.go:RetroDone
