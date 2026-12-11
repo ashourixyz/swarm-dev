@@ -18,14 +18,15 @@ const datasetUsage = "_dataset takes <board> <agents> <events> <findings> <proje
 // datasetFailed is _dataset's exit code where dataset.py raised.
 const datasetFailed = 1
 
-// The environment dataset_report (bin/lib/reports.sh) hands the entry.
+// The environment the entry reads: the dataset entry hands its rows and PR lines in-process, so only
+// the differential run's body fixture (fx_dataset_body) sets them.
 const (
 	datasetRowsVar = "SWARM_ROWS" // outcomes' rows, header first, without the recurring block
 	datasetPRsVar  = "SWARM_PRS"  // per merged PR of a finished story: slug, repo, url, mergedAt, merge commit, headlines
 )
 
 func init() {
-	// dataset_report (bin/lib/reports.sh) runs it to write .swarm/dataset.jsonl.
+	// The writer alone, which the dataset entry runs in-process (datasetWriter); fx_dataset_body runs it.
 	register("_dataset", entry{needsFrame: true, run: datasetEntry})
 }
 
@@ -44,8 +45,17 @@ func datasetEntry(c *call) int {
 	if !ok {
 		return c.die(datasetFailed, "_dataset: "+datasetRowsVar+" is not set")
 	}
-	a := c.args
-	d := dataset.Dataset{
+	if err := datasetWriter(c, [datasetArgs]string(c.args)).Run(rows, os.Getenv(datasetPRsVar)); err != nil {
+		return c.die(datasetFailed, "_dataset: "+err.Error())
+	}
+	return 0
+}
+
+// datasetWriter is the writer over _dataset's seven paths, <board> <agents> <events> <findings>
+// <projects> <archive> <out>, its project the folder two above <findings>. It runs git from PATH and
+// writes on c's streams.
+func datasetWriter(c *call, a [datasetArgs]string) dataset.Dataset {
+	return dataset.Dataset{
 		Records: dataset.Records{
 			Store: c.store,
 			Paths: dataset.Paths{Agents: a[1], Events: a[2], Projects: a[4], Archive: a[5], // outcome-scan: ok _dataset's arguments, not a row of events.tsv
@@ -55,8 +65,4 @@ func datasetEntry(c *call) int {
 		Board:  a[0],
 		Stdout: c.stdout,
 	}
-	if err := d.Run(rows, os.Getenv(datasetPRsVar)); err != nil {
-		return c.die(datasetFailed, "_dataset: "+err.Error())
-	}
-	return 0
 }

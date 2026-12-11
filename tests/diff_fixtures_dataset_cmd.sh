@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 # diff_fixtures_dataset_cmd.sh — tests/diff_run.sh's fixtures for swarm.sh dataset's own rules, the ones
-# dataset_report (bin/lib/reports.sh) keeps before it hands the writer its rows: its usage and agents.tsv
-# stops, the stop when outcomes fails or gh is down, and the stories it skips and counts. Each but
-# fx_dataset_args runs over dataset_scene (tests/diff_fixtures_dataset.sh), whose fixtures cover the
-# writer. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
+# it keeps before it hands the writer its rows (internal/dataset/report.go, bash's dataset_report before
+# it): its usage and agents.tsv stops, the stop when outcomes fails or gh is down, and the stories it
+# skips and counts. Each but fx_dataset_args runs over dataset_scene (tests/diff_fixtures_dataset.sh),
+# whose fixtures cover the writer. fx_dataset_cmd_body runs the command alone, on the binary where the tree has ported it.
+# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header
 # says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
@@ -116,4 +117,27 @@ fx_dataset_empty_text() {
   dataset_cmd_last gamma delta
   dataset_cmd_drop "gh pr list --head story/gamma --state merged" "gh pr list --head story/delta --state merged"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" dataset)
+}
+
+# fx_dataset_cmd_body — swarm.sh dataset alone over dataset_scene, both trees running the same
+# command. A tree with bin/ported/dataset runs its binary directly as `dataset`, with the environment
+# bash's binary_run hands `dataset` there (oc_frame, tests/diff_fixtures_outcomes_cmd.sh) and the
+# tree's bin/gh-shim first on PATH, as swarm.sh puts it, so the gh call log is written as before. It
+# never runs through swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar awk, sed and
+# perl for it. An older tree runs `swarm.sh dataset`, the bash. So stdout, stderr, exit, files and
+# calls are all compared. Its FX_EXPECT is the writer's `wrote` line.
+fx_dataset_cmd_body() {
+  local line
+  dataset_scene
+  # As nopy_test.sh reads the kept stdout, where diff_run.sh writes the fixture root as <root>.
+  FX_EXPECT="wrote 5 stories to <root>/proj/.swarm/dataset.jsonl"
+  if [[ -f "${TREE}/bin/ported/dataset" ]]; then
+    oc_frame "${ROOT}/dataset-frame.env" dataset
+    while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/dataset-frame.env"
+    rm -f "${ROOT}/dataset-frame.env"
+    # shellcheck disable=SC2016 # the inner bash expands its own arguments
+    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" dataset' _ "${TREE}/bin/gh-shim" "$(moved_bin)")
+  else
+    FX_CMD=(bash "${TREE}/bin/swarm.sh" dataset)
+  fi
 }

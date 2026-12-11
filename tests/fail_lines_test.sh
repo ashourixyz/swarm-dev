@@ -238,6 +238,8 @@ body "Mutation: it ended FAIL in tests/new_test.sh."
 check "a full stop after the name still names it" "" "$(unchecked)"
 body "FAIL ./tests/new_test.sh 3s"
 check "a FAIL line naming it as ./tests/new_test.sh covers it too" "" "$(unchecked)"
+body "FAIL new_test.sh 3s"
+check "a FAIL line naming it by its bare file name, new_test.sh, covers it too" "" "$(unchecked)"
 cat > "${FX}/diff" <<'EOF'
 diff --git a/server/tests/common_test.sh b/server/tests/common_test.sh
 new file mode 100755

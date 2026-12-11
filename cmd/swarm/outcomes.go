@@ -23,7 +23,8 @@ const (
 )
 
 func init() {
-	// swarm.sh outcomes, and bash's dataset_report and flow_report, which run `binary_run outcomes`.
+	// swarm.sh outcomes, and bash's flow_report, which runs `binary_run outcomes`; the dataset entry
+	// runs it in-process (outcomesIn).
 	register("outcomes", entry{needsFrame: true, run: outcomesCmd})
 }
 
@@ -32,9 +33,23 @@ func init() {
 // exits 0. Every stop exits outcomesFailed with its line, after what the join made before it failed.
 // It runs gh and git from PATH, and writes nothing but .swarm/outcomes-prs.tsv and the gh cache.
 func outcomesCmd(c *call) int {
+	rows, block, err := outcomes.Report(outcomesIn(c, c.args))
+	if _, werr := io.WriteString(c.stdout, rows+block); werr != nil && err == nil {
+		return c.die(outcomesFailed, "outcomes: write the rows: "+werr.Error())
+	}
+	if err != nil {
+		return c.die(outcomesFailed, err.Error())
+	}
+	return 0
+}
+
+// outcomesIn is what outcomes.Report reads for a run with args: the frame's logs, lists, settings, gh
+// cache and backlog conductor, gh and git from PATH, and the environment's fresh and rework settings.
+// dataset runs outcomes in-process over the same.
+func outcomesIn(c *call, args []string) outcomes.ReportIn {
 	f := c.frame
-	rows, block, err := outcomes.Report(outcomes.ReportIn{
-		Args: c.args, Store: c.store, Repo: git.Repo{},
+	return outcomes.ReportIn{
+		Args: args, Store: c.store, Repo: git.Repo{},
 		Host:  func(dir string) iface.CodeHost { return gh.Host{Dir: dir} },
 		Board: f.board, ProjectDir: f.project, ReposDir: f.setting(reposDirKey),
 		AgentsLog: f.agentsLog, EventsLog: f.eventsLog, FindingsLog: f.findingsLog,
@@ -48,12 +63,5 @@ func outcomesCmd(c *call) int {
 		Backlog: f.backlogConductor, GHCache: f.ghCache,
 		Fresh: os.Getenv(outcomesFreshVar) != "", ReworkSince: os.Getenv(outcomesReworkVar),
 		Loc: time.Local, Stderr: c.stderr,
-	})
-	if _, werr := io.WriteString(c.stdout, rows+block); werr != nil && err == nil {
-		return c.die(outcomesFailed, "outcomes: write the rows: "+werr.Error())
 	}
-	if err != nil {
-		return c.die(outcomesFailed, err.Error())
-	}
-	return 0
 }

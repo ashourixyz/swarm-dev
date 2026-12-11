@@ -180,7 +180,7 @@ case "\$1 \$2 \$3 \$4 \$5 \$6" in
   "pr list --head story/retried --state all") printf '${U}/10\tMERGED\t2026-09-12T12:00:00Z\t2026-09-12T10:00:00Z\t0\n${U}/9\tMERGED\t2026-09-11T12:00:00Z\t2026-09-11T10:00:00Z\t0\n' ;;
   "pr list --head story/archived --state all") printf '${U}/13\tMERGED\t2026-09-13T12:00:00Z\t2026-09-13T10:00:00Z\t0\n' ;;
   "pr list --head story/archived --state merged") exit 1 ;;
-  "auth status"*) exit 0 ;;
+  "auth status"*) echo asked >> "${dir}/auth-asked"; exit 0 ;;
   "pr list --head story/early --state all") printf '${U}/11\tMERGED\t2026-09-13T00:00:00Z\t2026-09-12T23:00:00Z\t0\n' ;;
   "pr list --head story/"*" --state merged") cat "${dir}/merged-\${4#story/}.tsv" 2>/dev/null; exit 0 ;;
   "pr list -R o/r --state merged") [ ! -e "${dir}/rework-down" ] || exit 1; cat "${dir}/merged.json" ;;
@@ -206,6 +206,8 @@ check "it says where it wrote the file under .swarm/, keeps last run's lines, an
   "dataset: skipped 4 stories whose story, repo or PRs could not be read; their lines from the last run stay
 wrote 8 stories to $(cd "${P}" && pwd -P)/.swarm/dataset.jsonl (2 kept from the last run)
 exit 0"
+# moved and archived each need gh auth status, which a run asks once.
+check "gh auth status is asked once for the two stories gh cannot list" "$(cat "${dir}/auth-asked")" "asked"
 # One line per story, its inputs and results as `key=value` (JSON values), in merge order.
 show() { python3 -c '
 import json, sys
