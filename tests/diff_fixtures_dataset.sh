@@ -68,7 +68,7 @@ dataset_scene() {
   outcomes_git 2026-11-17T10:00:00Z remote set-head origin "${branch}"
 
   # gh's merged PRs per story: url, mergedAt, merge commit and headlines joined by \001, as
-  # dataset_report's --jq writes them (@tsv doubling a backslash).
+  # dataset's --jq writes them (@tsv doubling a backslash).
   printf '%s\t%s\t%s\t%s\n' "${OUTCOMES_PR}/1" 2026-11-02T15:00:00Z "${alpha}" 'Alpha' > "${ROOT}/merged-alpha.tsv"
   printf '%s\t%s\t%s\t%s\n' "${OUTCOMES_PR}/2" 2026-11-05T10:00:00Z deadbeefdeadbeefdeadbeefdeadbeefdeadbeef $'Beta\001the rung' \
     "${OUTCOMES_PR}/7" 2026-11-03T10:00:00Z 0123456789012345678901234567890123456789 'Beta, first try' > "${ROOT}/merged-beta.tsv"
@@ -112,8 +112,8 @@ dataset_build_env() {
     CLAUDE_CONFIG_DIR="${ROOT}/claude-config" ${bin[@]+"${bin[@]}"} "$@"
 }
 
-# fx_dataset_body — the writer alone over dataset_scene, with the arguments and environment
-# dataset_report hands it there: SWARM_ROWS is swarm.sh outcomes' rows over the scene, run in the
+# fx_dataset_body — the writer alone over dataset_scene, with the arguments and environment bash's
+# dataset_report handed it there: SWARM_ROWS is swarm.sh outcomes' rows over the scene, run in the
 # build, and SWARM_PRS each merged story's lines from gh, after its slug and repo. A tree with
 # bin/ported/_dataset runs `swarm.sh _dataset`; an older tree runs the Python. No gh call is made.
 fx_dataset_body() {

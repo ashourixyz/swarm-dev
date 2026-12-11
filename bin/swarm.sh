@@ -812,7 +812,7 @@ dispatch() {
               tidy_board
             else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    dataset) dataset_report "$@" ;;
+    flow)   flow_report "$@" ;;
     retro)  retro_report "$@" ;;
     handover) handover_report "$@" ;;
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
@@ -836,7 +836,6 @@ dispatch() {
     dropped-lines) dropped_lines "$@" ;;
     wait-pr) wait_pr "$@" ;;
     board-pr) board_pr "$@" ;;
-    findings) findings "${1:?repo}" "${2:?pr}" ;;
     init)   case "$*" in
               "") init_project ;;
               --auto-mode-done) auto_mode_done ;;

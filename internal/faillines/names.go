@@ -1,10 +1,10 @@
 // Package faillines is fail_lines' rules in Go: which tests a PR's diff adds, and whether a FAIL line
-// of the PR body names each one. Nothing runs it yet; the findings command's port will.
+// of the PR body names each one. internal/findings runs it for swarm.sh findings (Unchecked).
 //
 // names.go reads the diff: Split cuts it into files, Kind says which kind of test file a path is,
-// and Named lists the tests named on one side of a file's lines. Each keeps the Python's semantics
-// (bin/lib/reports.sh, fail_lines), where \w and \s are Unicode, as in a Python str pattern, and not
-// RE2's ASCII. The patterns with a lookbehind, a lookahead or a backreference have no RE2 form, so
+// and Named lists the tests named on one side of a file's lines. Each keeps the semantics of the
+// Python that fail_lines in bin/lib/reports.sh ran before the port, where \w and \s are Unicode, as
+// in a Python str pattern, and not RE2's ASCII. The patterns with a lookbehind, a lookahead or a backreference have no RE2 form, so
 // those matchers are written by hand.
 package faillines
 

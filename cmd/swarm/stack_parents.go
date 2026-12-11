@@ -10,12 +10,13 @@ import (
 )
 
 func init() {
-	// fail_lines (bin/lib/reports.sh), which swarm.sh findings runs, runs it.
+	// Nothing in bin/ runs it since swarm.sh findings moved to Go: internal/findings calls
+	// stackparents.Parents itself. Its tests still pin the parents it prints.
 	register("_stack-parents", entry{run: stackParents})
 }
 
-// stackParents is the _stack-parents entry, which fail_lines runs as `binary_run _stack-parents` with
-// `gh pr view --json body,url`'s JSON on stdin. It prints each parent PR URL that
+// stackParents is the _stack-parents entry, which bash's fail_lines ran as `binary_run _stack-parents`
+// with `gh pr view --json body,url`'s JSON on stdin. It prints each parent PR URL that
 // stackparents.Parents finds in the body, one a line, and exits 0; it prints nothing for a PR that is
 // not stacked. It writes no file. With any argument, a stdin that is not that JSON, or a stdout that
 // fails, it exits exitUsage with one line.

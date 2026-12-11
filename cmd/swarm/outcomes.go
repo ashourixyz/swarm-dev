@@ -21,8 +21,8 @@ const outcomesFailed = 1
 const outcomesReworkVar = "SWARM_REWORK_SINCE"
 
 func init() {
-	// swarm.sh outcomes, and bash's dataset_report, which runs `binary_run outcomes`. flow runs
-	// outcomes.Report in its own process, with outcomesIn's input.
+	// swarm.sh outcomes, and bash's flow_report, which runs `binary_run outcomes`; the dataset entry
+	// runs it in-process (outcomesIn).
 	register("outcomes", entry{needsFrame: true, run: outcomesCmd})
 }
 
@@ -42,8 +42,8 @@ func outcomesCmd(c *call) int {
 }
 
 // outcomesIn is what outcomes.Report reads for a run with args: the frame's logs, lists, settings, gh
-// cache and backlog conductor, gh and git from PATH, and the environment's rework setting. flow runs
-// outcomes in-process over the same, with its own rework bound and fresh read.
+// cache and backlog conductor, gh and git from PATH, and the environment's fresh and rework settings.
+// dataset runs outcomes in-process over the same.
 func outcomesIn(c *call, args []string) outcomes.ReportIn {
 	f := c.frame
 	return outcomes.ReportIn{
@@ -59,7 +59,7 @@ func outcomesIn(c *call, args []string) outcomes.ReportIn {
 			FallbackReviewer: f.setting(policyFallbackKey),
 		},
 		Backlog: f.backlogConductor, GHCache: f.ghCache,
-		ReworkSince: os.Getenv(outcomesReworkVar),
-		Loc:         time.Local, Stderr: c.stderr,
+		Fresh: os.Getenv(outcomesFreshVar) != "", ReworkSince: os.Getenv(outcomesReworkVar),
+		Loc: time.Local, Stderr: c.stderr,
 	}
 }
