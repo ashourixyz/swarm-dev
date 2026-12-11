@@ -18,6 +18,8 @@
 # its target, a run-times.tsv row keeps a missing newline, a tree path with a space is replaced in a
 # logged call, the run's own paths in a written file compare clean, and masked names set no order.
 # (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
+# (8) fx_test_running_lead compares clean when b's fixture starts a second or more after a's, and a PR
+# opened time one second off in b's code is still red.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -276,6 +278,22 @@ if [[ "$(ran_in)" == "probe_stub" ]]; then ok "shard 2/3 keeps the fixture at po
 if SHARD=4/3 run 2 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" && SHARD=9/9 run 2 "${A}" "${B}" "${sh_fx[@]}" > "${ROOT}/why" \
   && grep -qF 'shard 9/9 keeps no fixture' "${ROOT}/out"; then ok "a bad SHARD, or a shard with no fixture, is refused"
 else bad "a bad SHARD, or a shard with no fixture, is refused" "$(cat "${ROOT}/why")"; fi
+
+# (8) fx_test_running_lead, its two sides a second or more apart. The two sides' fixtures run at once,
+# so b's waits until a's has written its gh stub's PR list, then sleeps a second. A side is told by
+# its directory (-ef), since TREE is its pwd -P path and ${A} may run through a symbolic link. Each
+# side copies that list to ${ROOT}/lead.<a|b>.json, whose createdAt shows the two runs did start apart.
+{ printf 'fx_probe_lead_apart() {\n  local side=b i=0\n  [[ ! "${TREE}" -ef %q ]] || side=a\n' "${A}"
+  printf '  if [[ ${side} == b ]]; then\n    while [[ ! -s %q ]] && (( i++ < 600 )); do sleep 0.1; done\n    sleep 1\n  fi\n' "${ROOT}/lead.a.json"
+  printf '  fx_test_running_lead\n  cp "${ROOT}/prs.json" %q.${side}.tmp && mv %q.${side}.tmp %q.${side}.json\n}\n' "${ROOT}/lead" "${ROOT}/lead" "${ROOT}/lead"
+} >> "${A}/tests/diff_fixtures_probe.sh"
+opened() { sed -nE 's/.*"createdAt":"([^"]+)".*/\1/p' "${ROOT}/lead.$1.json" 2>/dev/null; }
+if run 0 "${A}" "${B}" probe_lead_apart > "${ROOT}/why" && grep -qxF "same probe_lead_apart" "${ROOT}/out"; then
+  if [[ -n "$(opened a)" && -n "$(opened b)" && "$(opened a)" != "$(opened b)" ]]; then ok "fx_test_running_lead compares clean with its sides a second or more apart"
+  else bad "fx_test_running_lead compares clean with its sides a second or more apart" "the sides did not start apart: opened '$(opened a)' and '$(opened b)'"; fi
+else bad "fx_test_running_lead compares clean with its sides a second or more apart" "$(cat "${ROOT}/why")"; fi
+mutate "${B}" bin/lib/lifecycle.sh 'int(opened.timestamp()))' 'int(opened.timestamp()) + 1)'
+expect "fx_test_running_lead with b's PR opened a second later" test_running_lead "test_running_lead files;"
 
 # The workflow's shard list is 1 to N, each once, N being the one its SHARD names.
 wf="${REPO}/.github/workflows/diff-run.yml"
