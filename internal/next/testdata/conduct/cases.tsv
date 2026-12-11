@@ -1,0 +1,38 @@
+herdr-fails	fail	start	-	1	0	-	0	ok	-
+stop-auth	auth	start	-	1	0	-	0	ok	-
+stop-stuck	stuck	start	-	1	0	-	0	ok	-
+stop-model	model	start	-	1	0	-	0	ok	-
+stop-stuck-expired	stuckauth	start	-	1	0	-	0	ok	-
+reported	main	reported	-	1	0	-	0	ok	-
+other-project	main	other	-	1	0	-	0	ok	-
+gone-uncollected	main	gone	-	1	0	-	0	ok	-
+collected-starts	main	collected	-	1	0	-	0	ok	-
+idle-closed-starts	main	idleclosed	-	1	0	-	0	ok	-
+merge-rule-once	main	two	-	1	0	no conductor started: merge = agent, and Claude Code's settings have no allow rule for swarm.sh merge; add Bash(swarm.sh merge:*)	0	ok	-
+no-change	main	same	-	1	0	-	0	ok	-
+no-change-backlog	main	samebacklog	-	1	0	-	0	ok	-
+story-newer	main	same	-	1	0	-	0	ok	202606020000.00 board/stories/sub/deep.md
+folder-newer	main	same	-	1	0	-	0	ok	202606020000.00 board/epics
+backlog-not-started	main	dead	-	1	0	-	0	ok	-
+backlog-prefix-starts	main	prefix	-	1	0	-	0	ok	-
+herdr-env-unset	main	two	-	0	0	-	0	ok	-
+read-cut	main	two	-	1	0	-	1	ok	-
+start-works	main	start	-	1	0	-	0	ok	-
+start-fails	main	start	-	1	0	-	0	fail	-
+start-fails-agent	main	start	-	1	1	-	0	fail	-
+starts-three	main	two	-	1	0	-	0	ok	-
+say-none-ready	main	none	say:	1	0	-	0	ok	-
+say-fix-main-only	main	fixmain	say:	1	0	-	0	ok	-
+none-ready	main	none	-	1	0	-	0	ok	-
+fix-main-only	main	fixmain	-	1	0	-	0	ok	-
+say-runs-already	main	longrun	say:claude-trust-everywhere-and-more	1	0	-	0	ok	-
+say-runs-other-group	main	longrun	say:e-start	1	0	-	0	ok	-
+runs-silent	main	longrun	-	1	0	-	0	ok	-
+say-reported	main	reported	say:e-reported	1	0	-	0	ok	-
+long-reported	main	longrep	-	1	0	-	0	ok	-
+mixed	main	mixed	say:e-start,claude-trust-everywhere-and-more	1	0	-	0	fail	-
+retired-names	retired	start	-	1	0	-	0	ok	-
+bad-name-listing	badname	start	-	1	0	-	0	ok	-
+no-json-listing	notjson	start	-	1	0	-	0	ok	-
+state-same-second	main	same	-	1	0	-	0	ok	2026-06-01T00:00:00.5Z swarm/board-state/epics/e-same
+state-next-second	main	same	-	1	0	-	0	ok	2026-06-01T00:00:01Z swarm/board-state/epics/e-same

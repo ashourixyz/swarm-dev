@@ -1,0 +1,115 @@
+running_conductors	auth	conduct-e-auth\nconduct-e-reported\nconduct-claude-trust-everywhere-an\nconduct-claude-security-everywhe\nconduct-e-busy	0
+running_conductors	badname		0
+running_conductors	emptyobj		0
+running_conductors	main	conduct-e-reported\nconduct-claude-trust-everywhere-an\nconduct-claude-security-everywhe\nconduct-e-busy	0
+running_conductors	model	conduct-e-model\nconduct-e-reported\nconduct-claude-trust-everywhere-an\nconduct-claude-security-everywhe\nconduct-e-busy	0
+running_conductors	noresult		0
+running_conductors	notjson		0
+running_conductors	notlist		0
+running_conductors	retired	conduct-e-x-donex	0
+running_conductors	stops	conduct-e-auth\nconduct-e-stuck\nconduct-e-model\nconduct-e-stuckauth\nconduct-e-reported\nconduct-claude-trust-everywhere-an\nconduct-claude-security-everywhe\nconduct-e-busy	0
+running_conductors	stuck	conduct-e-stuck\nconduct-e-reported\nconduct-claude-trust-everywhere-an\nconduct-claude-security-everywhe\nconduct-e-busy	0
+running_conductors	stuckauth	conduct-e-stuckauth\nconduct-e-reported\nconduct-claude-trust-everywhere-an\nconduct-claude-security-everywhe\nconduct-e-busy	0
+conductor_stop	conduct-e-auth	auth	0
+conductor_stop	conduct-e-stuck	stuck	0
+conductor_stop	conduct-e-model	model	0
+conductor_stop	conduct-e-stuckauth	auth	0
+conductor_stop	conduct-e-busy		0
+conductor_stop	conduct-e-old-done2	auth	0
+conductor_stop	conduct-e-reported		0
+report_collected	conduct-e-gone		1
+report_collected	conduct-e-gone tried		0
+report_collected	conduct-e-collected		0
+report_collected	conduct-e-collected tried		0
+report_collected	conduct-e-idleclosed		0
+report_collected	conduct-e-idleclosed tried		0
+report_collected	conduct-e-idlebusy		1
+report_collected	conduct-e-idlebusy tried		1
+report_collected	conduct-e-same		0
+report_collected	conduct-e-same tried		0
+report_collected	conduct-e-colon		0
+report_collected	conduct-e-colon tried		0
+report_collected	conduct-e-closex		1
+report_collected	conduct-e-closex tried		1
+report_collected	conduct-e-short		1
+report_collected	conduct-e-short tried		0
+report_collected	conduct-e-reported		1
+report_collected	conduct-e-reported tried		1
+report_collected	conduct-e-start		1
+report_collected	conduct-e-start tried		1
+conduct_ready	herdr-fails	warning: herdr cannot list its agents, so which conductors run is not known; none was started for ready work	0
+starts	herdr-fails		0
+conduct_ready	stop-auth	no conductor started: conduct-e-auth stopped on an expired login, which would stop a new one too	0
+starts	stop-auth		0
+conduct_ready	stop-stuck	no conductor started: conduct-e-stuck stopped on an API error, which would stop a new one too	0
+starts	stop-stuck		0
+conduct_ready	stop-model	no conductor started: conduct-e-model stopped on a model error, which would stop a new one too	0
+starts	stop-model		0
+conduct_ready	stop-stuck-expired	no conductor started: conduct-e-stuckauth stopped on an expired login, which would stop a new one too	0
+starts	stop-stuck-expired		0
+conduct_ready	reported	no conductor started: conduct-e-reported has reported; collect it first	0
+starts	reported		0
+conduct_ready	other-project	no conductor started: another project's agent holds the name conduct-e-other	0
+starts	other-project		0
+conduct_ready	gone-uncollected	no conductor started: conduct-e-gone is gone, and nobody collected <project>/.swarm/conduct-e-gone.report.md; read it, then delete it	0
+starts	gone-uncollected		0
+conduct_ready	collected-starts	started: conduct-e-collected (swarm.sh conduct e-collected)	0
+starts	collected-starts	e-collected	0
+conduct_ready	idle-closed-starts	started: conduct-e-idleclosed (swarm.sh conduct e-idleclosed)	0
+starts	idle-closed-starts	e-idleclosed	0
+conduct_ready	merge-rule-once	no conductor started: merge = agent, and Claude Code's settings have no allow rule for swarm.sh merge; add Bash(swarm.sh merge:*)	0
+starts	merge-rule-once		0
+conduct_ready	no-change	no conductor for epic e-same started: no story or epic changed after <project>/.swarm/conduct-e-same.report.md, so a new one would stop as the last did; read it	0
+starts	no-change		0
+conduct_ready	no-change-backlog	no backlog conductor started: no story or epic changed after <project>/.swarm/conduct-backlog.report.md, so a new one would stop as the last did; read it	0
+starts	no-change-backlog		0
+conduct_ready	story-newer	started: conduct-e-same (swarm.sh conduct e-same)	0
+starts	story-newer	e-same	0
+conduct_ready	folder-newer	started: conduct-e-same (swarm.sh conduct e-same)	0
+starts	folder-newer	e-same	0
+conduct_ready	backlog-not-started	no backlog conductor started: <project>/.swarm/conduct-backlog.report.md lists bl-dead under not started: and its worktree is still there, so its build died; clear it first	0
+starts	backlog-not-started		0
+conduct_ready	backlog-prefix-starts	started: conduct-backlog-proj-abc123 (swarm.sh conduct --backlog)	0
+starts	backlog-prefix-starts	--backlog	0
+conduct_ready	herdr-env-unset	no backlog conductor started: no story or epic changed after <project>/.swarm/conduct-backlog.report.md, so a new one would stop as the last did; read it\nno conductor: run swarm.sh conduct e-start for its ready stories\nno conductor: run swarm.sh conduct e-x for its ready stories	0
+starts	herdr-env-unset		0
+conduct_ready	read-cut	no backlog conductor started: no story or epic changed after <project>/.swarm/conduct-backlog.report.md, so a new one would stop as the last did; read it\nno conductor started: conduct-e-start: a read it needs was cut at the report's deadline; run swarm.sh next again\nno conductor started: conduct-e-x: a read it needs was cut at the report's deadline; run swarm.sh next again	0
+starts	read-cut		0
+conduct_ready	start-works	started: conduct-e-start (swarm.sh conduct e-start)	0
+starts	start-works	e-start	0
+conduct_ready	start-fails	warning: swarm.sh conduct e-start failed (exit 3: swarm: conduct: e-start: the workspace could not be made); run it yourself	1
+starts	start-fails	e-start	0
+conduct_ready	start-fails-agent	warning: swarm.sh conduct e-start failed (exit 3: swarm: conduct: e-start: the workspace could not be made); the lead's swarm.sh next starts it	1
+starts	start-fails-agent	e-start	0
+conduct_ready	starts-three	no backlog conductor started: no story or epic changed after <project>/.swarm/conduct-backlog.report.md, so a new one would stop as the last did; read it\nstarted: conduct-e-start (swarm.sh conduct e-start)\nstarted: conduct-e-x (swarm.sh conduct e-x)	0
+starts	starts-three	e-start\ne-x	0
+conduct_ready	say-none-ready	no conductor started: no story is ready to build	0
+starts	say-none-ready		0
+conduct_ready	say-fix-main-only	no conductor started: only fix-main stories are ready, and swarm.sh next names them first	0
+starts	say-fix-main-only		0
+conduct_ready	none-ready		0
+starts	none-ready		0
+conduct_ready	fix-main-only		0
+starts	fix-main-only		0
+conduct_ready	say-runs-already	no conductor started: conduct-claude-trust-everywhere-an runs already	0
+starts	say-runs-already		0
+conduct_ready	say-runs-other-group		0
+starts	say-runs-other-group		0
+conduct_ready	runs-silent		0
+starts	runs-silent		0
+conduct_ready	say-reported	no conductor started: conduct-e-reported has reported; collect it first	0
+starts	say-reported		0
+conduct_ready	long-reported	no conductor started: conduct-claude-security-everywhe has reported; collect it first	0
+starts	long-reported		0
+conduct_ready	mixed	no backlog conductor started: <project>/.swarm/conduct-backlog.report.md lists bl-dead under not started: and its worktree is still there, so its build died; clear it first\nno conductor started: conduct-claude-trust-everywhere-an runs already\nno conductor started: conduct-e-gone is gone, and nobody collected <project>/.swarm/conduct-e-gone.report.md; read it, then delete it\nno conductor started: another project's agent holds the name conduct-e-other\nno conductor started: conduct-e-reported has reported; collect it first\nno conductor for epic e-same started: no story or epic changed after <project>/.swarm/conduct-e-same.report.md, so a new one would stop as the last did; read it\nwarning: swarm.sh conduct e-start failed (exit 3: swarm: conduct: e-start: the workspace could not be made); run it yourself	1
+starts	mixed	e-start	0
+conduct_ready	retired-names	started: conduct-e-start (swarm.sh conduct e-start)	0
+starts	retired-names	e-start	0
+conduct_ready	bad-name-listing	started: conduct-e-start (swarm.sh conduct e-start)	0
+starts	bad-name-listing	e-start	0
+conduct_ready	no-json-listing	started: conduct-e-start (swarm.sh conduct e-start)	0
+starts	no-json-listing	e-start	0
+conduct_ready	state-same-second	no conductor for epic e-same started: no story or epic changed after <project>/.swarm/conduct-e-same.report.md, so a new one would stop as the last did; read it	0
+starts	state-same-second		0
+conduct_ready	state-next-second	started: conduct-e-same (swarm.sh conduct e-same)	0
+starts	state-next-second	e-same	0

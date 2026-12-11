@@ -9,7 +9,7 @@
 #   internal  no environment sets it: a variable or constant inside the code.
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
-SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh
+SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/next/conduct.go internal/next/testdata/conduct/record.sh
 SWARM_AGENT_KINDS	handoff	bin/lib/board.sh bin/lib/build.sh bin/lib/touches_rows.py internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh
