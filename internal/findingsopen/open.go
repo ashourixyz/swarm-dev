@@ -68,7 +68,7 @@ const readVars = 4
 // reason as the day, and prints its line as the reason with an empty line after the tab.
 //
 // With since empty, the day is IdleFindingDays before today's local date on the real clock, as
-// bash's date -v-30d, which no SWARM_DASH_NOW pins. A since that is not YYYY-MM-DD is an error, with
+// bash's date -v-30d, which no test pin of the clock reaches. A since that is not YYYY-MM-DD is an error, with
 // bash's text. A findings file that cannot be read lists nothing, as bash's awk did. A git that fails
 // or is cut keeps its row.
 func Open(store iface.Store, repo iface.Repo, findings, board, since string) ([]string, error) {
