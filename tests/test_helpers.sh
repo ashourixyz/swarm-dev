@@ -18,7 +18,8 @@
 # swarm.sh refuses to act on, named directly or through a worktree of it: such a swarm.sh call stops
 # before it writes. The hooks' own event lines (hooks/merge-guard.sh record, and hooks/lead-stop.sh
 # through the binary's _lead-stop) are not swarm.sh calls; each hook checks it itself and writes no line there. tests/live_logs_test.sh checks that every test sources
-# this first. It also defines signer_stubs and isolate_signer, below, for a test of what signs a commit,
+# this first. It points git at an empty config and the signer at nothing, so no fixture commit signs with
+# the user's key. It also defines signer_stubs and isolate_signer, below, for a test of what signs a commit,
 # no_version, for a test that compares whole events.tsv lines, in_new_group, group_record,
 # stop_group, stop_groups and stop_named, for a test that stops a background process and every process
 # it started, one that leads a group of its own too,
@@ -37,6 +38,19 @@ if _th_common="$(git -C "${_th_repo}" rev-parse --path-format=absolute --git-com
   export SWARM_FORBID_PROJECT; SWARM_FORBID_PROJECT="$(dirname "${_th_common}")"
 else export SWARM_FORBID_PROJECT="${_th_repo}"; fi
 unset _th_repo _th_common
+# No test reaches the user's git config or signer: a global config that sets commit.gpgsign or
+# tag.gpgsign made every fixture commit and tag sign with the user's real key, so a cold GPG agent
+# failed the test and opened a passphrase prompt on the user's terminal. git reads an empty global config
+# under TMPDIR, no system config and none from the environment (GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS),
+# and GNUPGHOME and SSH_AUTH_SOCK name paths that do not exist, so even a `git commit -S` finds no key and
+# no agent. A test that sets its own config, or a test of what signs a commit (isolate_signer, below),
+# sets these again after this.
+if ! _th_git="$(mktemp -d "${TMPDIR:-/tmp}/test-git.XXXXXX")" || ! : > "${_th_git}/gitconfig"; then
+  echo "test_helpers.sh: cannot make an empty git config under ${TMPDIR:-/tmp}" >&2; exit 1
+fi
+export GIT_CONFIG_GLOBAL="${_th_git}/gitconfig" GIT_CONFIG_NOSYSTEM=1 GNUPGHOME="${_th_git}/no-gnupg" \
+  SSH_AUTH_SOCK="${_th_git}/no-agent.sock"
+unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS _th_git
 
 # signer_stubs <dir> — stub gpg, gpg-connect-agent, ssh-add and ssh-keygen in <dir>/bin. Each appends its
 # arguments, one line a call, to <dir>/log/<name>, then sleeps <dir>/stub/<name>.sleep seconds, prints
