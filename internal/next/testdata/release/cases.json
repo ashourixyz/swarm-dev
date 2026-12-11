@@ -1,0 +1,110 @@
+[
+ {
+  "name": "nothing since the tag",
+  "steps": [["push"]]
+ },
+ {
+  "name": "a tag that is not x.y.z",
+  "version": "1.2.0-beta",
+  "steps": [["write", "bin/x", "x"], ["commit"], ["push"]]
+ },
+ {
+  "name": "a patch",
+  "steps": [["write", "bin/x", "x"], ["commit"], ["push"]],
+  "memo": []
+ },
+ {
+  "name": "a minor with a done retro",
+  "steps": [
+   ["write", "bin/x", "x"],
+   ["write", "docs/retros/v1.2.5.md", "---\ndone: 2026-12-01\ncovers: v1.2.0..v1.2.5\n---\n\n# v1.2.5"],
+   ["write", "docs/retros/v1.3.0.md", "# notes for v1.3.0"],
+   ["write", "docs/retros/v1.4.0.md", "---\ndone: 2026-12-02\ncovers: v1.2.0..v1.4.0\n---\n\n# v1.4.0"],
+   ["write", "docs/retros/v1.5.0.md", "---\ndone: 2026-12-03\ncovers: v1.2.0..v1.5.0\n---\n\n# v1.5.0"],
+   ["commit"],
+   ["push"]
+  ],
+  "memo": [
+   "abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge",
+   "def5678 #4 story/s3: docs/stories/s3.md had no fix: true before the merge"
+  ]
+ },
+ {
+  "name": "a minor with no retro",
+  "steps": [["write", "bin/x", "x"], ["commit"], ["push"]],
+  "memo": ["abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge"]
+ },
+ {
+  "name": "a minor from a patch tag, its minor tagged",
+  "tag": "v1.2.3",
+  "steps": [
+   ["write", ".claude-plugin/plugin.json", "{\"name\": \"p\", \"version\": \"1.2.3\"}"],
+   ["commit"],
+   ["tag", "v1.2.3"],
+   ["write", "bin/x", "x"],
+   ["commit"],
+   ["push"]
+  ],
+  "memo": ["abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge"]
+ },
+ {
+  "name": "a minor from a patch tag, its minor untagged",
+  "version": "1.2.3",
+  "steps": [["write", "bin/x", "x"], ["commit"], ["push"]],
+  "memo": ["abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge"]
+ },
+ {
+  "name": "a failed fixes read",
+  "steps": [["write", "bin/x", "x"], ["commit"], ["push"], ["unorigin"]]
+ },
+ {
+  "name": "a stage release with its retro",
+  "steps": [
+   ["epic", "e1", "status: active", "stage: v1.3.0"],
+   ["commit"],
+   ["tag", "v1.2.0"],
+   ["rm", "docs/epics/e1.md"],
+   ["write", "bin/x", "x"],
+   ["write", "docs/retros/v1.3.0.md", "---\ndone: 2026-12-01\ncovers: v1.2.0..v1.3.0\n---\n\n# v1.3.0"],
+   ["commit"],
+   ["push"]
+  ]
+ },
+ {
+  "name": "a stage release without its retro",
+  "steps": [
+   ["epic", "e1", "status: active", "stage: v1.3.0"],
+   ["commit"],
+   ["tag", "v1.2.0"],
+   ["rm", "docs/epics/e1.md"],
+   ["write", "bin/x", "x"],
+   ["commit"],
+   ["push"]
+  ]
+ },
+ {
+  "name": "a held stage's patch",
+  "steps": [
+   ["epic", "e1", "status: draft", "stage: v1.3.0"],
+   ["write", "bin/x", "x"],
+   ["commit"],
+   ["push"]
+  ],
+  "memo": []
+ },
+ {
+  "name": "a held stage with no patch",
+  "steps": [
+   ["epic", "e1", "status: draft", "stage: v1.3.0"],
+   ["write", "bin/x", "x"],
+   ["commit"],
+   ["push"]
+  ],
+  "memo": ["abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge"]
+ },
+ {
+  "name": "a board outside the repo",
+  "outside": true,
+  "steps": [["write", "bin/x", "x"], ["commit"], ["push"]]
+ }
+]
