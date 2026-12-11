@@ -1,0 +1,395 @@
+{
+ "cases": [
+  {
+   "name": "tags-compare-as-numbers",
+   "why": "v0.10.0 is above v0.9.0, and v1.0.0-rc1 is no v\u003cx.y.z\u003e; home is a git checkout's top",
+   "tags": [
+    "v0.9.0",
+    "v0.10.0",
+    "v1.0.0-rc1"
+   ],
+   "project": "repo",
+   "home": "checkout",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.10.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at commit 27da81c",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "tag-on-another-branch",
+   "why": "a higher tag on a commit main does not contain is passed over; home is a copy without .git",
+   "tags": [
+    "v0.1.0"
+   ],
+   "side_tags": [
+    "v0.5.0"
+   ],
+   "project": "repo",
+   "home": "copy",
+   "plugin": "{\"name\": \"swarm-dev\", \"version\": \"1.2.3\"}\n",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at version 1.2.3, not a git checkout",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "tag-only-on-another-branch",
+   "why": "main has no v\u003cx.y.z\u003e tag of its own, so the report stops naming --since",
+   "side_tags": [
+    "v0.5.0"
+   ],
+   "project": "repo",
+   "home": "checkout",
+   "want": {
+    "exit": 1,
+    "lines": [
+     "die retro: origin/main has no v\u003cx.y.z\u003e tag; name one with --since \u003ctag\u003e",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "origin-head-unset",
+   "why": "with no origin/HEAD there is no default branch, so the report stops naming --since",
+   "tags": [
+    "v0.1.0"
+   ],
+   "no_origin_head": true,
+   "project": "repo",
+   "home": "checkout",
+   "want": {
+    "exit": 1,
+    "lines": [
+     "die retro: origin/HEAD is not set in {root}/repo, so there is no default branch to find a tag on; name one with --since \u003ctag\u003e",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "since-tag-on-another-branch",
+   "why": "--since names a tag main does not contain: it is checked, not looked for on main, and the day is its own commit's",
+   "tags": [
+    "v0.1.0"
+   ],
+   "side_tags": [
+    "v0.5.0"
+   ],
+   "no_origin_head": true,
+   "project": "repo",
+   "home": "checkout",
+   "since": "v0.5.0",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.5.0: from 2024-01-31, the day of its commit",
+     "written by swarm.sh at commit 27da81c",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "since-tag-missing",
+   "why": "--since names a tag the repo does not have",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "checkout",
+   "since": "v9.9.9",
+   "want": {
+    "exit": 1,
+    "lines": [
+     "die retro: no tag v9.9.9 in {root}/repo",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "annotated-tag-day",
+   "why": "the day is the tagged commit's, in its committer's zone (+0200 makes 23:00 UTC the next day), not the tagger's",
+   "annotated": [
+    "v0.2.0"
+   ],
+   "project": "repo",
+   "home": "checkout",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.2.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at commit 27da81c",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "worktree-project",
+   "why": "a worktree's memory folder is the main checkout's",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "worktree",
+   "home": "checkout",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at commit 27da81c",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "folder-in-repo-project",
+   "why": "a project in a folder of its repo keeps that folder after the main checkout's path",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "sub",
+   "home": "checkout",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at commit 27da81c",
+     "",
+     "memory {root}/claude projects/{root-}-repo-sub/memory"
+    ]
+   }
+  },
+  {
+   "name": "space-and-non-ascii",
+   "why": "a space and a letter outside ASCII each become one dash in the memory folder's name, and the stop names the path as it is",
+   "repo_dir": "my repo/café",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "checkout",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at commit 27da81c",
+     "",
+     "memory {root}/claude projects/{root-}-my-repo-caf-/memory"
+    ]
+   }
+  },
+  {
+   "name": "space-and-non-ascii-stops",
+   "why": "the stop names the project's path as it is, space and letter kept",
+   "repo_dir": "my repo/café",
+   "no_origin_head": true,
+   "project": "repo",
+   "home": "checkout",
+   "want": {
+    "exit": 1,
+    "lines": [
+     "die retro: origin/HEAD is not set in {root}/my repo/café, so there is no default branch to find a tag on; name one with --since \u003ctag\u003e",
+     "memory {root}/claude projects/{root-}-my-repo-caf-/memory"
+    ]
+   }
+  },
+  {
+   "name": "outside-git",
+   "why": "a project in no repo: its memory folder is named from its own path, and the report stops at origin/HEAD",
+   "project": "outside",
+   "home": "checkout",
+   "want": {
+    "exit": 1,
+    "lines": [
+     "die retro: origin/HEAD is not set in {root}/plain, so there is no default branch to find a tag on; name one with --since \u003ctag\u003e",
+     "memory {root}/claude projects/{root-}-plain/memory"
+    ]
+   }
+  },
+  {
+   "name": "home-link-to-checkout",
+   "why": "SWARM_HOME reached through a symlink is the checkout's top once both are real paths",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "link",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at commit 27da81c",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "home-folder-in-checkout",
+   "why": "SWARM_HOME inside a checkout but not its top is no git checkout of its own: plugin.json names it",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "sub",
+   "plugin": "{\"version\": \"0.44.0\"}\n",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at version 0.44.0, not a git checkout",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "plugin-json-missing",
+   "why": "a copy without .git or plugin.json is unknown",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "bare",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at version unknown (no readable .claude-plugin/plugin.json), not a git checkout",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "plugin-json-no-version",
+   "why": "a plugin.json with no top-level version is unknown too",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "copy",
+   "plugin": "{\"name\": \"swarm-dev\", \"meta\": {\"version\": \"9.9.9\"}}\n",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at version unknown (no readable .claude-plugin/plugin.json), not a git checkout",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "plugin-version-ends-in-lf",
+   "why": "a version ending in two escaped LFs loses them, as $( ) takes every newline off the end",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "copy",
+   "plugin": "{\"version\": \"1.0.0\\n\\n\"}\n",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at version 1.0.0, not a git checkout",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  },
+  {
+   "name": "plugin-version-lf-inside",
+   "why": "an escaped LF inside a version is kept, so the writer runs onto a second line",
+   "tags": [
+    "v0.1.0"
+   ],
+   "project": "repo",
+   "home": "copy",
+   "plugin": "{\"version\": \"1.0\\n.0\"}\n",
+   "want": {
+    "exit": 0,
+    "lines": [
+     "retro since v0.1.0: from 2024-01-01, the day of its commit",
+     "written by swarm.sh at version 1.0",
+     ".0, not a git checkout",
+     "",
+     "memory {root}/claude projects/{root-}-repo/memory"
+    ]
+   }
+  }
+ ],
+ "names": [
+  {
+   "hex": "2f612062",
+   "why": "ASCII: a slash and a space",
+   "want": "-a-b"
+  },
+  {
+   "hex": "636166c3a9",
+   "why": "a two-byte letter",
+   "want": "caf-"
+  },
+  {
+   "hex": "6365cc81",
+   "why": "a letter and a combining accent, two characters",
+   "want": "ce-"
+  },
+  {
+   "hex": "e697a5e69cac",
+   "why": "two three-byte letters",
+   "want": "--"
+  },
+  {
+   "hex": "f09f9880",
+   "why": "a four-byte character",
+   "want": "-"
+  },
+  {
+   "hex": "efbfbd",
+   "why": "U+FFFD written out",
+   "want": "-"
+  },
+  {
+   "hex": "61ff62",
+   "why": "a byte that is not UTF-8",
+   "want": "a-b"
+  },
+  {
+   "hex": "61fffe62",
+   "why": "two bytes that are not UTF-8",
+   "want": "a--b"
+  },
+  {
+   "hex": "61e28262",
+   "why": "a three-byte character cut short",
+   "want": "a--b"
+  },
+  {
+   "hex": "61c3a9ff62",
+   "why": "a two-byte letter then a byte that is not UTF-8",
+   "want": "a--b"
+  },
+  {
+   "hex": "61c0af62",
+   "why": "an overlong slash",
+   "want": "a--b"
+  },
+  {
+   "hex": "61eda08062",
+   "why": "a surrogate written as UTF-8",
+   "want": "a---b"
+  }
+ ]
+}
