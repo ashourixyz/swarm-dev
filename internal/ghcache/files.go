@@ -5,7 +5,7 @@
 // wrote. compare_test.go runs both over one cache folder.
 //
 // files.go is the one Go file that names SWARM_GH_CACHE and SWARM_GH_FRESH: the rest of the
-// package takes the folder from Root and the fresh run from Fresh.
+// package takes the folder from a Cache's root (its Dir, else Root) and the fresh run from Fresh.
 package ghcache
 
 import (
@@ -32,10 +32,13 @@ type Key struct {
 	Repo, Name string
 }
 
-// Cache reads and writes the records through Store, taking the folder from Root and the fresh run
-// from Fresh at each call, as gh_cache.py reads os.environ at each call.
+// Cache reads and writes the records through Store, taking the folder from Dir or Root and the fresh
+// run from Fresh at each call, as gh_cache.py reads os.environ at each call.
 type Cache struct {
 	Store iface.Store
+	// Dir, when not nil, is the folder in place of Root's SWARM_GH_CACHE: bash's GH_CACHE, which an
+	// entry run in bash's frame reads there. Empty caches nothing, as an empty SWARM_GH_CACHE does.
+	Dir *string
 }
 
 // Root is the cache's folder, SWARM_GH_CACHE; empty when nothing is cached.
@@ -53,16 +56,29 @@ func Fresh() bool {
 // starts the path again. GitHub's repo names are ASCII; past ASCII, strings.ToLower lowers as
 // str.lower does but for U+0130 and a word-final capital sigma.
 func Path(k Key) string {
-	return pyJoin(Root(), strings.ReplaceAll(strings.ToLower(k.Repo), "/", "--"), k.Name+fileSuffix)
+	return Cache{}.path(k)
+}
+
+// root is the cache's folder: Dir when it is set, else Root.
+func (c Cache) root() string {
+	if c.Dir != nil {
+		return *c.Dir
+	}
+	return Root()
+}
+
+// path is Path under the cache's own root.
+func (c Cache) path(k Key) string {
+	return pyJoin(c.root(), strings.ReplaceAll(strings.ToLower(k.Repo), "/", "--"), k.Name+fileSuffix)
 }
 
 // Get returns k's record as pyjson decodes it, or nil when there is no cache, the run is fresh, or
 // the file does not read or parse.
 func (c Cache) Get(k Key) any {
-	if Root() == "" || Fresh() {
+	if c.root() == "" || Fresh() {
 		return nil
 	}
-	data, err := c.Store.ReadFile(Path(k))
+	data, err := c.Store.ReadFile(c.path(k))
 	if err != nil {
 		return nil
 	}
@@ -78,10 +94,10 @@ func (c Cache) Get(k Key) any {
 // pyjson.Encode refuses, and otherwise renames a temp file over the old one, so a parallel reader
 // never sees half a file.
 func (c Cache) Put(k Key, value any) {
-	if Root() == "" {
+	if c.root() == "" {
 		return
 	}
-	p := Path(k)
+	p := c.path(k)
 	if c.Store.MkdirAll(pyDirname(p)) != nil {
 		return
 	}

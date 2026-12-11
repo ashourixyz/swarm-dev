@@ -111,14 +111,14 @@ func AsOf(n string, pr any) (string, error) {
 // gh_cache.py's forget, best effort: a reopened PR, or one read again under a fresh run, is then
 // kept under its newest key alone. It does nothing with no cache or when pr is no object.
 func (c Cache) Forget(repo, kind, n string, pr any) {
-	if _, ok := pr.(pyjson.Object); !ok || Root() == "" {
+	if _, ok := pr.(pyjson.Object); !ok || c.root() == "" {
 		return
 	}
 	at, err := AsOf(n, pr)
 	if err != nil {
 		return
 	}
-	keep := Path(Key{repo, kind + "/" + at})
+	keep := c.path(Key{repo, kind + "/" + at})
 	found, err := c.Store.Glob(pyDirname(keep), n+"-*"+fileSuffix)
 	if err != nil {
 		return

@@ -1200,18 +1200,25 @@ new agent under the same name, in another pane or with another session (its cond
 again), upgrade moves the new one and counts it as moved. It drops the name from the
 `skipped (closed):` line and says so on a `<name>: a new agent in pane <pane> took its name after it
 was skipped as closed, so it is moved` line.
+upgrade also skips an agent whose story or epic has left the board.
+A builder or review agent whose story file is gone, and a conductor whose epic has no file and no story, is left off the `will move:` line, and is never waited on, sent a key or resumed.
+Each is logged once as `skipped (story gone): <name>`, ahead of that line.
+It counts as neither moved nor left, so a run that moves every other agent exits 0.
+An agent of any other role, such as a planner, has no story and is never skipped this way.
 A builder also waits while its story's review agent (`review-<slug>`), which reviews its PR, is a
 Claude agent on the old version that is not idle. The review agent is restarted once it is idle, as
 any agent is. One left on the old version (its restart failed) still holds its builder while it is
 busy. One still busy at the end of the wait is named as left, and so is its builder, with the reason
 `its review agent review-<slug> stayed busy`; so is a builder its review agent held in the last
 round, though that agent reads idle by the end. A codex review agent holds nothing, and neither does
-a review agent skipped as closed.
+a review agent skipped as closed or as its story gone.
 A restart sends ctrl+c twice at once (Claude Code exits only on a second press right after the first) until
 claude exits. It then starts claude again in the same pane: a fresh allowlisted environment whose
 `PATH` starts at the new version's `bin/` (an older plugin root's is dropped), and `claude --resume
 <session>` with the flags its claude ran with (`herdr pane process-info`). The session is the one
-`herdr agent list` shows for the pane. When herdr lists the pane with none (herdr 0.9.5 lists none),
+`herdr agent list` shows for the pane.
+That read is killed after 10 seconds, and a read cut off finds no session, as when herdr lists none.
+When herdr lists the pane with none (herdr 0.9.5 lists none),
 it is the one `agents.tsv` recorded, followed through its resume command (the `.argv` file in
 `swarm-dev/resume` under Claude's config folder, which a `/clear` updates) to the session the agent
 is in now; the log says which. The idle check reads that same session, and the restore files keep
@@ -1405,6 +1412,7 @@ to the steps after it. An epic on the board whose `stage:` is not
 release only when `next` prints it. A board where no epic has `stage:`
 reads no stages, so its release is a patch or a minor, as above. So does a
 board outside the project's repo, since git can't list its deleted epics.
+When `next` cannot read an epic or story file on the board, it names no release, and its `release-held:` line says which read failed.
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the
@@ -1499,6 +1507,7 @@ It reads git at the base commit the release check fetched, never your checkout.
 A minor is a bump whose major.minor rises (0.30.2 to 0.31.0, or to 1.0.0); any other bump is a patch.
 A minor needs a done `<board>/retros/v<new>.md` on the base, in the [retros README](../templates/docs/retros/README.md)'s format, whose `covers:` ends at the new version and starts at or before the old one.
 Without one, merge refuses with `--release: v<new> is a minor, and <why>: run its retro first (swarm.sh next prints retro v<new>)`.
+`next` and `merge --release` read the retro file with one `git show`, given 30 s: when git does not answer in that time, the file counts as not done, and `<why>` is `git show <ref>:<path> gave no answer within 30 s`.
 For a minor, the gate reads no tag.
 A patch reads origin's tag `v<old>` by its SHA, never your local tag, and the grant and the docs check compare against that same commit.
 A tag that is missing, or not on the base, refuses the patch, even one whose body has a `Docs: none` line.

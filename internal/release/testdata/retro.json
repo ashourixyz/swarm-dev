@@ -1,0 +1,275 @@
+{
+ "commits": {
+  "base": "773a647322424c91d52a33646f0e73608c87f1db",
+  "good": "ca829b9293532633203f750deb72b4524b4f6f4e",
+  "ends-early": "56e47617a8b295ed054306c7cc02dc76a0fb78b4",
+  "starts-late": "e5fb9f9dd3d411e82734b902ad94d299637c1b05",
+  "no-done": "93abb0af914c27083d3f85433fef1c4526b2b936",
+  "done-soon": "53acd55136ede737a378026233975288da7c99a7",
+  "body-covers": "6a12afd097dc73affe3af590975d608f9d2f9355",
+  "trailing-word": "84c5414bb609a8ee6b83c3085cfcd60af7389265",
+  "unclosed": "bc8aea9a198b421c6b81eb6a07a788a0323ade10",
+  "below-line-1": "caf7236a77ba598b04f1c953f55ae443ed4c3a63",
+  "no-fence": "7b6cb22f2dba81594258a705455f51c3f5280e63",
+  "tab": "03640ec86446a7dc06aa6d40eab7c4946ec5b5a1",
+  "trailing-space": "373e63b62d2cfc1da88c13ca6bc7e21c97712690",
+  "crlf": "652c2898351b32ba8e756d5dfb71cd9666c1e7a7",
+  "repeated": "5c396b3f5642c18b4f78a0617ddf7f8eef0f2cd8",
+  "second-block": "a867a2119eeb6e5d308133985f9ff53581f2d14c",
+  "root": "bb806a30916b331c728b4700620f8b0f97fbcb1c",
+  "head-good": "6319e1e6a27e9149631d251c6bb23187056f2e8e"
+ },
+ "cases": [
+  {
+   "name": "a done retro passes for 1.3.0 with tag 1.2.0, printing its covers line",
+   "commit": "good",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "covers v1.2.0..v1.3.0, done 2026-11-20",
+   "done": true
+  },
+  {
+   "name": "it passes with tag 1.2.5, the covers start before it",
+   "commit": "good",
+   "version": "1.3.0",
+   "tag": "1.2.5",
+   "want": "covers v1.2.0..v1.3.0, done 2026-11-20",
+   "done": true
+  },
+  {
+   "name": "covers ending at v1.2.5 fails for 1.3.0",
+   "commit": "ends-early",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 56e47617a8b295ed054306c7cc02dc76a0fb78b4: covers: v1.2.0..v1.2.5 ends at v1.2.5, not v1.3.0",
+   "done": false
+  },
+  {
+   "name": "covers starting at v1.2.6 fails with tag 1.2.5",
+   "commit": "starts-late",
+   "version": "1.3.0",
+   "tag": "1.2.5",
+   "want": "board/retros/v1.3.0.md at e5fb9f9dd3d411e82734b902ad94d299637c1b05: covers: v1.2.6..v1.3.0 starts at v1.2.6, after the last tag v1.2.5",
+   "done": false
+  },
+  {
+   "name": "covers starting at v1.2.6 passes with tag 1.2.6, the start at the tag",
+   "commit": "starts-late",
+   "version": "1.3.0",
+   "tag": "1.2.6",
+   "want": "covers v1.2.6..v1.3.0, done 2026-11-20",
+   "done": true
+  },
+  {
+   "name": "no done: fails",
+   "commit": "no-done",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 93abb0af914c27083d3f85433fef1c4526b2b936 has no done: in its front matter",
+   "done": false
+  },
+  {
+   "name": "done: soon fails",
+   "commit": "done-soon",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 53acd55136ede737a378026233975288da7c99a7: done: 'soon' is not YYYY-MM-DD",
+   "done": false
+  },
+  {
+   "name": "a covers: only in the body fails",
+   "commit": "body-covers",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 6a12afd097dc73affe3af590975d608f9d2f9355 has no covers: in its front matter",
+   "done": false
+  },
+  {
+   "name": "a covers: with a trailing word fails",
+   "commit": "trailing-word",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 84c5414bb609a8ee6b83c3085cfcd60af7389265: covers: 'v1.2.0..v1.3.0 later' is not v<a.b.c>..v<x.y.z>",
+   "done": false
+  },
+  {
+   "name": "a front-matter block that never closes is none",
+   "commit": "unclosed",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at bc8aea9a198b421c6b81eb6a07a788a0323ade10 has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "a --- block below line 1 is not front matter",
+   "commit": "below-line-1",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at caf7236a77ba598b04f1c953f55ae443ed4c3a63 has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "fields above a --- rule, with no --- on line 1, are not front matter",
+   "commit": "no-fence",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 7b6cb22f2dba81594258a705455f51c3f5280e63 has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "a tab after the colon passes",
+   "commit": "tab",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "covers v1.2.0..v1.3.0, done 2026-11-20",
+   "done": true
+  },
+  {
+   "name": "a trailing space after done:'s date fails as not YYYY-MM-DD",
+   "commit": "trailing-space",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 373e63b62d2cfc1da88c13ca6bc7e21c97712690: done: '2026-11-20 ' is not YYYY-MM-DD",
+   "done": false
+  },
+  {
+   "name": "a CRLF file is a note",
+   "commit": "crlf",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at 652c2898351b32ba8e756d5dfb71cd9666c1e7a7 has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "a repeated key takes the first",
+   "commit": "repeated",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "covers v1.2.0..v1.3.0, done 2026-11-20",
+   "done": true
+  },
+  {
+   "name": "a second front-matter block is not read",
+   "commit": "second-block",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at a867a2119eeb6e5d308133985f9ff53581f2d14c has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "a board at the repo root reads retros/ there",
+   "commit": "root",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "board": "root",
+   "want": "covers v1.2.0..v1.3.0, done 2026-11-20",
+   "done": true
+  },
+  {
+   "name": "a board in the repo does not read the root's retros/",
+   "commit": "root",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "board/retros/v1.3.0.md at bb806a30916b331c728b4700620f8b0f97fbcb1c has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "no file at the ref fails",
+   "commit": "good",
+   "version": "1.4.0",
+   "tag": "1.3.0",
+   "want": "no board/retros/v1.4.0.md at ca829b9293532633203f750deb72b4524b4f6f4e",
+   "done": false
+  },
+  {
+   "name": "the checkout's file is the good one",
+   "ref": "HEAD",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "covers v1.2.0..v1.3.0, done 2026-11-20",
+   "done": true
+  },
+  {
+   "name": "a file committed after the ref fails at the ref while the checkout has it",
+   "commit": "base",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "no board/retros/v1.3.0.md at 773a647322424c91d52a33646f0e73608c87f1db",
+   "done": false
+  },
+  {
+   "name": "a ref git cannot read fails as no file",
+   "ref": "no-such-ref",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "no board/retros/v1.3.0.md at no-such-ref",
+   "done": false
+  },
+  {
+   "name": "a board outside the repo fails while the file is on disk",
+   "ref": "HEAD",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "board": "outside",
+   "want": "no retro file can be read at HEAD: the board ({board}) is outside the project's repo",
+   "done": false
+  },
+  {
+   "name": "board/retros/v0.28.0.md is a note, not a retro",
+   "ref": "HEAD",
+   "version": "0.28.0",
+   "tag": "0.27.2",
+   "want": "board/retros/v0.28.0.md at HEAD has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "board/retros/v0.30.0.md is a note, not a retro",
+   "ref": "HEAD",
+   "version": "0.30.0",
+   "tag": "0.27.2",
+   "want": "board/retros/v0.30.0.md at HEAD has neither done: nor covers: in its front matter, so it is a note, not a retro",
+   "done": false
+  },
+  {
+   "name": "an empty ref is not a git ref",
+   "ref": "",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "retro_done: '' is not a git ref",
+   "done": false
+  },
+  {
+   "name": "a ref that starts with - is not a git ref",
+   "ref": "--output=x",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "want": "retro_done: '--output=x' is not a git ref",
+   "done": false
+  },
+  {
+   "name": "a version that is not x.y.z fails",
+   "commit": "good",
+   "version": "1.3",
+   "tag": "1.2.0",
+   "want": "retro_done: '1.3' and '1.2.0' must each be x.y.z",
+   "done": false
+  },
+  {
+   "name": "a tag with a v fails",
+   "commit": "good",
+   "version": "1.3.0",
+   "tag": "v1.2.0",
+   "want": "retro_done: '1.3.0' and 'v1.2.0' must each be x.y.z",
+   "done": false
+  },
+  {
+   "name": "the arguments are checked before the board",
+   "ref": "",
+   "version": "1.3.0",
+   "tag": "1.2.0",
+   "board": "outside",
+   "want": "retro_done: '' is not a git ref",
+   "done": false
+  }
+ ]
+}

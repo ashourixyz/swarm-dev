@@ -1,6 +1,6 @@
 // Package outcomesjoin is the Go copy of bin/lib/outcomes_join.py, the join behind swarm.sh outcomes:
-// one row per build, its PR's times beside its tokens and findings. bin/lib/reports.sh's
-// outcomes_report runs it through the binary's _outcomes-join entry. phases.go holds the per-PR time rules: which PR a build is on, the minutes
+// one row per build, its PR's times beside its tokens and findings. internal/outcomes' Report
+// runs it, and so does the binary's _outcomes-join entry. phases.go holds the per-PR time rules: which PR a build is on, the minutes
 // between two times, the minutes of each phase from a build's start to its merge, and when its PR's
 // head went green.
 //
