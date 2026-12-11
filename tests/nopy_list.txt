@@ -44,6 +44,7 @@ grants_body python3 awk sed perl
 touches_rows_body python3
 session_state_body python3
 session_id_body python3
+session_body python3 awk sed perl
 agent_where_body python3
 restart_took_body python3
 where python3
