@@ -1816,7 +1816,7 @@ board_excludes() {
 # binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. SWARM_GH_CACHE and
 # SWARM_GH_FRESH (SWARM_GH_FRESH, else GH_FRESH) are exported as non_fix_cache exports them. stdin is
 # /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
-# and returns its exit code. release_due and release_stage call it.
+# and returns its exit code. No caller yet.
 release_reader() {
   local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=()
   if [[ "${1:-}" == --snap ]]; then in=/dev/stdin; shift; fi
