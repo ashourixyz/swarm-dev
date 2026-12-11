@@ -242,6 +242,21 @@ net_read() {
 # NET_TRIES tries says so.
 merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
 
+# gh_answer <command>... — run <command> (a gh call, or merge_gh's) and print what it wrote on stdout alone
+# when it succeeds, so a hint line gh writes on stderr beside a good answer never reaches the caller that
+# parses it. When it fails it prints stdout and then stderr, as 2>&1 does, so the caller's last line is
+# gh's own error. Exits as <command> did. With no temp file to hold stderr it keeps stderr mixed in, the
+# way every caller read before.
+gh_answer() {
+  local err out rc=0
+  err="$(mktemp "${TMPDIR:-/tmp}/swarm-gh-err.XXXXXX")" || { "$@" 2>&1; return; }
+  out="$("$@" 2> "${err}")" || rc=$?
+  [[ -z "${out}" ]] || printf '%s\n' "${out}"
+  [[ ${rc} -eq 0 ]] || cat "${err}"
+  rm -f "${err}"
+  return "${rc}"
+}
+
 # ci_green <owner/repo> <sha> <base> <pr> <changed> — merge's read of whether its head is green: ci_gate
 # head with those arguments, its lines and exit as ci_gate gives them, except that an error
 # (CI_GATE_ERROR) on the network is read again, the whole read, through net_read with no time bound,
@@ -469,7 +484,7 @@ origin_repo() {
   local origin own rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
   origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 1
   if own="$(repo_name get "${origin}")"; then tr '[:upper:]' '[:lower:]' <<< "${own}"; return 0; fi
-  own="$(within "${limit}" gh repo view "${origin}" --json nameWithOwner </dev/null 2>&1)" || rc=$?
+  own="$(gh_answer within "${limit}" gh repo view "${origin}" --json nameWithOwner </dev/null)" || rc=$?
   [[ ${rc} -ne 142 ]] || { echo "gh did not say within ${limit}s which GitHub repo ${origin} is"; return 1; }
   [[ ${rc} -eq 0 ]] || { echo "gh repo view failed (${own##*$'\n'})"; return 1; }
   own="$(json "d['nameWithOwner']" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
@@ -739,8 +754,8 @@ base_moved() {
     why+=": its ${n} commits change only board paths, and"
     p="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" \
       || merge_fail "${why} ${PROJECT_DIR}, the board's repo, has no origin: ${fix}"
-    # gh's own error line goes in the refusal; on success it prints the JSON alone.
-    rc=0; own="$(within "${limit}" gh repo view "${p}" --json nameWithOwner </dev/null 2>&1)" || rc=$?
+    # gh's own error line goes in the refusal; on success gh_answer keeps its JSON alone.
+    rc=0; own="$(gh_answer within "${limit}" gh repo view "${p}" --json nameWithOwner </dev/null)" || rc=$?
     [[ ${rc} -ne 142 ]] || merge_fail "${why} gh did not say within ${limit}s which GitHub repo the board's origin is: ${fix}"
     [[ ${rc} -eq 0 ]] || merge_fail "${why} gh repo view failed (${own##*$'\n'}): ${fix}"
     own="$(json "d['nameWithOwner'].lower()" <<< "${own}")" || merge_fail "${why} gh repo view named no GitHub repo: ${fix}"
@@ -1246,7 +1261,7 @@ dropped_lines() {
   [[ $# -eq 4 && "${repo}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && "${n}" =~ ^[0-9]+$ && "${head}" =~ ^[0-9a-f]{40}$ \
      && "${base}" =~ ^[A-Za-z0-9._/-]+$ ]] || die "${usage}"
   url="https://github.com/${repo}/pull/${n}"
-  shas="$(merge_gh "${limit}" api --paginate "repos/${repo}/pulls/${n}/commits?per_page=100" --jq '.[].sha' 2>&1)" || rc=$?
+  shas="$(gh_answer merge_gh "${limit}" api --paginate "repos/${repo}/pulls/${n}/commits?per_page=100" --jq '.[].sha')" || rc=$?
   [[ ${rc} -ne 142 ]] || die "dropped-lines: gh did not list ${url}'s commits within ${limit}s"
   [[ ${rc} -eq 0 ]] || die "dropped-lines: gh cannot list ${url}'s commits: ${shas##*$'\n'}"
   grep -qxF "${head}" <<< "${shas}" || die "dropped-lines: ${head} is not among ${url}'s commits as gh lists them: the PR's head moved"
@@ -1300,8 +1315,8 @@ merged_parent() {
   [[ ${#ps[@]} -eq 3 ]] || return 0
   ! git -C "${src}" merge-base --is-ancestor "${ps[1]}" "${tip}" 2>/dev/null || return 0
   ! git -C "${src}" merge-base --is-ancestor "${ps[2]}" "${tip}" 2>/dev/null || return 0
-  out="$(merge_gh "${limit}" api "repos/${repo}/commits/${ps[2]}/pulls?per_page=100" \
-    --jq '.[] | select(.merged_at != null) | .merge_commit_sha' 2>&1)" || rc=$?
+  out="$(gh_answer merge_gh "${limit}" api "repos/${repo}/commits/${ps[2]}/pulls?per_page=100" \
+    --jq '.[] | select(.merged_at != null) | .merge_commit_sha')" || rc=$?
   if [[ ${rc} -eq 142 ]]; then echo "gh did not list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent, within ${limit}s"; return 1; fi
   if [[ ${rc} -ne 0 ]]; then echo "gh cannot list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent: ${out##*$'\n'}"; return 1; fi
   for sha in ${out}; do
@@ -1430,8 +1445,8 @@ dropped_hold() {
   # dropped_lines' two lines for a moved head: the fetched refs/pull/<n>/head, and gh's list.
   local moved_ref='\(refs/pull/[0-9]+/head\) is ([0-9a-f]{40}), not [0-9a-f]{40}: the PR moved'
   local moved_list="^[0-9a-f]{40} is not among .+'s commits as gh lists them: the PR's head moved\$"
-  out="$(merge_gh "${limit}" api --paginate --jq '.[] | "\(.sha) \(.parents | length)"' \
-    "repos/${repo}/pulls/${n}/commits?per_page=100" 2>&1)" || rc=$?
+  out="$(gh_answer merge_gh "${limit}" api --paginate --jq '.[] | "\(.sha) \(.parents | length)"' \
+    "repos/${repo}/pulls/${n}/commits?per_page=100")" || rc=$?
   if [[ ${rc} -eq 142 ]]; then why="gh did not list ${url}'s commits within ${limit}s"
   elif [[ ${rc} -ne 0 ]]; then why="gh cannot list ${url}'s commits: ${out##*$'\n'}"
   elif [[ -z "${out}" ]] || grep -Evq '^[0-9a-f]{40} [0-9]+$' <<< "${out}"; then why="gh listed ${url}'s commits in a form merge cannot read"

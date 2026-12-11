@@ -88,10 +88,12 @@ case "$1 $2" in
     [ ! -e "${FX}/on-merge" ] || sh "${FX}/on-merge"
     # A 5xx after GitHub merged it.
     [ ! -e "${FX}/merge-then-fail" ] || { echo "gh: HTTP 502" >&2; exit 1; } ;;
-  # With ${FX}/origin.hang, the nameWithOwner read first sleeps a minute; with ${FX}/origin.fail it
+  # With ${FX}/origin.hang, the nameWithOwner read first sleeps a minute; with ${FX}/origin.hint it
+  # prints that to stderr first, as gh prints a hint beside a good answer; with ${FX}/origin.fail it
   # prints that to stderr and fails.
   "repo view") case "$*" in
                  *nameWithOwner*) [ ! -e "${FX}/origin.hang" ] || sleep 60
+                                  [ ! -e "${FX}/origin.hint" ] || put "${FX}/origin.hint" >&2
                                   [ ! -e "${FX}/origin.fail" ] || { cat "${FX}/origin.fail" >&2; exit 1; }
                                   cat "${FX}/origin" ;;
                  *) cat "${FX}/repo" ;;
@@ -121,9 +123,11 @@ case "$1 $2" in
     # ("<reset epoch> <reset time>"), else nothing (the budget is not spent).
     if [ "$2" = rate_limit ]; then [ ! -e "${FX}/rate_limit" ] || put "${FX}/rate_limit"; exit 0; fi
     # A PR's commits (pulls/<n>/commits, merge's dropped-lines reads), through its --jq filter: ${FX}/prcommits
-    # as serve reads it (with prcommits.fail, a 5xx), else one plain commit at ${FX}/head, so no merge to scan.
+    # as serve reads it (with prcommits.fail, a 5xx), else one plain commit at ${FX}/head, so no merge to scan;
+    # with prcommits.hint, its text first on stderr, as gh prints a hint beside its answer.
     case "$*" in *"/pulls/"*"/commits?"*)
       q=.; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done
+      [ ! -e "${FX}/prcommits.hint" ] || put "${FX}/prcommits.hint" >&2   # a hint on stderr, whatever follows
       if [ -e "${FX}/prcommits" ] || [ -e "${FX}/prcommits.fail" ]; then out="$(serve prcommits)" || exit 1
       else get h "${FX}/head"; out="[{\"sha\":\"${h}\",\"parents\":[{\"sha\":\"0000000000000000000000000000000000000000\"}]}]"; fi
       printf '%s\n' "${out}" | jq -r "${q}"; exit ;;

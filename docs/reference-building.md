@@ -93,6 +93,7 @@ A story in a draft or `later` epic gets none, and neither does one with `after:`
 That is a story of a kind no agent builds (in any status), a story blocked with no `depends_on`, or a hand step such as `operator:<x>`.
 With an open parent an agent builds, or an open epic, it reads `blocked: <slug> (by <parents>)`.
 With its own `depends_on` finished but its epic's still open, it reads `blocked: <slug> (its depends_on is finished, but its epic <epic> waits on <slugs>)`.
+When `status` cannot read why the story waits, it reads `blocked: <slug> (why it waits could not be read)`.
 A draft, `later` or `split` epic's stories start nothing, and
 neither does a `fix-main-*` story, which every running conductor builds first. No conductor starts
 for an epic or the backlog, and it says why, while that conductor's report is newer than every story

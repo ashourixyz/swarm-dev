@@ -39,7 +39,12 @@
 # too, and so does an error reply such as a spent budget's 403. watch, wait-pr and wait --lead read the
 # file before each pause (rate_backoff, bin/lib/merge.sh). Only a conditional read has its headers, as
 # the shim adds -i to no other call.
+#
+# The agent variables: the shim runs the real gh with CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and AI_AGENT
+# unset, which an agent's session sets. A gh that sees them may print hints on stderr, which a caller that
+# reads stdout and stderr together takes for part of its answer.
 set -u
+unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT
 
 ETAG_KEEP_MINUTES=1440                         # a kept answer's age past which the prune deletes it
 ETAG_RE='^(W/)?"[^"[:space:][:cntrl:]]*"$'     # an ETag as GitHub sends one, weak or strong
