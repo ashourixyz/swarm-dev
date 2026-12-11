@@ -38,6 +38,7 @@ reader_storyprs_body python3 awk sed perl
 reader_lists_body python3 awk sed perl
 reader_epicguard_body python3 awk sed perl
 base_body python3 awk sed perl
+storytext_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
 reader_hld_body python3 awk sed perl
 grants_body python3 awk sed perl
