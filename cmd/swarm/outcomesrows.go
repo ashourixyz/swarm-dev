@@ -21,13 +21,14 @@ const outcomesRowsUsage = "_outcomes-rows takes <agents> <events> <since> <proje
 // outcomesRowsFailed is _outcomes-rows' exit code where outcomes_rows.py raised.
 const outcomesRowsFailed = 1
 
-// outcomesRowsModelVar is the escalate role's model (policy escalate), which outcomes_report
-// (bin/lib/reports.sh) hands the entry: an escalate line pairs with an escalate build only when it
+// outcomesRowsModelVar is the escalate role's model (policy escalate), which the caller hands the
+// entry, as bash's outcomes_report did: an escalate line pairs with an escalate build only when it
 // started one on that model.
 const outcomesRowsModelVar = "SWARM_ESCALATE_MODEL"
 
 func init() {
-	// outcomes_report (bin/lib/reports.sh) runs it for the rows the join reads as SWARM_ROWS.
+	// Nothing in bin/ runs it since outcomes moved to Go, which reads the rows in-process; its body
+	// fixture (tests/diff_fixtures_outcomes_rows.sh) still checks internal/outcomesrows' starts.
 	register("_outcomes-rows", entry{needsFrame: true, run: outcomesRowsEntry})
 }
 
