@@ -6,7 +6,8 @@ package graph
 // waits_on_epic, epic_deps, by_hand_blocked and agent_kind). Front matter is read through
 // frontmatter.Reader, the board's folders through iface.Store, and the board's git history through
 // iface.Repo, each git run bounded. Finished stories come from internal/finished, as stories_finished
-// reads them through the binary's _finished entry.
+// reads them through the binary's _finished entry. The board listing, `board <dir>`, is BoardFiles,
+// which cmd/swarm/release_reads.go also runs.
 //
 // A front-matter read that fails is what bash prints an error for and reads as no value: the readers
 // go on with "" for it, and return every such error, joined, beside their answer. A git run that fails
@@ -211,21 +212,28 @@ func (r *graphRun) storyDeps(story string) string {
 	return v
 }
 
-// board is `board <dir>`: the *.md paths in the board's <dir> that are there (a dangling symlink is
-// not), never README.md.
+// board is `board <dir>` on the run's board (BoardFiles), its error noted.
 func (r *graphRun) board(dir string) []string {
-	paths, err := r.g.Reader.Store.Glob(r.g.Reader.Board+"/"+dir, "*"+itemSuffix)
+	out, err := BoardFiles(r.g.Reader.Store, r.g.Reader.Board, dir)
 	r.note(err)
+	return out
+}
+
+// BoardFiles is `board <dir>` with BOARD set to board: the *.md paths in <board>/<dir> that are there
+// (a dangling symlink is not), never README.md, in Glob's sorted order. The error is Glob's, with the
+// paths it gave still listed.
+func BoardFiles(st iface.Store, board, dir string) ([]string, error) {
+	paths, err := st.Glob(board+"/"+dir, "*"+itemSuffix)
 	var out []string
 	for _, p := range paths {
 		if p[strings.LastIndexByte(p, '/')+1:] == graphReadme {
 			continue
 		}
-		if _, err := r.g.Reader.Store.Stat(p); err == nil {
+		if _, err := st.Stat(p); err == nil {
 			out = append(out, p)
 		}
 	}
-	return out
+	return out, err
 }
 
 // isFile is bash's [[ -f <path> ]]: a regular file, its symlinks followed.

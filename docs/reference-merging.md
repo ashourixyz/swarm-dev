@@ -1211,7 +1211,9 @@ A restart sends ctrl+c twice at once (Claude Code exits only on a second press r
 claude exits. It then starts claude again in the same pane: a fresh allowlisted environment whose
 `PATH` starts at the new version's `bin/` (an older plugin root's is dropped), and `claude --resume
 <session>` with the flags its claude ran with (`herdr pane process-info`). The session is the one
-`herdr agent list` shows for the pane. When herdr lists the pane with none (herdr 0.9.5 lists none),
+`herdr agent list` shows for the pane.
+That read is killed after 10 seconds, and a read cut off finds no session, as when herdr lists none.
+When herdr lists the pane with none (herdr 0.9.5 lists none),
 it is the one `agents.tsv` recorded, followed through its resume command (the `.argv` file in
 `swarm-dev/resume` under Claude's config folder, which a `/clear` updates) to the session the agent
 is in now; the log says which. The idle check reads that same session, and the restore files keep
@@ -1405,6 +1407,7 @@ to the steps after it. An epic on the board whose `stage:` is not
 release only when `next` prints it. A board where no epic has `stage:`
 reads no stages, so its release is a patch or a minor, as above. So does a
 board outside the project's repo, since git can't list its deleted epics.
+When `next` cannot read an epic or story file on the board, it names no release, and its `release-held:` line says which read failed.
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the

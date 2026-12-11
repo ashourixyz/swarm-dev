@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -27,6 +28,25 @@ const (
 	envSrcPrefix   = "SWARMDEV_SRC_"
 )
 
+// The report constants and log paths bash holds, handed over in these variables so a ported report reads
+// bash's one copy and derives none of them. Each is set on every run, empty values included, but the
+// backlog conductor's name, which binary_run sets only for the entries bin/lib/binary.sh's
+// BINARY_BACKLOG_ENTRIES names.
+const (
+	frameEnvClaudeProjects   = "SWARMDEV_CLAUDE_PROJECTS"   // bin/lib/agents.sh's CLAUDE_PROJECTS
+	frameEnvAgentsLog        = "SWARMDEV_AGENTS_LOG"        // agents.sh's AGENTS_LOG
+	frameEnvEventsLog        = "SWARMDEV_EVENTS_LOG"        // agents.sh's EVENTS_LOG
+	frameEnvSessionsDir      = "SWARMDEV_SESSIONS_DIR"      // agents.sh's SESSIONS_DIR
+	frameEnvFindingsLog      = "SWARMDEV_FINDINGS_LOG"      // the findings log, <project>/.swarm/<reports.sh's FINDINGS_LOG_NAME>
+	frameEnvFindingReviewers = "SWARMDEV_FINDING_REVIEWERS" // reports.sh's FINDING_REVIEWERS
+	frameEnvBuilderRoles     = "SWARMDEV_BUILDER_ROLES"     // bin/swarm.sh's BUILDER_ROLES
+	frameEnvAgentKinds       = "SWARMDEV_AGENT_KINDS"       // bin/lib/build.sh's AGENT_KINDS
+	frameEnvNoAgentStarts    = "SWARMDEV_NO_AGENT_STARTS"   // bin/lib/lifecycle.sh's NO_AGENT_STARTS
+	frameEnvAgentNameMax     = "SWARMDEV_AGENT_NAME_MAX"    // swarm.sh's AGENT_NAME_MAX
+	frameEnvGhCache          = "SWARMDEV_GH_CACHE"          // reports.sh's GH_CACHE: empty turns the gh cache off
+	frameEnvBacklogConductor = "SWARMDEV_BACKLOG_CONDUCTOR" // build.sh's conductor_name backlog
+)
+
 // fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
 // into _.
 const fieldSpace = " \t\n\v\f\r"
@@ -43,6 +63,24 @@ type frame struct {
 	boardInRepo          bool      // the board is inside the project's git repo (bash's BOARD_IN_REPO)
 	dieFile, fieldsFile  string    // empty: the run records no outcome line or fields
 	settings             []setting // sorted by key
+	// The report constants and log paths, each as bash holds it. The lists are space-separated, as bash's.
+	claudeProjects, agentsLog, eventsLog, sessionsDir, findingsLog string
+	findingReviewers, builderRoles, agentKinds, noAgentStarts      string
+	agentNameMax, ghCache                                          string
+	backlog                                                        string // read it through backlogConductor
+	backlogSet                                                     bool   // binary_run set SWARMDEV_BACKLOG_CONDUCTOR, even empty
+}
+
+// backlogConductor is the backlog conductor's agent name, as bash's conductor_name backlog gives it.
+// Working it out starts four processes, so binary_run does it only for the entries
+// BINARY_BACKLOG_ENTRIES in bin/lib/binary.sh names, and leaves it unset for every other entry. It
+// fails when the name is unset, so an entry that reads it and is missing from that list dies at once,
+// in place of reading an empty name.
+func (f frame) backlogConductor() (string, error) {
+	if !f.backlogSet {
+		return "", errors.New(frameEnvBacklogConductor + " is unset: bin/lib/binary.sh's binary_run sets it only for the entries BINARY_BACKLOG_ENTRIES names, so add this entry there")
+	}
+	return f.backlog, nil
 }
 
 // readFrame reads the frame from environ, a list of name=value strings as os.Environ gives.
@@ -57,7 +95,14 @@ func readFrame(environ []string) frame {
 		home: env[envHome], project: env[envProject], board: env[envBoard],
 		boardRel: env[envBoardRel], boardInRepo: env[envBoardInRepo] == "1",
 		dieFile: env[envDieFile], fieldsFile: env[envFieldsFile],
+		claudeProjects: env[frameEnvClaudeProjects], agentsLog: env[frameEnvAgentsLog],
+		eventsLog: env[frameEnvEventsLog], sessionsDir: env[frameEnvSessionsDir],
+		findingsLog: env[frameEnvFindingsLog], findingReviewers: env[frameEnvFindingReviewers],
+		builderRoles: env[frameEnvBuilderRoles], agentKinds: env[frameEnvAgentKinds],
+		noAgentStarts: env[frameEnvNoAgentStarts], agentNameMax: env[frameEnvAgentNameMax],
+		ghCache: env[frameEnvGhCache],
 	}
+	f.backlog, f.backlogSet = env[frameEnvBacklogConductor]
 	for k, v := range env {
 		if key, ok := strings.CutPrefix(k, envCfgPrefix); ok && key != "" {
 			f.settings = append(f.settings, setting{key: key, value: v, source: env[envSrcPrefix+key]})
@@ -149,8 +194,9 @@ var fixtureBashForms = []string{"name", "board-rel"}
 
 // wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
 // form in bash (bridge). Otherwise it is the Go form: it prints the frame's project, board and home,
-// the board's path in the repo and whether it is in the repo, each argument, each line of stdin and each
-// setting with its source, one per line in that order.
+// the board's path in the repo and whether it is in the repo, the report constants and log paths (the
+// backlog conductor's name through its accessor, or "backlog_conductor unset" when that fails), each
+// argument, each line of stdin and each setting with its source, one per line in that order.
 // Then, told to by its arguments, it writes fields and fails:
 //
 //	--field <key>=<value>   add the pair to the fields file (repeatable)
@@ -166,7 +212,17 @@ func wrapperFixture(c *call) int {
 	}
 	f := c.frame
 	out := []string{"project = " + f.project, "board = " + f.board, "home = " + f.home,
-		"board_rel = " + f.boardRel, "board_in_repo = " + boolBit(f.boardInRepo)}
+		"board_rel = " + f.boardRel, "board_in_repo = " + boolBit(f.boardInRepo),
+		"claude_projects = " + f.claudeProjects, "agents_log = " + f.agentsLog, "events_log = " + f.eventsLog,
+		"sessions_dir = " + f.sessionsDir, "findings_log = " + f.findingsLog,
+		"finding_reviewers = " + f.findingReviewers, "builder_roles = " + f.builderRoles,
+		"agent_kinds = " + f.agentKinds, "no_agent_starts = " + f.noAgentStarts,
+		"agent_name_max = " + f.agentNameMax, "gh_cache = " + f.ghCache}
+	if name, err := f.backlogConductor(); err != nil {
+		out = append(out, "backlog_conductor unset")
+	} else {
+		out = append(out, "backlog_conductor = "+name)
+	}
 	for _, a := range c.args {
 		out = append(out, "arg = "+a)
 	}

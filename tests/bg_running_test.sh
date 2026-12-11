@@ -128,10 +128,12 @@ launch 200 'swarm.sh watch --epic e1' "${OUT}"
 check "a background swarm.sh watch whose process has exited is no life, at any age" no "$(alive 30)"
 
 # alive's frame under set -u: once bg_running runs the binary, a frame missing BOARD (or board_rel, BOARD_IN_REPO, die, or CONFIG_KEYS)
-# ends the call on an unbound variable in place of an answer.
+# ends the call on an unbound variable in place of an answer. The report constants and log paths are left
+# out: this frame sets only agents.sh's, and binary_dispatch_test.sh checks them all.
+REPORT_LINES='^(claude_projects|agents_log|events_log|sessions_dir|findings_log|finding_reviewers|builder_roles|agent_kinds|no_agent_starts|agent_name_max|gh_cache) = |^backlog_conductor unset$'
 check "alive's frame runs a binary entry under set -u, handing it the project, board and home" \
   "$(printf '%s\n' "project = ${ROOT}/proj" "board = ${ROOT}/proj/docs" "home = ${REPO}" "board_rel = docs/" "board_in_repo = 1" "arg = x")" \
-  "$(alive --frame _wrapper-fixture x 2>&1 < /dev/null)"
+  "$(alive --frame _wrapper-fixture x 2>&1 < /dev/null | grep -Ev "${REPORT_LINES}")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} check(s) failed"; exit 1; }
 echo "all bg_running checks passed"
