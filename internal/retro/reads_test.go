@@ -59,6 +59,10 @@ type readsFile struct {
 // "outside" (a folder in no repo). Home is the SWARM_HOME kind: "checkout" (a git checkout's top),
 // "link" (a symlink to one), "sub" (a folder in one), "copy" (a folder with Plugin as its
 // plugin.json) or "bare" (a folder with no plugin.json). Since is retro's --since, "" for none.
+// Zone is the local zone the Go reads in, an offset such as +0000. With none it is readsDefaultZone,
+// the committer's, where the local day is the day the bash read, so the recorded want holds. The bash
+// read the committer's zone, whatever the local one, so a recording leaves a case with a Zone as it
+// is: its want is written by hand.
 type readsCase struct {
 	Name         string      `json:"name"`
 	Why          string      `json:"why"`
@@ -72,6 +76,7 @@ type readsCase struct {
 	Home         string      `json:"home"`
 	Plugin       string      `json:"plugin,omitempty"`
 	Since        string      `json:"since,omitempty"`
+	Zone         string      `json:"zone,omitempty"`
 	Want         *readsWants `json:"want,omitempty"`
 }
 
@@ -90,7 +95,31 @@ type readsName struct {
 	Want string `json:"want"`
 }
 
-const readsDefaultTime = "1704063600 +0200" // 2023-12-31 23:00 UTC, which is 2024-01-01 in +0200
+const (
+	readsDefaultTime = "1704063600 +0200" // 2023-12-31 23:00 UTC, which is 2024-01-01 in +0200
+	// readsDefaultZone is the local zone a case with no Zone reads in: readsDefaultTime's own.
+	readsDefaultZone = "+0200"
+	// readsZoneLayout is how a Zone is written.
+	readsZoneLayout = "-0700"
+)
+
+// readsLocal sets time.Local, the zone WindowDay's day is read in, to zone (readsDefaultZone when
+// it is ""), and puts the machine's zone back when the test ends. So a case's day is the same under
+// any TZ the test runs in.
+func readsLocal(t *testing.T, zone string) {
+	t.Helper()
+	if zone == "" {
+		zone = readsDefaultZone
+	}
+	at, err := time.Parse(readsZoneLayout, zone)
+	if err != nil {
+		t.Fatalf("zone %q: %v", zone, err)
+	}
+	_, offset := at.Zone()
+	was := time.Local
+	t.Cleanup(func() { time.Local = was })
+	time.Local = time.FixedZone(zone, offset)
+}
 
 func readsRead(t *testing.T) readsFile {
 	t.Helper()
@@ -330,10 +359,10 @@ func readsGo(t *testing.T, project, home, projects, since string) readsWants {
 
 // TestReads goes red when a Go read answers a case otherwise than retro_report did: the tags
 // compared as text (v0.9.0 above v0.10.0), a pre-release or a tag on another branch taken, a stop's
-// text changed, the window's day read from the tag's date or in another zone, the writer read from
-// a home that is not its checkout's top (a folder in one, a symlink not followed), a version that keeps
-// the newlines at its end, or the memory folder named from a worktree or a folder in the repo where
-// the bash names the main checkout. Each case's git is real, made from reads.json.
+// text changed, the window's day read from the tag's date or in the committer's zone in place of the
+// local one, the writer read from a home that is not its checkout's top (a folder in one, a symlink
+// not followed), a version that keeps the newlines at its end, or the memory folder named from a
+// worktree or a folder in the repo where the bash names the main checkout. Each case's git is real, made from reads.json.
 func TestReads(t *testing.T) {
 	readsGitEnv(t)
 	f := readsRead(t)
@@ -346,14 +375,17 @@ func TestReads(t *testing.T) {
 		project, home := readsProject(t, root, c), readsHome(t, root, c)
 		projects := filepath.Join(root, readsProjectsDir)
 		if *readsRecord {
-			w := readsBash(t, bashRoot, root, project, home, projects, c.Since)
-			f.Cases[i].Want = &readsWants{Exit: w.Exit, Lines: readsMark(root, w.Lines)}
+			if c.Zone == "" {
+				w := readsBash(t, bashRoot, root, project, home, projects, c.Since)
+				f.Cases[i].Want = &readsWants{Exit: w.Exit, Lines: readsMark(root, w.Lines)}
+			}
 			continue
 		}
 		if c.Want == nil {
 			t.Errorf("%s: no recorded want in %s; run with -reads-record", c.Name, readsJSON)
 			continue
 		}
+		readsLocal(t, c.Zone)
 		got := readsGo(t, project, home, projects, c.Since)
 		got.Lines = readsMark(root, got.Lines)
 		if got.Exit != c.Want.Exit || !slices.Equal(got.Lines, c.Want.Lines) {
@@ -450,6 +482,17 @@ func TestReadsGitBound(t *testing.T) {
 					t.Errorf("%s with git call %d of %d that %s: error %v, want one that says %q", rd.name, good+1, rd.calls, why, err, why)
 				}
 			}
+		}
+	}
+}
+
+// TestReadsWindowDayNoTime goes red when WindowDay takes a git that printed no time in seconds for
+// a day, such as 1970-01-01 from a time read as 0, in place of an error that names what git printed.
+func TestReadsWindowDayNoTime(t *testing.T) {
+	for _, out := range []string{"", "2024-01-01"} {
+		day, err := WindowDay(&readsFakeRepo{good: 1, out: out}, "/p", "v1.0.0")
+		if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("printed %q, not a time in seconds", out)) {
+			t.Errorf("WindowDay with git printing %q = %q, %v; want an error naming it", out, day, err)
 		}
 	}
 }

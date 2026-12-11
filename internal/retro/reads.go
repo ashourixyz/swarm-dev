@@ -1,7 +1,8 @@
 // Package retro holds the release retro's rules, ported from retro_report (bin/lib/reports.sh). This
 // file is the reads the report makes before its sections run: the default tag, the check that a tag
 // is there, the window's first day, the swarm.sh that wrote the report, and the memory folder. Each
-// read and each stop's text is as retro_report had it. retro.go is the command around them.
+// read and each stop's text is as retro_report had it, but the day: it is the tag commit's local day,
+// where retro_report took the committer's. retro.go is the command around them.
 //
 // MainCheckout and ClaudeDirName are the one Go copy of main_checkout (bin/swarm.sh) and of the
 // `${path//[^A-Za-z0-9]/-}` rule that names a project's Claude folder: other ports reuse them, never
@@ -12,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -19,6 +21,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/epicguard"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/plugin"
+	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
 const (
@@ -85,11 +88,14 @@ func CheckTag(repo iface.Repo, project, tag string) error {
 	return nil
 }
 
-// WindowDay is the first day of retro's window: the committer date of tag's commit as YYYY-MM-DD, in
-// the committer's own time zone (`git log -1 --format=%cs refs/tags/<tag>`). Run it after CheckTag. A
-// git that fails is an error, where the bash's set -e stopped the report.
+// WindowDay is the first day of retro's window: the day of tag's commit as YYYY-MM-DD, in the local
+// time zone (`git log -1 --format=%ct refs/tags/<tag>`, its committer time, as report.LocalDay takes
+// it). log-finding dates the findings rows in local time, so the window starts on the same kind of
+// day. The bash read the committer's own zone (%cs), which could put the window a day off the rows.
+// Run it after CheckTag. A git that fails, or that prints no time, is an error, where the bash's set
+// -e stopped the report.
 func WindowDay(repo iface.Repo, project, tag string) (string, error) {
-	args := []string{"log", "-1", "--format=%cs", readsTagRefs + tag}
+	args := []string{"log", "-1", "--format=%ct", readsTagRefs + tag}
 	res, err := readsGit(repo, project, args...)
 	if err != nil {
 		return "", err
@@ -97,7 +103,11 @@ func WindowDay(repo iface.Repo, project, tag string) (string, error) {
 	if res.Code != 0 {
 		return "", readsFailed(project, args, res)
 	}
-	return readsOut(res), nil
+	secs, err := strconv.ParseInt(readsOut(res), 10, 64)
+	if err != nil {
+		return "", fmt.Errorf("retro: git %s in %s printed %q, not a time in seconds", strings.Join(args, " "), project, readsOut(res))
+	}
+	return report.LocalDay(time.Unix(secs, 0)).Format(time.DateOnly), nil
 }
 
 // Writer names the swarm.sh that wrote the report, from home, SWARM_HOME, as its real path (`cd

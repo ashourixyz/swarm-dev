@@ -77,7 +77,7 @@
   },
   {
    "name": "since-tag-on-another-branch",
-   "why": "--since names a tag main does not contain: it is checked, not looked for on main, and the day is its own commit's",
+   "why": "--since names a tag main does not contain: it is checked, not looked for on main, and the day is its own commit's, read in +0000, that commit's own zone, so the bash's want holds",
    "tags": [
     "v0.1.0"
    ],
@@ -88,6 +88,7 @@
    "project": "repo",
    "home": "checkout",
    "since": "v0.5.0",
+   "zone": "+0000",
    "want": {
     "exit": 0,
     "lines": [
@@ -117,16 +118,17 @@
   },
   {
    "name": "annotated-tag-day",
-   "why": "the day is the tagged commit's, in its committer's zone (+0200 makes 23:00 UTC the next day), not the tagger's",
+   "why": "the day is the tagged commit's (2023-12-31 23:00 UTC), not the tagger's a day later, and in the local zone (+0000 here), not the committer's +0200, which makes it 2024-01-01: this want is written by hand and no longer matches the bash, which read the committer's day",
    "annotated": [
     "v0.2.0"
    ],
    "project": "repo",
    "home": "checkout",
+   "zone": "+0000",
    "want": {
     "exit": 0,
     "lines": [
-     "retro since v0.2.0: from 2024-01-01, the day of its commit",
+     "retro since v0.2.0: from 2023-12-31, the day of its commit",
      "written by swarm.sh at commit 27da81c",
      "",
      "memory {root}/claude projects/{root-}-repo/memory"

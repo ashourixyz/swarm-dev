@@ -10,6 +10,8 @@
 
 # The commit only a side branch holds, after the merge, for its own tag.
 RC_SIDE_DATE="2026-11-23T12:00:00Z"
+# fx_retro_local_day's tag commit: 2026-11-18 in its committer's +13:00, and 2026-11-17 in UTC.
+RC_LOCAL_DATE="2026-11-18T01:00:00+13:00"
 # The locale the memory folder's name is made in: bash turns each character outside A-Za-z0-9 into one
 # -, and under C a two-byte letter is two characters. C.UTF-8 is on macOS and on Linux both.
 RC_LOCALE=C.UTF-8
@@ -31,6 +33,23 @@ fx_retro_default_tag() {
   rl_git "${RC_SIDE_DATE}" -C "${P}" commit -q --allow-empty -m side
   rl_git "${RL_TAG_DATE}" -C "${P}" tag v0.11.0
   rl_git "${RL_TAG_DATE}" -C "${P}" switch -q main
+  rl_run
+  FX_EXPECT="## recurring"
+}
+
+# The window's first day is the tag commit's local day: v0.1.0's commit is dated RC_LOCAL_DATE, and
+# retro runs with TZ=UTC, where it is 2026-11-17. findings.tsv holds an out-of-scope decline logged on
+# 2026-11-17. A tree that reads the committer's day starts the window on 2026-11-18 and leaves the
+# decline out. One that reads the local day starts it on 2026-11-17 and lists the decline.
+fx_retro_local_day() {
+  diff_empty_project
+  local P="${ROOT}/proj"
+  git -C "${P}" symbolic-ref HEAD refs/heads/main
+  rl_git "${RC_LOCAL_DATE}" -C "${P}" commit -q --allow-empty -m one
+  rl_git "${RC_LOCAL_DATE}" -C "${P}" tag v0.1.0
+  rl_origin
+  printf '2026-11-17\tdocs\to/r#1\tlogged on the local day of the tag\tdeclined\tcodex\tout-of-scope\n' > "${P}/.swarm/findings.tsv"
+  mkdir -p "${ROOT}/memory"
   rl_run
   FX_EXPECT="## recurring"
 }
