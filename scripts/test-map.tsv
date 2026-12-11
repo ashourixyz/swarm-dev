@@ -251,6 +251,11 @@ internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh te
 # board_lock_test.sh drives it, and board_state_test.sh, reconcile_pull_test.sh and close_test.sh wait on a
 # lock a live pid holds. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/boardlock/** cmd/swarm/board_lock*.go	tests/board_lock_test.sh tests/board_state_test.sh tests/reconcile_pull_test.sh tests/close_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The board's state writer: the _state-set and _state-write entries that set_fm, state_set and state_write run,
+# and internal/frontmatter's Writer under them. state_lock_test.sh holds an item's lock from bash and from Go,
+# board_state_test.sh drives the writes through swarm.sh, and nopy_test.sh runs fx_state_body. The Go row's
+# tests are its floor, since a path takes this row and not that one.
+cmd/swarm/state*.go internal/frontmatter/writer*.go	tests/state_lock_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # watch's merged line and its _watch-merged entry: watch_test.sh drives watch through it, and
 # diff_fixtures_watch_merged.sh runs it against the base. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/watch/** cmd/swarm/watch_merged*.go	tests/watch_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

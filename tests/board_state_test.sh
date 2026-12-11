@@ -5,17 +5,15 @@
 # refused as kind: lead though its file says kind: code; merge holds a costs: money story whose prs:
 # is only in state; an epic and a story with one slug keep separate state; a later commit to a key
 # wins over its state line; a failed state write fails the command; a tab record named board is no
-# clash; review and unblock write an item's keys in one write; two writers to one item keep both keys,
-# and a lock left behind stops a write; touches_rows (_touches-rows) compares a value with a trailing space as
+# clash; a lock left behind stops a write; touches_rows (_touches-rows) compares a value with a trailing space as
 # state_value does; a state directory that cannot be written and a state file that cannot be read
 # each stop the command, naming the file; story refuses a story whose file in the main checkout has an
 # edit origin lacks (uncommitted, staged or in a local commit), and starts one only behind origin, one
 # whose edit origin has, one whose edit is to swarm.sh's own keys, one in a sibling repo and an
 # untracked one. gh is a stub on PATH that logs every call to gh.log: pr
-# view answers the state in ${ROOT}/pr-<n> (OPEN without one) and a head. mv is a wrapper that, on a
-# board-state path, waits 0.5s while ${ROOT}/mv.slow exists, and fails while ${ROOT}/mv.fail exists,
-# after the number of moves it holds. Only the cases no fault from outside can make use it: one write
-# for several keys, and two writers overlapping.
+# view answers the state in ${ROOT}/pr-<n> (OPEN without one) and a head. One write for several keys,
+# and two writers overlapping, are checked where the writer is: internal/frontmatter's writer tests,
+# internal/unblock's tests and tests/state_lock_test.sh.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -60,15 +58,7 @@ case "$1 $2" in
   "tab list") echo '{"result":{"tabs":[]}}' ;;
 esac
 STUB
-printf '#!/bin/sh\nR="%s"; MV="%s"\n' "${ROOT}" "$(command -v mv)" > "${ROOT}/bin/mv"
-cat >> "${ROOT}/bin/mv" <<'STUB'
-case "$*" in *board-state*)
-  [ ! -e "${R}/mv.slow" ] || sleep 0.5
-  if [ -e "${R}/mv.fail" ]; then n="$(cat "${R}/mv.fail")"; [ "${n:-0}" -gt 0 ] || exit 1; echo $((n - 1)) > "${R}/mv.fail"; fi ;;
-esac
-exec "${MV}" "$@"
-STUB
-chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr" "${ROOT}/bin/mv"
+chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr"
 # A tab record named board, as a story or epic slug of that name makes one in .swarm/state.
 mkdir -p "${P}/.swarm/state"; echo "w:9 board" > "${P}/.swarm/state/board"
 
@@ -149,30 +139,11 @@ lead story c
 is "story c: refused as kind: lead" "1|yes" "${rc}|$(said 'c is kind: lead' && echo yes)"
 is "c's tracked file still says kind: code" "code" "$(sed -n 's/^kind: //p' "${P}/board/stories/c.md")"
 
-item stories par "status: ready" "kind: code"
-item stories kid "status: ready" "kind: code" "depends_on: [par]"
 item stories w "status: ready" "kind: code"
 item stories t "status: ready " "kind: code" "touches: [lib.sh]"
 item stories o "status: ready" "kind: code" "touches: [lib.sh]"
 commit last
 
-# --- review holds kid, whose parent is open, in one write: with the second state mv failing, its
-# status, prs and held_by are all there.
-echo 1 > "${ROOT}/mv.fail"; sw review kid "${U}/40"; rm -f "${ROOT}/mv.fail"
-is "review of kid, held with only one state write left: status, prs and held_by written together" "1|yes|blocked|${U}/40|par" \
-  "${rc}|$(said 'held: kid waits for par' && echo yes)|$(v kid status)|$(v kid prs)|$(v kid held_by)"
-# --- par finishes; unblock readies kid, its worktree gone, in one write too.
-perl -pi -e 's/^status: ready$/status: done/' "${P}/board/stories/par.md"; commit "par done"
-echo 1 > "${ROOT}/mv.fail"; sw unblock; rm -f "${ROOT}/mv.fail"
-is "unblock of kid with only one state write left: ready, without held_by or prs" "0|ready||" "${rc}|$(v kid status)|$(v kid held_by)|$(v kid prs)"
-
-# --- Two writers to w at once, each move slowed so their reads and writes overlap: the lock keeps both keys.
-touch "${ROOT}/mv.slow"; rc=0
-bs set_fm "${P}/board/stories/w.md" attempts 2 & a=$!
-bs set_fm "${P}/board/stories/w.md" held_for pause & b=$!
-wait "${a}" || rc=1; wait "${b}" || rc=1; rm "${ROOT}/mv.slow"
-is "two writers to w at once: both succeed, both keys survive, no temp file or lock left" "0|2|pause|" \
-  "${rc}|$(v w attempts)|$(v w held_for)|$(cd "${ST}/stories" && ls -d w.* 2>/dev/null)"
 # --- A lock a running writer holds (this test's own pid): review waits SWARM_LOCK_WAIT seconds, then dies
 # naming it, and writes nothing.
 mkdir "${ST}/stories/w.lock"; echo "$$ 2026-12-08T09:08:00Z" > "${ST}/stories/w.lock/holder"

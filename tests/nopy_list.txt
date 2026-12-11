@@ -122,4 +122,5 @@ flow_panes_body python3
 flow_cost_body python3
 config_body python3 awk sed perl
 reader_graph_body python3 awk sed perl
+state_body python3 awk sed perl mkdir rmdir mktemp mv rm
 oosf_body python3 awk sed perl
