@@ -1033,13 +1033,9 @@ record_incident() {
 }
 
 # story_text <slug> — the story file on the board or, once a merge deleted it, its last version in
-# the board's git history; nothing when neither has it.
-story_text() {
-  local f="${BOARD}/stories/$1.md" c
-  if [[ -f "${f}" ]]; then cat "${f}"; return; fi
-  c="$(git -C "${BOARD}" log --diff-filter=D -1 --format=%H -- "stories/$1.md" 2>/dev/null)" || return 0
-  [[ -z "${c}" ]] || git -C "${BOARD}" show "${c}^:./stories/$1.md" 2>/dev/null || true
-}
+# the board's git history; nothing when neither has it, or when git fails. The binary's _story-text
+# entry reads it (internal/storytext), bounding each git run.
+story_text() { binary_run _story-text "$1"; }
 
 # PROMPT_TIMEOUT_MS: how long a prompt has to be taken up (deliver_prompt), and a /goal to show in
 # the session log (send_goal). SLOW_PROMPT_TIMEOUT_MS: how long start_agent gives a fable brief in all,
