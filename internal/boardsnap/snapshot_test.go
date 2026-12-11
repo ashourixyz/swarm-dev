@@ -1,7 +1,6 @@
 package boardsnap
 
 import (
-	"bufio"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -54,27 +53,21 @@ type snapTestRow struct {
 
 func snapTestReadRows(t *testing.T) []snapTestRow {
 	t.Helper()
-	f, err := os.Open(filepath.Join(snapTestData, snapTestRows))
+	b, err := os.ReadFile(filepath.Join(snapTestData, snapTestRows))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
 	var rows []snapTestRow
-	sc := bufio.NewScanner(f)
-	sc.Buffer(nil, 1<<20)
-	for sc.Scan() {
-		p := strings.Split(sc.Text(), "\t")
+	for _, line := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
+		p := strings.Split(line, "\t")
 		if len(p) != snapTestFields {
-			t.Fatalf("%s: a row has %d fields, not %d: %q", snapTestRows, len(p), snapTestFields, sc.Text())
+			t.Fatalf("%s: a row has %d fields, not %d: %q", snapTestRows, len(p), snapTestFields, line)
 		}
 		want, err := strconv.Unquote(`"` + p[5] + `"`)
 		if err != nil {
 			t.Fatalf("%s: output %q does not unquote: %v", snapTestRows, p[5], err)
 		}
 		rows = append(rows, snapTestRow{phase: p[0], fn: p[1], item: p[2], key: p[3], rc: p[4], want: want})
-	}
-	if err := sc.Err(); err != nil {
-		t.Fatal(err)
 	}
 	return rows
 }
