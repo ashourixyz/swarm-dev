@@ -23,3 +23,26 @@ func TestMovedEntriesPrintTheirPointer(t *testing.T) {
 		}
 	}
 }
+
+// If lessons stops pointing at outcomes' recurring block, refuses --all, takes another argument, or
+// dies with another code or line, this goes red. The lines are written out here, not taken from moved.go.
+func TestMovedLessonsPointsOrRefuses(t *testing.T) {
+	want := "swarm.sh lessons is now outcomes' recurring block: swarm.sh outcomes [--since YYYY-MM-DD]\n"
+	for _, args := range [][]string{{}, {"--all"}} {
+		got := runFixture(t, handoff("", ""), "", append([]string{"lessons"}, args...)...)
+		if got.code != 0 || got.stdout != want || got.stderr != "" || len(got.writes) != 0 {
+			t.Errorf("lessons %q: code %d, stdout %q, stderr %q, writes %q; want 0, %q, nothing and none",
+				args, got.code, got.stdout, got.stderr, got.writes, want)
+		}
+	}
+	for _, args := range [][]string{{"x"}, {""}, {"--all", "--all"}, {"--since", "2026-01-01"}} {
+		got := runFixture(t, handoff("", ""), "", append([]string{"lessons"}, args...)...)
+		if got.code != 1 || got.stdout != "" || got.stderr != "swarm: usage: swarm.sh lessons [--all]\n" {
+			t.Errorf("lessons %q: code %d, stdout %q, stderr %q; want 1, nothing and the usage line",
+				args, got.code, got.stdout, got.stderr)
+		}
+	}
+	if got := runFixture(t, []string{"PATH=/usr/bin"}, "", "lessons"); got.code != exitUsage || got.stdout != "" {
+		t.Errorf("lessons with no frame: code %d, stdout %q; want %d and nothing", got.code, got.stdout, exitUsage)
+	}
+}
