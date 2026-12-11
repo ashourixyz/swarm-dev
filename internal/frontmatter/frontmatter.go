@@ -1,7 +1,8 @@
 // Package frontmatter reads a board item's front-matter values as bin/lib/board.sh's fm, get_fm,
 // get_fm_or_gone and `get_fm - <key>` print them: the item's state file first (state_value), then the
 // file. It reads only through iface.Store, at each call: it has no report snapshot (board_snap_read).
-// Writing state or front matter is not here.
+// Its Writer (writer.go) writes an item's state file as state_set and state_write do, under a lock its
+// caller gives. Nothing here writes an item's front matter.
 //
 // Keys are plain names ([A-Za-z_][A-Za-z0-9_]*). The Go reads a key literally, where bash's sed would
 // read a BRE metacharacter in it as one; no caller passes such a key.
