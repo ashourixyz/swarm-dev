@@ -406,6 +406,9 @@ README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh
 # sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep, test_shard_test.sh's split,
 # port_tests_list_test.sh's check of each test against docs/port/tests.tsv and port_copies_test.sh's
 # scan of every tests/*.sh for an import of a Python copy (docs/port/copies.tsv).
+# internal/boardstate, the epic reads next shares with bash, has no caller yet: CI's go-checks job runs its
+# Go tests, and its compare test runs the bash copies beside the Go. next's port wires it and adds next_test.sh here.
+internal/boardstate/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh, and
