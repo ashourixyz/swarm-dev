@@ -1,0 +1,417 @@
+{
+ "board": {
+  "cache": "other\t2026-09-01/1\tkept\ngone-cached\t2026-10-03/1\tfrom-cache\ncrlf\t2026-10-01/1\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\ngone-done\t2026-10-02/2\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\ngone-stale\t2026-10-03/2\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\nlead-plain\t2026-10-01/1\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\nlead-text\t2026-10-01/1\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\nmulti\t2026-10-01/1\thttps://github.com/o/r/pull/5 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z,https://github.com/o/r/pull/6 CLOSED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\nrepo-other\t2026-10-01/1\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\n",
+  "gh": [
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/crlf",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gh-empty",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gh-fails",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-done",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-nl",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-open",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-pending",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-stale",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-zero",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/lead-esc",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/lead-plain",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/lead-text",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/multi",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/never",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/nl-only",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/no-kind",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/on-board",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/repo-other",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/r2"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/state-kind",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/zero-byte",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   }
+  ],
+  "meta": "crlf\tdocs\r\tlow\r\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\ngh-empty\tcode\t\t\t\t1\ngh-fails\tcode\t\t\t\t\ngone-cached\tcode\t\tfrom-cache\t\t1\ngone-done\tcode\tlow\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\te2\t1\ngone-nl\t\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t\ngone-open\tcode\t\thttps://github.com/o/r/pull/2 CLOSED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z,https://github.com/o/r/pull/3 OPEN  2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z \t\t1\ngone-pending\tcode\t\thttps://github.com/o/r/pull/4 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\ngone-stale\tcode\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\ngone-zero\t\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t\nlead-esc\tcode\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\te1\t1\nlead-plain\tlead\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\nlead-text\tdocs\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\nmulti\tcode\t\thttps://github.com/o/r/pull/5 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z,https://github.com/o/r/pull/6 CLOSED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\te3\t1\nnever\t\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t\nnl-only\t\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t\nno-kind\tcode\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\te2\t1\nno-repo\tcode\t\t\t\t\non-board\tdocs\thigh\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\te1\t1\nrepo-other\tcode\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\nstate-kind\tdocs\tlow\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\nzero-byte\t\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t\n",
+  "rows": "2026-10-01\ton-board\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tlead-esc\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tstate-kind\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tno-kind\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgone-done\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-02\tgone-done\tcode\topus\thigh\t\t\t0\t0\t0\t0\t2\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-02\tgone-done\tescalate\topus\thigh\t\t\t0\t0\t0\t0\t3\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgone-open\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgone-pending\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-03\tgone-cached\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-03\tgone-stale\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-03\tgone-stale\tcode\topus\thigh\t\t\t0\t0\t0\t0\t2\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tnever\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tno-repo\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgh-fails\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\trepo-other\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tlead-plain\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tlead-text\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgh-empty\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tmulti\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tcrlf\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tBad-slug\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tzero-byte\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tnl-only\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgone-zero\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgone-nl\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t",
+  "stderr": ""
+ },
+ "broken-git": {
+  "cache": null,
+  "gh": [
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-done",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   },
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/on-board",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   }
+  ],
+  "meta": "gone-done\t\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t\non-board\tdocs\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\n",
+  "rows": "2026-10-01\ton-board\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n2026-10-01\tgone-done\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t",
+  "stderr": ""
+ },
+ "cache-dir": {
+  "cache": "<folder>",
+  "gh": [
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-done",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   }
+  ],
+  "meta": "gone-done\tcode\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\n",
+  "rows": "2026-10-01\tgone-done\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t",
+  "stderr": "swarm: outcomes: cannot write @ROOT@/proj/.swarm/outcomes-prs.tsv; gone-done's PRs are read from gh again next run\n"
+ },
+ "cache-off": {
+  "cache": "gone-cached\t2026-10-01/1\tfrom-cache\n",
+  "gh": [
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-cached",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   }
+  ],
+  "meta": "gone-cached\tcode\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\n",
+  "rows": "2026-10-01\tgone-cached\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t",
+  "stderr": ""
+ },
+ "fresh": {
+  "cache": "gone-cached\t2026-10-01/1\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\n",
+  "gh": [
+   {
+    "args": [
+     "pr",
+     "list",
+     "--head",
+     "story/gone-cached",
+     "--state",
+     "all",
+     "--json",
+     "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt",
+     "--jq",
+     "def base_merge($b): .messageHeadline | startswith(\"Merge \") and ((ltrimstr(\"Merge \")\n          | ltrimstr(\"remote-tracking \") | ltrimstr(\"branch \") | split(\" \")[0] | ltrimstr(\"\\u0027\") | rtrimstr(\"\\u0027\")\n          | ltrimstr(\"origin/\")) == $b);\n        .[] | .baseRefName as $b | [.url, .state, .mergedAt // \"\", .createdAt, ([.commits[] | select(base_merge($b))] | length),\n          ([.statusCheckRollup[]? | (.startedAt // \"\") + \"/\" + (.completedAt // \"\") + \"/\" + (.conclusion // .state // \"\")] | join(\";\")),\n          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(\";\")), .closedAt // \"\",\n          ([.statusCheckRollup[]? | select((.status != null and .status != \"COMPLETED\") or .state == \"PENDING\" or .state == \"EXPECTED\")] | length)] | @tsv"
+    ],
+    "dir": "@ROOT@/proj"
+   }
+  ],
+  "meta": "gone-cached\tcode\t\thttps://github.com/o/r/pull/1 MERGED 2026-10-02T10:00:00Z 2026-10-01T10:00:00Z 0 2026-10-01T10:01:00Z/2026-10-01T10:05:00Z/SUCCESS;2026-10-01T10:01:00Z// 2026-10-01T09:00:00Z 2026-10-02T10:00:00Z\t\t1\n",
+  "rows": "2026-10-01\tgone-cached\tcode\topus\thigh\t\t\t0\t0\t0\t0\t1\t-\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t",
+  "stderr": ""
+ }
+}
