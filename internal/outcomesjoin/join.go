@@ -2,7 +2,7 @@ package outcomesjoin
 
 // join.go is outcomes_join.py's body: it reads the meta and the rows bash hands it, joins each
 // finding to a build, and prints the header, one line per build and recurring's block. The
-// binary's _outcomes-join entry runs it, for bash's outcomes_report.
+// binary's outcomes runs it (internal/outcomes' Report), and so does its _outcomes-join entry.
 
 import (
 	"fmt"
@@ -105,6 +105,8 @@ type Join struct {
 	// Backlog is SWARM_BACKLOG_CONDUCTOR, the backlog conductor's name today.
 	Backlog        string
 	Stdout, Stderr io.Writer
+	// Block takes the recurring block, which follows the rows; nil writes it to Stdout.
+	Block io.Writer
 }
 
 // Paths is the join's three arguments: findings.tsv, the board and events.tsv.
@@ -375,6 +377,10 @@ func (j Join) recurringBlock(p Paths) error {
 	if len(lines) == 0 {
 		return nil
 	}
-	_, err = fmt.Fprint(j.Stdout, "\n"+strings.Join(lines, "\n")+"\n")
+	block := j.Block
+	if block == nil {
+		block = j.Stdout
+	}
+	_, err = fmt.Fprint(block, "\n"+strings.Join(lines, "\n")+"\n")
 	return err
 }

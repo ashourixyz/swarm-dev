@@ -25,8 +25,8 @@ type Reads interface {
 	// Files is `board epics` or `board stories` (kind epics or stories): the board's files of that
 	// kind, README.md left out, in board order.
 	Files(kind string) ([]string, error)
-	// FirstSlug is first_slug <value>: the first slug slug_list finds in a front-matter value, or -
-	// for none. The error is a value slug_list cannot read.
+	// FirstSlug is the first slug slug_list finds in a front-matter value, or - for none, as the bash
+	// first_slug gave it. The error is a value slug_list cannot read.
 	FirstSlug(value string) (string, error)
 	// PluginVersion is plugin_version with b, a plugin.json's bytes, on stdin. ok is false when b
 	// names no version.

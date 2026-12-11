@@ -4,8 +4,9 @@
 # diff_fixtures_release_gates.sh's projects: next on diff_gate_next_project's (the board in docs/, the
 # tag v1.2.0, a gh stub listing the merged PRs), merge --release on diff_gate_release_project's
 # (tests/merge_fixture.sh's release origin). Each commit has a fixed author, committer and date, so
-# both trees' runs see the same SHAs. diff_run.sh sources this file, and every other
-# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# both trees' runs see the same SHAs. fx_reader_retro_body runs the retro gate's reader, the binary's
+# _reader retro-done, alone. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh,
+# by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
 # rs_item <path> <front-matter line>... — docs/<path>, with those lines as its front matter.
@@ -71,6 +72,32 @@ fx_retro_release_none() { rs_release; }
 fx_retro_release_note() { rs_release 'title: notes'; }
 # A retro whose covers: starts after the tag: refused.
 fx_retro_release_covers_late() { rs_release 'covers: v1.2.5..v1.3.0' 'done: 2026-11-02'; }
+
+# --- The retro gate's reader alone: _reader retro-done.
+
+# The body: _reader retro-done on the tree's binary directly, with the frame set here, never through
+# swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar python3, awk, sed, perl and curl
+# for it. A repo whose docs/retros/v1.3.0.md covers v1.2.0..v1.3.0: retro-done HEAD 1.3.0 1.2.0 must
+# exit 0 with the covers line, and retro-done HEAD 1.3.0 1.1.0, whose covers: starts after that tag,
+# must exit 1. Their stdout and stderr are dropped, and the command exits 1 when either answers
+# otherwise. The base tree's bin/ported/_reader has no retro-done form, so a tree with no
+# cmd/swarm/reader_retro.go runs nothing: both trees then match, and the run shows only whether the
+# form starts a program it must not. reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's
+# binary, and eg_git (diff_fixtures_epic_guard.sh) commits with a fixed author and date.
+fx_reader_retro_body() {
+  local bin p
+  if [[ ! -f "${TREE}/cmd/swarm/reader_retro.go" ]]; then FX_CMD=(true); return 0; fi
+  bin="$(reader_plugin_bin)"
+  mkdir -p "${ROOT}/proj/docs/retros"; p="$(cd "${ROOT}/proj" && pwd -P)"
+  printf -- '---\ncovers: v1.2.0..v1.3.0\ndone: 2026-11-01\n---\n' > "${p}/docs/retros/v1.3.0.md"
+  eg_git -C "${p}" init -q; eg_git -C "${p}" add -A; eg_git -C "${p}" commit -q -m "Retro v1.3.0"
+  FX_ENV=("${EG_GIT_ENV[@]}" "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs"
+    "SWARMDEV_BOARD_REL=docs/" "SWARMDEV_BOARD_IN_REPO=1")
+  # shellcheck disable=SC2016 # the inner bash expands $1 and out
+  FX_CMD=(bash -c 'out="$("$1" _reader retro-done HEAD 1.3.0 1.2.0 2> /dev/null)" &&
+    [ "${out}" = "covers v1.2.0..v1.3.0, done 2026-11-01" ] &&
+    { "$1" _reader retro-done HEAD 1.3.0 1.1.0 > /dev/null 2>&1; [ $? -eq 1 ]; }' _ "${bin}")
+}
 
 # --- The stage rule, through next: next_release_test.sh's stage cases.
 
@@ -145,4 +172,36 @@ HERDR
   } > "${ROOT}/bin/herdr"
   chmod +x "${ROOT}/bin/herdr"
   FX_HERDR="${ROOT}/bin/herdr"; FX_ENV+=(HERDR_ENV=1); FX_CALLS=("herdr agent list")
+}
+
+# --- The binary's two forms, run directly: release_due's and release_stage's body.
+
+# READER_STAGE_DUE and READER_STAGE_STAGE: what _reader release-due and release-stage print on
+# fx_stage_next_patch's project, where one fix merged since the tag v1.2.0 under the open stage epic
+# e1: the patch below the stage, which only the fixes function (the patch gate, over gh) can give.
+READER_STAGE_DUE='1 v1.2.0 main'
+READER_STAGE_STAGE='patch 1.2.1
+release-held: v1.3.0, open epics: e1, patches only'
+
+# The body: both forms run as the tree's binary (reader_plugin_bin) with the frame set here, never
+# through swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar the programs the bash
+# body started: awk and basename in release_stage, and release_fixes' python3, perl, tr, date, cat, mv
+# and rm. The project is fx_stage_next_patch's, pushed, and its gh stub names the own repo and lists
+# the merged PRs, so release-stage reaches its patch branch and asks the patch gate. Its stdout and
+# stderr are dropped, and it exits 1 when a form fails or prints another answer. A tree with no
+# cmd/swarm/reader_stage.go runs nothing, so it makes none of the gh calls: the story's allow entry
+# (scripts/allow/stage-2/release-stage-switch.md) names them.
+fx_reader_stage_body() {
+  local p
+  diff_gate_next_project; rs_stage; rs_fix
+  git push -q origin HEAD:main; git fetch -q origin; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  if [[ ! -f "${TREE}/cmd/swarm/reader_stage.go" ]]; then FX_CMD=(true); return 0; fi
+  p="$(cd "${P}" && pwd -P)"
+  FX_CWD="${p}"; FX_GH="${ROOT}/bin/gh"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
+    "SWARMDEV_BOARD_IN_REPO=1")
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $3, d and s
+  FX_CMD=(bash -c 'd="$("$1" _reader release-due "" - 30 -- ":(exclude)docs/" 2> /dev/null)" && [ "${d}" = "$2" ] &&
+    s="$("$1" _reader release-stage "" - 30 v1.2.0 main -- ":(exclude)docs/" 2> /dev/null)" && [ "${s}" = "$3" ]' \
+    _ "$(reader_plugin_bin)" "${READER_STAGE_DUE}" "${READER_STAGE_STAGE}")
 }

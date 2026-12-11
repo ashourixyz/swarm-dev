@@ -149,3 +149,45 @@ fx_outcomes_empty_text() {
   outcomes_git 2026-11-12T12:00:00Z update-ref HEAD "${merge}"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" outcomes)
 }
+
+# oc_frame <out> — write to <out> the environment bash's binary_run hands `outcomes` on this tree, one
+# NAME=value line each: the SWARMDEV_ frame (its die and fields files empty, as at a nested level) and
+# the gh shim's SWARM_GH_ settings. It runs the tree's swarm.sh outcomes in the fixture's build, with
+# SWARMDEV_BIN a wrapper that writes its environment for `outcomes` and runs the tree's binary for
+# every other entry (swarm.sh's own start runs a few), so the run reads and writes nothing of the
+# scene's. dataset_build_env (tests/diff_fixtures_dataset.sh) gives the run the environment
+# diff_run.sh gives a command.
+oc_frame() {
+  local wrap="${ROOT}/oc-frame" P
+  P="$(cd "${ROOT}/proj" && pwd -P)"
+  # shellcheck disable=SC2016 # the wrapper's own shell expands its variables
+  printf '%s\n' '#!/bin/sh' '[ "$1" = outcomes ] || exec "${OC_REAL}" "$@"' 'env > "${OC_OUT}"' > "${wrap}"
+  chmod +x "${wrap}"
+  (cd "${P}" && dataset_build_env SWARMDEV_BIN="${wrap}" OC_REAL="$(moved_bin)" OC_OUT="${ROOT}/oc-env" \
+    bash "${TREE}/bin/swarm.sh" outcomes)
+  rm -f "${wrap}"
+  { grep -E '^(SWARMDEV_|SWARM_GH_)' "${ROOT}/oc-env" | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='
+    printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=; } > "$1"
+  rm -f "${ROOT}/oc-env"
+}
+
+# fx_outcomes_body — outcomes alone over outcomes_scene, both trees running the same command. A tree
+# with bin/ported/outcomes runs its binary directly as `outcomes`, with oc_frame's environment and the
+# tree's bin/gh-shim first on PATH, before diff_run.sh's shims, as swarm.sh puts it, so the gh call
+# log is written as before. It never runs through swarm.sh, whose own start runs awk, so
+# tests/nopy_list.txt can bar awk, sed and perl for it. An older tree runs `swarm.sh outcomes`, the
+# bash. So stdout, stderr, exit, files and calls are all compared. Its FX_EXPECT is the rows' header.
+fx_outcomes_body() {
+  local line
+  outcomes_scene
+  FX_EXPECT="${OJ_HEADER}"
+  if [[ -f "${TREE}/bin/ported/outcomes" ]]; then
+    oc_frame "${ROOT}/oc-frame.env"
+    while IFS= read -r line; do FX_ENV+=("${line}"); done < "${ROOT}/oc-frame.env"
+    rm -f "${ROOT}/oc-frame.env"
+    # shellcheck disable=SC2016 # the inner bash expands its own arguments
+    FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" outcomes' _ "${TREE}/bin/gh-shim" "$(moved_bin)")
+  else
+    FX_CMD=(bash "${TREE}/bin/swarm.sh" outcomes)
+  fi
+}

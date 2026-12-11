@@ -132,113 +132,11 @@ out_of_scope_findings() {
 #   session_usage(path, seen) is one session's (input, cache write, cache read, output) tokens, est.
 #   USD and models, from Claude Code's own log, skipping (and adding to seen) message ids already counted.
 
-# A finished story's PR rows, read once: its file off the board, every PR merged or closed and every
-# check on them completed, they never change. Each line <slug> TAB <its newest build's day>/<builds that day> TAB <prs>
-# (outcomes' join), so a rebuild reads gh again; per story gh was flow's top GraphQL caller,
-# at one gh pr list per story ever built on every run (dataset still lists each merged story's own).
-OUTCOMES_PRS_CACHE="${PROJECT_DIR}/.swarm/outcomes-prs.tsv"
-# The other finished GitHub records outcomes and flow read (bin/lib/gh_cache.py); SWARM_GH_CACHE set
-# empty turns both caches off. GH_FRESH (flow --no-cache) reads neither, and writes what gh answers over them.
+# The finished GitHub records outcomes and flow read (bin/lib/gh_cache.py); SWARM_GH_CACHE set empty
+# turns it off, and outcomes' cache of finished stories' PRs (.swarm/outcomes-prs.tsv) with it.
+# GH_FRESH (flow --no-cache) reads neither, and writes what gh answers over them.
 GH_CACHE="${SWARM_GH_CACHE-${PROJECT_DIR}/.swarm/gh-cache}"
 GH_FRESH=""
-
-# outcomes [--since YYYY-MM-DD] — one TSV row per builder agent in agents.tsv, joining what the logs
-# already hold: the story it built (slug, kind, risk), its model and effort, its cost, the tells it
-# took by kind (findings, nudge, resume; a refused tell never reached it, so is not counted), the closes, the findings fixed on its PR, how the PR ended, and which attempt at the slug it was.
-# Then when it started (its session log's first timestamp, UTC), its tokens by type, its last close's
-# cause, the times of its escalation steps (escalate, dialog with its answer, escalated, reset,
-# drop), then its story's epic:, when its PR merged, whether any PR of the story merged (empty when
-# unknown), the findings declined, both counts by reviewer, when its PR was created, the minutes from
-# its start to that and from that to the merge, the commits on the PR that merge the base into it,
-# its subagents' cost, in all and per model (its own cost and tokens leave them out), its
-# start-to-merge minutes split into building, CI, review wait, fixing and merge wait (internal/outcomesjoin's
-# TimeInState, from its PR's review and tell:findings events and its head's checks), and last rework
-# (report.py's rework_of over every merged PR of the builds' repos, from one gh list: 1 when a later fix
-# reworked its merged PR, on the latest build on it, once 7 days have passed; empty when gh failed), then on a story's first build the minutes it waited ready under the
-# conductor run it started in (held), its whole wait from ready to start (ready_wait), and last the minutes from the later of its
-# PR's green and opening to its next review round's start (green_to_review). A finding goes to the latest build on
-# its PR that started on or before its day, so builds sharing a PR never count it twice. Each events.tsv line goes to one build: an escalation step to the escalate build whose cycle
-# was open when it was logged (by event order), any other to the build that started last at or before
-# it. A build with no session log starts at 00:00 local time on its agents.tsv day.
-# A build's PR is the last of the slug's PRs its session log names, so each attempt keeps its own;
-# with no log, the slug's PR when it has exactly one.
-# agents.tsv cuts names at 32 characters, so the slug is the session's worktree (its cwd's last part),
-# read from close's copy of the session log once Claude Code deleted it.
-# shellcheck disable=SC2120 # another file's callers pass it
-outcomes_report() {
-  local since="" rows meta="" slug text kind from src prs story_epic got asked finished built esc
-  [[ -z "${1:-}" || ( "$1" == --since && "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ) ]] \
-    || die "usage: swarm.sh outcomes [--since YYYY-MM-DD]"
-  [[ -z "${1:-}" ]] || since="$2"
-  [[ -f "${AGENTS_LOG}" ]] || die "no agents recorded yet in ${AGENTS_LOG}"
-  # date, slug, role, model, effort, cost_usd, tokens, tells_findings, tells_nudge, tells_resume, closes, attempts,
-  # pulls (the github pull URLs its session log names, or - when there is no log to read), then the
-  # columns the report prints after attempts as they are: started to drop_at, then subagent_cost_usd and
-  # subagent_cost_by_model, which it prints last.
-  esc="$(binary_run policy escalate)" || die "outcomes: swarm.sh policy escalate could not be read (see above)"
-  read -r _ esc _ <<< "${esc}"
-  rows="$(SWARM_ESCALATE_MODEL="${esc}" binary_run _outcomes-rows "${AGENTS_LOG}" "${EVENTS_LOG}" "${since:-0000-00-00}" \
-    "${CLAUDE_PROJECTS}" "${BUILDER_ROLES}" "${SESSIONS_DIR}")" || die "outcomes: reading the logs failed"
-  # Per slug: kind (an escalated story's kind: lead is its escalated_from:), risk, every PR of
-  # story/<slug> (newest first, as `url state mergedAt createdAt main_merges checks commits closedAt` joined by commas, where
-  # main_merges counts the commits whose headline merges the base into the PR: `Merge origin/main into
-  # x`, `Merge branch 'main' into x`, `Merge remote-tracking branch 'origin/main' into x`, and checks is
-  # every entry of its head's status rollup as startedAt/completedAt/conclusion joined by semicolons (a
-  # commit status has its state for a conclusion, the time it was set for startedAt, which gh exports
-  # as that, and no completedAt; a time gh does not give is empty, so no entry is dropped), commits the
-  # committedDate of its commits but those base merges, joined by semicolons), its epic: and
-  # whether gh answered (1, or empty), from the story (on the board, or its last version in git once a
-  # merge deleted it) and gh. A gh that fails leaves no PR; it never fails the run. A story that is gone (its PRs may still show) or has no repo is unknown too.
-  while IFS= read -r slug; do
-    [[ "${slug}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
-    text="$(story_text "${slug}")"; prs=""; asked=""
-    # A story on the board: kind: and escalated_from: through fm, its state file first.
-    if [[ -f "${BOARD}/stories/${slug}.md" ]]; then
-      kind="$(fm "${BOARD}/stories/${slug}.md" kind)"; from="$(fm "${BOARD}/stories/${slug}.md" escalated_from)"
-    else
-      kind="$(sed -n 's/^kind: *//p' <<< "${text}" | head -1)"; from="$(sed -n 's/^escalated_from: *//p' <<< "${text}" | head -1)"
-    fi
-    [[ -z "${text}" ]] || kind="${kind:-code}"
-    [[ "${kind}" != lead || -z "${from}" ]] || kind="${from% (default)}"
-    story_epic="$(sed -n 's/^epic: *//p' <<< "${text}" | head -1)"
-    finished=""; [[ -f "${BOARD}/stories/${slug}.md" || -z "${text}" ]] || finished=1
-    # The cache's key: its newest build's agents.tsv day and the builds that day, `<day>/<count>`, so a
-    # rebuild changes it, with or without a session log; --since never drops the newest day's builds.
-    built="$(awk -F'\t' -v s="${slug}" '$2 == s { if ($1 > m) { m = $1; c = 0 } if ($1 == m) c++ } END { if (m != "") print m "/" c }' <<< "${rows}")"
-    # shellcheck disable=SC2016 # $b is jq's
-    if [[ -n "${finished}" && -n "${GH_CACHE}" && -z "${GH_FRESH}" ]] && prs="$(awk -F'\t' -v s="${slug}" -v k="${built}" '$1 == s && $2 == k { print $3; f = 1; exit } END { exit !f }' "${OUTCOMES_PRS_CACHE}" 2>/dev/null)"; then
-      asked=1
-    elif src="$(repo_dir "$(sed -n 's/^repo: *//p' <<< "${text}" | head -1)")" \
-      && got="$( (cd "${src}" && gh pr list --head "story/${slug}" --state all \
-        --json url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt --jq 'def base_merge($b): .messageHeadline | startswith("Merge ") and ((ltrimstr("Merge ")
-          | ltrimstr("remote-tracking ") | ltrimstr("branch ") | split(" ")[0] | ltrimstr("\u0027") | rtrimstr("\u0027")
-          | ltrimstr("origin/")) == $b);
-        .[] | .baseRefName as $b | [.url, .state, .mergedAt // "", .createdAt, ([.commits[] | select(base_merge($b))] | length),
-          ([.statusCheckRollup[]? | (.startedAt // "") + "/" + (.completedAt // "") + "/" + (.conclusion // .state // "")] | join(";")),
-          ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(";")), .closedAt // "",
-          ([.statusCheckRollup[]? | select((.status != null and .status != "COMPLETED") or .state == "PENDING" or .state == "EXPECTED")] | length)] | @tsv') 2>/dev/null)"; then
-      prs="$(cut -f1-8 <<< "${got}" | tr '\t' ' ' | paste -sd, -)"; asked="${text:+1}"
-      # One short line, in place of the slug's last one (renamed over the file, so a parallel run never
-      # reads half of it, and at worst drops a line that is read from gh again), once no PR is open and
-      # no check runs (the 9th field): a human merge past a pending check, or a step-up closing mid-CI,
-      # would keep the gap.
-      if [[ -n "${finished}" && -n "${prs}" && -n "${GH_CACHE}" ]] && awk -F'\t' '$2 == "OPEN" || $9 > 0 { o = 1 } END { exit o }' <<< "${got}"; then
-        # Best effort: a read-only report never fails on a write it does only to save a gh call.
-        { mkdir -p "${OUTCOMES_PRS_CACHE%/*}" && [[ ! -d "${OUTCOMES_PRS_CACHE}" ]] \
-          && { awk -F'\t' -v s="${slug}" '$1 != s' "${OUTCOMES_PRS_CACHE}" 2>/dev/null || true
-               printf '%s\t%s\t%s\n' "${slug}" "${built}" "${prs}"; } > "${OUTCOMES_PRS_CACHE}.$$" \
-          && mv -f "${OUTCOMES_PRS_CACHE}.$$" "${OUTCOMES_PRS_CACHE}" || { rm -f "${OUTCOMES_PRS_CACHE}.$$"; false; }; } 2>/dev/null \
-          || echo "swarm: outcomes: cannot write ${OUTCOMES_PRS_CACHE}; ${slug}'s PRs are read from gh again next run" >&2
-      fi
-    fi
-    meta+="${slug}"$'\t'"${kind}"$'\t'"$(sed -n 's/^risk: *//p' <<< "${text}" | head -1)"$'\t'"${prs}"
-    meta+=$'\t'"${story_epic}"$'\t'"${asked}"$'\n'
-  done <<< "$(cut -f2 <<< "${rows}" | sort -u)"
-  # SWARM_REWORK_SINCE: flow's --since, which bounds rework's gh search (outcomes' own --since otherwise).
-  SWARM_REWORK_SINCE="${SWARM_REWORK_SINCE:-${since}}" \
-    SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_META="${meta}" SWARM_ROWS="${rows}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" \
-    SWARM_GH_CACHE="${GH_CACHE}" SWARM_GH_FRESH="${GH_FRESH}" binary_run _outcomes-join "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${BOARD}" "${EVENTS_LOG}"
-}
 
 # dataset — write .swarm/dataset.jsonl, one JSON line per finished story (a PR of story/<slug> merged),
 # for scoring the planner (flow's predictions). inputs: the story as the board PR merged it (text, kind,
@@ -261,8 +159,7 @@ dataset_report() {
   local out="${PROJECT_DIR}/.swarm/dataset.jsonl" rows prs="" slug merged text src got line skipped=0 gh_up=""
   local down="dataset: gh is not answering (see gh auth status); ${out} is left as it was"
   # Into a variable first: a failure inside a pipeline's $(...) would be lost, and the file emptied.
-  # shellcheck disable=SC2119 # takes no argument here
-  rows="$(outcomes_report)" || die "dataset: outcomes failed; ${out} is left as it was"
+  rows="$(binary_run outcomes)" || die "dataset: outcomes failed; ${out} is left as it was"
   rows="$(sed '/^$/,$d' <<< "${rows}")"   # the rows, without the recurring kinds after them
   # Per slug, outcomes' story_merged: true or false when gh answered, empty when it did not or the
   # story's repo could not be found (told apart here, as repo_dir runs before gh). A story gh cannot
@@ -511,8 +408,8 @@ flow_report() {
     "${since:-2000-01-01}" "${until:-2000-01-01}" 2>/dev/null || die "${FLOW_USAGE}"
   # Every row, unfiltered, so its rows line up one to one with agents.tsv's builder lines, and an epic
   # PR built before since still keeps its later findings.
-  # shellcheck disable=SC2119 # takes no argument here
-  [[ ! -f "${AGENTS_LOG}" ]] || rows="$(SWARM_REWORK_SINCE="${since}" outcomes_report)"
+  # SWARM_REWORK_SINCE bounds rework's gh search by flow's --since, and SWARM_GH_FRESH is --no-cache.
+  [[ ! -f "${AGENTS_LOG}" ]] || rows="$(SWARM_GH_FRESH="${GH_FRESH}" SWARM_REWORK_SINCE="${since}" binary_run outcomes)"
   local lead=""
   [[ "${HERDR_ENV:-}" == 1 ]] && lead="$(session_for_pane "${HERDR_PANE_ID:-}")"
   # shellcheck disable=SC2086 # one section name per word
@@ -605,14 +502,6 @@ retro_report() {
     "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${memory}" "${open}") || rc=$?
   rm -f "${open}"
   return "${rc}"
-}
-
-# moved <command> <where> <run> — a report folded into another (lessons, into outcomes' recurring
-# block): say where its numbers went, and the command, with the flags it reads, that prints them.
-# cost, features and review-yield, folded into flow's sections, print theirs from the binary
-# (cmd/swarm/moved.go).
-moved() {
-  echo "swarm.sh $1 is now $2: swarm.sh $3"
 }
 
 # findings <repo> <pr> — what a green check can hide: the notes (annotations) on every check run of

@@ -206,6 +206,31 @@ board_snap_read() {
   [[ -z "${!n+x}" ]] || printf '%s\n' "${!n}"
 }
 
+# board_snap_records <key>... — the report's snapshot as lines a release form of the binary reads on
+# stdin (release_reader --snap), so its get_fm answers from the read report_start took, as
+# board_snap_read does here: for each file `board epics` and `board stories` list and each plain-name
+# <key> board_snap_read G answers for, one line `<e|s> <file name> <key>`, a tab, then the value (empty
+# for a key the file had none of). A file the snapshot left out has no line, and the binary reads it.
+# Prints nothing with no live snapshot (board_snap_live), as after this process's own board-state write
+# made the mark. Builtins only, as board_snap_read: it starts no process.
+board_snap_records() {
+  board_snap_live || return 0
+  local d f k n
+  for d in epics stories; do
+    for f in "${BOARD}/${d}"/*.md; do
+      [[ -e "${f}" && "${f##*/}" != README.md ]] || continue
+      board_snap_var "${d:0:1}" "${f##*/}" || continue
+      n="${BOARD_SNAP_VAR}"
+      [[ -n "${!n:-}" ]] || continue
+      for k in "$@"; do
+        [[ "${k}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+        n="${BOARD_SNAP_VAR}__G_${k}"
+        printf '%s %s %s\t%s\n' "${d:0:1}" "${f##*/}" "${k}" "${!n-}"
+      done
+    done
+  done
+}
+
 # board_snap_drop — end the snapshot in this shell: its variables go, and every read goes to the files.
 board_snap_drop() {
   BOARD_SNAP=""
@@ -348,7 +373,7 @@ counts_in_epic() {
 
 # bare_word <value> — true for a value that is one bare word (letters, digits, . _ and -). It is its
 # own slug list, since slug_list changes only a #, whitespace, brackets, commas and quotes, so a reader
-# of one value starts no binary for it (waits_on_epic, first_slug).
+# of one value starts no binary for it (waits_on_epic).
 bare_word() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; }
 
 # may_wait_on_epic <kind> <after> <epic> — waits_on_epic's test before it reads <after>'s slugs: kind
@@ -882,9 +907,10 @@ release_memo() {
 }
 
 # release_fixes <tag> <base> — non_fix_change's lines for refs/tags/<tag>..origin/<base> in the repo
-# origin_nwo names, for release_bare and release_stage: nothing when every change is a fix, else one
-# line per change. When either read fails (a board outside the repo among them) it exits 1 and the
-# last line is `failed: <why>`. An answer is kept (see release_bare), so status, which runs next on every
+# origin_nwo names, for release_bare: nothing when every change is a fix, else one line per change
+# (release_stage's binary runs release.ReleaseFixes, which reads and writes the same memo). When
+# either read fails (a board outside the repo among them) it exits 1 and the last line is
+# `failed: <why>`. An answer is kept (see release_bare), so status, which runs next on every
 # call, asks gh at most every NON_FIX_RETRY seconds. A failure is not kept: gh is asked again on the
 # next call, so offline, or with gh logged out, every call asks it.
 release_fixes() {
@@ -1766,27 +1792,38 @@ dep_holds() {
 # release_due — "<commits> v<version> <base>" when the local origin/HEAD names <base>, origin/<base>
 # has .claude-plugin/plugin.json, the tag v<its version> exists here and is on origin/<base>, and
 # commits since it change a file outside the board (when the board is in the repo; at the root, outside
-# its own paths, board_paths); else nothing. Local refs only: reconcile has just pulled.
-release_due() {
-  local base version q ex=() n
-  base="$(git -C "${PROJECT_DIR}" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" || return 0
-  base="${base#origin/}"
-  version="$(git -C "${PROJECT_DIR}" show "origin/${base}:.claude-plugin/plugin.json" 2>/dev/null | plugin_version 2>/dev/null)" || return 0
-  git -C "${PROJECT_DIR}" merge-base --is-ancestor "refs/tags/v${version}" "origin/${base}" 2>/dev/null || return 0
-  while IFS= read -r q; do ex+=("${q}"); done < <(board_excludes)
-  n="$(git -C "${PROJECT_DIR}" rev-list --count "v${version}..origin/${base}" -- . ${ex[@]+"${ex[@]}"})" || return 0
-  [[ ${n} -eq 0 ]] || echo "${n} v${version} ${base}"
-}
+# its own paths, board_paths); else nothing. Local refs only: reconcile has just pulled. The binary's
+# `_reader release-due` (release.ReleaseDue in internal/release/due.go) answers. It prints nothing when
+# the binary fails, and next_step then names no release.
+release_due() { release_reader release-due; }
 
 # board_excludes — the :(exclude) pathspecs, one a line, that leave the board's files out of a git
 # walk over the repo from its root: the board's folder (board_rel), or for a board at the root its own
 # paths (board_paths), since an empty :(exclude) would exclude every path; nothing for a board outside
-# the repo. release_due and non_fix_change both read them, so the two agree on what is a board file.
+# the repo. release_reader hands its lines to the binary, whose release forms read them (release.Deps'
+# Excludes: release_due's count and the patch gate's walk), and the bash non_fix_change reads them
+# too, so all agree on what is a board file.
 board_excludes() {
   local rel q
   rel="$(board_rel)"
   if [[ ${BOARD_IN_REPO} == 1 && -n "${rel}" ]]; then echo ":(exclude)${rel}"
   else while IFS= read -r q; do echo ":(exclude)${q}"; done < <(board_paths); fi
+}
+
+# release_reader [--snap] <form> <arg>... — run the binary's `_reader <form>`, a release form, as
+# `_reader <form> <non-fix wait> <report deadline> <report seconds> <arg>... -- <board_excludes' lines>`:
+# SWARM_NON_FIX_WAIT (empty when unset), REPORT_END (- outside a report) and REPORT_SECONDS, which the
+# binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. SWARM_GH_CACHE and
+# SWARM_GH_FRESH (SWARM_GH_FRESH, else GH_FRESH) are exported as non_fix_cache exports them. stdin is
+# /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
+# and returns its exit code. release_due and release_stage call it.
+release_reader() {
+  local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=()
+  if [[ "${1:-}" == --snap ]]; then in=/dev/stdin; shift; fi
+  while IFS= read -r q; do ex+=("${q}"); done < <(board_excludes)
+  # Assignments before a function call are exported to what it runs, for that call alone.
+  SWARM_GH_CACHE="${GH_CACHE:-}" SWARM_GH_FRESH="${fresh}" \
+    binary_run _reader "$1" "${SWARM_NON_FIX_WAIT:-}" "${REPORT_END:--}" "${REPORT_SECONDS}" "${@:2}" -- ${ex[@]+"${ex[@]}"} < "${in}"
 }
 
 # release_stage <tag> <base> — which release the commits since <tag> (v<x.y.z>) on origin/<base> make,
@@ -1807,115 +1844,16 @@ board_excludes() {
 #                      the board at status: done when it was not done at the tag; or no staged work
 #                      merged but a change since the tag is no fix, or non_fix_change failed: the
 #                      release-held: line then ends `; no patch: <that change, or the failure>`; or
-#                      an epic's parent: or a merged story's epic: could not be read (first_slug), so
+#                      an epic's parent: or a merged story's epic: could not be read, so
 #                      a staged epic may be missed: the release-held: line then says that
-# and, unless release, the release-held: line next prints. One git log call. The board's epics'
-# parent: comes from the report's snapshot when there is one (board_snap_lists), which starts no
-# binary however it is written.
+# and, unless release, the release-held: line next prints. The binary's `_reader release-stage`
+# (release.ReleaseStage in internal/release/stage.go) answers, with one git log call. During a report,
+# board_snap_records hands it the snapshot report_start took of the epics' stage: and parent: and the
+# stories' status: and epic:, so an edit made since shows only on the next report, as get_fm reads it
+# here. A board read that fails gives held and a release-held: line naming it. It prints nothing when
+# the binary fails, and next_step then reads no stage.
 release_stage() {
-  local tag="${1#v}" pre f p q c="" e v kind txt here="" map="" stories="" s="" open="" bad="" badl="" work="" held patch fixes rc nopatch="" unread=""
-  [[ ${BOARD_IN_REPO} == 1 && "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
-  pre="$(board_rel)"
-  # map: "<epic> <stage> <parent>" a line, the epics here first, so a slug's first line wins; here:
-  # the epics that hold a stage. Both read slug, stage: and parent:, |-separated: IFS whitespace (a
-  # tab) would drop an empty stage: and read the parent as the stage.
-  while IFS='|' read -r e v p; do
-    here+="${e} $(stage_of "${v}")"$'\n'
-    [[ "$(stage_of "${v}")" != bad ]] || badl+="${e}"$'\t'"${v}"$'\n'
-    q="$(first_slug "${p}")" || unread=1
-    map+="${e} $(stage_of "${v}") ${q}"$'\n'
-  done < <(
-    while IFS= read -r f; do
-      # The parent: as the snapshot of the report holds it, already a slug list, which starts no
-      # binary however the file writes it. With no snapshot, as in the _step of the Stop hook, the
-      # value as the file writes it. Keep apostrophes out of this comment: bash 3.2 reads one in a
-      # comment inside a process substitution as an open quote.
-      if board_snap_list e L_parent "${f}"; then p="${BOARD_SNAP_LIST}"; else p="$(get_fm "${f}" parent)"; fi
-      printf '%s|%s|%s\n' "$(basename "${f}" .md)" "$(get_fm "${f}" stage)" "${p}"
-    done < <(board epics)
-    # The epics origin/<base> has that this checkout deleted or changed, in an edit not pushed yet,
-    # or not committed: the base still ships its copy, so that copy holds its stage too.
-    while IFS= read -r p; do
-      e="${p#"${pre}epics/"}"
-      [[ "${e}" == *.md && "${e}" != */* && "${e}" != README.md ]] || continue
-      txt="$(git -C "${PROJECT_DIR}" show "origin/$2:${p}" 2>/dev/null)" || continue
-      printf '%s|%s|%s\n' "${e%.md}" "$(fm_text stage <<< "${txt}")" "$(fm_text parent <<< "${txt}")"
-    done < <(git -C "${PROJECT_DIR}" diff --name-only --diff-filter=DM "origin/$2" -- "${pre}epics/" 2>/dev/null))
-  # The malformed ones named once each: an epic read here and on the base is one epic.
-  bad="$(awk -F'\t' -v q="'" '$1 != "" && !seen[$1]++ { printf " (%s%ss stage: %s%s%s is not v<x.y.z>)", $1, q, q, $2, q }' <<< "${badl}")"
-  # -z: paths unquoted, whatever their bytes; each commit's first path follows a newline.
-  while IFS= read -r -d '' p; do
-    p="${p#$'\n'}"
-    [[ ! "${p}" =~ ^[0-9a-f]{40,}$ ]] || { c="${p}"; continue; }
-    e="${p#"${pre}"}"; kind="${e%%/*}"; e="${e#*/}"
-    [[ "${e}" == *.md && "${e}" != */* && "${e}" != README.md ]] || continue
-    txt="$(git -C "${PROJECT_DIR}" show "${c}^:${p}" 2>/dev/null)" || continue
-    if [[ "${kind}" == epics ]]; then
-      v="$(stage_of "$(fm_text stage <<< "${txt}")")"; [[ "${v}" != bad ]] || v=-   # a deleted one's malformed stage is ignored
-      q="$(first_slug "$(fm_text parent <<< "${txt}")")" || unread=1
-      map+="${e%.md} ${v} ${q}"$'\n'
-    else
-      q="$(first_slug "$(fm_text epic <<< "${txt}")")" || unread=1
-      stories+="${q}"$'\n'
-    fi
-  done < <(git -C "${PROJECT_DIR}" log -z --first-parent --diff-merges=first-parent --no-renames --diff-filter=D --name-only \
-    --format=%H "refs/tags/$1..origin/$2" -- "${pre}epics/" "${pre}stories/" 2>/dev/null)
-  # A parent: or epic: that could not be read may name a staged epic, so no release is named.
-  if [[ -n "${unread}" ]]; then
-    printf '%s\n' held "release-held: an epic's parent: or a merged story's epic: could not be read, so no release is named"
-    return 0
-  fi
-  while read -r e v _; do
-    [[ "${v}" =~ ^[0-9] ]] || continue
-    version_gt "${v}" "${tag}" || continue
-    if [[ -z "${s}" ]] || version_gt "${s}" "${v}"; then s="${v}"; fi
-  done <<< "${map}"
-  [[ -n "${s}${bad}" ]] || return 0
-  # The epics that hold S, or are malformed, once each, whichever copy (here, the base) says so.
-  open="$(awk -v s="${s}" '$1 != "" && ($2 == "bad" || (s != "" && $2 == s)) && !seen[$1]++ { printf " %s", $1 }' <<< "${here}")"
-  if [[ -z "${open}" ]]; then echo "release ${s}"; return 0; fi
-  # Staged work merged since the tag: a deleted story under a staged epic, else a story the board
-  # keeps at status: done under one, unless it was done at the tag already (merged before it).
-  while IFS= read -r e; do
-    if staged_chain "${e}" "${tag}" "${map}"; then work=1; break; fi
-  done <<< "${stories}"
-  if [[ -z "${work}" ]]; then
-    while IFS= read -r f; do
-      [[ "$(get_fm "${f}" status)" == "done" ]] || continue
-      q="$(first_slug "$(get_fm "${f}" epic)")" || { work=1; break; }   # an epic: it cannot read may be staged
-      staged_chain "${q}" "${tag}" "${map}" || continue
-      [[ "$(git -C "${PROJECT_DIR}" show "refs/tags/$1:${pre}stories/$(basename "${f}")" 2>/dev/null | fm_text status)" == "done" ]] || { work=1; break; }
-    done < <(board stories)
-  fi
-  held="release-held: v${s}"; [[ -n "${s}" ]] || held="release-held: no valid stage"
-  # The patch only below S: with S one patch above the tag, it would be the stage's own version.
-  patch="${tag%.*}.$((10#${tag##*.} + 1))"
-  if [[ -n "${s}" ]] && ! version_gt "${s}" "${patch}"; then work=1; fi
-  # A patch carries only fixes: the first change that is no fix, or a failed read, holds it.
-  if [[ -z "${work}" ]]; then
-    rc=0; fixes="$(release_fixes "$1" "$2")" || rc=$?
-    if [[ ${rc} == 0 && -z "${fixes}" ]]; then echo "patch ${patch}"; nopatch=""
-    elif [[ ${rc} == 0 ]]; then echo held; nopatch="; no patch: ${fixes%%$'\n'*}"
-    else
-      fixes="${fixes##*$'\n'}"
-      echo held; nopatch="; no patch: non_fix_change cannot tell the fixes (${fixes#failed: })"
-    fi
-  else echo held; fi
-  echo "${held}, open epics:${open}, patches only${bad}${nopatch}"
-}
-
-# staged_chain <epic> <tag x.y.z> <map> — true when <epic>, or an epic up its parent: chain in <map>
-# (release_stage's "<epic> <stage> <parent>" lines; 8 deep at most, so a cycle ends), carries a stage
-# above <tag>, or a malformed one.
-staged_chain() {
-  local e="$1" v p i
-  for i in 1 2 3 4 5 6 7 8; do
-    [[ -n "${e}" && "${e}" != - ]] || return 1
-    read -r _ v p <<< "$(awk -v s="${e}" '$1 == s { print; exit }' <<< "$3")"
-    if [[ "${v}" == bad ]] || { [[ "${v}" =~ ^[0-9] ]] && version_gt "${v}" "$2"; }; then return 0; fi
-    e="${p}"
-  done
-  return 1
+  board_snap_records stage parent status epic | release_reader --snap release-stage "$1" "$2"
 }
 
 # non_fix_change <owner/repo> <from> <ref> — the one definition of a fix, for next and merge --release:
@@ -2176,21 +2114,6 @@ stage_of() {
   else echo bad; fi
 }
 
-# first_slug <value> — the first slug slug_list finds in a front-matter value, or - for none. An
-# empty value names no slug, and a value that is one bare word (letters, digits, . _ and -) is its own
-# slug, since slug_list changes only a #, whitespace, brackets, commas and quotes (bare_word). Neither
-# starts the binary: release_stage reads every epic's parent: with it, and the epic: of every story
-# merged since the tag, so its starts would grow with each merge. It fails, printing nothing, when
-# slug_list cannot read the value: a read that failed is not "no slug", so release_stage holds the release.
-first_slug() {
-  local v=""
-  if bare_word "$1"; then v="$1"
-  elif [[ -n "$1" ]]; then v="$(slug_list "$1")" || return 1
-    read -r v _ <<< "${v}" || true
-  fi
-  echo "${v:--}"
-}
-
 # fm_text <key> — get_fm's value of <key>, read from the item text on stdin.
 fm_text() {
   awk -v k="$1" '/^---$/ && ++n == 2 { exit }
@@ -2209,47 +2132,16 @@ version_gt() {
 }
 
 # retro_done <ref> <version> <tag> — true when <board_rel>retros/v<version>.md at git <ref> is a done
-# retro covering <version>: its first front-matter block (from line 1 to the next ---) has
+# retro covering <version>: its first front-matter block (from a --- on line 1 to the next ---) has
 # `done: YYYY-MM-DD` and `covers: v<a.b.c>..v<x.y.z>`, one line each, no quotes, nothing after the
 # value, with x.y.z equal to <version> and a.b.c at or before <tag>. It reads the file with one git
-# show at <ref> (next passes origin/<base>, merge --release RELEASE_BASE), never the checkout. On a pass
-# it prints 'covers v<a.b.c>..v<x.y.z>, done <date>' on stdout; otherwise it prints why on one line,
-# also on stdout, and fails. A board outside the repo has no retro file at any ref, so it always fails
-# there. A file in retros/ with neither field is a note, and fails as one.
-retro_done() {
-  local ref="$1" ver="$2" tag="$3" path text d c
-  [[ -n "${ref}" && "${ref}" != -* ]] || { echo "retro_done: '${ref}' is not a git ref"; return 1; }
-  [[ "${ver}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-    || { echo "retro_done: '${ver}' and '${tag}' must each be x.y.z"; return 1; }
-  [[ ${BOARD_IN_REPO} == 1 ]] \
-    || { echo "no retro file can be read at ${ref}: the board (${BOARD}) is outside the project's repo"; return 1; }
-  path="$(board_rel)retros/v${ver}.md"
-  text="$(git -C "${PROJECT_DIR}" show "${ref}:${path}" 2> /dev/null)" || { echo "no ${path} at ${ref}"; return 1; }
-  d="$(retro_fm "done" <<< "${text}")"; c="$(retro_fm covers <<< "${text}")"
-  if [[ -z "${d}" && -z "${c}" ]]; then
-    echo "${path} at ${ref} has neither done: nor covers: in its front matter, so it is a note, not a retro"; return 1
-  fi
-  [[ -n "${d}" ]] || { echo "${path} at ${ref} has no done: in its front matter"; return 1; }
-  [[ "${d}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "${path} at ${ref}: done: '${d}' is not YYYY-MM-DD"; return 1; }
-  [[ -n "${c}" ]] || { echo "${path} at ${ref} has no covers: in its front matter"; return 1; }
-  [[ "${c}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)\.\.v([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
-    || { echo "${path} at ${ref}: covers: '${c}' is not v<a.b.c>..v<x.y.z>"; return 1; }
-  [[ "${BASH_REMATCH[2]}" == "${ver}" ]] \
-    || { echo "${path} at ${ref}: covers: ${c} ends at v${BASH_REMATCH[2]}, not v${ver}"; return 1; }
-  ! version_gt "${BASH_REMATCH[1]}" "${tag}" \
-    || { echo "${path} at ${ref}: covers: ${c} starts at v${BASH_REMATCH[1]}, after the last tag v${tag}"; return 1; }
-  echo "covers ${c}, done ${d}"
-}
-
-# retro_fm <key> — <key>'s value in the front matter of the text on stdin: the block from a --- on line
-# 1 to the next ---, its first line starting <key>:, the spaces after the colon off. Nothing when line 1
-# is not ---, the block never closes, or no line in it has <key>.
-retro_fm() {
-  awk -v k="$1" 'NR == 1 { if ($0 != "---") exit; next }
-    $0 == "---" { closed = 1; exit }
-    !seen && index($0, k ":") == 1 { v = substr($0, length(k) + 2); sub(/^[ \t]+/, "", v); seen = 1 }
-    END { if (closed && seen) print v }'
-}
+# show at <ref> (next passes origin/<base>, merge --release RELEASE_BASE), never the checkout, and
+# gives that show 30 s: one cut there says `git show <ref>:<path> gave no answer within 30 s`. On a
+# pass it prints 'covers v<a.b.c>..v<x.y.z>, done <date>' on stdout; otherwise it prints why on one
+# line, also on stdout, and fails. A board outside the repo has no retro file at any ref, so it always
+# fails there. A file in retros/ with neither field is a note, and fails as one. The binary's _reader
+# retro-done reads it (cmd/swarm/reader_retro.go, the rules in internal/release/retro.go).
+retro_done() { binary_run _reader retro-done "$1" "$2" "$3"; }
 
 # staged_draft <epic file>... — "<slug> <stage> <prev>" (x.y.z each) for each staged draft among the
 # epic files, in their order: status: draft, a stage: v<x.y.z> (stage_of) whose minor is above 0, and

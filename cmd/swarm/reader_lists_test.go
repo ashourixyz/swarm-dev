@@ -127,7 +127,7 @@ func TestReaderListsRecorded(t *testing.T) {
 // If slug-list stopped cutting a comment, dropping brackets and quotes or keeping the spaces a comma
 // leaves, or printed nothing for an empty value (whose $( ) is empty all the same, but a line is
 // what the forms print), a row goes red. So does one that changed a bare word (letters, digits, . _
-// and -): bin/lib/board.sh's first_slug takes such a value as its own slug and starts no binary for it.
+// and -): bin/lib/board.sh's bare_word takes such a value as its own slug and starts no binary for it.
 func TestReaderListsSlug(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{`[a, "b", 'c'] # why`, "a  b  c"},

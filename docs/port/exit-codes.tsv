@@ -110,16 +110,16 @@ init	1	not in a git repo, not at its root, or not at the project's root	bin/lib/
 init	1	an argument init does not know; prints its usage	bin/swarm.sh:dispatch	none
 intervene	0	the intervention was logged as an incident	bin/swarm.sh:main	tests/events_test.sh
 intervene	1	unknown kind or cause, empty line, or events log unwritable	bin/swarm.sh:intervene	tests/intervene_test.sh
-lessons	0	prints that lessons moved into outcomes' recurring block	bin/swarm.sh:main	tests/config_test.sh
-lessons	1	an argument other than --all; prints the usage line	bin/swarm.sh:dispatch	none
+lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/moved.go:movedLessons	tests/config_test.sh,tests/removed_test.sh
+lessons	1	an argument other than --all; prints the usage line	cmd/swarm/moved.go:movedLessons	tests/removed_test.sh
 log-finding	0	the finding was appended to findings.tsv	bin/swarm.sh:main	tests/log_finding_test.sh
 log-finding	1	bad flag, reason, round, reviewer, kind or PR; says which	bin/lib/reports.sh:record_finding	none
 merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	bin/swarm.sh:main	tests/merge_note_test.sh
 merge	1	merged, but reconcile failed, base CI was not green, or the queue merged another head	bin/lib/merge.sh:merge_pr	tests/merge_note_test.sh
 next	0	the next step was printed	bin/swarm.sh:main	tests/next_test.sh
 next	1	cannot make a temp file or set the report deadline	bin/lib/board.sh:next_report	none
-outcomes	0	the rows printed	bin/swarm.sh:main	tests/outcomes_test.sh
-outcomes	1	bad --since, no agents log or the logs could not be read; says why	bin/lib/reports.sh:outcomes_report	none
+outcomes	0	the rows printed	cmd/swarm/outcomes.go:outcomesCmd	tests/outcomes_test.sh
+outcomes	1	bad --since, no agents log or the logs could not be read; says why	internal/outcomes/report.go:Report	tests/diff_fixtures_outcomes_cmd.sh:fx_outcomes_usage,cmd/swarm/outcomes_test.go
 plan-unasked	0	the later epic was marked planned unasked	bin/swarm.sh:main	none
 plan-unasked	1	more than one epic, no such epic, or the epic is not later	bin/lib/board.sh:plan_unasked	tests/next_test.sh
 policy	0	printed the model and effort for the role	cmd/swarm/policy.go:policyCmd	tests/roles_test.sh
