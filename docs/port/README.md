@@ -127,6 +127,7 @@ The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.
 `binary_run` is a subshell that execs the binary with the frame handed over, and it starts no nested `swarm.sh`.
 In an installed copy, or with `SWARMDEV_BIN` set, that is one process start, as python3's was.
+For an entry that `BINARY_BACKLOG_ENTRIES` in `bin/lib/binary.sh` names, `binary_run` also works out the backlog conductor's name, which starts four more: basename, two tr and a cksum.
 A git checkout also runs one `find`, once a call, to see whether the binary is older than its Go source.
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
 `non_fix_cache` in `bin/lib/board.sh` runs `_non-fix-cache` that way too, in a subshell of its own.
