@@ -77,7 +77,12 @@ func TestMainHandsTheFrameToTheEntry(t *testing.T) {
 	env := []string{"SWARMDEV_PROJECT=/proj", "SWARMDEV_BOARD=/proj/docs", "SWARMDEV_HOME=/plugin",
 		"SWARMDEV_BOARD_REL=docs/", "SWARMDEV_BOARD_IN_REPO=1", "SWARMDEV_CFG_merge=agent", "SWARMDEV_SRC_merge=config"}
 	code, stdout, stderr := runMain(t, env, "in\n", "wrapper-fixture", "a")
-	want := "project = /proj\nboard = /proj/docs\nhome = /plugin\nboard_rel = docs/\nboard_in_repo = 1\narg = a\nstdin = in\nmerge = agent    (config)\n"
+	// No report constant or log path is in env, so each prints empty and the backlog name unset.
+	want := "project = /proj\nboard = /proj/docs\nhome = /plugin\nboard_rel = docs/\nboard_in_repo = 1\n" +
+		"claude_projects = \nagents_log = \nevents_log = \nsessions_dir = \nfindings_log = \n" +
+		"finding_reviewers = \nbuilder_roles = \nagent_kinds = \nno_agent_starts = \nagent_name_max = \ngh_cache = \n" +
+		"backlog_conductor unset\n" +
+		"arg = a\nstdin = in\nmerge = agent    (config)\n"
 	if code != 0 || stdout != want || stderr != "" {
 		t.Errorf("main() wrapper-fixture: code %d, stdout %q, stderr %q; want 0, %q, nothing", code, stdout, stderr, want)
 	}
