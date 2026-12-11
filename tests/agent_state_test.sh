@@ -51,6 +51,7 @@ question_waits  status's question: rows: herdr's blocked, idle or done in status
 prompt_wanted   wait --lead's skip of prompt_lines: herdr's blocked, idle or done on this project's panes says whether to look at all
 plan_lines      wait --lead's plan-missing: lines: herdr's idle or done in the poll's one list says a plan agent ended (no session read, as the story that added it asks), unless bg_running sees a background task; its plan-stalled: lines: herdr's working says a plan agent is still in its turn
 stuck_lines     wait --lead's stuck: lines: read_state's herdr fallback over the poll's one list, for a builder no session answers for (codex, or no session recorded)
+next_bridge_reads the _next-reads arm's report kind: agent_field's agent_status any over the one list next read, a name check for the binary's next (does any project's agent hold the name), never an agent's state
 "
 # Allowed anywhere, with no list entry:
 #   `-z "$(agent_field <name> agent_status any)"`, or list_field's on a list already read
