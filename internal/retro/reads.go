@@ -1,7 +1,7 @@
 // Package retro holds the release retro's rules, ported from retro_report (bin/lib/reports.sh). This
 // file is the reads the report makes before its sections run: the default tag, the check that a tag
 // is there, the window's first day, the swarm.sh that wrote the report, and the memory folder. Each
-// read and each stop's text is as retro_report had it. retro.go is the command around them.
+// read and each stop's text is as retro_report has it. Nothing runs this Go yet; retro's port wires it.
 //
 // MainCheckout and ClaudeDirName are the one Go copy of main_checkout (bin/swarm.sh) and of the
 // `${path//[^A-Za-z0-9]/-}` rule that names a project's Claude folder: other ports reuse them, never

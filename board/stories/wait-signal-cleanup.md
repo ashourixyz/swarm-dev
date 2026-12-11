@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 fix: true
 touches: [bin/lib/lifecycle.sh:wait read-only path, tests/events_test.sh:wait signal]
 estimate_lines: 80

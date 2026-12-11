@@ -22,8 +22,8 @@ const (
 const oosfFailed = 1
 
 func init() {
-	// next's idle lines (bin/lib/board.sh's idle_lines) run it through binary_run; swarm.sh retro calls
-	// findingsopen.Open in its own process.
+	// Nothing runs it yet: the retro port moves bash's two callers of out_of_scope_findings (next's
+	// idle lines and retro_report) to it. It writes nothing, so it is not a read-only command either.
 	register("_out-of-scope-findings", entry{needsFrame: true, run: oosfEntry})
 }
 

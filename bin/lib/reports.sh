@@ -52,7 +52,7 @@ finding_flags() {
 # logged without --round) are round unknown. An escaped defect's outcome is escaped, so outcomes and
 # flow's reviewers, which count what review raised, leave it out; outcomes' recurring block counts fixed and escaped rows, never declined ones. A
 # filed row (a declined out-of-scope or deferred finding the lead filed as a story) is counted by none of them: it
-# only stops the out-of-scope findings (the binary's _out-of-scope-findings) offering that text again.
+# only stops out_of_scope_findings offering that text again.
 record_finding() {
   local kind="$1" pr="$2" text="$3" outcome="$4" reviewer="${5-unknown}" reason="" round="" because=""
   [[ -n "${kind}" && -n "${pr}" && -n "${text//[[:space:]]/}" ]] \
@@ -88,6 +88,30 @@ record_finding() {
   printf '%s\t%s\t%s\t%s\t%s\t%s%s\n' "$(date +%F)" "${kind}" "${pr//[$'\t\n\r']/ }" "${text//[$'\t\n\r']/ }" "${outcome}" "${reviewer}" "${reason}${round}${because}" \
     >> "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}"
   echo "recorded ${kind} (${outcome})"
+}
+
+# out_of_scope_findings [YYYY-MM-DD] — the findings declined as out-of-scope or deferred on or after
+# that day (with none, in the last IDLE_FINDING_DAYS days), newest first, as
+# "<reason> TAB <date> <kind> <pr>: <text>": the swarm's own follow-ups, which idle_lines offers and
+# retro_report lists from its window's day.
+# A text is listed once, and only while its newest row is that decline: the lead's log-finding
+# --filed once it files one as a story (commands/swarm.md), or a later fixed row, drops it. That
+# record works wherever the board is and whatever the story says. In case the lead did not log it,
+# a story that carries the text also drops it: one on the board, or, when the board is in a git
+# repo, one any branch (an open board PR's too) added or removed since the finding's day.
+IDLE_FINDING_DAYS=30
+out_of_scope_findings() {
+  local since="${1:-}" text day line git=""
+  [[ -z "${since}" || "${since}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "out_of_scope_findings: not a YYYY-MM-DD day: ${since}"
+  [[ -n "${since}" ]] || since="$(date -v-"${IDLE_FINDING_DAYS}"d +%F 2>/dev/null || date -d "${IDLE_FINDING_DAYS} days ago" +%F)"
+  git -C "${BOARD}" rev-parse -q --git-dir >/dev/null 2>&1 && git=1
+  while IFS=$'\t' read -r text day reason line; do
+    grep -qsF -- "${text}" "${BOARD}"/stories/*.md && continue
+    [[ -z "${git}" || -z "$(git -C "${BOARD}" log --all -1 --since="${day} 00:00" -S"${text}" --format=%h -- stories 2>/dev/null)" ]] || continue
+    printf '%s\t%s\n' "${reason}" "${line}"
+  done < <(awk -F'\t' -v s="${since}" '{ t[NR] = $4; last[$4] = NR }
+    $5 == "declined" && ($7 == "out-of-scope" || $7 == "deferred") && $1 >= s { r[NR] = $1 " " $2 " " $3 ": " $4; d[NR] = $1; w[NR] = $7 }   # outcome-scan: ok the outcome column of findings.tsv, not of events.tsv
+    END { for (i = NR; i > 0; i--) if ((i in r) && last[t[i]] == i) print t[i] "\t" d[i] "\t" w[i] "\t" r[i] }' "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" 2>/dev/null || true)
 }
 
 # bin/lib/report.py: what the reports share (each python imports it), so they agree.
@@ -527,8 +551,66 @@ flow_sections() {
   return "${rc}"
 }
 
-# moved <command> <where> <run> — a report folded into another (flow's sections, outcomes' recurring
+# retro [--since <tag>] [--memory <dir>] — the release retro's report, read-only, with no gh call.
+# --since defaults to the newest v<x.y.z> tag on origin's default branch, the local origin/HEAD, as
+# stage_due reads it (newest_tag; no fetch, so it runs offline); with origin/HEAD unset, or a tag this
+# repo does not have, it dies naming --since or the tag. The window starts on the day of the tag's
+# commit. The first two lines name the tag and that day, then the swarm.sh that wrote it: its short
+# commit when SWARM_HOME is a git checkout's top, else plugin.json's version (the plugin cache).
+# --memory defaults to Claude Code's memory folder for this project (CLAUDE_PROJECTS, then the main
+# checkout's path with each character outside A-Za-z0-9 turned into -, then /memory).
+# Then the binary's _retro-sections entry runs every list, each a Go section with its marker
+# bin/sections/retro/<name>, in name order under `## <name>`, with the context below. findings_open is
+# a temp file holding `out_of_scope_findings <day>`, removed after the run, and SWARM_FINDING_REVIEWERS
+# is set for the findings readers. A new section is a new Go section and its marker; this does not
+# change. Exits 1 when a section fails, or when there is no binary, after binary_run's line: the
+# entry runs in a subshell, so binary_run's die still leaves the temp file to be removed.
+retro_report() {
+  local usage="usage: swarm.sh retro [--since <tag>] [--memory <dir>]" tag="" memory="" main base day home top writer v open rc=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --since) [[ "${2:-}" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || die "${usage}"; tag="$2"; shift 2 ;;
+      --memory) [[ -n "${2:-}" ]] || die "${usage}"; memory="$2"; shift 2 ;;
+      *) die "${usage}" ;;
+    esac
+  done
+  # The main checkout's folder even when SWARM_PROJECT names a worktree of it (find_project keeps that path).
+  if [[ -z "${memory}" ]]; then
+    main="$(main_checkout "${PROJECT_DIR}" 2>/dev/null)" || main="${PROJECT_DIR}"
+    memory="${CLAUDE_PROJECTS}/${main//[^A-Za-z0-9]/-}/memory"
+  fi
+  if [[ -z "${tag}" ]]; then
+    base="$(git -C "${PROJECT_DIR}" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null)" \
+      || die "retro: origin/HEAD is not set in ${PROJECT_DIR}, so there is no default branch to find a tag on; name one with --since <tag>"
+    v="$(newest_tag "${base}")"
+    [[ -n "${v}" ]] || die "retro: ${base} has no v<x.y.z> tag; name one with --since <tag>"
+    tag="v${v}"
+  fi
+  git -C "${PROJECT_DIR}" rev-parse -q --verify "refs/tags/${tag}^{commit}" >/dev/null || die "retro: no tag ${tag} in ${PROJECT_DIR}"
+  day="$(git -C "${PROJECT_DIR}" log -1 --format=%cs "refs/tags/${tag}")"
+  home="$(cd "${SWARM_HOME}" && pwd -P)"
+  top="$(git -C "${home}" rev-parse --show-toplevel 2>/dev/null)" || top=""
+  if [[ -n "${top}" && "$(cd "${top}" && pwd -P)" == "${home}" ]]; then
+    writer="commit $(git -C "${home}" rev-parse --short HEAD)"
+  else
+    v="$(plugin_version < "${home}/.claude-plugin/plugin.json" 2>/dev/null)" || v="unknown (no readable .claude-plugin/plugin.json)"
+    writer="version ${v}, not a git checkout"
+  fi
+  echo "retro since ${tag}: from ${day}, the day of its commit"
+  echo "written by swarm.sh at ${writer}"
+  echo
+  open="$(mktemp "${TMPDIR:-/tmp}/retro-findings.XXXXXX")" || die "retro: cannot make a temp file"
+  out_of_scope_findings "${day}" > "${open}"
+  (SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" binary_run _retro-sections "${tag}" "${day}" "${PROJECT_DIR}" "${BOARD}" \
+    "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${memory}" "${open}") || rc=$?
+  rm -f "${open}"
+  return "${rc}"
+}
+
+# moved <command> <where> <run> — a report folded into another (lessons, into outcomes' recurring
 # block): say where its numbers went, and the command, with the flags it reads, that prints them.
+# cost, features and review-yield, folded into flow's sections, print theirs from the binary
+# (cmd/swarm/moved.go).
 moved() {
   echo "swarm.sh $1 is now $2: swarm.sh $3"
 }

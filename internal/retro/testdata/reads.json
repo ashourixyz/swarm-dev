@@ -218,7 +218,7 @@
   },
   {
    "name": "home-link-to-checkout",
-   "why": "SWARM_HOME reached through a symlink is the checkout's top once both are real paths",
+   "why": "a plugin folder reached through a symlink is the checkout's top once both are real paths",
    "tags": [
     "v0.1.0"
    ],
@@ -236,7 +236,7 @@
   },
   {
    "name": "home-folder-in-checkout",
-   "why": "SWARM_HOME inside a checkout but not its top is no git checkout of its own: plugin.json names it",
+   "why": "a plugin folder inside a checkout but not its top is no git checkout of its own: plugin.json names it",
    "tags": [
     "v0.1.0"
    ],
