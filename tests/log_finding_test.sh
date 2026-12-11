@@ -91,7 +91,7 @@ long="$(printf 'b%.0s' {1..250})"
 sw log-finding --declined wrong --because "$(printf 'one\ttwo\nthree\r')${long}" --round 1 k o/r#94 t >/dev/null
 check "a --because with tabs, newlines and 250 more characters stores 9 fields, flattened and cut at 200" \
   "9|$(printf 'one two three %s' "${long:0:186}")" "$(tail -1 "${F}" | awk -F'\t' '{print NF "|" $9}')"
-# A 9-field row reads exactly as its 8-field twin: finding_rows and out_of_scope_findings stop at 8.
+# A 9-field row reads exactly as its 8-field twin: finding_rows and next's idle block stop at 8.
 check "finding_rows reads a 9-field row as its 8-field twin" "True|('fixed', 'declined')" \
   "$(SWARM_FINDING_REVIEWERS=codex python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from report import finding_rows
 a = sys.argv[2].split("\t"); b = a + ["the builder says so"]
@@ -99,18 +99,24 @@ open(sys.argv[3] + "/8.tsv", "w").write("\t".join(a) + "\n"); open(sys.argv[3] +
 r8, r9 = (finding_rows(sys.argv[3] + p, width=w) for p, w in (("/8.tsv", 8), ("/9.tsv", 8)))
 print(str(len(a) == 8 and r8 == r9 and len(r8) == 1 and finding_rows(sys.argv[3] + "/8.tsv") == finding_rows(sys.argv[3] + "/9.tsv")) + "|" + str(("fixed", r9[0][4])))' \
     "$(dirname "${SWARM}")/lib" "$(date +%F)"$'\tk\to/r#96\tt\tdeclined\tcodex\tnit\t2' "${dir}")"
-# oosf <dir> — out_of_scope_findings for a project at <dir>, with an empty board.
+# oosf <dir> — the finding lines of `swarm.sh next` for a project at <dir>, whose board has no story, so
+# next prints its idle block. gh and herdr fail, as the project has no origin to read.
+mkdir -p "${dir}/stub"; printf '#!/bin/sh\nexit 1\n' > "${dir}/stub/gh"; cp "${dir}/stub/gh" "${dir}/stub/herdr"
+chmod +x "${dir}/stub/gh" "${dir}/stub/herdr"
 oosf() {
-  # shellcheck disable=SC1090,SC1091 # the library, from the repo under test
-  PROJECT_DIR="$1" BOARD="$1/board" bash -c '. "$1/reports.sh"; out_of_scope_findings' _ "$(dirname "${SWARM}")/lib"
+  local out
+  out="$(cd "$1" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${dir}/stub:${PATH}" bash "${SWARM}" next 2>&1)" || { echo "next failed: ${out}"; return; }
+  grep '^  [a-z-]* finding: ' <<< "${out}" || echo "no finding line in: ${out}"
 }
 for w in 8 9; do
-  mkdir -p "${dir}/p${w}/.swarm" "${dir}/p${w}/board/stories"
+  mkdir -p "${dir}/p${w}/.swarm" "${dir}/p${w}/.claude/swarm" "${dir}/p${w}/docs/stories"
+  git -C "${dir}/p${w}" init -q
+  : > "${dir}/p${w}/.claude/swarm/config"; : > "${dir}/p${w}/docs/stories/README.md"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s' "$(date +%F)" k o/r#97 "an edge case" declined codex out-of-scope 2 > "${dir}/p${w}/.swarm/findings.tsv"
   [[ "${w}" == 8 ]] || printf '\tthe builder says so' >> "${dir}/p${w}/.swarm/findings.tsv"
   echo >> "${dir}/p${w}/.swarm/findings.tsv"
 done
-check "out_of_scope_findings reads a 9-field row as its 8-field twin" "out-of-scope	$(date +%F) k o/r#97: an edge case|same" \
+check "next's idle block reads a 9-field row as its 8-field twin" "  out-of-scope finding: $(date +%F) k o/r#97: an edge case|same" \
   "$(oosf "${dir}/p9")|$([[ "$(oosf "${dir}/p9")" == "$(oosf "${dir}/p8")" ]] && echo same || echo differ)"
 REASONS="--declined needs a reason, one of: out-of-scope nit wrong deferred"
 check "--declined with no reason is refused, naming the reasons" "refused|yes" \

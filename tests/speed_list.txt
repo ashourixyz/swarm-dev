@@ -56,6 +56,7 @@ resend_box
 resend_delivery
 reset
 restart_took
+retro_default_tag
 retro_lists
 retro_sections
 screen_tell_typed
@@ -82,3 +83,4 @@ flow_run_times
 flow_reviewers
 finished_story_merge
 flow_cost
+oosf_next

@@ -14,9 +14,10 @@ const nonFixSep = "-"
 // hexDigits are the upper-case digits of a %XX, as Python's "%02X" writes them.
 const hexDigits = "0123456789ABCDEF"
 
-// NonFix names one cached answer of non_fix_change (bin/lib/board.sh): the rule's version
-// (NON_FIX_RULE), the repo as owner/name, the board's path from the repo root (board_rel's, with its
-// trailing /, empty for a board at the root), and the two commits it was asked about.
+// NonFix names one cached answer of the patch gate (internal/release's NonFixChange): the rule's
+// version (internal/release's NonFixRule), the repo as owner/name, the board's path from the repo
+// root (board_rel's, with its trailing /, empty for a board at the root), and the two commits it was
+// asked about.
 type NonFix struct {
 	Rule, Repo, Board, From, To string
 }
