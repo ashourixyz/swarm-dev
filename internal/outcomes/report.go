@@ -53,6 +53,8 @@ const (
 	reportNoLogs     = "outcomes: reading the logs failed"
 	reportJoinPrefix = "outcomes: "
 	reportLinePrefix = "swarm: " // the start of each line Report itself writes to Stderr
+	// reportRowsPrefix starts the line naming why the rows failed, as bash's _outcomes-rows run said it.
+	reportRowsPrefix = "_outcomes-rows: "
 )
 
 // ReportIn is what Report reads. The paths and lists are bash's, as binary_run's frame hands them.
@@ -182,7 +184,7 @@ func reportRows(in ReportIn, model, since string) (string, error) {
 	p := outcomesrows.Paths{Agents: in.AgentsLog, Events: in.EventsLog, Projects: in.ClaudeProjects, Archive: in.SessionsDir}
 	rows, err := r.Rows(p, since, strings.Fields(in.BuilderRoles)) // outcome-scan: ok outcomes' arguments, not a row of events.tsv
 	if err != nil {
-		_, _ = io.WriteString(in.Stderr, reportLinePrefix+reportJoinPrefix+err.Error()+"\n")
+		_, _ = io.WriteString(in.Stderr, reportLinePrefix+reportRowsPrefix+err.Error()+"\n")
 		return "", errors.New(reportNoLogs)
 	}
 	return strings.TrimRight(strings.Join(rows, "\n"), "\n"), nil
