@@ -25,7 +25,7 @@ const openRecordFile = "testdata/open.json"
 
 // openRecordFrom, when set, names a bin/lib/reports.sh: TestOpenRecord then runs its
 // out_of_scope_findings over each case's fixture and writes testdata/open.json. It is how that file
-// was recorded; the bash goes once the retro port moves its callers to the binary, and the file stays.
+// was recorded from a release that still had the bash, such as v0.44.0, and the file stays.
 var openRecordFrom = flag.String("findingsopen-record", "", "record testdata/open.json from this bin/lib/reports.sh")
 
 // openSetupBound bounds one git or bash run that builds or records a fixture.
