@@ -1,0 +1,26 @@
+{
+  "_about": "What bin/lib/merge.sh's report window gave for each case, recorded from bash. window_test.go holds the Go to every want, and bash_compare_test.go runs the bash over the same cases while it is there. seconds: the report's seconds value, as the environment gives it (absent when unset), and the REPORT_SECONDS it gives. within: a call through within, at a deadline `at` seconds from now or a literal `end`, or under `seconds`, running sleep `sleep` (true when absent), and within's exit status. cuts: under the seconds value `seconds`, report_start, the deadline put behind, then one report_read named for each of `names`: report_cuts before and after each read, report_skipped's line, then report_cuts and report_skipped once more.",
+  "seconds": [
+    {"why": "unset: 30 by default", "want": 30},
+    {"why": "empty: 30", "in": "", "want": 30},
+    {"why": "a whole number above 0 is kept", "in": "45", "want": 45},
+    {"why": "0 would cut every read: 30", "in": "0", "want": 30},
+    {"why": "a negative would cut every read: 30", "in": "-5", "want": 30},
+    {"why": "a word: 30", "in": "x", "want": 30},
+    {"why": "not a whole number: 30", "in": "2.5", "want": 30},
+    {"why": "a leading zero: 30", "in": "07", "want": 30}
+  ],
+  "within": [
+    {"why": "a deadline handed in and passed: the call is cut and never runs", "at": -1, "want": 142},
+    {"why": "a deadline handed in and ahead: the call runs", "at": 30, "want": 0},
+    {"why": "a deadline handed in as a word: a deadline already passed", "end": "x", "want": 142},
+    {"why": "a deadline cuts a call still running at it", "at": 0.3, "sleep": 3, "want": 142},
+    {"why": "seconds under 1 are 1, so a half-second call is not cut", "seconds": "0.2", "sleep": 0.5, "want": 0}
+  ],
+  "cuts": [
+    {"why": "no read cut: no line", "names": [], "cuts": [0], "line": ""},
+    {"why": "one cut read", "names": ["gh pr"], "cuts": [0, 1], "line": "skipped (over 30 s): gh pr"},
+    {"why": "two reads cut, named once", "names": ["gh pr", "gh pr"], "cuts": [0, 1, 2], "line": "skipped (over 30 s): gh pr"},
+    {"why": "each named once, in the order first cut, over the seconds set", "seconds": "45", "names": ["herdr agent", "gh pr", "herdr agent"], "cuts": [0, 1, 2, 3], "line": "skipped (over 45 s): herdr agent, gh pr"}
+  ]
+}
