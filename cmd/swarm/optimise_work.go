@@ -40,7 +40,7 @@ func optProjects() string {
 }
 
 // optOwnDir is the lead's own Claude Code folder for project: projects/<project with each character but
-// an ASCII letter or digit as ->, as flow_sections (bin/lib/reports.sh) names it.
+// an ASCII letter or digit as ->, as flow names it (retro.ClaudeDirName).
 func optOwnDir(projects, project string) string {
 	name := strings.Map(func(r rune) rune {
 		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {

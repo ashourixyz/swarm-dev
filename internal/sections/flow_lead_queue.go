@@ -13,7 +13,7 @@ import (
 // flowLeadQueueName is the lead_queue section's name: its marker is bin/sections/flow/lead_queue.
 const flowLeadQueueName = "lead_queue"
 
-// The environment the section reads, as bin/lib/reports.sh's flow_sections sets it.
+// The environment the section reads, as internal/flow's Context sets it.
 const (
 	flowLeadQueueEnvKinds   = "SWARM_AGENT_KINDS"     // the story kinds an agent builds
 	flowLeadQueueEnvStarts  = "SWARM_NO_AGENT_STARTS" // the commands whose ok line starts an agent

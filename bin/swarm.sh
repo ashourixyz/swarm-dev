@@ -812,7 +812,6 @@ dispatch() {
               tidy_board
             else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    flow)   flow_report "$@" ;;
     dataset) dataset_report "$@" ;;
     retro)  retro_report "$@" ;;
     handover) handover_report "$@" ;;
