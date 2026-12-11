@@ -16,7 +16,8 @@ import (
 
 // fixes.go ports release_fixes and its parts from bin/lib/board.sh: origin_nwo (the project's origin
 // as gh names it, cached in .swarm/origin-repo), release_memo (next's short-lived copy of the patch
-// gate's answer, in .swarm/release-memo), release_fixes and release_changes. Nothing calls it yet. Both
+// gate's answer, in .swarm/release-memo), release_fixes and release_changes. cmd/swarm's _reader forms
+// release-fixes and non-fix-change run it, and bash's release_fixes and release_changes run those. Both
 // files keep the bash's format byte for byte, so an old session's bash and the Go read each other's.
 
 // FixesGate is the patch gate, non_fix_change, as release_fixes calls it: its lines for the changes

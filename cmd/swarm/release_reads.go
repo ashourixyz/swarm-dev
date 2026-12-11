@@ -263,9 +263,9 @@ func (r releaseReads) PluginRepo() (string, bool) {
 	return plugin.Repo(b)
 }
 
-// Touches is port_touches.py's read of a story's touches: FrontText's values, each trimmed as
-// Python's str.strip() trims, then every entry Entries gives, its repo and file, from the project and
-// the repos_dir setting. Entries cannot fail, so neither can it.
+// Touches is the read of a story's touches that bash's port_touches.py made: FrontText's values, each
+// trimmed as Python's str.strip() trims, then every entry Entries gives, its repo and file, from the
+// project and the repos_dir setting. Entries cannot fail, so neither can it.
 func (r releaseReads) Touches(text string) ([]release.TouchesFile, error) {
 	fm := touchesrows.FrontText(text)
 	for k, v := range fm {
@@ -284,9 +284,9 @@ func releaseReadsPySpace(c rune) bool {
 	return unicode.IsSpace(c) || c >= '\x1c' && c <= '\x1f'
 }
 
-// NonFixGet is `$(non_fix_cache get ...)`: GetNonFix's answer, its trailing newlines off. ghcache
-// reads the folder and the fresh run itself (ghcache.Root and ghcache.Fresh), from the variables
-// release_reader exports as non_fix_cache does.
+// NonFixGet is what `$(non_fix_cache get ...)` gave in bash: GetNonFix's answer, its trailing newlines
+// off. ghcache reads the folder and the fresh run itself (ghcache.Root and ghcache.Fresh), from the
+// variables release_reader exports.
 func (r releaseReads) NonFixGet(key release.NonFixKey) (string, bool) {
 	got, ok := ghcache.Cache{Store: r.store}.GetNonFix(releaseReadsNonFix(key))
 	if !ok {
@@ -295,8 +295,8 @@ func (r releaseReads) NonFixGet(key release.NonFixKey) (string, bool) {
 	return strings.TrimRight(got, "\n"), true
 }
 
-// NonFixPut is `non_fix_cache put ... <<< "<answer>"`: PutNonFix with the newline <<< adds, which it
-// takes off again. It is best effort, as bash's `|| true` makes the put.
+// NonFixPut is what bash's `non_fix_cache put ... <<< "<answer>"` did: PutNonFix with the newline <<<
+// adds, which it takes off again. It is best effort, as bash's `|| true` made the put.
 func (r releaseReads) NonFixPut(key release.NonFixKey, answer string) {
 	ghcache.Cache{Store: r.store}.PutNonFix(releaseReadsNonFix(key), []byte(answer+"\n"))
 }

@@ -131,8 +131,10 @@ In an installed copy, or with `SWARMDEV_BIN` set, that is one process start, as 
 For an entry that `BINARY_BACKLOG_ENTRIES` in `bin/lib/binary.sh` names, `binary_run` also works out the backlog conductor's name, which starts four more: basename, two tr and a cksum.
 A git checkout also runs one `find`, once a call, to see whether the binary is older than its Go source.
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
-`non_fix_cache` in `bin/lib/board.sh` runs `_non-fix-cache` that way too, in a subshell of its own.
-With no binary, `binary_run` dies, and the subshell keeps that from ending the patch gate.
+`release_reader` in `bin/lib/board.sh` runs the release gates' `_reader` forms that way too, inside a command substitution.
+With no binary, `binary_run` dies, which ends only that subshell.
+For the patch gate's two forms, which pass `--failed-line`, `release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `next` and `merge --release` say why the gate could not answer.
+For `release-due` and `release-stage` it adds nothing, so `next` names no release.
 `load_settings` in `bin/swarm.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
 Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.
 It keeps that path in `BINARY_EXE_PATH` when it is absolute, so a later `binary_run` in the same call checks and builds nothing again while the file is there.
@@ -150,7 +152,7 @@ A `_` entry has a marker, so `swarm.sh _<name>` run by hand reaches it through t
 
 A helper is a `bin/lib` program, such as a Python file, that a command's bash starts.
 `_require-trusted` set the pattern: it replaced the Python helper that `require_trusted` in `bin/lib/agents.sh` ran.
-An inline Python site ports the same way: `_non-fix-cache` replaced the one in `non_fix_cache`.
+An inline Python site ports the same way: `_non-fix-cache` replaced the one in bash's `non_fix_cache`, before the patch gate itself moved to Go.
 The entry's name is `_` and the helper's file name with each `_` as `-`, and its marker is `bin/ported/_<name>`.
 A helper that writes nothing also gets a file `bin/readonly/_<name>`, whose one line says what it writes, and an empty file `tests/readonly/_<name>`.
 Bash calls `binary_run _<name>` with the helper's arguments, and keeps the helper's exit codes and die texts.

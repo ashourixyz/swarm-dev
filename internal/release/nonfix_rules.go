@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-// NonFixRule is the patch gate's rule version (NON_FIX_RULE in bin/lib/board.sh). It is in the cache
-// file's name and the release memo's key. A change to what counts as a fix bumps it, so no answer
-// kept under the old rule is read.
+// NonFixRule is the patch gate's rule version, bash's NON_FIX_RULE before the gate moved here. It is
+// in the cache file's name and the release memo's key. A change to what counts as a fix bumps it, so
+// no answer kept under the old rule is read.
 const NonFixRule = "3"
 
 // BotPinFiles are the lock and manifest files, by name at any depth, that a dependency bot's version

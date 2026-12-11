@@ -3,7 +3,8 @@
 # own repo: merge --release's docs gate on a change only to the Go tree; the patch gate's tests-only
 # and port: true changes, fix: true stories, fix-main builds and their decoys, fix: x, dependency
 # bots' bumps and their decoys and a failing gh, through next and merge --release; next on an answer
-# the patch gate's non-fix cache already holds; and merge --release, which reads past that cache. The
+# the patch gate's non-fix cache already holds; merge --release, which reads past that cache; and the
+# gate's two _reader forms run on the tree's binary alone, for tests/nopy_list.txt. The
 # own-repo rules fire only when the repo gh names is the tree under
 # test's plugin_repo (its plugin.json's repository), so every fixture's gh stub names that repo, read
 # from ${TREE}. Each commit a fixture makes has a fixed author, committer and date, so both trees'
@@ -145,7 +146,7 @@ fx_gate_next_port_x() {
   diff_gate_next_project; diff_gate_planned p8 'port: x' 'touches: [bin/x]'; diff_gate_story_pr p8 bin/x; diff_gate_next
 }
 
-# DIFF_GATE_RULE: the rule version (NON_FIX_RULE in bin/lib/board.sh) the planted non-fix caches are
+# DIFF_GATE_RULE: the rule version (NonFixRule in internal/release/nonfix_rules.go) the planted non-fix caches are
 # filed under. It is fixed, so no fixture reads a tree's source. A PR that bumps the rule changes the
 # output of every fixture that plants one on purpose: its tree no longer reads the old rule's answer.
 DIFF_GATE_RULE=3
@@ -306,4 +307,49 @@ fx_gate_release_gh_fails() { diff_gate_patch diff_gate_case_gh_fails; }
 fx_gate_release_cached_fresh() {
   diff_gate_patch diff_gate_case_neither
   diff_gate_plant "${P}/.swarm/gh-cache" '""' "$(git -C "${P}" rev-parse 'v1.2.0^{commit}')" "$(git -C "${P}" rev-parse HEAD)"
+}
+
+# --- The body: the patch gate's two _reader forms on the tree's binary alone.
+
+# The body: _reader non-fix-change and _reader release-fixes on the tree's binary, with the SWARMDEV_
+# frame set here and never through swarm.sh, whose frame starts awk. On the next project, a port: true
+# story's PR changes bin/x and the one tests/ file its touches list, then a story with neither fix:
+# nor port: changes bin/y. So each form reads gh's list and the port: true story's touches, and prints
+# the one line for the second story; non-fix-change on a ref git cannot read exits 1 with its failed:
+# line, and calls no gh. The gh stub, of sh's printf alone, names the own repo on repo view and lists
+# the merged PRs on pr list. It goes first on the command's own PATH, past diff_run.sh's shim: a tree
+# with no cmd/swarm/reader_nonfix.go runs true, so the calls would be the only difference. The command
+# checks each answer itself and prints nothing, so the trees match; a wrong answer exits 1, which
+# differs.
+fx_reader_nonfix_body() {
+  local p own n want
+  diff_gate_next_project
+  diff_gate_planned p1 'port: true' 'touches: [bin/x:f, tests/a_test.sh:case a]'; diff_gate_story_pr p1 bin/x tests/a_test.sh
+  diff_gate_planned s9; diff_gate_story_pr s9 bin/y
+  diff_gate_next
+  FX_GH=""; FX_CALLS=(); FX_ENV=()
+  if [[ ! -f "${TREE}/cmd/swarm/reader_nonfix.go" ]]; then FX_CMD=(true); return 0; fi
+  own="$(diff_gate_own)"; n="$(grep -c '' "${ROOT}/prs")"
+  want="$(git -C "${P}" rev-parse --short=7 HEAD) #${n} story/s9: docs/stories/s9.md had no fix: true or port: true before the merge"
+  mkdir -p "${ROOT}/nf-bin"
+  { printf '#!/bin/sh\nVIEW=%q PRS=%q\n' "{\"nameWithOwner\":\"${own}\"}" "$(diff_gate_prs_json)"
+    cat <<'GH'
+case "$1 $2" in
+  "repo view") printf '%s\n' "${VIEW}"; exit 0 ;;
+  "pr list") printf '%s\n' "${PRS}"; exit 0 ;;
+esac
+exit 1
+GH
+  } > "${ROOT}/nf-bin/gh"
+  chmod +x "${ROOT}/nf-bin/gh"
+  p="$(cd "${P}" && pwd -P)"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1)
+  # shellcheck disable=SC2016 # the inner bash expands its arguments
+  FX_CMD=(bash -c 'x="$1" own="$3" want="$4" failed="$5" ex=":(exclude)docs/"; PATH="$2:${PATH}"
+    out="$("${x}" _reader non-fix-change "" - 30 "${own}" refs/tags/v1.2.0 origin/main -- "${ex}" 2> /dev/null)" &&
+      [[ "${out}" == "${want}" ]] || exit 1
+    out="$("${x}" _reader release-fixes "" - 30 v1.2.0 main -- "${ex}" 2> /dev/null)" && [[ "${out}" == "${want}" ]] || exit 1
+    out="$("${x}" _reader non-fix-change "" - 30 "${own}" refs/tags/v1.2.0 no-such-ref -- "${ex}" 2> /dev/null)"; rc=$?
+    [[ ${rc} -eq 1 && "${out}" == "${failed}" ]]' \
+    _ "$(reader_plugin_bin)" "${ROOT}/nf-bin" "${own}" "${want}" "failed: non_fix_change: git cannot read the commit 'no-such-ref'")
 }
