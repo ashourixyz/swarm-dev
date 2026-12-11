@@ -168,4 +168,68 @@ printf -- '---\nstatus: ready\nkind: lead\nepic: alpha\nafter: alpha\n---\n\n# c
 out="$( (cd "${Q}/proj" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" next 2>&1) || true)"
 check "next: on a board not in git, an epic with only an after: story is done, not planned again" test "$(first "${out}")" = "plan-epic beta"
 
+# A deleted lead story whose after: is in brackets is read through _reader slug-list. With that read
+# failing (BAD's swarm exits 2 for it), whether the story waited on its epic is not known, so it counts
+# as no finished work: not in stories_finished, epic_deleted_here or epic_story_gone. after: [elsewhere]
+# names another epic, so with a good read the story counts, as it did before.
+BAD="${ROOT}/bad-slug"; mkdir -p "${BAD}"
+# shellcheck disable=SC2016 # the $1, $2 and $@ are the wrapper's own
+printf '#!/bin/sh\ncase "$1 $2" in "_reader slug-list") echo "swarm: _reader slug-list: made to fail" >&2; exit 2 ;; esac\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${BAD}/swarm"
+chmod +x "${BAD}/swarm"
+run_bin() { # <binary> <command> [arg] — swarm.sh <command> in the project with that binary
+  (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT SWARMDEV_BIN="$1" bash "${SWARM}" "${@:2}" 2> /dev/null) || true
+}
+P="${ROOT}/fail"
+mkdir -p "${P}/docs/stories" && git -C "${P}" init -q
+echo "# Stories" > "${P}/docs/stories/README.md"
+# epic_story_gone: sigma's code story finished, then sigma's file was dropped and added again, and
+# since then only its lead story left the board. With a good read that story is sigma's work, so sigma
+# is built; with the read failing, nothing of the new sigma left the board, so it has no stories yet.
+item epics/sigma.md 'status: active'
+item stories/scode.md 'status: review' 'kind: code' 'epic: sigma'
+commit "sigma"
+git -C "${P}" rm -q docs/stories/scode.md && commit "Merge pull request #3 from o/story/scode"
+git -C "${P}" rm -q docs/epics/sigma.md && commit "drop sigma"
+item epics/sigma.md 'status: active'
+item stories/scheck.md 'status: review' 'kind: lead' 'epic: sigma' 'after: [elsewhere]'
+commit "sigma again"
+git -C "${P}" rm -q docs/stories/scheck.md && commit "Merge pull request #4 from o/story/scheck"
+check "next: with a good read, an epic whose lead story merged since it was added is built" \
+  test "$(first "$(run_bin "${SWARMDEV_BIN}" next)")" = "conduct sigma"
+check "next: with slug-list failing, that lead story is no work of the epic, which is not built" \
+  test "$(first "$(run_bin "${BAD}/swarm" next)")" = "plan-epic sigma"
+# stories_finished: omega's only story, a lead one, merged and left the board. tau's waited on tau.
+item epics/omega.md 'status: active'
+item epics/tau.md 'status: active'
+item stories/ocheck.md 'status: review' 'kind: lead' 'epic: omega' 'after: [elsewhere]'
+item stories/tcheck.md 'status: review' 'kind: lead' 'epic: tau' 'after: [tau]'
+commit "omega and tau"
+git -C "${P}" rm -q docs/stories/ocheck.md docs/stories/tcheck.md && commit "Merge pull request #5 from o/story/ocheck"
+check "_epic-planned: with a good read, a merged lead story whose after: names another epic is planned work" \
+  test "$(run_bin "${SWARMDEV_BIN}" _epic-planned omega)" = "yes"
+check "_epic-planned: with a good read, a merged lead story that waited on its epic is no planned work" \
+  test "$(run_bin "${SWARMDEV_BIN}" _epic-planned tau)" = "no"
+check "_epic-planned: with slug-list failing, stories_finished does not count the merged lead story" \
+  test "$(run_bin "${BAD}/swarm" _epic-planned omega)" = "no"
+# epic_deleted_here: rho's lead story is deleted and the deletion is not committed.
+item epics/rho.md 'status: active'
+item stories/rcheck.md 'status: ready' 'kind: lead' 'epic: rho' 'after: [elsewhere]'
+commit "rho"
+rm "${P}/docs/stories/rcheck.md"
+check "_epic-planned: with a good read, a lead story deleted and not committed is planned work" \
+  test "$(run_bin "${SWARMDEV_BIN}" _epic-planned rho)" = "yes"
+check "_epic-planned: with slug-list failing, epic_deleted_here does not count the deleted lead story" \
+  test "$(run_bin "${BAD}/swarm" _epic-planned rho)" = "no"
+
+# epic_planned: kappa's only story, a lead one still on the board, counts in it with a good read. With
+# the read failing it counts nothing: _unblock-scan and _next-front ask this of an epic whose open
+# stories are all after: ones, and a yes would read kappa as done.
+item epics/kappa.md 'status: active'
+item stories/kcheck.md 'status: ready' 'kind: lead' 'epic: kappa' 'after: [elsewhere]'
+commit "kappa"
+check "_epic-planned: with a good read, a lead story on the board whose after: names another epic is planned work" \
+  test "$(run_bin "${SWARMDEV_BIN}" _epic-planned kappa)" = "yes"
+check "_epic-planned: with slug-list failing, a lead story on the board is no planned work" \
+  test "$(run_bin "${BAD}/swarm" _epic-planned kappa)" = "no"
+
 if [[ ${fails} -eq 0 ]]; then echo "all passed"; else echo "${fails} failed"; exit 1; fi
