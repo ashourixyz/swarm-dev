@@ -1209,9 +1209,12 @@ idle_lines() {
   while IFS= read -r f; do
     if buildable_story "${f}"; then return 0; fi
   done < <(board stories)
+  # With no binary there is nothing to offer and no warning, as for next's front lines. A binary that
+  # starts and fails is a read that failed: its own line, then a warning, and no finding is offered.
+  binary_exe > /dev/null 2>&1 || return 0
   # sed, not head: head can exit before the writers finish, and the broken pipe fails under pipefail.
-  # With no binary, binary_run's die is quiet here and offers nothing, as next's other advisory reads are.
-  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" 2>/dev/null | sed -n "1,${IDLE_CANDIDATES}p")"
+  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" | sed -n "1,${IDLE_CANDIDATES}p")" \
+    || { echo "warning: the out-of-scope findings could not be read (exit $?), so no idle finding is offered" >&2; return 0; }
   [[ -n "${found}" ]] || return 0
   echo "idle: \"$(basename "${PROJECT_DIR}")\""
   printf '%s\n' "${found}" | awk '{ sub(/\t/, " finding: "); print "  " $0 }'
