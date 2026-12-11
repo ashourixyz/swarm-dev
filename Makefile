@@ -22,12 +22,13 @@ TESTS ?= tests/*_test.sh
 SERIAL ?= tests/wait_stall_test.sh tests/review_agent_test.sh tests/sleep_scale_test.sh
 # SLOW: the files that start first, each on a CI shard of its own: queue, merge_test, three files
 # split from merge_test's cases (merge_rules, merge_rules_own_release, merge_queue; all on
-# tests/merge_fixture.sh), diff_run_test, which runs every differential fixture on two trees, and
-# flow_test_runs_test. Both of those timed out the merge queue at the plain limit when they shared a
-# shard (tests/test_shard_test.sh pins them). CI's SHARD=i/N split gives each SLOW and SERIAL file a
-# shard of its own, so ci.yml's shard count is at least the two lists' length
-# (tests/test_shard_test.sh), and a SLOW file has three times the TEST_FILE_TIMEOUT. A file joins SLOW
-# when the shard it shares runs longer than the SLOW shards do.
+# tests/merge_fixture.sh), and diff_run_test, which runs every differential fixture on two trees.
+# CI's SHARD=i/N split gives each SLOW and SERIAL file a shard of its own, so ci.yml's shard count is
+# at least the two lists' length (tests/test_shard_test.sh), and a SLOW file has three times the
+# TEST_FILE_TIMEOUT. A file joins SLOW when the shard it shares runs longer than the
+# SLOW shards do.
+# flow_test_runs_test joined diff_run_test after the merge queue timed both out at the plain limit
+# (tests/test_shard_test.sh pins both).
 SLOW ?= tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh \
   tests/merge_queue_test.sh tests/queue_test.sh tests/diff_run_test.sh tests/flow_test_runs_test.sh
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
