@@ -8,7 +8,9 @@ codex_declines
 config_show
 flow_incidents
 dataset
+dialog
 dropped_entry_scan
+findings
 fix_main_slug_story_planner
 flow_ci_health
 flow_epic_totals
@@ -30,6 +32,7 @@ flow_tell_refusals
 flow_throughput
 flow_merge_ins
 gate_next_cached
+gate_next_fix_true
 goal_entry
 grants_paths
 flow_gh_calls
@@ -41,14 +44,17 @@ hook_stop_agent
 hook_stop_kept
 login_expired
 longest_child
+moved
 mtime
 next
 next_board
 outcomes
+plan_unasked
 policy_roles
 prompt_lines
 resend_box
 resend_delivery
+reset
 restart_took
 retro_lists
 retro_sections
@@ -56,6 +62,7 @@ screen_tell_typed
 session_state_waiting
 session_took_log
 sign_clean
+stage_next_held
 stall_skipped
 status
 status_board
@@ -66,6 +73,7 @@ tidy
 trusted_git
 turn_over_ended
 unblock_scan
+unblock
 usage
 usage_estimate
 watch_waiting

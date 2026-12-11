@@ -1,0 +1,863 @@
+{
+ "recorded_with": "Python 3.14.7, running fail_lines' functions cut from bin/lib/reports.sh",
+ "diffs": [
+  {
+   "name": "fx_findings",
+   "diff": "diff --git a/internal/x/x_test.go b/internal/x/x_test.go\nindex 1111111..2222222 100644\n--- a/internal/x/x_test.go\n+++ b/internal/x/x_test.go\n@@ -1,4 +1,8 @@\n package x\n \n+func TestX(t *testing.T) {}\n+\n+func TestMain(m *testing.M) {}\n-func TestMoved(t *testing.T) {}\n+func TestMoved(t *testing.T) { t.Log(\"moved\") }\n+func Test\u00dcber(t *testing.T) {}\ndiff --git a/py/test_thing.py b/py/test_thing.py\nnew file mode 100644\nindex 0000000..3333333\n--- /dev/null\n+++ b/py/test_thing.py\n@@ -0,0 +1,2 @@\n+async def test_x():\n+    pass\ndiff --git a/tests/old_test.sh b/tests/old_test.sh\nindex 4444444..5555555 100755\n--- a/tests/old_test.sh\n+++ b/tests/old_test.sh\n@@ -10,2 +10,9 @@ check \"existing\"\n check \"existing\"\n+check \"added check\"\n+check \"with $var expansion\"\n+cat > \"$tmp/fixture_test.sh\" <<'EOF'\n+check \"inside a heredoc\"\n+EOF\n+\u00a0check \"after a no-break space\"\n+check \"na\u00efve name\"\ndiff --git a/tests/brand_new_test.sh b/tests/brand_new_test.sh\nnew file mode 100755\nindex 0000000..6666666\n--- /dev/null\n+++ b/tests/brand_new_test.sh\n@@ -0,0 +1,2 @@\n+#!/usr/bin/env bash\n+check \"first in a new file\"\ndiff --git a/web/app.test.js b/web/app.test.js\nindex 7777777..8888888 100644\n--- a/web/app.test.js\n+++ b/web/app.test.js\n@@ -1 +1,2 @@\n describe(\"app\", () => {\n+  it(`holds an escaped \\` quote`, () => {});\n",
+   "files": [
+    {
+     "old": "internal/x/x_test.go",
+     "new": "internal/x/x_test.go",
+     "lines": [
+      "@@ -1,4 +1,8 @@",
+      " package x",
+      " ",
+      "+func TestX(t *testing.T) {}",
+      "+",
+      "+func TestMain(m *testing.M) {}",
+      "-func TestMoved(t *testing.T) {}",
+      "+func TestMoved(t *testing.T) { t.Log(\"moved\") }",
+      "+func Test\u00dcber(t *testing.T) {}"
+     ],
+     "removed": [
+      [
+       0,
+       "TestMoved"
+      ]
+     ],
+     "added": [
+      [
+       0,
+       "TestX"
+      ],
+      [
+       0,
+       "TestMoved"
+      ],
+      [
+       0,
+       "Test\u00dcber"
+      ]
+     ]
+    },
+    {
+     "old": null,
+     "new": "py/test_thing.py",
+     "lines": [
+      "@@ -0,0 +1,2 @@",
+      "+async def test_x():",
+      "+    pass"
+     ],
+     "removed": [],
+     "added": [
+      [
+       1,
+       "test_x"
+      ]
+     ]
+    },
+    {
+     "old": "tests/old_test.sh",
+     "new": "tests/old_test.sh",
+     "lines": [
+      "@@ -10,2 +10,9 @@ check \"existing\"",
+      " check \"existing\"",
+      "+check \"added check\"",
+      "+check \"with $var expansion\"",
+      "+cat > \"$tmp/fixture_test.sh\" <<'EOF'",
+      "+check \"inside a heredoc\"",
+      "+EOF",
+      "+\u00a0check \"after a no-break space\"",
+      "+check \"na\u00efve name\""
+     ],
+     "removed": [],
+     "added": [
+      [
+       2,
+       "added check"
+      ],
+      [
+       2,
+       "with $var expansion"
+      ],
+      [
+       2,
+       "after a no-break space"
+      ],
+      [
+       2,
+       "na\u00efve name"
+      ]
+     ]
+    },
+    {
+     "old": null,
+     "new": "tests/brand_new_test.sh",
+     "lines": [
+      "@@ -0,0 +1,2 @@",
+      "+#!/usr/bin/env bash",
+      "+check \"first in a new file\""
+     ],
+     "removed": [],
+     "added": [
+      [
+       2,
+       "first in a new file"
+      ]
+     ]
+    },
+    {
+     "old": "web/app.test.js",
+     "new": "web/app.test.js",
+     "lines": [
+      "@@ -1 +1,2 @@",
+      " describe(\"app\", () => {",
+      "+  it(`holds an escaped \\` quote`, () => {});"
+     ],
+     "removed": [],
+     "added": [
+      [
+       3,
+       "holds an escaped \\` quote"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "paths: a trailing tab, a deleted file, a rename with no paths, a binary file, text before the first file",
+   "diff": "From 0000000 Mon Sep 17 00:00:00 2001\n--- not a file yet\ndiff --git a/a b_test.go b/a b_test.go\n--- a/a b_test.go\t\n+++ b/a b_test.go\t\t\n@@ -1 +1 @@\n-func TestSpaced(t *testing.T) {}\n+func TestSpacedToo(t *testing.T) {}\ndiff --git a/gone_test.go b/gone_test.go\ndeleted file mode 100644\n--- a/gone_test.go\n+++ /dev/null\n@@ -1 +0,0 @@\n-func TestGone(t *testing.T) {}\ndiff --git a/old_test.go b/new_test.go\nsimilarity index 100%\nrename from old_test.go\nrename to new_test.go\ndiff --git a/img.png b/img.png\nBinary files a/img.png and b/img.png differ\ndiff --git a/plain b/plain\n--- plain\n+++ c/plain\n@@ -1 +1 @@\n--- a removed line that starts with two dashes\n+++ an added line that starts with two pluses\n\\ No newline at end of file",
+   "files": [
+    {
+     "old": "a b_test.go",
+     "new": "a b_test.go",
+     "lines": [
+      "@@ -1 +1 @@",
+      "-func TestSpaced(t *testing.T) {}",
+      "+func TestSpacedToo(t *testing.T) {}"
+     ],
+     "removed": [
+      [
+       0,
+       "TestSpaced"
+      ]
+     ],
+     "added": [
+      [
+       0,
+       "TestSpacedToo"
+      ]
+     ]
+    },
+    {
+     "old": "gone_test.go",
+     "new": null,
+     "lines": [
+      "@@ -1 +0,0 @@",
+      "-func TestGone(t *testing.T) {}"
+     ],
+     "removed": [
+      [
+       0,
+       "TestGone"
+      ]
+     ],
+     "added": []
+    },
+    {
+     "old": null,
+     "new": null,
+     "lines": [],
+     "removed": [],
+     "added": []
+    },
+    {
+     "old": null,
+     "new": null,
+     "lines": [],
+     "removed": [],
+     "added": []
+    },
+    {
+     "old": "plain",
+     "new": "c/plain",
+     "lines": [
+      "@@ -1 +1 @@",
+      "--- a removed line that starts with two dashes",
+      "+++ an added line that starts with two pluses",
+      "\\ No newline at end of file"
+     ],
+     "removed": [],
+     "added": []
+    }
+   ]
+  },
+  {
+   "name": "line breaks: \\r\\n, a lone \\r and U+2028 split lines, U+001F does not",
+   "diff": "diff --git a/tests/br_test.sh b/tests/br_test.sh\r\n--- a/tests/br_test.sh\r\n+++ b/tests/br_test.sh\r\n@@ -1 +1,3 @@\r\n+check \"crlf\"\r+check \"lone cr\"\u2028+check \"after a line separator\"\r\n+\u001fcheck \"after a unit separator\"\r\n",
+   "files": [
+    {
+     "old": "tests/br_test.sh",
+     "new": "tests/br_test.sh",
+     "lines": [
+      "@@ -1 +1,3 @@",
+      "+check \"crlf\"",
+      "+check \"lone cr\"",
+      "+check \"after a line separator\"",
+      "+\u001fcheck \"after a unit separator\""
+     ],
+     "removed": [],
+     "added": [
+      [
+       2,
+       "crlf"
+      ],
+      [
+       2,
+       "lone cr"
+      ],
+      [
+       2,
+       "after a line separator"
+      ],
+      [
+       2,
+       "after a unit separator"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a hunk opening inside a heredoc, and a hunk header ending one",
+   "diff": "diff --git a/tests/here_test.sh b/tests/here_test.sh\n--- a/tests/here_test.sh\n+++ b/tests/here_test.sh\n@@ -1,3 +1,5 @@\n cat <<EOF\n+check \"skipped in the heredoc\"\n@@ -20,3 +22,6 @@\n+check \"counted after the hunk header\"\n cat > x <<-'END'\n+check \"skipped in the second heredoc\"\n@@ -40,3 +44,5 @@ some function\n check \"inside, as the ponytail reads it\"\n+check \"a fixture read as a test\"\n END\n+check \"after the end word\"",
+   "files": [
+    {
+     "old": "tests/here_test.sh",
+     "new": "tests/here_test.sh",
+     "lines": [
+      "@@ -1,3 +1,5 @@",
+      " cat <<EOF",
+      "+check \"skipped in the heredoc\"",
+      "@@ -20,3 +22,6 @@",
+      "+check \"counted after the hunk header\"",
+      " cat > x <<-'END'",
+      "+check \"skipped in the second heredoc\"",
+      "@@ -40,3 +44,5 @@ some function",
+      " check \"inside, as the ponytail reads it\"",
+      "+check \"a fixture read as a test\"",
+      " END",
+      "+check \"after the end word\""
+     ],
+     "removed": [],
+     "added": [
+      [
+       2,
+       "counted after the hunk header"
+      ],
+      [
+       2,
+       "a fixture read as a test"
+      ],
+      [
+       2,
+       "after the end word"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "named": [
+  {
+   "name": "go: TestMain and TestMainX",
+   "path": "x_test.go",
+   "side": "+",
+   "lines": [
+    "+func TestMain(m *testing.M) {}",
+    "+func TestMainX(t *testing.T) {}",
+    "+func TestMain_x(t *testing.T) {}",
+    "+func TestMain\u00dc(t *testing.T) {}",
+    "+func TestMain",
+    "+func Test(t *testing.T) {}"
+   ],
+   "want": [
+    [
+     0,
+     "TestMainX"
+    ],
+    [
+     0,
+     "TestMain_x"
+    ],
+    [
+     0,
+     "TestMain\u00dc"
+    ],
+    [
+     0,
+     "Test"
+    ]
+   ]
+  },
+  {
+   "name": "go: what is not a test",
+   "path": "x_test.go",
+   "side": "+",
+   "lines": [
+    "+func (s *S) TestMethod(t *testing.T) {}",
+    "+ func TestIndented(t *testing.T) {}",
+    "+func Testify",
+    "+func helper() { TestX() }",
+    " func TestContext(t *testing.T) {}",
+    "-func TestOtherSide(t *testing.T) {}"
+   ],
+   "want": [
+    [
+     0,
+     "Testify"
+    ]
+   ]
+  },
+  {
+   "name": "go: non-ASCII names",
+   "path": "x_test.go",
+   "side": "+",
+   "lines": [
+    "+func Test\u03a9mega(t *testing.T) {}",
+    "+func Test\u0663(t *testing.T) {}",
+    "+func TestCafe\u0301Combining(t *testing.T) {}",
+    "+func TestCaf\u00e9Precomposed(t *testing.T) {}",
+    "+func Test_snake_case(t *testing.T) {}"
+   ],
+   "want": [
+    [
+     0,
+     "Test\u03a9mega"
+    ],
+    [
+     0,
+     "Test\u0663"
+    ],
+    [
+     0,
+     "TestCafe"
+    ],
+    [
+     0,
+     "TestCaf\u00e9Precomposed"
+    ],
+    [
+     0,
+     "Test_snake_case"
+    ]
+   ]
+  },
+  {
+   "name": "go: the removed side",
+   "path": "x_test.go",
+   "side": "-",
+   "lines": [
+    "-func TestRemoved(t *testing.T) {}",
+    "+func TestAdded(t *testing.T) {}",
+    " func TestContext(t *testing.T) {}"
+   ],
+   "want": [
+    [
+     0,
+     "TestRemoved"
+    ]
+   ]
+  },
+  {
+   "name": "python: def and async def",
+   "path": "test_x.py",
+   "side": "+",
+   "lines": [
+    "+def test_plain():",
+    "+    async def test_nested():",
+    "+async  def test_two_spaces():",
+    "+\tasync\tdef test_tabs():",
+    "+def tester():",
+    "+def test_na\u00efve():",
+    "+async def test_ok_x():",
+    "+asyncdef test_no_space():",
+    "+def\ttest_tab_after_def():",
+    "+def Test_upper():",
+    "+def helper(): test_x()",
+    "+\u00a0def test_after_nbsp():"
+   ],
+   "want": [
+    [
+     1,
+     "test_plain"
+    ],
+    [
+     1,
+     "test_nested"
+    ],
+    [
+     1,
+     "test_two_spaces"
+    ],
+    [
+     1,
+     "test_tabs"
+    ],
+    [
+     1,
+     "tester"
+    ],
+    [
+     1,
+     "test_na\u00efve"
+    ],
+    [
+     1,
+     "test_ok_x"
+    ],
+    [
+     1,
+     "test_after_nbsp"
+    ]
+   ]
+  },
+  {
+   "name": "shell: check lines",
+   "path": "tests/x_test.sh",
+   "side": "+",
+   "lines": [
+    "+check \"plain\"",
+    "+  check   \"spaced\"",
+    "+check \"a \\\"quoted\\\" word\"",
+    "+check \"with $var and ${braced} and $(sub)\" some_cmd",
+    "+checks \"not a check\"",
+    "+check 'single quotes'",
+    "+check\"no space\"",
+    "+check \"unterminated",
+    "+check \"ends in a backslash\\",
+    "+check \"\"",
+    "+check \"escaped backslash \\\\\" then more",
+    "+\u00a0check \"after a no-break space\"",
+    "+\u001fcheck \"after a unit separator\"",
+    "+check\u00a0\"no-break space after check\"",
+    "+echo; check \"not at the start\"",
+    "+check $name \"literal argument\"",
+    "+check 'single name' \"argument\"",
+    "+check ${value:-\"default\"}"
+   ],
+   "want": [
+    [
+     2,
+     "plain"
+    ],
+    [
+     2,
+     "spaced"
+    ],
+    [
+     2,
+     "a \\\"quoted\\\" word"
+    ],
+    [
+     2,
+     "with $var and ${braced} and $(sub)"
+    ],
+    [
+     2,
+     ""
+    ],
+    [
+     2,
+     "escaped backslash \\\\"
+    ],
+    [
+     2,
+     "after a no-break space"
+    ],
+    [
+     2,
+     "after a unit separator"
+    ],
+    [
+     2,
+     "no-break space after check"
+    ]
+   ]
+  },
+  {
+   "name": "shell heredocs: 1<<3, <<<, <<-'EOF' and quoted end words",
+   "path": "tests/x_test.sh",
+   "side": "+",
+   "lines": [
+    "+x=$((1<<3))",
+    "+check \"after a shift\"",
+    "+cat <<<word",
+    "+check \"after a here-string\"",
+    "+read -r a <<< \"$b\"",
+    "+check \"after a quoted here-string\"",
+    "+cat <<<<FOUR",
+    "+check \"after four\"",
+    "+cat <<-'EOF'",
+    "+check \"in a dash heredoc\"",
+    "+\tEOF",
+    "+check \"after a tab-indented end word\"",
+    "+cat << \"QUOTED\"",
+    "+check \"in a quoted heredoc\"",
+    "+QUOTED\u00a0",
+    "+check \"after an end word with a no-break space\"",
+    "+cat <<END_2 > f; check \"on the opening line\"",
+    "+check \"in END_2\"",
+    "-END_2",
+    "+check \"still in END_2: a removed line does not end it\"",
+    " END_2",
+    "+check \"after END_2\"",
+    "+cat <<\u00dcn\u00ef",
+    "+check \"after a non-ASCII start\"",
+    "+cat <<_\u00dcn\u00ef",
+    "+check \"in a heredoc whose end word has non-ASCII\"",
+    "+_\u00dcn\u00ef",
+    "+check \"after it\"",
+    "+cat <<EOF",
+    "+check \"in EOF\"",
+    "+EOFX",
+    "+ EOF ",
+    "+check \"after a spaced end word\""
+   ],
+   "want": [
+    [
+     2,
+     "after a shift"
+    ],
+    [
+     2,
+     "after a here-string"
+    ],
+    [
+     2,
+     "after a quoted here-string"
+    ],
+    [
+     2,
+     "after four"
+    ],
+    [
+     2,
+     "after a tab-indented end word"
+    ],
+    [
+     2,
+     "after an end word with a no-break space"
+    ],
+    [
+     2,
+     "after END_2"
+    ],
+    [
+     2,
+     "after a non-ASCII start"
+    ],
+    [
+     2,
+     "after it"
+    ],
+    [
+     2,
+     "after a spaced end word"
+    ]
+   ]
+  },
+  {
+   "name": "heredocs only in .sh files",
+   "path": "x.test.ts",
+   "side": "+",
+   "lines": [
+    "+const s = `<<EOF`;",
+    "+it('after a heredoc-like line', () => {});"
+   ],
+   "want": [
+    [
+     3,
+     "after a heredoc-like line"
+    ]
+   ]
+  },
+  {
+   "name": "js: quotes, escapes and the lazy prefix",
+   "path": "x.test.js",
+   "side": "+",
+   "lines": [
+    "+it(\"double\", () => {});",
+    "+test('single', () => {});",
+    "+  it(`back`, () => {});",
+    "+it( 'spaced' , () => {});",
+    "+it(\"a \\' b\", () => {});",
+    "+test('a \\\" b', () => {});",
+    "+it(`holds an escaped \\` quote`, () => {});",
+    "+it(\"say 'hi' to `you`\", () => {});",
+    "+test('he said \"no\"', () => {});",
+    "+test(`mixed \"double\" and 'single'`, () => {});",
+    "+it(x) && it('second call', () => {});",
+    "+split('a'); it('after split', () => {});",
+    "+mytest('no'); test('yes', () => {});",
+    "+describe('d', () => { it('inner', () => {}); });",
+    "+foo.it('after a dot', () => {});",
+    "+it ('space before paren', () => {});",
+    "+it('unterminated",
+    "+it('ends in a backslash\\",
+    "+it('first unterminated, then' + it(\"second\"",
+    "+it(\"\", () => {});",
+    "+\u00efit('after a non-ASCII letter', () => {});",
+    "+_it('after an underscore', () => {});",
+    "+(it)('wrapped', () => {});",
+    "+it(\u00a0'after a no-break space', () => {});"
+   ],
+   "want": [
+    [
+     3,
+     "double"
+    ],
+    [
+     3,
+     "single"
+    ],
+    [
+     3,
+     "back"
+    ],
+    [
+     3,
+     "spaced"
+    ],
+    [
+     3,
+     "a \\' b"
+    ],
+    [
+     3,
+     "a \\\" b"
+    ],
+    [
+     3,
+     "holds an escaped \\` quote"
+    ],
+    [
+     3,
+     "say 'hi' to `you`"
+    ],
+    [
+     3,
+     "he said \"no\""
+    ],
+    [
+     3,
+     "mixed \"double\" and 'single'"
+    ],
+    [
+     3,
+     "second call"
+    ],
+    [
+     3,
+     "after split"
+    ],
+    [
+     3,
+     "yes"
+    ],
+    [
+     3,
+     "inner"
+    ],
+    [
+     3,
+     "after a dot"
+    ],
+    [
+     3,
+     "first unterminated, then"
+    ],
+    [
+     3,
+     ""
+    ],
+    [
+     3,
+     "after a no-break space"
+    ]
+   ]
+  },
+  {
+   "name": "js: a \\n in the line, which . does not cross",
+   "path": "x.test.js",
+   "side": "+",
+   "lines": [
+    "+x\nit('past a newline', () => {});",
+    "+it('a \\\nb', () => {}); it('next', () => {});",
+    "+it('spans\na newline', () => {});"
+   ],
+   "want": [
+    [
+     3,
+     "spans\na newline"
+    ]
+   ]
+  },
+  {
+   "name": "no kind",
+   "path": "README.md",
+   "side": "+",
+   "lines": [
+    "+func TestX(t *testing.T) {}",
+    "+check \"x\""
+   ],
+   "want": []
+  },
+  {
+   "name": "empty lines and other markers",
+   "path": "tests/x_test.sh",
+   "side": "+",
+   "lines": [
+    "",
+    "\\ No newline at end of file",
+    "+check \"kept\""
+   ],
+   "want": [
+    [
+     2,
+     "kept"
+    ]
+   ]
+  }
+ ],
+ "kind": [
+  {
+   "path": "",
+   "want": null
+  },
+  {
+   "path": "x_test.go",
+   "want": 0
+  },
+  {
+   "path": "a/b/x_test.go",
+   "want": 0
+  },
+  {
+   "path": "x_test.go.orig",
+   "want": null
+  },
+  {
+   "path": "x_test.go\n",
+   "want": 0
+  },
+  {
+   "path": "x_test.go\n\n",
+   "want": null
+  },
+  {
+   "path": "test.go",
+   "want": null
+  },
+  {
+   "path": "test_a.py",
+   "want": 1
+  },
+  {
+   "path": "pkg/test_a.py",
+   "want": 1
+  },
+  {
+   "path": "a_test.py",
+   "want": 1
+  },
+  {
+   "path": "pkg/a_test.py",
+   "want": 1
+  },
+  {
+   "path": "xtest_a.py",
+   "want": null
+  },
+  {
+   "path": "test_/a.py",
+   "want": null
+  },
+  {
+   "path": "tests/test_x.py",
+   "want": 1
+  },
+  {
+   "path": "tests/a_test.sh",
+   "want": 2
+  },
+  {
+   "path": "x/tests/a_test.sh",
+   "want": 2
+  },
+  {
+   "path": "mytests/a_test.sh",
+   "want": null
+  },
+  {
+   "path": "tests/sub/a_test.sh",
+   "want": null
+  },
+  {
+   "path": "tests/a_test.sh.bak",
+   "want": null
+  },
+  {
+   "path": "a_test.sh",
+   "want": null
+  },
+  {
+   "path": "tests/_test.sh",
+   "want": 2
+  },
+  {
+   "path": "a.test.js",
+   "want": 3
+  },
+  {
+   "path": "a.spec.tsx",
+   "want": 3
+  },
+  {
+   "path": "a.test.mjs",
+   "want": 3
+  },
+  {
+   "path": "a.test.cts",
+   "want": 3
+  },
+  {
+   "path": "a.test.jsx",
+   "want": 3
+  },
+  {
+   "path": "a.test.ts",
+   "want": 3
+  },
+  {
+   "path": "a.test.css",
+   "want": null
+  },
+  {
+   "path": "a.test.mtsx",
+   "want": 3
+  },
+  {
+   "path": "a.tests.js",
+   "want": null
+  },
+  {
+   "path": "x_test.go/a.test.js",
+   "want": 3
+  },
+  {
+   "path": "a.test.js\n",
+   "want": 3
+  }
+ ]
+}

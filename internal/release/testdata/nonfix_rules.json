@@ -1,0 +1,1191 @@
+{
+ "commits": {
+  "init": "1b49c0321d1fa9bceb200d004adffc2c569abdde",
+  "fixmain": "f5a512c7db229ac6bf950095638e51b2e6b6302c",
+  "decoy": "d91a2e5f27c1a62e585e24e35fe853809354182b",
+  "fix": "3134d613a5f5b366a04356b21fd4b71f92f14bc0",
+  "fixc": "e607c0111d90185a6df0789e7a8254745e5e9836",
+  "yes": "7ddb96cc4a3714b2f61aa3bd8122fe94ca022b0b",
+  "xport": "fcf145b8a93212903566ce925ad06792643e9010",
+  "ctl": "1b704dfd3adf2835179fcb96081fad8e814728a8",
+  "none": "bb402d8d61c8241fad97eeb7046166bdc909922d",
+  "pmaybe": "ad29f3e9d3becc4add912c5e4617723012cc6cf9",
+  "plisted": "a99c8e896c8dbb58fbbf43b5e6036145eb7a40ab",
+  "punlisted": "cf27a4ddc0a34d6635f66733913df26014cb03a4",
+  "pother": "60b317d1986a5c6fb4abaf501240221c0aac1ffc",
+  "prename": "994478d51d490fd58c9bf5dfa46037ba04d1133d",
+  "tests": "0d5a87c01e9c501fb2aef9eaa13fce7583ef8f6c",
+  "dependabot": "223ce2815e2c37125a3149cb2d55b0ca495a84ae",
+  "renovate": "86b747ba5a64bfa9086aa00c220f76465e284afb",
+  "botbad": "5c8edaf479d07e8750023107e60beea0e0b4a7a1",
+  "nopr": "b2193570a8523cfd7a06b8d31da1d025cd2b9b51",
+  "nostory": "691da6a37e03cab02343f072975f425f1ad0977d",
+  "fixport": "074a7ad741888756b3042a342c5240816ff212fd",
+  "moved-edit": "f825e4f81c6e2bd5afdfb486524c8a654aa20b7c",
+  "moved": "1bb1dbc007aa42c47e4a233fe436ce0f81cf2540",
+  "gone-rm": "f297db4cc8a2ab1db2118f1078194f1f73ec77a7",
+  "gone": "c8066b7b84d3e1170ecce76a4677e3bad63b7828",
+  "unmark-edit": "2ad3ed9947064e0fa693f951e896ec7a0076c382",
+  "unmark": "c9dfb89e680c94388fb72c9715b05e39eea84839",
+  "back-rm": "e0e7e0571aeb4ffbfd0bf0e8a2d85bd8a4caf329",
+  "back-add": "1b5101ddd759be74fdd3c33d4eba06c63ee28a27",
+  "back": "2d08d5c32a312287c448e7dfe65e25cd0718ca24",
+  "portmoved-edit": "8703010017eac55b390b403df13e65591c330ac3",
+  "portmoved": "3291d6729dff627c8108cd90b9f5755aa5191ea6"
+ },
+ "cases": [
+  {
+   "name": "fix-main build",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "init",
+   "to": "fixmain",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "init",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/fix-main-abc1234",
+     "commit": "fixmain",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "fixmain",
+     "base": "init",
+     "parent": "init",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "fix-main decoy slug",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "fixmain",
+   "to": "decoy",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "fixmain",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/fix-main-docs",
+     "commit": "decoy",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "decoy",
+     "base": "fixmain",
+     "parent": "fixmain",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "d91a2e5 #2 story/fix-main-docs: no docs/stories/fix-main-docs.md before the merge"
+   ],
+   "keep": true
+  },
+  {
+   "name": "fix true",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "decoy",
+   "to": "fix",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "decoy",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-fix",
+     "commit": "fix",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "fix",
+     "base": "decoy",
+     "parent": "decoy",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "fix true with a comment and trailing blanks",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "fix",
+   "to": "fixc",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "fix",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-fixc",
+     "commit": "fixc",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "fixc",
+     "base": "fix",
+     "parent": "fix",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "fix yes",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "fixc",
+   "to": "yes",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "fixc",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-yes",
+     "commit": "yes",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "yes",
+     "base": "fixc",
+     "parent": "fixc",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "7ddb96c #2 story/s-yes: docs/stories/s-yes.md had fix: yes before the merge, not true"
+   ],
+   "keep": true
+  },
+  {
+   "name": "fix x with port true in the own repo",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "yes",
+   "to": "xport",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "yes",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-xport",
+     "commit": "xport",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "xport",
+     "base": "yes",
+     "parent": "yes",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "fcf145b #2 story/s-xport: docs/stories/s-xport.md had fix: x before the merge, not true"
+   ],
+   "keep": true
+  },
+  {
+   "name": "fix with a control byte",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "xport",
+   "to": "ctl",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "xport",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-ctl",
+     "commit": "ctl",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "ctl",
+     "base": "xport",
+     "parent": "xport",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "1b704df #2 story/s-ctl: docs/stories/s-ctl.md had fix: ab before the merge, not true"
+   ],
+   "keep": true
+  },
+  {
+   "name": "no fix outside the own repo",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "ctl",
+   "to": "none",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "ctl",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-none",
+     "commit": "none",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "none",
+     "base": "ctl",
+     "parent": "ctl",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "bb402d8 #2 story/s-none: docs/stories/s-none.md had no fix: true before the merge"
+   ],
+   "keep": true
+  },
+  {
+   "name": "no fix or port in the own repo",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "ctl",
+   "to": "none",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "ctl",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-none",
+     "commit": "none",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "none",
+     "base": "ctl",
+     "parent": "ctl",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "bb402d8 #2 story/s-none: docs/stories/s-none.md had no fix: true or port: true before the merge"
+   ],
+   "keep": true
+  },
+  {
+   "name": "port maybe in the own repo",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "none",
+   "to": "pmaybe",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "none",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-pmaybe",
+     "commit": "pmaybe",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "pmaybe",
+     "base": "none",
+     "parent": "none",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "ad29f3e #2 story/s-pmaybe: docs/stories/s-pmaybe.md had port: maybe before the merge, not true"
+   ],
+   "keep": true
+  },
+  {
+   "name": "port true listed",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "pmaybe",
+   "to": "plisted",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "pmaybe",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-port",
+     "commit": "plisted",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "plisted",
+     "base": "pmaybe",
+     "parent": "pmaybe",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "port true outside the own repo",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "pmaybe",
+   "to": "plisted",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "pmaybe",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-port",
+     "commit": "plisted",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "plisted",
+     "base": "pmaybe",
+     "parent": "pmaybe",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "a99c8e8 #2 story/s-port: docs/stories/s-port.md had no fix: true before the merge"
+   ],
+   "keep": true
+  },
+  {
+   "name": "port true unlisted",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "plisted",
+   "to": "punlisted",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "plisted",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-port",
+     "commit": "punlisted",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "punlisted",
+     "base": "plisted",
+     "parent": "plisted",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "cf27a4d #2 story/s-port: port: true, but it changes tests/unlisted_test.sh, not in docs/stories/s-port.md's touches before the merge"
+   ],
+   "keep": true
+  },
+  {
+   "name": "port true, a tests file only another repo's entry names",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "punlisted",
+   "to": "pother",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "punlisted",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-port",
+     "commit": "pother",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "pother",
+     "base": "punlisted",
+     "parent": "punlisted",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "60b317d #2 story/s-port: port: true, but it changes tests/other_test.sh, not in docs/stories/s-port.md's touches before the merge"
+   ],
+   "keep": true
+  },
+  {
+   "name": "port true, a rename's old side unlisted",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "pother",
+   "to": "prename",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "pother",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-port",
+     "commit": "prename",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "prename",
+     "base": "pother",
+     "parent": "pother",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "994478d #2 story/s-port: port: true, but it changes tests/ren_old_test.sh, not in docs/stories/s-port.md's touches before the merge"
+   ],
+   "keep": true
+  },
+  {
+   "name": "port true, touches cannot be read",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "pmaybe",
+   "to": "plisted",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "pmaybe",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-port",
+     "commit": "plisted",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "plisted",
+     "base": "pmaybe",
+     "parent": "pmaybe",
+     "pr": 2
+    }
+   ],
+   "touches_fails": true,
+   "want": [
+    "a99c8e8 #2 story/s-port: port: true, but git cannot list the tests/ files it changes, or docs/stories/s-port.md's touches cannot be read"
+   ],
+   "keep": false
+  },
+  {
+   "name": "tests-only own",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "prename",
+   "to": "tests",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "prename",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "feature/tests",
+     "commit": "tests",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "tests",
+     "base": "prename",
+     "parent": "prename",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "tests-only outside the own repo",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "prename",
+   "to": "tests",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "prename",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "feature/tests",
+     "commit": "tests",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "tests",
+     "base": "prename",
+     "parent": "prename",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "0d5a87c #2 feature/tests: not a story or fix-main branch"
+   ],
+   "keep": true
+  },
+  {
+   "name": "tests-only own, upper-case owner",
+   "repo": "O/R",
+   "plugin_repo": "o/r",
+   "from": "prename",
+   "to": "tests",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "prename",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "feature/tests",
+     "commit": "tests",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "tests",
+     "base": "prename",
+     "parent": "prename",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "tests-only own, plugin repo fails",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "prename",
+   "to": "tests",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "prename",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "feature/tests",
+     "commit": "tests",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "tests",
+     "base": "prename",
+     "parent": "prename",
+     "pr": 2
+    }
+   ],
+   "plugin_fails": true,
+   "want": [
+    "0d5a87c #2 feature/tests: not a story or fix-main branch"
+   ],
+   "keep": true
+  },
+  {
+   "name": "dependabot",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "tests",
+   "to": "dependabot",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "tests",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "dependabot/go_modules/x",
+     "commit": "dependabot",
+     "author": "app/dependabot"
+    }
+   ],
+   "rows": [
+    {
+     "change": "dependabot",
+     "base": "tests",
+     "parent": "tests",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "dependabot branch by a user",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "tests",
+   "to": "dependabot",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "tests",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "dependabot/go_modules/x",
+     "commit": "dependabot",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "dependabot",
+     "base": "tests",
+     "parent": "tests",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "223ce28 #2 dependabot/go_modules/x: not a story or fix-main branch"
+   ],
+   "keep": true
+  },
+  {
+   "name": "dependabot author on a renovate branch",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "tests",
+   "to": "dependabot",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "tests",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "renovate/x",
+     "commit": "dependabot",
+     "author": "app/dependabot"
+    }
+   ],
+   "rows": [
+    {
+     "change": "dependabot",
+     "base": "tests",
+     "parent": "tests",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "223ce28 #2 renovate/x: not a story or fix-main branch"
+   ],
+   "keep": true
+  },
+  {
+   "name": "dependabot prefix alone",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "tests",
+   "to": "dependabot",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "tests",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "dependabot/",
+     "commit": "dependabot",
+     "author": "app/dependabot"
+    }
+   ],
+   "rows": [
+    {
+     "change": "dependabot",
+     "base": "tests",
+     "parent": "tests",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "223ce28 #2 dependabot/: not a story or fix-main branch"
+   ],
+   "keep": true
+  },
+  {
+   "name": "renovate",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "dependabot",
+   "to": "renovate",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "dependabot",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "renovate/web",
+     "commit": "renovate",
+     "author": "app/renovate"
+    }
+   ],
+   "rows": [
+    {
+     "change": "renovate",
+     "base": "dependabot",
+     "parent": "dependabot",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "bot bump changing a file that is no pin",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "renovate",
+   "to": "botbad",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "renovate",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "dependabot/go_modules/y",
+     "commit": "botbad",
+     "author": "app/dependabot"
+    }
+   ],
+   "rows": [
+    {
+     "change": "botbad",
+     "base": "renovate",
+     "parent": "renovate",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "5c8edaf #2 dependabot/go_modules/y: not a story or fix-main branch"
+   ],
+   "keep": true
+  },
+  {
+   "name": "no story branch",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "nopr",
+   "to": "nostory",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "nopr",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "feature/ns",
+     "commit": "nostory",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "nostory",
+     "base": "nopr",
+     "parent": "nopr",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "691da6a #2 feature/ns: not a story or fix-main branch"
+   ],
+   "keep": true
+  },
+  {
+   "name": "fix true and port true outside the own repo",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "nostory",
+   "to": "fixport",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "nostory",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-fixport",
+     "commit": "fixport",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "fixport",
+     "base": "nostory",
+     "parent": "nostory",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": true
+  },
+  {
+   "name": "no merged PR",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "botbad",
+   "to": "nopr",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "botbad",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "nopr",
+     "base": "botbad",
+     "parent": "botbad",
+     "pr": 0
+    }
+   ],
+   "want": [
+    "b219357: no merged PR has this commit"
+   ],
+   "keep": false
+  },
+  {
+   "name": "base not known",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "decoy",
+   "to": "fix",
+   "prs": [
+    {
+     "number": 2,
+     "head": "story/s-fix",
+     "commit": "fix",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "fix",
+     "base": "-",
+     "parent": "decoy",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "3134d61 #2 story/s-fix: its base is not known: d91a2e5 is no listed PR's commit"
+   ],
+   "keep": false
+  },
+  {
+   "name": "story file moved",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "fixport",
+   "to": "moved",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "fixport",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-moved",
+     "commit": "moved",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "moved",
+     "base": "fixport",
+     "parent": "moved-edit",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "1bb1dbc #2 story/s-moved: docs/stories/s-moved.md changed between 074a7ad and the merge"
+   ],
+   "keep": false
+  },
+  {
+   "name": "story file deleted before the merge",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "moved",
+   "to": "gone",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "moved",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-gone",
+     "commit": "gone",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "gone",
+     "base": "moved",
+     "parent": "gone-rm",
+     "pr": 2
+    }
+   ],
+   "want": [],
+   "keep": false
+  },
+  {
+   "name": "no fix at the last listed PR",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "gone",
+   "to": "unmark",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "gone",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-unmark",
+     "commit": "unmark",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "unmark",
+     "base": "gone",
+     "parent": "unmark-edit",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "c9dfb89 #2 story/s-unmark: docs/stories/s-unmark.md had no fix: true at c8066b7, the last listed PR before it"
+   ],
+   "keep": false
+  },
+  {
+   "name": "story file deleted and added back",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "from": "unmark",
+   "to": "back",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "unmark",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-back",
+     "commit": "back",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "back",
+     "base": "unmark",
+     "parent": "back-add",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "2d08d5c #2 story/s-back: docs/stories/s-back.md changed between c9dfb89 and the merge"
+   ],
+   "keep": false
+  },
+  {
+   "name": "port true story file moved",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "from": "back",
+   "to": "portmoved",
+   "prs": [
+    {
+     "number": 1,
+     "head": "story/prev",
+     "commit": "back",
+     "author": "t"
+    },
+    {
+     "number": 2,
+     "head": "story/s-portmoved",
+     "commit": "portmoved",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "portmoved",
+     "base": "back",
+     "parent": "portmoved-edit",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "3291d67 #2 story/s-portmoved: docs/stories/s-portmoved.md changed between 2d08d5c and the merge"
+   ],
+   "keep": false
+  },
+  {
+   "name": "shallow clone's edge",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "shallow": true,
+   "from": "portmoved-edit",
+   "to": "portmoved",
+   "prs": [
+    {
+     "number": 2,
+     "head": "story/s-portmoved",
+     "commit": "portmoved",
+     "author": "t"
+    }
+   ],
+   "rows": [
+    {
+     "change": "portmoved",
+     "base": "-",
+     "parent": "-",
+     "pr": 2
+    }
+   ],
+   "want": [
+    "3291d67 #2 story/s-portmoved: git cannot read the commit before it"
+   ],
+   "keep": false
+  }
+ ]
+}
