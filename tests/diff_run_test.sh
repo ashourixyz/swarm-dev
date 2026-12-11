@@ -104,40 +104,42 @@ else bad "resend_backlog compares clean while a swarm.sh conduct --backlog runs"
 kill "${DECOY}" 2>/dev/null || true; wait "${DECOY}" 2>/dev/null || true
 
 # (2) One change to b at a time.
-NEXT_ARM='    next)   timed next next_report ;;'
-arm() { printf '    next)   timed next next_report; %s ;;' "$1"; }
-mutate "${B}" bin/lib/board.sh 'echo "done"; echo "nothing is open' 'echo "dune"; echo "nothing is open'
-expect "one byte of stdout" next "next stdout;"
-mutate "${B}" bin/lib/board.sh 'echo "done"; echo "nothing is open' 'echo "done" >&2; echo "nothing is open'
-expect "a stdout line moved to stderr" next "next stderr;next stdout;"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'exit 3')"
-expect "a changed exit code" next "next exit;"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm ': > "${PROJECT_DIR}/.swarm/extra"')"
-expect "one extra file" next "next files;"
+# Each change is to status: its arm and its own Agents: line stay in bash while next moves to the binary.
+STATUS_ARM='    status) timed status status_report "${1:-}" ;;'
+arm() { printf '    status) timed status status_report "${1:-}"; %s ;;' "$1"; }
+AGENTS_LINE='echo "Agents: not inside herdr, so their states are not available"; fi'
+mutate "${B}" bin/lib/merge.sh "${AGENTS_LINE}" 'echo "Agentz: not inside herdr, so their states are not available"; fi'
+expect "one byte of stdout" status "status stdout;"
+mutate "${B}" bin/lib/merge.sh "${AGENTS_LINE}" 'echo "Agents: not inside herdr, so their states are not available" >&2; fi'
+expect "a stdout line moved to stderr" status "status stderr;status stdout;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'exit 3')"
+expect "a changed exit code" status "status exit;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm ': > "${PROJECT_DIR}/.swarm/extra"')"
+expect "one extra file" status "status files;"
 mutate "${B}" bin/swarm.sh "'%s\t%s\t%d.%03d\t%s\n'" "'%s\t%s\t%d,%03d\t%s\n'"
-expect "one byte of a file both write (run-times.tsv's seconds, past their mask's shape)" next "next files;"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'rm -f "${RUN_TIMES_LOG}"')"
-expect "a written file deleted" next "next files;"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'rm -f "${CONFIG_FILE}"')"
-expect "a built file deleted" next "next files;"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" '    next)   timed nexu next_report ;;'
-expect "a run-times.tsv row's command column changed" next "next files;"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" '    next)   next_report ;;'
-expect "a run-times.tsv row missing" next "next files;"
+expect "one byte of a file both write (run-times.tsv's seconds, past their mask's shape)" status "status files;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'rm -f "${RUN_TIMES_LOG}"')"
+expect "a written file deleted" status "status files;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'rm -f "${CONFIG_FILE}"')"
+expect "a built file deleted" status "status files;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" '    status) timed statuz status_report "${1:-}" ;;'
+expect "a run-times.tsv row's command column changed" status "status files;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" '    status) status_report "${1:-}" ;;'
+expect "a run-times.tsv row missing" status "status files;"
 # swarm.sh's own gh-shim logs the call to .swarm/gh-calls.tsv, a file a's run does not write.
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'gh api extra > /dev/null 2>&1 || true')"
-expect "one extra gh call" next "next calls:fg;next files;"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm '"${HERDR_BIN_PATH}" agent list > /dev/null 2>&1 || true')"
-expect "one extra herdr call" next "next calls:fg;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'gh api extra > /dev/null 2>&1 || true')"
+expect "one extra gh call" status "status calls:fg;status files;"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm '"${HERDR_BIN_PATH}" agent list > /dev/null 2>&1 || true')"
+expect "one extra herdr call" status "status calls:fg;"
 
 # (3) Two different time stamps on one stderr line compare clean; one byte more on that line is red.
-mutate "${A}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'echo "at 2027-12-31T23:59:59Z: x" >&2')"
-if run 0 "${A}" "${B}" next > "${ROOT}/why"; then ok "a time stamp is masked"; else bad "a time stamp is masked" "$(cat "${ROOT}/why")"; fi
+mutate "${A}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2027-12-31T23:59:59Z: x" >&2')"
+if run 0 "${A}" "${B}" status > "${ROOT}/why"; then ok "a time stamp is masked"; else bad "a time stamp is masked" "$(cat "${ROOT}/why")"; fi
 restore
-mutate "${A}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm 'echo "at 2027-12-31T23:59:59Z: y" >&2')"
-expect "a one-byte change on a masked time stamp's line" next "next stderr;"
+mutate "${A}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2026-01-01T00:00:00Z: x" >&2')"
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm 'echo "at 2027-12-31T23:59:59Z: y" >&2')"
+expect "a one-byte change on a masked time stamp's line" status "status stderr;"
 
 # Fixtures of this test's own, in a's checkout: diff_run.sh loads them by its glob.
 cat > "${A}/tests/diff_fixtures_probe.sh" <<'FX'
@@ -226,12 +228,12 @@ else bad "a tree path with a space is replaced in a logged call" "$(cat "${ROOT}
 if run 0 "${A}" "${B}" probe_env > "${ROOT}/why"; then ok "the run's own paths in a written file compare clean"
 else bad "the run's own paths in a written file compare clean" "$(cat "${ROOT}/why")"; fi
 
-# A copy whose swarm.sh next starts 300 sleeps: the run kills its group once it passes --max-procs,
+# A copy whose swarm.sh status starts 300 sleeps: the run kills its group once it passes --max-procs,
 # and names it. The sleeps' pids are in ${B}/pids, so this checks each is gone, and kills any left
 # (they are in the command's own group, which the EXIT trap's stop_test_group does not reach).
-mutate "${B}" bin/swarm.sh "${NEXT_ARM}" "$(arm "for i in \$(seq 300); do sleep 31.5 & echo \$! >> '${B}/pids'; done; wait")"
-if run 1 --max-procs 100 "${A}" "${B}" next > "${ROOT}/why" \
-  && grep -qE '^RUNAWAY next \(b\): more than 100 processes in its group; killed; it ran: .*sleep 31.5' "${ROOT}/out"; then
+mutate "${B}" bin/swarm.sh "${STATUS_ARM}" "$(arm "for i in \$(seq 300); do sleep 31.5 & echo \$! >> '${B}/pids'; done; wait")"
+if run 1 --max-procs 100 "${A}" "${B}" status > "${ROOT}/why" \
+  && grep -qE '^RUNAWAY status \(b\): more than 100 processes in its group; killed; it ran: .*sleep 31.5' "${ROOT}/out"; then
   ok "a copy's swarm.sh that forks past --max-procs is killed and named"
 else bad "a copy's swarm.sh that forks past --max-procs is killed and named" "$(cat "${ROOT}/why")"; fi
 restore

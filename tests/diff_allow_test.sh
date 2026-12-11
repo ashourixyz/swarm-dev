@@ -13,7 +13,7 @@
 # scripts/allow/ parses, and a malformed one, or a stray file, added on a copy is red. (6) --draft's
 # hunks, pasted into an entry, cover every difference they print: a changed, an inserted and a
 # removed line, a line that gains or keeps no newline, an exit code, a new, an empty, a changed and a deleted file,
-# a gh call, and next's own run with an extra gh call that swarm.sh's gh-shim logs.
+# a gh call, and status's own run with an extra gh call that swarm.sh's gh-shim logs.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -169,20 +169,20 @@ else bad "a stray file added on a copy is red" "exit ${rc}"; fi
 # start, one removed, the last line's newline dropped), stderr (the second of two x lines removed, which
 # the hunk must name by the line before it), the exit code, the files (one new, one
 # empty, one deleted, and one whose last line, with no newline on either side, changed) and the gh
-# calls; and next calls gh once more.
+# calls; and status calls gh once more (its arm, which stays in bash while next moves to the binary).
 probe 'printf "head\nkeep\nold\nx\nx\nend\n"; printf "a\nx\nb\nx\n" >&2; printf "k1\nk2" > kept; echo gone > gone; exit 0' \
   'printf "first\nhead\nkeep\nnew\nx\nend"; printf "a\nx\nb\n" >&2; printf "k1\nK2" > kept; echo n > made; : > empty; gh api extra > /dev/null 2>&1; exit 3'
-NEXT_ARM='    next)   timed next next_report ;;'
+STATUS_ARM='    status) timed status status_report "${1:-}" ;;'
 cp "${B}/bin/swarm.sh" "${ROOT}/swarm.sh.orig"
-perl -pi -e 's/\Q'"${NEXT_ARM}"'\E/    next)   timed next next_report; gh api extra > \/dev\/null 2>&1 || true ;;/' "${B}/bin/swarm.sh"
-grep -qF 'gh api extra' "${B}/bin/swarm.sh" || { echo "FAIL the next arm is not in bin/swarm.sh"; exit 1; }
-if run 1 --draft "${A}" "${B}" probe next > "${ROOT}/why"; then
+DR_OLD="${STATUS_ARM}" DR_NEW="${STATUS_ARM% ;;}; gh api extra > /dev/null 2>&1 || true ;;" perl -pi -e 's/\Q$ENV{DR_OLD}\E/$ENV{DR_NEW}/' "${B}/bin/swarm.sh"
+grep -qF 'gh api extra' "${B}/bin/swarm.sh" || { echo "FAIL the status arm is not in bin/swarm.sh"; exit 1; }
+if run 1 --draft "${A}" "${B}" probe status > "${ROOT}/why"; then
   awk '/^DIFF /{p=0} /^## /{p=1} p' "${ROOT}/out" > "${ROOT}/draft"
   got="$(sed -n 's/^DIFF //p' "${ROOT}/out" | LC_ALL=C sort | tr '\n' ';')"
-  want="next calls:fg;next file:<root>/proj/.swarm/gh-calls.tsv;next files;probe calls:fg;probe exit;probe file:<root>/empty;probe file:<root>/gone;probe file:<root>/kept;probe file:<root>/made;probe files;probe stderr;probe stdout;"
+  want="probe calls:fg;probe exit;probe file:<root>/empty;probe file:<root>/gone;probe file:<root>/kept;probe file:<root>/made;probe files;probe stderr;probe stdout;status calls:fg;status file:<root>/proj/.swarm/gh-calls.tsv;status files;"
   if [[ "${got}" == "${want}" ]]; then ok "--draft names each difference"; else bad "--draft names each difference" "DIFF lines '${got}', not '${want}'"; fi
   entry 1 drafted 7 "$(cat "${ROOT}/draft")"
-  expect "--draft's hunks, as an entry, cover every difference" 0 "same next" --stage 1 "${A}" "${B}" probe next
+  expect "--draft's hunks, as an entry, cover every difference" 0 "same status" --stage 1 "${A}" "${B}" probe status
   if grep -qxF "same probe" "${ROOT}/out"; then ok "probe compares the same once its drafted hunks apply"
   else bad "probe compares the same once its drafted hunks apply" "no 'same probe'"; fi
 else bad "--draft names each difference" "$(cat "${ROOT}/why")"; fi
