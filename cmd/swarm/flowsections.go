@@ -11,7 +11,8 @@ import (
 )
 
 func init() {
-	// bash's flow_sections (bin/lib/reports.sh) runs it for swarm.sh flow.
+	// The differential run's flow runner fixtures run it (tests/diff_fixtures_flow_runner.sh). swarm.sh
+	// flow runs sections.RunFlow in its own process (cmd/swarm/flow.go).
 	register("_flow-sections", entry{needsFrame: true, run: flowSections})
 }
 

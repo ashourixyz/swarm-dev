@@ -19,7 +19,7 @@ func init() {
 	Register(FlowRunner, flowReviewLoopsName, Section{Run: flowReviewLoops})
 }
 
-// flowReviewLoopsEnvLadder is escalate_ladder, as bin/lib/reports.sh's flow_sections sets it: the
+// flowReviewLoopsEnvLadder is escalate_ladder, as internal/flow's Context sets it: the
 // models a struggling build steps up through, its last the top rung.
 const flowReviewLoopsEnvLadder = "SWARM_LADDER"
 
