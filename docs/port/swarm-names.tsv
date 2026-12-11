@@ -93,6 +93,7 @@ SWARM_RECONCILE_WAIT	setting	bin/lib/board.sh
 SWARM_RECORD	handoff	bin/lib/agents.sh
 SWARM_RELEASE_WAIT	setting	bin/lib/merge.sh
 SWARM_REMOVE_WAIT	setting	bin/lib/board.sh
+SWARM_REPORT_AGENTS_FILE	handoff	bin/lib/merge.sh cmd/swarm/next_arms.go
 SWARM_REPORT_CACHE_SECONDS	setting	bin/lib/merge.sh
 SWARM_REPORT_END	handoff	bin/lib/merge.sh cmd/swarm/status_agents.go
 SWARM_REPORT_SECONDS	setting	bin/lib/merge.sh
