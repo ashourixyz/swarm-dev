@@ -1407,6 +1407,7 @@ to the steps after it. An epic on the board whose `stage:` is not
 release only when `next` prints it. A board where no epic has `stage:`
 reads no stages, so its release is a patch or a minor, as above. So does a
 board outside the project's repo, since git can't list its deleted epics.
+When `next` cannot read an epic or story file on the board, it names no release, and its `release-held:` line says which read failed.
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the
