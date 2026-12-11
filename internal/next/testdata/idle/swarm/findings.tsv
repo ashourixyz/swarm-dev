@@ -1,0 +1,11 @@
+2099-01-01	bug	https://github.com/o/r/pull/1	first finding	declined	codex	out-of-scope	1
+2099-01-02	docs	https://github.com/o/r/pull/2	second finding	declined	codex	deferred	1
+2099-01-03	bug	https://github.com/o/r/pull/3	a held finding	declined	codex	out-of-scope	1
+2099-01-04	test	https://github.com/o/r/pull/4	fourth finding	declined	codex	out-of-scope	1
+2099-01-05	bug	https://github.com/o/r/pull/5	a nit	declined	codex	nit	1
+2099-01-06	bug	https://github.com/o/r/pull/6	sixth finding	declined	codex	deferred	1
+2099-01-07	bug	https://github.com/o/r/pull/7	first finding	fixed	codex		1
+2099-01-08	bug	https://github.com/o/r/pull/8	eighth finding	declined	codex	out-of-scope	1
+2099-01-09	bug	https://github.com/o/r/pull/9	ninth finding	declined	codex	out-of-scope	1
+2099-01-10	bug	https://github.com/o/r/pull/10	tenth finding	declined	codex	deferred	1
+2000-01-01	bug	https://github.com/o/r/pull/11	an old finding	declined	codex	out-of-scope	1
