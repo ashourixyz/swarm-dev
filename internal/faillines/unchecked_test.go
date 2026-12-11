@@ -1,0 +1,177 @@
+package faillines
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// uncheckedURL is the PR every case's lines name.
+const uncheckedURL = "https://github.com/o/r/pull/7"
+
+// uncheckedDiff joins a diff's lines, one a line.
+func uncheckedDiff(lines ...string) string { return strings.Join(lines, "\n") + "\n" }
+
+// uncheckedLine is the line Unchecked gives for name.
+func uncheckedLine(name string) string {
+	return "  rules-unchecked: " + name + " has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked " + uncheckedURL + " …)"
+}
+
+// uncheckedCase is one PR and the tests Unchecked must list for it, in order.
+type uncheckedCase struct {
+	why  string
+	pr   PR
+	want []string
+}
+
+// uncheckedGoFile is a diff that adds a Go test file with TestMain, TestAdd and TestSub.
+var uncheckedGoFile = uncheckedDiff(
+	"diff --git a/foo_test.go b/foo_test.go",
+	"--- /dev/null",
+	"+++ b/foo_test.go",
+	"@@ -0,0 +1,4 @@",
+	"+package foo",
+	"+func TestMain(m *testing.M) { os.Exit(m.Run()) }",
+	"+func TestAdd(t *testing.T) {}",
+	"+func TestSub(t *testing.T) {}",
+)
+
+// uncheckedNewSh is a diff that creates tests/new_test.sh with two checks.
+var uncheckedNewSh = uncheckedDiff(
+	"diff --git a/tests/new_test.sh b/tests/new_test.sh",
+	"new file mode 100755",
+	"--- /dev/null",
+	"+++ b/tests/new_test.sh",
+	"@@ -0,0 +1,3 @@",
+	"+#!/usr/bin/env bash",
+	`+check "first check" 1 1`,
+	`+check "second check" 1 1`,
+)
+
+// uncheckedCases are Unchecked's rules one at a time, each case's why the regression it catches.
+var uncheckedCases = []uncheckedCase{
+	{"if TestMain counts as a test, or a FAIL line stops covering its test, this goes red",
+		PR{Diff: uncheckedGoFile, Body: "Proofs:\n    --- FAIL: TestAdd (0.00s)", URL: uncheckedURL},
+		[]string{uncheckedLine("TestSub")}},
+	{"if a line without FAIL counts as a proof, this goes red",
+		PR{Diff: uncheckedGoFile, Body: "TestAdd and TestSub were run by hand", URL: uncheckedURL},
+		[]string{uncheckedLine("TestAdd"), uncheckedLine("TestSub")}},
+	{"if a test a removed test line names stops being exempt, this goes red",
+		PR{Diff: uncheckedDiff(
+			"diff --git a/foo_test.go b/foo_test.go",
+			"--- a/foo_test.go",
+			"+++ b/foo_test.go",
+			"@@ -1,2 +1,2 @@",
+			" package foo",
+			"-func TestOld(t *testing.T) {}",
+			"+func TestOld(t *testing.T) { t.Parallel() }",
+		), URL: uncheckedURL},
+		nil},
+	{"if a test name a removed line has in another file stops being exempt (a moved test), this goes red",
+		PR{Diff: uncheckedDiff(
+			"diff --git a/a_test.go b/a_test.go",
+			"--- a/a_test.go",
+			"+++ b/a_test.go",
+			"@@ -1,1 +1,2 @@",
+			" package a",
+			"+func TestMoved(t *testing.T) {}",
+			"diff --git a/b_test.go b/b_test.go",
+			"--- a/b_test.go",
+			"+++ b/b_test.go",
+			"@@ -1,2 +1,1 @@",
+			" package a",
+			"-func TestMoved(t *testing.T) {}",
+		), URL: uncheckedURL},
+		nil},
+	{"if a new tests/*_test.sh file stops being one test, named by its path, this goes red",
+		PR{Diff: uncheckedNewSh, Body: "no proofs", URL: uncheckedURL},
+		[]string{uncheckedLine("tests/new_test.sh")}},
+	{"if a FAIL line with the new file's bare name stops covering it, this goes red",
+		PR{Diff: uncheckedNewSh, Body: "FAIL new_test.sh 3s", URL: uncheckedURL},
+		nil},
+	{"if a FAIL line naming one of a new file's checks stops covering the file, this goes red",
+		PR{Diff: uncheckedNewSh, Body: "FAIL second check: want 'yes'", URL: uncheckedURL},
+		nil},
+	{"if a test a stacked parent adds in the same file counts as the PR's own, or its file as new, this goes red",
+		PR{
+			Diff: uncheckedDiff(
+				"diff --git a/foo_test.go b/foo_test.go",
+				"--- a/foo_test.go",
+				"+++ b/foo_test.go",
+				"@@ -1,1 +1,3 @@",
+				" package foo",
+				"+func TestParent(t *testing.T) {}",
+				"+func TestChild(t *testing.T) {}",
+				"diff --git a/bar_test.go b/bar_test.go",
+				"--- a/bar_test.go",
+				"+++ b/bar_test.go",
+				"@@ -1,1 +1,2 @@",
+				" package foo",
+				"+func TestParent(t *testing.T) {}",
+				"diff --git a/tests/p_test.sh b/tests/p_test.sh",
+				"--- /dev/null",
+				"+++ b/tests/p_test.sh",
+				"@@ -0,0 +1,2 @@",
+				`+check "parent check" 1 1`,
+				`+check "child check" 1 1`,
+			),
+			Parents: uncheckedDiff(
+				"diff --git a/foo_test.go b/foo_test.go",
+				"--- a/foo_test.go",
+				"+++ b/foo_test.go",
+				"@@ -1,1 +1,2 @@",
+				" package foo",
+				"+func TestParent(t *testing.T) {}",
+				"diff --git a/tests/p_test.sh b/tests/p_test.sh",
+				"--- /dev/null",
+				"+++ b/tests/p_test.sh",
+				"@@ -0,0 +1,1 @@",
+				`+check "parent check" 1 1`,
+			),
+			URL: uncheckedURL,
+		},
+		[]string{uncheckedLine("TestChild"), uncheckedLine("TestParent"), uncheckedLine("child check")}},
+	{"if a name added in two files is listed twice, this goes red",
+		PR{Diff: uncheckedDiff(
+			"diff --git a/a_test.go b/a_test.go",
+			"--- a/a_test.go",
+			"+++ b/a_test.go",
+			"@@ -1,1 +1,2 @@",
+			" package a",
+			"+func TestTwice(t *testing.T) {}",
+			"diff --git a/b_test.go b/b_test.go",
+			"--- a/b_test.go",
+			"+++ b/b_test.go",
+			"@@ -1,1 +1,2 @@",
+			" package b",
+			"+func TestTwice(t *testing.T) {}",
+		), URL: uncheckedURL},
+		[]string{uncheckedLine("TestTwice")}},
+	{"if a file that is no test file has its funcs read as tests, this goes red",
+		PR{Diff: uncheckedDiff(
+			"diff --git a/foo.go b/foo.go",
+			"--- a/foo.go",
+			"+++ b/foo.go",
+			"@@ -1,1 +1,2 @@",
+			" package foo",
+			"+func TestLooksLikeATest() {}",
+		), URL: uncheckedURL},
+		nil},
+}
+
+func TestUnchecked(t *testing.T) {
+	for _, c := range uncheckedCases {
+		if got := Unchecked(c.pr); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got  %q\n want %q", c.why, got, c.want)
+		}
+	}
+}
+
+// If Splitlines stops cutting a message as str.splitlines does (\r\n as one break, no empty last
+// line), a note's first line is wrong, and this goes red.
+func TestSplitlines(t *testing.T) {
+	got := Splitlines("first\r\nsecond\u2028third\n")
+	if want := []string{"first", "second", "third"}; !slices.Equal(got, want) {
+		t.Errorf("Splitlines: got %q, want %q", got, want)
+	}
+}

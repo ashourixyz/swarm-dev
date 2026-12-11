@@ -87,8 +87,10 @@ dropped-lines	1	a merge dropped a line of the base; prints each line	bin/lib/mer
 dropped-lines	2	bad argument, git too old, or the PR head moved; says why	bin/lib/merge.sh:dropped_lines	tests/dropped_lines_test.sh
 dropped-lines	2	any stop that is no dropped line, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
 features	0	prints that features moved into flow's features section	bin/swarm.sh:main	tests/removed_test.sh
-findings	0	the PR's findings were printed	bin/swarm.sh:main	tests/fail_lines_test.sh
-findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the PR	bin/lib/reports.sh:findings	none
+findings	0	the PR's findings were printed	cmd/swarm/findings.go:findingsRun	tests/fail_lines_test.sh
+findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the PR	internal/findings/findings.go:Run	fx_findings_bad,internal/findings/findings_test.go
+findings	1	a run's notes, the alerts or the PR body cannot be read	internal/findings/findings.go:Run	internal/findings/findings_test.go
+findings	1	a missing or empty <repo> or <pr>	cmd/swarm/findings.go:findingsRun	fx_findings_bad,cmd/swarm/findings_test.go
 finish	0	the finished story, epic or HLD was taken off the board	bin/swarm.sh:main	tests/board_pr_kinds_test.sh,tests/pr_removes_story_test.sh
 finish	1	bad slug, no such item, or an HLD that is not finished; says why	bin/lib/board.sh:finish_item	tests/pr_removes_story_test.sh
 flow	0	the report printed	bin/swarm.sh:main	tests/review_yield_test.sh
