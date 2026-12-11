@@ -165,6 +165,7 @@ tests/select_tests_test.sh	text	rewrite-from-outside	retired-with: bash-retired	
 tests/skill_test.sh	text	rewrite-from-outside	skill_test reads the command names from the Go dispatch table as well as the bash, and fails when it finds none; the Go-table read moves to port-frame, and the markers stand in for the table until then (agreed by the user on 2026-11-22)	port-frame
 tests/sleep_scale_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/stacked_test.sh	lib	rewrite-from-outside		port-status
+tests/state_lock_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/status_section_budget_test.sh	lib	rewrite-from-outside		port-status
 tests/status_time_limit_test.sh	lib,py	rewrite-from-outside		helpers-panes
 tests/subagent_cost_test.sh	py	rewrite-from-outside		helpers-reports

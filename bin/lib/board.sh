@@ -3015,7 +3015,8 @@ UNBLOCK_AT=""
 # read that hangs ends too, and the walk's TERM trap, unblock_stop, lets go of its lock and dies naming
 # where it was. The binary ignores the TERM while it takes or lets go of a lock, so neither is cut half
 # way; a lock the KILL leaves names this swarm.sh, so the next writer breaks it once it exits
-# (state_lock). Returns the function's status.
+# (state_lock), or the binary's _state-set, which the KILL ends, so the next writer breaks it at once.
+# Returns the function's status.
 unblock_bounded() {
   local secs="${SWARM_UNBLOCK_SECONDS:-${UNBLOCK_SECONDS}}" level="${DIE_LEVEL}" walk alarm rc=0
   set -m
@@ -3422,33 +3423,27 @@ set_status() { state_set "$1" status "$2" prs "${3:-}"; }
 SET_FM_KEYS="attempts kind escalated_from held_for held_by kept status prs protected unasked_plan stacked_on"
 
 # set_fm <file> <key> [value] — set <key> of a story or epic on the board to <value> (state_set);
-# an empty <value> clears it. <key> must be one of SET_FM_KEYS.
+# an empty <value> clears it. <key> must be one of SET_FM_KEYS: the binary's _state-set --fm
+# (cmd/swarm/state.go) refuses any other first.
 set_fm() {
-  [[ " ${SET_FM_KEYS} " == *" $2 "* ]] || die "set_fm: $2 is not in SET_FM_KEYS"
-  state_set "$1" "$2" "${3:-}"
+  board_snap_written
+  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _state-set --fm "$1" "$2" "${3:-}" || exit 1
 }
 
 # state_set <file> <key> <value> [<key> <value>]... — in one write to the item's state file
 # (state_path), never <file>: each <key>: <value> line, and <key>@base: with <file>'s front-matter
 # value now, which state_value compares. A value <file> already has needs no line, so its lines go and
 # the file's reads again; so do the lines of any key whose base <file> no longer has. A state file
-# left with no line goes. It holds the item's lock (state_lock) from its read to its write, so two
-# writers to one item keep each other's keys. Dies naming the state file when any step fails. During a
-# report it first ends the board's snapshot (board_snap_written), in every shell that holds it, so the
-# next read of the item sees the write.
+# left with no line goes. The binary's _state-set (cmd/swarm/state.go, internal/frontmatter's Writer)
+# writes it, holding the item's lock from its read to its write, taken as state_lock takes it, so two
+# writers to one item, bash or Go, keep each other's keys. Its holder file names this swarm.sh's
+# command (CALL_LINE, handed over as SWARM_CALL_LINE), as state_lock's does. It dies naming the state file when any step
+# fails, and the shell exits 1 then, in any context, as after die. During a report it first ends the
+# board's snapshot (board_snap_written), in every shell that holds it, so the next read of the item
+# sees the write; a write the binary refuses ends it too.
 state_set() {
-  local f="$1" s pairs="" rc=0
-  state_path "${f}"; s="${STATE_PATH}"
-  [[ -n "${s}" ]] || die "set_fm: ${f} is not a story or epic in ${BOARD}"
   board_snap_written
-  shift
-  while [[ $# -gt 0 ]]; do pairs+="$1"$'\t'"${2:-}"$'\n'; shift 2 || shift; done
-  # Checked first, or the lock's mkdir would fail as if it were held.
-  { mkdir -p "${s%/*}" && [[ -w "${s%/*}" ]]; } || die "board state: cannot write ${s}: ${s%/*} cannot be made or written"
-  state_lock "${s}.lock"
-  state_write "${f}" "${s}" "${pairs}" || rc=1
-  state_unlock "${s}.lock" || die "board state: cannot remove ${s}.lock; remove it by hand"
-  [[ ${rc} -eq 0 ]] || die "board state: cannot write ${s}"
+  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _state-set "$@" || exit 1
 }
 
 # STATE_LOCK_WAIT: seconds state_lock waits for an item's lock (SWARM_LOCK_WAIT).
@@ -3487,31 +3482,11 @@ state_unlock() {
   [[ "${BOARD_LOCK_HELD}" != "$1" ]] || BOARD_LOCK_HELD=""
 }
 
-# state_write <file> <state-file> <pairs> — state_set's read and write, under its lock: <pairs> (lines
-# of <key><tab><value>) over the state file, through a temp file of its own. Either step failing fails
-# the write, with no temp file left.
-state_write() {
-  local in="$2" t
-  [[ -f "$2" ]] || in=/dev/null
-  t="$(mktemp "$2.XXXXXX")" || return 1
-  if ! { SWARM_SET="$3" awk 'function val(l, n) { l = substr(l, n + 1); sub(/^ +/, "", l); return l }
-    function put(k, v) { print k ":" (v == "" ? "" : " " v) }
-    BEGIN { n = split(ENVIRON["SWARM_SET"], L, "\n")
-      for (i = 1; i <= n; i++) if ((p = index(L[i], "\t")) > 0) { k = substr(L[i], 1, p - 1); set[k] = substr(L[i], p + 1); order[++o] = k } }
-    FILENAME == ARGV[1] { if ($0 == "---") { m++; next }
-      if (m == 1 && (p = index($0, ":")) > 1 && !((k = substr($0, 1, p - 1)) in fv)) fv[k] = val($0, p)
-      next }
-    (p = index($0, ":")) > 1 { k = substr($0, 1, p - 1)
-      if (k ~ /@base$/) { k = substr(k, 1, length(k) - 5); if (!(k in b)) b[k] = val($0, p) }
-      else if (!(k in sv)) { sv[k] = val($0, p); keep[++c] = k } }
-    END { for (i = 1; i <= c; i++) { k = keep[i]
-        if (k in set || (k in b && b[k] != fv[k])) continue
-        put(k, sv[k]); if (k in b) put(k "@base", b[k]) }
-      for (i = 1; i <= o; i++) { k = order[i]; if (set[k] != fv[k]) { put(k, set[k]); put(k "@base", fv[k]) } } }' "$1" "${in}" > "${t}" && mv "${t}" "$2"; }; then
-    rm -f "${t}"; return 1
-  fi
-  [[ -s "$2" ]] || rm -f "$2"
-}
+# state_write <file> <state-file> <pairs> — state_set's read and write, for a caller that holds the
+# item's lock (protected_record): <pairs> (lines of <key><tab><value>) over the state file, through the
+# binary's _state-write (cmd/swarm/state.go), which takes no lock. A failed write leaves the state file
+# as it was and no temp file, says the step's error, and the shell exits 1, in any context.
+state_write() { binary_run _state-write "$1" "$2" "$3" || exit 1; }
 
 # get_fm <file> <key> — <key>'s value in the item's state file (state_value), else in <file>'s front
 # matter alone (fm takes the first line for <key> anywhere, so a story's body could answer). <file>

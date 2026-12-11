@@ -4,7 +4,7 @@
 # that died is broken and taken by the next write, with an events.tsv line naming the command that held
 # it, as a take writes it in the holder file; one a running pid holds
 # still makes the write wait and die. An unblock past its deadline stops with one stderr line and leaves
-# no lock of its own, also when the deadline lands in a lock wait. A ready story whose depends_on names an open epic, and no open story, is startable with no
+# no lock, when it hangs in a read and when the deadline lands in a lock wait. A ready story whose depends_on names an open epic, and no open story, is startable with no
 # (stacked on ...); one naming an open story is still stacked on it.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -83,32 +83,27 @@ check "a week-old lock a running pid holds: unblock waits, dies naming it, leave
   "${RC}|$(grep -qF "swarm: board state: ${L%.lock} is locked (${L} is still there after 1s)" "${P}/err" && echo yes)|$(status "${P}" free)|$(lock_line "${P}")|$(cat "${L}/holder")|$(locks "${P}")"
 rm -rf "${L}"
 
-# --- An unblock past its deadline, hung while it holds free's lock (its state write's mv): it stops with
-# one line naming the story it was at, lets go of the lock, and its hung read goes too.
+# --- An unblock past its deadline, hung in a read (gh pr list for free's open dep, opn): it stops with
+# one line naming the story it was at, leaves no lock, and its hung read goes too. The state write itself
+# runs in the binary (_state-set), which no stub on PATH can hang; tests/state_lock_test.sh checks the
+# holder file its take writes.
 P="${ROOT}/hung"; project "${P}"
+git -C "${P}" remote add origin https://github.com/o/r.git
+item "${P}" stories opn "status: ready" "epic: e1"
+item "${P}" stories free "status: blocked" "epic: e1" "depends_on: [opn]"
 # shellcheck disable=SC2016 # expanded when the stub runs
-printf '#!/bin/bash\ncase "${2:-}" in */board-state/stories/free) exec sleep 37.%s ;; esac\nexec %s "$@"\n' "$$" "$(command -v mv)" > "${P}/bin/mv"
-chmod +x "${P}/bin/mv"
-L="${P}/.swarm/board-state/stories/free.lock"
-# While the walk hangs under free's lock, a copy of the holder file its take wrote.
-( for _ in $(seq 100); do if [[ -s "${L}/holder" ]]; then cp "${L}/holder" "${P}/holder.seen"; break; fi; sleep 0.05; done ) & watch=$!
+printf '#!/bin/bash\ncase "$1 $2" in "pr list") exec sleep 37.%s ;; esac\nexit 1\n' "$$" > "${P}/bin/gh"
+chmod +x "${P}/bin/gh"
 start="$(date +%s)"
 run "${P}" SWARM_UNBLOCK_SECONDS=2 -- unblock
 took=$(( $(date +%s) - start ))
-wait "${watch}" || true
-# seen <file> — yes when <file> is a holder line naming a pid, a time and the command unblock, else what it holds.
-seen() {
-  if grep -qE '^[0-9]+ 20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z unblock$' "$1" 2>/dev/null; then echo yes
-  else cat "$1" 2>/dev/null || echo "no holder file seen"; fi
-}
-check "a take writes the holder's pid, its start time and its swarm.sh command in the holder file" yes "$(seen "${P}/holder.seen")"
-check "an unblock hung under a lock: exits 1 with the stopped line, no lock left, no state written for free" \
+check "an unblock hung in a read: exits 1 with the stopped line, no lock left, no state written for free" \
   "1|yes||" \
   "${RC}|$(grep -qxF "swarm: unblock: stopped after 2s at ${P}/docs/stories/free.md" "${P}/err" && echo yes)|$(locks "${P}")|$(status "${P}" free)"
-check "an unblock hung under a lock: stops within the deadline and its KILL margin" yes "$([[ ${took} -lt 12 ]] && echo yes)"
-check "an unblock hung under a lock: logs the stop as its outcome" yes \
+check "an unblock hung in a read: stops within the deadline and its KILL margin" yes "$([[ ${took} -lt 12 ]] && echo yes)"
+check "an unblock hung in a read: logs the stop as its outcome" yes \
   "$(grep -qF "unblock: stopped after 2s at ${P}/docs/stories/free.md" <<< "$(awk -F'\t' '$2 == "unblock"' "${P}/.swarm/events.tsv")" && echo yes)"
-check "an unblock hung under a lock: nothing it started is left running" "" "$(pgrep -f "sleep 37[.]$$\$" || true)"
+check "an unblock hung in a read: nothing it started is left running" "" "$(pgrep -f "sleep 37[.]$$\$" || true)"
 
 # --- An unblock whose deadline lands while its take waits on a lock a running pid holds: the take ignores
 # the TERM and waits out SWARM_LOCK_WAIT, longer than the KILL margin, and the walk still stops with its
