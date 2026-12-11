@@ -1,0 +1,299 @@
+{
+ "python": "3.14.7",
+ "cases": [
+  {
+   "name": "a match",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}},{\"pane_id\":\"w:2\",\"agent_session\":{\"value\":\"s2\"}}]}}",
+   "pane": "w:2",
+   "stdout": "s2\n"
+  },
+  {
+   "name": "two agents in the pane: the first wins",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}},{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s9\"}}]}}",
+   "pane": "w:1",
+   "stdout": "s1\n"
+  },
+  {
+   "name": "none in the pane",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}}]}}",
+   "pane": "w:9",
+   "stdout": "\n"
+  },
+  {
+   "name": "agent_session null",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":null}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agent_session missing",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"name\":\"b1\"}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agent_session an empty object",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{}}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agent_session 0",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":0}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agent_session an empty string",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":\"\"}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agent_session false",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":false}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "value missing",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"kind\":\"claude\"}}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "value null",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":null}}]}}",
+   "pane": "w:1",
+   "stdout": "None\n"
+  },
+  {
+   "name": "value an empty string",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"\"}}]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "value a number",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":5}}]}}",
+   "pane": "w:1",
+   "stdout": "5\n"
+  },
+  {
+   "name": "value a big number",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":123456789012345678901234567890}}]}}",
+   "pane": "w:1",
+   "stdout": "123456789012345678901234567890\n"
+  },
+  {
+   "name": "value a float",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":1.5}}]}}",
+   "pane": "w:1",
+   "stdout": "1.5\n"
+  },
+  {
+   "name": "value a whole float past 1e16",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":1e16}}]}}",
+   "pane": "w:1",
+   "stdout": "1e+16\n"
+  },
+  {
+   "name": "value NaN",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":NaN}}]}}",
+   "pane": "w:1",
+   "stdout": "nan\n"
+  },
+  {
+   "name": "value true",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":true}}]}}",
+   "pane": "w:1",
+   "stdout": "True\n"
+  },
+  {
+   "name": "value a list",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":[\"a\",1,null,\"\\u00e9\"]}}]}}",
+   "pane": "w:1",
+   "stdout": "['a', 1, None, 'é']\n"
+  },
+  {
+   "name": "value an object",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":{\"k\":\"v's\",\"n\":[true]}}}]}}",
+   "pane": "w:1",
+   "stdout": "{'k': \"v's\", 'n': [True]}\n"
+  },
+  {
+   "name": "value with a newline",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"a\\nb\"}}]}}",
+   "pane": "w:1",
+   "stdout": "a\nb\n"
+  },
+  {
+   "name": "value past ASCII",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s\\u00e9-\\ud83d\\ude00\"}}]}}",
+   "pane": "w:1",
+   "stdout": "sé-😀\n"
+  },
+  {
+   "name": "value a lone surrogate",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s\\ud800\"}}]}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "a lone surrogate in a list value",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":[\"\\ud800\"]}}]}}",
+   "pane": "w:1",
+   "stdout": "['\\ud800']\n"
+  },
+  {
+   "name": "a repeated key: the last value wins",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"a\"},\"agent_session\":{\"value\":\"b\"}}]}}",
+   "pane": "w:1",
+   "stdout": "b\n"
+  },
+  {
+   "name": "pane_id a number",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":7,\"agent_session\":{\"value\":\"s7\"}}]}}",
+   "pane": "7",
+   "stdout": "\n"
+  },
+  {
+   "name": "pane_id missing and the pane empty",
+   "list": "{\"result\":{\"agents\":[{\"agent_session\":{\"value\":\"s1\"}}]}}",
+   "pane": "",
+   "stdout": "\n"
+  },
+  {
+   "name": "pane_id empty and the pane empty",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"\",\"agent_session\":{\"value\":\"s0\"}}]}}",
+   "pane": "",
+   "stdout": "s0\n"
+  },
+  {
+   "name": "pane_id a list",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":[\"w:1\"],\"agent_session\":{\"value\":\"s1\"}},{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s2\"}}]}}",
+   "pane": "w:1",
+   "stdout": "s2\n"
+  },
+  {
+   "name": "agent_session a string",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":\"s1\"}]}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "agent_session a list",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":[\"s1\"]}]}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "a bad agent_session in another pane",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:2\",\"agent_session\":\"x\"},{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}}]}}",
+   "pane": "w:1",
+   "stdout": "s1\n"
+  },
+  {
+   "name": "an agent that is no object before the match",
+   "list": "{\"result\":{\"agents\":[5,{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}}]}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "an agent that is no object after the match",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}},5]}}",
+   "pane": "w:1",
+   "stdout": "s1\n"
+  },
+  {
+   "name": "agents empty",
+   "list": "{\"result\":{\"agents\":[]}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agents an empty object",
+   "list": "{\"result\":{\"agents\":{}}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agents an object",
+   "list": "{\"result\":{\"agents\":{\"w:1\":{}}}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "agents an empty string",
+   "list": "{\"result\":{\"agents\":\"\"}}",
+   "pane": "w:1",
+   "stdout": "\n"
+  },
+  {
+   "name": "agents a string",
+   "list": "{\"result\":{\"agents\":\"w:1\"}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "agents null",
+   "list": "{\"result\":{\"agents\":null}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "agents missing",
+   "list": "{\"result\":{}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "result missing",
+   "list": "{\"ok\":true}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "result a list",
+   "list": "{\"result\":[{\"agents\":[]}]}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "the list a JSON list",
+   "list": "[{\"result\":{\"agents\":[]}}]",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "not JSON",
+   "list": "herdr: not json",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "nothing printed",
+   "list": "",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "data after the value",
+   "list": "{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}}]}} x",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "a byte order mark first",
+   "list": "﻿{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}}]}}",
+   "pane": "w:1",
+   "stdout": ""
+  },
+  {
+   "name": "whitespace around the value",
+   "list": " \n{\"result\":{\"agents\":[{\"pane_id\":\"w:1\",\"agent_session\":{\"value\":\"s1\"}}]}}\n\n",
+   "pane": "w:1",
+   "stdout": "s1\n"
+  }
+ ]
+}

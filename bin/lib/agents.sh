@@ -849,9 +849,12 @@ AGENTS_LOG="${PROJECT_DIR}/.swarm/agents.tsv"
 # shellcheck disable=SC2034 # read in another file
 SESSIONS_DIR="${PROJECT_DIR}/.swarm/sessions"
 
-# session_for_pane <pane> — the Claude session id herdr reports for the agent in <pane>, or nothing.
+# session_for_pane <pane> — the Claude session id herdr reports for the agent in <pane>, or nothing:
+# the binary's _session-for-pane entry (cmd/swarm/session_for_pane.go), which reads herdr's agent list
+# within its sessionForPaneBound. The subshell holds binary_run's die when there is no binary, so the
+# || true keeps a caller under set -e going with nothing, as when herdr fails or the list cannot be read.
 session_for_pane() {
-  herdr agent list 2>/dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" 2>/dev/null || true
+  ( binary_run _session-for-pane "$1" ) 2>/dev/null || true
 }
 
 # recorded_session <name> — <name>'s Claude session id as agents.tsv recorded it (the binary's
