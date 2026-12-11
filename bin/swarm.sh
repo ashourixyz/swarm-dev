@@ -808,7 +808,6 @@ dispatch() {
               tidy_board
             else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    retro)  retro_report "$@" ;;
     handover) handover_report "$@" ;;
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
