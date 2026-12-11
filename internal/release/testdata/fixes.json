@@ -1,0 +1,1100 @@
+{
+ "commits": {
+  "one": "793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9",
+  "two": "2b330c25be2176c7429181da4061607bc86c7cb0"
+ },
+ "cases": [
+  {
+   "name": "answer",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "empty answer",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "memo at 299 s",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471499,
+   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [],
+    "gh_calls": [],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "empty memo read",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471210,
+   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [],
+    "ok": true,
+    "gate_calls": [],
+    "gh_calls": [],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "memo at 300 s",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471500,
+   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": "1768471500\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "memo of another rule",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471201,
+   "memo_before": "1768471200\nrule2 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": "1768471201\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "memo of another board",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471201,
+   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 board/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": "1768471201\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "memo with a leading 0",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471201,
+   "memo_before": "01768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "zzz9999 later"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": "1768471201\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "failure",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "partial line"
+    ],
+    "why": "a warning\nthe walk failed",
+    "fails": true
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "partial line",
+     "failed: the walk failed"
+    ],
+    "ok": false,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "failure keeps a stale memo",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471600,
+   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [],
+    "why": "the walk failed",
+    "fails": true
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "failed: the walk failed"
+    ],
+    "ok": false,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "origin changed",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": "https://github.com/old/x.git old/x\n",
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "origin cached",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "",
+    "exit": 1
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "origin cached padded",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": "  https://github.com/Owner/Repo.git \t owner/repo \n",
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "",
+    "exit": 1
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "  https://github.com/Owner/Repo.git \t owner/repo \n"
+   }
+  },
+  {
+   "name": "origin cache with no newline",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": "https://github.com/Owner/Repo.git owner/repo",
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "origin cache upper case",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": "https://github.com/Owner/Repo.git Owner/Repo\n",
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "gh fails",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 1
+   },
+   "want": {
+    "lines": [
+     "failed: gh repo view named no GitHub repo for https://github.com/Owner/Repo.git (or gave no answer in time)"
+    ],
+    "ok": false,
+    "gate_calls": [],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "gh not json",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "not json",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "failed: gh repo view named no GitHub repo for https://github.com/Owner/Repo.git (or gave no answer in time)"
+    ],
+    "ok": false,
+    "gate_calls": [],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "gh name not owner/name",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "failed: gh repo view named no GitHub repo for https://github.com/Owner/Repo.git (or gave no answer in time)"
+    ],
+    "ok": false,
+    "gate_calls": [],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "gh name with a newline",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\\n\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "gh dotted I",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"\\u0130/repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "failed: gh repo view named no GitHub repo for https://github.com/Owner/Repo.git (or gave no answer in time)"
+    ],
+    "ok": false,
+    "gate_calls": [],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "no origin",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "failed: the project has no origin remote"
+    ],
+    "ok": false,
+    "gate_calls": [],
+    "gh_calls": [],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "origin with a blank",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "/tmp/a b",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "/tmp/a b",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "origin_file": null
+   }
+  },
+  {
+   "name": "no .swarm",
+   "in_repo": true,
+   "swarm_dir": false,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "board outside the repo",
+   "in_repo": false,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [],
+    "why": "the board is outside the repo",
+    "fails": true
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "failed: the board is outside the repo"
+    ],
+    "ok": false,
+    "gate_calls": [
+     [
+      "",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "board outside the repo answers",
+   "in_repo": false,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v1.0.0",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 x"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 x"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "",
+      "refs/tags/v1.0.0",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [],
+    "memo": null,
+    "origin_file": null
+   }
+  },
+  {
+   "name": "no tag",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v9.9.9",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [],
+    "why": "refs/tags/v9.9.9 is no commit",
+    "fails": true
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "failed: refs/tags/v9.9.9 is no commit"
+    ],
+    "ok": false,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v9.9.9",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  },
+  {
+   "name": "no tag answers",
+   "in_repo": true,
+   "swarm_dir": true,
+   "origin": "https://github.com/Owner/Repo.git",
+   "tag": "v9.9.9",
+   "now": 1768471200,
+   "memo_before": null,
+   "origin_before": null,
+   "gate": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "why": "",
+    "fails": false
+   },
+   "gh": {
+    "stdout": "{\"nameWithOwner\": \"Owner/Repo\"}",
+    "exit": 0
+   },
+   "want": {
+    "lines": [
+     "abc1234 PR #5 (story/x) is no fix",
+     "def5678 PR #6 (story/y) is no fix"
+    ],
+    "ok": true,
+    "gate_calls": [
+     [
+      "owner/repo",
+      "refs/tags/v9.9.9",
+      "origin/main"
+     ]
+    ],
+    "gh_calls": [
+     [
+      "repo",
+      "view",
+      "https://github.com/Owner/Repo.git",
+      "--json",
+      "nameWithOwner"
+     ]
+    ],
+    "memo": null,
+    "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
+   }
+  }
+ ]
+}

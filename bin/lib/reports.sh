@@ -607,8 +607,10 @@ retro_report() {
   return "${rc}"
 }
 
-# moved <command> <where> <run> — a report folded into another (flow's sections, outcomes' recurring
+# moved <command> <where> <run> — a report folded into another (lessons, into outcomes' recurring
 # block): say where its numbers went, and the command, with the flags it reads, that prints them.
+# cost, features and review-yield, folded into flow's sections, print theirs from the binary
+# (cmd/swarm/moved.go).
 moved() {
   echo "swarm.sh $1 is now $2: swarm.sh $3"
 }

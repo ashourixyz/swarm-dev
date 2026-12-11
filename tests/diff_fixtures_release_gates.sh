@@ -1,8 +1,10 @@
 # shellcheck shell=bash
 # diff_fixtures_release_gates.sh — tests/diff_run.sh's fixtures for the release gates in the plugin's
-# own repo: merge --release's docs gate on a change only to the Go tree, and the patch gate's tests-only
-# and port: true changes, through next and merge --release, and next on an answer the patch gate's
-# non-fix cache already holds. The own-repo rules fire only when the repo gh names is the tree under
+# own repo: merge --release's docs gate on a change only to the Go tree; the patch gate's tests-only
+# and port: true changes, fix: true stories, fix-main builds and their decoys, fix: x, dependency
+# bots' bumps and their decoys and a failing gh, through next and merge --release; next on an answer
+# the patch gate's non-fix cache already holds; and merge --release, which reads past that cache. The
+# own-repo rules fire only when the repo gh names is the tree under
 # test's plugin_repo (its plugin.json's repository), so every fixture's gh stub names that repo, read
 # from ${TREE}. Each commit a fixture makes has a fixed author, committer and date, so both trees'
 # runs see the same SHAs. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by
@@ -32,9 +34,9 @@ diff_gate_git_env() {
 
 # diff_gate_next_project — a project at ${ROOT}/proj whose plugin.json says 1.2.0, tagged v1.2.0, with
 # an origin at ${ROOT}/origin.git and a board in docs/. Its gh stub, ${ROOT}/bin/gh, names the own repo
-# on repo view and lists one merged PR per line of ${ROOT}/prs (<commit> <head>, numbered from 1) on pr
-# list --state merged, and no open PR on pr list --state open; any other call fails. The tag's commit
-# is release/v1.2.0's merge. No .swarm/: next's release memo starts with the time in seconds, which
+# on repo view, lists the merged PRs in ${ROOT}/prs (diff_gate_prs_start) on pr list --state merged,
+# which fails as a 502 while ${ROOT}/prs.fail is there, and lists no open PR on pr list --state open;
+# any other call fails. No .swarm/: next's release memo starts with the time in seconds, which
 # no mask covers, and is written only where .swarm/ is, so the non-fix cache goes to
 # ${ROOT}/gh-cache (SWARM_GH_CACHE) instead.
 diff_gate_next_project() {
@@ -46,14 +48,14 @@ diff_gate_next_project() {
   echo "# Stories" > "${P}/docs/stories/README.md"; : > "${P}/.claude/swarm/config"
   echo '{"name":"x","version":"1.2.0"}' > "${P}/.claude-plugin/plugin.json"
   git -C "${P}" add -A; git -C "${P}" commit -q -m init; git -C "${P}" tag v1.2.0
-  echo "$(git -C "${P}" rev-parse HEAD) release/v1.2.0" > "${ROOT}/prs"
+  diff_gate_prs_start
   { printf '#!/bin/sh\nOWN=%q PRS=%q\n' "$(diff_gate_own)" "${ROOT}/prs"
     cat <<'GH'
 case "$1 $2" in
   "repo view") printf '{"nameWithOwner":"%s"}\n' "${OWN}"; exit 0 ;;
   "pr list") case "$*" in
-    *"--state merged"*)
-      exec awk 'BEGIN { printf "[" } { printf "%s{\"number\":%d,\"headRefName\":\"%s\",\"mergeCommit\":{\"oid\":\"%s\"}}", (NR > 1 ? "," : ""), NR, $2, $1 } END { print "]" }' "${PRS}" ;;
+    *"--state merged"*) [ ! -e "${PRS}.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
+      exec awk -f "${PRS}.awk" "${PRS}" ;;
     *"--state open"*) echo '[]'; exit 0 ;;
   esac ;;
 esac
@@ -63,22 +65,43 @@ GH
   chmod +x "${ROOT}/bin/gh"
   cd "${P}"
 }
+# diff_gate_prs_start — ${ROOT}/prs, the merged PRs the gh stubs of both projects list, with
+# release/v1.2.0's merge at the tag's commit; and ${ROOT}/prs.awk, which prints them as gh pr list's
+# JSON. A line of ${ROOT}/prs is "<commit> <head> [<author login>]", its PR numbered by its line; a line
+# with no login gives its PR no author.
+diff_gate_prs_start() {
+  echo "$(git -C "${P}" rev-parse 'v1.2.0^{commit}') release/v1.2.0" > "${ROOT}/prs"
+  cat > "${ROOT}/prs.awk" <<'AWK'
+BEGIN { printf "[" }
+{ printf "%s{\"number\":%d,\"headRefName\":\"%s\",\"mergeCommit\":{\"oid\":\"%s\"}%s}", (NR > 1 ? "," : ""), NR, $2, $1,
+    (NF > 2 ? ",\"author\":{\"login\":\"" $3 "\"}" : "") }
+END { print "]" }
+AWK
+}
+# diff_gate_prs_json — ${ROOT}/prs as gh pr list --state merged prints it.
+diff_gate_prs_json() { awk -f "${ROOT}/prs.awk" "${ROOT}/prs"; }
 # diff_gate_planned <slug> [<front-matter line>]... — docs/stories/<slug>.md (kind: code, then those
 # lines), committed alone as board/plan-<slug>'s merge: the base its story PR merges onto.
 diff_gate_planned() {
   local s="$1"; shift
-  { echo ---; echo 'kind: code'; [[ $# -eq 0 ]] || printf '%s\n' "$@"; echo ---; } > "docs/stories/${s}.md"
-  git add "docs/stories/${s}.md"; git commit -q -m "Plan ${s}"
-  echo "$(git rev-parse HEAD) board/plan-${s}" >> "${ROOT}/prs"
+  { echo ---; echo 'kind: code'; [[ $# -eq 0 ]] || printf '%s\n' "$@"; echo ---; } > "${P}/docs/stories/${s}.md"
+  git -C "${P}" add -f "docs/stories/${s}.md"; git -C "${P}" commit -q -m "Plan ${s}"
+  echo "$(git -C "${P}" rev-parse HEAD) board/plan-${s}" >> "${ROOT}/prs"
 }
-# diff_gate_story_pr <slug> <file>... — each <file> written, docs/stories/<slug>.md deleted, and the lot
-# committed as story/<slug>'s merge.
-diff_gate_story_pr() {
-  local s="$1" f; shift
-  for f in "$@"; do mkdir -p "$(dirname "${f}")"; echo x > "${f}"; done
-  git rm -q "docs/stories/${s}.md"; git add -A; git commit -q -m "Merge story/${s}"
-  echo "$(git rev-parse HEAD) story/${s}" >> "${ROOT}/prs"
+# diff_gate_pr <head> <author> <file>... — each <file> written, and docs/stories/<slug>.md deleted when
+# <head> is story/<slug> and that file is there; the lot committed as the merge of <head>'s PR, which
+# <author> opened (a login as gh names it, such as app/dependabot), or no one with -.
+diff_gate_pr() {
+  local h="$1" a="$2" f s; shift 2
+  for f in "$@"; do mkdir -p "$(dirname "${P}/${f}")"; echo x >> "${P}/${f}"; git -C "${P}" add -f "${f}"; done
+  s="docs/stories/${h#story/}.md"
+  [[ "${h}" != story/* || ! -e "${P}/${s}" ]] || git -C "${P}" rm -q "${s}"
+  git -C "${P}" commit -q -m "Merge ${h}"
+  if [[ "${a}" == - ]]; then a=""; else a=" ${a}"; fi
+  echo "$(git -C "${P}" rev-parse HEAD) ${h}${a}" >> "${ROOT}/prs"
 }
+# diff_gate_story_pr <slug> <file>... — diff_gate_pr for story/<slug>, which no one opened.
+diff_gate_story_pr() { local s="$1"; shift; diff_gate_pr "story/${s}" - "$@"; }
 # diff_gate_next — the command: the tree's swarm.sh next, once main is pushed and origin/HEAD is main.
 # Its report reads get SWARM_REPORT_SECONDS=240, under diff_run.sh's 300 s timeout: at the default
 # 30 s a loaded machine cuts the last read (the open-PR list) on one side and not the other, which
@@ -122,17 +145,23 @@ fx_gate_next_port_x() {
   diff_gate_next_project; diff_gate_planned p8 'port: x' 'touches: [bin/x]'; diff_gate_story_pr p8 bin/x; diff_gate_next
 }
 
-# diff_gate_cached <JSON> — after diff_gate_next: the non-fix cache holds <JSON> as next's answer for the
-# tag's commit to origin/main on the board in docs/, before next runs, under the tree's own rule
-# (NON_FIX_RULE in its bin/lib/board.sh), so each tree's next reads it. Each fixture that calls it holds
-# an answer next could not work out, so a tree whose read of the cache misses prints another answer.
-diff_gate_cached() {
-  local rule own d
-  rule="$(sed -n 's/^NON_FIX_RULE=\([0-9][0-9]*\)$/\1/p' "${TREE}/bin/lib/board.sh")"
-  [[ -n "${rule}" ]] || { echo "diff_gate_cached: ${TREE}/bin/lib/board.sh sets no NON_FIX_RULE" >&2; return 1; }
-  own="$(diff_gate_own)"; d="${ROOT}/gh-cache/${own//\//--}/non-fix"
+# DIFF_GATE_RULE: the rule version (NON_FIX_RULE in bin/lib/board.sh) the planted non-fix caches are
+# filed under. It is fixed, so no fixture reads a tree's source. A PR that bumps the rule changes the
+# output of every fixture that plants one on purpose: its tree no longer reads the old rule's answer.
+DIFF_GATE_RULE=3
+# diff_gate_plant <cache dir> <JSON> <from> <to> — the non-fix cache under <cache dir> (GH_CACHE) holds
+# <JSON> as the patch gate's answer for <from>..<to> on the board in docs/, under DIFF_GATE_RULE.
+diff_gate_plant() {
+  local own d
+  own="$(diff_gate_own)"; d="$1/${own//\//--}/non-fix"
   mkdir -p "${d}"
-  printf '%s' "$1" > "${d}/rule${rule}-docs%2F-$(git rev-parse 'v1.2.0^{commit}')-$(git rev-parse 'origin/main^{commit}').json"
+  printf '%s' "$2" > "${d}/rule${DIFF_GATE_RULE}-docs%2F-$3-$4.json"
+}
+# diff_gate_cached <JSON> — after diff_gate_next: the non-fix cache holds <JSON> as next's answer for the
+# tag's commit to origin/main, before next runs, so each tree's next reads it. Each fixture that calls
+# it holds an answer next could not work out, so a tree whose read of the cache misses prints another.
+diff_gate_cached() {
+  diff_gate_plant "${ROOT}/gh-cache" "$1" "$(git -C "${P}" rev-parse 'v1.2.0^{commit}')" "$(git -C "${P}" rev-parse 'origin/main^{commit}')"
 }
 # A tests-only story PR, whose worked-out answer is no line, with a cached line naming PR #99, which the
 # fixture lacks: next prints that line.
@@ -212,3 +241,69 @@ fx_gate_release_go_docs() {
 fx_gate_release_port_listed() { diff_gate_port_patch '[bin/f.sh, tests/a_test.sh, tests/b_test.sh:case b]'; }
 # The patch gate: a port: true story's PR that changes tests/b_test.sh, which its touches do not list.
 fx_gate_release_port_unlisted() { diff_gate_port_patch '[bin/f.sh, tests/a_test.sh]'; }
+
+# --- The patch gate's other cases, each through next and merge --release (diff_gate_patch). A case
+# builds its PRs on whichever project the fixture made first.
+
+# diff_gate_patch <case> — diff_gate_release_project with its merged PRs in ${ROOT}/prs; then <case>,
+# pushed to main; then merge --release of a patch, its head's one check failed. So a retro gate that
+# passes stops at the docs gate (a change to bin/ or go.mod with no doc) or at the CI read after it.
+# With ${ROOT}/prs.fail, gh's list of merged PRs fails as a 502.
+diff_gate_patch() {
+  diff_gate_release_project; diff_gate_prs_start; "$1"
+  git -C "${P}" push -q origin HEAD:refs/heads/main
+  DIFF_GATE_PRS="$(diff_gate_prs_json)"; diff_gate_release patch
+  checks "${FX}/${H1}.checks" "$(run test completed failure)"
+  [[ ! -e "${ROOT}/prs.fail" ]] || : > "${FX}/prlist.fail"
+}
+
+# A fix: true story, with a # comment after the value, which the read cuts off.
+diff_gate_case_fix_true() { diff_gate_planned f1 'fix: true  # the base went red'; diff_gate_story_pr f1 bin/x; }
+# A fix-main build: story/fix-main-<sha7>, which has no story file.
+diff_gate_case_fix_main() { diff_gate_pr story/fix-main-abc1234 - bin/x; }
+# A planner's story/fix-main-docs, no fix-main build, with no fix: of its own.
+diff_gate_case_fix_main_docs() { diff_gate_planned fix-main-docs; diff_gate_story_pr fix-main-docs bin/x; }
+# A planner's story/fix-main-abc1234-docs: a fix-main build's name with more after it, so a read of the
+# name that does not end at the <sha7> takes it for one.
+diff_gate_case_fix_main_long() { diff_gate_planned fix-main-abc1234-docs; diff_gate_story_pr fix-main-abc1234-docs bin/x; }
+# fix: x, which port: true does not make a fix.
+diff_gate_case_fix_x() { diff_gate_planned x1 'fix: x' 'port: true' 'touches: [bin/x]'; diff_gate_story_pr x1 bin/x; }
+# Dependabot's bump of a pinned action: only .github/workflows/ changes.
+diff_gate_case_dependabot() { diff_gate_pr dependabot/github_actions/actions/checkout-4 app/dependabot .github/workflows/ci.yml; }
+# Renovate's bump of go.mod and of a go.sum below the root.
+diff_gate_case_renovate() { diff_gate_pr renovate/go-deps app/renovate go.mod tools/lint/go.sum; }
+# Dependabot's PR that changes bin/x beside go.mod: more than pins.
+diff_gate_case_bot_bin() { diff_gate_pr dependabot/go_modules/golang.org/x/sys-0.30.0 app/dependabot go.mod bin/x; }
+# A user's PR on a dependabot/ branch that changes only go.mod: no bot opened it.
+diff_gate_case_user_dependabot() { diff_gate_pr dependabot/go_modules/golang.org/x/sys-0.30.0 octocat go.mod; }
+# A fix: true story, with gh's list of merged PRs failing.
+diff_gate_case_gh_fails() { diff_gate_case_fix_true; : > "${ROOT}/prs.fail"; }
+# A story with neither fix: nor port: that changes bin/x.
+diff_gate_case_neither() { diff_gate_planned s9; diff_gate_story_pr s9 bin/x; }
+
+fx_gate_next_fix_true() { diff_gate_next_project; diff_gate_case_fix_true; diff_gate_next; }
+fx_gate_release_fix_true() { diff_gate_patch diff_gate_case_fix_true; }
+fx_gate_next_fix_main() { diff_gate_next_project; diff_gate_case_fix_main; diff_gate_next; }
+fx_gate_release_fix_main() { diff_gate_patch diff_gate_case_fix_main; }
+fx_gate_next_fix_main_docs() { diff_gate_next_project; diff_gate_case_fix_main_docs; diff_gate_next; }
+fx_gate_release_fix_main_docs() { diff_gate_patch diff_gate_case_fix_main_docs; }
+fx_gate_next_fix_main_long() { diff_gate_next_project; diff_gate_case_fix_main_long; diff_gate_next; }
+fx_gate_release_fix_main_long() { diff_gate_patch diff_gate_case_fix_main_long; }
+fx_gate_next_fix_x() { diff_gate_next_project; diff_gate_case_fix_x; diff_gate_next; }
+fx_gate_release_fix_x() { diff_gate_patch diff_gate_case_fix_x; }
+fx_gate_next_dependabot() { diff_gate_next_project; diff_gate_case_dependabot; diff_gate_next; }
+fx_gate_release_dependabot() { diff_gate_patch diff_gate_case_dependabot; }
+fx_gate_next_renovate() { diff_gate_next_project; diff_gate_case_renovate; diff_gate_next; }
+fx_gate_release_renovate() { diff_gate_patch diff_gate_case_renovate; }
+fx_gate_next_bot_bin() { diff_gate_next_project; diff_gate_case_bot_bin; diff_gate_next; }
+fx_gate_release_bot_bin() { diff_gate_patch diff_gate_case_bot_bin; }
+fx_gate_next_user_dependabot() { diff_gate_next_project; diff_gate_case_user_dependabot; diff_gate_next; }
+fx_gate_release_user_dependabot() { diff_gate_patch diff_gate_case_user_dependabot; }
+fx_gate_next_gh_fails() { diff_gate_next_project; diff_gate_case_gh_fails; diff_gate_next; }
+fx_gate_release_gh_fails() { diff_gate_patch diff_gate_case_gh_fails; }
+# merge --release of a patch over a story with neither fix: nor port:, with "" (every change a fix)
+# cached for the tag's commit to main. release_retro reads the gate fresh, so the patch is refused.
+fx_gate_release_cached_fresh() {
+  diff_gate_patch diff_gate_case_neither
+  diff_gate_plant "${P}/.swarm/gh-cache" '""' "$(git -C "${P}" rev-parse 'v1.2.0^{commit}')" "$(git -C "${P}" rev-parse HEAD)"
+}
