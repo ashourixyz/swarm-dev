@@ -302,17 +302,19 @@ check "a session gone by its restart is skipped as closed, not left" "0|1|0|upgr
 # and conduct-gone's epic has no file and no story. Unscoped, as merge --release --upgrade runs it,
 # upgrade logs each as skipped (story gone) once, before will move:, starts nothing for it, sends it
 # no key, counts it as neither moved nor left, and exits 0 once the rest move. If the skip were
-# missing, review-b3 would be listed under will move: and resumed; with no argv for its pane it would
-# be left, and the run would exit 1. x1 stays on the new version, and b1, whose story is on the board,
-# still moves.
+# missing, each would be listed under will move:, sent keys and started again, and the first check
+# and the key and start check would go red. If it skipped an agent whose story is on the board, b1
+# would not move, and the last check would go red. x1 stays on the new version.
 cp "${H}/agents" "${H}/agents.gone"; cp "${P}/.swarm/agents.tsv" "${H}/agents.tsv.gone"
 printf 'review-b3 w:r3 s3\nconduct-gone w:cg sg\n' >> "${H}/agents"
 printf '2026-12-10\treview\treview-b3\tclaude\tsonnet\thigh\ts3\n2026-12-10\tconduct\tconduct-gone\tclaude\topus\thigh\tsg\n' >> "${P}/.swarm/agents.tsv"
 printf 'w:r3 review-b3\nw:cg conductor\n' > "${P}/.swarm/state/gone"
+# Both have a claude in their pane, as a live agent does: with no skip, upgrade would send them keys and start them again.
+CMD=(claude); argv review-b3 sonnet --session-id s3 > "${H}/argv-w:r3"; argv conduct-gone opus --session-id sg > "${H}/argv-w:cg"
 for n in conduct-e b1 b2 review-b3 conduct-gone; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done; echo "${NEW}" > "${P}/.swarm/versions/x1"
 echo '[{"sessionId":"sc","status":"idle"},{"sessionId":"s1","status":"idle"},{"sessionId":"s2","status":"idle"},{"sessionId":"sx","status":"idle"},{"sessionId":"s3","status":"idle"},{"sessionId":"sg","status":"idle"}]' > "${H}/claude.json"; rm -f "${H}/flip" "${H}/flip2"
 upgrade
-cp "${H}/agents.gone" "${H}/agents"; cp "${H}/agents.tsv.gone" "${P}/.swarm/agents.tsv"; rm -f "${P}/.swarm/state/gone" "${P}/.swarm/versions/review-b3" "${P}/.swarm/versions/conduct-gone"
+cp "${H}/agents.gone" "${H}/agents"; cp "${H}/agents.tsv.gone" "${P}/.swarm/agents.tsv"; rm -f "${P}/.swarm/state/gone" "${H}/argv-w:r3" "${H}/argv-w:cg" "${P}/.swarm/versions/review-b3" "${P}/.swarm/versions/conduct-gone"
 echo 0.21.0 > "${P}/.swarm/versions/x1"; claude_list idle idle idle
 check "an agent whose story or epic left the board is logged as skipped, and the run exits 0" "0|1|1|1|upgrade done: 3 moved, 0 left (exit 0)" \
   "${rc}|$(grep -cx 'skipped (story gone): review-b3' "${H}/out")|$(grep -cx 'skipped (story gone): conduct-gone' "${H}/out")|$(grep -c '^will move: conduct-e b1 b2$' "${H}/out")|$(tail -1 "${H}/out")"
