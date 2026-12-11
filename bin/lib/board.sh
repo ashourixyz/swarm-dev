@@ -1210,7 +1210,8 @@ idle_lines() {
     if buildable_story "${f}"; then return 0; fi
   done < <(board stories)
   # sed, not head: head can exit before the writers finish, and the broken pipe fails under pipefail.
-  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" | sed -n "1,${IDLE_CANDIDATES}p")"
+  # With no binary, binary_run's die is quiet here and offers nothing, as next's other advisory reads are.
+  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" 2>/dev/null | sed -n "1,${IDLE_CANDIDATES}p")"
   [[ -n "${found}" ]] || return 0
   echo "idle: \"$(basename "${PROJECT_DIR}")\""
   printf '%s\n' "${found}" | awk '{ sub(/\t/, " finding: "); print "  " $0 }'
