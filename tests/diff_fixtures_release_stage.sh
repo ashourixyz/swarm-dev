@@ -146,3 +146,35 @@ HERDR
   chmod +x "${ROOT}/bin/herdr"
   FX_HERDR="${ROOT}/bin/herdr"; FX_ENV+=(HERDR_ENV=1); FX_CALLS=("herdr agent list")
 }
+
+# --- The binary's two forms, run directly: release_due's and release_stage's body.
+
+# READER_STAGE_DUE and READER_STAGE_STAGE: what _reader release-due and release-stage print on
+# fx_stage_next_patch's project, where one fix merged since the tag v1.2.0 under the open stage epic
+# e1: the patch below the stage, which only the fixes function (the patch gate, over gh) can give.
+READER_STAGE_DUE='1 v1.2.0 main'
+READER_STAGE_STAGE='patch 1.2.1
+release-held: v1.3.0, open epics: e1, patches only'
+
+# The body: both forms run as the tree's binary (reader_plugin_bin) with the frame set here, never
+# through swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar the programs the bash
+# body started: awk and basename in release_stage, and release_fixes' python3, perl, tr, date, cat, mv
+# and rm. The project is fx_stage_next_patch's, pushed, and its gh stub names the own repo and lists
+# the merged PRs, so release-stage reaches its patch branch and asks the patch gate. Its stdout and
+# stderr are dropped, and it exits 1 when a form fails or prints another answer. A tree with no
+# cmd/swarm/reader_stage.go runs nothing, so it makes none of the gh calls: the story's allow entry
+# (scripts/allow/stage-2/release-stage-switch.md) names them.
+fx_reader_stage_body() {
+  local p
+  diff_gate_next_project; rs_stage; rs_fix
+  git push -q origin HEAD:main; git fetch -q origin; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  if [[ ! -f "${TREE}/cmd/swarm/reader_stage.go" ]]; then FX_CMD=(true); return 0; fi
+  p="$(cd "${P}" && pwd -P)"
+  FX_CWD="${p}"; FX_GH="${ROOT}/bin/gh"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
+    "SWARMDEV_BOARD_IN_REPO=1")
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $3, d and s
+  FX_CMD=(bash -c 'd="$("$1" _reader release-due "" - 30 -- ":(exclude)docs/" 2> /dev/null)" && [ "${d}" = "$2" ] &&
+    s="$("$1" _reader release-stage "" - 30 v1.2.0 main -- ":(exclude)docs/" 2> /dev/null)" && [ "${s}" = "$3" ]' \
+    _ "$(reader_plugin_bin)" "${READER_STAGE_DUE}" "${READER_STAGE_STAGE}")
+}

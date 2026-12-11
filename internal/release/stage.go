@@ -13,7 +13,7 @@ import (
 type StageFixes func() (changes []string, err error)
 
 const (
-	// stageChainDepth is how far staged_chain climbs an epic's parent: chain, so a cycle ends.
+	// stageChainDepth is how far stagedChain climbs an epic's parent: chain, so a cycle ends.
 	stageChainDepth = 8
 	// stageItemSuffix is an item file's suffix.
 	stageItemSuffix = ".md"
@@ -326,7 +326,7 @@ func (d Deps) stageKeptDone(tag, xyz string, m *stageMap) (bool, error) {
 	return false, nil
 }
 
-// stagedChain is staged_chain <epic> <tag> <map>: true when e, or an epic up its parent: chain in m's
+// stagedChain is what the bash staged_chain <epic> <tag> <map> gave: true when e, or an epic up its parent: chain in m's
 // rows (stageChainDepth deep at most, so a cycle ends), carries a stage above xyz, or a malformed one.
 // Each step reads the first row whose slug is e.
 func (m *stageMap) stagedChain(e, xyz string) bool {

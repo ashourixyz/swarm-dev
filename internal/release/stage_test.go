@@ -19,8 +19,8 @@ import (
 )
 
 // stageJSON holds ReleaseStage's cases: each names the steps that build its fixture repo, what the
-// fixes function answers, and its want, recorded from bin/lib/board.sh's release_stage on that repo
-// under bash 3.2. head is the fixture's origin/main in the recording run, so a fixture that no longer
+// fixes function answers, and its want, recorded from the bash release_stage (bin/lib/board.sh,
+// before the binary answered it) on that repo under bash 3.2. head is the fixture's origin/main in the recording run, so a fixture that no longer
 // builds the same commits fails before its case runs.
 const stageJSON = "testdata/stage.json"
 
@@ -38,7 +38,7 @@ const stageTestEpoch = 1768471200
 const stageTestTag = "v1.2.0"
 
 // stageTestUnread is a parent: or epic: value the tests' FirstSlug fails on, as the recording run's
-// slug_list did: it is no bare word, so first_slug hands it to slug_list.
+// slug_list did: it is no bare word, so the bash first_slug handed it to slug_list.
 const stageTestUnread = "[unread]"
 
 // stageTestCase is one case. Steps run in order from the first commit: each is an op and its arguments
@@ -192,7 +192,7 @@ func stageTestBuild(t *testing.T, root string, c stageTestCase) string {
 
 // stageTestReads is the Reads ReleaseStage takes over a fixture with no state files and no report:
 // get_fm's front-matter read for FM (frontmatter's GetFMText), the board's folder sorted for Files,
-// and first_slug over graph's SlugList for FirstSlug, failing on stageTestUnread. FM fails for any
+// and the bash first_slug's read over graph's SlugList for FirstSlug, failing on stageTestUnread. FM fails for any
 // file in fmFail, and Files for any kind in filesFail.
 type stageTestReads struct {
 	board     string
