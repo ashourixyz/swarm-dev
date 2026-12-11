@@ -4,7 +4,9 @@
 # before the tag's day, one later logged --filed, one later fixed, and one a board story carries.
 # `swarm.sh retro --since v0.2.0` lists exactly the first two, newest first, each with its reason; a tag
 # made today lists none and says so. `swarm.sh next`'s idle block keeps its 30-day window: with no story
-# to build, it lists the one from before the tag's day too, but not one from 40 days ago.
+# to build, it lists the one from before the tag's day too, but not one from 40 days ago. retro leaves
+# its TMPDIR, an empty folder, empty, after a clean run and after one that exits 1. With a binary whose
+# out-of-scope read fails, next warns and offers none.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -82,6 +84,30 @@ rc=0; out="$(sw next)" || rc=$?
 check "next exits 0" "${rc}" 0
 check "next's idle block keeps its 30-day window" "$(findings "${out}")" \
   "  deferred finding: ${D2} test-gap o/r#2: no case for an empty file"$'\n'"  out-of-scope finding: ${D1} docs o/r#1: the README names a gone flag"$'\n'"  out-of-scope finding: ${BEFORE} docs o/r#3: declined before the tag's day"
+
+# A binary that starts and then fails on the out-of-scope findings is a read that failed: next says so
+# on stderr and offers none, never as if there were none to offer. The stand-in hands every other entry
+# to make test's binary.
+FAILING_BIN="${ROOT}/failing-oosf"
+# shellcheck disable=SC2016 # the stand-in script's own $1 and $@
+printf '#!/bin/sh\n[ "$1" = _out-of-scope-findings ] && { echo "oosf broke" >&2; exit 3; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${FAILING_BIN}"
+chmod +x "${FAILING_BIN}"
+rc=0; out="$(SWARMDEV_BIN="${FAILING_BIN}" sw next 2> "${ROOT}/next.err")" || rc=$?
+err="$(cat "${ROOT}/next.err")"
+check "next with a binary whose out-of-scope read fails exits 0, warns with the binary's line, and offers no finding" \
+  "${rc}|$(grep -c '^oosf broke$' <<< "${err}")|$(grep -c '^warning: the out-of-scope findings could not be read (exit 3), so no idle finding is offered$' <<< "${err}")|$(findings "${out}")" "0|1|1|"
+
+# retro's temp file (the open findings it hands its sections) is gone after the run, clean or not. The
+# failing run's events.tsv is a folder, which the incidents section cannot read, so it exits 1.
+EMPTY="${ROOT}/empty-tmp"; mkdir -p "${EMPTY}"
+left() { find "${EMPTY}" -mindepth 1 | wc -l | tr -d ' '; }
+rc=0; TMPDIR="${EMPTY}" sw retro --since v0.2.0 --memory "${ROOT}/memory" > /dev/null 2>&1 || rc=$?
+check "a clean retro exits 0 and leaves its TMPDIR empty" "${rc} $(left)" "0 0"
+mv "${P}/.swarm/events.tsv" "${ROOT}/events.tsv.aside"; mkdir "${P}/.swarm/events.tsv"
+rc=0; out="$(TMPDIR="${EMPTY}" sw retro --since v0.2.0 --memory "${ROOT}/memory" 2> /dev/null)" || rc=$?
+rmdir "${P}/.swarm/events.tsv"; mv "${ROOT}/events.tsv.aside" "${P}/.swarm/events.tsv"
+check "a retro whose incidents section fails exits 1 and leaves its TMPDIR empty" \
+  "${rc} $(grep -c '^error: incidents' <<< "${out}") $(left)" "1 1 0"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
