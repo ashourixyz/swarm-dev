@@ -22,7 +22,7 @@ Report: written at <commit or version> by swarm.sh.
 ```
 
 `covers:` is the window the retro covers, from an earlier tag to the version the file is named for, and `done:` is the day it was finished.
-Write each on one line with no quotes, so that a check running in bash 3.2 can read them.
+Write each on one line, with no quotes and nothing after the value: the check fails a file that has either.
 The body takes every item on the report's lists and says what became of it: a story, a check, a rule (in rules.md, the project's brief or AGENTS.md), or a drop with its reason.
 It also says which swarm.sh wrote the report, by its commit or its version.
 
