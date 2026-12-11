@@ -812,7 +812,6 @@ dispatch() {
               tidy_board
             else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    outcomes) outcomes_report "$@" ;;
     flow)   flow_report "$@" ;;
     dataset) dataset_report "$@" ;;
     retro)  retro_report "$@" ;;
@@ -903,7 +902,7 @@ dispatch() {
 # _herdr-events is the binary's helper entry that herdr_events runs: it reads herdr's event stream and writes nothing.
 # _test-running is the binary's helper entry that test_running and stuck_test_run run: it reads ps and writes nothing.
 # _sign-blocked is the binary's helper entry that sign_blocked runs: it reads git and the signer programs and writes nothing.
-# _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join outcomes_report hands its rows to.
+# _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join the binary's outcomes runs in-process.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
 # a conductor's watch's `pr-opened <slug>` when it says a story PR opened, and wait-pr's `first-green <slug>`, once per story PR.
 # A conductor's watch also writes `wake-held <conductor>` when wake_action_floor held the line it found.

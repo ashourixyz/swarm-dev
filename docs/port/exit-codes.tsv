@@ -118,8 +118,8 @@ merge	0	the PR merged and the base's CI was green, or it merged elsewhere while 
 merge	1	merged, but reconcile failed, base CI was not green, or the queue merged another head	bin/lib/merge.sh:merge_pr	tests/merge_note_test.sh
 next	0	the next step was printed	bin/swarm.sh:main	tests/next_test.sh
 next	1	cannot make a temp file or set the report deadline	bin/lib/board.sh:next_report	none
-outcomes	0	the rows printed	bin/swarm.sh:main	tests/outcomes_test.sh
-outcomes	1	bad --since, no agents log or the logs could not be read; says why	bin/lib/reports.sh:outcomes_report	none
+outcomes	0	the rows printed	cmd/swarm/outcomes.go:outcomesCmd	tests/outcomes_test.sh
+outcomes	1	bad --since, no agents log or the logs could not be read; says why	internal/outcomes/report.go:Report	tests/diff_fixtures_outcomes_cmd.sh:fx_outcomes_usage,cmd/swarm/outcomes_test.go
 plan-unasked	0	the later epic was marked planned unasked	bin/swarm.sh:main	none
 plan-unasked	1	more than one epic, no such epic, or the epic is not later	bin/lib/board.sh:plan_unasked	tests/next_test.sh
 policy	0	printed the model and effort for the role	cmd/swarm/policy.go:policyCmd	tests/roles_test.sh

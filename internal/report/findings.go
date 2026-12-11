@@ -51,6 +51,9 @@ var ErrNoReviewers = errors.New(reviewersVar + " is not set; the findings reader
 // Findings reads findings.tsv through a store.
 type Findings struct {
 	Store iface.Store
+	// Reviewers, when not nil, is the reviewer list in place of reviewersVar's: bash's
+	// FINDING_REVIEWERS, which an entry run in bash's frame reads there.
+	Reviewers *string
 }
 
 // FindingRows is finding_rows(path, outcomes, width): each row of path with at least minCols
@@ -59,7 +62,7 @@ type Findings struct {
 // reviewer is in reviewersVar, or is unknown, are kept. A nil outcomes is the default, fixed and
 // declined.
 //
-// reviewersVar is read first, and an unset one is ErrNoReviewers, even for a missing file. A path
+// reviewersVar is read first (r.Reviewers in its place when set), and an unset one is ErrNoReviewers, even for a missing file. A path
 // that cannot be stat'ed gives no rows, as os.path.exists is false then; one that exists but cannot
 // be read is the read's error, as open() raises. The bytes are read as Python's
 // open(encoding="utf-8", errors="replace", newline="\n") reads them: one U+FFFD per bad sequence,
@@ -69,6 +72,9 @@ type Findings struct {
 // and slices a negative width from the end; no caller passes either.
 func (r Findings) FindingRows(path string, outcomes []string, width int) ([][]string, error) {
 	value, ok := os.LookupEnv(reviewersVar)
+	if r.Reviewers != nil {
+		value, ok = *r.Reviewers, true
+	}
 	if !ok {
 		return nil, ErrNoReviewers
 	}
