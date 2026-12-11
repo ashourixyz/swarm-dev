@@ -3,7 +3,9 @@ package graph
 // graph.go holds the story and epic graph readers of bin/lib/board.sh: open_item, has_child_epics,
 // epic_after_only, epic_planned, epic_deleted_here, open_deps, open_parents, blocked_why and
 // lead_blocked, with the helpers they call (board, epic_stories, epic_has_after, after_story,
-// waits_on_epic, epic_deps, by_hand_blocked and agent_kind). Front matter is read through
+// waits_on_epic, epic_deps, by_hand_blocked and agent_kind). EpicStories, EpicHasAfter, WaitsOnEpic and
+// FinishedEpics (stories_finished's epics) give four of those helpers to internal/boardstate, whose
+// EpicBuilt reads them. Front matter is read through
 // frontmatter.Reader, the board's folders through iface.Store, and the board's git history through
 // iface.Repo, each git run bounded. Finished stories come from internal/finished, as stories_finished
 // reads them through the binary's _finished entry. The board listing, `board <dir>`, is BoardFiles,
@@ -101,6 +103,31 @@ func (g Graph) EpicDeletedHere(epic string) (bool, error) {
 	r := g.graphRun()
 	return r.epicDeletedHere(epic), r.joined()
 }
+
+// EpicStories is `epic_stories <epic>`: the board's story files that name <epic>, any status, in board
+// order, but an after: lead story of it.
+func (g Graph) EpicStories(epic string) ([]string, error) {
+	r := g.graphRun()
+	return r.epicStories(epic), r.joined()
+}
+
+// EpicHasAfter is `epic_has_after <epic>`: an after: lead story of <epic> is on the board, any status.
+func (g Graph) EpicHasAfter(epic string) (bool, error) {
+	r := g.graphRun()
+	return r.epicHasAfter(epic), r.joined()
+}
+
+// FinishedEpics is stories_finished read for its epics: the epic of each story that finished and left
+// the board, after: lead stories left out, one word for each story, so an epic with two is named
+// twice. It is empty when the board is not in git.
+func (g Graph) FinishedEpics() ([]string, error) {
+	r := g.graphRun()
+	return r.finished(), r.joined()
+}
+
+// WaitsOnEpic is `waits_on_epic <kind> <after> <epic>` on a story's front-matter values: kind lead,
+// and the after: value's slugs name a non-empty <epic>.
+func WaitsOnEpic(kind, after, epic string) bool { return graphWaitsOnEpic(kind, after, epic) }
 
 // OpenDeps is `open_deps <slugs>`: the words of slugs still open, joined by one space: a story or epic
 // on the board that OpenItem holds for, or a word that is not a plain slug ([a-z0-9-]+), such as the

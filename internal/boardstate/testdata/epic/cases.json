@@ -1,0 +1,60 @@
+{
+  "stories": [
+    {"epic": "mixed", "want": ["m1", "m2"], "why": "a story in review and one done count, and the after: lead story m3 does not"},
+    {"epic": "empty", "want": [], "why": "an epic with no stories"},
+    {"epic": "review", "want": ["r1"], "why": "the story left in review, not the finished r3"},
+    {"epic": "built", "want": [], "why": "every story of it finished"},
+    {"epic": "here", "want": [], "why": "its one story is deleted and not committed"}
+  ],
+  "has_stories": [
+    {"epic": "mixed", "but": "", "want": true, "why": "stories in review and done"},
+    {"epic": "mixed", "but": "m1", "want": true, "why": "m2 is left once m1 is passed over"},
+    {"epic": "empty", "but": "", "want": false, "why": "an epic with no stories"},
+    {"epic": "solo", "but": "", "want": true, "why": "its one story"},
+    {"epic": "solo", "but": "s1", "want": false, "why": "its one story passed over: the epic's last story"},
+    {"epic": "after", "but": "", "want": false, "why": "an after: lead story does not count"}
+  ],
+  "built": [
+    {"epic": "built", "want": true, "why": "a built epic: its story was deleted by a commit after the epic's file was added"},
+    {"epic": "empty", "want": false, "why": "an epic with no stories, ever"},
+    {"epic": "mixed", "want": false, "why": "stories in review and done are still on the board"},
+    {"epic": "review", "want": false, "why": "a story of it finished, and one in review is still on the board"},
+    {"epic": "draft", "want": false, "why": "its story finished, but the epic is a draft"},
+    {"epic": "after", "want": false, "why": "its story finished, but an after: lead story of it is on the board"},
+    {"epic": "here", "want": true, "why": "its story is deleted and the deletion is not committed"},
+    {"epic": "reused", "want": false, "why": "a finished epic's slug taken again: no story was deleted since its file was added again"},
+    {"epic": "nosuch", "want": false, "why": "no epic file"}
+  ],
+  "stale": [
+    {"epic": "empty", "want": true, "why": "no report"},
+    {"epic": "built", "want": true, "why": "a report older than the last merge of its stories"},
+    {"epic": "review", "want": true, "why": "a report one second older than the merge"},
+    {"epic": "draft", "want": false, "why": "a report newer than the last merge"},
+    {"epic": "reused", "want": false, "why": "a report from the merge's own second"}
+  ],
+  "worktree": [
+    {"repo": "<root>/proj", "slug": "story-a", "want": "<root>/proj-wt/story-a"},
+    {"repo": "<root>/proj/", "slug": "story-a", "want": "<root>/proj-wt/story-a"},
+    {"repo": "<root>//proj", "slug": "story-a", "want": "<root>/proj-wt/story-a"},
+    {"repo": "proj", "slug": "story-a", "want": "./proj-wt/story-a"},
+    {"repo": "/proj", "slug": "story-a", "want": "//proj-wt/story-a"},
+    {"repo": "a//b", "slug": "_board-plan-x", "want": "a/b-wt/_board-plan-x"}
+  ],
+  "hld_pr": [
+    {"hld": "alpha", "kind": "plan", "want": true, "why": "a plan worktree"},
+    {"hld": "alpha", "kind": "finish", "want": false, "why": "alpha has no finish worktree"},
+    {"hld": "beta", "kind": "finish", "want": true, "why": "a finish worktree, a symlink to a folder"},
+    {"hld": "beta", "kind": "plan", "want": false, "why": "beta has no plan worktree"},
+    {"hld": "gamma", "kind": "plan", "want": false, "why": "a symlink that points nowhere"}
+  ],
+  "report": [
+    {"agent": "conduct-port-next", "want": "<project>/.swarm/conduct-e-conduct-port-next.report.md"}
+  ],
+  "repo": [
+    {"name": "", "want": "<project>", "why": "no repo named: the project"},
+    {"name": "proj", "want": "<project>", "why": "the project's own name"},
+    {"name": "svc", "want": "<root>/svc", "why": "a repo named, under repos_dir"},
+    {"name": "a/b", "err": "bad repo 'a/b'", "why": "a bad name"},
+    {"name": "nosuch", "err": "no repo at <root>/nosuch", "why": "a missing repo"}
+  ]
+}
