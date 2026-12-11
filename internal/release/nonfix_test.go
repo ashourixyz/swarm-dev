@@ -25,9 +25,9 @@ import (
 // any case runs. parse holds gh lists, each with what the Python in non_fix_change printed for it.
 const nonfixTestJSON = "testdata/nonfix.json"
 
-// nonfixTestFixtureEnv, when set, names a folder TestNonFixFixture builds the fixture in and keeps,
+// nonfixTestFixtureEnv, when set, names a folder TestNonFixChange builds the fixture in and keeps,
 // with shas.tsv (each commit's name and SHA) and prs.json (the list the stub gh prints), for the
-// recording run. Unset, that test skips.
+// recording run: it then runs no case.
 const nonfixTestFixtureEnv = "NONFIX_FIXTURE"
 
 // nonfixTestRepo is the repo every case asks about: no plugin's own repo, so only the rules every
@@ -377,15 +377,10 @@ func nonfixTestListJSON(t *testing.T, f *nonfixTestFixture) []byte {
 	return b
 }
 
-// TestNonFixFixture builds the fixture in the folder nonfixTestFixtureEnv names and keeps it, for the
-// recording run, with shas.tsv (each commit's name and SHA, a tab between, oldest first) and prs.json.
-// Unset, it skips.
-func TestNonFixFixture(t *testing.T) {
-	root := os.Getenv(nonfixTestFixtureEnv)
-	if root == "" {
-		t.Skip(nonfixTestFixtureEnv + " is unset: no recording run")
-	}
-	nonfixRulesUnsetGit(t)
+// nonfixTestRecordFixture builds the fixture in root and keeps it, for the recording run, with
+// shas.tsv (each commit's name and SHA, a tab between, oldest first) and prs.json.
+func nonfixTestRecordFixture(t *testing.T, root string) {
+	t.Helper()
 	f := nonfixTestBuild(t, root)
 	var b strings.Builder
 	for _, n := range f.order {
@@ -606,9 +601,15 @@ var nonfixTestZone = time.FixedZone("UTC+14", 14*60*60)
 // shallow edge, an empty range), a cached answer is missed or read when fresh, the day is read in
 // local time, or a cut or failed gh reads as a list.
 //
-// It builds the fixture once, then runs the call-shape check and the cut cases on it as subtests.
+// It builds the fixture once, checks it makes the recorded commits, then runs the cases, the
+// call-shape check and the wait check on it as subtests. With nonfixTestFixtureEnv set, it only builds
+// the fixture for the recording run.
 func TestNonFixChange(t *testing.T) {
 	nonfixRulesUnsetGit(t)
+	if root := os.Getenv(nonfixTestFixtureEnv); root != "" {
+		nonfixTestRecordFixture(t, root)
+		return
+	}
 	was := time.Local
 	time.Local = nonfixTestZone
 	t.Cleanup(func() { time.Local = was })
