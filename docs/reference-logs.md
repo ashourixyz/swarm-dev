@@ -1142,8 +1142,10 @@ Then the swarm binary runs each section in name order, under a `## <name>` headi
 Each list is a Go section with its marker, an empty file named `<name>` in bin/sections/retro/.
 Each section gets the tag, the window's day, the project and board folders, the paths of `events.tsv` and `findings.tsv`, the memory folder, and a file of the declined out-of-scope and deferred findings since that day that no story has picked up.
 A section that fails prints `error: <name>: exit <code>` under its heading and its cause on stderr, the other sections still run, and retro exits 1.
+`retro` prints the lists together once every section has run, so anything a section writes to stderr comes before them.
 A new list is a new Go section with its marker, and the runner does not change.
-With no binary to run them in, `retro` prints no section: it stops with the binary's error on stderr and exits 1.
+The whole command runs in the swarm binary.
+With no binary, `retro` prints nothing on stdout: it stops with the binary's error on stderr and exits 1.
 The lists, in name order:
 
 **findings.** The declined out-of-scope and deferred findings since the tag that no story has picked up.

@@ -1,7 +1,7 @@
-// Package findingsopen holds the rules of bash's out_of_scope_findings (bin/lib/reports.sh): the
-// findings the swarm declined as out of scope or deferred, and has not picked up since. next's idle
-// lines offer them, and retro lists them from its window's day. Nothing runs it yet: bash still runs
-// its own copy until the retro port moves both callers to the binary's _out-of-scope-findings entry.
+// Package findingsopen holds the rules of bash's out_of_scope_findings, which was in bin/lib/reports.sh:
+// the findings the swarm declined as out of scope or deferred, and has not picked up since. next's
+// idle lines offer them through the binary's _out-of-scope-findings entry, and swarm.sh retro lists
+// them from its window's day.
 package findingsopen
 
 import (
@@ -15,7 +15,7 @@ import (
 )
 
 // IdleFindingDays is how many days back Open looks when it is given no day, as bash's
-// IDLE_FINDING_DAYS.
+// IDLE_FINDING_DAYS was.
 const IdleFindingDays = 30
 
 // GitSeconds bounds each git run Open makes. bash's git runs had no bound.

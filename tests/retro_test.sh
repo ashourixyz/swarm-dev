@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # retro_test.sh — `swarm.sh retro [--since <tag>] [--memory <dir>]` over a fixture project tagged
 # v0.1.0 and v0.2.0, its origin out of reach, with a gh first on PATH that records each call and exits 1: with no --since it
-# names v0.2.0 and its commit's day (from the local origin/HEAD, which unset asks for --since), --since v0.1.0 names that tag's day, and an unknown tag exits
+# names v0.2.0 and its commit's day (from the local origin/HEAD, which unset asks for --since), compares tags by number (v0.10.0
+# is newer than v0.9.0), --since v0.1.0 names that tag's day, and an unknown tag exits
 # non-zero naming it. Its first lines name the short commit of the git checkout swarm.sh runs from, or,
 # run from a copy of bin/ and .claude-plugin/ outside any, plugin.json's version and that it is not one. The
 # memories section prints each swarm-dev note's name and description but not MEMORY.md (tagged
@@ -11,8 +12,8 @@
 # under CLAUDE_PROJECTS_DIR, from a worktree too. In the copy, the Go fixture section with a 3 in <memory>/fixture-exit
 # prints its error and fails the run while every section still runs, in name order. A full run makes no gh call.
 # In the copy, every list is a Go section with a marker in bin/sections/retro/, and a binary gone after
-# load_settings (SWARMDEV_BIN naming no file by then) prints no section: retro fails with the binary's line and still removes its
-# findings_open temp file. Given the fixture's marker bin/sections/retro/fixture, the Go fixture section runs
+# load_settings (SWARMDEV_BIN naming no file by then) prints nothing but the binary's line, since retro runs in the binary, and
+# fails, leaving no findings_open temp file. Given the fixture's marker bin/sections/retro/fixture, the Go fixture section runs
 # through the binary (SWARMDEV_BIN, which make test sets) in name order and prints each context key in order,
 # the findings_open lines and SWARM_FINDING_REVIEWERS; a 3 in <memory>/fixture-exit is its error, and the
 # sections after it still run.
@@ -89,6 +90,14 @@ check "--memory prints the swarm-dev notes' names and descriptions, not MEMORY.m
   "$(sed -n '/^## memories$/,/^$/p' <<< "${out}")" \
   "## memories"$'\n'"board-dir.md: board-dir — the Swarm board lives in board/"$'\n'"swarm-lead-decides.md: swarm-lead-decides — make routine calls without asking"$'\n'"wait-on-ci.md: wait-on-ci — wait on CI with wait-pr, never a loop"$'\n'"1 other notes skipped (not tagged project: swarm-dev)"
 
+# Tags compare as version numbers, not as text: with v0.10.0 on the first commit and v0.9.0 on the
+# second, the newest is v0.10.0, though as text v0.9.0 sorts last.
+git -C "${P}" tag v0.10.0 HEAD~1
+git -C "${P}" tag v0.9.0 HEAD
+check "with no --since retro takes v0.10.0 over v0.9.0, comparing the tags by number" "$(sw retro --memory "${M}" | sed -n 1p)" \
+  "retro since v0.10.0: from 2026-01-05, the day of its commit"
+git -C "${P}" tag -d v0.10.0 v0.9.0 > /dev/null
+
 git -C "${P}" remote set-head origin -d
 rc=0; err="$(sw retro --memory "${M}" 2>&1)" || rc=$?
 check "with origin/HEAD unset and no --since, retro exits non-zero and asks for --since" \
@@ -149,13 +158,13 @@ withbin="$(retro_c)" && rc=0 || rc=$?
 check "with no fixture marker and every section passing, retro exits 0" "${rc}" 0
 check "and it runs every list, each a Go section, in name order" "$(grep '^## ' <<< "${withbin}" | tr '\n' ' ')" \
   "## findings ## incidents ## memories ## reaped ## recurring "
-# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the sections.
+# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for retro.
 load_only_bin "${missing}"
 nobin="$(retro_c SWARMDEV_BIN="${missing}")" && rc=0 || rc=$?
-check "a missing binary prints no section: after the first lines, only the binary's line" "$(sed 1,3d <<< "${nobin}")" \
+check "a missing binary prints only the binary's line, as retro runs in the binary" "${nobin}" \
   "swarm: binary: SWARMDEV_BIN names '${missing}', which is not a file"
 check "a missing binary fails the run" "${rc}" 1
-check "a missing binary still removes the findings_open temp file" "$(find "${TMPDIR}" -name 'retro-findings.*' | wc -l | tr -d ' ')" 0
+check "a missing binary leaves no findings_open temp file" "$(find "${TMPDIR}" -name 'retro-findings.*' | wc -l | tr -d ' ')" 0
 
 mkdir -p "${C}/bin/sections/retro"
 : > "${C}/bin/sections/retro/fixture"

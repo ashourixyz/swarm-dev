@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	// Bash's retro_report runs it through binary_run, in place of bin/lib/retro_report.py.
+	// swarm.sh retro (retro.go) runs the same sections in its own process; this entry runs them alone.
 	register("_retro-sections", entry{needsFrame: true, run: retroSections})
 }
 
