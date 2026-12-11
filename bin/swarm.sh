@@ -835,7 +835,6 @@ dispatch() {
     dropped-lines) dropped_lines "$@" ;;
     wait-pr) wait_pr "$@" ;;
     board-pr) board_pr "$@" ;;
-    findings) findings "${1:?repo}" "${2:?pr}" ;;
     init)   case "$*" in
               "") init_project ;;
               --auto-mode-done) auto_mode_done ;;
