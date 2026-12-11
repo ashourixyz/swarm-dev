@@ -350,6 +350,9 @@ internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go	tests/wait_poll_loop_te
 # internal/dirlock, the perl-mkdir lock in Go, has no caller yet: CI's go-checks job runs its Go tests, and
 # port_locks_test.sh holds its take site's row. A story that wires a caller adds that caller's tests here.
 internal/dirlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/flow, flow_sections' context in Go, has no caller yet: CI's go-checks job runs its Go tests.
+# A story that wires a caller adds that caller's tests here.
+internal/flow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
