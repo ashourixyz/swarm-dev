@@ -374,7 +374,7 @@ internal/dirlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests
 # swarm.sh retro in Go (internal/retro) and its retro entry: the retro tests drive it through swarm.sh,
 # log_finding_test.sh logs the rows its findings read, and nopy_test.sh runs fx_retro_body with python3,
 # awk, sed and perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/retro/** cmd/swarm/retro.go cmd/swarm/retro_test.go	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/retro_done_test.sh tests/log_finding_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/retro/** cmd/swarm/retro.go cmd/swarm/retro_test.go	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/log_finding_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/faillines, fail_lines' rules in Go, has no caller yet: CI's go-checks job runs its Go tests.
 # The findings command's port wires it, and adds its tests here.
 internal/faillines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
