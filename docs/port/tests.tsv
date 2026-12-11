@@ -62,14 +62,14 @@ tests/epic_finish_test.sh	lib	rewrite-from-outside		port-next
 tests/epic_goal_test.sh	text	rewrite-from-outside	a Go test reads the /goal length cap from the Go constant that replaces GOAL_SEND_MAX	port-story
 tests/epic_layout_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_reconcile_test.sh	lib	rewrite-from-outside		port-board-writers
-tests/epic_wait_session_test.sh	python3-stub	rewrite-from-outside		port-reports
+tests/epic_wait_session_test.sh		rewrite-from-outside		helpers-panes
 tests/escalate_ladder_test.sh	lib	rewrite-from-outside		port-step-up
 tests/escalate_triggers_test.sh	py	rewrite-from-outside		helpers-shared
 tests/escalated_block_test.sh	lib	rewrite-from-outside		port-next
 tests/events_fixture_test.sh	text	rewrite-from-outside	redact.py also takes its words from the Go source under cmd/ and internal/, so a word only Go code uses stays allowed in the fixture	board-store
 tests/events_tail_agents_test.sh	lib,py,text	becomes-a-Go-test	retired-with: port-frame	port-frame
 tests/events_tail_flow_test.sh	py	rewrite-from-outside		helpers-shared
-tests/events_tail_lead_test.sh	lib	rewrite-from-outside		port-reports
+tests/events_tail_lead_test.sh	lib	rewrite-from-outside		port-lead-queue-prs
 tests/events_tail_merge_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/events_tail_stall_test.sh	py	rewrite-from-outside		helpers-panes
 tests/events_tail_test.sh	text	rewrite-from-outside	retired-with: port-frame	port-frame
@@ -80,11 +80,11 @@ tests/features_test.sh	py	rewrite-from-outside		helpers-flow-queues
 tests/finish_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/finished_test.sh	py	rewrite-from-outside		helpers-panes
 tests/flow_review_loops_test.sh	py	rewrite-from-outside		helpers-flow-reviews
-tests/flow_run_times_test.sh	python3-stub	rewrite-from-outside		port-reports
+tests/flow_run_times_test.sh	python3-stub	rewrite-from-outside		bash-retired
 tests/flow_sections_test.sh	text	rewrite-from-outside	a Go test shows a section dropped in with no .py file runs under its heading, in name order, in place of diffing a copy of bin/	helpers-shared
 tests/flow_test.sh	py	rewrite-from-outside		helpers-shared
 tests/flow_totals_test.sh	py	rewrite-from-outside		helpers-flow-reviews
-tests/gh_calls_test.sh	lib	rewrite-from-outside		port-reports
+tests/gh_calls_test.sh		rewrite-from-outside		port-reports
 tests/guard_forms_test.sh	lib	rewrite-from-outside		port-wait-pr
 tests/handover_note_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/herdr_events_test.sh		rewrite-from-outside		helpers-panes
@@ -92,11 +92,11 @@ tests/idle_queue_test.sh	py,python3-stub	rewrite-from-outside		helpers-shared
 tests/idle_ready_test.sh	py	rewrite-from-outside		helpers-shared
 tests/incidents_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/intervene_test.sh	py,text	rewrite-from-outside	a Go test reads intervene's kinds and causes from the Go command, so flow still counts what intervene accepts	port-board-writers
-tests/lead_queue_wait_test.sh	lib	rewrite-from-outside		port-reports
+tests/lead_queue_wait_test.sh	lib	rewrite-from-outside		port-step-up
 tests/lead_stop_test.sh	py,text	rewrite-from-outside	a Go test of the stop hook's name function, case for case, in place of the one the test pulls out of hooks/lead-stop.sh	port-hooks
 tests/lib_path_test.sh	py,text	rewrite-from-outside	retired-with: helpers-panes	helpers-panes
 tests/lint_test.sh	py,text	rewrite-from-outside	go-layers' CI check fails any package but the clock reading the time, as scripts/lint's python-clock rule does for bin/lib/*.py	go-layers
-tests/log_finding_test.sh	lib,py	rewrite-from-outside		helpers-shared
+tests/log_finding_test.sh	py	rewrite-from-outside		helpers-shared
 tests/loose_match_test.sh	text	rewrite-from-outside	a Go check fails a regexp built from a variable that is not passed through regexp.QuoteMeta	first-port
 tests/merge_admin_test.sh	lib	rewrite-from-outside		port-merge
 tests/merge_base_accept_test.sh	lib	rewrite-from-outside		port-merge
@@ -152,13 +152,13 @@ tests/restart_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/resume_report_test.sh	lib,python3-stub	rewrite-from-outside		port-agent-starts
 tests/retire_fixes_ancestry_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/retro_done_test.sh	lib,text	becomes-a-Go-test	a Go test of retro_done's cases on the same git fixture, in place of the board_rel the test pulls out of bin/swarm.sh	port-release-gates
-tests/retro_findings_test.sh	lib	rewrite-from-outside		port-reports
+tests/retro_findings_test.sh		rewrite-from-outside		port-reports
 tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared
 tests/retro_test.sh	py	rewrite-from-outside		helpers-shared
 tests/review_agent_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside		port-tell
 tests/review_head_test.sh	lib	rewrite-from-outside		port-merge
-tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-reports
+tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-agent-starts
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews
 tests/roles_test.sh	text	rewrite-from-outside	TestRolesCheckEveryRoleStarted in cmd/swarm/roles_check_test.go fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers
 tests/select_tests_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
