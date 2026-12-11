@@ -115,15 +115,16 @@ stop_group "${named}" "${ROOT}/groups" || true
 # that fails and logs its call. A shell that sources the prelude then runs git commit and git tag -a with
 # no -c flags: both succeed unsigned and the signer is never called. The same shell without the prelude
 # fails on the signer, so each case's config does turn signing on. GNUPGHOME and SSH_AUTH_SOCK, set to
-# real paths outside, name paths under TMPDIR that do not exist.
+# real paths outside, name paths that do not exist, and the prelude writes nothing under TMPDIR, which
+# tests/diff_run.sh's fixtures that run a test file would see as a difference between their two runs.
 S="${ROOT}/sign"; signer_stubs "${S}"; echo 1 > "${S}/stub/gpg.rc"
 mkdir -p "${S}/home" "${S}/empty-home" "${S}/real-gnupg"; : > "${S}/real.sock"
 printf '[commit]\n\tgpgsign = true\n[tag]\n\tgpgsign = true\n[gpg]\n\tprogram = %s\n' "${S}/bin/gpg" > "${S}/signing.gitconfig"
 cp "${S}/signing.gitconfig" "${S}/home/.gitconfig"
 # commits <case> prelude|bare <VAR=value>... — in a new repo, from a shell with only the given config and
 # a new TMPDIR, sourcing the prelude or not: "commit=<rc> tag=<rc> signed=<gpgsig headers and tag
-# signatures> calls=<signer calls>", then for the prelude "gnupg=<…> sock=<…> global=<…>", each "fresh"
-# when it is a path under the new TMPDIR that does not exist (an empty file for the global config).
+# signatures> calls=<signer calls>", then for the prelude "global=<GIT_CONFIG_GLOBAL> gnupg=<GNUPGHOME>
+# sock=<SSH_AUTH_SOCK> tmp=<entries in TMPDIR>", gnupg and sock with " exists" after a path that does.
 commits() {
   local c="${S}/$1-$2"
   mkdir -p "${c}/tmp"; : > "${S}/log/gpg"
@@ -133,21 +134,17 @@ commits() {
     TMPDIR="${c}/tmp" GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t "${@:3}" \
     bash -c '
       [ "$2" = bare ] || source "$1/tests/test_helpers.sh"
-      fresh() { # dir|file <path> — "fresh", or the path
-        case "$2" in "${TMPDIR}"/*) ;; *) echo "$2"; return ;; esac
-        if [ "$1" = file ]; then [ -f "$2" ] && [ ! -s "$2" ] && { echo fresh; return; }
-        else [ ! -e "$2" ] && { echo fresh; return; }; fi
-        echo "$2"
-      }
+      at() { printf "%s" "$1"; [ ! -e "$1" ] || printf " exists"; } # <path>
       git init -q "$3/repo" 2>/dev/null && cd "$3/repo" || exit 1
       git commit -q --allow-empty -m x > /dev/null 2>&1; c=$?
       git tag -a -m t t1 > /dev/null 2>&1; t=$?
       signed=$(( $(git cat-file commit HEAD 2>/dev/null | grep -c "^gpgsig") + $(git cat-file tag t1 2>/dev/null | grep -c "BEGIN PGP SIGNATURE") ))
       printf "commit=%s tag=%s signed=%s calls=%s" "${c}" "${t}" "${signed}" "$(wc -l < "$4" | tr -d " ")"
-      [ "$2" = bare ] || printf " gnupg=%s sock=%s global=%s" "$(fresh dir "${GNUPGHOME}")" "$(fresh dir "${SSH_AUTH_SOCK}")" "$(fresh file "${GIT_CONFIG_GLOBAL}")"
+      [ "$2" = bare ] || printf " global=%s gnupg=%s sock=%s tmp=%s" "${GIT_CONFIG_GLOBAL}" "$(at "${GNUPGHOME}")" \
+        "$(at "${SSH_AUTH_SOCK}")" "$(find "${TMPDIR}" -mindepth 1 | wc -l | tr -d " ")"
     ' _ "${REPO}" "$2" "${c}" "${S}/log/gpg"
 }
-clean="commit=0 tag=0 signed=0 calls=0 gnupg=fresh sock=fresh global=fresh"
+clean="commit=0 tag=0 signed=0 calls=0 global=/dev/null gnupg=/nonexistent/gnupg sock=/nonexistent/agent.sock tmp=0"
 signing_case() { # <case> <VAR=value>... — the prelude's run is clean; the bare run fails on the signer
   check "signing on in $1: under the prelude git commits and tags unsigned, and calls no signer" "$(commits "$1" prelude "${@:2}")" "${clean}"
   check "and without the prelude the same commit fails on the signer" "$(commits "$1" bare "${@:2}" | cut -d' ' -f1)" "commit=128"

@@ -40,17 +40,16 @@ else export SWARM_FORBID_PROJECT="${_th_repo}"; fi
 unset _th_repo _th_common
 # No test reaches the user's git config or signer: a global config that sets commit.gpgsign or
 # tag.gpgsign made every fixture commit and tag sign with the user's real key, so a cold GPG agent
-# failed the test and opened a passphrase prompt on the user's terminal. git reads an empty global config
-# under TMPDIR, no system config and none from the environment (GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS),
-# and GNUPGHOME and SSH_AUTH_SOCK name paths that do not exist, so even a `git commit -S` finds no key and
-# no agent. A test that sets its own config, or a test of what signs a commit (isolate_signer, below),
-# sets these again after this.
-if ! _th_git="$(mktemp -d "${TMPDIR:-/tmp}/test-git.XXXXXX")" || ! : > "${_th_git}/gitconfig"; then
-  echo "test_helpers.sh: cannot make an empty git config under ${TMPDIR:-/tmp}" >&2; exit 1
-fi
-export GIT_CONFIG_GLOBAL="${_th_git}/gitconfig" GIT_CONFIG_NOSYSTEM=1 GNUPGHOME="${_th_git}/no-gnupg" \
-  SSH_AUTH_SOCK="${_th_git}/no-agent.sock"
-unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS _th_git
+# failed the test and opened a passphrase prompt on the user's terminal. git reads /dev/null as its
+# global config, no system config and none from the environment (GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS),
+# and GNUPGHOME and SSH_AUTH_SOCK name paths under /nonexistent, which only root can make, so even a
+# `git commit -S` finds no key and no agent. Nothing is written: a file under TMPDIR would need a random
+# name, as hand runs share one, and tests/diff_run.sh's fixtures that run a test file would then differ
+# between their two runs. A test that sets its own config, or a test of what signs a commit
+# (isolate_signer, below), sets these again after this.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GNUPGHOME=/nonexistent/gnupg \
+  SSH_AUTH_SOCK=/nonexistent/agent.sock
+unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 
 # signer_stubs <dir> — stub gpg, gpg-connect-agent, ssh-add and ssh-keygen in <dir>/bin. Each appends its
 # arguments, one line a call, to <dir>/log/<name>, then sleeps <dir>/stub/<name>.sleep seconds, prints
