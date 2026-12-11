@@ -151,7 +151,7 @@ tests/report_snapshot_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/restart_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/resume_report_test.sh	lib,python3-stub	rewrite-from-outside		port-agent-starts
 tests/retire_fixes_ancestry_test.sh	lib	rewrite-from-outside		port-reconcile
-tests/retro_done_test.sh	lib,text	becomes-a-Go-test	a Go test of retro_done's cases on the same git fixture, in place of the board_rel the test pulls out of bin/swarm.sh	port-release-gates
+tests/retro_done_test.sh	lib,text	becomes-a-Go-test	TestRetroDone in internal/release/retro_test.go runs retro_done's cases on the same git fixture, each want recorded from the bash, in place of the board_rel the test pulls out of bin/swarm.sh	port-release-gates
 tests/retro_findings_test.sh	lib	rewrite-from-outside		port-reports
 tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared
 tests/retro_test.sh	py	rewrite-from-outside		helpers-shared

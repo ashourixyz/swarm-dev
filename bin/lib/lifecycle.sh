@@ -7745,12 +7745,47 @@ watch_lines() {
 # on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
 # with `pushed <new sha>` and 0 once the builder pushed past <sha> (past_pushed). A wait --lead's traps go on
 # first (lead_traps), so its refusal of --past with --lead ends with the wait-failed: line as well.
+# Every other wait runs in the background (wait_stoppable), so a signal ends the herdr wait it started too.
 wait_command() {
-  local stall until idle n out rc a past="" sha="" other=""
+  local a past="" other=""
   for a in "$@"; do case "${a}" in --past) past=1 ;; --lead|--until-report) other="${a}" ;; esac; done
   [[ "${other}" != --lead ]] || lead_traps   # every exit of a wait --lead says why, the check below included (lead_exit)
   [[ -z "${past}" || -z "${other}" ]] || die "wait [--stall] --past <sha> <slug> waits on a builder; it takes no ${other}"
   [[ "${1:-}" != --lead ]] || { wait_lead "${2:-}"; return; }
+  wait_stoppable wait_body "$@"
+}
+
+# wait_stoppable <function> [args] — run <function> in the background and wait for it, with INT, TERM and
+# HUP trapped (wait_signal). wait is read-only, so main runs it with no trap of its own, and bash runs a
+# trap only once the foreground command it cut into ends: untrapped, a signal ended this shell at once and
+# left its herdr agent wait running. In the background, with stdin kept, as main runs a logged command.
+# wait_child, its local, is the subshell's pid: a trap runs inside this function while it waits, so
+# wait_signal reads it there.
+wait_stoppable() {
+  local rc=0 wait_child=""
+  trap 'wait_signal INT' INT; trap 'wait_signal TERM' TERM; trap 'wait_signal HUP' HUP
+  ( "$@" ) <&0 &
+  wait_child=$!
+  wait "${wait_child}" || rc=$?
+  trap - INT TERM HUP
+  return "${rc}"
+}
+
+# wait_signal <INT|TERM|HUP> — wait_stoppable's traps: stop the wait's subshell and everything under it
+# (kill_tree), wait for it, so its EXIT trap (wait_claim's release) has run, and die of the same signal, so
+# the exit status stays 128+N. A signal before the subshell started has nothing to stop.
+# shellcheck disable=SC2317,SC2329 # invoked by the signal traps
+wait_signal() {
+  if [[ -n "${wait_child}" ]]; then kill_tree "${wait_child}"; wait "${wait_child}" 2>/dev/null || true; fi
+  trap - "$1"
+  kill -"$1" "$$"
+}
+
+# wait_body [--stall] [--idle] [--past <sha>] | --until-report <name> [timeout-ms] — wait_command's every
+# form but --lead, run by wait_stoppable.
+wait_body() {
+  local stall until idle n out rc a past="" sha=""
+  for a in "$@"; do [[ "${a}" != --past ]] || past=1; done
   require_herdr; stall=""; until=""; idle=""
   case "${1:-}" in --until-report) until=1; shift ;; esac
   while :; do case "${1:-}" in

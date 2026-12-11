@@ -138,14 +138,14 @@ check "a DIE_FILE from the environment is never written" test ! -e "${ROOT}/plan
 
 # Signals, sent to swarm.sh's pid alone (no process group), must stop it at once. A logged command
 # (tell, its stubbed prompt hanging) is logged as interrupted, leaves no temp file, and keeps the
-# exit status 128+N. A read-only one (wait, its stubbed wait hanging) just stops.
-# The prompt's sleep carries this run's pid, so the pgrep below never sees a second copy of this test running beside it (live_logs_test.sh runs one).
+# exit status 128+N. A read-only one (wait, its stubbed wait hanging) just stops, and ends its herdr wait too.
+# Each hang's sleep carries this run's pid, so the pgrep below never sees a second copy of this test running beside it (live_logs_test.sh runs one).
 # Each hang first leaves ${UNDER_WAY}: the command got that far. For tell, a logged command, that is past
 # its temp files and its TERM trap; wait, a read-only one, makes neither.
 UNDER_WAY="${ROOT}/under-way"
 # shellcheck disable=SC2016 # the stub's own shell expands these
-printf '#!/bin/sh\ncase "$1 $2" in "agent prompt") : > "%s"; exec sleep 37.%s ;; "agent wait") : > "%s"; exec sleep 38 ;; esac\nexec "%s" "$@"\n' \
-  "${UNDER_WAY}" "$$" "${UNDER_WAY}" "${ROOT}/bin/herdr" > "${ROOT}/slow/herdr"
+printf '#!/bin/sh\ncase "$1 $2" in "agent prompt") : > "%s"; exec sleep 37.%s ;; "agent wait") : > "%s"; exec sleep 38.%s ;; esac\nexec "%s" "$@"\n' \
+  "${UNDER_WAY}" "$$" "${UNDER_WAY}" "$$" "${ROOT}/bin/herdr" > "${ROOT}/slow/herdr"
 chmod +x "${ROOT}/slow/herdr"; mkdir -p "${ROOT}/sigtmp"; echo "w:1 s1" > "${P}/.swarm/state/t1"
 # until_ok <seconds> <test...> — wait until <test> succeeds, <seconds> at most by the clock.
 until_ok() { local end=$((SECONDS + $1)); shift; until "$@"; do (( SECONDS < end )) || return 1; sleep 0.1; done; }
@@ -177,6 +177,10 @@ until_ok 3 gone || true
 check "a TERM leaves nothing of the command running" gone
 read -r code took <<< "$(term_pid wait s1)"
 check "a TERM to the pid stops a long wait at once, with exit 143" test "${code}" -eq 143 -a "${took}" -le "${AT_ONCE}"
+# wait is read-only, so main sets no trap for it: its own (wait_stoppable) must end the herdr wait it started.
+wait_gone() { ! pgrep -f "sleep 38[.]$$\$" >/dev/null; }
+until_ok 3 wait_gone || true
+check "a TERM to a wait leaves its herdr wait no longer running" wait_gone
 
 # The read-only commands, written out here: READ_ONLY_COMMANDS must be exactly this (with bin/readonly/
 # matching tests/readonly/, below), so a command that changes state (story, say) cannot be declared
