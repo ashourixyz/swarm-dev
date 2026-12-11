@@ -119,8 +119,8 @@ SWARM_STUCK_MINUTES	setting	bin/lib/lifecycle.sh
 SWARM_TABS	handoff	bin/lib/agents.sh cmd/swarm/panes_env.go
 SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh
 SWARM_TIP	handoff	bin/lib/lifecycle.sh
-SWARM_UNBLOCK_SECONDS	seam	bin/lib/board.sh
-SWARM_UNBLOCK_WAIT	setting	bin/lib/board.sh
+SWARM_UNBLOCK_SECONDS	seam	cmd/swarm/unblock.go
+SWARM_UNBLOCK_WAIT	setting	cmd/swarm/reader_unblock.go cmd/swarm/unblock.go
 SWARM_UPDATE_WAIT	seam	bin/swarm.sh
 SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh

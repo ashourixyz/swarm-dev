@@ -140,6 +140,13 @@ cmd/swarm/grants*.go cmd/swarm/reader_prhld*.go cmd/swarm/reader_itemfile*.go	te
 # patch gate's cache. It comes before the _reader row, which would take reader_nonfix.go, reader_stage.go and
 # reader_retro.go. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/release/** cmd/swarm/release_reads*.go cmd/swarm/reader_nonfix*.go cmd/swarm/reader_stage*.go cmd/swarm/reader_retro*.go	tests/next_test.sh tests/merge_rules_test.sh tests/non_fix_cache_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# unblock's Go (internal/unblock), the binary's unblock entry and the open-pr, build-exists and
+# clash-parent _reader forms that bash's open_pr, build_exists and clash_parent run: the stacked, backlog,
+# board-state and review tests drive unblock and its readers through swarm.sh, board_lock_test.sh and
+# writer_bounds_test.sh its deadline and its bounds, and nopy_test.sh runs fx_unblock_body with every
+# program the bash started stubbed. It comes before the _reader row, which would take reader_unblock.go.
+# The Go row's tests are its floor.
+internal/unblock/** cmd/swarm/unblock.go cmd/swarm/unblock_test.go cmd/swarm/reader_unblock.go	tests/backlog_test.sh tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/idle_queue_test.sh tests/epic_briefs_test.sh tests/board_state_test.sh tests/next_agents_test.sh tests/review_test.sh tests/after_key_test.sh tests/writer_bounds_test.sh tests/board_lock_test.sh tests/unblock_scan_test.sh tests/lead_hold_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plugin_repo's Go (internal/plugin's Repo) and the _reader entry: merge_protected_hold_test.sh,
 # grants_test.sh and merge_rules_test.sh drive plugin_repo through swarm.sh merge and grants, nopy_test.sh
 # runs fx_reader_plugin_body with python3, awk, sed and perl stubbed, and events_test.sh checks _reader's
@@ -243,7 +250,7 @@ cmd/swarm/session_for_pane*.go internal/panes/session*.go internal/panes/testdat
 # next's front lines: internal/next and the binary's _next-front entry, which next_report runs first. next_test.sh
 # drives them through swarm.sh next; the Go row's tests are its floor.
 internal/next/** cmd/swarm/next_front*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/events_test.sh
-# unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it beside the fallback, and
+# unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it, and
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh tests/backlog_test.sh tests/stacked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
