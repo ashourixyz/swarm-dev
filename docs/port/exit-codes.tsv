@@ -75,7 +75,7 @@ conduct	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stder
 conduct	1	bad epic name, missing epic file, name clash or a refused start; says why	bin/lib/build.sh:start_conductor	tests/conduct_preflight_test.sh,tests/conduct_backlog_test.sh,tests/workspace_labels_test.sh
 config	0	printed the config or one key	cmd/swarm/config.go:configShow	tests/removed_test.sh
 config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:configShow	none
-cost	0	prints that cost moved into flow's cost section	bin/swarm.sh:main	tests/removed_test.sh
+cost	0	prints that cost moved into flow's cost section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 dataset	0	dataset.jsonl was written, or no finished story left it as it was	bin/swarm.sh:main	tests/dataset_test.sh
 dataset	1	extra argument, no agents log, outcomes failed or gh down; says why	bin/lib/reports.sh:dataset_report	tests/dataset_test.sh
 dialog	0	the story's dialog answer was logged	bin/swarm.sh:main	none
@@ -86,7 +86,7 @@ dropped-lines	0	no line of the base was dropped, or the head was checked clean	b
 dropped-lines	1	a merge dropped a line of the base; prints each line	bin/lib/merge.sh:dropped_lines	tests/dropped_lines_test.sh
 dropped-lines	2	bad argument, git too old, or the PR head moved; says why	bin/lib/merge.sh:dropped_lines	tests/dropped_lines_test.sh
 dropped-lines	2	any stop that is no dropped line, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
-features	0	prints that features moved into flow's features section	bin/swarm.sh:main	tests/removed_test.sh
+features	0	prints that features moved into flow's features section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 findings	0	the PR's findings were printed	bin/swarm.sh:main	tests/fail_lines_test.sh
 findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the PR	bin/lib/reports.sh:findings	none
 finish	0	the finished story, epic or HLD was taken off the board	bin/swarm.sh:main	tests/board_pr_kinds_test.sh,tests/pr_removes_story_test.sh
@@ -142,7 +142,7 @@ review-agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on 
 review-agent	1	bad slug or PR URL, no story, a review still running or the start failed	bin/lib/build.sh:review_agent	tests/review_agent_test.sh
 review-agent	1	--next refused: bad input, wrong pane, no findings sent or head moved	bin/lib/build.sh:review_next	tests/review_agent_test.sh
 review-agent	1	--recheck refused: bad input, wrong head, point not in findings or CI not green	bin/lib/build.sh:review_recheck	tests/review_agent_test.sh
-review-yield	0	prints that review-yield moved into flow's reviewers section	bin/swarm.sh:main	tests/removed_test.sh
+review-yield	0	prints that review-yield moved into flow's reviewers section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 status	0	the status report was printed	bin/swarm.sh:main	tests/idle_epic_test.sh
 status	1	cannot start the report deadline	bin/lib/merge.sh:status_report	none
 step-up	0	the build stepped up to the next model, or the resume started	bin/swarm.sh:main	tests/escalate_ladder_test.sh
