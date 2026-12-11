@@ -25,11 +25,12 @@ const (
 const exitNoAnswer = 1
 
 func init() {
-	// bash's non_fix_cache runs it in place of the inline Python that imported gh_cache.py.
+	// It replaced the inline Python that imported gh_cache.py in bash's non_fix_cache. No bash caller is
+	// left, since the patch gate moved to Go, but an old session's bash still runs it.
 	register("_non-fix-cache", entry{needsFrame: true, run: nonFixCache})
 }
 
-// nonFixCache is the _non-fix-cache entry, which bash's non_fix_cache (bin/lib/board.sh) runs as
+// nonFixCache is the _non-fix-cache entry, which an old session's non_fix_cache (bin/lib/board.sh) runs as
 // `binary_run _non-fix-cache get|put <rule> <owner/repo> <board rel> <from> <to>`, with the cache's
 // folder and the fresh run handed over as the gh cache reads them (ghcache.Root and ghcache.Fresh).
 // get prints the cached answer, with nothing added, and exits 0; it exits exitNoAnswer when

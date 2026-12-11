@@ -455,7 +455,7 @@ story_elsewhere() {
 # repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and origin_repo have read,
 # kept in .swarm/repo-names as "<origin URL> <owner/name>" lines, the name as gh gave it. get prints the
 # name of that URL's last line and fails when it has none. So a repo's name is read from gh once, and
-# again only once its origin URL changes, as origin_nwo (board.sh) keeps the project's. put appends one
+# again only once its origin URL changes, as internal/release's OriginNWO keeps the project's. put appends one
 # line in one short write, so two runs that add a repo each at once keep both lines, where a rewrite of
 # the file would keep only the later one. A line still being written has no newline yet, and get never
 # reads a last line with none. put writes nothing for a name that is not owner/name, a URL with a space
@@ -659,11 +659,11 @@ grant_protected() {
 
 # minor_note — merge_pr's note, before it merges a story PR in this plugin's own repo, that the story
 # has neither fix: true nor port: true, so the retro gate refuses a patch after it and the next release
-# is a minor. It reads both keys from the story's front matter as non_fix_change does (a # comment and
-# trailing spaces cut off, then exactly true). It prints nothing for a story with either, for a PR in
-# any other repo, and for a PR whose files at the pinned head (pinned_files) are all under tests/ or on
-# the board, one under tests/ at least: the gate ships that change as a patch too. A failed read of the
-# files still prints the note. It never fails the merge.
+# is a minor. It reads both keys from the story's front matter as the patch gate's judge in
+# internal/release does (a # comment and trailing spaces cut off, then exactly true). It prints nothing
+# for a story with either, for a PR in any other repo, and for a PR whose files at the pinned head
+# (pinned_files) are all under tests/ or on the board, one under tests/ at least: the gate ships that
+# change as a patch too. A failed read of the files still prints the note. It never fails the merge.
 minor_note() {
   local k v txt fl p t=""
   [[ "${f}" == "${BOARD}/stories/"* ]] || return 0
@@ -4079,11 +4079,11 @@ elif json.dumps(o, sort_keys=True) != json.dumps(n, sort_keys=True):
 # at RELEASE_BASE alone. A minor (<new>'s major.minor above <was>'s) passes when retro_done finds a done
 # <board>/retros/v<new>.md there covering it, and reads no tag. A patch passes when origin's tag v<was>
 # (release_tag, by its SHA, never the local tag) is on the base and every change from it to RELEASE_BASE
-# is a fix (non_fix_change, through release_changes, read fresh, not from its cache). RELEASE_TAG is set
-# to that tag's commit for a patch, else empty. On a pass it prints one line, which merge's output keeps;
-# for a patch that line names the fixes non_fix_change takes: fix: true stories, fix-main builds and
-# dependency bots' version bumps, and in this plugin's own repo (plugin_own) port: true stories and
-# changes only under tests/ too. Otherwise it refuses, naming the retro file, the change that is no fix or the read that failed. Every
+# is a fix (the patch gate, release_changes, which release_reader runs with SWARM_GH_FRESH=1 exported, so
+# it is read fresh, not from its cache). RELEASE_TAG is set to that tag's commit for a patch, else empty.
+# On a pass it prints one line, which merge's output keeps; for a patch that line names the fixes the
+# gate takes: fix: true stories, fix-main builds and dependency bots' version bumps, and in this
+# plugin's own repo (plugin_own) port: true stories and changes only under tests/ too. Otherwise it refuses, naming the retro file, the change that is no fix or the read that failed. Every
 # refusal on a board outside the repo, where neither read can pass, says to merge the PR by hand.
 release_retro() {
   local a b c d out err rc=0 hand=""

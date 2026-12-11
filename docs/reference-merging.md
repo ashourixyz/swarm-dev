@@ -1359,7 +1359,7 @@ Any other `port:` value is no fix, as for `fix:`.
 When the story's `fix:` has a value, `port:` is not read: `fix: true` passes as above, and any other value is no fix.
 An empty `fix:` counts as no `fix:` at all.
 A merged PR by Dependabot or Renovate is a fix too, in any repo, when gh names its author `app/dependabot` or `app/renovate` and its head branch starts `dependabot/` or `renovate/` to match.
-It must also change only files in the `workflows` and `actions` folders of `.github/`, `go.mod`, `go.sum` or a lock or manifest file in `BOT_PIN_FILES` (bin/lib/board.sh).
+It must also change only files in the `workflows` and `actions` folders of `.github/`, `go.mod`, `go.sum`, or a lock or manifest file that `BotPinFiles` in `internal/release/nonfix_rules.go` names.
 Each change is judged as one commit, so a rebase merge's earlier commits, which no PR lists, are still no fix.
 In any other repo, or when the plugin's `plugin.json` names no GitHub repository, only `fix: true` stories and fix-main builds count.
 A dependency bot's version bump counts there too.

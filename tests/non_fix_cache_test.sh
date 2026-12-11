@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # non_fix_cache_test.sh — the patch gate's non-fix cache through the binary's _non-fix-cache entry
 # (cmd/swarm/non_fix_cache.go), driven from outside: swarm.sh _non-fix-cache and swarm.sh next. The
-# heredocs below hold what the base tree's non_fix_cache, the inline Python that imported gh_cache.py,
-# wrote and printed, so an old session's bash and the binary read each other's entries:
+# heredocs below hold what the inline Python that imported gh_cache.py, in an older tree's bash, wrote
+# and printed, so an old session's bash and the binary read each other's entries:
 #   rels     for each board rel, as hex: the file its put wrote under the cache, for repo Acme/Gate,
 #            rule 2 and the commits FROM and TO. Every byte but NUL is in one of the bytes-* rels.
 #   answers  for each answer: get's stdout, as hex (- for none), and the JSON file put wrote from that
@@ -16,9 +16,10 @@
 # The binary's put of the same stdin writes the same bytes at the same path, and its get of the same
 # file prints the same bytes. It also misses with no file, under SWARM_GH_FRESH and with no cache,
 # and dies on the wrong arguments. Then swarm.sh next, on a gate project whose one change since its
-# tag is no fix: with SWARMDEV_BIN naming a file gone after load_settings it prints what it prints with the binary, and
-# writes no cache file; with the binary it writes the one file; and on a cache seeded with an answer
-# it could not work out, it prints that answer.
+# tag is no fix: with the binary it writes the one file; with SWARMDEV_BIN naming a file gone after
+# load_settings it exits 0, offers no patch and writes no cache file, since no bash copy of the gate is
+# left to work the answer out; and on a cache seeded with an answer it could not work out, it prints
+# that answer.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -210,6 +211,11 @@ gate_next() {
   OUT="$(cd "${G}" && env -u SWARM_PROJECT -u HERDR_ENV -u SWARM_GH_FRESH SWARM_GH_CACHE="${c}" SWARM_REPORT_SECONDS=240 \
     PATH="${ROOT}/bin:${PATH}" "$@" bash "${SWARM}" next 2>&1)" || OUT="exit $?: ${OUT}"
 }
+# offers_patch <next's output> — yes when next offers a patch: a bare release step, a stage's
+# `release v<x.y.z> (patch)`, or a why that ends `, a patch`; else no.
+offers_patch() {
+  if grep -qE '^release( v[0-9]+\.[0-9]+\.[0-9]+ \(patch\))?$|, a patch$' <<< "$1"; then echo yes; else echo no; fi
+}
 gate_next "${ROOT}/c-bin"; WITH_BIN="${OUT}"
 check "next with the binary names s9's change, worked out" yes "$(grep -qF -- "${S9}" <<< "${WITH_BIN}" && echo yes || echo "no: ${WITH_BIN}")"
 CACHE="${ROOT}/c-bin"
@@ -217,7 +223,10 @@ check "next with the binary caches its answer in the one file" "${GATE_FILE}|\"$
 # load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
 load_only_bin "${ROOT}/no-such-binary"
 gate_next "${ROOT}/c-none" SWARMDEV_BIN="${ROOT}/no-such-binary"
-check "next with SWARMDEV_BIN naming a missing file prints what it prints with the binary" "${WITH_BIN}" "${OUT}"
+# With no binary the gate cannot answer, and a gate that cannot answer is no patch: if release_reader
+# read a binary that never ran as an empty answer (every change a fix), next would offer one here.
+check "next with SWARMDEV_BIN naming a missing file exits 0 and offers no patch" "ran|no" \
+  "$([[ "${OUT}" == "exit "* ]] && echo "${OUT%%:*}" || echo ran)|$(offers_patch "${OUT}")"
 CACHE="${ROOT}/c-none"
 check "and writes no cache file" "" "$(files)"
 GHOST="abc1234 #99 story/ghost: docs/stories/ghost.md had no fix: true before the merge"
@@ -229,6 +238,8 @@ CACHE="${ROOT}/c-empty"; seed "${GATE_FILE}" '""'
 gate_next "${CACHE}"
 check "next on a cache seeded with \"\" prints no non-fix line, and differs from the worked-out answer" "no|differs" \
   "$(grep -qF -- "${S9}" <<< "${OUT}" && echo yes || echo no)|$([[ "${OUT}" != "${WITH_BIN}" ]] && echo differs || echo same)"
+# The same read tells a patch when there is one, so its no above is not a read that never matches.
+check "next on a cache seeded with \"\" offers a patch" yes "$(offers_patch "${OUT}")"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
