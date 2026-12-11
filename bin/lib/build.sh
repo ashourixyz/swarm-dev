@@ -866,7 +866,8 @@ build_story() {
   # Recorded as the story's stacked_on:, which story_deps reads, so review holds it, unblock readies it
   # and reconcile restacks it as a depends_on child.
   [[ -z "${clash}" ]] || state_set "${story}" stacked_on "${clash}"
-  parents="$(open_parents "${story}")"
+  parents="$(open_parents "${story}")" \
+    || die "${slug}: its depends_on could not be read, so whether it starts on a parent's branch is not known; nothing was started"
   if [[ -n "${parents}" ]]; then stack_start "${story}" "${src}" "${wt}" "${parents}"
   else
     git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"

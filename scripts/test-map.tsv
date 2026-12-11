@@ -121,6 +121,13 @@ internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_protecte
 # staged_draft through next; no_agent_test.sh counts granted_merge's starts; nopy_test.sh runs
 # fx_reader_hld_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor.
 internal/hld/** cmd/swarm/reader_hld*.go	tests/grants_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/board_pr_test.sh tests/next_test.sh tests/plan_hld_test.sh tests/idle_epic_test.sh tests/no_agent_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The list readers' forms (slug_list's, fm_list's and story_deps' Go) and the rules they run: reader_lists_test.sh
+# counts next's binary starts on graph-fixtures' board, next_test.sh, status_states_test.sh, sleep_scale_test.sh,
+# merge_rules_test.sh and build_test.sh drive the commands that read the lists, and nopy_test.sh runs
+# fx_reader_lists_body with python3, awk, sed and perl stubbed. It goes before the _reader row, whose
+# cmd/swarm/reader*.go would take these files. The Go row's tests are its floor, since a path takes this row
+# and not that one.
+internal/graph/lists*.go internal/graph/testdata/lists/** cmd/swarm/reader_lists*.go	tests/reader_lists_test.sh tests/next_test.sh tests/status_states_test.sh tests/sleep_scale_test.sh tests/merge_rules_test.sh tests/build_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The grants entry and _reader's pr-hld and item-file forms, which swarm.sh grants, merge_grant and
 # item_file run: grants_test.sh, pr_contents_test.sh and plan_hld_test.sh drive swarm.sh grants,
 # grant_pinned_head_test.sh, merge_note_test.sh, review_agent_test.sh and the merge rules tests drive

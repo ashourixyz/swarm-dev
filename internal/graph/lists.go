@@ -1,6 +1,8 @@
 // Package graph reads the board's dependency lists as bin/lib/board.sh does: slug_list, fm_list and
 // story_deps, and raw_status and epic_heading, which read a file's bytes. It reads only through
-// frontmatter.Reader, so a list's value is the one fm and get_fm give. It has no caller yet.
+// frontmatter.Reader, so a list's value is the one fm and get_fm give. cmd/swarm/reader_lists.go runs
+// SlugList, FMList and StoryDeps for bash's slug_list, fm_list and story_deps; RawStatus and
+// EpicHeading have no caller yet.
 //
 // Each answer is the text bash prints, as `$( )` hands it back: the slugs joined as bash joins them,
 // with the same runs of spaces. A caller that wants words splits it with strings.Fields, as `for b in

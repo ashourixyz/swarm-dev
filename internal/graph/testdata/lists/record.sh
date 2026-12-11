@@ -10,6 +10,10 @@
 #
 # The recorded rows came from this script under bash 3.2 (macOS), LC_ALL=C: a character class such as
 # [:space:] then means ASCII whitespace. Run it again only to add a fixture, and read the diff.
+# Since the port, board.sh's slug_list, fm_list and story_deps run the binary's _reader forms
+# (cmd/swarm/reader_lists.go), which run lists.go, through a binary_run below that runs a swarm binary
+# built from this tree: a rerun records the Go itself for them, and the rows here are what the bash
+# printed before the port. raw_status and epic_heading are still bash, slug_list's binary aside.
 # DIE_FILE, DIE_LEVEL, PROJECT_DIR and BOARD_STATE_DIR are read by board.sh.
 # shellcheck disable=SC2034
 set -euo pipefail
@@ -19,12 +23,15 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "${here}/../../../.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
+(cd "${root}" && go build -o "${tmp}/swarm" ./cmd/swarm)
 
 mkdir -p "${tmp}/.swarm/board-state"
 cp -R "${here}/board" "${tmp}/board"
 cp -R "${here}/state/." "${tmp}/.swarm/board-state/"
 
 die() { echo "swarm: $*" >&2; exit 1; }
+# binary_run <name> [args] — the binary built above, with the frame its _reader forms read.
+binary_run() { SWARMDEV_HOME="${root}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" "${tmp}/swarm" "$@"; }
 DIE_FILE=""
 DIE_LEVEL=-1
 PROJECT_DIR="${tmp}"

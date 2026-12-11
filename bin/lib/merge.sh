@@ -2343,8 +2343,11 @@ herdr_from() {
 # in review (reconcile held its pull, or could not read its PR), the note says that in their place.
 # Without a why, the note ends with conductor_note's finish: line once <epic> has no agent work left.
 # For a fix-main story the conductor that started it (note_group) also gets a note that it merged.
+# The blocked stories of <epic> have their story_deps read in one start of the binary, however many.
+# When that read fails (list_lines), the note says the ready stories are not listed, in place of
+# listing them or saying there are none, and has no finish: line.
 story_note() {
-  local f e s src slugs="" held="" list live=1 why="${4:-}" msg note fin to
+  local f e s src slugs="" held="" list live=1 why="${4:-}" msg note fin to i edeps unread="" blocked=() bdeps=()
   [[ -n "${why}" || "$(fm "${BOARD}/stories/$2.md" status 2>/dev/null)" != review ]] \
     || why="reconcile has not finished $2 yet (it is still in review), so which stories it made ready is not known until swarm.sh reconcile finishes it"
   msg="The PR $1 of story $2 just merged"
@@ -2353,14 +2356,26 @@ story_note() {
     msg+=", but ${why%.}."
   else
     while IFS= read -r f; do
-      e="$(fm "${f}" epic)"; s="$(basename "${f}" .md)"
-      [[ "${e:--}" == "$3" && "$(fm "${f}" status)" == blocked && " $(story_deps "${f}") " == *" $2 "* ]] || continue
-      [[ -z "$(open_deps "$(story_deps "${f}") $(epic_deps "${f}")")" ]] || continue
+      e="$(fm "${f}" epic)"
+      [[ "${e:--}" == "$3" && "$(fm "${f}" status)" == blocked ]] || continue
+      blocked+=("${f}")
+    done < <(board stories)
+    if [[ ${#blocked[@]} -gt 0 ]]; then
+      # A read that fails lists no story, and the note says so in place of "it made no story ready".
+      if list_lines story_deps "${blocked[@]}"; then bdeps=("${LIST_LINES[@]}"); else unread=1; blocked=(); fi
+    fi
+    for i in ${blocked[@]+"${!blocked[@]}"}; do
+      f="${blocked[i]}"; s="$(basename "${f}" .md)"
+      [[ " ${bdeps[i]-} " == *" $2 "* ]] || continue
+      edeps="$(epic_deps "${f}")" || continue   # its epic's deps cannot be read: not listed as ready
+      [[ -z "$(open_deps "${bdeps[i]-} ${edeps}")" ]] || continue
       if [[ -n "$(get_fm "${f}" held_by)" ]] && src="$(repo_dir "$(fm "${f}" repo)")" && [[ -d "$(worktree_for "${src}" "${s}")" ]]; then
         held+="${held:+ }${s}"
       elif [[ -n "${live}" ]] && agent_kind "$(fm "${f}" kind)" && ! one_off_started "${s}"; then slugs+="${slugs:+ }${s}"; fi
-    done < <(board stories)
-    if [[ -n "${slugs}" ]]; then
+    done
+    if [[ -n "${unread}" ]]; then
+      msg+=", but the depends_on of the blocked stories $(group_of "$3") could not be read, so the stories it made ready are not listed here."
+    elif [[ -n "${slugs}" ]]; then
       msg+=", and these stories $(group_of "$3") are ready now: ${slugs}. Start them now, within your builder limits, rather than on your next pass."
     else
       msg+="; it made no story $(group_of "$3") ready to start."
@@ -2370,8 +2385,9 @@ story_note() {
   list="${slugs}"; for s in ${held}; do list+="${list:+ }${s} (held)"; done
   note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")"
   printf '%s\n' "${msg}" > "${note}"
-  # A merge with a why (the board not settled, or main not green) ends no epic: a later note decides.
-  fin=1; [[ -z "${why}" ]] || fin=""
+  # A merge with a why (the board not settled, or main not green), or one whose ready stories could not
+  # be read, ends no epic: a later note decides.
+  fin=1; [[ -z "${why}${unread}" ]] || fin=""
   NOTE_FINISH="${fin}" conductor_note "$3" "${note}" "${list}"
   # A fix-main story has no epic: the stories it made ready go to the backlog's conductor above, and the
   # conductor that started it (note_group) hears that it merged, with no ready list, for its finish: line.

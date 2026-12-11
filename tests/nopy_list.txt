@@ -35,6 +35,7 @@ merge_rule_body python3 awk sed perl curl
 reader_plugin_body python3 awk sed perl
 reader_protected_body python3 awk sed perl
 reader_storyprs_body python3 awk sed perl
+reader_lists_body python3 awk sed perl
 reader_epicguard_body python3 awk sed perl
 base_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
