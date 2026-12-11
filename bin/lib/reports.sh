@@ -138,6 +138,62 @@ out_of_scope_findings() {
 GH_CACHE="${SWARM_GH_CACHE-${PROJECT_DIR}/.swarm/gh-cache}"
 GH_FRESH=""
 
+# dataset — write .swarm/dataset.jsonl, one JSON line per finished story (a PR of story/<slug> merged),
+# for scoring the planner (flow's predictions). inputs: the story as the board PR merged it (text, kind,
+# risk, touches, depends_on, estimate_lines, easy) and planner_model, the model of the agents.tsv lead
+# whose session log names .swarm/<epic>/lead.json. results, from gh, outcomes, events.tsv, findings.tsv
+# and git: its newest merged PR and merged_at, diff_lines and diff_files of what that PR merged into the
+# default branch (a squash, merge commit or rebase, from gh's merge commit; the story and epic files it
+# deletes left out; null when git cannot find it), attempts (builds), findings_rounds (tells of findings),
+# substantive_findings (fixed), rework (outcomes' rework column on any of its PRs, as model_fit reads
+# it; null when outcomes could not judge one, or one merged in the last REWORK_DAYS),
+# cost_usd (subagents included), minutes from the first build's start to the merge, models (each
+# build's, in order) and escalations (each ok escalate line: its trigger, and step-up's from and to).
+# was_easy (was_easy_rule 1): one build, at most one findings round, no rework and a diff under 100
+# lines; null when an unknown diff or rework is all that could decide it. Model names, counts and the story text only: no environment and no
+# transcript text. A story whose repo cannot be found is skipped (counted on stderr) and keeps its line
+# from the last run; when outcomes or gh fails, it dies and leaves the file as it was.
+dataset_report() {
+  [[ $# -eq 0 ]] || die "usage: swarm.sh dataset"
+  [[ -f "${AGENTS_LOG}" ]] || die "no agents recorded yet in ${AGENTS_LOG}"
+  local out="${PROJECT_DIR}/.swarm/dataset.jsonl" rows prs="" slug merged text src got line skipped=0 gh_up=""
+  local down="dataset: gh is not answering (see gh auth status); ${out} is left as it was"
+  # Into a variable first: a failure inside a pipeline's $(...) would be lost, and the file emptied.
+  rows="$(binary_run outcomes)" || die "dataset: outcomes failed; ${out} is left as it was"
+  rows="$(sed '/^$/,$d' <<< "${rows}")"   # the rows, without the recurring kinds after them
+  # Per slug, outcomes' story_merged: true or false when gh answered, empty when it did not or the
+  # story's repo could not be found (told apart here, as repo_dir runs before gh). A story gh cannot
+  # read (its GitHub repo deleted, archived or moved) is skipped like one with no repo, unless gh
+  # itself is down (gh auth status fails, asked once): then the run stops.
+  while IFS=$'\t' read -r slug merged; do
+    [[ "${slug}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
+    text="$(story_text "${slug}")"
+    # No story to read (neither on the board nor in its history): counted, never dropped in silence.
+    if [[ -z "${text}" ]]; then skipped=$((skipped + 1)); continue; fi
+    if ! src="$(repo_dir "$(sed -n 's/^repo: *//p' <<< "${text}" | head -1)")"; then skipped=$((skipped + 1)); continue; fi
+    if [[ -z "${merged}" ]]; then
+      [[ -n "${gh_up}" ]] || { gh auth status >/dev/null 2>&1 && gh_up=yes || gh_up=no; }
+      [[ "${gh_up}" == yes ]] || die "${down}"
+      skipped=$((skipped + 1)); continue
+    fi
+    [[ "${merged}" == true ]] || continue
+    # shellcheck disable=SC2016 # jq's
+    if ! got="$( (cd "${src}" && gh pr list --head "story/${slug}" --state merged --json url,mergedAt,mergeCommit,commits \
+      --jq '.[] | [.url, .mergedAt, .mergeCommit.oid // "", ([.commits[].messageHeadline | gsub("[\t\n\r]"; " ")] | join("\u0001"))] | @tsv') 2>/dev/null)"; then
+      [[ -n "${gh_up}" ]] || { gh auth status >/dev/null 2>&1 && gh_up=yes || gh_up=no; }
+      [[ "${gh_up}" == yes ]] || die "${down}"
+      skipped=$((skipped + 1)); continue
+    fi
+    while IFS= read -r line; do
+      [[ -z "${line}" ]] || prs+="${slug}"$'\t'"${src}"$'\t'"${line}"$'\n'
+    done <<< "${got}"
+  done <<< "$(awk -F'\t' 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "story_merged") c = i; next } { m[$2] = $c } END { for (s in m) print s "\t" m[s] }' <<< "${rows}" | sort)"
+  [[ ${skipped} -eq 0 ]] || echo "dataset: skipped ${skipped} stories whose story, repo or PRs could not be read; their lines from the last run stay" >&2
+  mkdir -p "${PROJECT_DIR}/.swarm"
+  SWARM_FINDING_REVIEWERS="${FINDING_REVIEWERS}" SWARM_ROWS="${rows}" SWARM_PRS="${prs}" binary_run _dataset \
+    "${BOARD}" "${AGENTS_LOG}" "${EVENTS_LOG}" "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${CLAUDE_PROJECTS}" "${SESSIONS_DIR}" "${out}"
+}
+
 # flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] — the project's numbers, one section
 # per marker bin/sections/flow/<name> in name order, each under `## <name>` (the binary's _flow-sections runs them):
 #   ci_health: one TSV row over the github.com PRs of the outcomes rows dated in the window (with

@@ -1507,6 +1507,7 @@ It reads git at the base commit the release check fetched, never your checkout.
 A minor is a bump whose major.minor rises (0.30.2 to 0.31.0, or to 1.0.0); any other bump is a patch.
 A minor needs a done `<board>/retros/v<new>.md` on the base, in the [retros README](../templates/docs/retros/README.md)'s format, whose `covers:` ends at the new version and starts at or before the old one.
 Without one, merge refuses with `--release: v<new> is a minor, and <why>: run its retro first (swarm.sh next prints retro v<new>)`.
+`next` and `merge --release` read the retro file with one `git show`, given 30 s: when git does not answer in that time, the file counts as not done, and `<why>` is `git show <ref>:<path> gave no answer within 30 s`.
 For a minor, the gate reads no tag.
 A patch reads origin's tag `v<old>` by its SHA, never your local tag, and the grant and the docs check compare against that same commit.
 A tag that is missing, or not on the base, refuses the patch, even one whose body has a `Docs: none` line.
