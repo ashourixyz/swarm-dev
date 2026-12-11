@@ -1,8 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_retro_cmd.sh — tests/diff_run.sh's fixtures for swarm.sh retro's own rules, in
-# internal/retro (retro_report in bin/lib/reports.sh on an older tree), which the list fixtures skip as
-# they pass --since and --memory: the default tag, the stops, the writer line and the default memory
-# folder, then fx_retro_body, the whole command with nothing masked. Each builds on
+# retro_report (bin/lib/reports.sh), which the list fixtures skip as they pass --since and --memory:
+# the default tag, the stops, the writer line and the default memory folder. Each builds on
 # diff_fixtures_retro_lists.sh's rl_project or retro_scene, and none makes a gh or herdr call, so
 # FX_CALLS names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
@@ -81,9 +80,9 @@ rc_copy() {
 
 # The writer line, from three plugin copies, none a git checkout: one whose plugin.json names version
 # RC_COPY_VERSION, one whose plugin.json holds no version, and one with no plugin.json to open. Each
-# prints its whole report, its stderr on stdout, then its exit. With no file to open, an older tree's
-# bash prints its own message, which names the line of reports.sh that reads the file, so a sed masks
-# that number as <n>: a change above that line would otherwise show as a difference. The Go prints none.
+# prints its whole report, its stderr on stdout, then its exit. With no file to open, bash prints its
+# own message, which names the line of reports.sh that reads the file, so a sed masks that number as
+# <n>: a change above that line would otherwise show as a difference.
 fx_retro_writer() {
   rl_project
   rc_copy "${ROOT}/plugin" "{\"name\": \"swarm-dev\", \"version\": \"${RC_COPY_VERSION}\"}"
@@ -119,48 +118,4 @@ fx_retro_memory_worktree() {
   FX_CMD=(bash -c 'set -o pipefail; bash "$1" retro | sed "2s/^\(written by swarm.sh at \).*/\1<writer>/"' \
     _ "${TREE}/bin/swarm.sh")
   FX_EXPECT="## recurring"
-}
-
-# rc_frame <swarm.sh> <command> [<args>...] — the environment <swarm.sh> hands binary_run for that
-# command, run in FX_CWD with the environment diff_run.sh gives a command (TMPDIR and CLAUDE_CONFIG_DIR
-# under ROOT) and FX_ENV: a stand-in binary hands every other entry (load_settings' _settings-load) to
-# rc_bin's, and for <command> appends each SWARMDEV_ and SWARM_ name of its environment but
-# SWARMDEV_BIN to FX_ENV, so a run of the binary alone gets the same frame. It leaves no file behind.
-rc_frame() {
-  local stub="${ROOT}/rc-frame-bin" file="${ROOT}/rc-frame.env" kv
-  # shellcheck disable=SC2016 # the stand-in expands its own variables
-  printf '%s\n' '#!/usr/bin/env bash' '[[ "$1" == "${RC_FRAME_CMD}" ]] || exec "${RC_FRAME_REAL}" "$@"' \
-    'for n in $(compgen -e); do' \
-    '  case "${n}" in SWARMDEV_BIN|RC_FRAME_*) ;; SWARMDEV_*|SWARM_*) printf "%s=%s\0" "${n}" "${!n}" ;; esac' \
-    'done > "${RC_FRAME_FILE}"' > "${stub}"
-  chmod +x "${stub}"
-  mkdir -p "${ROOT}/tmp"
-  (cd "${FX_CWD}" && env -i PATH="${PATH}" HOME="${HOME}" TMPDIR="${ROOT}/tmp" CLAUDE_CONFIG_DIR="${ROOT}/claude-config" \
-    ${FX_ENV[@]+"${FX_ENV[@]}"} SWARMDEV_BIN="${stub}" RC_FRAME_CMD="$2" RC_FRAME_REAL="$(rc_bin)" RC_FRAME_FILE="${file}" \
-    bash "$@" > /dev/null)
-  while IFS= read -r -d '' kv; do FX_ENV+=("${kv}"); done < "${file}"
-  rm -f "${stub}" "${file}"
-}
-
-# fx_retro_body — swarm.sh retro --since v0.1.0 --memory <dir> over retro_scene, with nothing masked:
-# a plugin copy whose plugin.json names RC_COPY_VERSION runs it, so both trees print the same writer
-# line. A tree with bin/ported/retro runs its binary directly as retro, with the frame the copy's
-# swarm.sh hands binary_run (rc_frame) and the copy's gh shim first on PATH, as swarm.sh puts it; it is
-# never run through swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar python3, awk,
-# sed and perl for it. An older tree runs the copy's swarm.sh retro, the bash. So stdout, stderr, the
-# exit, the files and the calls are all compared. It makes no gh or herdr call.
-fx_retro_body() {
-  retro_scene
-  rc_copy "${ROOT}/plugin" "{\"name\": \"swarm-dev\", \"version\": \"${RC_COPY_VERSION}\"}"
-  local args=(retro --since v0.1.0 --memory "${ROOT}/memory")
-  FX_ENV=(TZ=UTC "SWARM_DASH_NOW=${RL_NOW}" "SWARMDEV_BIN=$(rc_bin)")
-  FX_CALLS=()
-  FX_EXPECT="retro since v0.1.0: from ${RL_TAG_DATE%%T*}, the day of its commit"
-  if [[ -f "${TREE}/bin/ported/retro" ]]; then
-    rc_frame "${ROOT}/plugin/bin/swarm.sh" "${args[@]}"
-    # shellcheck disable=SC2016 # the inner bash expands its own arguments
-    FX_CMD=(bash -c 'PATH="$1${PATH:+:${PATH}}" exec "${@:2}"' _ "${ROOT}/plugin/bin/gh-shim" "$(rc_bin)" "${args[@]}")
-  else
-    FX_CMD=(bash "${ROOT}/plugin/bin/swarm.sh" "${args[@]}")
-  fi
 }

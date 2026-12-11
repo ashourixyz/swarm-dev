@@ -16,9 +16,10 @@
 # The binary's put of the same stdin writes the same bytes at the same path, and its get of the same
 # file prints the same bytes. It also misses with no file, under SWARM_GH_FRESH and with no cache,
 # and dies on the wrong arguments. Then swarm.sh next, on a gate project whose one change since its
-# tag is no fix: with SWARMDEV_BIN naming a file gone after load_settings it prints what it prints with the binary, and
-# writes no cache file; with the binary it writes the one file; and on a cache seeded with an answer
-# it could not work out, it prints that answer.
+# tag is no fix: with a binary whose _non-fix-cache fails (the binary still answers next's release
+# forms) it prints what it prints with the binary, and writes no cache file; with the binary it
+# writes the one file; and on a cache seeded with an answer it could not work out, it prints that
+# answer.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -214,10 +215,15 @@ gate_next "${ROOT}/c-bin"; WITH_BIN="${OUT}"
 check "next with the binary names s9's change, worked out" yes "$(grep -qF -- "${S9}" <<< "${WITH_BIN}" && echo yes || echo "no: ${WITH_BIN}")"
 CACHE="${ROOT}/c-bin"
 check "next with the binary caches its answer in the one file" "${GATE_FILE}|\"${S9}\"" "$(files)|$(cat "${CACHE}/${GATE_FILE}" 2>&1)"
-# load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
-load_only_bin "${ROOT}/no-such-binary"
-gate_next "${ROOT}/c-none" SWARMDEV_BIN="${ROOT}/no-such-binary"
-check "next with SWARMDEV_BIN naming a missing file prints what it prints with the binary" "${WITH_BIN}" "${OUT}"
+# NO_CACHE's swarm fails _non-fix-cache and runs make test's binary for every other entry: release_due
+# and release_stage run the binary's release forms, so a binary gone for the whole call names no
+# release at all.
+NO_CACHE="${ROOT}/no-cache-bin"
+# shellcheck disable=SC2016 # the $1 and $@ are the wrapper's own
+printf '#!/bin/sh\n[ "$1" = _non-fix-cache ] && exit 1\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${NO_CACHE}"
+chmod +x "${NO_CACHE}"
+gate_next "${ROOT}/c-none" SWARMDEV_BIN="${NO_CACHE}"
+check "next with a binary whose _non-fix-cache fails prints what it prints with the binary" "${WITH_BIN}" "${OUT}"
 CACHE="${ROOT}/c-none"
 check "and writes no cache file" "" "$(files)"
 GHOST="abc1234 #99 story/ghost: docs/stories/ghost.md had no fix: true before the merge"

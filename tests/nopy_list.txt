@@ -40,7 +40,9 @@ reader_epicguard_body python3 awk sed perl
 base_body python3 awk sed perl
 storytext_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
+reader_stage_body python3 awk sed perl curl tr date cat mv rm basename
 reader_hld_body python3 awk sed perl
+reader_retro_body python3 awk sed perl curl
 grants_body python3 awk sed perl
 touches_rows_body python3
 session_state_body python3
@@ -52,6 +54,7 @@ where python3
 flow_tell_refusals_body python3
 outcomes_join_body python3
 outcomes_rows_body python3
+outcomes_body python3 awk sed perl
 retro_lists python3
 retro_lists_empty python3
 retro_body python3 awk sed perl

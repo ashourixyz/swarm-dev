@@ -298,6 +298,44 @@ upgrade e
 check "a session gone by its restart is skipped as closed, not left" "0|1|0|upgrade done: 2 moved, 0 left (exit 0)" \
   "${rc}|$(grep -cx 'skipped (closed): b1' "${H}/out")|$(calls 'pane send-keys w:b1' | grep -c .)|$(tail -1 "${H}/out")"
 
+# --- review-b3 is a live Claude review agent in herdr whose story b3 is not on the board (it merged),
+# and conduct-gone's epic has no file and no story. Unscoped, as merge --release --upgrade runs it,
+# upgrade logs each as skipped (story gone) once, before will move:, starts nothing for it, sends it
+# no key, counts it as neither moved nor left, and exits 0 once the rest move. If the skip were
+# missing, each would be listed under will move:, sent keys and started again, and the first check
+# and the key and start check would go red. If it skipped an agent whose story is on the board, b1
+# would not move, and the last check would go red. x1 stays on the new version.
+cp "${H}/agents" "${H}/agents.gone"; cp "${P}/.swarm/agents.tsv" "${H}/agents.tsv.gone"
+printf 'review-b3 w:r3 s3\nconduct-gone w:cg sg\n' >> "${H}/agents"
+printf '2026-12-10\treview\treview-b3\tclaude\tsonnet\thigh\ts3\n2026-12-10\tconduct\tconduct-gone\tclaude\topus\thigh\tsg\n' >> "${P}/.swarm/agents.tsv"
+printf 'w:r3 review-b3\nw:cg conductor\n' > "${P}/.swarm/state/gone"
+# Both have a claude in their pane, as a live agent does: with no skip, upgrade would send them keys and start them again.
+CMD=(claude); argv review-b3 sonnet --session-id s3 > "${H}/argv-w:r3"; argv conduct-gone opus --session-id sg > "${H}/argv-w:cg"
+for n in conduct-e b1 b2 review-b3 conduct-gone; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done; echo "${NEW}" > "${P}/.swarm/versions/x1"
+echo '[{"sessionId":"sc","status":"idle"},{"sessionId":"s1","status":"idle"},{"sessionId":"s2","status":"idle"},{"sessionId":"sx","status":"idle"},{"sessionId":"s3","status":"idle"},{"sessionId":"sg","status":"idle"}]' > "${H}/claude.json"; rm -f "${H}/flip" "${H}/flip2"
+upgrade
+cp "${H}/agents.gone" "${H}/agents"; cp "${H}/agents.tsv.gone" "${P}/.swarm/agents.tsv"; rm -f "${P}/.swarm/state/gone" "${H}/argv-w:r3" "${H}/argv-w:cg" "${P}/.swarm/versions/review-b3" "${P}/.swarm/versions/conduct-gone"
+echo 0.21.0 > "${P}/.swarm/versions/x1"; claude_list idle idle idle
+check "an agent whose story or epic left the board is logged as skipped, and the run exits 0" "0|1|1|1|upgrade done: 3 moved, 0 left (exit 0)" \
+  "${rc}|$(grep -cx 'skipped (story gone): review-b3' "${H}/out")|$(grep -cx 'skipped (story gone): conduct-gone' "${H}/out")|$(grep -c '^will move: conduct-e b1 b2$' "${H}/out")|$(tail -1 "${H}/out")"
+check "it starts nothing for them and sends them no key" "||" "$(calls 'agent start review-b3')|$(calls 'pane send-keys w:r3')|$(calls 'agent start conduct-gone')$(calls 'pane send-keys w:cg')"
+check "b1, whose story is on the board, is still moved" "1" "$(grep -c -- "^b1: 0.21.0 -> ${NEW}" "${H}/out")"
+
+# --- conduct-e is paused for its handover when its epic and stories leave the board (the last story
+# merged): it is not skipped as story gone, which would leave it paused with nobody to wake it, but
+# moved as any paused conductor is. If upgrade_skip_gone skipped it, it would never be moved here.
+cp -R "${P}/docs" "${H}/docs.keep"
+cat > "${H}/onhandover" <<EOF
+#!/bin/sh
+rm -f "${P}/docs/epics/e.md" "${P}/docs/stories/b1.md" "${P}/docs/stories/b2.md"
+EOF
+chmod +x "${H}/onhandover"
+for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done; claude_list idle idle idle
+upgrade e
+rm -f "${H}/onhandover"; rm -rf "${P}/docs"; cp -R "${H}/docs.keep" "${P}/docs"; rm -rf "${H}/docs.keep"
+check "a conductor paused for its handover is moved, not skipped, when its epic leaves the board" "0|1|0" \
+  "${rc}|$(grep -c -- "^conduct-e: 0.21.0 -> ${NEW}" "${H}/out")|$(grep -c 'skipped (story gone): conduct-e' "${H}/out")"
+
 # --- b2's pane is closed (herdr lists no agent b2, though its tab record and agents.tsv name it): it
 # is named in skipped (closed), never waited on, sent a key or restarted, and not counted as left.
 for n in conduct-e b1 b2; do echo 0.21.0 > "${P}/.swarm/versions/${n}"; done
