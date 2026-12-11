@@ -57,6 +57,29 @@ func TestReviewIdleLine(t *testing.T) {
 	}
 }
 
+// If ReviewCandidates counts a findings file by its being there alone, one an earlier round left hides
+// a review agent that started after it and stopped on a question; if it drops the file's time, one
+// from this round no longer keeps the line away.
+func TestReviewIdleStaleFindings(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		at   float64 // the findings file's mtime; the brief's is 90 minutes ago
+		want []string
+	}{
+		{"a findings file older than the brief", now - 120*60, []string{reviewIdle}},
+		{"a findings file written as the brief was", now - 90*60, nil},
+		{"a findings file written after the brief", now - 60*60, nil},
+	} {
+		b := reviewBoard()
+		s := b.Stories["s"]
+		s.Findings, s.FindingsAt, s.BriefAt = true, c.at, now-90*60
+		b.Stories["s"] = s
+		if got := ReviewIdleLines(b); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+}
+
 // If ReviewCandidates takes only ready stories, a re-review of a story in review (a new push after a
 // pass, whose findings review-agent moved aside) that stops on a question gets no line.
 func TestReviewIdleInReview(t *testing.T) {

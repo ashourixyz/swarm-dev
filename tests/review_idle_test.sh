@@ -4,7 +4,8 @@
 # 1. swarm.sh stalls prints its review-idle: line once it has been idle past stall_minutes;
 # 2. wait --lead prints the same line, and only once over two polls; neither prints it while the
 #    session's turn is still under way, whatever herdr reads;
-# 3. with its review file written, neither prints it.
+# 2c. a review file older than the agent's brief is an earlier round's, and keeps neither from printing it;
+# 3. with its review file written in this round, neither prints it.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -87,7 +88,14 @@ printf '{"type":"assistant","timestamp":"%s","message":{"model":"claude-opus","s
 check "2b a turn still under way, herdr's idle stale: stalls prints nothing" "" "$(stalls)"
 cp "${ROOT}/sid-r.jsonl" "${CLAUDE_CONFIG_DIR}/projects/p/sid-r.jsonl"
 
-# --- 3: its review file written.
+# --- 2c: a review file an earlier round left, older than the brief review-s1 started on, hides nothing.
+printf 'head: old\n\n## Findings\n\nnone\n' > "${P}/.swarm/reviews/s1.md"
+touch -t 202001010000 "${P}/.swarm/reviews/s1.md"
+check "2c with a review file older than its brief, stalls prints the review-idle line" "${LINE}" "$(stalls)"
+fresh_lead
+check "2c with a review file older than its brief, wait --lead prints the review-idle line" "${LINE}" "$(poll)"
+
+# --- 3: its review file written in this round.
 printf 'head: abc\n\n## Findings\n\nnone\n' > "${P}/.swarm/reviews/s1.md"
 check "3 with its review file written, stalls prints nothing" "" "$(stalls)"
 fresh_lead

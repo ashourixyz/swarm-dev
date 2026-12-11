@@ -37,20 +37,28 @@ func ReviewName(slug string) string { return report.AgentName(reviewPrefix + slu
 
 // ReviewCandidates are the stories, sorted, whose review agent may sit idle with nothing written: a
 // story an agent builds, ready or in review (a re-review after a new push moves the passed findings
-// aside and leaves the story in review), with a review brief, no findings file and no stop note. The brief, not
-// an ok review-agent line, marks a review start, since a start cut short after it sent the brief logs
-// no ok line and leaves its agent running. Only these need herdr and a session read.
+// aside and leaves the story in review), with a review brief, no findings file from its review agent's
+// start on (roundFindings) and no stop note. The brief, not an ok review-agent line, marks a review
+// start, since a start cut short after it sent the brief logs no ok line and leaves its agent running.
+// Only these need herdr and a session read.
 func ReviewCandidates(b Board) []string {
 	var out []string
 	for _, s := range b.slugs() {
 		st := b.Stories[s]
 		status := st.FM["status"]
-		if (status == statusReady || status == statusReview) && agentBuilt(st.FM) && st.Briefed && !st.Findings && !st.Stopped {
+		if (status == statusReady || status == statusReview) && agentBuilt(st.FM) && st.Briefed && !st.roundFindings() && !st.Stopped {
 			out = append(out, s)
 		}
 	}
 	return out
 }
+
+// roundFindings reports whether the story's findings file is its review agent's: there, and written
+// no earlier than the brief that agent started on. Each round that starts later in the same session
+// (review-agent --next) moves the file aside first, and --recheck writes it afresh, so the brief's
+// time is before every round's file. A file left from an earlier round would otherwise read as the
+// current round done, and hide an agent that stopped in it.
+func (s Story) roundFindings() bool { return s.Findings && s.FindingsAt >= s.BriefAt }
 
 // ReviewIdleLines is the review-idle: line of each candidate (ReviewCandidates) whose review agent
 // herdr shows idle, with no background task, and whose session did no own work for stall_minutes.

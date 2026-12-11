@@ -180,9 +180,7 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 			}
 		}
 		if fm["status"] == "ready" || fm["status"] == "review" {
-			s.Findings = r.exists(r.project(".swarm", "reviews", slug+boardFileExt))
-			s.Stopped = r.exists(r.project(".swarm", "reviews", slug+".stop"+boardFileExt))
-			s.Briefed = r.exists(r.project(".swarm", "briefs", "review-"+slug+boardFileExt))
+			r.reviewIdleFiles(&s, slug)
 		}
 		if r.ready {
 			text, err := st.ReadFile(p)
