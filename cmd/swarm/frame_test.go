@@ -60,23 +60,40 @@ func handoff(dieFile, fieldsFile string) []string {
 		"SWARMDEV_CFG_board_dir=/proj/docs", "SWARMDEV_SRC_board_dir=default",
 		"SWARMDEV_CFG_goal=", "SWARMDEV_SRC_goal=default",
 		"SWARMDEV_CFG_zz_new_key=a = b", "SWARMDEV_SRC_zz_new_key=config",
+		"SWARMDEV_CLAUDE_PROJECTS=/claude/projects", "SWARMDEV_AGENTS_LOG=/proj/.swarm/agents.tsv",
+		"SWARMDEV_EVENTS_LOG=/proj/.swarm/events.tsv", "SWARMDEV_SESSIONS_DIR=/proj/.swarm/sessions",
+		"SWARMDEV_FINDINGS_LOG=/proj/.swarm/findings.tsv", "SWARMDEV_FINDING_REVIEWERS=codex ci lead",
+		"SWARMDEV_BUILDER_ROLES=code docs verify", "SWARMDEV_AGENT_KINDS=code docs chore",
+		"SWARMDEV_NO_AGENT_STARTS=story agent", "SWARMDEV_AGENT_NAME_MAX=32",
+		"SWARMDEV_GH_CACHE=/proj/.swarm/gh-cache", "SWARMDEV_BACKLOG_CONDUCTOR=conduct-backlog-proj-abc123",
 	}
+}
+
+// reportFieldLines are the lines wrapper-fixture prints for handoff's report constants and log paths.
+var reportFieldLines = []string{
+	"claude_projects = /claude/projects", "agents_log = /proj/.swarm/agents.tsv",
+	"events_log = /proj/.swarm/events.tsv", "sessions_dir = /proj/.swarm/sessions",
+	"findings_log = /proj/.swarm/findings.tsv", "finding_reviewers = codex ci lead",
+	"builder_roles = code docs verify", "agent_kinds = code docs chore",
+	"no_agent_starts = story agent", "agent_name_max = 32",
+	"gh_cache = /proj/.swarm/gh-cache", "backlog_conductor = conduct-backlog-proj-abc123",
 }
 
 // If the fixture drops a frame value, a setting the binary keeps no list for, an argument or stdin,
 // or prints them out of order, this goes red.
 func TestFixturePrintsTheFrame(t *testing.T) {
 	r := runFixture(t, handoff("", ""), "one\ntwo\n", "wrapper-fixture", "x", "y z")
-	want := strings.Join([]string{
+	want := strings.Join(slices.Concat([]string{
 		"project = /proj", "board = /proj/docs", "home = /plugin",
-		"board_rel = docs/", "board_in_repo = 1",
-		"arg = x", "arg = y z",
-		"stdin = one", "stdin = two",
-		"board_dir = /proj/docs    (default)",
-		"goal =     (default)",
-		"merge = agent    (config)",
-		"zz_new_key = a = b    (config)",
-	}, "\n") + "\n"
+		"board_rel = docs/", "board_in_repo = 1"},
+		reportFieldLines,
+		[]string{"arg = x", "arg = y z",
+			"stdin = one", "stdin = two",
+			"board_dir = /proj/docs    (default)",
+			"goal =     (default)",
+			"merge = agent    (config)",
+			"zz_new_key = a = b    (config)",
+		}), "\n") + "\n"
 	if r.code != 0 || r.stdout != want || r.stderr != "" {
 		t.Errorf("wrapper-fixture with the frame: code %d, stdout %q, stderr %q; want 0, %q, nothing", r.code, r.stdout, r.stderr, want)
 	}
@@ -240,5 +257,43 @@ func TestFrameReadsTheBoardFields(t *testing.T) {
 		if f.boardRel != tc.wantRel || f.boardInRepo != tc.wantIn {
 			t.Errorf("%s: read rel %q and in-repo %v; want %q and %v", tc.name, f.boardRel, f.boardInRepo, tc.wantRel, tc.wantIn)
 		}
+	}
+}
+
+// If readFrame drops or swaps any of the report constants and log paths, reads an empty one as anything
+// but empty, or the backlog accessor fails on a name binary_run set, this goes red.
+func TestFrameReadsTheReportFields(t *testing.T) {
+	f := readFrame(handoff("", ""))
+	got := []string{f.claudeProjects, f.agentsLog, f.eventsLog, f.sessionsDir, f.findingsLog,
+		f.findingReviewers, f.builderRoles, f.agentKinds, f.noAgentStarts, f.agentNameMax, f.ghCache}
+	want := []string{"/claude/projects", "/proj/.swarm/agents.tsv", "/proj/.swarm/events.tsv",
+		"/proj/.swarm/sessions", "/proj/.swarm/findings.tsv", "codex ci lead", "code docs verify",
+		"code docs chore", "story agent", "32", "/proj/.swarm/gh-cache"}
+	if !slices.Equal(got, want) {
+		t.Errorf("readFrame's report fields = %q, want %q", got, want)
+	}
+	if name, err := f.backlogConductor(); err != nil || name != "conduct-backlog-proj-abc123" {
+		t.Errorf("backlogConductor() = %q, %v; want %q, no error", name, err, "conduct-backlog-proj-abc123")
+	}
+	// GH_CACHE empty turns the gh cache off, so it must stay empty, as must a name bash set empty.
+	f = readFrame([]string{"SWARMDEV_PROJECT=/proj", "SWARMDEV_GH_CACHE=", "SWARMDEV_BACKLOG_CONDUCTOR="})
+	if name, err := f.backlogConductor(); f.ghCache != "" || err != nil || name != "" {
+		t.Errorf("an empty gh cache and backlog name: read %q and %q, %v; want both empty, no error", f.ghCache, name, err)
+	}
+}
+
+// If the backlog accessor stops failing when binary_run left SWARMDEV_BACKLOG_CONDUCTOR unset, an entry
+// missing from BINARY_BACKLOG_ENTRIES reads an empty name and goes on: this goes red. So does a
+// fixture that stops saying so.
+func TestFrameBacklogConductorFailsUnset(t *testing.T) {
+	env := slices.DeleteFunc(handoff("", ""), func(kv string) bool { return strings.HasPrefix(kv, frameEnvBacklogConductor+"=") })
+	name, err := readFrame(env).backlogConductor()
+	wantErr := "SWARMDEV_BACKLOG_CONDUCTOR is unset: bin/lib/binary.sh's binary_run sets it only for the entries BINARY_BACKLOG_ENTRIES names, so add this entry there"
+	if err == nil || err.Error() != wantErr || name != "" {
+		t.Errorf("backlogConductor() with the name unset = %q, %v; want nothing and %q", name, err, wantErr)
+	}
+	r := runFixture(t, env, "", "wrapper-fixture")
+	if r.code != 0 || !slices.Contains(strings.Split(r.stdout, "\n"), "backlog_conductor unset") {
+		t.Errorf("wrapper-fixture with the name unset: code %d, stdout %q; want 0 and a line %q", r.code, r.stdout, "backlog_conductor unset")
 	}
 }
