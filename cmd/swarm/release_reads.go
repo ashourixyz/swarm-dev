@@ -32,7 +32,7 @@ const releaseReadsSeparator = "--"
 // releaseReadsNoDeadline is the report's deadline outside a report, as release_reader passes it.
 const releaseReadsNoDeadline = "-"
 
-// releaseReadsNoSlug is first_slug's answer for a value that names no slug.
+// releaseReadsNoSlug is FirstSlug's answer for a value that names no slug.
 const releaseReadsNoSlug = "-"
 
 // releaseReadsNanoDigits is how many digits a second's fraction has to the nanosecond.
@@ -233,9 +233,9 @@ func (r releaseReads) Files(kind string) ([]string, error) {
 	return graph.BoardFiles(r.store, r.fm.Board, kind)
 }
 
-// FirstSlug is first_slug: the first word of slug_list's first line, as `read -r v _` splits it, or
-// - for none. graph.SlugList cannot fail, so neither can it: bash's could only when the binary did
-// not start.
+// FirstSlug is what the bash first_slug gave: the first word of slug_list's first line, as
+// `read -r v _` splits it, or - for none. graph.SlugList cannot fail, so neither can it: bash's could
+// only when the binary did not start.
 func (r releaseReads) FirstSlug(value string) (string, error) {
 	line, _, _ := strings.Cut(graph.SlugList(value), "\n")
 	if w := strings.FieldsFunc(line, func(c rune) bool { return c == ' ' || c == '\t' }); len(w) > 0 {

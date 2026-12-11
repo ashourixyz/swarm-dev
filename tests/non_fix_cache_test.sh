@@ -20,6 +20,10 @@
 # load_settings it exits 0, offers no patch and writes no cache file, since no bash copy of the gate is
 # left to work the answer out; and on a cache seeded with an answer it could not work out, it prints
 # that answer.
+# tag is no fix: with a binary whose _non-fix-cache fails (the binary still answers next's release
+# forms) it prints what it prints with the binary, and writes no cache file; with the binary it
+# writes the one file; and on a cache seeded with an answer it could not work out, it prints that
+# answer.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -227,6 +231,15 @@ gate_next "${ROOT}/c-none" SWARMDEV_BIN="${ROOT}/no-such-binary"
 # read a binary that never ran as an empty answer (every change a fix), next would offer one here.
 check "next with SWARMDEV_BIN naming a missing file exits 0 and offers no patch" "ran|no" \
   "$([[ "${OUT}" == "exit "* ]] && echo "${OUT%%:*}" || echo ran)|$(offers_patch "${OUT}")"
+# NO_CACHE's swarm fails _non-fix-cache and runs make test's binary for every other entry: release_due
+# and release_stage run the binary's release forms, so a binary gone for the whole call names no
+# release at all.
+NO_CACHE="${ROOT}/no-cache-bin"
+# shellcheck disable=SC2016 # the $1 and $@ are the wrapper's own
+printf '#!/bin/sh\n[ "$1" = _non-fix-cache ] && exit 1\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${NO_CACHE}"
+chmod +x "${NO_CACHE}"
+gate_next "${ROOT}/c-none" SWARMDEV_BIN="${NO_CACHE}"
+check "next with a binary whose _non-fix-cache fails prints what it prints with the binary" "${WITH_BIN}" "${OUT}"
 CACHE="${ROOT}/c-none"
 check "and writes no cache file" "" "$(files)"
 GHOST="abc1234 #99 story/ghost: docs/stories/ghost.md had no fix: true before the merge"
