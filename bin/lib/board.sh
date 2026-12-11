@@ -118,15 +118,15 @@ board_snap_index() {
 }
 
 # board_snap_lists — the lists a report reads one item at a time, read once for the files the snapshot
-# holds: each story's story_deps as _BS_s_<name>__D, and each epic's depends_on and parent: (fm_list)
-# as _BS_e_<name>__L_depends_on and __L_parent. That is one start of the binary for the stories and two
-# for the epics, however many there are. item_deps and epic_list answer from them, so a loop that reads
+# holds: each story's and epic's story_deps as _BS_<s|e>_<name>__D, and each epic's depends_on and
+# parent: (fm_list) as _BS_e_<name>__L_depends_on and __L_parent. That is three starts of the binary,
+# however many items there are. item_deps and epic_list answer from them, so a loop that reads
 # one story's list at a time (waiting_on_user's blocked_why, agent_work_left's lead_held) starts no
 # binary during the report: fm_list read the snapshot there before the binary held its rule. A read
 # that fails (list_lines) leaves no entry and says nothing here: each reader then runs the binary
 # itself, and says what failed. The entries go with the rest of the snapshot (board_snap_drop).
 board_snap_lists() {
-  local f v i k sfiles=() svars=() efiles=() evars=()
+  local f v i k n sfiles=() svars=() efiles=() evars=()
   for f in "${BOARD}/stories"/*.md; do
     board_snap_var s "${f##*/}" || continue
     v="${BOARD_SNAP_VAR}"
@@ -137,8 +137,11 @@ board_snap_lists() {
     v="${BOARD_SNAP_VAR}"
     [[ -z "${!v:-}" ]] || { efiles+=("${f}"); evars+=("${v}"); }
   done
-  if [[ ${#sfiles[@]} -gt 0 ]] && list_lines story_deps "${sfiles[@]}" 2>/dev/null; then
-    for i in "${!svars[@]}"; do printf -v "${svars[i]}__D" '%s' "${LIST_LINES[i]-}"; done
+  n=${#sfiles[@]}
+  if [[ $((n + ${#efiles[@]})) -gt 0 ]] \
+     && list_lines story_deps ${sfiles[@]+"${sfiles[@]}"} ${efiles[@]+"${efiles[@]}"} 2>/dev/null; then
+    for i in ${svars[@]+"${!svars[@]}"}; do printf -v "${svars[i]}__D" '%s' "${LIST_LINES[i]-}"; done
+    for i in ${evars[@]+"${!evars[@]}"}; do printf -v "${evars[i]}__D" '%s' "${LIST_LINES[n + i]-}"; done
   fi
   [[ ${#efiles[@]} -gt 0 ]] || return 0
   for k in depends_on parent; do
@@ -342,16 +345,7 @@ slugs_name() {
 }
 
 # after_story <story-file> — true for a story waits_on_epic holds for (kind and after: state-aware).
-# During a report the snapshot's index answers (board_snap_index): such a story has an epic: and
-# counts in none. That starts no binary, however its after: is written.
-after_story() {
-  local n e
-  if board_snap_live && [[ "${1%/*}" == "${BOARD}/stories" && -e "$1" ]] && board_snap_var s "${1##*/}"; then
-    n="${BOARD_SNAP_VAR}__I"
-    if [[ -n "${!n+x}" ]]; then e="$(fm "$1" epic)"; [[ -n "${e}" && -z "${!n}" ]]; return; fi
-  fi
-  waits_on_epic "$(get_fm "$1" kind)" "$(get_fm "$1" after)" "$(fm "$1" epic)"
-}
+after_story() { waits_on_epic "$(get_fm "$1" kind)" "$(get_fm "$1" after)" "$(fm "$1" epic)"; }
 
 # epic_stories <epic> — the story files that count in <epic>, any status: those naming it, but an
 # after_story. Every test of an epic's stories reads them here, taken whole first (a loop that returns
@@ -1056,28 +1050,33 @@ idle_now() {
 # and the gate lists it until then). `idle: epic <epic> has no plan running, exit: /swarm-dev:plan-epic
 # <epic>` for each of plannable_epics while no plan of it runs: no scope-<epic> tab record (has_records)
 # and no open plan board PR (plan_pr_open). Board files, .swarm/state, the board PR worktrees and, for
-# an active epic with no open story, the board's history (epic_planned, through epic_unplanned): no
-# gh or herdr call. Each epic's status is read once; the draft and later epics' parent: in one start
-# of the binary (fm_list_each), and for those with none, staged_draft and story_deps in one start each,
-# however many there are.
+# an active epic with no open story, the board's history (epic_planned, through epic_holding_deps): no
+# gh or herdr call. A draft or later epic's parent: and depends_on come from the report's snapshot
+# (epic_list, item_deps), which starts no binary; one whose lists cannot be read gets no line.
 idle_epic_lines() {
-  local f slug st v deps exit plannable named="" current i files=() sts=() waits=() staged=$'\n'
+  local f slug st v deps parent exit plannable named="" current i files=() sts=() waits=() staged=$'\n'
   local line j=0 asks=() at=() opened=()
   if [[ "${1:-}" == "plan-epic "* ]]; then named="${1#plan-epic }"; named="${named%% *}"; fi
   plannable="$(plannable_epics)"; current="$(idle_stage)"
   while IFS= read -r f; do
     [[ -n "${f}" ]] || continue
-    slug="${f##*/}"; slug="${slug%.md}"; st="$(fm "${f}" status)"
+    slug="${f##*/}"; slug="${slug%.md}"
+    st="$(fm "${f}" status)"
     [[ "${slug}" != "${named}" ]] || continue
     case "${st}" in
-      draft|later) [[ -z "$(fm "${f}" unasked_plan)" && -z "$(fm_list "${f}" parent)" ]] || continue; waits+=("${f}") ;;
+      draft|later)
+        [[ -z "$(fm "${f}" unasked_plan)" ]] || continue
+        # A parent: or depends_on that cannot be read leaves the epic out: it gets no line.
+        if ! { parent="$(epic_list "${f}" parent)" && deps="$(item_deps "${f}")"; }; then continue; fi
+        [[ -z "${parent}" ]] || continue
+        waits+=("${f}") ;;
       active) ;;
       *) continue ;;
     esac
     files+=("${f}"); sts+=("${st}")
     opened+=(-)
     case "${st}" in
-      draft|later) deps="$(story_deps "${f}")"; [[ -z "${deps// /}" ]] || { asks+=("${deps}"); at+=("$((${#files[@]} - 1))"); } ;;
+      draft|later) [[ -z "${deps// /}" ]] || { asks+=("${deps}"); at+=("$((${#files[@]} - 1))"); } ;;
     esac
   done < <(board epics)
   # One staged_draft for every draft and later epic left: one start of the binary for their HLDs.
@@ -1594,16 +1593,14 @@ epic_held() {
   return 1
 }
 
-# plannable_epics — every epic planning waits for (epic_unplanned) whose depends_on holds nothing up
+# plannable_epics — every active epic with no stories whose depends_on holds nothing up
 # (epic_holding_deps), one slug a line in board order. A split epic (status: split) is never planned:
 # its child epics are. An epic an interrupted /plan-hld's rerun will overwrite waits for that rerun: on
 # a board outside the repo, one whose hld: names an HLD file in the board's hld/ that hld_due says
 # plan, read for every epic in one start of the binary's _reader hld-resuming (internal/hld's
 # PlanBoard.Resuming); in the repo there is no such rerun, so the binary is not started. A built epic
 # (epic_built) is left out: next's conduct step has it until it reports. The first is next's
-# plan-epic step (plannable_epic); idle_epic_lines reads them all. The parent: and story_deps of the
-# epics planning waits for are read in one start of the binary each, and none when there are none. When
-# either read fails (list_lines), it names no epic.
+# plan-epic step (plannable_epic); idle_epic_lines reads them all.
 plannable_epics() {
   local f held r i=0 files=() resuming=$'\n'
   local n=0 helds=()
@@ -1636,13 +1633,14 @@ plannable_epic() { plannable_epics | sed -n 1p; }
 # (waiting_on_user). An active epic is plannable_epic's. A later epic with no depends_on waits on nothing but
 # the user, and a split later epic's later children wait for the user to start them, so both stay
 # the user's. Board files only, no gh: status runs next on every call, and the lead's Stop hook on every turn.
-# The later epics' parent: and story_deps are read in one start of the binary each, however many there
-# are; when either read fails (list_lines), it names no epic.
+# A later epic's parent: and depends_on come from the report's snapshot when it holds them (epic_list,
+# item_deps); one whose lists cannot be read is left out.
 unblocked_epic() {
-  local f slug deps open files=() asks=() i=0
+  local f slug deps parent open files=() asks=() i=0
   while IFS= read -r f; do
-    [[ "$(fm "${f}" status)" == later && -z "$(fm "${f}" unasked_plan)" && -z "$(fm_list "${f}" parent)" ]] || continue
-    deps="$(story_deps "${f}")"
+    [[ "$(fm "${f}" status)" == later && -z "$(fm "${f}" unasked_plan)" ]] || continue
+    if ! { parent="$(epic_list "${f}" parent)" && deps="$(item_deps "${f}")"; }; then continue; fi
+    [[ -z "${parent}" ]] || continue
     [[ -z "${deps// /}" ]] || { files+=("${f}"); asks+=("${deps}"); }
   done < <(board epics)
   [[ ${#files[@]} -gt 0 ]] || return 0
@@ -1683,9 +1681,11 @@ plan_unasked() {
 # (dep_holds), each after a space: `+` alone when it can be planned. Its deps are read only once it has
 # no stories. A child epic's own parent: never holds it: the split parent is open for as long as the
 # child is. The epics' epic_after_only, then their deps' open_item, are each one binary start for all
-# of them.
+# of them. An epic's parent: and depends_on come from the report's snapshot when it holds them
+# (epic_list, item_deps). One whose lists cannot be read gets `+ (its depends_on could not be read)`,
+# which holds it: it may name something still open.
 epic_holding_deps() {
-  local f b line parent i=0 j=0 holding=() cand=() at=() dslug=() dat=() asks=() opened=()
+  local f b line parent deps i=0 j=0 holding=() cand=() at=() dslug=() dat=() asks=() opened=()
   for f in "$@"; do
     holding[i]=-
     if [[ "$(fm "${f}" status)" == active ]] && ! epic_has_stories "$(basename "${f}" .md)"; then cand+=("${f}"); at+=("${i}"); fi
@@ -1695,8 +1695,11 @@ epic_holding_deps() {
     while IFS= read -r line; do
       f="${cand[j]-}"
       if [[ -n "${f}" && "${line}" == no ]]; then
-        holding[at[j]]=+; parent="$(fm_list "${f}" parent)"
-        for b in $(story_deps "${f}"); do [[ "${b}" == "${parent}" ]] || { dslug+=("${b}"); dat+=("${at[j]}"); }; done
+        if parent="$(epic_list "${f}" parent)" && deps="$(item_deps "${f}")"; then
+          holding[at[j]]=+
+          for b in ${deps}; do [[ "${b}" == "${parent}" ]] || { dslug+=("${b}"); dat+=("${at[j]}"); }; done
+        else holding[at[j]]="+ (its depends_on could not be read)"
+        fi
       fi
       j=$((j + 1))
     done < <(binary_run _reader epic-after-only "${cand[@]}")
@@ -2782,18 +2785,22 @@ waiting_on_user() {
 
 # graph_failed <deps|parents|money|costs> <arg>... — a graph reader's answer, one line per argument,
 # when its form failed: each list of slugs still open (deps); each story's depends_on and stacked_on
-# slugs (parents, story_deps); a hold for each list that names a story (money); unreadable (costs).
+# slugs (parents, item_deps); a hold for each list that names a story (money); unreadable (costs). It
+# fails when a story's deps cannot be read either (parents): no answer holds more back than that.
 graph_failed() {
-  local kind="$1" a
+  local kind="$1" a d rc=0
   shift
   for a in "$@"; do
     case "${kind}" in
       deps) printf '%s\n' "${a}" ;;
-      parents) printf '%s\n' "$(story_deps "${a}")" ;;
+      # Its deps as the snapshot holds them, or read now; when that fails too, the line is empty and
+      # the status says so, so open_parents fails and its callers hold.
+      parents) d="$(item_deps "${a}")" || rc=1; printf '%s\n' "${d}" ;;
       money) if [[ -n "${a//[[:space:]]/}" ]]; then echo "${a//$'\n'/ } (their costs could not be read, so whether they cost money is unknown)"; else echo; fi ;;
       costs) echo unreadable ;;
     esac
   done
+  return "${rc}"
 }
 
 # open_item <file> — true while a board item is still open: its file exists and is not status: done,
@@ -2830,12 +2837,14 @@ list_lines() {
 # once: a loop over the board passes every story it reads in one call, not one call a story.
 story_deps() { binary_run _reader story-deps "$@"; }
 
-# item_deps <story> — story_deps of one story: the line the report's snapshot holds for it
+# item_deps <story or epic> — story_deps of one story or epic: the line the report's snapshot holds for it
 # (board_snap_lists), starting no process, else one start (story_deps), whose exit status it returns. A
 # reader called for one story at a time reads its deps with this and checks that status: a read that
 # failed is not "no depends_on".
 item_deps() {
-  if [[ "${1%/*}" == "${BOARD}/stories" ]] && board_snap_list s D "$1"; then printf '%s\n' "${BOARD_SNAP_LIST}"
+  local t=""
+  case "${1%/*}" in "${BOARD}/stories") t=s ;; "${BOARD}/epics") t=e ;; esac
+  if [[ -n "${t}" ]] && board_snap_list "${t}" D "$1"; then printf '%s\n' "${BOARD_SNAP_LIST}"
   else story_deps "$1"
   fi
 }

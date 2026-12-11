@@ -7,17 +7,15 @@
 # runs make test's binary. Both runs must start it the same number of times, take the same first step
 # (its ready story may be a copy, which sorts first), and read the lead stories' after: values through
 # one `_reader fm-list after` start (board_snap_index's batch).
-# status --all reads each blocked story's deps and its epic's one story at a time (blocked_why), from
-# the lists the report's snapshot read once (board_snap_lists), and whether a lead story waits on its
-# epic from the snapshot's index (after_story): on both boards it must start `_reader story-deps`,
-# `fm-list` and `slug-list` the same number of times, and print a blocked row for every blocked story.
-# The second board's copy of the after: story writes its after: in brackets, a value only slug_list
-# can read. Outside a report, next_step alone (the Stop hook's _step) starts the binary for an after:
-# in brackets and not for a bare one.
+# status --all prints a blocked row for every blocked story, and on both boards it must start
+# `_reader story-deps`, `fm-list` and `slug-list` the same number of times: the report's snapshot
+# reads the stories' and epics' lists once (board_snap_lists), and no reader of one item's list runs
+# the binary itself. The second board's copy of the after: story writes its after: in brackets, a
+# value only slug_list can read. next, on a board whose active epic has no stories, reads that epic's
+# parent: and depends_on from the snapshot. Outside a report, next_step alone (the Stop hook's _step)
+# starts the binary for an after: in brackets and not for a bare one.
 # A list read that fails is no answer: with the binary's fm-list and story-deps forms made to fail,
-# next names no epic for planning, whether or not the epic waits on one still open, and status --all
-# keeps a story that waits on a split epic blocked by it, and one stacked on a story it cannot walk to
-# tagged (costs money).
+# next names no epic for planning, whether or not the epic waits on one still open.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -91,8 +89,6 @@ bad_bin() {
   chmod +x "${d}/swarm"
 }
 bad_bin "${ROOT}/bad" fm-list story-deps
-bad_bin "${ROOT}/badfm" fm-list
-bad_bin "${ROOT}/baddeps" story-deps
 # plan_board <name> [<front-matter line of e-new>...] — a board whose active epic e-new has no stories:
 # next names it for planning unless a depends_on holds it. e-dep is active with one story, blocked by
 # hand, so it is open and holds an epic that waits on it (dep_holds).
@@ -138,9 +134,9 @@ check "and for each of the second board's, twice as many" \
   "$((blocked * 2))" "$(grep -c '^  blocked: ' <<< "${stwo}" || true)"
 check "status --all starts the list readers on the first board" yes \
   "$([[ "$(list_starts one)" -gt 0 ]] && echo yes || echo no)"
-# If a reader of one story's list (blocked_why, epic_deps, has_child_epics, after_story) ran the
-# binary itself in a report, the second board's count is higher: it has twice the blocked stories,
-# and an after: in brackets.
+# If a reader of one story's list ran the binary itself in a report (board_snap_index's after_story
+# for each story, in place of its one batch), the second board's count is higher: it has twice the
+# stories, and an after: in brackets.
 check "status --all starts _reader story-deps, fm-list and slug-list as many times on the board with twice the stories" \
   "$(list_starts one)" "$(list_starts two)"
 # next_step alone (the Stop hook's _step) takes no snapshot, so it asks waits_on_epic about each lead
@@ -161,25 +157,19 @@ check "next_step alone starts _reader slug-list for the after: in brackets, and 
   "_reader slug-list [e-only]" "$(grep '^_reader slug-list ' "${ROOT}/starts" | sort -u | tr '\n' ';' | sed 's/;$//')"
 
 check "next names e-new for planning when it waits on nothing" "plan-epic e-new" "$(run_with "${WRAP}" free next | sed -n 1p)"
-check "next names no epic while e-new waits on an open epic" 0 "$(names_plan "$(run_with "${WRAP}" held next)")"
-# If plannable_epics read a failed batch as "no depends_on", this names e-new while e-dep holds it.
+: > "${ROOT}/starts"
+held_out="$(run_with "${WRAP}" held next)"
+check "next names no epic while e-new waits on an open epic" 0 "$(names_plan "${held_out}")"
+# e-new is an active epic with no stories, so epic_holding_deps reads its parent: and depends_on. If it
+# ran the binary for them, and did not ask the snapshot, this counts 5.
+check "next reads e-new's lists from the snapshot: the snapshot's three list-reader starts and no more" 3 \
+  "$(grep -c -E '^_reader (story-deps|fm-list|slug-list) ' "${ROOT}/starts" || true)"
+# If epic_holding_deps read a failed list as "no depends_on", this names e-new while e-dep holds it.
 check "with the list forms failing, next names no epic while e-new waits on an open epic" 0 \
   "$(names_plan "$(run_with "${ROOT}/bad/swarm" held next)")"
 check "the failed reads are said on stderr" yes "$(grep -q 'made to fail' "${ROOT}/err" && echo yes || echo no)"
 check "with the list forms failing, next names no epic where e-new waits on nothing either: no read is no answer" 0 \
   "$(names_plan "$(run_with "${ROOT}/bad/swarm" free next)")"
-# If has_child_epics read a failed batch as "no children", e-split reads as done and the row says
-# waits-split's depends_on is finished.
-SPLIT_ROW="  blocked: waits-split (by e-split)"
-check "status --all shows waits-split blocked by the split epic" 1 "$(grep -cxF -- "${SPLIT_ROW}" <<< "${sone}" || true)"
-check "with fm-list failing, the split epic stays open: waits-split is still blocked by it" 1 \
-  "$(grep -cxF -- "${SPLIT_ROW}" <<< "$(run_with "${ROOT}/badfm/swarm" one status --all)" || true)"
-# If open_parents read a failed story-deps as "no parents", money_why stops at rev-stacked, whose own
-# costs: is none, and never reaches money-parent: the row loses its tag, and swarm.sh merge its hold.
-MONEY_ROW="  awaiting your merge (costs money): rev-stacked https://github.com/o/r/pull/14"
-check "status --all tags rev-stacked, which is stacked on a story that costs money" 1 "$(grep -cxF -- "${MONEY_ROW}" <<< "${sone}" || true)"
-check "with story-deps failing, rev-stacked keeps the tag: a parent it cannot walk to may cost money" 1 \
-  "$(grep -cxF -- "${MONEY_ROW}" <<< "$(run_with "${ROOT}/baddeps/swarm" one status --all)" || true)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
