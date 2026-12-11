@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # diff_fixtures_moved.sh — tests/diff_run.sh's fixtures for swarm.sh cost, features and review-yield,
 # the reports folded into flow, which each print one line naming the flow section that holds its
-# numbers. The binary's moved entries print it on a tree with bin/ported/cost, and bin/swarm.sh's
-# moved() on an older one. Each runs on diff_fixtures_cmds.sh's empty project and makes no gh or herdr
+# numbers, and for lessons, folded into outcomes' recurring block, which prints that line too. The
+# binary's moved entries print it on a tree with bin/ported/cost (bin/ported/lessons for lessons), and
+# bin/swarm.sh's moved() on an older one. Each runs on diff_fixtures_cmds.sh's empty project and makes no gh or herdr
 # call, so FX_CALLS names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh,
 # by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -12,7 +13,8 @@ MOVED_NAMES=(cost review-yield features)
 
 # MOVED_CMD: fx_moved's run, the tree's swarm.sh as $1: each name with no argument and then with
 # flow's --since, printing its output and its exit status, so a name that stops ignoring an argument
-# shows. Builtins only between the runs.
+# shows. Then lessons with no argument, with --all and with x, which it refuses. Builtins only between
+# the runs.
 # shellcheck disable=SC2016 # the inner bash expands its own variables
 MOVED_CMD='s="$1"; shift
 for n in "$@"; do
@@ -20,6 +22,10 @@ for n in "$@"; do
     echo "== ${n} ${args}"
     bash "${s}" "${n}" ${args} 2>&1 && echo "exit=0" || echo "exit=$?"
   done
+done
+for args in "" "--all" "x"; do
+  echo "== lessons ${args}"
+  bash "${s}" lessons ${args} 2>&1 && echo "exit=0" || echo "exit=$?"
 done'
 
 # Each name through swarm.sh, with and without an argument.
@@ -65,5 +71,25 @@ fx_moved_body() {
     FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bin "$(moved_bin)" "${MOVED_NAMES[@]}")
   else
     FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bash "${TREE}/bin/swarm.sh" "${MOVED_NAMES[@]}")
+  fi
+}
+
+# The body of lessons, as fx_moved_body's is of the three: a tree with bin/ported/lessons runs the
+# tree's binary directly as `lessons`, with the same frame and settings, and an older tree runs
+# `swarm.sh lessons`, the bash. Both trees run the same command, so nothing is dropped from the compare.
+fx_lessons_body() {
+  local p
+  diff_empty_project
+  p="$(cd "${ROOT}/proj" && pwd -P)"
+  FX_CALLS=()
+  # As nopy_test.sh reads the kept stdout.
+  FX_EXPECT="swarm.sh lessons is now outcomes' recurring block: swarm.sh outcomes [--since YYYY-MM-DD]"
+  if [[ -f "${TREE}/bin/ported/lessons" ]]; then
+    FX_ENV=("PATH=${TREE}/bin/gh-shim:${PATH}" "SWARM_GH_LOG=${p}/.swarm/gh-calls.tsv"
+      "SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BOARD_REL=docs/"
+      "SWARMDEV_BOARD_IN_REPO=1" "SWARMDEV_DIE_FILE=" "SWARMDEV_FIELDS_FILE=")
+    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bin "$(moved_bin)" lessons)
+  else
+    FX_CMD=(bash -c "${MOVED_BODY_CMD}" _ bash "${TREE}/bin/swarm.sh" lessons)
   fi
 }

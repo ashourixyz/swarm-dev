@@ -112,8 +112,8 @@ init	1	not in a git repo, not at its root, or not at the project's root	bin/lib/
 init	1	an argument init does not know; prints its usage	bin/swarm.sh:dispatch	none
 intervene	0	the intervention was logged as an incident	bin/swarm.sh:main	tests/events_test.sh
 intervene	1	unknown kind or cause, empty line, or events log unwritable	bin/swarm.sh:intervene	tests/intervene_test.sh
-lessons	0	prints that lessons moved into outcomes' recurring block	bin/swarm.sh:main	tests/config_test.sh
-lessons	1	an argument other than --all; prints the usage line	bin/swarm.sh:dispatch	none
+lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/moved.go:movedLessons	tests/config_test.sh,tests/removed_test.sh
+lessons	1	an argument other than --all; prints the usage line	cmd/swarm/moved.go:movedLessons	tests/removed_test.sh
 log-finding	0	the finding was appended to findings.tsv	bin/swarm.sh:main	tests/log_finding_test.sh
 log-finding	1	bad flag, reason, round, reviewer, kind or PR; says which	bin/lib/reports.sh:record_finding	none
 merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	bin/swarm.sh:main	tests/merge_note_test.sh

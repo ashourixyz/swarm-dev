@@ -28,6 +28,12 @@
 # `_require-trusted <folder> <CLAUDE_CONFIG_DIR>/.claude.json ''` (require_trusted's helper entry), after
 # its one `_settings-load <copy>/bin/settings`, and
 # prints trusted for a folder .claude.json trusts and require_trusted's die line for one it does not.
+# The report constants and log paths: wrapper-fixture prints each as bash holds it (a test arm
+# _frame-values, added to the copy's dispatch, prints bash's), the gh cache empty with SWARM_GH_CACHE set
+# empty, and the backlog conductor's name unset, a caller's too. A cksum stub first on PATH counts
+# conductor_name's starts: none for wrapper-fixture, run once or twice in separate $(...) (a test arm
+# _frame-twice), and one for outcomes (a marker in the copy, run by a stand-in binary), which gets the
+# name _conductor backlog prints.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -127,7 +133,9 @@ check "wrapper-fixture: a board in a project with no .git is not in the repo, an
   "board_rel = board/|board_in_repo = 0" "$(grep '^board_rel = ' <<< "${out}")|$(grep '^board_in_repo = ' <<< "${out}")"
 check "wrapper-fixture: its argument" "arg = t1" "$(grep '^arg = ' <<< "${out}")"
 check "wrapper-fixture: stdin, line by line" "stdin = one|stdin = two words" "$(grep '^stdin = ' <<< "${out}" | paste -sd '|' -)"
-settings="$(grep -Ev '^(project|board|home|board_rel|board_in_repo|arg|stdin) = ' <<< "${out}")"
+# REPORT_RE: the report constants' and log paths' lines, which the report fields check below reads.
+REPORT_RE='^(claude_projects|agents_log|events_log|sessions_dir|findings_log|finding_reviewers|builder_roles|agent_kinds|no_agent_starts|agent_name_max|gh_cache) = '
+settings="$(grep -Ev -e '^(project|board|home|board_rel|board_in_repo|arg|stdin) = ' -e "${REPORT_RE}" -e '^backlog_conductor( = | unset$)' <<< "${out}")"
 check "wrapper-fixture: each key's value and source, as config gives them" \
   "$(grep -v '^project = ' <<< "${config}" | LC_ALL=C sort)" "$(LC_ALL=C sort <<< "${settings}")"
 check "wrapper-fixture: the config's own lines are among them" 3 "$(grep -c "(${P}/.claude/swarm/config:[123])\$" <<< "${settings}" || true)"
@@ -308,6 +316,66 @@ check "the installed copy: per call, one _settings-load of its own settings, the
   "[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}][]|[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}][]" \
   "$(paste -sd '|' - < "${LOGS}/installed" 2>/dev/null || true)"
 rm -f "${T}/swarm"
+
+# The report constants and log paths. Two test arms go into the copy's dispatch, before _conductor:
+# _frame-values prints each as bash holds it, and _frame-twice runs binary_run wrapper-fixture twice, each
+# in its own $(...).
+cat > "${ROOT}/arms" <<'ARMS'
+    _frame-values) printf '%s\n' "claude_projects = ${CLAUDE_PROJECTS}" "agents_log = ${AGENTS_LOG}" "events_log = ${EVENTS_LOG}" \
+      "sessions_dir = ${SESSIONS_DIR}" "findings_log = ${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" \
+      "finding_reviewers = ${FINDING_REVIEWERS}" "builder_roles = ${BUILDER_ROLES}" "agent_kinds = ${AGENT_KINDS}" \
+      "no_agent_starts = ${NO_AGENT_STARTS}" "agent_name_max = ${AGENT_NAME_MAX}" "gh_cache = ${GH_CACHE}" ;;
+    _frame-twice) _ft1="$(binary_run wrapper-fixture one)"; _ft2="$(binary_run wrapper-fixture two)"; printf '%s\n' "${_ft1}" "${_ft2}" ;;
+ARMS
+ARMS="$(cat "${ROOT}/arms")" perl -0pi -e 's/^(    _conductor\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
+check "the copy's dispatch has the two test arms" 2 "$(grep -cE '^    _frame-(values|twice)\) ' "${T}/bin/swarm.sh" || true)"
+CP="${ROOT}/claude-projects"
+sw "${T}" "CLAUDE_PROJECTS_DIR=${CP}" -- _frame-values; bash_values="${out}"
+check "_frame-values: bash holds all eleven, none of them empty" "11|0|0" \
+  "$(grep -cE "${REPORT_RE}" <<< "${bash_values}" || true)|$(grep -c ' = $' <<< "${bash_values}" || true)|${rc}"
+check "_frame-values: the paths are this project's, and the gh cache is its default with SWARM_GH_CACHE unset" \
+  "claude_projects = ${CP}|events_log = ${EVENTS}|findings_log = ${P}/.swarm/findings.tsv|gh_cache = ${P}/.swarm/gh-cache" \
+  "$(grep -E '^(claude_projects|events_log|findings_log|gh_cache) = ' <<< "${bash_values}" | paste -sd '|' -)"
+sw "${T}" "CLAUDE_PROJECTS_DIR=${CP}" -- wrapper-fixture t-report
+check "report fields: wrapper-fixture exits 0" 0 "${rc}"
+check "report fields: each reaches the binary as bash holds it" "${bash_values}" "$(grep -E "${REPORT_RE}" <<< "${out}" || true)"
+check "report fields: wrapper-fixture is not in BINARY_BACKLOG_ENTRIES, so its backlog conductor's name is unset" \
+  "backlog_conductor unset" "$(grep '^backlog_conductor' <<< "${out}" || true)"
+sw "${T}" SWARM_GH_CACHE= -- wrapper-fixture t-cache-off
+check "report fields: with SWARM_GH_CACHE set empty, the gh cache reaches the binary empty" "gh_cache = " "$(grep '^gh_cache = ' <<< "${out}" || true)"
+sw "${T}" SWARMDEV_EVENTS_LOG=stale SWARMDEV_BACKLOG_CONDUCTOR=stale -- wrapper-fixture t-stale
+check "report fields: a caller's SWARMDEV_EVENTS_LOG and SWARMDEV_BACKLOG_CONDUCTOR never reach the binary" \
+  "events_log = ${EVENTS}|backlog_conductor unset" "$(grep -E '^(events_log = |backlog_conductor)' <<< "${out}" | paste -sd '|' -)"
+
+# The backlog conductor's name: conductor_name backlog starts one cksum (path_hash), so a cksum stub first
+# on PATH that logs each start counts the times binary_run works it out.
+REAL_CKSUM="$(command -v cksum)"
+printf '#!/bin/sh\necho start >> "%s/cksum"\nexec "%s" "$@"\n' "${LOGS}" "${REAL_CKSUM}" > "${STUBS}/cksum"; chmod +x "${STUBS}/cksum"
+cksums() { if [[ -f "${LOGS}/cksum" ]]; then grep -c '' "${LOGS}/cksum"; else echo 0; fi; }
+n="$(cksums)"
+sw "${T}" -- _conductor backlog; conductor="${out}"
+check "the control: _conductor backlog prints a name and starts 1 cksum through the stub" "1|conduct-backlog-" \
+  "$(( $(cksums) - n ))|${conductor:0:16}"
+n="$(cksums)"
+sw "${T}" -- wrapper-fixture t-count
+check "backlog count: a binary_run of wrapper-fixture, outside the list, starts 0 cksum" "0|0" "${rc}|$(( $(cksums) - n ))"
+n="$(cksums)"
+sw "${T}" -- _frame-twice
+check "backlog count: two binary_runs of wrapper-fixture, each in its own \$(...), start 0 cksum" "0|0" "${rc}|$(( $(cksums) - n ))"
+check "backlog count: both runs reached the binary, each with the name unset" "arg = one|arg = two|2" \
+  "$(grep '^arg = ' <<< "${out}" | paste -sd '|' -)|$(grep -c '^backlog_conductor unset$' <<< "${out}" || true)"
+# outcomes, with a marker in the copy, runs a stand-in binary that prints the name it was handed; every
+# other entry, load_settings' _settings-load among them, goes on to make test's binary.
+BACKLOG_BIN="${ROOT}/wrap/backlog"
+# shellcheck disable=SC2016 # the $ names are the stand-in script's own
+printf '#!/bin/sh\nif [ "$1" = outcomes ]; then printf "backlog_conductor = %%s\\n" "${SWARMDEV_BACKLOG_CONDUCTOR-(unset)}"; exit 0; fi\nexec "%s" "$@"\n' \
+  "${REAL_BIN}" > "${BACKLOG_BIN}"; chmod +x "${BACKLOG_BIN}"
+: > "${T}/bin/ported/outcomes"
+n="$(cksums)"
+sw "${T}" "SWARMDEV_BIN=${BACKLOG_BIN}" SWARMDEV_BACKLOG_CONDUCTOR=stale -- outcomes
+check "backlog count: a binary_run of outcomes starts 1 cksum" "0|1" "${rc}|$(( $(cksums) - n ))"
+check "backlog count: outcomes gets the name _conductor backlog prints, not a caller's" "backlog_conductor = ${conductor}" "${out}"
+rm -f "${T}/bin/ported/outcomes" "${STUBS}/cksum"
 
 # Every run above had only the stubs for gh and go.
 for s in gh go; do

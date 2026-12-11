@@ -379,6 +379,13 @@ binary_exe() {
   printf '%s\n' "${bin}"
 }
 
+# BINARY_BACKLOG_ENTRIES: the entries binary_run hands the backlog conductor's name, as
+# SWARMDEV_BACKLOG_CONDUCTOR. conductor_name backlog starts basename, two tr and a cksum, so binary_run
+# works it out only for these, on each of their runs; every other entry runs with the name unset, and
+# cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's callers
+# run it in $(...), which drops any variable it sets.
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow"
+
 # binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
 # and return its exit code. stdin passes through. It hands over the frame (cmd/swarm/frame.go): SWARMDEV_HOME,
@@ -386,15 +393,27 @@ binary_exe() {
 # project root with a trailing /, empty for a board at the root, its full path for one outside) and
 # SWARMDEV_BOARD_IN_REPO (BOARD_IN_REPO: 1 or 0), and each CONFIG_KEYS key as SWARMDEV_CFG_<key> and SWARMDEV_SRC_<key>,
 # valued as `swarm.sh config` shows them (board_dir and repos_dir resolved). The die file and the fields
-# file pass only at the command's own level, as die() and event_fields keep them. Every name is set on
+# file pass only at the command's own level, as die() and event_fields keep them. It hands over the
+# report constants and log paths too, each as SWARMDEV_<its name>: CLAUDE_PROJECTS, AGENTS_LOG,
+# EVENTS_LOG, SESSIONS_DIR, FINDINGS_LOG (<project>/.swarm/<FINDINGS_LOG_NAME>), FINDING_REVIEWERS,
+# BUILDER_ROLES, AGENT_KINDS, NO_AGENT_STARTS, AGENT_NAME_MAX and GH_CACHE. Each is empty where bash
+# has not set it, which only a test that sources this file alone leaves so. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
-# swarm.sh the binary runs never takes its parent's die file or settings. Only swarm.sh calls it: its
+# swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BACKLOG_CONDUCTOR
+# (conductor_name backlog) is set only for an entry BINARY_BACKLOG_ENTRIES names, and unset for every
+# other, so it never passes on from a parent either. Only swarm.sh calls it: its
 # dispatch for a marked command, and a command's bash for a helper entry (require_trusted in
-# bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the settings.
+# bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
+# settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names.
 binary_run() {
-  local bin die_file="" fields_file="" key v n rel
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
   bin="$(binary_exe 2>&1)" || die "${bin}"
   rel="$(board_rel)"
+  for v in ${BINARY_BACKLOG_ENTRIES}; do
+    [[ "${1-}" == "${v}" ]] || continue
+    backlog="$(conductor_name backlog)" || die "binary: could not work out the backlog conductor's name for $1"
+    backlog_set=1
+  done
   if [[ -n "${DIE_FILE}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]]; then
     die_file="${DIE_FILE}"
     [[ -z "${EV_FIELDS_FILE}" || "${DIE_FILE}" != "${EV_ERR}" ]] || fields_file="${EV_FIELDS_FILE}"
@@ -406,6 +425,14 @@ binary_run() {
     export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" \
       SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
       SWARMDEV_DIE_FILE="${die_file}" SWARMDEV_FIELDS_FILE="${fields_file}"
+    export SWARMDEV_CLAUDE_PROJECTS="${CLAUDE_PROJECTS-}" SWARMDEV_AGENTS_LOG="${AGENTS_LOG-}" \
+      SWARMDEV_EVENTS_LOG="${EVENTS_LOG-}" SWARMDEV_SESSIONS_DIR="${SESSIONS_DIR-}" \
+      SWARMDEV_FINDINGS_LOG="${FINDINGS_LOG_NAME:+${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}}" \
+      SWARMDEV_FINDING_REVIEWERS="${FINDING_REVIEWERS-}" SWARMDEV_BUILDER_ROLES="${BUILDER_ROLES-}" \
+      SWARMDEV_AGENT_KINDS="${AGENT_KINDS-}" SWARMDEV_NO_AGENT_STARTS="${NO_AGENT_STARTS-}" \
+      SWARMDEV_AGENT_NAME_MAX="${AGENT_NAME_MAX-}" SWARMDEV_GH_CACHE="${GH_CACHE-}"
+    unset SWARMDEV_BACKLOG_CONDUCTOR
+    [[ -z "${backlog_set}" ]] || export SWARMDEV_BACKLOG_CONDUCTOR="${backlog}"
     for key in ${CONFIG_KEYS}; do
       # As `swarm.sh config` shows them.
       case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; *) v="CFG_${key}" ;; esac
