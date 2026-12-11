@@ -504,14 +504,6 @@ retro_report() {
   return "${rc}"
 }
 
-# moved <command> <where> <run> — a report folded into another (lessons, into outcomes' recurring
-# block): say where its numbers went, and the command, with the flags it reads, that prints them.
-# cost, features and review-yield, folded into flow's sections, print theirs from the binary
-# (cmd/swarm/moved.go).
-moved() {
-  echo "swarm.sh $1 is now $2: swarm.sh $3"
-}
-
 # findings <repo> <pr> — what a green check can hide: the notes (annotations) on every check run of
 # the PR's head, whatever its conclusion, and the PR's open code-scanning alerts.
 findings() {

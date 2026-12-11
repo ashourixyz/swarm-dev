@@ -820,8 +820,6 @@ dispatch() {
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
     intervene) intervene "$@" ;;
     hold)   hold "$@" ;;
-    lessons) [[ $# -eq 0 || ( $# -eq 1 && "$1" == --all ) ]] || die "usage: swarm.sh lessons [--all]"
-            moved lessons "outcomes' recurring block" "outcomes [--since YYYY-MM-DD]" ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     reset)  reset_story "${1:-}" "${*:2}" ;;
