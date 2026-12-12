@@ -4,7 +4,7 @@
 # `swarm.sh wait --lead 0` (once: the next poll is quiet) and in `swarm.sh status`. Once the
 # dependency's PR merges and reconcile and unblock run, the line is gone from both, and the story
 # that merge readied, with no build, shows in status's next.
-# A poll whose check fails (a stand-in binary that fails the check's form alone) keeps the line the last poll
+# A poll whose check fails (an epic whose board-state file the check cannot read) keeps the line the last poll
 # saw, warns (one line per poll, no traceback; status too), and the good poll after it wakes no one again.
 # gh is a stub answering the dependency's PR as merged; herdr a stub listing no agent; claude the
 # shared stub.
@@ -64,16 +64,12 @@ check "the next poll does not print it again" test "$(count "${LINE}" "${out}")"
 out="$(run status)"
 check "status prints the idle: line under next" grep -qxF "  ${LINE}" <<< "${out}"
 
-# The check fails for one poll. It is the binary's _next-form idle-warned, which says its warning on
-# stderr and exits 1 when it fails (internal/next's IdleWarned, whose Go test holds the warning's text);
-# a stand-in binary fails that form alone, as a story file reconcile removes between the check's list of
-# the stories and its read does, and runs make test's binary for every other entry.
-FAIL_BIN="${ROOT}/fail-idle-bin"
-# shellcheck disable=SC2016 # the $1, $2, $3 and $@ are the stand-in's own
-printf '#!/bin/sh\n[ "$1 $2" = "_next-form idle-warned" ] && { echo "warning: the idle check failed (touches_rows.py --idle)${3:+; $3}" >&2; exit 1; }\nexec "%s" "$@"\n' \
-  "${SWARMDEV_BIN:?run this test through make test, which builds the binary}" > "${FAIL_BIN}"
-chmod +x "${FAIL_BIN}"
-REAL_BIN="${SWARMDEV_BIN}"; export SWARMDEV_BIN="${FAIL_BIN}"
+# The check fails for one poll: an active epic whose board-state file is a folder, which the check cannot
+# read (internal/next's IdleWarned, whose Go test holds the warning's text). wait --lead's check runs inside
+# the binary's _lead-queue, and status's in its _next-form idle-warned: each says its warning on stderr and
+# fails, and its caller keeps what it saw last. The epic goes before the good poll.
+mkdir -p "${P}/docs/epics" "${P}/.swarm/board-state/epics/e"
+printf -- '---\nstatus: active\n---\n\n# e\n' > "${P}/docs/epics/e.md"
 out="$(run wait --lead 0)"
 # The warning's own text names idle: lines, so the count is of lines that start as one.
 check "a failed check prints no idle: line and wakes no one" test "$(grep -c '^idle: ' <<< "${out}" || true)" = 0
@@ -81,7 +77,7 @@ check "a failed check keeps the idle: line in the lead's seen queue" grep -qxF "
 check "a failed check's poll prints one warning in wait --lead, with no traceback" test "$(count "warning: the idle check failed" "${out}")" = 1 -a "$(count "Traceback" "${out}")" = 0
 out="$(run status)"
 check "status warns on a failed check, with no traceback" test "$(count "warning: the idle check failed" "${out}")" = 1 -a "$(count "Traceback" "${out}")" = 0
-export SWARMDEV_BIN="${REAL_BIN}"
+rm -rf "${P}/docs/epics" "${P}/.swarm/board-state/epics/e"
 out="$(run wait --lead 0)"
 check "the good poll after a failed check does not wake the lead again" test "$(count "${LINE}" "${out}")" = 0
 

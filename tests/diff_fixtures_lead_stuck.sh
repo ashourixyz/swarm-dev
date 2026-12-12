@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_stuck.sh — tests/diff_run.sh's fixtures for four of the lines wait --lead prints about
-# agents (bin/lib/lifecycle.sh): stuck_lines' stuck:, reported_lines' reported:, sign_blocked_lines'
-# sign-blocked: and restack_lines' restack:. Each builds on tests/diff_fixtures_lead_prs.sh's project
+# agents (bin/lib/lifecycle.sh's lead_queue, cmd/swarm/lead_queue.go): stuck:, reported:,
+# sign-blocked: and restack:. Each builds on tests/diff_fixtures_lead_prs.sh's project
 # (lp_project: origin o/r, the gh and ps stubs, poll.sh, which masks the epoch columns of .swarm/lead/pr-heads
 # the runs wrote), and adds a herdr stub that also answers a pane's process info, a claude stub that answers
 # `claude agents --json`, and poll-ls.sh around poll.sh, which masks and prints .swarm/restack/. Each runs
@@ -70,11 +70,13 @@ STUB
   chmod +x "${ROOT}/herdr-stub"
 }
 
-# ls_claude_stub — claude on PATH: `agents --json` prints ${FXD}/claude.json (an empty list when it is
-# missing), after LS_HANG seconds while ${FXD}/claude.hang exists; any other call fails.
+# ls_claude_stub — claude on PATH: it logs each call's arguments, a line each, to ${FXD}/claude.calls, which
+# the files stream compares, as the shims log herdr's and gh's; then `agents --json` prints ${FXD}/claude.json
+# (an empty list when it is missing), after LS_HANG seconds while ${FXD}/claude.hang exists; any other call fails.
 ls_claude_stub() {
   printf '#!/bin/sh\nFX=%s; HANG=%s\n' "${FXD}" "${LS_HANG}" > "${ROOT}/bin/claude"
   cat >> "${ROOT}/bin/claude" <<'STUB'
+printf '%s\n' "$*" >> "${FX}/claude.calls"
 [ "$*" = "agents --json" ] || exit 1
 [ ! -e "${FX}/claude.hang" ] || sleep "${HANG}"
 cat "${FX}/claude.json" 2>/dev/null || echo '[]'
@@ -134,7 +136,7 @@ fx_lead_stuck_findings_early() {
   ls_tell "$(ls_ago 3570)"
 }
 # A PR whose conflict was first seen long ago, its builder idle: its stuck: line for the conflict, in place of
-# pr_lines' conflict: line.
+# the PR lines' conflict: line.
 fx_lead_stuck_conflict() {
   ls_project
   ls_stuck CONFLICTING "${LP_EPOCH}"
@@ -203,7 +205,7 @@ fx_lead_stuck_claude_hangs() {
   ls_runs 0 0
 }
 
-# --- reported: lines (reported_lines).
+# --- reported: lines (_reported-lines).
 
 # Epic e's conductor wrote its report, and a story of e is still an agent's: e's reported: line.
 fx_lead_stuck_reported_epic() {
@@ -226,7 +228,7 @@ fx_lead_stuck_reported_none() {
   echo "# report" > "${P}/.swarm/conduct-e.report.md"
 }
 
-# --- sign-blocked: lines (sign_blocked_lines).
+# --- sign-blocked: lines (_sign-blocked-lines).
 
 # ls_git <args> — git for a fixture's worktree, with no global or system config, so it never signs with the
 # caller's key.
@@ -276,7 +278,7 @@ fx_lead_stuck_sign_sorted() {
   ls_signer ls-a w:a "${LS_COMMIT}"
 }
 
-# --- restack: lines (restack_lines).
+# --- restack: lines (_restack-lines).
 
 # ls_restack <head> — story ls-k, ready, with its open PR LP_URL at LP_H, and a lead line in
 # .swarm/restack/ls-k for its parent ls-p's merge of LP_URL2, written at LP_EPOCH while the child was on <head>.

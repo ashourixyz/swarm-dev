@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # record.sh — rewrites expected.tsv from unpushed_lines in bin/lib/lifecycle.sh, the bash that
 # unpushed.go replaces. Run it from anywhere, with no argument:
-# `/bin/bash internal/leadagents/testdata/unpushed/record.sh`.
+# `/bin/bash internal/leadagents/testdata/unpushed/record.sh`. Since _lead-queue runs the Go, unpushed_lines
+# and REFSPEC_MAPS_AWK are gone, so run it on a checkout from before that switch, such as 2e40532f.
 #
 # It cuts unpushed_lines and REFSPEC_MAPS_AWK out of lifecycle.sh, within out of merge.sh, agent_kind
 # and AGENT_KINDS out of build.sh, and agent_name and worktree_for out of swarm.sh, and runs them as

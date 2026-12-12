@@ -288,7 +288,7 @@ fx_lead_prs_merged() {
   FX_CALLS+=("gh pr view 7" "gh pr view 8")
 }
 
-# --- conflict: and unmerged: lines, from the heads pass's read of the open story PRs (open_story_prs, pr_lines).
+# --- conflict: and unmerged: lines, from the heads pass's read of the open story PRs (open_story_prs, _pr-lines).
 
 # A building story's PR that conflicts with its base: its conflict: line.
 fx_lead_prs_conflict() {
@@ -359,7 +359,7 @@ fx_lead_prs_poll() {
   FX_CALLS+=("gh pr view 7" "gh pr list -R o/r")
 }
 
-# --- main-red: lines, from events.tsv and the heads pass's read of each base (lead_bases, main_red_lines).
+# --- main-red: lines, from events.tsv and the heads pass's read of each base (lead_bases, _main-red-lines).
 
 # The project's base cannot be told (its default branch read fails), so the two red lines the last pass wrote
 # for o/r stand: one whose fix-main run is due while a swarm.sh merge of an o/r PR runs (no run starts), and
@@ -390,7 +390,7 @@ fx_lead_prs_main_red() {
   FX_CALLS+=("gh api --jq .sha repos/o/r/commits/rel-c")
 }
 
-# --- stopped: lines (stop_lines), and the plan lines (plan_lines).
+# --- stopped: lines (_stop-lines), and the plan lines (_plan-lines).
 
 # Three review agents' stop notes: one past the grace with no conductor told (its stopped: line), one whose
 # tell reached conduct-e, which still runs, and one inside the grace: no line for either.

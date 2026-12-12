@@ -1,8 +1,9 @@
 package main
 
-// lead_lines.go holds three entries that bash's lead queue runs (bin/lib/lifecycle.sh): _pr-lines is
+// lead_lines.go holds three entries from bash's lead queue (bin/lib/lifecycle.sh): _pr-lines is
 // pr_lines, the conflict: and unmerged: lines of the open story PRs; _story-pr-rows is story_pr_rows,
-// the rows stuck_lines reads; and _main-red-lines is main_red_lines, one main-red: line per red base.
+// the rows the stuck: lines read; and _main-red-lines is main_red_lines, one main-red: line per red
+// base. The lead queue's _lead-queue (lead_queue.go) runs _pr-lines and _main-red-lines in-process.
 // Their rules are internal/prqueue's (prs.go and mainred.go). This file hands each its reads:
 //   - the board's stories through next's wiring (next.go), each one's status, kind, kept and repo as
 //     get_fm reads them (leadLinesStories);
@@ -13,8 +14,8 @@ package main
 //   - review_pass and ci_data through the _lead-reads bridge (lead_reads.go): one bash start for every
 //     question of a run, and none for a run that has none.
 //
-// A bridge read that fails fails the entry with exit 1, and it prints no line. So lead_queue fails as
-// a die inside it did, and wait --lead keeps LEAD_SEEN as the last good poll left it.
+// A bridge read that fails fails the entry with exit 1, and it prints no line. So the queue fails as
+// a die inside the bash's lead_queue did, and wait --lead keeps LEAD_SEEN as the last good poll left it.
 
 import (
 	"fmt"

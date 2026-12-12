@@ -2,7 +2,7 @@ package prqueue
 
 // bases.go is bin/lib/lifecycle.sh's lead_base, lead_bases, lead_base_failed and lead_base_read,
 // rule for rule: each repo's base, and the heads pass's read of each base's head and its CI, the
-// lines bash keeps in LEAD_BASES for main_red_lines. ci_gate base runs in-process, through
+// lines bash keeps in LEAD_BASES for the lead queue's main-red: lines. ci_gate base runs in-process, through
 // internal/merge, where bash runs the binary's _ci-gate base.
 //
 // Inputs the Go reads differently, none of which a run writes: an <epoch> in LEAD_BASES with a

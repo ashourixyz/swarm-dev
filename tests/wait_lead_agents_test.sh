@@ -93,7 +93,7 @@ check "every git status in a worktree ran with GIT_OPTIONAL_LOCKS=0" \
 rm -f "${FX}/agents" "${ROOT}"/bin/gpg "${ROOT}"/bin/gpg-connect-agent "${ROOT}"/bin/ssh-add "${ROOT}"/bin/ssh-keygen "${ROOT}/bin/git"
 rm -rf "${ROOT}/proj-wt" "${ROOT}/log" "${ROOT}/stub" "${ROOT}/sbsign" "${ROOT}/git-status.log"; printf 'w:c conduct-e\n' > "${P}/.swarm/state/e"
 
-# --- a conductor that reported with agent work left: reported:, with conduct's exit (reported_lines).
+# --- a conductor that reported with agent work left: reported:, with conduct's exit (_reported-lines).
 # report <group> — a conductor report for <group> (an epic, or backlog), as a conductor leaves it last.
 report() { echo "# conduct-$1 report" > "${P}/.swarm/conduct-$1.report.md"; }
 # Each case is its own fresh board, whose held h is quiet on a run's first read, so the run prints only alerts.
@@ -254,6 +254,27 @@ check "a poll whose lead_queue fails ends the run on that poll, with lead_queue'
 check "it prints one wait-failed: line on stdout, and nothing else there" test "$(out)" == "wait-failed: exit 7, exit: swarm.sh wait --lead"
 check "seen keeps the last good read, without the failed read's line" cmp -s "${ROOT}/seen.before" "${P}/.swarm/lead/seen"
 check "the wait-failed: line is no queue item: not in seen, not logged" no_exit_lines
+
+# --- a _lead-queue entry that fails: a stand-in binary runs make test's for every entry but _lead-queue, which
+# exits 1. lead_queue is that entry's one binary_run line, so the poll ends with its status and one wait-failed:
+# line, and seen stays as the last good poll left it. A story held since that poll would print a new held: line
+# had the queue been read, so a wrapper that swallowed the failure would end the run 0, print that line and write
+# seen with it: this goes red.
+[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
+QB="${ROOT}/queue-fail-bin"; mkdir -p "${QB}"
+# shellcheck disable=SC2016 # the stand-in's own $1 and $@
+printf '#!/bin/sh\n[ "$1" != _lead-queue ] || { echo "swarm: _lead-queue: made to fail" >&2; exit 1; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${QB}/swarm"
+chmod +x "${QB}/swarm"
+fresh; lead 0; cp "${P}/.swarm/lead/seen" "${ROOT}/seen.before"; again
+held qb "a call the user must make"
+t0=${SECONDS}
+lead SWARMDEV_BIN="${QB}/swarm" 20000
+check "a _lead-queue entry that fails ends the run on that poll, with the entry's status" test "$(rc)" == 1 -a $((SECONDS - t0)) -le 10
+check "it prints one wait-failed: line, and not the new held: line" failed_with 1
+check "the new held: line is not printed" test -z "$(grep -F 'held: qb' "${ROOT}/out")"
+check "seen keeps the last good read" cmp -s "${ROOT}/seen.before" "${P}/.swarm/lead/seen"
+check "the good poll after it prints the held: line" grep -qxF "held: qb (a call the user must make)" <<< "$(again; lead 0; out)"
+rm -f "${B}/qb.md"
 
 # --- a failed read inside the real lead_queue, no stub: each file below cannot be read, so a $(...) in it fails
 # (a die, or awk's error), and the poll ends as above, with that read's status, never on a queue missing what

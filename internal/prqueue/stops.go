@@ -3,7 +3,8 @@ package prqueue
 // The lead queue's stopped: lines, rule for rule from bin/lib/lifecycle.sh's user_merges and
 // stop_lines as the bash had them: which review PRs wait on the user's merge (UserMerges), and the stop
 // notes of review agents that no conductor has (StopLines). The binary's _stop-lines entry runs them
-// (cmd/swarm/lead_plans.go), and bash's stop_lines runs that.
+// (cmd/swarm/lead_plans.go), and the lead queue's _lead-queue runs that in-process
+// (cmd/swarm/lead_queue.go).
 
 import (
 	"path"

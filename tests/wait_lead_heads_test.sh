@@ -97,11 +97,12 @@ git -C "${P}" remote remove origin
 
 # --- Gone story case (#691): a story file a merge deletes during a poll, between the board's list and its
 # read, prints no sed: or awk: line, and the poll's other lines are as before. The race happens every
-# time: first on PATH, ${ROOT}/gone/<tool> is the real awk or sed, except that the first call naming
-# ${B}/v.md deletes it. Each tool in turn, so the poll's first awk read of v and its first
-# sed read (fm) each meet a file that is gone.
+# time: first on PATH, ${ROOT}/gone/awk is the real awk, except that the first call naming ${B}/v.md
+# deletes it, so the poll's first awk read of v meets a file that is gone. The queue's own reads of a story
+# (held_for:, is_escalated's fm) are the binary's _lead-queue's, which reads a gone story as no value and
+# starts no sed (internal/frontmatter's TestGone pins that rule).
 mkdir -p "${ROOT}/gone"
-for t in awk sed; do
+for t in awk; do
   rm -f "${ROOT}/gone"/*
   printf '#!/bin/sh\nREAL="%s"; V="%s"\n' "$(command -v "${t}")" "${B}/v.md" > "${ROOT}/gone/${t}"
   cat >> "${ROOT}/gone/${t}" <<'STUB'
@@ -135,7 +136,7 @@ chmod 644 "${B}/v.md"
 rm -rf "${ROOT}/gone"
 
 # --- main-red cases: each heads pass reads every base's head and its CI (lead_bases), and each poll prints one
-# main-red: line per red base, from events.tsv or else from what the pass wrote (main_red_lines). The project's
+# main-red: line per red base, from events.tsv or else from what the pass wrote (_main-red-lines). The project's
 # origin is o/r here, whose default branch is main. A swarm.sh merge of a PR in o/r runs throughout (the ps
 # fixture), so no fix-main run starts (main_red_fix), except where a case takes it away.
 B1=3333333333333333333333333333333333333333; B2=4444444444444444444444444444444444444444; B3=5555555555555555555555555555555555555555

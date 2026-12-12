@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_lines_body.sh — tests/diff_run.sh's body fixture for the binary's three entries behind
-# wait --lead's reported:, sign-blocked: and restack: lines (cmd/swarm/lead_agent_lines.go): _reported-lines
-# (reported_lines), _sign-blocked-lines (sign_blocked_lines) and _restack-lines (restack_lines). It is for
+# wait --lead's reported:, sign-blocked: and restack: lines (cmd/swarm/lead_agent_lines.go): _reported-lines,
+# _sign-blocked-lines and _restack-lines, which the lead queue's _lead-queue runs in-process. It is for
 # tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for it. It runs the tree's binary straight,
 # with the frame the tree's swarm.sh hands those entries, never through swarm.sh, whose own start runs awk
 # (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub plugin root whose swarm.sh answers

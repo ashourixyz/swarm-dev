@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # review_handoff_gaps_test.sh — every way a review agent stops reaches an owner, and a new head is never
 # left unreviewed (bin/lib/build.sh's review_rule, review_handoff, review_brief, review_agent,
-# review_at_head and story_conductor; bin/lib/lifecycle.sh's stop_lines):
+# review_at_head and story_conductor; cmd/swarm/lead_plans.go's _stop-lines):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
 # 2. review-agent's worktree refusal names a base-merged head, and the conductor has the builder pull
 #    the PR's head on a second refusal with no such line;

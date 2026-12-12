@@ -670,7 +670,7 @@ start_agent() {
   # Once the name is free, so a start refused there leaves no resume files behind.
   [[ "${kind}" != claude ]] || resume_file "${name}" "${session}" "${names}" "${resume[@]}"
   # Before the pane opens, so an agent whose start fails, or whose pane next_pane later prunes from the
-  # tab record, is still one its plan's attempt expects (plan_lines).
+  # tab record, is still one its plan's attempt expects (the lead queue's plan lines).
   plan_mark "${tab}" "${pane_name}"
   pane=$(next_pane "${tab}" "${cwd}" "${pane_name}")
   if [[ -n "${OUTER_START_RETRY}" ]]; then
@@ -793,7 +793,7 @@ start_agent() {
 }
 
 # plan_mark <tab> <name> — for a planning tab (codex_out_dir), touch .swarm/<epic>/started/<name>, <name> as
-# the tab record holds it: the attempt's own record of the agents it starts, which plan_lines reads beside
+# the tab record holds it: the attempt's own record of the agents it starts, which the plan lines read beside
 # the tab record, since next_pane prunes failed and closed panes from that. Its time is the start's, so a
 # mark older than the planner's resume reference is an earlier attempt's. Any other tab, or a <name> that is
 # no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start.
@@ -2436,7 +2436,7 @@ tell_agent() {
     msg="$(printf 'From the lead (%s):\n\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; cat "${f}")"
     printf '%s\n\n' "${msg}" >> "${inbox}"
     queued_sent "${f}"   # a queued: line sent is one watch and next send no more
-    # A review agent's stop note that reached a conductor: stop_lines hides it while that one runs.
+    # A review agent's stop note that reached a conductor: the stopped: lines hide it while that one runs.
     case "${f}" in "${PROJECT_DIR}/.swarm/reviews/"*.stop.md) echo "${name}" > "${f%.md}.told" 2>/dev/null || true ;; esac
     note_wake "${name}" "${inbox%.md}" "${pane}"
     echo "noted ${name}${NOTE_WOKE:+, and prompted it to read its inbox now}"; return

@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_queue.sh — tests/diff_run.sh's fixtures for the lines wait --lead's queue prints of its own
-# (bin/lib/lifecycle.sh's lead_queue): the held: and escalated: lines, the rule each producer follows when its
-# read fails (no_agent_lines' failed ps, idle_warned's failed check), main_red_lines' exit for a red base
-# main_red does not pick, plan_lines' start grace under a raised SWARM_PROMPT_TIMEOUT_MS, unpushed_lines'
-# unpushed: and unsent_lines' unsent brief: for each role. Each builds on tests/diff_fixtures_lead_prs.sh's
+# (lead_queue, the binary's _lead-queue): the held: and escalated: lines, the rule each producer follows when
+# its read fails (the no-agent lines' failed ps, the idle check's failure), the main-red: exit for a red base
+# main_red does not pick, the plan lines' start grace under a raised SWARM_PROMPT_TIMEOUT_MS, the unpushed:
+# lines and unsent_lines' unsent brief: for each role. Each builds on tests/diff_fixtures_lead_prs.sh's
 # project (lp_project: origin o/r, the gh and ps stubs, poll.sh) and runs through
 # tests/diff_fixtures_lead_stuck.sh's poll-ls.sh, which masks the epoch columns of .swarm/lead/held, bases, fixes,
 # pr-heads and stuck that the runs wrote. Each runs one `swarm.sh wait --lead 0` poll, or two with a change
@@ -90,7 +90,7 @@ fx_lead_queue_idle_fails() {
   ls_runs 0 0
 }
 
-# --- main-red: for a red base main_red does not pick (main_red_lines).
+# --- main-red: for a red base main_red does not pick (_main-red-lines).
 
 # Two red bases, both with a buildable fix-main story and no build: main_red picks the newer red (bbbbbbb), so
 # its line says next names it first, and the older one's says next names it after fix-main-bbbbbbb.
@@ -103,7 +103,7 @@ fx_lead_queue_main_red_pick() {
   FX_CALLS+=("gh api --jq .sha repos/o/r/commits/rel-a")
 }
 
-# --- plan_lines' start grace (PLAN_START_GRACE) under a raised SWARM_PROMPT_TIMEOUT_MS.
+# --- the plan lines' start grace (PLAN_START_GRACE) under a raised SWARM_PROMPT_TIMEOUT_MS.
 
 # lq_plan <minutes> — active epic e, three hours old, its scope-e record listing survey-e in w:p1 and critic-e
 # in w:p2, each with a start mark <minutes> old; survey-e wrote its output and works on, critic-e is in no pane
@@ -131,7 +131,7 @@ fx_lead_queue_plan_grace_past() {
   lq_plan 60
 }
 
-# --- unpushed: lines (unpushed_lines).
+# --- unpushed: lines (the queue's own, cmd/swarm/lead_queue.go).
 
 # lq_unpushed <slug> — a ready code story, its builder idle in w:u, a clean codex round for it at LQ_CODEX_AT,
 # and its worktree ${ROOT}/proj-wt/<slug>: a git repository whose origin is o/r, with one commit no

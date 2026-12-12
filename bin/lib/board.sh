@@ -691,7 +691,7 @@ lead_bottleneck() {
 # brief has the conductor list for the lead without a board mark (a build that died, a not held: line)
 # still count: the brief exempts them. conductor_note's finish: line is its negation.
 # agent_work_left <epic> count — the same exit status, after printing how many such stories there are
-# (reported_lines' n); without count it stops at the first. The binary's _next-form agent-work-left
+# (the reported: line's n); without count it stops at the first. The binary's _next-form agent-work-left
 # (internal/next's AgentWorkLeft and AgentWorkCount) counts.
 agent_work_left() { binary_run _next-form agent-work-left "$@"; }
 

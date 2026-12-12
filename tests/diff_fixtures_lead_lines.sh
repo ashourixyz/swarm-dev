@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_lines.sh — tests/diff_run.sh's body fixtures for the binary's three entries behind
-# wait --lead's PR lines (cmd/swarm/lead_lines.go): _pr-lines (pr_lines' conflict: and unmerged: lines),
-# _story-pr-rows (story_pr_rows' rows, which stuck_lines reads) and _main-red-lines (main_red_lines'
+# wait --lead's PR lines (cmd/swarm/lead_lines.go): _pr-lines (the conflict: and unmerged: lines),
+# _story-pr-rows (the rows the stuck: lines read) and _main-red-lines (the
 # main-red: lines). They are for tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for them.
 # Each runs the tree's binary straight, with the frame the tree's swarm.sh hands that entry, never through
 # swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub

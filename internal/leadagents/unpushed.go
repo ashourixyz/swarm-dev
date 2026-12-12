@@ -2,7 +2,7 @@ package leadagents
 
 // unpushed.go is wait --lead's unpushed: line, from unpushed_lines in bin/lib/lifecycle.sh: a builder
 // that sits on work it has not pushed after a clean codex round, as one sat on a slow local test run.
-// Nothing runs this file yet: the queue's switch wires it.
+// The lead queue's _lead-queue entry (cmd/swarm/lead_queue.go) runs it in-process; the bash is gone.
 
 import (
 	"regexp"
@@ -184,7 +184,7 @@ func unpushedWorktree(d UnpushedDeps, wt string, r UnpushedRound) unpushedAnswer
 	return unpushedYes
 }
 
-// unpushedGit runs one git read in wt, with no optional locks and cut off after SIGN_STATUS_WAIT, and
+// unpushedGit runs one git read in wt, with no optional locks and cut off after signStatusWait, and
 // gives its output as $( ) does, its trailing newlines gone, and false for a read that could not
 // start, failed or was cut off.
 func unpushedGit(d UnpushedDeps, wt string, args ...string) (string, bool) {
@@ -211,7 +211,7 @@ func unpushedAgentKind(kinds, kind string) bool {
 	return kind == "" || slices.Contains(strings.Fields(kinds), kind)
 }
 
-// unpushedMaps is REFSPEC_MAPS_AWK: whether the fetch refspecs, one a line, map the branch ref b to
+// unpushedMaps is bash's REFSPEC_MAPS_AWK: whether the fetch refspecs, one a line, map the branch ref b to
 // the ref r as git's fetch and push do. A spec src:dst (a leading + dropped) maps b when src is b and
 // dst is r, or when src and dst each hold a *, the part of b the * covers put in dst's place. A ^src
 // spec that matches b excludes it, whatever maps it.
