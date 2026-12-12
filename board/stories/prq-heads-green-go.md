@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-lead-queue-prs
 port: true
-depends_on: [ci-gate-go-head, foundation-exit, port-next]
-needs: ci-gate-go-head: internal/merge's head mode, called in-process.; the epics this one waits on (foundation-exit, port-next): this epic is planned ahead of them, so every story waits until they land
+depends_on: [ci-gate-go-head, foundation-exit]
+needs: ci-gate-go-head: internal/merge's head mode, called in-process.; foundation-exit (done); on 2026-12-12 the user let this story start before port-next lands, since it needs nothing from it
 touches: [internal/prqueue/doc.go, internal/prqueue/heads.go, internal/prqueue/heads_test.go, internal/prqueue/testdata/heads/, scripts/test-map.tsv:internal/prqueue row]
 estimate_lines: 260
 easy: false

@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [foundation-exit, port-next]
+depends_on: [foundation-exit]
 ---
 
 # The half of the lead's queue about PRs and merges is Go: the lines for open story PRs, their heads and bases, what waits on the user, plans and a red main
@@ -31,6 +31,7 @@ Stage 2 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
 - this epic is planned ahead of foundation-exit and port-next on the user's say-so (2026-12-04, again 2026-12-06). Every story is written blocked on them, and on the epics before them, so nothing builds before they land.
+- On 2026-12-12 the user let the six stories that need nothing from port-next start before it lands (prq-bases-go, prq-fixtures, prq-heads-green-go, prq-open-prs-go, prq-pr-lines-go, prq-tests-outside). The other stories still wait on port-next through their own depends_on.
 
 **Your part:**
 - Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.

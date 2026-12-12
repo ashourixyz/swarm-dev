@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-lead-queue-prs
 port: true
-depends_on: [base-port, flowq-py-time-text, foundation-exit, port-next]
-needs: base-port: internal/base.RepoDir. flowq-py-time-text: internal/pyfmt FromISO and Timestamp.; the epics this one waits on (foundation-exit, port-next): this epic is planned ahead of them, so every story waits until they land
+depends_on: [base-port, flowq-py-time-text, foundation-exit]
+needs: base-port: internal/base.RepoDir. flowq-py-time-text: internal/pyfmt FromISO and Timestamp.; foundation-exit (done); on 2026-12-12 the user let this story start before port-next lands, since it needs nothing from it
 touches: [internal/prqueue/run.go, internal/prqueue/run_test.go, internal/prqueue/repos.go, internal/prqueue/repos_test.go, internal/prqueue/testdata/repos/]
 estimate_lines: 290
 easy: false
