@@ -148,7 +148,7 @@ for kind in review agent idle; do
   check "${kind}: herdr's list was asked twice there" test "$(lists)" == 2
   recheck_end
 done
-# A no-review: line for a review agent this poll started again (no_review_line's restart) stays, though the
+# A no-review: line for a review agent this poll started again (no_agent_lines' restart) stays, though the
 # second list shows the agent it started: wl-rs, ready, its builder listed, its review's try 1 ran nothing,
 # its brief naming its PR. It has no **Done when**, so the review-agent the poll starts stops before any
 # herdr call; restarted waits for that command to end.

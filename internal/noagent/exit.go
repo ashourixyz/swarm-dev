@@ -5,7 +5,7 @@ package noagent
 // (ReviewBriefURL) and no_review_pr (NoReviewPR). Story fields come through frontmatter's Reader, as
 // fm and get_fm read them. What the bash asks the rest of swarm.sh comes in as funcs in ExitDeps:
 // builder_model, the worktree check, review_pass, the repo's origin, money_walk, pr_held and the
-// HLD's grants. Nothing runs it yet: the no-agent switch wires the funcs.
+// HLD's grants. cmd/swarm/no_agent.go wires the funcs.
 //
 // A read the bash makes in a $( ) and a failed read it takes as no value: here it gives that value
 // too, with its error beside the answer.

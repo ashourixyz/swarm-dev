@@ -2,7 +2,7 @@ package leadagents
 
 // unsent.go is wait --lead's unsent brief: line, from unsent_lines in bin/lib/lifecycle.sh. When
 // resend_pass's Enter did not send an agent's brief, unsent_marker writes .swarm/briefs/<stem>.unsent,
-// its first line `<agent> <pane> <role>`. Nothing runs this file yet: the queue's switch wires it.
+// its first line `<agent> <pane> <role>`. cmd/swarm/no_agent.go runs it, as the binary's _unsent-lines.
 
 import (
 	"path/filepath"

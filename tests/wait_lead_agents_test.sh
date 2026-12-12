@@ -131,7 +131,7 @@ rm -f "${P}/.swarm/conduct-e.report.md"
 # on record as the case writes them. Their repo svc, beside the
 # project, has a worktree for each at the PR's head, so a swarm.sh review-agent the poll runs reaches
 # herdr's agent start. One poll reads every case, and a second checks that nothing more starts. Slugs
-# and URLs no other test's processes name: no_agent_busy reads the real ps.
+# and URLs no other test's processes name: the binary's _no-agent-lines reads the real ps.
 RBIN="${ROOT}/rbin"; GIT=(git -c user.name=t -c user.email=t@t -c init.defaultBranch=main)
 mkdir -p "${RBIN}"; cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${RBIN}/claude"   # review-agent reads its version
 "${GIT[@]}" init -q --bare "${ROOT}/svc.git"
