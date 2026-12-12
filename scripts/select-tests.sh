@@ -16,6 +16,10 @@
 # .github/workflows/go.yml pins (errcheck_check below), as that workflow's errcheck step does, and
 # fails when it exits non-zero; with errcheck missing, or at another version, it prints the
 # `go install` line to run and fails.
+# Then, on a branch with first-parent merges of origin/main since origin last had it, --run runs the
+# merge checks (merge_checks below): swarm.sh _dropped-lines over those merges, shellcheck over the
+# shell files they changed, and a check that each plain path a scripts/test-map.tsv row names is in
+# the tree. It fails, naming what failed, when one fails.
 # select-tests.sh --check-map < <paths> — names each path under bin/, scripts/, commands/, hooks/ or
 # docs/, and each Go file, go.mod or go.sum wherever it sits, that the map leaves out, and fails when
 # there is one.
@@ -225,8 +229,143 @@ errcheck_check() {
   echo "${EC_TAG}: errcheck ${version} found nothing over ./..." >&2
 }
 
+# MC_TAG starts each line the merge checks print.
+MC_TAG="select-tests: merge checks"
+
+# mc_merges — the first-parent merges of origin/main that HEAD has and origin's copy of the branch
+# does not (all of HEAD's, when origin has no copy or HEAD is on no branch), oldest first, one SHA per
+# line: each merge whose second parent origin/main has. Nothing with no origin/main.
+mc_merges() {
+  local branch range=(HEAD ^origin/main) list m second
+  git rev-parse -q --verify origin/main > /dev/null || return 0
+  if branch="$(git symbolic-ref -q --short HEAD)" && git rev-parse -q --verify "refs/remotes/origin/${branch}" > /dev/null; then
+    range+=("^refs/remotes/origin/${branch}")
+  fi
+  list="$(git rev-list --first-parent --merges --reverse "${range[@]}" --)" || return 1
+  for m in ${list}; do
+    second="$(git rev-parse "${m}^2")" || return 1
+    if git merge-base --is-ancestor "${second}" origin/main; then printf '%s\n' "${m}"; fi
+  done
+}
+
+# mc_dropped <merge>... — run the binary's dropped-lines check (swarm.sh _dropped-lines, the one
+# swarm.sh merge holds a PR on) over the given merges, against origin/main, with the branch's own
+# story file as --own on a story/<slug> branch, as dropped_lines in bin/lib/merge.sh passes it. Print
+# each line it gives and fail when it names a dropped line (exit 1), cannot check (exit 2) or fails.
+mc_dropped() {
+  local own=() branch board out rc=0
+  if branch="$(git symbolic-ref -q --short HEAD)" && [[ "${branch}" == story/?* ]] \
+    && board="$("${here}/../bin/swarm.sh" _board-rel 2> /dev/null)"; then
+    own=(--own "${board}stories/${branch#story/}.md")
+  fi
+  out="$("${here}/../bin/swarm.sh" _dropped-lines "$(pwd)" "$(git rev-parse origin/main)" "$(git rev-parse HEAD)" \
+    ${own[@]+"${own[@]}"} "$@" 2>&1)" || rc=$?
+  case ${rc} in
+    0) echo "${MC_TAG}: the dropped-lines check finds no line of origin/main dropped by $(mc_names "$@")" >&2 ;;
+    1) if ! grep -Eq '^[0-9a-f]{7} .+: ' <<< "${out}"; then
+         echo "${MC_TAG}: swarm.sh _dropped-lines failed: ${out:-it printed nothing}" >&2; return 1
+       fi
+       printf '%s\n' "${out}" >&2
+       echo "${MC_TAG}: $(mc_names "$@") dropped each line of origin/main above (<merge> <file>: <line>), and swarm.sh merge holds the PR for it: put each back" >&2
+       return 1 ;;
+    2) echo "${MC_TAG}: the dropped-lines check cannot check $(mc_names "$@"): ${out}" >&2; return 1 ;;
+    *) echo "${MC_TAG}: swarm.sh _dropped-lines exited ${rc}: ${out:-it printed nothing}" >&2; return 1 ;;
+  esac
+}
+
+# mc_names <merge>... — "merge <sha7>" or "merges <sha7> <sha7>...", for a line.
+mc_names() {
+  local m names=""
+  for m in "$@"; do names="${names} ${m:0:7}"; done
+  if [[ $# -eq 1 ]]; then printf 'merge%s' "${names}"; else printf 'merges%s' "${names}"; fi
+}
+
+# mc_shellcheck <merge>... — run shellcheck over each shell file the merges changed against their
+# first parent and the working tree still has, of the files the shellcheck job in
+# .github/workflows/ci.yml checks: its `all=(...)` line, read from there so the two never part, and
+# expanded here. Fail when shellcheck is missing or fails, or ci.yml has no single such line.
+mc_shellcheck() {
+  local line pats p f m changed="" files=()
+  for m in "$@"; do changed="${changed}$(git diff --name-only --no-renames "${m}^1" "${m}")"$'\n'; done
+  line="$(sed -n 's/^ *all=(\(.*\))$/\1/p' .github/workflows/ci.yml 2>/dev/null)" || line=""
+  if [[ -z "${line}" || "${line}" == *$'\n'* ]]; then
+    echo "${MC_TAG}: .github/workflows/ci.yml has no single all=(...) line naming the files its shellcheck job checks" >&2; return 1
+  fi
+  read -r -a pats <<< "${line}"
+  shopt -s nullglob
+  for p in "${pats[@]}"; do
+    # shellcheck disable=SC2206 # each pattern is ci.yml's glob, expanded here as the job expands it
+    for f in ${p}; do
+      if [[ -f "${f}" ]] && grep -qxF -- "${f}" <<< "${changed}"; then files+=("${f}"); fi
+    done
+  done
+  shopt -u nullglob
+  if [[ ${#files[@]} -eq 0 ]]; then
+    echo "${MC_TAG}: $(mc_names "$@") changed no shell file the shellcheck job checks" >&2; return 0
+  fi
+  if ! command -v shellcheck > /dev/null; then
+    echo "${MC_TAG}: shellcheck is not installed, and the shellcheck job checks ${files[*]}, which $(mc_names "$@") changed: install it, then run this again" >&2; return 1
+  fi
+  if ! shellcheck "${files[@]}" >&2; then
+    echo "${MC_TAG}: shellcheck fails on the shell files $(mc_names "$@") changed (${files[*]}): fix each finding above" >&2; return 1
+  fi
+  echo "${MC_TAG}: shellcheck passes on the shell files $(mc_names "$@") changed: ${files[*]}" >&2
+}
+
+# mc_map_paths <map text> — each plain path (a glob with no * or ?) the map's rows match on, as
+# `<line>\t<path>`, a row being <glob>[ <glob>...]<TAB><target>... with # starting a comment, as
+# select_tests.py's load_map reads it.
+mc_map_paths() {
+  local n=0 line g globs
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    n=$((n + 1)); line="${line%%#*}"
+    [[ "${line}" == *$'\t'* ]] || continue
+    read -r -a globs <<< "${line%%$'\t'*}"
+    for g in ${globs[@]+"${globs[@]}"}; do
+      [[ "${g}" == *[*?]* ]] || printf '%s\t%s\n' "${n}" "${g}"
+    done
+  done <<< "$1"
+}
+
+# mc_map — fail on each scripts/test-map.tsv row that matches on a plain path the working tree lacks,
+# as a merge of main that deleted a file leaves the branch's own row for it. A plain path origin/main's
+# map names too, while origin/main lacks it too, passes unremarked: main maps a file it may yet gain on
+# purpose (go.sum, board/README.md), and a stale one there is main's to fix, not this branch's.
+mc_map() {
+  local main_paths n p bad=0
+  [[ -f scripts/test-map.tsv ]] || return 0
+  main_paths="$(mc_map_paths "$(git show origin/main:scripts/test-map.tsv 2>/dev/null)" | cut -f2)"
+  while IFS=$'\t' read -r n p; do
+    [[ -n "${p}" && ! -e "${p}" ]] || continue
+    if grep -qxF -- "${p}" <<< "${main_paths}" && ! git cat-file -e "origin/main:${p}" 2>/dev/null; then continue; fi
+    echo "${MC_TAG}: scripts/test-map.tsv:${n} names ${p}, which the tree lacks: drop the row's path, or name the file that took its place" >&2
+    bad=1
+  done <<< "$(mc_map_paths "$(cat scripts/test-map.tsv)")"
+  [[ ${bad} -eq 0 ]] || return 1
+  echo "${MC_TAG}: every plain path a scripts/test-map.tsv row names is in the tree, or is one origin/main maps and lacks too" >&2
+}
+
+# merge_checks — on a branch with first-parent merges of origin/main since origin last had it
+# (mc_merges), from the repository root, run the checks a merge of the base most often fails at merge
+# time: the dropped-lines check over those merges (mc_dropped), shellcheck over the shell files they
+# changed (mc_shellcheck) and the test map's plain paths (mc_map). Each prints what it found, and
+# every one runs before it fails, so one run names every problem. With no such merge it runs nothing.
+merge_checks() {
+  local merges rc=0
+  cd "$(git rev-parse --show-toplevel)" || return 1
+  merges="$(mc_merges)" || { echo "${MC_TAG}: git cannot list the branch's merges of origin/main" >&2; return 1; }
+  [[ -n "${merges}" ]] || return 0
+  # shellcheck disable=SC2086 # one SHA per line, split into arguments
+  mc_dropped ${merges} || rc=1
+  # shellcheck disable=SC2086 # as above
+  mc_shellcheck ${merges} || rc=1
+  mc_map || rc=1
+  return ${rc}
+}
+
 go_siblings_check || exit 1
 errcheck_check || exit 1
+merge_checks || exit 1
 tests="$(python3 "${here}/select_tests.py" --known)"
 if [[ -z "${tests}" ]]; then
   echo "select-tests: nothing to run"

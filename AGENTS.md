@@ -298,6 +298,9 @@ When every conflict is in a list file that `swarm.sh merge` keeps both sides of,
 A conflict in any other file fails it, naming that file.
 On a branch that changes a `.go` file, `scripts/select-tests.sh --run` then runs errcheck over `./...` at the version `.github/workflows/go.yml` pins, as go-checks does, and fails when it exits non-zero.
 With errcheck missing or at another version, it prints the `go install` line to run and fails; it installs nothing.
+On a branch with merges of `origin/main` that origin does not have yet, `scripts/select-tests.sh --run` runs `swarm.sh _dropped-lines` over them, the check `swarm.sh merge` holds a PR on, and fails naming each line of `origin/main` a merge dropped.
+It also runs shellcheck over the shell files those merges changed, of the ones CI's shellcheck job checks, and fails on a `scripts/test-map.tsv` row that names a plain path the tree lacks, naming the row.
+A path that `origin/main`'s map names too, and `origin/main` lacks too, passes, as main maps some files it may yet gain, such as `go.sum`.
 On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
