@@ -1,0 +1,3 @@
+api --paginate --jq .[].ref repos/o/proj/git/matching-refs/heads/dev
+api --paginate --jq .[].ref repos/o/svc/git/matching-refs/heads/dev
+api --jq .sha repos/o/proj/commits/dev

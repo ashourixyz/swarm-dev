@@ -1,0 +1,6 @@
+. o/proj
+svc o/svc
+o/proj dev
+
+o/svc	1
+o/proj dev	1

@@ -1,0 +1,4 @@
+repo view git@github.com:o/proj.git --json nameWithOwner -q .nameWithOwner
+api --jq .sha repos/o/red/commits/main
+api --paginate repos/o/red/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100
+api --paginate repos/o/red/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100
