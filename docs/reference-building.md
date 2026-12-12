@@ -213,6 +213,22 @@ The
 line stays quiet when a word of the story's `needs:` line is the dependency's slug, so
 `needs: <dep> (its --flag)` keeps a dependency the check calls over-broad. The lead
 either drops the dependency or names it in `needs:` (step 1 of `/swarm-dev:swarm`).
+The line comes only when dropping the dependency would leave the story nothing open to wait on.
+A story that also waits on an open epic (in its own `depends_on` or its epic's), on a hand step, or on a dependency the check keeps gets no line, since dropping one dependency would start nothing.
+So does a story under `swarm.sh hold --lead`, or one whose `stacked_on` parent still holds it.
+A story that can drop several dependencies together gets one line naming them all: `idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them`.
+
+**`next`'s idle epic-order line.** `next` also prints `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`.
+It comes for an active epic and an open epic `<dep>` in its `depends_on`, less its `parent:`.
+No story of the epic that is not done may share a touches part with a story of `<dep>` that is not done, compared as the line above compares them.
+Each of those stories an agent builds must have `touches`, or the check cannot tell, and there is no line.
+No `needs:` line of the epic's stories may name `<dep>` or a story of it.
+`<n>` counts only the stories that would start: blocked, of a kind an agent builds, with no `held_by:`, no `swarm.sh hold --lead`, and nothing else open in their own `depends_on`, their `stacked_on` or the epic's; with none there is no line.
+A story in review in the epic's `depends_on` counts as open there, since `unblock` stacks only on a story's own dependencies.
+A split `<dep>` gets no line, since its stories sit in its child epics, which the check does not read.
+Nor does a `<dep>` with no story left open that an agent builds: one not planned yet, or one left with only an `after:` lead story, which `unblock` counts closed.
+A story in review counts as not holding a story's own `depends_on` only when both are in the same repo, since `unblock` stacks only there.
+The lead drops `<dep>` from the epic's `depends_on` and from each story's that names it, in one board PR, or names `<dep>` in a story's `needs:` line, which silences the line (step 1 of `/swarm-dev:swarm`).
 
 **`next`'s idle ready line.** `next` also prints `idle: <story> is ready with no build, exit: <exit>`
 for a story it would build (`status: ready`, a kind an agent builds, no `held_by:`, and no epic or an

@@ -1,16 +1,18 @@
 package touchesrows
 
-// The idle: lines of bin/lib/touches_rows.py's --idle mode, which bash's idle_now (bin/lib/board.sh)
-// prints for next, wait --lead and status. Nothing runs this Go yet: the Python mode stays until the
-// next-switch story moves idle_now to the binary, and idle_compare_test.go runs both over the same
-// boards until then.
+// The blocked and ready stories' idle: lines, and the active epics' order-only lines, that next, wait
+// --lead and status print: the binary's next runs Idle for them (cmd/swarm/next.go's idleRows). They
+// began as bin/lib/touches_rows.py's --idle mode, which is gone; idle_compare_test.go ran both over
+// the same boards and now skips.
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
+	"github.com/redscaresu/swarm-dev/internal/hold"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/report"
 )
@@ -41,6 +43,7 @@ const (
 	idleReady         = "ready"
 	idleReview        = "review"
 	idleDone          = "done"
+	idleSplit         = "split"
 	idleActive        = "active"
 	idleEpicsDir      = "epics"
 	idleWorktreeExt   = "-wt"
@@ -61,14 +64,36 @@ const (
 	idleReportCommand = "report"
 )
 
+// The text of the blocked stories' and the order-only epics' lines.
+const (
+	idleLinePrefix = "idle: "
+	idleWaitsOn    = " waits on "
+	idleDepJoin    = ", "
+	idleDropOne    = " but shares no touches part with it and needs nothing from it"
+	idleDropMany   = " but shares no touches part with them and needs nothing from them"
+	idleEpicPrefix = "idle: epic "
+	idleEpicWaits  = " waits on epic "
+	idleEpicOrder  = " for order only: "
+	idleEpicShare  = " stories share no touches part with it and need nothing from it, exit: drop "
+	idleEpicExit   = " from the epic's and those stories' depends_on in a board PR"
+)
+
 // idleReadies are the events that put a story back to ready, or may have, as touches_rows.py's
 // READIES. Its board edits are dated by its files' mtimes.
 var idleReadies = []string{"unblock", "reset", "reset:held", "reconcile", "close"}
 
-// Idle gives touches_rows.py --idle's lines, in its order, for the board b names. First, a line for
-// each blocked story an agent builds, with no held_by: and with touches, per story it depends_on that
-// an agent builds, is neither done nor in review, has touches, shares no touches part with it
-// (Overlap) and is not named in its needs: line. Then a line for each ready story that next would
+// Idle gives the idle: lines, in this order, for the board b names. First, a line for each blocked
+// story an agent builds, with no held_by:, no lead hold (hold.Leads) and with touches, whose
+// depends_on and stacked_on still hold it (holds) only by stories it could drop: each one in its
+// depends_on, built by an agent, with touches that share no part with its own (Overlap), and not
+// named in its needs: line. One such story gives `idle: <story> waits on <dep> but
+// shares no touches part with it and needs nothing from it`; several give one line naming them all,
+// `waits on <a>, <b> but shares no touches part with them and needs nothing from them`. A story that
+// anything else holds, an open epic in its depends_on or in its epic's, gets no line: dropping those
+// stories would start nothing. Then, for each active epic whose stories wait on an epic in its
+// depends_on for order only (epicOrder), `idle: epic <epic> waits on epic <dep> for order only: <n>
+// stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and
+// those stories' depends_on in a board PR`. Then a line for each ready story that next would
 // build (an agent's kind, no held_by:, no epic: or an active one) with no build started, ready for
 // QueueMinutes or more, that clashes by part with no running build (a story in review or one whose
 // build started, unless one of the two waits on the other) and has no story/<slug> branch. Its exit
@@ -82,11 +107,22 @@ func Idle(st iface.Store, repo iface.Repo, b Board, a IdleArgs) ([]string, error
 	if err != nil {
 		return nil, err
 	}
-	ev, err := OkEvents(st, pyJoin(pyJoin(b.Project, idleSwarmDir), idleEventsFile))
+	evPath := pyJoin(pyJoin(b.Project, idleSwarmDir), idleEventsFile)
+	ev, err := OkEvents(st, evPath)
 	if err != nil {
 		return nil, err
 	}
-	r := idleRead{st: st, repo: repo, b: b, a: a, fms: fms, ev: ev, kinds: map[string]bool{"": true},
+	held := map[string]bool{}
+	if raw, rerr := st.ReadFile(evPath); rerr == nil {
+		for _, h := range hold.Leads(raw) {
+			held[h.Slug] = true
+		}
+	}
+	epics, err := idleEpics(st, b)
+	if err != nil {
+		return nil, err
+	}
+	r := idleRead{st: st, repo: repo, b: b, a: a, fms: fms, epics: epics, ev: ev, held: held, kinds: map[string]bool{"": true},
 		branches: map[string]map[string]bool{}}
 	for _, k := range a.Kinds {
 		r.kinds[k] = true
@@ -96,7 +132,7 @@ func Idle(st iface.Store, repo iface.Repo, b Board, a IdleArgs) ([]string, error
 		r.slugs = append(r.slugs, s)
 	}
 	sort.Strings(r.slugs)
-	out := r.blocked()
+	out := append(r.blocked(), r.epicOrder()...)
 	ready, err := r.ready()
 	if err != nil {
 		return nil, err
@@ -124,7 +160,29 @@ func idleFronts(st iface.Store, b Board) (map[string]map[string]string, error) {
 	return fms, nil
 }
 
-// idleRead is one Idle call: its inputs, the board's front matter, events.tsv's ok lines and each
+// idleEpics is each epic's front matter by slug, read as epicActive reads one, from the epics folder
+// beside b's stories folder; none when that folder is not there.
+func idleEpics(st iface.Store, b Board) (map[string]map[string]string, error) {
+	dir := pyJoin(pyDirname(b.Stories), idleEpicsDir)
+	paths, err := st.Glob(dir, mdGlob)
+	if err != nil {
+		return nil, err
+	}
+	fms := map[string]map[string]string{}
+	for _, p := range paths {
+		if strings.HasSuffix(p, "/"+readme) {
+			continue
+		}
+		fm, err := Front(st, p, pyJoin(pyDirname(b.State), idleEpicsDir))
+		if err != nil {
+			return nil, err
+		}
+		fms[dropChars(pyBasename(p), storyExt)] = fm
+	}
+	return fms, nil
+}
+
+// idleRead is one Idle call: its inputs, the board's story and epic front matter, events.tsv's ok lines and each
 // checkout's story branches once read (nil for a read that went past its bound).
 type idleRead struct {
 	st       iface.Store
@@ -132,6 +190,8 @@ type idleRead struct {
 	b        Board
 	a        IdleArgs
 	fms      map[string]map[string]string
+	epics    map[string]map[string]string
+	held     map[string]bool // the stories under a lead hold (hold.Leads)
 	slugs    []string
 	ev       map[EventKey][]float64
 	kinds    map[string]bool
@@ -139,33 +199,233 @@ type idleRead struct {
 	cut      bool // a branch read went past its bound, so no further checkout is read
 }
 
-// blocked is the blocked stories' lines: one per story and dependency it waits on for nothing.
+// blocked is the blocked stories' lines: one per story whose open dependencies could all be dropped.
 func (r *idleRead) blocked() []string {
 	var out []string
 	for _, slug := range r.slugs {
 		fm := r.fms[slug]
 		mine := Entries(r.st, fm, r.b.Project, r.b.Repos)
-		if fm["status"] != idleBlocked || !r.kinds[fm["kind"]] || fm["held_by"] != "" || len(mine) == 0 {
+		if fm["status"] != idleBlocked || !r.kinds[fm["kind"]] || fm["held_by"] != "" || r.held[slug] || len(mine) == 0 {
+			continue
+		}
+		if r.epicWaits(fm["epic"], "") {
 			continue
 		}
 		needs := idleNeeds(fm["needs"])
-		var deps []string
-		for d := range Deps(fm) {
-			if _, ok := r.fms[d]; ok && !needs[d] {
-				deps = append(deps, d)
+		own := Deps(fm)
+		var drop []string
+		held := false
+		for _, d := range idleSorted(Links(fm)) {
+			if !r.holds(d, fm) {
+				continue
+			}
+			if own[d] && r.droppable(d, mine, needs) {
+				drop = append(drop, d)
+			} else {
+				held = true
 			}
 		}
-		sort.Strings(deps)
-		for _, d := range deps {
-			dfm := r.fms[d]
-			theirs := Entries(r.st, dfm, r.b.Project, r.b.Repos)
-			if dfm["status"] != idleDone && dfm["status"] != idleReview && r.kinds[dfm["kind"]] && len(theirs) > 0 &&
-				!idleClash(mine, theirs) {
-				out = append(out, "idle: "+slug+" waits on "+d+" but shares no touches part with it and needs nothing from it")
+		switch {
+		case held || len(drop) == 0:
+		case len(drop) == 1:
+			out = append(out, idleLinePrefix+slug+idleWaitsOn+drop[0]+idleDropOne)
+		default:
+			out = append(out, idleLinePrefix+slug+idleWaitsOn+strings.Join(drop, idleDepJoin)+idleDropMany)
+		}
+	}
+	return out
+}
+
+// droppable reports whether a blocked story, whose touches are mine and whose needs: line names
+// needs, waits on the story d for order only: d is a story on the board an agent builds, with touches
+// that share no part with mine (Overlap), and needs: does not name it.
+func (r *idleRead) droppable(d string, mine []Entry, needs map[string]bool) bool {
+	dfm, ok := r.fms[d]
+	if !ok || needs[d] || !r.kinds[dfm["kind"]] {
+		return false
+	}
+	theirs := Entries(r.st, dfm, r.b.Project, r.b.Repos)
+	return len(theirs) > 0 && !idleClash(mine, theirs)
+}
+
+// holds reports whether the depends_on word d still keeps a story blocked. A story on the board holds
+// it while it is not done, and, for a word of the story's own depends_on or stacked_on (stacker is
+// its front matter), while it is not in review in the story's repo either: unblock stacks only on a
+// story in review in the same repo. An epic's depends_on gets no stacking (stacker nil), so there a
+// story in review holds. An epic on the board holds it while it is not done; a word that is not a plain slug, such as the hand step
+// operator:x, always holds it; anything else has left the board and holds nothing. An epic with no
+// story left open still counts as open here, where unblock may count it closed: that can cost a line,
+// never give a false one.
+func (r *idleRead) holds(d string, stacker map[string]string) bool {
+	if d == "" {
+		return false
+	}
+	if fm, ok := r.fms[d]; ok {
+		stacks := stacker != nil && fm["status"] == idleReview && fm["repo"] == stacker["repo"]
+		return fm["status"] != idleDone && !stacks
+	}
+	if fm, ok := r.epics[d]; ok {
+		return fm["status"] != idleDone
+	}
+	return !idlePlainSlug(d)
+}
+
+// epicWaits reports whether epic's depends_on, less its parent: and less skip, names a word that
+// still holds its stories (holds, with no stacking). No epic, or one not on the board, waits on nothing.
+func (r *idleRead) epicWaits(epic, skip string) bool {
+	for _, d := range r.epicDeps(epic) {
+		if d != skip && r.holds(d, nil) {
+			return true
+		}
+	}
+	return false
+}
+
+// epicDeps is epic's depends_on words, as Deps splits them, less those its parent: names (split the
+// same way, past its # comment), sorted.
+func (r *idleRead) epicDeps(epic string) []string {
+	fm, ok := r.epics[epic]
+	if !ok || epic == "" {
+		return nil
+	}
+	parent := map[string]bool{}
+	for p := range Deps(map[string]string{"depends_on": fm["parent"]}) {
+		parent[p] = true
+	}
+	var out []string
+	for _, d := range idleSorted(Deps(fm)) {
+		if d != "" && !parent[d] {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// epicOrder is the active epics' order-only lines: one per active epic and epic in its depends_on that
+// holds its stories (holds) for nothing but order. A split epic's stories are its child epics', so a
+// split dependency gets no line, as the clash check cannot see them, and so does one with no story
+// left that is not done and that an agent builds: one not yet planned, whose stories the check cannot
+// see either, or one left with only an after: lead story, which unblock counts closed. Otherwise the line comes when no story of the epic that is not done
+// shares a touches part with a story of the dependency that is not done (each an agent's kind, and
+// each needing touches for the check to tell), no such story's needs: line names the dependency or a
+// story of it, and dropping the dependency would start at least one story: one blocked, of an agent's
+// kind, with no held_by: and no lead hold, whose own depends_on and stacked_on (less the dependency)
+// and its epic's other entries hold it by nothing. The line counts those stories.
+func (r *idleRead) epicOrder() []string {
+	var out []string
+	for _, e := range idleSorted(r.epicSet()) {
+		if r.epics[e]["status"] != idleActive {
+			continue
+		}
+		for _, d := range r.epicDeps(e) {
+			if dfm, ok := r.epics[d]; !ok || dfm["status"] == idleSplit || !r.holds(d, nil) {
+				continue
+			}
+			if n := r.orderOnly(e, d); n > 0 {
+				out = append(out, idleEpicPrefix+e+idleEpicWaits+d+idleEpicOrder+strconv.Itoa(n)+idleEpicShare+d+idleEpicExit)
 			}
 		}
 	}
 	return out
+}
+
+// orderOnly is how many of epic's stories would start were dep dropped from its depends_on and theirs,
+// or 0 when a story of epic clashes with one of dep or needs it (epicOrder's rule).
+func (r *idleRead) orderOnly(epic, dep string) int {
+	var theirs [][]Entry
+	names := map[string]bool{dep: true}
+	for _, s := range r.slugs {
+		fm := r.fms[s]
+		if fm["epic"] != dep || fm["status"] == idleDone {
+			continue
+		}
+		names[s] = true
+		if !r.kinds[fm["kind"]] {
+			continue
+		}
+		t := Entries(r.st, fm, r.b.Project, r.b.Repos)
+		if len(t) == 0 {
+			return 0
+		}
+		theirs = append(theirs, t)
+	}
+	if len(theirs) == 0 {
+		return 0 // nothing of dep's to compare: unplanned, or left with only lead stories (after-only)
+	}
+	n := 0
+	for _, s := range r.slugs {
+		fm := r.fms[s]
+		if fm["epic"] != epic || fm["status"] == idleDone {
+			continue
+		}
+		for w := range idleNeeds(fm["needs"]) {
+			if names[w] {
+				return 0
+			}
+		}
+		if !r.kinds[fm["kind"]] {
+			continue
+		}
+		mine := Entries(r.st, fm, r.b.Project, r.b.Repos)
+		if len(mine) == 0 {
+			return 0
+		}
+		for _, t := range theirs {
+			if idleClash(mine, t) {
+				return 0
+			}
+		}
+		if fm["status"] == idleBlocked && fm["held_by"] == "" && !r.held[s] && r.freeWithout(fm, dep) {
+			n++
+		}
+	}
+	return n
+}
+
+// freeWithout reports whether a story would be held by nothing with dep gone from its depends_on and
+// its epic's: no other word of either, nor of its stacked_on, holds it.
+func (r *idleRead) freeWithout(fm map[string]string, dep string) bool {
+	if r.epicWaits(fm["epic"], dep) {
+		return false
+	}
+	for d := range Links(fm) {
+		if d != dep && r.holds(d, fm) {
+			return false
+		}
+	}
+	return true
+}
+
+// epicSet is the board's epics' slugs.
+func (r *idleRead) epicSet() map[string]bool {
+	out := map[string]bool{}
+	for e := range r.epics {
+		out[e] = true
+	}
+	return out
+}
+
+// idleSorted is set's keys, sorted.
+func idleSorted(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for k := range set {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// idlePlainSlug reports whether w is a plain slug, [a-z0-9-]+, as open_deps reads one.
+func idlePlainSlug(w string) bool {
+	if w == "" {
+		return false
+	}
+	for _, c := range w {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 // idleNeeds is the words of a needs: line, as {w.strip(".") for w in re.findall(r"[\w.-]+", needs)}:
