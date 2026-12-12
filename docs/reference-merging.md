@@ -315,6 +315,7 @@ When the last try fails too, merge refuses with `cannot tell whether the head <s
 An HTTP error, such as a 404, a 422 or a 403 rate limit, is read once and refused as before.
 The dropped-lines check's reads of the PR's commits (below) are tried again the same way, every try inside their 60 seconds.
 After their last try, the hold's `<why>` says the read failed on the network after 3 tries.
+The read of the repo's merge methods (below) is tried again the same way, and after its last try merge refuses with `gh cannot read <owner/repo>'s merge methods: the read failed on the network after 3 tries: <gh's error>; run swarm.sh merge again`.
 `review-agent --recheck` and the lead's queue (`wait --lead`) read a head the same way: the recheck refuses it as CI not finished, and the lead's queue does not count it green.
 The swarm's procedure (`commands/swarm.md`) still runs wait-pr before each merge. Merge reads every page,
 and any gh error or answer it cannot read is a refusal. It merges with the repo's method (squash
