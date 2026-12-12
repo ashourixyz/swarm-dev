@@ -40,6 +40,9 @@ _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	n
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor); says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
+_main-red-lines	0	printed the main-red: lines	cmd/swarm/lead_lines.go:leadLinesMainRed	none
+_main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could not be read; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesMainRed	none
+_main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _mtime	0	printed the age of the story's session log	bin/swarm.sh:main	none
 _name	0	printed the agent name, cut to the length limit	bin/swarm.sh:main	none
 _next-form	0	printed the form's lines, or the form's yes	cmd/swarm/next_forms.go:nextForm	none
@@ -47,6 +50,8 @@ _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none
 _next-reads	0	printed the reads' records	bin/swarm.sh:main	none
 _next-reads	1	an unknown kind, or a SWARM_REPORT_END that is not epoch seconds; says why	bin/lib/merge.sh:next_bridge_reads	none
+_pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
+_pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	bin/lib/agents.sh:next_pane	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
@@ -70,6 +75,8 @@ _step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:requ
 _step-up	1	step-up refused or failed before closing the builder; says why	bin/lib/lifecycle.sh:step_up	none
 _step-up	1	nothing to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:step_up_failed	none
+_story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
+_story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _target	0	printed the agent's herdr target	bin/swarm.sh:main	none
 _target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
 _tell-queue-check	0	the queued-tell check finished	bin/swarm.sh:main	none
