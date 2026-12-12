@@ -43,6 +43,9 @@ _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minu
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	bin/lib/agents.sh:next_pane	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
+_plan-lines	0	printed the planned:, plan-missing: and plan-stalled: lines	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
+_plan-lines	1	stdin could not be read, or its label_record read (_lead-reads label-record) failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go tests/plan_lines_test.sh
+_plan-lines	2	no --start-grace <seconds>, another argument, or a grace that is not a whole number; says so	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
 _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
 _review-red-scan	0	the scan ran	bin/swarm.sh:main	none
 _review-red-scan	1	this red head does not count toward the ladder	bin/lib/merge.sh:review_red_scan	none
@@ -57,6 +60,9 @@ _step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:requ
 _step-up	1	step-up refused or failed before closing the builder; says why	bin/lib/lifecycle.sh:step_up	none
 _step-up	1	nothing to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:step_up_failed	none
+_stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
+_stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
+_stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _target	0	printed the agent's herdr target	bin/swarm.sh:main	none

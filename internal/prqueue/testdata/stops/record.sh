@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # record.sh — rewrites expected.tsv from bin/lib/lifecycle.sh's user_merges and stop_lines, the bash
 # the Go in stops.go replaces. Run it from anywhere, with no argument:
-# `bash internal/prqueue/testdata/stops/record.sh`.
+# `bash internal/prqueue/testdata/stops/record.sh`. Since _stop-lines runs the Go, user_merges is gone and
+# stop_lines runs the binary, so run it on a checkout from before that switch, such as f95dc614.
 #
 # For each case it builds a project from this folder, as stops_test.go builds it: board/ as its board,
 # swarm/ as its .swarm/ (board-state/ in it is the board's state dir), every file and folder's mtime
