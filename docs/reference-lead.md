@@ -209,6 +209,10 @@ story and its epic both list is printed once, under the first item, and left off
 hold names the head it was read at, and each heads pass first reads the head of every PR a hold names,
 story PR or not. Once a pass made after the hold reads the PR at another head (the builder pushed), the
 hold stops counting, and the PR is no longer listed as held until a `swarm.sh merge` reads it again.
+Each heads pass also reads the review threads of each item whose heads are green, and of each reviewed, green open story PR an `unmerged:` line may name, into `.swarm/lead/threads`, with one GraphQL read a PR.
+An item whose PR has a review bot's thread unresolved is held for it, whatever else holds it: `merge: <slug> <PR URL>... (held: open review-bot thread: <path>:<line>: <first line>; exit: tell its builder to fix or answer each thread swarm.sh _review-threads <PR URL> lists, then resolve it with _review-threads --resolve)`, naming each open thread.
+A bot is a GitHub bot account, a login ending `[bot]`, or a login the `review_bots` setting names, and a thread a person opened holds nothing.
+A read of the threads that fails makes the item unread, as a failed read of its CI does ([reference-building.md](reference-building.md#building), § Review bots' threads).
 It also prints `next`'s `idle:` lines: for blocked stories (`idle: <story> waits on <dep> but shares
 no touches part with it and needs nothing from it`) and for ready stories with no build (`idle: <story>
 is ready with no build, exit: <exit>`), and the epic lines (`idle: epic <epic> can start, ...` and
@@ -326,6 +330,7 @@ whether a builder is at work or not. For each one it prints:
   waiting in a merge queue (one `ps` read, only on a poll that has such a line due). When that `ps` read
   fails, nothing says whether a merge is running: the PR keeps the `unmerged:` line it had in
   `.swarm/lead/seen`, and gets no new one until a poll reads the process list again.
+  Unless the last heads pass read the PR's review threads at that head and found no open review-bot thread, the exit first asks for each open one to be fixed or answered and resolved, naming each, or for the threads to be read with `swarm.sh _review-threads <PR URL>`, and its merge waits until none is open.
 - `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` when GitHub reads the PR as
   conflicting with its base, which runs no checks on it. A PR with a `stuck:` line gets that line instead.
 - `queue-dropped: <slug> <PR URL> (the merge queue removed it at <time>: <reason>, and no swarm.sh merge waits on it), exit: find why with gh pr view <PR URL>, have its builder fix it, then queue it again`
@@ -1501,6 +1506,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 A PR `swarm.sh merge` held for a protected path is `merge: <slug> <PR URL> (held: changes <path>; exit: the user merges it)`.
 One held because its merge of the base dropped base lines is `merge: <slug> <PR URL> (held: dropped base lines: <n>, first <file>: <text>; exit: the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand)`.
 One whose check could not run is `merge: <slug> <PR URL> (held: dropped base lines unchecked: <why>; exit: the user checks the merge by hand and merges it, or runs swarm.sh merge again)`.
+One with a review bot's thread still unresolved is `merge: <slug> <PR URL> (held: open review-bot thread: <path>:<line>: <first line>; exit: tell its builder to fix or answer each thread swarm.sh _review-threads <PR URL> lists, then resolve it with _review-threads --resolve)`, whatever else holds it.
 Every other exit but a KILL or a failure before the run starts prints one line too: `timeout:` at its timeout (exit 1), `replaced:` when a newer run stopped it (exit 143), and `wait-failed: exit <rc>` on an error, with that exit code ([§ The lead](reference-lead.md#the-lead)).
 `wait --lead 0` prints nothing when nothing is new.
 Each poll first runs a tick of the drive, unless `SWARM_LEAD_DRIVE` is `off` ([§ The lead](reference-lead.md#the-lead)).

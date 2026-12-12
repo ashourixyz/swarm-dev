@@ -139,6 +139,8 @@ type ReadyReview struct {
 	Slug, Rel, Text string
 	Found           bool
 	Carried         map[string]string
+	// Bots is the review_bots setting's logins, which count as review bots beside GitHub's (IsBot).
+	Bots []string
 }
 
 // readyNotMarked starts each line of a review's step that marked nothing.
@@ -169,8 +171,10 @@ func readyCarries(carried map[string]string, head, passed string) bool {
 // AfterPass is the review's step, run once its round passes and before swarm.sh review hands url on.
 // It marks url ready for review only when rv is a pass with nothing to fix (ReadyPassed), url is open,
 // its head is the head rv passed or one made from it by merging the base in (readyCarries; a push
-// since the pass is a head nobody reviewed) and it is a draft. It leaves a PR that is not a draft as
-// it is. It reads url only once rv passes, and gives what it did and the one line that says so,
+// since the pass is a head nobody reviewed), no review thread a bot opened is unresolved on it
+// (ThreadsReader; such a thread holds the pass, and a read of them that fails marks nothing) and it is
+// a draft. It leaves a PR that is not a draft as it is. It reads url only once rv passes, and gives
+// what it did and the one line that says so,
 // which names the head it marked in full. gh pr ready takes no head to pin, so a push in the moment
 // between the read and the mark is not seen; review --head, run next, refuses that head.
 func AfterPass(host iface.CodeHost, rv ReadyReview, url string) (ReadyDone, string) {
@@ -190,6 +194,14 @@ func AfterPass(host iface.CodeHost, rv ReadyReview, url string) (ReadyDone, stri
 	case pr.Head != head && !readyCarries(rv.Carried, pr.Head, head):
 		return ReadyMoved, readyNotMarked + url + " is left as it is, as its head is " + pr.Head[:7] + ", not " + head[:7] +
 			", the head " + rv.Slug + "'s review passed"
+	}
+	threads, err := ThreadsReader{Host: host, Bound: ReadyBound, Bots: rv.Bots}.Open(url)
+	switch {
+	case err != nil:
+		return ReadyUnread, url + " is left as it is, as its review threads cannot be read: " + err.Error()
+	case len(threads.Open) > 0:
+		return ReadyNot, readyNotMarked + url + " is left as it is, as a review bot's thread on it is unresolved, so the review has not passed: " +
+			ThreadsWhy(threads.Open)
 	case !pr.Draft:
 		return ReadyLeft, "left as it is: " + url + " is not a draft"
 	}

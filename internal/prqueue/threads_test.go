@@ -1,0 +1,209 @@
+package prqueue
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/review"
+)
+
+// threadsTestBot is the open thread a review bot left on PR 1.
+var threadsTestBot = review.Thread{ID: "T1", Path: "a.go", Line: 12, Opener: "coderabbitai", Said: "The loop never ends."}
+
+// threadsTestHeld is the merge: line held for threadsTestBot.
+const threadsTestHeld = "merge: s1 " + reviewTestURL + "1 (held: open review-bot thread: a.go:12: The loop never ends.; exit: " + threadsExitMerge + ")"
+
+// threadsTestReader answers PR 1 with threadsTestBot, each URL in fail with an error, and any other PR
+// with none, all at reviewTestThreadsHead, and logs each URL it reads.
+func threadsTestReader(reads *[]string, fail ...string) ThreadsRead {
+	return func(url string) (review.Threads, error) {
+		*reads = append(*reads, url)
+		switch {
+		case slices.Contains(fail, url):
+			return review.Threads{}, errors.New("gh api graphql failed (exit 1):\nHTTP 502")
+		case url == reviewTestURL+"1":
+			return review.Threads{Head: reviewTestThreadsHead, Open: []review.Thread{threadsTestBot}}, nil
+		}
+		return review.Threads{Head: reviewTestThreadsHead}, nil
+	}
+}
+
+// threadsTestDeps is reviewTestDeps for three review items, s1 on green PR 1, s2 on red PR 2 and s7
+// on green PR 15, the unmerged: candidates PR 1 and PR 9, and threads read by threadsTestReader.
+func threadsTestDeps(t *testing.T, dir string, reads *[]string, protected string, fail ...string) ReviewDeps {
+	t.Helper()
+	items := "r,s1," + reviewTestURL + "1,0|r,s2," + reviewTestURL + "2,0|r,s7," + reviewTestURL + "15,0"
+	d := reviewTestDeps(t, dir, reviewTestAnswers(t), &strings.Builder{}, reviewHuman, items, protected)
+	d.Threads = threadsTestReader(reads, fail...)
+	d.Candidates = func() []string { return []string{reviewTestURL + "1", reviewTestURL + "9"} }
+	return d
+}
+
+// The merge: line is the user's cue to merge. If the heads pass stopped reading a green item's threads
+// (or read a red one's, which costs a read for nothing), read a PR twice, skipped the unmerged:
+// candidates, or wrote a verdict or a threads line that did not say an open bot thread holds PR 1, the
+// queue would list PR 1 as ready to merge with the bot's point open, and this goes red. So it does if
+// the queue's line stopped naming the thread's path, line and first line, or listed it as plain.
+func TestHeadsHoldAMergeLineOnAnOpenBotThread(t *testing.T) {
+	headsTestNoSettings(t)
+	dir := t.TempDir()
+	var reads []string
+	d := threadsTestDeps(t, dir, &reads, "")
+	if err := Heads(d, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{reviewTestURL + "1", reviewTestURL + "15", reviewTestURL + "9"}; !slices.Equal(reads, want) {
+		t.Errorf("threads read for %q; want %q", reads, want)
+	}
+	wantVerdicts := "threads merge: s1 " + reviewTestURL + "1\nred merge: s2 " + reviewTestURL + "2\ngreen merge: s7 " + reviewTestURL + "15\n"
+	if got := headsTestFile(t, d.Verdicts); got != wantVerdicts {
+		t.Errorf("verdicts:\n got %q\nwant %q", got, wantVerdicts)
+	}
+	wantThreads := reviewTestURL + "1 " + reviewTestThreadsHead + " open open review-bot thread: a.go:12: The loop never ends.\n" +
+		reviewTestURL + "15 " + reviewTestThreadsHead + " none\n" + reviewTestURL + "9 " + reviewTestThreadsHead + " none\n"
+	if got := headsTestFile(t, d.ThreadsFile); got != wantThreads {
+		t.Errorf("threads file:\n got %q\nwant %q", got, wantThreads)
+	}
+	lines, err := ReviewLines(d, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{threadsTestHeld, "merge: s7 " + reviewTestURL + "15"}; !slices.Equal(lines, want) {
+		t.Errorf("queue lines:\n got %q\nwant %q", lines, want)
+	}
+}
+
+// A PR held for a protected path waits on the user's merge, but one with an open bot thread is no PR
+// to merge yet. If the protected hold's line stood in place of the thread's, the user would be told
+// to merge it, and this goes red.
+func TestAnOpenThreadHoldsAProtectedPRToo(t *testing.T) {
+	headsTestNoSettings(t)
+	dir := t.TempDir()
+	var reads []string
+	protected := reviewTestURL + "1 0000000000000000000000000000000000000001 100 bin/x.sh"
+	d := threadsTestDeps(t, dir, &reads, protected)
+	if err := Heads(d, nil); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := ReviewLines(d, reviewTestHolds(t, d.Heads.Held, []string{protected}, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(lines, threadsTestHeld) {
+		t.Errorf("queue lines %q lack %q", lines, threadsTestHeld)
+	}
+}
+
+// A read of the threads that fails is no answer. If it read as none, a green item with an open thread
+// would wake the lead as ready to merge, and this goes red: its verdict must be unread, which wakes no
+// one unless the line was already shown, and its threads line must say why on one line.
+func TestHeadsReadAFailedThreadsReadAsUnread(t *testing.T) {
+	headsTestNoSettings(t)
+	dir := t.TempDir()
+	var reads []string
+	d := threadsTestDeps(t, dir, &reads, "", reviewTestURL+"15")
+	if err := Heads(d, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := headsTestFile(t, d.Verdicts); !strings.Contains(got, "unread merge: s7 "+reviewTestURL+"15\n") {
+		t.Errorf("verdicts %q: want s7 unread", got)
+	}
+	want := reviewTestURL + "15 - unread gh api graphql failed (exit 1): HTTP 502\n"
+	if got := headsTestFile(t, d.ThreadsFile); !strings.Contains(got, want) {
+		t.Errorf("threads file %q lacks %q", got, want)
+	}
+	lines, err := ReviewLines(d, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{threadsTestHeld}; !slices.Equal(lines, want) {
+		t.Errorf("queue lines %q; want only %q", lines, want)
+	}
+}
+
+// If the heads pass ran with no read of the threads, every green item would wake the lead as ready to
+// merge, whatever its threads: it must fail, and leave the verdicts file as the last good pass left
+// it, or this goes red.
+func TestHeadsNeedAThreadsRead(t *testing.T) {
+	headsTestNoSettings(t)
+	dir := t.TempDir()
+	var reads []string
+	d := threadsTestDeps(t, dir, &reads, "")
+	d.Threads = nil
+	if err := os.WriteFile(d.Verdicts, []byte("green merge: s1 x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Heads(d, nil); err == nil {
+		t.Error("Heads ran with no threads read")
+	}
+	if got := headsTestFile(t, d.Verdicts); got != "green merge: s1 x\n" {
+		t.Errorf("verdicts file: got %q", got)
+	}
+}
+
+// The unmerged: line's exit is what the lead runs. If it said to merge a PR whose last read found an
+// open bot thread, or one whose threads no read covers at its head (a head the last pass did not see,
+// or a read that failed), the lead would merge with the bot's point open, and a row goes red. A head a
+// read found clear keeps the exit as it was.
+func TestUnmergedWaitsOnOpenThreads(t *testing.T) {
+	merge := "swarm.sh merge --head h1 " + prsURL("1")
+	read := threadsExitUnread + prsURL("1") + threadsExitAfter + ", then " + merge + " once " + threadsNoneOpen
+	for _, c := range []struct {
+		name, threads, want string
+		findings            bool
+	}{
+		{"a head read clear", prsURL("1") + " h1 none\n", merge, false},
+		{"an open thread on the head", prsURL("1") + " h1 open open review-bot thread: a.go:12: x\n",
+			threadsExitOpen + "open review-bot thread: a.go:12: x), then " + merge + " once " + threadsNoneOpen, false},
+		{"an older head read clear", prsURL("1") + " h0 none\n", read, false},
+		{"a read that failed", prsURL("1") + " - unread HTTP 502\n", read, false},
+		{"no threads file line", prsURL("2") + " h2 none\n", read, false},
+		{"findings and an open thread", prsURL("1") + " h1 open open review-bot thread: a.go:12: x\n",
+			"triage .swarm/reviews/s1.md, " + threadsExitOpen + "open review-bot thread: a.go:12: x), then " + merge +
+				" once every finding is declined and " + threadsNoneOpen, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pc := prsCases[2] // a due PR whose review passed
+			if c.findings {
+				pc = prsCases[3] // a findings file listing findings
+			}
+			rec := prsLoad(t)
+			b := pc.build(t, t.TempDir(), rec.Now)
+			threads := filepath.Join(b.project, "threads")
+			prsWrite(t, threads, c.threads)
+			lines := PRLines(PRLinesInput{Store: store.Files{}, Runner: prsRunner{c: pc, calls: &[]string{}, bound: new([]time.Duration)},
+				Project: b.project, PRs: b.prs, Seen: b.seen, Stories: PRStories(pc.prsStoriesText()), Kinds: pc.prsKindsOf(),
+				QueueMinutes: 20, Now: rec.Now, Threads: threads,
+				ReviewPass:  func(string, string) bool { return true },
+				ReviewItems: func() string { return "" }})
+			if want := []string{"unmerged: s1 " + prsURL("1") + ", exit: " + c.want}; !slices.Equal(lines, want) {
+				t.Errorf("PRLines:\n got %q\nwant %q", lines, want)
+			}
+		})
+	}
+}
+
+// Heads reads the threads of each PR an unmerged: line may name, and of no other. If it read a red,
+// conflicting or kept story's PR, or one with no findings file, it would spend reads for nothing; if it
+// skipped a due one, its unmerged: line would never say to merge. Either way this goes red.
+func TestThreadCandidatesAreTheUnmergedLinesPRs(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	for _, s := range []string{"s1", "s2", "s3", "s4"} {
+		prsWrite(t, filepath.Join(proj, ".swarm", "reviews", s+".md"), "head: h\n")
+	}
+	stories := []PRStory{prsReady("s1"), prsReady("s2"), prsReady("s3"), {Slug: "s4", Status: "ready", Kind: "code", Kept: "yes"}, prsReady("s5")}
+	prs := prsHome + prsPR("s1", "1", "h1", "MERGEABLE", "green", 1) + prsPR("s2", "2", "h2", "MERGEABLE", "not", 1) +
+		prsPR("s3", "3", "h3", "CONFLICTING", "green", 1) + prsPR("s4", "4", "h4", "MERGEABLE", "green", 1) +
+		prsPR("s5", "5", "h5", "MERGEABLE", "green", 1)
+	got := ThreadCandidates(store.Files{}, proj, stories, prsExpand(prs, 0), prsKinds)
+	if want := []string{prsURL("1")}; !slices.Equal(got, want) {
+		t.Errorf("ThreadCandidates = %q; want %q", got, want)
+	}
+}

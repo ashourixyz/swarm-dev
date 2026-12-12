@@ -158,7 +158,7 @@ func TestLeadLinesCIDataReadOnce(t *testing.T) {
 }
 
 // leadLinesTestPRs writes a project under root whose LEAD_PRS has story a's PR MERGEABLE and green, its
-// review passed on its head long ago, and story c's PR CONFLICTING.
+// review passed on its head long ago and its threads read clear there, and story c's PR CONFLICTING.
 func leadLinesTestPRs(t *testing.T, root string) {
 	t.Helper()
 	docs := filepath.Join(root, "docs", "stories")
@@ -168,6 +168,8 @@ func leadLinesTestPRs(t *testing.T, root string) {
 	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "prs"), "= . ll-go/r\n"+
 		"+ ll-go/r a https://github.com/ll-go/r/pull/1 h1 MERGEABLE green 1700000000\n"+
 		"+ ll-go/r c https://github.com/ll-go/r/pull/2 h2 CONFLICTING green 1700000000\n")
+	// The last heads pass read a's threads at its head and found none open.
+	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "threads"), "https://github.com/ll-go/r/pull/1 h1 none\n")
 	review := filepath.Join(root, ".swarm", "reviews", "a.md")
 	nextTestWrite(t, review, "head: h1\n\n## Findings\n\nnone\n")
 	if err := os.Chtimes(review, time.Unix(1700000000, 0), time.Unix(1700000000, 0)); err != nil {

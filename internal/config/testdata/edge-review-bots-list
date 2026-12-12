@@ -1,0 +1,2 @@
+# edge: review_bots, logins and a bot with its [bot]; loads
+review_bots = qa-reviewer, ci[bot],other

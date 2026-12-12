@@ -8,6 +8,7 @@ package prqueue
 // copies are gone.
 
 import (
+	"errors"
 	"strings"
 )
 
@@ -95,6 +96,13 @@ type ReviewDeps struct {
 	Holds func() (string, error)
 	// Seen and Verdicts are the lead's files: LEAD_SEEN and LEAD_HEADS.
 	Seen, Verdicts string
+	// Threads reads a PR's open review-bot threads, which Heads needs: it reads them for each item
+	// whose heads are green, and for each of Candidates. ThreadsFile is the file it writes them to,
+	// which ReviewLines and PRLines read.
+	Threads     ThreadsRead
+	ThreadsFile string
+	// Candidates is the open story PRs an unmerged: line may name (ThreadCandidates).
+	Candidates func() []string
 }
 
 // ReviewItems is lead_review_items: waiting_on_user's review items as the lead's queue weighs them.
@@ -275,11 +283,11 @@ func Unreported(seen string, urls []string) string {
 	return b.String()
 }
 
-// HeadWakes is lead_head_wakes: whether a review item with verdict is in the lead's queue: green, or
-// unread while the seen file holds shown, the line as MergeShown prints it, as a whole line, so a gh
-// error wakes no one.
+// HeadWakes is lead_head_wakes: whether a review item with verdict is in the lead's queue: green, held
+// for an open review-bot thread, or unread while the seen file holds shown, the line as the queue
+// prints it, as a whole line, so a gh error wakes no one.
 func HeadWakes(d ReviewDeps, verdict, shown string) bool {
-	return verdict == ReviewGreen || (verdict == ReviewUnread && headsHasLine(d.Heads.Store, d.Seen, shown))
+	return verdict == ReviewGreen || verdict == ReviewThreads || (verdict == ReviewUnread && headsHasLine(d.Heads.Store, d.Seen, shown))
 }
 
 // reviewVerdict is HeadsGreen's code as a verdict.
@@ -305,11 +313,18 @@ func reviewVerdict(code int) string {
 // in the seen file is about to wake the lead: its heads are read again with Fresh set, as a re-run can
 // have turned a cached head red, and a head that re-read finds red or pending leaves the green file.
 // The green file then holds this pass's green heads, the first for each PR, and of its own lines those
-// of a PR this pass did not reach that is still in review. The verdicts and green files are written
-// through a file beside each, renamed over it. HeldHeads' error is dropped, as bash drops it; an error
-// from Holds, ReviewItems or MergeShown is returned with neither file written, so the last good pass's
-// stand, and a write's error is returned.
+// of a PR this pass did not reach that is still in review. A green item's PRs then have their review
+// threads read (Threads): one with an unresolved thread a bot opened makes its verdict ReviewThreads,
+// and a read that fails makes it ReviewUnread. So are those of each of Candidates, the open story PRs
+// an unmerged: line may name, and every PR's read goes to the threads file, one line each. The
+// verdicts, green and threads files are written through a file beside each, renamed over it.
+// HeldHeads' error is dropped, as bash drops it; an error from Holds, ReviewItems or MergeShown, or no
+// Threads, is returned with no file written, so the last good pass's stand, and a write's error is
+// returned.
 func Heads(d ReviewDeps, holdURLs []string) error {
+	if d.Threads == nil || d.ThreadsFile == "" {
+		return errors.New("the heads pass has no read of review threads, or no file to write them to")
+	}
 	st, green := d.Heads.Store, d.Heads.Green
 	if err := st.WriteFile(green+headsNewSuffix, nil); err != nil {
 		return err
@@ -325,6 +340,7 @@ func Heads(d ReviewDeps, holdURLs []string) error {
 	}
 	var verdicts, urls strings.Builder
 	seen, red := " ", reviewRedSep
+	threads := &threadsPass{read: d.Threads, got: map[string]threadsLine{}}
 	for _, item := range items {
 		f := headsFields(item, 2)
 		tag, line := f[0], f[1]
@@ -351,12 +367,23 @@ func Heads(d ReviewDeps, holdURLs []string) error {
 			}
 		}
 		v := reviewVerdict(r.Code)
+		if v == ReviewGreen {
+			if held := threads.of(reviewWords(prs)); held != "" {
+				v = held
+			}
+		}
 		verdicts.WriteString(v + " " + line + "\n")
 		if tag != ReviewTagPlain && HeadWakes(d, v, shown) {
 			seen += strings.TrimPrefix(prs, " ") + " "
 		}
 	}
+	if d.Candidates != nil {
+		threads.of(d.Candidates())
+	}
 	if err := reviewReplace(d, d.Verdicts, headsNewSuffix, verdicts.String()); err != nil {
+		return err
+	}
+	if err := reviewReplace(d, d.ThreadsFile, headsTmpSuffix, threads.text()); err != nil {
 		return err
 	}
 	return reviewGreenFold(d, urls.String()+" ", red)
@@ -443,15 +470,19 @@ func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 		if v != "" {
 			keep.WriteString(v + " " + line + "\n")
 		}
-		shown, prs := line, ""
+		slug, rest := reviewSplit(line)
+		shown, prs := line, rest
 		if tag != ReviewTagPlain {
-			slug, rest := reviewSplit(line)
 			if prs = Unreported(seen, reviewWords(rest)); prs == "" {
 				continue
 			}
 			if shown, err = MergeShown(tag, reviewMerge+slug+prs, holds, d.DroppedWhat); err != nil {
 				return nil, err
 			}
+		}
+		// A PR with an open review-bot thread is no PR to merge yet, whatever else holds it.
+		if v == ReviewThreads {
+			shown = threadsHeld(st, d.ThreadsFile, slug, prs)
 		}
 		if !HeadWakes(d, v, shown) {
 			continue

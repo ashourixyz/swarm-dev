@@ -27,6 +27,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
+	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
 func init() {
@@ -61,6 +62,8 @@ const (
 	leadHeadsAtFile = "/.swarm/lead/events-at"
 	// leadHeadsMergesFile is the build starts and merges folded from events.tsv and the heads pass.
 	leadHeadsMergesFile = "/.swarm/lead/merges"
+	// leadHeadsThreadsFile is each PR's open review-bot threads as the last heads pass read them.
+	leadHeadsThreadsFile = "/.swarm/lead/threads"
 )
 
 const (
@@ -216,6 +219,14 @@ func leadHeadsReview(c *call, heads prqueue.HeadsDeps) (prqueue.ReviewDeps, *lea
 			return dropped.holds, nil
 		},
 		Seen: leadHeadsPath(c, leadHeadsSeenFile), Verdicts: leadHeadsPath(c, leadHeadsVerdictsFile),
+		Threads: review.ThreadsReader{Host: heads.Host, Bound: heads.Wait,
+			Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}.Open,
+		ThreadsFile: leadHeadsPath(c, leadHeadsThreadsFile),
+		Candidates: func() []string {
+			// LEAD_PRS as the last pass wrote it: bash writes this pass's after the binary's run.
+			prs, _ := c.store.ReadFile(c.frame.project + leadLinesDir + leadLinesPRsFile)
+			return prqueue.ThreadCandidates(c.store, c.frame.project, leadLinesStories(w), string(prs), c.frame.agentKinds)
+		},
 	}
 	return d, dropped, func() { w.close(false) }, nil
 }

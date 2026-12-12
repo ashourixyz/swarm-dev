@@ -1759,7 +1759,8 @@ is a draft, and leaves a PR that is not a draft as it is. When it exits 5 (\`not
 the PR's head is not $4), go on: review below refuses that head as moved, or takes it as adding only
 merges of the base to $4. When review takes it, run \`$5 _pr-ready $1 $2\` once more at once, as
 review has recorded that head, and act on it as here. When it exits 1 (\`not
-marked ready:\`, as ${3} is missing or no pass, or the PR is not open), hand nothing on: send the
+marked ready:\`, as ${3} is missing or no pass, the PR is not open, or a review bot's thread on it
+is unresolved), hand nothing on: send the
 conductor the stop note, as for any other refusal below, naming that line, and stop. When it fails
 (exit 3), run it once more; a second failure goes on too, and your reply says the PR is still a
 draft. Then run \`$5 review $1 --head $4 $2\`,
@@ -1813,8 +1814,6 @@ fails (no conductor runs for the story), your reply's first line says so: the le
 EOF
 }
 
-BOT_POLL_SECONDS=30   # how often bot_review_gate's wait reads the PR's reviews for a bot's review
-
 # codex_loop_gate <slug> <PR URL> <nudge file> — review_brief's last gate with codex on: the PR body
 # records the builder's codex loop (a clean pass, `codex skipped:` or `reviewed by fallback`), or a nudge,
 # no round, asks the builder to add it, and the agent stops when it is still missing. A last round whose
@@ -1849,55 +1848,6 @@ merges sees it.
 EOF
 }
 
-# bot_review_gate <PR URL> <head> — review_brief's last gate with codex = off or builder_codex = off
-# (builder_codex_off, which review_brief has run): no codex reviewed the
-# story, so the review agent triages the repo's review bot in its place. It waits in the background,
-# never in a loop of its own, for a review of <head> by a bot (GitHub's user type Bot), reading the PR's
-# reviews every BOT_POLL_SECONDS until codex_minutes have passed by the clock, so slow reads count
-# against it, and sleeping no further than that time (a read still running then can overrun it: no
-# portable timeout bounds gh, which ignores SIGALRM); with none by then it goes on without one,
-# and its review file and reply say `no review bot review on <head>`. A read that fails is no answer:
-# every read failing, or a comment store failing twice, stops the review with no pass. Then it reads both comment stores
-# (issues/<n>/comments and pulls/<n>/comments) and the bot reviews' bodies: each bot comment that raises
-# a point about the code is a finding from ci, fixed or declined as any finding and logged --reviewer ci.
-bot_review_gate() {
-  local path="${1#https://}" repo n="${1##*/}" secs q cmd
-  path="${path#*/}"; repo="${path%/pull/*}"
-  # shellcheck disable=SC2154 # assigned in another file
-  secs=$((CFG_codex_minutes * 60))
-  q=".[] | select(.user.type == \"Bot\" and .commit_id == \"$2\") | .user.login"
-  # shellcheck disable=SC2016 # the $(...) and $r are for the agent's shell
-  # A failed read leaves r empty and ok unset, so GitHub failing every read is never taken for no review.
-  cmd="$(printf 'r=""; ok=""; end=$(($(date +%%s) + %s)); while [ "$(date +%%s)" -lt "$end" ]; do if r="$(gh api --paginate repos/%s/pulls/%s/reviews --jq '"'%s'"')"; then ok=1; [ -n "$r" ] && break; else r=""; fi; left=$((end - $(date +%%s))); [ "$left" -gt 0 ] || break; sleep $((left < %s ? left : %s)); done; if [ -n "$r" ]; then echo "bot review on %s: $r"; elif [ -z "$ok" ]; then echo "could not read the reviews of %s"; else echo "no review bot review on %s"; fi' \
-    "${secs}" "${repo}" "${n}" "${q}" "${BOT_POLL_SECONDS}" "${BOT_POLL_SECONDS}" "$2" "$2" "$2")"
-  cat <<EOF
-Then triage the review bot, the round's last gate. codex is off for ${CODEX_OFF_FOR} (\`${CODEX_OFF}\`):
-the builder ran no codex, and you run none. The repo's review bot reviews the PR in codex's place, and
-you triage what it says. First wait for a bot's review of $2, for at most ${CFG_codex_minutes} minutes
-(\`codex_minutes\`), with this one command in the background (Bash run_in_background), waiting for it
-to exit, never a loop of your own:
-\`${cmd}\`
-It reads the PR's reviews every ${BOT_POLL_SECONDS} seconds until ${CFG_codex_minutes} minutes have passed, and ends
-sooner once a review by a bot (its \`user.type\` is \`Bot\`) is on $2. It never sleeps past that
-time: only a read of GitHub still running then can take it past. It prints \`bot review on $2: <the bot>\`, or
-\`no review bot review on $2\` when none came in time. On that line, go on without a review, and
-pass the line on, as your review's second line and in your reply, so whoever merges sees that no bot
-reviewed $2. It prints \`could not read the reviews of $2\` when every read of GitHub failed, which
-is no answer: run it once more, and on a second such line stop with that line as the why, as above.
-Then, with a review or without, read what the bots said, from both of GitHub's comment stores:
-\`gh api --paginate repos/${repo}/issues/${n}/comments\` (the PR's conversation) and
-\`gh api --paginate repos/${repo}/pulls/${n}/comments\` (the inline comments, each on a file:line),
-and the body of each bot review of $2 (\`gh api --paginate repos/${repo}/pulls/${n}/reviews\`).
-When one of these reads fails, run it once more: a second failure leaves the bots' findings unread, so
-stop with \`stopped: could not read the bots' comments: <gh's last line>\`, as above.
-Each comment there by a bot that raises a point about the PR's code is a finding from ci: read the
-code it names to judge it, then fix or decline it as any finding below, logged with \`--reviewer ci\`.
-One you logged as fixed or declined in an earlier round of this session is done: skip it. One you
-sent the builder that is still open is a finding again. One that raises no point about the code (a
-summary, a walkthrough, a status or usage notice) is no finding: never nudge, rebut or log it.
-EOF
-}
-
 # review_brief <slug> <PR URL> <base> <findings file> <head> <round> — a review agent's brief: it never
 # edits the code, the story's touches and Done when, the green step first (wait-pr, then triage of the PR's check-run notes
 # and code-scanning alerts, each real one, red check or conflict sent to the builder as a
@@ -1908,9 +1858,12 @@ EOF
 # by fallback`), or a nudge, no round, asks the builder to add it, and the agent stops when it is still missing.
 # It runs no codex and reads no diff, not even for a body that says `codex skipped:`: the builder ran codex
 # before it committed (story_brief), and a skip is passed on, in the review file and the reply, to whoever
-# merges. With codex = off or builder_codex = off, the review bot's triage (bot_review_gate) takes that check's place: the bot's
+# merges. With codex = off or builder_codex = off, the review bot's triage (the binary's _review-gate bot,
+# internal/review's BotGate) takes that check's place: the bot's
 # findings are fixed or declined as any finding, and no bot review of the head in codex_minutes is passed on
-# as `no review bot review on <head>`, as a skip is. The lead's checklist (review_checklist) is the fallback reviewer's alone. Then whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
+# as `no review bot review on <head>`, as a skip is. Whatever the codex setting, the gate ends with the PR's
+# open review-bot threads (_review-gate threads, internal/review's ThreadsGate): each is a finding, the
+# round passes only once none is open, and the agent resolves each it logs. The lead's checklist (review_checklist) is the fallback reviewer's alone. Then whether round 1 may run tests (review_verify, review_round_line), the guard's forms (guard_rule), and swarm-dev's rules (rules.md) then the project's. After each review it fixes or declines each finding
 # (from round CAP_ROUND, the round cap, and before it for demote_kinds' kinds: only a regression or a line
 # now false is to fix, the rest deferred), logs each
 # with log-finding --round (finding_rule), and writes the absolute <findings file> (the agent's cwd is
@@ -1948,18 +1901,21 @@ review_brief() {
   local fix="One that is real and inside the story is to fix: the builder fixes it, never you."
   cr="$(review_round_line "$6")"
   # The round's last gate, and the words for it where the brief names it: the PR body's codex loop, or
-  # with codex = off or builder_codex = off the review bot (bot_review_gate). The second line of the review file follows it.
-  local gate again="PR body check" reread="read the PR body" botfixed="" second="when the PR body says codex was skipped, its second is that
+  # with codex = off or builder_codex = off the review bot (the binary's _review-gate bot), then, either
+  # way, the PR's open review-bot threads (_review-gate threads). The second line of the review file follows it.
+  local gate again="PR body check and the threads step" reread="read the PR body and the review-bot threads" botfixed="" second="when the PR body says codex was skipped, its second is that
 \`codex skipped: <why>\` line."
+  sw="$(printf 'SWARM_PROJECT=%q %q' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh")"
   builder_codex_off
   if [[ -n "${CODEX_OFF}" ]]; then
-    gate="$(bot_review_gate "$2" "$5")"; again="review bot step"; reread="read the bots' comments"
+    gate="$(binary_run _review-gate bot "$2" "$5" "${sw}" "${CODEX_OFF_FOR}" "${CODEX_OFF}")"; again="review bot step and the threads step"; reread="read the bots' comments and threads"
     second="when no bot review of $5 came in time, its second is
 \`no review bot review on $5\`."
     botfixed=" Log a review bot's finding as fixed once the code it names, read at that head, no longer has what the bot raised."
   else
     gate="$(codex_loop_gate "$1" "$2" "${nudge}")"
   fi
+  gate+=$'\n'"$(binary_run _review-gate threads "$2" "${sw}")"
   # From the round cap on, the round line above narrows what is to fix (review_round_line); before it,
   # demote_kinds narrows it for the kinds it lists.
   local defer="the round cap holds back (from
@@ -1973,7 +1929,6 @@ to fix only as a regression this PR introduces or a line now false about the cod
 it, never you."
   fi
   [[ -z "${CFG_demote_kinds:-}" ]] || defer+=" or, before that round, demote_kinds holds back (kinds ${CFG_demote_kinds//,/, })"
-  sw="$(printf 'SWARM_PROJECT=%q %q' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh")"
   # findings takes the story's repo by name; a story with no repo: is in the project's own.
   repo="$(fm "${story}" repo)"; [[ -n "${repo}" ]] || repo="$(basename "${PROJECT_DIR}")"
   agent="$(agent_name "$1")"   # the builder's herdr name, which herdr agent read takes

@@ -32,14 +32,21 @@ type leadHeadsTestWorld struct {
 }
 
 // leadHeadsTestGh is the gh stub: `pr view` prints fx/head, as gh's --jq filter would join the head,
-// the state, the base and the file count, and every other call fails. Each call is logged.
+// the state, the base and the file count, `api graphql` (the PR's review threads) prints fx/threads,
+// and every other call fails. Each call is logged, a graphql call by its first two words.
 const leadHeadsTestGh = `#!/bin/sh
-echo "$*" >> "$FX/gh.log"
 case "$1 $2" in
-  "pr view") cat "$FX/head" ;;
-  *) exit 1 ;;
+  "api graphql") echo "$1 $2" >> "$FX/gh.log"; cat "$FX/threads" ;;
+  "pr view") echo "$*" >> "$FX/gh.log"; cat "$FX/head" ;;
+  *) echo "$*" >> "$FX/gh.log"; exit 1 ;;
 esac
 `
+
+// leadHeadsTestThreads is a page of the PR's review threads at leadHeadsTestHead holding node, or none.
+func leadHeadsTestThreads(node string) string {
+	return `{"data":{"repository":{"pullRequest":{"headRefOid":"` + leadHeadsTestHead +
+		`","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[` + node + `]}}}}}`
+}
 
 // leadHeadsTestSwarm is the stub plugin root's swarm.sh: the holds read prints fx/holds (failing while
 // fx/holds.fail is there), the dropped-lines check answers 0 for a dropped-lines what (failing while
@@ -84,6 +91,7 @@ func leadHeadsTestNew(t *testing.T) *leadHeadsTestWorld {
 	t.Setenv(nextEnvHerdr, "")
 	t.Setenv(envReportEnd, "")
 	w.write(w.fx+"/head", leadHeadsTestHead+" OPEN main 1\n")
+	w.write(w.fx+"/threads", leadHeadsTestThreads(""))
 	return w
 }
 
@@ -128,7 +136,7 @@ func (w *leadHeadsTestWorld) run(stdin string, args ...string) (int, string, str
 	var out, errs bytes.Buffer
 	c := &call{stdin: strings.NewReader(stdin), stdout: &out, stderr: &errs, store: store.Files{},
 		frame: frame{home: w.home, project: w.project, board: w.project + "/docs", agentKinds: "code docs chore",
-			eventsLog: w.project + "/.swarm/events.tsv", settings: []setting{{key: "merge", value: "human"}}}}
+			eventsLog: w.project + "/.swarm/events.tsv", settings: []setting{{key: "merge", value: "human"}, {key: reviewThreadsBotsKey, value: "machine"}}}}
 	return run(entries, args, c), out.String(), errs.String()
 }
 
@@ -218,6 +226,32 @@ func TestLeadHeadsPassEntry(t *testing.T) {
 	bash := w.read(w.bashLog)
 	if want := "_lead-reads holds\n_next-reads rows --holds " + leadHeadsTestURL8 + " hooks/a.sh " + w.project + "/docs/stories/s.md\n"; bash != want {
 		t.Errorf("bash reads %q, want %q", bash, want)
+	}
+}
+
+// If the heads pass stopped reading a green item's review threads through gh, or stopped counting a
+// login review_bots names as a bot's, the merge: line of a PR with that bot's thread open would wake the
+// lead as ready to merge: its verdict would be green and the threads file would not name the thread,
+// and this goes red.
+func TestLeadHeadsPassHoldsAnOpenBotThread(t *testing.T) {
+	w := leadHeadsTestNew(t)
+	w.review("s", leadHeadsTestURL, "  awaiting your merge: s "+leadHeadsTestURL)
+	w.write(w.lead("green"), leadHeadsTestURL+" "+leadHeadsTestHead+"\n")
+	w.write(w.lead("seen"), "merge: s "+leadHeadsTestURL+"\n")
+	w.write(w.fx+"/holds", "")
+	w.write(w.fx+"/threads", leadHeadsTestThreads(`{"id":"T1","isResolved":false,"path":"a.go","line":4,`+
+		`"comments":{"nodes":[{"body":"Leaks a pid.","author":{"__typename":"User","login":"machine"}}]}}`))
+	if code, out, errs := w.run("", "_lead-heads", "--wait", "5"); code != 0 || out != "" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+	if got := w.read(w.lead("heads")); got != "threads merge: s "+leadHeadsTestURL+"\n" {
+		t.Errorf("verdicts = %q", got)
+	}
+	if got, want := w.read(w.lead("threads")), leadHeadsTestURL+" "+leadHeadsTestHead+" open open review-bot thread: a.go:4: Leaks a pid.\n"; got != want {
+		t.Errorf("threads = %q, want %q", got, want)
+	}
+	if got := w.read(w.ghLog); !strings.Contains(got, "api graphql\n") {
+		t.Errorf("gh calls %q read no threads", got)
 	}
 }
 

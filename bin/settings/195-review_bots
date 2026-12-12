@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `review_bots` | empty | logins, separated by commas, that count as a review bot beside GitHub's bot accounts: a review pass, and wait --lead's merge: and unmerged: lines, wait while a thread one opened on the PR is unresolved (reference-building.md § Review bots) |

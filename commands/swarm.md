@@ -238,7 +238,8 @@ Repeat until a step below says stop:
      something new lands in your queue while the conductor works, one line per item. For a
      `held: <slug> (<cause>)` or `escalated: <slug>` line, do the `escalated <slug>` step for that slug at once, without waiting for `next`:
      `next` names the running conductor first and would not get to it. For a
-     `merge: <slug> <PR URL>` line, tell the user the PR waits on their merge. A
+     `merge: <slug> <PR URL>` line, tell the user the PR waits on their merge.
+     One held for an open review-bot thread (`(held: open review-bot thread: ...)`) is not theirs yet: nudge the story's builder with its line, as its exit says. A
      `kept: <slug> <PR URL>... (not reviewed)` line is a story whose builder was closed while its
      PRs were still open. It is in review, but its PRs are not offered to merge until
      `swarm.sh review <slug> <PR URL>...` marks them reviewed. While a conductor runs for the
