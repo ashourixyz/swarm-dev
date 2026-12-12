@@ -454,7 +454,7 @@ README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh
 internal/boardstate/**	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
-# diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh, and
+# diff_run_test.sh builds the first fixture of each file. removed_test.sh greps every tests/*.sh, and
 # port_tests_list_test.sh reads each helper under tests/, and port_copies_test.sh scans each for an import.
 # diff_run_hooks_test.sh runs the hook ones by name (one row: a path takes the first row it matches).
 tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
