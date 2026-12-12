@@ -1,0 +1,12 @@
+2026-12-12T08:00:00Z	merge	s-rev-held	w:lead	held: it changes a protected path
+2026-12-12T08:00:00Z	merge	s-rev-reset	w:lead	held: it costs money
+2026-12-12T08:01:00Z	review	s-rev-reset	w:lead	ok: no findings
+2026-12-12T08:00:00Z	merge	s-rev-usertext	w:lead	refused: under merge = human the user merges it
+2026-12-12T08:00:00Z	merge	s-rev-waits	w:lead	refused: it waits on the user's merge
+2026-12-12T08:00:00Z	merge	s-rev-later	w:lead	held: it costs money
+2026-12-12T08:02:00Z	merge	s-rev-later	w:lead	unconfirmed: check by hand
+2026-12-12T08:00:00Z	merge	s-rev-tail	w:lead	ok ~~ why=the user merges it
+2026-12-12T08:00:00Z	merge	s-rev-notok	w:lead	held: protected
+2026-12-12T08:01:00Z	review	s-rev-notok	w:lead	findings: 2
+2026-12-12T08:00:00Z	merge	s-rev-plain-not	w:lead	held: another slug's
+2026-12-12T08:00:00Z	merge	s-rev-plain	w:lead	held: a last line with no newline
