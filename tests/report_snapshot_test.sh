@@ -43,8 +43,10 @@ mkdir -p "${TMPDIR}" "${ROOT}/bin" "${ROOT}/count"
 # and the report loops ran basename on every item, in walks made once per epic or per story in review.
 GROWTH_BOUND=2.5
 # SNAP_SHARE: with the snapshot, one status --all on board V starts at most 1/SNAP_SHARE of the sed, awk
-# and head runs it starts with the snapshot's read failed (14 against 389 when it was set).
-SNAP_SHARE=10
+# and head runs it starts with the snapshot's read failed (14 against 389 when it was set; 12 against 36
+# once status's waiting rows and next lines moved to the binary's forms, which read the board in their
+# own process, so most of the reads the snapshot saved left bash).
+SNAP_SHARE=2
 
 # The counting wrappers: each logs its name to COUNT_LOG, then runs the real program.
 COUNTED="sed awk head basename perl cat rm mkdir mv grep tr wc"
@@ -139,7 +141,9 @@ put epics/e.md --- 'status: active' 'hld: h' ---
 # --- From outside: status --all, next and grants on a copy of E.
 EO="${ROOT}/eq-out"; cp -R "${E}" "${EO}"; project "${EO}"
 same "status --all prints the same with the snapshot as with its read failed" "${EO}" status --all
-same "next prints the same with the snapshot as with its read failed" "${EO}" next
+# next is the binary, which takes its own snapshot of the board in its own process: the failing awk
+# never reaches it, and it prints the same either way.
+is "next prints the same with bash's snapshot read failed, as it reads its own" "$(NOSNAP=1 sw "${EO}" next)" "$(sw "${EO}" next)"
 eo="$(sw "${EO}" status --all)"
 is "status --all: a's status and prs from its state, over the file's" \
   "  awaiting your merge: a https://github.com/o/r/pull/1" "$(grep '^  awaiting your merge' <<< "${eo}" || true)"
