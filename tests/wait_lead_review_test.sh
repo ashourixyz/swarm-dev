@@ -186,7 +186,7 @@ stop; rm -rf "${P}/docs/epics"
 # --- under merge = human, the lead merges a reviewed PR whose HLD grants merge:
 # with review-wl-granted gone (herdr lists conduct-e only) after an ok start and its PR open, it needs the
 # lead. A slug and URL no other test's processes name: a swarm.sh merge or tell on them anywhere on the
-# machine would make the story look busy (no_agent_busy reads the real ps).
+# machine would make the story look busy (the binary's _no-agent-lines reads the real ps).
 fresh "merge = human"; granted "[merge]"
 lead 0
 check "a granted review story whose review agent went reaches wait --lead" test "$(out)|$(rc)" == \

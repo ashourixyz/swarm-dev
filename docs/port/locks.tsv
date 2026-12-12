@@ -42,7 +42,6 @@
 .swarm/board-state/<stories|epics>/<slug>.lock + .swarm/board-state/<stories|epics>/<slug>.lock.clear	mkdir-holder + mkdir	a holder pid that no longer runs, or no holder file and older than the wait: broken under <lock>.clear, logged as board-lock stale, then taken; one whose holder runs, never	cmd/swarm/state.go	stateLock	boardlock.Take(d, path, wait)	1
 .swarm/locks/step-up-<slug>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take	bin/lib/lifecycle.sh	ladder_step	step_lock "${lock}"	1
 .swarm/lead/pid + .swarm/lead/pid.reclaim	link-pid + perl-mkdir	the holder function finds no live holder: removed under its .reclaim, then linked again	bin/lib/lifecycle.sh	lead_lock	pid_lock "${LEAD_PID}" "$$" lead_holder	1
-.swarm/lead/review-<slug>.restart.lock	perl-mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	bin/lib/lifecycle.sh	no_review_line	review_restart "${slug}" "${url}" "${n}"	1
 .swarm/lead/review-<slug>.restart.lock	perl-mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	bin/lib/lifecycle.sh	lead_bridge_starts	review_restart "$1" "$2" "$3"	1
 <caller's path>	link-pid	the holder function finds no live holder: removed under its .reclaim, then linked again	bin/lib/lifecycle.sh	pid_lock	"$1"	1
 <caller's path>.reclaim	perl-mkdir	never: the take dies after 5 s, naming it	bin/lib/lifecycle.sh	pid_lock	"$1.reclaim"	1

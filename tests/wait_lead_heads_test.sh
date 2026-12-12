@@ -98,7 +98,7 @@ git -C "${P}" remote remove origin
 # --- Gone story case (#691): a story file a merge deletes during a poll, between the board's list and its
 # read, prints no sed: or awk: line, and the poll's other lines are as before. The race happens every
 # time: first on PATH, ${ROOT}/gone/<tool> is the real awk or sed, except that the first call naming
-# ${B}/v.md deletes it. Each tool in turn, so the poll's first awk read of v (stories_fm) and its first
+# ${B}/v.md deletes it. Each tool in turn, so the poll's first awk read of v and its first
 # sed read (fm) each meet a file that is gone.
 mkdir -p "${ROOT}/gone"
 for t in awk sed; do

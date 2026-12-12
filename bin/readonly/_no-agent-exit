@@ -1,0 +1,1 @@
+_no-agent-exit writes nothing: it reads the board, the reviews and git, and asks _lead-reads builder-model and review-pass, which write nothing

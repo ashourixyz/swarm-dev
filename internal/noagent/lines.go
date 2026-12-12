@@ -3,7 +3,7 @@ package noagent
 // lines.go is no_agent_lines from bin/lib/lifecycle.sh, rule for rule, with the two functions only it
 // reads through: stories_fm's one pass over the board (linesStoriesFM) and no_review_line
 // (linesNoReview). Every other read comes in through Deps, so this file builds without the exit and
-// busy readers: the switch wires them. Nothing runs it yet.
+// busy readers: cmd/swarm/no_agent.go wires them.
 
 import (
 	"encoding/json"
