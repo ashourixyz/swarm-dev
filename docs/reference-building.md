@@ -1115,6 +1115,30 @@ and `make test` then exits 2 with make's own error line after it. `init` copies 
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
 
+**Draft PRs.** A builder opens its story PR as a draft (`gh pr create --draft`), so nobody can merge it before its review passes.
+Where the repo does not support draft PRs, it opens the PR without `--draft`.
+With `codex = off` or `builder_codex = off`, the PR opens ready instead: the repo's review bot is then its only second look, and a bot may skip a draft.
+CI runs on a draft as on any other PR, and `watch`, `wait --lead` and the `queued:` lines read a draft like any other PR.
+When the review passes, the review agent runs `swarm.sh _pr-ready <slug> <PR URL>` before `swarm.sh review` hands the PR on.
+`_pr-ready` marks the PR ready for review when `.swarm/reviews/<slug>.md` passes the PR's head with nothing to fix and the PR is an open draft.
+A head that `swarm.sh merge` or `review --head` made by merging the base into the passed head counts as passed, as the `base-merged` and `base-accepted` lines in `events.tsv` record.
+A round with findings writes them to the round file, not the findings file, so the PR stays a draft.
+`_pr-ready` never turns a PR back into a draft, and leaves a PR that is not a draft as it is.
+When it marks the PR, its line names the head it marked, and the agent waits on that head before any merge.
+When it marks nothing, it prints `not marked ready: <PR URL> is left as it is, as <why>`.
+Exit 5 means the PR's head moved since the review: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
+When `review` takes it, the agent runs `_pr-ready` once more, which then finds the `base-accepted` line and marks the PR ready.
+Exit 1 means the findings file is missing, unreadable or no pass, or the PR is not open: the agent hands nothing on and sends its conductor a stop note.
+Exit 3 means a read of the PR or `gh pr ready` failed after the findings file passed, and the agent runs it once more.
+`swarm.sh merge` marks a draft ready itself once its checks have passed, since `gh pr merge` refuses a draft.
+It then stops, and the merge comes in its next run ([reference-merging.md § Merging](reference-merging.md#merging)).
+Board PRs are not story PRs, and still open ready.
+A workflow whose `pull_request` trigger lists `ready_for_review` runs again on the head when the PR is marked ready.
+So a review agent that marked its PR ready waits on `wait-pr --head` before it merges, and when `swarm.sh merge` refuses the head as not green, it waits the same way and runs the merge once more.
+When merge stops after it marked a draft itself, the agent runs the `wait-pr` that merge's line names, on the head it names, and then the merge once more.
+A run that GitHub starts only after that wait has ended is not waited on, so keep such a check required on the base: GitHub then holds the merge until it passes.
+A workflow that skips draft PRs (`if: github.event.pull_request.draft == false`) runs nothing before the review, and a skipped check counts as passed, so drop that skip in a project the swarm builds.
+
 **Mutation proofs.** A builder proves each new or changed test can fail: it breaks what the test guards, sees it go red, and pastes the test's FAIL line into the PR body.
 Before `gh pr create`, and before each push that adds a test, its brief has it write the PR body to a file and run `swarm.sh fail-lines <body-file>` in its worktree.
 fail-lines runs the check `swarm.sh findings` runs once the PR is open ([reference-logs.md § The outer loop](reference-logs.md#the-outer-loop)).

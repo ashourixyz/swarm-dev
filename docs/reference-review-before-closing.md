@@ -118,6 +118,12 @@ A PR from another board story's branch is never closed, even when the body links
 When two stories' red runs both fit a branch, the longer slug owns it: `story/s1-red-team-red` belongs to `s1-red-team`, not `s1`.
 When a close fails, it prints the red run as `not closed:` and records it in `.swarm/red-runs/<slug>` for the conductor's report.
 When it cannot list a story's red runs, it prints that as `not closed:` too and records the story with no PR, so the report never names the passing PR as one to close ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+After `_red-runs` and before `review`, the agent runs `swarm.sh _pr-ready <slug> <PR URL>`.
+The builder opened the PR as a draft, and this marks it ready for review when the findings file is a pass of the PR's head ([reference-building.md § Building](reference-building.md#building)).
+With `codex = off` or `builder_codex = off` the builder opened it ready, and the step leaves it as it is.
+When it marked the PR ready, the agent waits with `swarm.sh wait-pr --head <SHA> <PR URL>` before it merges, as a workflow that runs on `ready_for_review` may have started again on the head.
+When `merge` refuses the head as not green after that, the agent waits the same way and runs the merge once more.
+When `merge` refuses after it marked a draft itself, the agent runs the `wait-pr` that the refusal names, on the head it names, then the merge once more.
 Then, under `merge = agent` or when `swarm.sh grants <PR URL>` lists
 `merge`, it runs `swarm.sh merge --head <SHA> <PR URL>` on that head. Otherwise the review is the
 handoff, and the PR waits on your merge; `swarm.sh review` then retires the agent, and its pane closes

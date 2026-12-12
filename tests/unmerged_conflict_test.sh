@@ -79,11 +79,13 @@ findings() {
   perl -e 'my $t = time - 60 * shift; utime $t, $t, shift' "$3" "${P}/.swarm/reviews/$1.md"
 }
 # pr <n> <slug> <head> <mergeable> <conclusion> <minutes open> — one PR of gh pr list's JSON: a check run
-# with that conclusion and a passed commit status; with conclusion -, the status alone.
+# with that conclusion and a passed commit status; with conclusion -, the status alone. Each is a draft,
+# as a story PR opens as one until its review passes: if the heads pass leaves a draft out, no unmerged:
+# or conflict: line comes and the checks below go red.
 pr() {
   local run='{"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"'"$5"'"},'   # vacuous-test: ok, a fragment pr's printf completes
   [[ "$5" != - ]] || run=""
-  printf '{"url":"%s","headRefName":"story/%s","headRefOid":"%s","mergeable":"%s","createdAt":"%s","statusCheckRollup":[%s{"__typename":"StatusContext","context":"ci","state":"SUCCESS"}]}' \
+  printf '{"url":"%s","isDraft":true,"headRefName":"story/%s","headRefOid":"%s","mergeable":"%s","createdAt":"%s","statusCheckRollup":[%s{"__typename":"StatusContext","context":"ci","state":"SUCCESS"}]}' \
     "$(url "$1")" "$2" "$3" "$4" "$(ago "$6")" "${run}"
 }
 # The PRs: a (reviewed, old: unmerged), c (conflicting, not reviewed, so quiet once it clears),

@@ -26,8 +26,26 @@ check "green: pr merge pins the head and squashes" grep -qxF "pr merge 7 --repo 
 check "green: no --admin, no --auto" bash -c "! grep -E -- '--(admin|auto)' '${ROOT}/gh.log'"
 is "green: merge, main-ci, reconcile, in order, one line each" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
 check "green: reconcile finished s" test ! -e "${S}"
+check "green: a PR that is no draft is not marked ready" bash -c "! grep -q '^pr ready' '${ROOT}/gh.log'"
 fresh; merge --head "${H1}" "${URL}"
 is "--head naming the head: exits 0" 0 "${rc}"
+
+# --- A story PR opens as a draft, which gh pr merge refuses: merge marks one ready once every check
+# has passed, then refuses, as a workflow that runs when a PR is marked ready may start again on the
+# head after that check; the next run merges it. If merge stops marking a draft, merges in the run
+# that marked it, or goes on past a draft it could not mark, this goes red.
+fresh; echo true > "${FX}/draft"; merge "${URL}"
+refused "a draft" "marked ready for review: ${URL} was a draft, which gh pr merge refuses, and a workflow that runs when a PR is marked ready may start again on 1111111: run swarm.sh merge again once swarm.sh wait-pr --head ${H1} ${URL} exits 0"
+check "a draft: marked ready" grep -qxF "pr ready ${URL}" "${ROOT}/gh.log"
+merge "${URL}"
+is "a draft marked ready: the next run exits 0" 0 "${rc}"
+is "a draft marked ready: the next run marks nothing and merges" "pr ready ${URL}|pr merge 7 --repo o/r --squash --match-head-commit ${H1}" \
+  "$(grep -E '^pr (ready|merge) ' "${ROOT}/gh.log" | paste -sd'|' -)"
+fresh; echo true > "${FX}/draft"; touch "${FX}/ready.fail"; merge "${URL}"
+refused "a draft gh pr ready cannot mark" "${URL} is a draft, which gh pr merge refuses, and gh pr ready failed: gh pr ready failed (exit 1): gh: HTTP 403"
+fresh; echo true > "${FX}/draft"; checks "${FX}/${H1}.checks" "$(run test completed failure)"; merge "${URL}"
+refused "a red draft" "test (failure)"
+check "a red draft: not marked ready" bash -c "! grep -q '^pr ready' '${ROOT}/gh.log'"
 
 # --- Red, pending or no checks on the head refuse before any pr merge.
 for v in "completed failure" "in_progress" "queued" "completed cancelled" "completed timed_out" "completed action_required"; do

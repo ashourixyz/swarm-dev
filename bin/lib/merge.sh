@@ -1694,6 +1694,9 @@ short_shas() {
 # (base_moved), as the lead merges the base in itself. It waits for its own CI on the base, with no reconcile.
 # Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
 # port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
+# Then a PR that is still a draft (story PRs open as drafts) is marked ready for review (_pr-ready
+# --merge), as gh pr merge refuses a draft, and the merge refuses for a run once CI on the head is green
+# again, as a workflow that runs when a PR is marked ready may start on it; one that cannot be marked refuses too.
 # Merge with the repo's method (squash, else merge, else rebase), --match-head-commit and, only with
 # merge_admin = on, --admin; never --auto, unless (merge_admin off) GitHub says the base has a merge
 # queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead. Every enqueue
@@ -1882,6 +1885,10 @@ merge_pr() {
   [[ "${only}" != --board ]] || ready="$(board_ready --review)"
   # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
   [[ -n "${only}" ]] || minor_note
+  # Story PRs open as drafts, and gh pr merge refuses one: the binary's _pr-ready marks a draft ready
+  # now that every check above has passed, then fails, so this run merges nothing: a workflow that runs
+  # when a PR is marked ready starts again on the head (cmd/swarm/pr_ready.go; a failed read only warns).
+  why="$(binary_run _pr-ready --merge "${head}" "${url}")" || merge_fail "${why:-_pr-ready failed on ${url}, so whether it is a draft is unknown}"
   if [[ "${queue}" == yes ]]; then
     # The conductor's brief keys on this line: every PR goes through the queue at once.
     echo "merge queue: ${base} has one, so #${n} goes through it"
