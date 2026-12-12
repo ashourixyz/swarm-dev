@@ -20,6 +20,8 @@
 # (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
 # (8) fx_test_running_lead compares clean when b's fixture starts a second or more after a's, and a PR
 # opened time one second off in b's code is still red.
+# (9) A fixture's build gets <root>/claude-config as CLAUDE_CONFIG_DIR, the caller's HOME and none of the
+# caller's SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR, on both trees.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -299,6 +301,23 @@ if run 0 "${A}" "${B}" probe_lead_apart > "${ROOT}/why" && grep -qxF "same probe
 else bad "fx_test_running_lead compares clean with its sides a second or more apart" "$(cat "${ROOT}/why")"; fi
 mutate "${B}" bin/lib/lifecycle.sh 'int(opened.timestamp()))' 'int(opened.timestamp()) + 1)'
 expect "fx_test_running_lead with b's PR opened a second later" test_running_lead "test_running_lead files;"
+
+# (9) A fixture's build runs with the command's CLAUDE_CONFIG_DIR and HOME and none of the caller's
+# SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR: if the build ran in the caller's environment, a build that captures state for the
+# command would read the real ~/.claude/projects or gh cache. Each side writes what it saw to
+# ${ROOT}/build-env.<a|b>, one value to a line.
+{ printf 'fx_probe_build_env() {\n  local side=b\n  [[ ! "${TREE}" -ef %q ]] || side=a\n' "${A}"
+  printf '  printf "%%s\\n" "${ROOT}/claude-config" "${CLAUDE_CONFIG_DIR:-}" "${HOME:-}" "${SWARM_GH_CACHE:-}" "${CLAUDE_PROJECTS_DIR:-}" > %q.${side}\n' "${ROOT}/build-env"
+  printf '  FX_CMD=(true)\n}\n'
+} >> "${A}/tests/diff_fixtures_probe.sh"
+if SWARM_GH_CACHE="${ROOT}/gh-cache" CLAUDE_PROJECTS_DIR="${ROOT}/projects" run 0 "${A}" "${B}" probe_build_env > "${ROOT}/why"; then
+  for side in a b; do
+    want_cfg="" cfg="" home="" cache="" projects=""
+    { read -r want_cfg; read -r cfg; read -r home; read -r cache; read -r projects; } < "${ROOT}/build-env.${side}" || true
+    if [[ -n "${want_cfg}" && "${cfg}" == "${want_cfg}" && "${home}" == "${HOME}" && -z "${cache}${projects}" ]]; then ok "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR (${side})"
+    else bad "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR (${side})" "CLAUDE_CONFIG_DIR '${cfg}' (want '${want_cfg}'), HOME '${home}', SWARM_GH_CACHE '${cache}', CLAUDE_PROJECTS_DIR '${projects}'"; fi
+  done
+else bad "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR" "$(cat "${ROOT}/why")"; fi
 
 # The workflow's shard list is 1 to N, each once, N being the one its SHARD names.
 wf="${REPO}/.github/workflows/diff-run.yml"
