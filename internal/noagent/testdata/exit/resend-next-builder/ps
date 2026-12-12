@@ -1,0 +1,2 @@
+swarm.sh next
+swarm.sh merge https://github.com/o/r/pull/1

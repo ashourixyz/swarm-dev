@@ -1,0 +1,3 @@
+swarm.sh tell s2
+/x/notswarm.sh tell s1
+swarm.sh status s1
