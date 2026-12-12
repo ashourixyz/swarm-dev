@@ -1,0 +1,31 @@
+no_agent_events	noagent-cleared	s1 0 - s1 review-s1\ns2 0 - s2 review-s2\ns3 0 2026-12-01T10:00:08Z s3 review-s3\n
+no_agent_events	noagent-closed	s1 0 2026-12-01T10:00:02Z s1 review-s1\n
+no_agent_events	noagent-failed-start	s1 0 2026-12-01T10:00:01Z s1 review-s1\ns2 1 2026-12-01T10:00:03Z s2 review-s2\n
+no_agent_events	noagent-line	s1 1 2026-12-01T10:00:02Z s1 review-s1\n
+no_agent_events	noagent-never	s1 - - s1 review-s1\n
+no_agent_events	noagent-no-log	s1 - - s1 review-s1\ns2 - - s2 review-s2\n
+no_agent_events	noagent-reopen	s2 1 - s2 review-s2\n
+no_agent_events	noagent-review	s1 1 2026-12-01T10:00:03Z s1 rv-s1\ns2 0 - s2 rv-s2\ns3 0 2026-12-01T10:00:07Z s3 rv-s3\n
+no_agent_events	noagent-tailed	s2 0 2026-12-01T10:00:04Z s2 review-s2\n
+no_agent_events	noagent-upgrade-all	s1 0 - s1 review-s1\ns2 0 - s2 review-s2\n
+no_agent_events	noagent-upgrade-backlog	s1 0 2026-12-01T10:00:02Z s1 review-s1\ns2 0 - s2 review-s2\n
+no_agent_events	noagent-upgrade-epic	s1 0 - s1 review-s1\ns2 0 2026-12-01T10:00:04Z s2 review-s2\ns3 0 2026-12-01T10:00:06Z s3 review-s3\n
+no_agent_events	noagent-upgrade-reopen	s2 0 - s2 review-s2\n
+no_review_events	noreview-at-work	s1 0 https://github.com/o/r/pull/7 1 0\ns2 0 - 0 0\n
+no_review_events	noreview-before-reopen	s2 0 - 0 0\n
+no_review_events	noreview-closed	s2 0 - 0 1\n
+no_review_events	noreview-failed-pr	s1 0 https://github.com/o/r/pull/7 1 1\n
+no_review_events	noreview-mktemp	s1 0 - 0 1\ns2 0 - 0 0\n
+no_review_events	noreview-next	s1 1 - 1 1\n
+no_review_events	noreview-no-log	
+no_review_events	noreview-pass	
+no_review_events	noreview-refusal	s1 1 - 0 1\ns2 0 - 0 0\ns3 0 - 0 0\n
+no_review_events	noreview-tailed	s2 0 - 1 1\n
+review_restart_try	restart-begun	unclear 2\n
+review_restart_try	restart-ended	
+review_restart_try	restart-interrupted	restart 2\n
+review_restart_try	restart-line	restart 3\n
+review_restart_try	restart-no-log	
+review_restart_try	restart-reopen	
+review_restart_try	restart-spent	
+review_restart_try	restart-tailed	restart 2\n

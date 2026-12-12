@@ -1,0 +1,6 @@
+2026-12-01T10:00:01Z	review-agent	s1	-	ok
+2026-12-01T10:00:02Z	review-agent	s1	-	review-agent: review-s1 is still reviewing (no .swarm/reviews/s1.md yet); nothing was started
+2026-12-01T10:00:03Z	review-agent	s2	-	review-agent: review-s2 is still reviewing (no .swarm/reviews/s2.md yet); nothing was started
+2026-12-01T10:00:04Z	review-agent	s3	-	ok
+2026-12-01T10:00:05Z	close	review-s3	-	ok
+2026-12-01T10:00:06Z	review-agent	s3	-	review-agent: review-s3 is still reviewing (no .swarm/reviews/s3.md yet); nothing was started

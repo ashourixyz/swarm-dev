@@ -282,6 +282,10 @@ internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh t
 # (snapshot_test.go, over testdata/), which go-checks runs, holds the bash's answers, so the floor is the tests
 # that read every Go file by a glob.
 internal/boardsnap/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The no-agent and no-review folds over events.tsv (internal/noagent), which nothing runs yet: its Go test
+# (events_test.go, over testdata/events/), which go-checks runs, holds the bash's answers, so the floor is the
+# tests that read every Go file by a glob.
+internal/noagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it, and
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.
