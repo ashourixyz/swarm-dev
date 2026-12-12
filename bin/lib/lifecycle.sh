@@ -3474,82 +3474,25 @@ lead_bases() {
   lead_exchange none _lead-bases "$(red_mains)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" "${BASE_HEAD_WAIT}" "${BASE_CI_WAIT}" "${LEAD_BASES}"
 }
 
-# findings_open <file> — true when the ## Findings section of a review's findings file lists a finding: a
-# non-empty line that does not say none.
-findings_open() {
-  awk '/^## / { f = ($0 ~ /^## Findings/); next }
-    f && NF { l = tolower($0); sub(/^[-*] +/, "", l); if (l !~ /^(none|no findings)([^a-z]|$)/) o = 1 }
-    END { exit !o }' "$1" 2>/dev/null
-}
+# story_pr_rows — the last heads pass's LEAD_PRS joined with the board as it is now, for stuck_lines:
+# `<slug> <PR URL> <head> <mergeable> <checks> <opened> <kept 0|1>` for each open PR whose story is ready or
+# in review, is one an agent builds (agent_kind) and names the PR's repo as its own (repo:, else the
+# project's), and `<slug> -` for each such story of a repo the pass could not read. The binary's
+# _story-pr-rows entry prints them (cmd/swarm/lead_lines.go; the rule is internal/prqueue/prs.go's).
+story_pr_rows() { binary_run _story-pr-rows; }
 
-# story_pr_rows — the last heads pass's LEAD_PRS joined with the board as it is now, for pr_lines and
-# stuck_lines: `<slug> <PR URL> <head> <mergeable> <checks> <opened> <kept 0|1>` for each open PR whose story is
-# ready or in review, is one an agent builds (agent_kind) and names the PR's repo as its own (repo:, else the
-# project's), and `<slug> -` for each such story of a repo the pass could not read.
-story_pr_rows() {
-  awk -v kinds=" ${AGENT_KINDS} " -v sep=$'\x1f' '
-  FILENAME == ARGV[1] {
-    split($0, v, sep); r = v[5]; gsub(/["\047]/, "", r); if (r == "") r = "."
-    if ((v[2] == "ready" || v[2] == "review") && (v[3] == "" || index(kinds, " " v[3] " "))) { home[v[1]] = r; kept[v[1]] = (v[4] != "") }
-    next
-  }
-  $1 == "=" { nwo[$2] = $3; next }
-  $1 == "-" { lost[$2] = 1; next }
-  $1 == "+" { row[++n] = $0; next }
-  END {
-    for (s in home) if (home[s] in lost) print s " -"
-    for (i = 1; i <= n; i++) {
-      split(row[i], f, " ")
-      if ((f[3] in home) && nwo[home[f[3]]] == f[2] && !(home[f[3]] in lost))
-        print f[3], f[4], f[5], f[6], f[7], f[8], kept[f[3]]
-    }
-  }' <(stories_fm status kind kept repo) "${LEAD_PRS}"
-}
-
-# pr_lines — the lead's queue's lines for open story PRs, from the last heads pass's LEAD_PRS joined with the board
-# as it is now (story_pr_rows), so a poll makes no gh call. A PR counts when its story is ready or in review, is one an agent builds
-# (agent_kind: a lead story's PR is the lead's), and names the PR's repo as its own (repo:, else the project's).
-# `conflict: <slug> <PR URL>, exit: tell its builder to merge the base in` for one CONFLICTING with its base,
-# unless stuck_lines named it this poll (STUCK_PRS): one line per PR.
-# `unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>` for one MERGEABLE and green whose findings
-# file is a pass on its head (review_pass), opened and reviewed queue_minutes or more ago (the findings file's
-# mtime); when that file lists findings the exit is `triage .swarm/reviews/<slug>.md, then swarm.sh merge --head
-# <sha> <PR URL> once every finding is declined`. No unmerged: for a kept story's PR (the kept: line's), a PR that
-# already has a merge: line (lead_review_items), or one a `swarm.sh merge` is merging now (one ps read, only
-# when such a line is due). A PR whose mergeable state GitHub is still working out (UNKNOWN), and each story of a
-# repo the pass could not read, keeps its lines from LEAD_SEEN, so a lapse in the read neither drops a line nor
-# wakes the lead with it again. So does, for its unmerged: line, a PR on a poll whose ps read failed: as in
-# no_agent_lines, a process list that could not be read says nothing about a running merge.
-pr_lines() {
-  local slug url head mg ck opened kept m out items="" ps="" got=0 psok=1
-  [[ -s "${LEAD_PRS}" ]] || return 0
-  while read -r slug url head mg ck opened kept; do
-    if [[ "${url}" == - ]]; then
-      awk -v s="${slug}" '($1 == "unmerged:" || $1 == "conflict:") && $2 == s' "${LEAD_SEEN}" 2>/dev/null || true; continue
-    fi
-    if [[ "${mg}" == UNKNOWN ]]; then
-      grep -F -e "unmerged: ${slug} ${url}," -e "conflict: ${slug} ${url}," "${LEAD_SEEN}" 2>/dev/null || true; continue
-    fi
-    # A PR stuck_lines named this poll has its stuck: line in place of this one.
-    [[ "${mg}" != CONFLICTING || " ${STUCK_PRS} " == *" ${url} "* ]] || echo "conflict: ${slug} ${url}, exit: tell its builder to merge the base in"
-    [[ "${mg}" == MERGEABLE && "${ck}" == green && "${kept}" == 0 ]] || continue
-    review_pass "${slug}" "${head}" || continue
-    m="$(perl -e 'my ($f, $o) = @ARGV; my @s = stat $f or exit 1; my $g = time - $s[9]; $g = time - $o if time - $o < $g; print int($g / 60)' \
-      "${PROJECT_DIR}/.swarm/reviews/${slug}.md" "${opened}")" || continue
-    # shellcheck disable=SC2154 # assigned in another file
-    (( m >= CFG_queue_minutes )) || continue
-    # The reads below are the poll's, made once and only for a line that is due.
-    if (( got == 0 )); then got=1; items="$(lead_review_items)"; ps="$(ps -A -ww -o command= 2>/dev/null)" || psok=0; fi
-    awk -v u="${url}" '$2 == "merge:" { for (i = 4; i <= NF; i++) if ($i == u) f = 1 } END { exit !f }' <<< "${items}" && continue
-    # A process list that could not be read may hide a merge of this PR: keep the line it had, and add none.
-    if (( psok == 0 )); then grep -F "unmerged: ${slug} ${url}," "${LEAD_SEEN}" 2>/dev/null || true; continue; fi
-    awk -v u="${url}" 'index($0, "swarm.sh merge") { for (i = 1; i <= NF; i++) if ($i == u) f = 1 } END { exit !f }' <<< "${ps}" && continue
-    out="swarm.sh merge --head ${head} ${url}"
-    ! findings_open "${PROJECT_DIR}/.swarm/reviews/${slug}.md" \
-      || out="triage .swarm/reviews/${slug}.md, then swarm.sh merge --head ${head} ${url} once every finding is declined"
-    echo "unmerged: ${slug} ${url}, exit: ${out}"
-  done < <(story_pr_rows)
-}
+# pr_lines — the lead's queue's lines for open story PRs, from the last heads pass's LEAD_PRS joined with the
+# board as it is now (as story_pr_rows joins them), so a poll makes no gh call: `conflict: <slug> <PR URL>,
+# exit: tell its builder to merge the base in` for one CONFLICTING with its base that stuck_lines did not
+# name this poll (STUCK_PRS), and `unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`
+# (or, when its findings file lists findings, `triage .swarm/reviews/<slug>.md, then swarm.sh merge --head
+# <sha> <PR URL> once every finding is declined`) for one reviewed, green, mergeable and left past
+# queue_minutes that no merge: line names and no swarm.sh merge is merging. A PR whose mergeable is UNKNOWN,
+# each story of a repo the pass could not read, and a due unmerged: line on a poll whose ps read failed keep
+# their lines from LEAD_SEEN. The binary's _pr-lines entry prints them (cmd/swarm/lead_lines.go; the rules
+# are internal/prqueue/prs.go's PRLines), and fails when its review_pass read fails, so lead_queue fails with it.
+# shellcheck disable=SC2086 # STUCK_PRS is PR URLs, a word each
+pr_lines() { binary_run _pr-lines ${STUCK_PRS}; }
 
 # LEAD_DROPPED: the open story PRs the merge queue dropped, as the last heads pass read them (queue_dropped_read).
 LEAD_DROPPED="${LEAD_DIR}/queue-dropped"
@@ -3990,6 +3933,7 @@ restack_lines() {
 # came back to it, since the last pass waits for the next. next's idle: lines (idle_warned) come before
 # no_agent_lines', read afresh each poll, so one goes once its dependency is in review or done; a poll
 # whose check fails keeps the ones the last poll saw.
+# It fails with the entry's status, too, when pr_lines' or main_red_lines' binary entry fails.
 lead_queue() {
   local f held tag line v keep="" holds shown slug prs seen=" "
   # A read that fails (a state file or story file that cannot be read, whose die ends only its $(...))
@@ -4029,10 +3973,11 @@ lead_queue() {
   review_idle_lines
   plan_lines
   stuck_lines
-  pr_lines
+  # A binary entry that fails fails the queue with its status, as a die in its bash did.
+  pr_lines || return
   queue_dropped_lines
   restack_lines
-  main_red_lines
+  main_red_lines || return
   reported_lines
   sign_blocked_lines
   unpushed_lines
@@ -4075,6 +4020,7 @@ stuck_lines() {
     elsif ($o =~ /^ok/ && ($F[1] eq "story" || $F[1] eq "escalate")) { $t{"S $F[2]"} = $e }
     elsif ($o =~ /^ok/ && $F[1] eq "agent") { $t{"A $F[2]"} = $e }
     END { print "$_ $t{$_}" for sort keys %t }' "${EVENTS_LOG}" 2>/dev/null)" || told=""
+  # shellcheck disable=SC2034 # read fills each of story_pr_rows' fields; stuck_lines reads neither ck nor opened
   while read -r slug url head mg ck opened kept; do
     [[ -n "${slug}" ]] || continue
     name=""
@@ -4161,32 +4107,10 @@ stuck_test_run() {
 # a run is going or due, `read .swarm/lead/fix-main-<short sha>.log, as no run wrote fix-main-<short sha>, then
 # fix <base> by hand` once every run failed, and `fix <base> by hand, as no fix-main story covers it yet` with
 # no row (a logged red whose story has left the board) or for a head red only on checks the base does not
-# require (skip). It reads events.tsv, those files and the board, never gh.
-main_red_lines() {
-  local sha repo base checks out f reds pick st
-  reds="$(red_mains)"; pick="$(main_red)"; pick="${pick%% *}"
-  while read -r sha repo base checks; do
-    [[ -n "${base}" ]] || continue
-    f="${BOARD}/stories/fix-main-${sha:0:7}.md"
-    if [[ ! -f "${f}" ]]; then
-      # No story yet: what main_red_fix wrote for this head this poll says why.
-      st="$(awk -v k="${repo} ${base} ${sha}" '$1 " " $2 " " $3 == k { print $8; exit }' "${LEAD_FIXES}" 2>/dev/null)" || st=""
-      if [[ "${st}" == failed ]]; then out="read .swarm/lead/fix-main-${sha:0:7}.log, as no run wrote fix-main-${sha:0:7}, then fix ${base} by hand"
-      elif [[ -n "${st}" && "${st}" != skip ]]; then out="wait for fix-main-${sha:0:7}, which a fix-main run is writing and next then names first"
-      else out="fix ${base} by hand, as no fix-main story covers it yet"; fi
-    elif [[ -n "$(get_fm "${f}" held_for)" ]] || is_escalated "${f}"; then out="fix-main-${sha:0:7} waits on the lead: handle its held: or escalated: line"
-    elif one_off_started "fix-main-${sha:0:7}" || [[ "$(fm "${f}" status)" == review ]]; then out="wait for fix-main-${sha:0:7}, whose build has started, to merge"
-    elif buildable_story "${f}"; then
-      if [[ -z "${pick}" || "${pick}" == "${sha}" ]]; then out="build fix-main-${sha:0:7}, which next names first"
-      else out="build fix-main-${sha:0:7}, which next names after fix-main-${pick:0:7}"; fi
-    else out="fix-main-${sha:0:7} is not one next builds: check its status and kind"; fi
-    echo "main-red: ${sha:0:7} ${repo} ${base} ($(ci_data <<< "${checks}")), exit: ${out}"
-  done < <(printf '%s\n' "${reds}"
-    # FILENAME, not FNR == NR: the first file may be empty.
-    awk 'FILENAME == ARGV[1] { if (NF) logged[$2 " " $3] = 1; next }
-      $4 == "red" && !(($1 " " $2) in logged) { c = ""; for (i = 6; i <= NF; i++) c = c " " $i; print $3 " " $1 " " $2 c }' \
-      <(printf '%s\n' "${reds}") "${LEAD_BASES}" 2>/dev/null)
-}
+# require (skip). It reads events.tsv, those files and the board, never gh. The binary's _main-red-lines entry
+# prints them (cmd/swarm/lead_lines.go; the rules are internal/prqueue/mainred.go's), given main_red's line and
+# then red_mains' rows on stdin, and fails when its ci_data read fails, so lead_queue fails with it.
+main_red_lines() { binary_run _main-red-lines <<< "$(main_red)"$'\n'"$(red_mains)"; }
 
 # main_red_fix — for each base head the last heads pass read red (LEAD_BASES) that no main-red covers (key_reds
 # live: none logged, or one a main-green has cleared), start `swarm.sh _fix-main <repo> <base> <sha>`
@@ -4523,6 +4447,7 @@ unpushed_lines() {
   now="$(date +%s)"
   while read -r slug at n; do
     [[ "${n}" == 0 ]] || continue
+    # shellcheck disable=SC2154 # assigned in another file
     (( now - at >= CFG_queue_minutes * 60 )) || continue
     f="${BOARD}/stories/${slug}.md"
     [[ -f "${f}" && "$(fm "${f}" status 2>/dev/null)" =~ ^(ready|review)$ ]] || continue

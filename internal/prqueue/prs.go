@@ -2,8 +2,9 @@ package prqueue
 
 // prs.go is bin/lib/lifecycle.sh's findings_open, story_pr_rows and pr_lines: the open story PRs the
 // last heads pass read (LEAD_PRS), joined with the board as it is now, and the lead's queue lines for
-// them, conflict: and unmerged:. Nothing runs it yet. It reads files through iface.Store and ps
-// through iface.AgentRunner, and is given the time.
+// them, conflict: and unmerged:. The binary's _pr-lines and _story-pr-rows entries run it
+// (cmd/swarm/lead_lines.go), and bash's pr_lines and story_pr_rows run those. It reads files through
+// iface.Store and ps through iface.AgentRunner, and is given the time.
 
 import (
 	"math"

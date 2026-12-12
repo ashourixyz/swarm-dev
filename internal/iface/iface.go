@@ -233,6 +233,9 @@ type Store interface {
 	// ReadFrom returns path's bytes past offset, none for an offset at or past its end. Its error
 	// wraps as ReadTail's does.
 	ReadFrom(path string, offset int64) ([]byte, error)
+	// Inode returns path's inode number, its symlinks followed, as perl's stat reads it, which no
+	// fs.FileInfo method gives. Its error wraps fs.ErrNotExist for a missing path.
+	Inode(path string) (uint64, error)
 	// WalkFiles returns each regular file under dir, at any depth, whose name ends in suffix, mapped
 	// to its mtime. dir is taken literally, and a dot name below it is skipped, as Python's recursive
 	// glob of **/*<suffix> skips it. Its error is the os error for a dir that cannot be listed.

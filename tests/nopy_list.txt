@@ -82,6 +82,9 @@ hook_stop_active python3 perl mktemp date
 hook_stop_agent python3 perl mktemp date
 next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
+pr_lines_body python3 awk sed perl curl
+story_pr_rows_body python3 awk sed perl curl
+main_red_lines_body python3 awk sed perl curl
 test_running_body python3
 login_expired_body python3
 bg_running_body python3

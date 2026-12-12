@@ -1,0 +1,7 @@
+# What the bash's plan_lines printed for each poll
+
+Each folder is one poll, as `record.sh`'s header describes it.
+`want` holds what the bash's plan_lines (bin/lib/lifecycle.sh, at commit f1135ba8) printed for it.
+The cases are those of tests/plan_lines_test.sh and tests/plan_names_test.sh, and a few more for the edges of each rule.
+`TestPlanLinesAsBash` in `plans_test.go` holds the Go to these files.
+Run `bash internal/prqueue/testdata/plans/record.sh` from the repo's root to record them again, while the bash is still there.

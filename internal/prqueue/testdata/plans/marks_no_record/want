@@ -1,0 +1,3 @@
+plan-missing: e critic ended without its output, exit: /swarm-dev:plan-epic e (it starts that agent again)
+plan-missing: h hld-lead ended without its output, exit: /swarm-dev:plan-hld h (it starts that agent again)
+plan-missing: g survey ended without its output, exit: /swarm-dev:plan-epic g (it starts that agent again)

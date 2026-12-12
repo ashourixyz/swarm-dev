@@ -1,0 +1,16 @@
+f 3600 proj/docs/epics/e.md x
+f 0 proj/.swarm/state/scope-e w:p9 survey-e\n
+f 0 proj/.swarm/e/survey.json {"summary":"s","facts":[]}\n
+f 1800 proj/.swarm/e/started/critic 
+f 1800 proj/.swarm/e/started/survey-e 
+f 0 proj/docs/hld/h.md x
+f 3600 proj/.swarm/h/base-rev 0123abc\n
+f 0 proj/.swarm/state/plan-h w:p3 survey-code\nw:p4 hld-lead\n
+f 1800 proj/.swarm/h/started/hld-lead 
+f 0 proj/.swarm/h/survey-code.json {"summary":"s","facts":[]}\n
+d 0 proj-wt/_board-plan-h
+f 3600 proj/docs/epics/g.md x
+f 3600 proj/docs/epics/k.md x
+f 1800 proj/.swarm/g/started/survey-g 
+f 1800 proj/.swarm/k/started/critic 
+f 0 proj/.swarm/k/critic.json {"findings":[]}\n
