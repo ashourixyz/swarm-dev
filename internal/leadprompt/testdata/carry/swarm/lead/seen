@@ -1,0 +1,1 @@
+prompt: a1 (login), exit: the user runs /login, then swarm.sh tell a1 resume <file>
