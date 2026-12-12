@@ -107,30 +107,41 @@ func Front(st iface.Store, path, stateDir string) (map[string]string, error) {
 // newline, as Go's does.
 var repoPrefix = regexp.MustCompile(`^([A-Za-z0-9._-]+): (.*)`)
 
-// splitTouches is touches' raw text cut at each comma outside parentheses, as entries does: the
-// parentheses and everything inside them dropped, and a ) with no ( before it read as none.
+// splitTouches is touches' raw text cut at each comma outside parentheses and quotes, as
+// split_touches does: the parentheses and everything inside them dropped, and a ) with no ( before
+// it read as none. An entry whose first character past its spaces is a " runs to the next ", which
+// a later " in raw must close: commas inside do not cut it, the two quotes are dropped, and the
+// closing one ends any parentheses left open inside. A " anywhere else, and every ', is text.
 func splitTouches(raw string) []string {
 	var parts []string
 	var cur strings.Builder
-	depth := 0
-	for i := 0; i < len(raw); i++ { // bytes: the three that matter are ASCII, inside no other character
-		switch c := raw[i]; {
-		case c == '(':
-			depth++
-		case c == ')':
-			depth = max(depth-1, 0)
-		case depth == 0 && c == ',':
+	depth, quoted, start := 0, false, true
+	lastQuote := strings.LastIndexByte(raw, '"')
+	for i := 0; i < len(raw); {
+		r, size := utf8.DecodeRuneInString(raw[i:]) // a rune, so a space of several bytes keeps start
+		switch {
+		case r == '"' && (quoted || start && i < lastQuote):
+			quoted, depth, start = !quoted, 0, false
+		case r == '(':
+			depth, start = depth+1, false
+		case r == ')':
+			depth, start = max(depth-1, 0), false
+		case depth == 0 && r == ',' && !quoted:
 			parts = append(parts, cur.String())
 			cur.Reset()
+			start = true
 		case depth == 0:
-			cur.WriteByte(c)
+			cur.WriteString(raw[i : i+size]) // the bytes, so one that is not UTF-8 stays as it was
+			start = start && isSpace(r)
 		}
+		i += size
 	}
 	return append(parts, cur.String())
 }
 
 // Entries is the (repo, file, part) of each entry in fm's touches, as entries does. The list's
-// brackets and the spaces around it go, and it is cut at each comma outside parentheses. A part may
+// brackets and the spaces around it go, and it is cut at each comma outside parentheses and outside
+// an entry written in double quotes (splitTouches), so "a.go:f, g" is one entry. A part may
 // start with a repo prefix (repo: file), else its repo is fm's repo. A part whose text before its
 // first colon has no / and no ., and is no file in its repo's checkout, is a further part of the
 // entry before: it keeps that entry's file, and its repo unless it has a prefix of its own. So
