@@ -144,7 +144,11 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # the files compare <head>...<second> does, each with the same status, old path and blob, and none that
 # compare <second>...<head> (the PR's own changes) lists. Else print those paths (five, then how many
 # more) and fail (1); a read that fails, or a list of 300 files or more, fails (3).
-# ci_gate queue <owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
+# ci_gate methods <owner/repo> — the method merge uses: squash when the repo allows it, else merge, else
+# rebase, else an empty line. A read that fails on the network (net_error's rule) is made again as
+# net_read makes one, NET_TRIES reads NET_WAITS apart; when the last fails there too it prints net_read's
+# "the read failed on the network after <n> tries: <line>" and exits NET_FAILED (5). Any other failure is 3.
+# ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
 # ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
 # <head> (<since>, epoch seconds before the enqueue), <seconds> of CI from when its own merge group
@@ -1864,9 +1868,13 @@ merge_pr() {
       [[ -z "${p}" ]] || merge_fail "held: ${url} changes a costs: line in ${p}; the user merges it" hold=money
     fi
   fi
-  method="$(gh repo view "${repo}" --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed \
-    | json "'squash' if d['squashMergeAllowed'] else 'merge' if d['mergeCommitAllowed'] else 'rebase' if d['rebaseMergeAllowed'] else ''")" \
-    || merge_fail "gh cannot read ${repo}'s merge methods"
+  # The repo's merge method (internal/merge/methods.go): its read is tried again on the network as
+  # net_read tries one, and NET_FAILED says every try failed there.
+  method="$(ci_gate methods "${repo}")" || {
+    rc=$?
+    [[ ${rc} -ne ${NET_FAILED} ]] || merge_fail "gh cannot read ${repo}'s merge methods: ${method}; run swarm.sh merge again"
+    merge_fail "gh cannot read ${repo}'s merge methods: ${method#error }"
+  }
   [[ -n "${method}" ]] || merge_fail "${repo} allows no merge method"
   # merge_admin = on: --admin skips every rule on the base, not only the review, so ci_gate admin
   # checks them first.
