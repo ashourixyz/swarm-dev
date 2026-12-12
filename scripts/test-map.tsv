@@ -118,7 +118,7 @@ internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_protecte
 # The board's HLD readers (internal/hld) and their _reader forms: grants_test.sh, merge_rules_test.sh,
 # merge_rules_who_test.sh and board_pr_test.sh drive item_hld and hld_grants through swarm.sh grants,
 # merge and board-pr; next_test.sh, plan_hld_test.sh and idle_epic_test.sh drive hld_due, epics_last and
-# staged_draft through next; no_agent_test.sh counts granted_merge's starts; nopy_test.sh runs
+# staged_draft through next; no_agent_test.sh drives no_agent_granted; nopy_test.sh runs
 # fx_reader_hld_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor.
 internal/hld/** cmd/swarm/reader_hld*.go	tests/grants_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/board_pr_test.sh tests/next_test.sh tests/plan_hld_test.sh tests/idle_epic_test.sh tests/no_agent_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The list readers' forms (slug_list's, fm_list's and story_deps' Go) and the rules they run: reader_lists_test.sh
@@ -276,6 +276,12 @@ cmd/swarm/lead_plans*.go internal/prqueue/stops*.go internal/prqueue/plans*.go i
 # The lead queue's PR lines in Go (internal/prqueue): nothing runs them yet, so their own Go tests, over
 # testdata/ that the bash recorded, are what tests them, and go-checks runs those. The Go row's tests are its floor.
 internal/prqueue/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait --lead's no-agent:, step-up failed:, no-review: and unsent brief: lines, which wait --lead, status and next
+# run through the binary's _no-agent-lines, _no-agent-exit, _no-agent-granted, _review-restart-try and
+# _unsent-lines (no_agent.go): the rules in internal/noagent and internal/leadagents' unsent.go, and the recordings
+# their Go tests replay. The tests drive them through those commands, review's handover and the body fixtures
+# nopy_test.sh runs. The Go row's tests are its floor.
+cmd/swarm/no_agent*.go internal/noagent/** internal/leadagents/unsent*.go	tests/no_agent_test.sh tests/wait_lead_test.sh tests/wait_lead_lines_test.sh tests/wait_lead_agents_test.sh tests/wait_lead_review_test.sh tests/unsent_brief_test.sh tests/events_tail_lead_test.sh tests/next_test.sh tests/stuck_work_watch_test.sh tests/review_handoff_gaps_test.sh tests/lead_starts_test.sh tests/escalate_ladder_test.sh tests/review_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The lead queue's agent lines and the queue itself in Go (internal/leadagents): nothing runs them yet, so
 # their own Go tests, over testdata/ that the bash recorded, are what tests them, and go-checks runs those.
 # The Go row's tests are its floor.
@@ -288,10 +294,6 @@ internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh t
 # (snapshot_test.go, over testdata/), which go-checks runs, holds the bash's answers, so the floor is the tests
 # that read every Go file by a glob.
 internal/boardsnap/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The no-agent and no-review folds over events.tsv (internal/noagent), which nothing runs yet: its Go test
-# (events_test.go, over testdata/events/), which go-checks runs, holds the bash's answers, so the floor is the
-# tests that read every Go file by a glob.
-internal/noagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it, and
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.

@@ -1149,7 +1149,7 @@ review_words() {
 # that no review starts for it. A PR in another repo than the worktree's origin is refused as one no
 # review agent can review, and the binary's _unreviewed records it in .swarm/unreviewed/<slug> for
 # the conductor's report (cmd/swarm/unreviewed.go). Not for $(...): main
-# logs its die's message, which no_review_events reads.
+# logs its die's message, which internal/noagent's ReviewEvents reads.
 review_at_head() {
   local at line rc
   review_words "$1" "${3:-}"

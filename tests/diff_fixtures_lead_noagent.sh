@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_noagent.sh — tests/diff_run.sh's fixtures for the lines wait --lead prints about a story no
 # agent works on (bin/lib/lifecycle.sh's no_agent_lines): no-agent: (a ready story's restart and hold-only
-# exits, a review story's merge and review-agent exits), step-up failed:, and no_review_line's no-review:, and
+# exits, a review story's merge and review-agent exits), step-up failed:, and its no-review: lines, and
 # the cases where each must stay quiet (a PR held for the user, a tell pending, a step-up running, an upgrade
 # running, a review round under way, herdr's list or ps failing). Two read the same lines through status's
 # No agent rows (no_agent_from) and next's no-agent step. Each fixture is a project built by
@@ -44,7 +44,7 @@ na_marker() {
   mkdir -p "${P}/.swarm/briefs"
   { echo "stall opus opus code"; echo "pid $2"; [[ -z "${3:-}" ]] || echo closed; } > "${P}/.swarm/briefs/$1.step-up"
 }
-# na_brief <slug> <PR URL> — review-<slug>'s brief, whose first line names its PR (review_brief_url).
+# na_brief <slug> <PR URL> — review-<slug>'s brief, whose first line names its PR (internal/noagent's ReviewBriefURL).
 na_brief() {
   mkdir -p "${P}/.swarm/briefs"
   printf 'Review %s, the PR of story %s, for o/r.\n' "$2" "$1" > "${P}/.swarm/briefs/review-$1.md"
@@ -168,7 +168,7 @@ fx_lead_noagent_review_two() {
   na_handed na-two "${LP_URL}" "${LP_URL2}"
   lp_reviewed na-two "${LP_H}"
 }
-# The same PR held for the user by another story's costs: money (no_agent_theirs, pr_held): no no-agent:
+# The same PR held for the user by another story's costs: money (internal/noagent's Theirs, pr_held): no no-agent:
 # line for it.
 fx_lead_noagent_held_money() {
   lp_project "merge = agent"
@@ -210,7 +210,7 @@ fx_lead_noagent_granted_after() {
 
 # --- the quiet cases: something answers for the story.
 
-# A tell to its builder pending in ps (no_agent_busy): no no-agent: line.
+# A tell to its builder pending in ps (internal/noagent's Busy): no no-agent: line.
 fx_lead_noagent_tell_pending() {
   lp_project
   na_closed na-t
@@ -229,7 +229,7 @@ fx_lead_noagent_upgrade() {
 
 # --- step-up failed: lines (a ready story's .step-up marker).
 
-# The marker's step-up still runs (step_up_running): no line.
+# The marker's step-up still runs (internal/noagent's StepUpRunning): no line.
 fx_lead_noagent_stepup_runs() {
   lp_project
   na_closed na-sr; na_marker na-sr 4300
@@ -249,7 +249,7 @@ fx_lead_noagent_stepup_closed() {
   na_live na-sc w:b1 na-so w:b2
 }
 
-# --- no-review: lines (no_review_line), each with its builder listed, so no no-agent: line comes first.
+# --- no-review: lines, each with its builder listed, so no no-agent: line comes first.
 
 # A start that failed naming its PR: the review-agent exit for that PR.
 fx_lead_noagent_review_failed() {

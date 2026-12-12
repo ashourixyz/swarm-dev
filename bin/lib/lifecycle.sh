@@ -960,7 +960,7 @@ step_up() {
   fi
   STEP_UP_CLOSED=1
   # The old builder is gone: the marker says so, and a pane herdr lists under its name from here is
-  # the new rung's (step_up_closed).
+  # the new rung's (the binary's _no-agent-lines reads that closed line).
   step_up_marker "${b}.step-up" "${trigger} ${from} ${to} ${role}${reads:+ ${reads}}" closed
   start_rung "${slug}"
 }
@@ -1027,7 +1027,7 @@ step_up_resume() {
 # swarm.sh's pid, then `closed` once the old builder is closed. While that process runs, the step-up
 # is under way; once it is gone and the marker is still there, the step-up failed (no_agent_lines
 # prints `step-up failed:`), and with `closed` a pane herdr lists under the builder's name is the new
-# rung's, not the old builder (step_up_closed).
+# rung's, not the old builder (_no-agent-lines reads it).
 step_up_marker() {
   { printf '%s\npid %s\n' "$2" "$$"; [[ -z "${3:-}" ]] || echo closed; } > "$1.tmp" && mv "$1.tmp" "$1"
 }
@@ -3511,7 +3511,7 @@ restack_lines() {
 # after closing its builder, `no-agent: <slug>, exit: <exit>` for a started story no agent works
 # on, and `no-review: <slug> <pr>, exit: ...` for one whose review agent never started or went. Those read the poll's herdr list (lead_agents) and one ps, and write a `no-agent <slug>`
 # events.tsv line for a story whose missing agent no event explains yet, and start again a review agent
-# whose start was cut short with tries left (no_review_line's restart). Then stop_lines' `stopped: <slug>
+# whose start was cut short with tries left (review_restart). Then stop_lines' `stopped: <slug>
 # (<note>), exit: ...` for a review agent's stop note no running conductor has, off the same list, review_idle_lines'
 # `review-idle: <slug> ...` for a review agent idle past stall_minutes with no review file, and plan_lines'
 # `planned: <epic> (<names> done), exit: ...` for a plan swarm whose agents have all written their output and
@@ -4563,157 +4563,17 @@ lead_agents() {
 
 # NO_AGENT_STARTS: the commands whose ok line starts an agent on a story, and whose failed line is a start
 # that failed. NO_AGENT_ASKS: the commands that, while one runs for a slug, may start or answer its agent
-# (a tell pending). Each answers with its own events.tsv line, written when it exits.
+# (a tell pending). Each answers with its own events.tsv line, written when it exits. The binary reads
+# NO_AGENT_STARTS from its frame, and no_agent_lines hands it NO_AGENT_ASKS.
+# shellcheck disable=SC2034 # binary_run hands it to the binary as SWARMDEV_NO_AGENT_STARTS
 NO_AGENT_STARTS="story escalate agent step-up _step-up restart review-agent"
 NO_AGENT_ASKS="tell story review-agent step-up _step-up restart agent"
-# NO_AGENT_LIVE: the agent names the poll's herdr list shows in panes this project opened (no_agent_lines).
-NO_AGENT_LIVE=""
 
 # no_agent_name <var> <name> — set <var> to agent_name <name>, with no subshell for a name that is
 # already one: the poll names every ready story twice.
 no_agent_name() {
   if [[ "$2" =~ ^[a-z][a-z0-9_-]*$ && ${#2} -le ${AGENT_NAME_MAX} ]]; then printf -v "$1" '%s' "$2"
   else printf -v "$1" '%s' "$(agent_name "$2")"; fi
-}
-
-# no_agent_events <slug name review-name epic>... — per slug (epic - for none), from one read of
-# events.tsv in order: "<slug> <build> <event> <name> <review-name>". build is 1 when a builder's ok start
-# is newer than its last ok close, - when the slug has no start line at all (never started), else 0.
-# An ok upgrade line (its target the epic, backlog, or - for every agent) restarted its agents, so it
-# counts as a start for the stories in its scope, but never clears a reopen: it restarts only running
-# agents, and a reopened story's builder was not one. event is the time of the newest event that
-# explains why no agent is there (an ok close of the builder or review agent, a failed start, a
-# no-agent line) when no sign of a live agent (an ok start, an ok tell) and no hold line came after it,
-# else -. A slug whose newest reconcile reopen (its PR
-# closed unmerged) has no ok start after it is left out: unblock --startable names it for the lead from
-# that reopen being its last event, which a lead-woken, no-agent or hold line would hide.
-no_agent_events() {
-  local log="${EVENTS_LOG}"
-  [[ -f "${log}" ]] || log=/dev/null   # BSD awk stops at a missing file before its END
-  awk -F'\t' -v rows="$*" -v starts=" ${NO_AGENT_STARTS} " "${EVENT_OUTCOME_AWK}"'
-    BEGIN {
-      n = split(rows, w, " ")
-      # A close names the review agent in full (review-<slug>), herdr and agent lines by its cut name.
-      for (i = 1; i + 3 <= n; i += 4) {
-        own[w[i]] = own[w[i + 1]] = own[w[i + 2]] = own["review-" w[i]] = w[i]
-        rev[w[i + 2]] = rev["review-" w[i]] = 1; order[++k] = w[i]; name[w[i]] = w[i + 1]; rname[w[i]] = w[i + 2]
-        epic[w[i]] = w[i + 3]
-      }
-    }
-    { o = outcome($5) }
-    NF == 5 && $2 == "upgrade" && o ~ /^ok/ {
-      for (x in epic) if ($3 == "-" || $3 == epic[x] || ($3 == "backlog" && epic[x] == "-")) ev[x] = ""
-      next
-    }
-    NF == 5 && ($3 in own) {
-      s = own[$3]; c = $2; sub(/:.*/, "", c); ok = o ~ /^ok/
-      if ($2 == "step-up:failed") ev[s] = $1
-      else if (index(starts, " " c " ")) {
-        if (!($3 in rev)) tried[s] = 1
-        if (!ok) ev[s] = $1
-        else { ev[s] = ""; reo[s] = 0; if (c != "review-agent" && !($3 in rev)) build[s] = 1 }
-      } else if (c == "close") {
-        if (ok) { ev[s] = $1; if (!($3 in rev)) build[s] = 0 }
-      } else if ($2 == "reconcile" && o == "ok (reopened)") reo[s] = 1
-      else if ($2 == "no-agent") ev[s] = $1
-      else if ((c == "tell" && ok) || $2 == "hold") ev[s] = ""
-    }
-    END { for (i = 1; i <= k; i++) { s = order[i]; if (!reo[s]) print s, (tried[s] ? build[s] + 0 : "-"), (ev[s] == "" ? "-" : ev[s]), name[s], rname[s] } }' \
-    "${log}" 2>/dev/null || true
-}
-
-# no_agent_busy <slug> <name> <urls> — true while a process runs that answers for <slug> though no agent
-# is listed: a tell pending (a swarm.sh NO_AGENT_ASKS command naming <slug> or its builder's <name>) or a
-# `swarm.sh wait-pr` or `swarm.sh merge` on one of <urls>. Reads NO_AGENT_PS, one `ps` read, and only matches it:
-# a command line may hold a token, so none is ever printed.
-no_agent_busy() {
-  awk -v s="$1" -v n="$2" -v urls=" $3 " -v asks=" ${NO_AGENT_ASKS} " '{
-    m = split($0, w, " ")
-    for (i = 1; i < m; i++) {
-      if (w[i] !~ /(^|\/)swarm\.sh$/) continue
-      for (j = i + 2; j <= m; j++)
-        if ((index(asks, " " w[i + 1] " ") && (w[j] == s || w[j] == n)) || ((w[i + 1] == "wait-pr" || w[i + 1] == "merge") && index(urls, " " w[j] " "))) { f = 1; exit }
-    } } END { exit !f }' <<< "${NO_AGENT_PS}"
-}
-
-# no_review_events <slug review-name>... — per slug with a review start on record since its newest ok
-# `story` start or reopen, from one read of events.tsv: "<slug> <ok> <url> <under> <wrote>". ok is 1 when
-# the newest `review-agent <slug>` line is ok, else 0. An ok `review-agent:next` line (review-<slug>'s next
-# round, run in its own session) counts as an ok start: the review agent owns the PR again, so a findings
-# tell before it says nothing about this round, and the brief on record is the one that agent started
-# with. A failed one started no round and changes nothing. url is the PR URL a failed line's message names,
-# when review_agent took it as one (never from its "is not a PR URL" refusal), else -. under is 1 when a round is under way by the
-# events: a findings round came after that line (the builder fixing what it was told: a findings tell
-# that is ok or that herdr sent, or a findings step-up, as review_rounds counts them, but not its refused
-# --recheck, which leaves the builder nothing to fix), or that line is a
-# start refused because the builder is still at work (its worktree not at the PR's head, or with
-# uncommitted changes) with a findings round on record. wrote is 1 when that start wrote
-# .swarm/briefs/review-<slug>.md: an ok one, or one that failed after the brief (review_start_failed's
-# messages, or its mktemp), else 0: a preflight that fails leaves an earlier attempt's brief. A refusal that leaves an earlier ok start of this build, not closed since, in place
-# (review-<slug> still reviewing, or its name still held: free_agent_name's refusals name it) changes
-# nothing; with no such start, the name is held by something else, and the refusal is a failed start. A
-# refusal of a head whose findings file passes it changes nothing either, whatever came before it. A slug whose
-# ok start an ok close of review-<slug> (full or cut name) followed is left out: the close is the
-# conductor's own act.
-no_review_events() {
-  local log="${EVENTS_LOG}"
-  [[ -f "${log}" ]] || log=/dev/null   # BSD awk stops at a missing file before its END
-  awk -F'\t' -v rows="$*" -v q="'" "${EVENT_OUTCOME_AWK}"'
-    BEGIN {
-      n = split(rows, w, " "); pr = "https://[^ " q "]*/pull/[0-9]+"
-      for (i = 1; i + 1 <= n; i += 2) { me[w[i]] = 1; rn[w[i]] = w[i + 1]; rv[w[i + 1]] = rv["review-" w[i]] = w[i]; order[++k] = w[i] }
-    }
-    NF != 5 { next }
-    { o = outcome($5) }
-    ($3 in me) && (($2 == "story" && o ~ /^ok/) || ($2 == "reconcile" && o == "ok (reopened)")) {
-      s = $3; on[s] = 0; told[s] = 0; next
-    }
-    ($3 in me) && ($2 == "review-agent" || ($2 == "review-agent:next" && o ~ /^ok/)) {
-      s = $3; ok1 = o ~ /^ok/
-      if (!ok1 && on[s] && ok[s] && !shut[s] && (index(o, " is still reviewing ") || index(o, rn[s] ": ") == 1 || index(o, "review-" s ": ") == 1)) next
-      # A refusal of a head that passed its review starts nothing and leaves that review in place.
-      if (!ok1 && index(o, "review-agent: ") == 1 && index(o, " is a pass of ")) next
-      on[s] = 1; ok[s] = ok1; shut[s] = 0; url[s] = "-"; after[s] = 0
-      wrote[s] = ok1 || o == "review-agent: mktemp failed; nothing was started" ||
-        index(o, "review-agent: review-" s " did not start") == 1 || index(o, "review-agent: review-" s q "s start was unclear") == 1 ||
-        index(o, "review-agent: review-" s " took its brief") == 1
-      atwork[s] = !ok1 && (o ~ /worktree is at .*, not the PR.s head/ || o ~ /worktree has uncommitted changes/)
-      # Only a URL review_agent took as one: every message but its "is not a PR URL" refusal names
-      # a URL that passed its check.
-      if (!ok1 && !index(o, " is not a PR URL") && match(o, pr))
-        url[s] = substr(o, RSTART, RLENGTH)
-      next
-    }
-    # A findings round, counted as review_rounds counts it: a tell that is ok or that herdr sent, or a
-    # findings step-up, whose brief carried the findings in place of a tell. A --recheck refused with a
-    # full round due, which review_rounds counts too, is left out: the builder has nothing to fix, and
-    # the review agent runs that round itself (--next), so with it gone no review is under way.
-    ($3 in me) && ((($2 == "tell" || $2 == "tell:findings") && (o == "ok" || o ~ /herdr sent it the brief/)) ||
-      ($2 == "escalate" && o ~ /^ok \(findings-[0-9]+:/)) { told[$3] = 1; after[$3] = 1; next }
-    ($3 in rv) && $2 ~ /^close(:|$)/ && o ~ /^ok/ { shut[rv[$3]] = 1 }
-    END {
-      for (i = 1; i <= k; i++) {
-        s = order[i]
-        if (on[s] && !(ok[s] && shut[s])) print s, ok[s] + 0, url[s], (after[s] || (atwork[s] && told[s])) ? 1 : 0, wrote[s] + 0
-      }
-    }' "${log}" 2>/dev/null || true
-}
-
-# review_brief_url <slug> — the PR URL on the first line of .swarm/briefs/review-<slug>.md (review_brief
-# writes `Review <PR URL>, the PR of story <slug>, ...`), or nothing.
-review_brief_url() {
-  sed -n '1s/^Review \(https:[^ ,]*\), the PR of story .*/\1/p' "${PROJECT_DIR}/.swarm/briefs/review-$1.md" 2>/dev/null || true
-}
-
-# no_review_pr <slug> <wrote> <prs> — the PR a review of <slug> is for, when no failed start named one:
-# the URL on the first line of .swarm/briefs/review-<slug>.md when the newest start wrote that brief
-# (<wrote> 1), else <prs> when it holds one URL, else nothing: a preflight that failed cannot be tied
-# to an earlier attempt's brief, and with several PRs, not to one of them.
-no_review_pr() {
-  local u=""
-  [[ "$2" != 1 ]] || u="$(review_brief_url "$1")"
-  [[ -n "${u}" || "$3" == *" "* ]] || u="$3"
-  printf '%s' "${u}"
 }
 
 # review_restart_try <slug> — whether a review-agent start of <slug> was cut short, from events.tsv since
@@ -4724,30 +4584,16 @@ no_review_pr() {
 # no outcome, so it may have sent the brief; else nothing. The tries spent are the highest try number
 # on record, since each try takes the next: a restart's own command logs its try again, so a count of
 # lines would count that try twice, and a restart line always raises the number, so the restarts stop.
-review_restart_try() {
-  local log="${EVENTS_LOG}"
-  [[ -f "${log}" ]] || return 0
-  awk -F'\t' -v s="$1" -v max="${STARTS_PER_REVIEW}" "${EVENT_OUTCOME_AWK}"'
-    function num(t) { sub(/.*\(try /, "", t); sub(/ of .*/, "", t); return t + 0 }
-    NF != 5 || $3 != s { next }
-    { o = outcome($5) }
-    ($2 == "story" && o ~ /^ok/) || ($2 == "reconcile" && o == "ok (reopened)") || ($2 == "review-agent" && o ~ /^ok/) {
-      hi = 0; go = 0; open = 0; next
-    }
-    $2 == "review-agent:try" && o ~ /^\(try [0-9]+ of [0-9]+\) started$/ { n = num(o); if (n > hi) hi = n; open = n; next }
-    $2 == "review-agent:restart" && o ~ /^started \(try [0-9]+ of [0-9]+\)$/ { n = num(o); if (n > hi) hi = n; go = 1; open = 0; next }
-    $2 != "review-agent" || o == "interrupted" { next }
-    o ~ / \(try [0-9]+ of [0-9]+\)$/ { n = num(o); if (n > hi) hi = n; go = 1; open = 0; next }
-    { go = 0; open = 0 }
-    END { if (open) print "unclear", open; else if (go && hi < max) print "restart", hi + 1 }' "${log}" 2>/dev/null || true
-}
+# The binary's _review-restart-try entry prints it (cmd/swarm/no_agent.go; the rule is internal/noagent's
+# RestartTry), and fails with one line on stderr when events.tsv is a file it cannot read.
+review_restart_try() { binary_run _review-restart-try "$1" "${STARTS_PER_REVIEW}"; }
 
 # review_restart <slug> <PR URL> <try> — wait --lead's restart of review-<slug> at try <try>: log it first
 # (review-agent:restart, which review_restart_try counts, so a restart killed before its own line still
 # spends its try), then run swarm.sh review-agent detached, as upgrade_detach runs its worker, pinned to
 # this project, with SWARM_START_TRY for its first try and its output in .swarm/lead/review-<slug>.restart.
 # The poll runs inside lead_queue's $(...): every stream of the child is a file, so the poll never waits
-# on it, and while it runs no_agent_busy keeps the next poll quiet. Two polls can overlap while a new
+# on it, and while it runs the binary's busy check keeps the next poll quiet. Two polls can overlap while a new
 # wait --lead takes over, and the second's ps read may come before the first's start. So it holds <slug>'s
 # restart lock (mkdir, tried once), and under it starts nothing while the last restart's pid, in
 # .swarm/lead/review-<slug>.restart.pid, is alive, or unless review_restart_try still says this try: the
@@ -4767,52 +4613,6 @@ review_restart() {
   fi
   rmdir "${lock}" 2>/dev/null || true
   return "${rc}"
-}
-
-# no_review_line <slug> <fields> <prs repo> [record] — `no-review: <slug> <pr>, exit: swarm.sh review-agent
-# <slug> <pr>, or the fallback reviewer` for a story whose review agent never started or started and
-# went (no_agent_lines' review case), from <fields>, its no_review_events line past the slug, and the
-# poll's NO_AGENT_LIVE list and NO_AGENT_PS. Nothing while a round is under way: review-<slug> listed,
-# a round the events show (no_review_events' under), or a process that answers for the story: a tell,
-# a start, or a wait-pr or merge on its PR, on prs:, or on its review brief's (no_agent_busy). Nothing either for an ok start with no
-# .swarm/reviews/<slug>.head, or with a findings file that passes on that head (review_pass). A URL a
-# failed line names counts only when <prs> is empty or holds it. With no PR known, the exit finds it
-# first, as no_agent_exit's does. A start cut short (review_restart_try) takes its PR from its brief
-# when that names one, over prs: and the rest: its command wrote that brief. With record (wait --lead's poll), one with
-# tries left and a PR is started again at its next try (review_restart), and the line says
-# ` (started <N> of STARTS_PER_REVIEW)` after the PR; next and status only read. A try cut off
-# mid-start is never started again: its line says so and names the lead's check.
-no_review_line() {
-  local slug="$1" ok url under wrote prs repo rname f="${PROJECT_DIR}/.swarm/reviews/$1.md" head origin what n brief note="" check=""
-  read -r ok url under wrote <<< "$2"; read -r repo prs <<< "$3"
-  [[ "${repo}" != - ]] || repo=""
-  no_agent_name rname "review-${slug}"
-  ! grep -qxF -e "${rname}" <<< "${NO_AGENT_LIVE}" || return 0
-  [[ "${under}" == 0 ]] || return 0
-  if [[ "${ok}" == 1 ]]; then
-    [[ -s "${f%.md}.head" ]] || return 0
-    head="$(cat "${f%.md}.head")"
-    ! review_pass "${slug}" "${head}" || return 0
-  fi
-  [[ "${url}" == - || -z "${prs}" || " ${prs} " == *" ${url} "* ]] || url=-
-  [[ "${url}" != - ]] || url="$(no_review_pr "${slug}" "${wrote}" "${prs}")"
-  # A wait-pr or merge on the PR of any earlier start of this review answers for the story too.
-  ! no_agent_busy "${slug}" "${rname}" "${prs} ${url} $(review_brief_url "${slug}")" || return 0
-  read -r what n <<< "$(review_restart_try "${slug}")"
-  # A start cut short wrote its brief before its first try, so the brief names its PR, whatever prs: holds.
-  [[ -z "${what}" ]] || { brief="$(review_brief_url "${slug}")"; [[ -z "${brief}" ]] || url="${brief}"; }
-  if [[ "${what}" == restart && -n "${url}" && "${4:-}" == record ]]; then
-    ! review_restart "${slug}" "${url}" "${n}" || note=" (started ${n} of ${STARTS_PER_REVIEW})"
-  elif [[ "${what}" == unclear ]]; then
-    note=" (try ${n} of ${STARTS_PER_REVIEW} was cut off mid-start and may have sent the brief)"
-    check="check that no pane holds review-${slug} (swarm.sh status, then swarm.sh tidy for an empty one), then "
-  fi
-  if [[ -z "${url}" ]]; then
-    origin="$(git -C "$(repo_dir "${repo}")" remote get-url origin 2>/dev/null)" || origin="<its repo's origin>"
-    echo "no-review: ${slug}${note}, exit: ${check}gh pr list -R ${origin} --head story/${slug}, then swarm.sh review-agent ${slug} <PR URL>, or the fallback reviewer"
-    return 0
-  fi
-  echo "no-review: ${slug} ${url}${note}, exit: ${check}swarm.sh review-agent ${slug} ${url}, or the fallback reviewer"
 }
 
 # pr_words <prs value> — a prs: value's URLs, space-separated: split on spaces and commas as pr_stories
@@ -4884,17 +4684,6 @@ stories_fm() {
   return "${rc}"
 }
 
-# no_agent_theirs <slug> <status> <prs> — true for a story in review that is the user's to merge: a PR
-# held for their merge (pr_held, as costs_tag asks, on prs: split on commas too), or the story's own
-# costs: or its parents' (money_walk), which also holds one whose prs: is still empty.
-no_agent_theirs() {
-  local u
-  [[ "$2" == review ]] || return 1
-  [[ -z "$(money_walk "$1")" ]] || return 0
-  for u in $3; do [[ -z "$(pr_held "${u}")" ]] || return 0; done
-  return 1
-}
-
 # no_agent_exit <slug> — what the lead does for a no-agent: line, never an unpinned merge. A ready story:
 # `swarm.sh restart <slug>` (restart_build), or `swarm.sh hold <slug> <reason>`; only the hold when
 # restart would refuse it as no_agent_lines lets it through: held_by:, no worktree (a branch left), or no
@@ -4904,32 +4693,16 @@ no_agent_theirs() {
 # <slug> <pr>` for each. A story in review with no PR URL: find it by hand in the story's repo (gh pr
 # list -R <its origin> --head story/<slug>, as open_pr asks), then the review-agent exit; hold takes
 # only a ready story, so it is never that.
-no_agent_exit() {
-  local f="${BOARD}/stories/$1.md" head u prs src out="" url
-  prs="$(story_prs "${f}")"
-  if [[ "$(fm "${f}" status)" != review ]]; then
-    if [[ -z "$(get_fm "${f}" held_by)" && -n "$(builder_model "$1")" ]] && src="$(repo_dir "$(fm "${f}" repo)")" \
-       && [[ -d "$(worktree_for "${src}" "$1")" ]]; then
-      echo "swarm.sh restart $1, or swarm.sh hold $1 <reason>"
-    else echo "swarm.sh hold $1 <reason>"; fi
-    return 0
-  fi
-  if [[ -z "${prs}" ]]; then
-    url="$(git -C "$(repo_dir "$(fm "${f}" repo)")" remote get-url origin 2>/dev/null)" || url="<its repo's origin>"
-    echo "gh pr list -R ${url} --head story/$1, then swarm.sh review-agent $1 <PR URL>"; return 0
-  fi
-  head="$(sed -n 's/^head: *//p' "${PROJECT_DIR}/.swarm/reviews/$1.md" 2>/dev/null | head -1)"
-  if [[ "${head}" =~ ^[0-9a-f]{40}$ && "${prs}" != *" "* ]] && review_pass "$1" "${head}"; then
-    echo "swarm.sh merge --head ${head} ${prs}"; return 0
-  fi
-  for u in ${prs}; do out+="${out:+, then }swarm.sh review-agent $1 ${u}"; done
-  echo "${out}"
-}
+# The binary's _no-agent-exit entry prints it (cmd/swarm/no_agent.go; the rule is internal/noagent's Exit). It
+# asks bash for builder_model and review_pass (_lead-reads), and reads one that fails as no value, which
+# gives the hold or the review-agent exit, never a restart or a merge, and says so on stderr.
+no_agent_exit() { binary_run _no-agent-exit "$1"; }
 
-# no_agent_granted <slug> — true when the agreed HLD over the story grants merge (granted_merge):
-# under merge = human the lead, not the user, merges its PR once it is reviewed, so a review agent gone
-# leaves it unreviewed with no one to act.
-no_agent_granted() { [[ -n "$(granted_merge "$1")" ]]; }
+# no_agent_granted <slug> — true when the agreed HLD over the story grants merge: the binary's
+# _no-agent-granted (cmd/swarm/no_agent.go), over the item-grants reader granted_merge runs. Under
+# merge = human the lead, not the user, merges its PR once it is reviewed, so a review agent gone
+# leaves it unreviewed with no one to act. A grants: that cannot be read grants nothing.
+no_agent_granted() { binary_run _no-agent-granted "$1"; }
 
 # granted_merge <slug>... — each of these stories whose agreed HLD (item_hld) grants merge
 # (hld_grants), one slug a line in their order: the binary's _reader item-grants, started once for
@@ -4952,169 +4725,37 @@ granted_merge() {
 # or, for a slug with a start line, its worktree or story/<slug> branch, build_exists); not in the
 # scope of an upgrade running here (upgrade_holder), which stops and restarts agents; no pane this
 # project opened (own_panes) listed under its builder's or review-<slug>'s name; no tell pending and no
-# wait-pr or merge on its PR (no_agent_busy); and, for a ready story, no .swarm/briefs/<slug>.step-up
-# marker. It prints one only when an event explains the agent's absence (no_agent_events); with record
+# wait-pr or merge on its PR in ps; and, for a ready story, no .swarm/briefs/<slug>.step-up
+# marker. It prints one only when an event in events.tsv explains the agent's absence; with record
 # set, a story with none gets a `no-agent <slug>` events.tsv line, so the next poll prints it, and
-# no_review_line may start a review agent again (its restart of a start cut short). A hold
+# its no-review: line may start a review agent again (review_restart, for a start cut short). A hold
 # line answers the alert until a new event: the next poll writes one. A ready story with a .step-up
 # marker gets `step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>` instead, unless its
-# step-up still runs (step_up_running), or a pane is listed under its builder's name while the marker
-# does not say the old builder was closed (step_up_closed). Each story with a build record, whether
-# its builder is listed or not, also gets no_review_line's `no-review:` line when its review agent
-# never started or started and went (no_review_events): a build a close cleared has no PR to review.
-# Under merge = human, a story in review whose HLD grants merge (granted_merge, read once for every such
-# story, after the cheaper checks) gets that no-review: line only once its builder's build ended (an ok
+# step-up still runs (the pid its marker names), or a pane is listed under its builder's name while the
+# marker does not say the old builder was closed (its `closed` line). Each story with a build record,
+# whether its builder is listed or not, also gets `no-review: <slug> <pr>, exit: swarm.sh review-agent
+# <slug> <pr>, or the fallback reviewer` when its review agent never started or started and went: a
+# build a close cleared has no PR to review.
+# Under merge = human, a story in review whose HLD grants merge (no_agent_granted's read, made once for
+# every such story, after the cheaper checks) gets that no-review: line only once its builder's build ended (an ok
 # close after its newest start): its builder's close after the handover (swarm.sh review, then close)
 # is the normal path, and the lead's merge: item covers the PR. A builder started again since, to fix
 # a later review's findings, and gone with no close still gets its no-agent: line.
-# Cost: the poll's herdr list (lead_agents, read here when the poll has none); every story's front
-# matter in one pass (stories_fm), the review stories' epic chains and HLDs under merge = human in one
-# start of the binary (granted_merge), events.tsv once (no_agent_events), then once more
-# (no_review_events) for the stories with a build record, and once more for each that reaches its
-# no-review: line (review_restart_try); per story only for one that passed those: its
-# costs: walk (a review story), git (a start line but no current builder, or no-review: with no PR
-# known), then herdr's JSON and one ps once a started story or a marker is left. No gh. A caller that holds herdr's list (no_agent_from) hands it in
-# instead, in LEAD_AGENTS and LEAD_AGENTS_OK with LEAD_AGENTS_READ set, so it runs from outside a herdr
-# pane too. Prints nothing and returns 2 when it could not check: no herdr list (outside a pane,
-# unless a caller handed it one), or herdr's list, its JSON or ps failed. Returns 0 once it has checked,
-# with or without lines.
-no_agent_lines() {
-  local live slug st kind held kept e repo prs rows="" data="" built="" build ev src name rname up="" d marked="" revs="" rv fields said="" revonly="" handed=""
-  local fmrows g granted=" " ask=()
-  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  [[ -n "${LEAD_AGENTS_OK}" ]] || return 2
-  if [[ -f "${UPGRADE_PID}" ]] && up="$(upgrade_holder)"; then up="${up%% *}"; else up=""; fi
-  # stories_fm prints the stories it can read, and says on stderr which it cannot.
-  fmrows="$(stories_fm status kind held_for kept epic repo prs)" || true
-  # Under merge = human, the review stories that pass the cheaper checks below: their HLDs' merge
-  # grants in one granted_merge, so a poll starts the binary once for them all.
-  # shellcheck disable=SC2154 # CFG_merge is assigned in another file
-  if [[ "${CFG_merge}" != agent ]]; then
-    while IFS=$'\x1f' read -r slug st kind held kept _; do
-      if [[ "${st}" == review && -z "${kept}" && -z "${held}" ]] && agent_kind "${kind}"; then ask+=("${slug}"); fi
-    done <<< "${fmrows}"
-    if [[ ${#ask[@]} -gt 0 ]]; then g="$(granted_merge "${ask[@]}")"; granted+="${g//$'\n'/ } "; fi
-  fi
-  while IFS=$'\x1f' read -r slug st kind held kept e repo prs; do
-    # shellcheck disable=SC2154 # CFG_merge is assigned in another file
-    case "${st}" in
-      ready) ;;
-      review) [[ -z "${kept}" ]] || continue ;;
-      *) continue ;;
-    esac
-    # Not kind: lead, which every escalated story is (lead_block), and a held one too.
-    agent_kind "${kind}" && [[ -z "${held}" ]] || continue
-    # Under merge = human, a review story counts only under a merge grant. Its builder's line is dropped
-    # once the handover closed it (handed, below), so it gets no-review: alone; a builder started again,
-    # to fix a later review's findings, and gone with no close still gets its no-agent: line.
-    if [[ "${st}" == review && "${CFG_merge}" != agent ]]; then
-      [[ "${granted}" == *" ${slug} "* ]] || continue
-      revonly+=" ${slug}"
-    fi
-    # A step-up runs only on a ready story, so only a ready one's marker is a failed step-up. It is
-    # reported while an upgrade runs too: the upgrade restarts agents, and this story has none.
-    if [[ "${st}" == ready && -e "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" ]]; then marked+=" ${slug}"; continue; fi
-    e="${e:--}"
-    [[ -z "${up}" || ( "${up}" != - && "${up}" != "${e}" && ! ( "${up}" == backlog && "${e}" == - ) ) ]] || continue
-    no_agent_name name "${slug}"; no_agent_name rname "review-${slug}"; pr_words "${prs}"
-    rows+=" ${slug} ${name} ${rname} ${e}"
-    data+="${slug}"$'\x1f'"${st}"$'\x1f'"${repo}"$'\x1f'"${PR_WORDS}"$'\n'
-  done <<< "${fmrows}"
-  [[ -n "${rows}${marked}" ]] || return 0
-  # shellcheck disable=SC2086 # rows: space-separated 4-tuples
-  [[ -z "${rows}" ]] || while read -r slug build ev name rname; do
-    # Never started (no start line): nothing more is read for it.
-    [[ -n "${slug}" && "${build}" != - ]] || continue
-    d="$(awk -F $'\x1f' -v s="${slug}" '$1 == s { print; exit }' <<< "${data}")"
-    IFS=$'\x1f' read -r _ st repo prs <<< "${d}"
-    ! no_agent_theirs "${slug}" "${st}" "${prs}" || continue
-    if [[ "${build}" != 1 ]]; then
-      src="$(repo_dir "${repo}")" || continue
-      build_exists "${src}" "${slug}" || continue
-    fi
-    built+="${slug} ${ev} ${name} ${rname} ${prs}"$'\n'; revs+=" ${slug} ${rname}"
-    # Its build ended: an ok close of the builder after its newest start, as the handover leaves it.
-    [[ "${build}" == 1 || " ${revonly} " != *" ${slug} "* ]] || handed+=" ${slug}"
-  done < <(no_agent_events ${rows})
-  [[ -n "${built}${marked}" ]] || return 0
-  # The review case reads events.tsv once more, for the stories with a build record only: a build a
-  # close cleared (its worktree and branch removed) has no PR left to review.
-  # shellcheck disable=SC2086 # revs: space-separated pairs
-  [[ -z "${revs}" ]] || rv="$(no_review_events ${revs})"
-  live="$(SWARM_PANES="$(own_panes)" json "'\n'.join(a.get('name') or '' for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" || return 2
-  NO_AGENT_LIVE="${live}"
-  # -ww: the whole command line, never cut at a width. With no process list a pending tell, wait-pr or
-  # merge, or a running step-up, cannot be ruled out, so nothing is printed, as for herdr's list.
-  NO_AGENT_PS="$(ps -A -ww -o pid=,command= 2>/dev/null)" || return 2
-  for slug in ${marked}; do
-    # A pane listed under the builder's name may be the old builder, never closed, unless the marker
-    # says the close was done (step_up_closed): then it is the new rung's, kept or left behind.
-    no_agent_name name "${slug}"
-    ! grep -qxF -e "${name}" <<< "${live}" || step_up_closed "${slug}" || continue
-    step_up_running "${slug}" || echo "step-up failed: ${slug}, exit: swarm.sh step-up --resume ${slug}"
-  done
-  [[ -z "${built}" ]] || while read -r slug ev name rname prs; do
-    [[ -n "${slug}" && " ${handed} " != *" ${slug} "* ]] || continue
-    ! grep -qxF -e "${name}" -e "${rname}" <<< "${live}" || continue
-    ! no_agent_busy "${slug}" "${name}" "${prs}" || continue
-    if [[ "${ev}" == - ]]; then
-      [[ "${1:-}" != record ]] || record_event no-agent "${slug}"
-      continue
-    fi
-    echo "no-agent: ${slug}, exit: $(no_agent_exit "${slug}")"; said+=" ${slug}"
-  done <<< "${built}"
-  # The review case: whether the builder is listed or not.
-  while read -r slug fields; do
-    [[ -n "${slug}" ]] || continue
-    d="$(awk -F $'\x1f' -v s="${slug}" '$1 == s { print; exit }' <<< "${data}")"
-    IFS=$'\x1f' read -r _ st repo prs <<< "${d}"
-    # One line per story: its no-agent: exit comes first (a restart, or in review the review-agent
-    # exit already), and the next poll brings no-review: once the builder is back.
-    [[ " ${said} " != *" ${slug} "* ]] || continue
-    no_review_line "${slug}" "${fields}" "${repo:--} ${prs}" "${1:-}"
-  done <<< "${rv:-}"
-  return 0
-}
+# The binary's _no-agent-lines entry prints them (cmd/swarm/no_agent.go; the rules are internal/noagent's
+# lines.go), with the poll's herdr list (lead_agents, read here when the poll has none) on stdin and
+# LEAD_AGENTS_OK, own_panes, NO_AGENT_ASKS and STARTS_PER_REVIEW as arguments. It reads the board, events.tsv
+# and one ps itself, and asks bash only for builder_model, review_pass and upgrade_holder (_lead-reads) and
+# review_restart (_lead-starts), each only when a line needs it. No gh. A caller that holds herdr's list
+# (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK with LEAD_AGENTS_READ set, so it
+# runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
+# (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
+# failed. Returns 0 once it has checked, with or without lines.
+no_agent_lines() { [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents; binary_run _no-agent-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ${1:+"$1"} <<< "${LEAD_AGENTS}"; }
 
 # no_agent_from <herdr agent list JSON> — no_agent_lines read from a list the caller already holds
 # (status), so herdr is not asked again, with its exit (2: could not check). Read-only (no
-# record). The list is local to the call, so it never reaches a later lead_agents.
-no_agent_from() {
-  # shellcheck disable=SC2034 # no_agent_lines reads them
-  local LEAD_AGENTS="$1" LEAD_AGENTS_OK="${1:+1}" LEAD_AGENTS_READ=1
-  no_agent_lines
-}
-
-# step_up_running <slug> — true while the process <slug>'s .step-up marker names on its `pid <n>` line
-# (step_up_marker) is in NO_AGENT_PS as a swarm.sh step-up or _step-up naming <slug>. A marker with no
-# pid line, or whose process is gone (a step-up that failed, or was killed before it could log that),
-# is not running, whatever events.tsv or its lock says. A marker gone by now counts as running, and so
-# does a pid missing from NO_AGENT_PS but alive now: a resume that rewrote the marker after the ps read.
-step_up_running() {
-  local k v pid="" rc=0
-  # Gone since the poll listed it: the rung started (start_rung removes it), so nothing failed.
-  [[ -e "${PROJECT_DIR}/.swarm/briefs/$1.step-up" ]] || return 0
-  while read -r k v; do [[ "${k}" != pid ]] || pid="${v}"; done 2>/dev/null < "${PROJECT_DIR}/.swarm/briefs/$1.step-up" || true
-  # No pid read: a marker with no pid line, or one start_rung removed since the check above.
-  [[ "${pid}" =~ ^[0-9]+$ ]] || { [[ ! -e "${PROJECT_DIR}/.swarm/briefs/$1.step-up" ]]; return; }
-  # 0: a step-up of <slug>; 1: the pid runs something else; 2: the pid is not in the list.
-  awk -v pid="${pid}" -v s="$1" '$1 == pid { seen = 1; for (i = 2; i < NF; i++) if ($i ~ /(^|\/)swarm\.sh$/ && ($(i + 1) == "step-up" || $(i + 1) == "_step-up"))
-      for (j = i + 2; j <= NF; j++) if ($j == s) { f = 1; exit } }
-    END { exit f ? 0 : seen ? 1 : 2 }' <<< "${NO_AGENT_PS}" || rc=$?
-  [[ ${rc} == 2 ]] || return "${rc}"
-  kill -0 "${pid}" 2>/dev/null
-}
-
-# step_up_closed <slug> — <slug>'s .step-up marker has a `closed` line: the step-up that wrote it got
-# past closing the old builder (step_up rewrites the marker then; a resume writes it, since a resume
-# only follows a close). A pane herdr lists under the builder's name is then the new rung's, kept by
-# start_rung or left by a step-up killed after start_agent opened it, and no reason to stay quiet: a
-# resume's start_agent refuses the name while that pane's agent works or waits and retires it when
-# idle (free_agent_name), so it starts no second builder beside a live one. Without the line the
-# step-up stopped inside the close, so that pane may be the old builder, and the alert waits.
-step_up_closed() {
-  grep -qx closed "${PROJECT_DIR}/.swarm/briefs/$1.step-up" 2>/dev/null
-}
+# record). An empty list is one herdr did not give.
+no_agent_from() { binary_run _no-agent-lines "${1:+1}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" <<< "$1"; }
 
 # LEAD_RESENT: "<agent>\t<time>\t<command>\t<n>" per events.tsv delivery line resend_pass is done with,
 # <n> telling apart lines alike to the second; the same with "\tpending" for an Enter about to go,
@@ -5301,33 +4942,9 @@ unsent_marker() {
 # herdr types after the paste and sends with it. A review agent gets
 # swarm.sh close, then review-agent for each of its story's PRs; a conductor swarm.sh close, then conduct. Like no_agent_lines' marker lines, printed only with the poll's
 # herdr list (LEAD_AGENTS_OK). wait --lead reads them after resend_pass, which writes and removes markers.
-unsent_lines() {
-  local m stem agent pane role slug u out
-  [[ -n "${LEAD_AGENTS_OK}" ]] || return 0
-  for m in "${PROJECT_DIR}/.swarm/briefs/"*.unsent; do
-    [[ -f "${m}" ]] || continue
-    { read -r agent pane role; } 2>/dev/null < "${m}" || continue
-    stem="${m##*/}"; stem="${stem%.unsent}"
-    case "${role}" in
-      builder)
-        if [[ ! -f "${BOARD}/stories/${stem}.md" ]]; then out="herdr pane close ${pane}"
-        elif [[ "$(fm "${BOARD}/stories/${stem}.md" status)" == ready ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${stem}")"
-        else out="swarm.sh wait --idle ${stem} && swarm.sh tell ${stem} nudge <a file asking it to act on the brief in its input box>"; fi ;;
-      review)
-        slug="${stem#review-}"; out=""
-        [[ ! -f "${BOARD}/stories/${slug}.md" ]] || for u in $(story_prs "${BOARD}/stories/${slug}.md"); do
-          out+="${out:+, then }swarm.sh review-agent ${slug} ${u}"
-        done
-        out="swarm.sh close ${stem} then ${out:-swarm.sh review-agent ${slug} <PR URL>}" ;;
-      conductor)
-        # The backlog's conductor is closed by its agent name: conduct-backlog names no epic.
-        if [[ "${stem}" == conduct-backlog ]]; then out="swarm.sh close ${agent} then swarm.sh conduct --backlog"
-        else out="swarm.sh close ${stem} then swarm.sh conduct ${stem#conduct-}"; fi ;;
-      *) continue ;;
-    esac
-    echo "unsent brief: ${stem}, exit: ${out}"
-  done
-}
+# The binary's _unsent-lines entry prints them (cmd/swarm/no_agent.go; the rule is internal/leadagents'
+# unsent.go), its ready builders' exits _no-agent-exit's.
+unsent_lines() { binary_run _unsent-lines "${LEAD_AGENTS_OK:-0}"; }
 
 # LEAD_QUIET: the kinds of wait --lead line (the text before a line's first ": ") that another command
 # already shows (status, next), so a first read with no LEAD_SEEN saves them without printing them.
@@ -5343,13 +4960,13 @@ lead_line_slug() { LEAD_LINE_SLUG="${1#*: }"; LEAD_LINE_SLUG="${LEAD_LINE_SLUG%%
 # line_holds <line> — false when <line> says an agent is missing and a second read of herdr's agent list
 # shows that agent in a pane this project opened (own_panes), with each name mapped by no_agent_name as
 # its producer maps it: <slug>'s builder or review-<slug> for `no-agent: <slug>` (no_agent_lines'
-# test), review-<slug> for `no-review: <slug>` (no_review_line's), and the builder for `idle: <slug> is
+# test), review-<slug> for `no-review: <slug>` (no_agent_lines' too), and the builder for `idle: <slug> is
 # ready with no build` (touches_rows.py --idle reads no herdr list, so this read is that line's only
 # one). Each producer reads the poll's first list (lead_agents), and an agent can start after it.
 # lead_wake asks only about a line it is about to print, so herdr is read again only on a poll with such
 # a line, and once per poll: the read lands in LEAD_RECHECK_READ, LEAD_RECHECK_OK and LEAD_RECHECK_LIVE,
 # which lead_wake makes local. True for any other line; for a `no-review:` line whose note says
-# `(started `, since this poll started that review agent (no_review_line's restart) and its line is the
+# `(started `, since this poll started that review agent (no_agent_lines' restart, review_restart) and its line is the
 # lead's word of it; and when no second read is made, because the poll's first read failed or timed out
 # (LEAD_AGENTS_OK empty: a hung herdr would cost the poll a second wait) or the poll runs outside herdr,
 # or when the read fails, takes longer than lead_agents allows, or gives JSON that does not parse: the

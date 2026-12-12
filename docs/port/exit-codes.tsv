@@ -55,6 +55,14 @@ _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none
 _next-reads	0	printed the reads' records	bin/swarm.sh:main	none
 _next-reads	1	an unknown kind, or a SWARM_REPORT_END that is not epoch seconds; says why	bin/lib/merge.sh:next_bridge_reads	none
+_no-agent-exit	0	printed the no-agent: line's exit; a read that failed reads as no value, which never gives a restart or a merge, and says so on stderr	cmd/swarm/no_agent.go:noAgentExitCmd	cmd/swarm/no_agent_test.go
+_no-agent-exit	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentExitCmd	none
+_no-agent-exit	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentExitCmd	none
+_no-agent-granted	0	the agreed HLD over the story grants merge	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
+_no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
+_no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
+_no-agent-lines	0	checked, and printed the no-agent:, step-up failed: and no-review: lines	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
+_no-agent-lines	2	could not check, printing no line: no herdr list, a list it cannot read or a ps that failed, or a bridge read that failed, which it names on stderr; also bad arguments, which it says	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
 _pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
@@ -69,6 +77,9 @@ _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/le
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-red-scan	0	the scan ran	bin/swarm.sh:main	none
 _review-red-scan	1	this red head does not count toward the ladder	bin/lib/merge.sh:review_red_scan	none
+_review-restart-try	0	printed restart <N>, unclear <N>, or nothing	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
+_review-restart-try	1	events.tsv is a file it cannot read; says why	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
+_review-restart-try	2	not two arguments, or a <starts per review> that is no whole number; says so	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _role	0	printed the role the story is built as	bin/swarm.sh:main	tests/roles_test.sh
 _role	1	no story file, or attempts: is not a whole number	bin/lib/build.sh:story_role	none
 _role	1	story_role refused the story; dies with its message	bin/swarm.sh:dispatch	none
@@ -91,6 +102,9 @@ _tell-queue-check	0	the queued-tell check finished	bin/swarm.sh:main	none
 _tell-queue-check	1	missing name or token argument; prints usage	bin/lib/agents.sh:tell_queue_check	none
 _trusted	0	Claude Code trusts the folder	bin/swarm.sh:main	none
 _trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/agents.sh:require_trusted	none
+_unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
+_unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
+_unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 agent	0	the agent started	bin/swarm.sh:main	tests/env_allowlist_test.sh
 agent	1	the story's env: line is bad; says why on stderr	bin/lib/agents.sh:agent_cmd	none
 agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none

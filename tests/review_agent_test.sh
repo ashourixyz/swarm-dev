@@ -1076,7 +1076,7 @@ unpinned() { python3 -c 'import re, sys; t = open(sys.argv[1]).read().replace(sy
 fwhere=$'`swarm.sh codex-review`\n`swarm.sh findings`'
 check "every swarm.sh call in both briefs names the project, and the only bare mentions are finding_rule's two sources" "yes|${fwhere}|${fwhere}" \
   "$( [[ "$(grep -o "${SWARM} " "${p}/.swarm/briefs/review-h1.md" | wc -l)" == "$(grep -o "SWARM_PROJECT=${p} ${SWARM} " "${p}/.swarm/briefs/review-h1.md" | wc -l)" ]] && echo yes || echo no)|$(unpinned "${p}/.swarm/briefs/review-h1.md")|$(unpinned "${p}/.swarm/briefs/review-h2.md")"
-check "both briefs' first line is still the one review_brief_url reads, and neither says never merge" "yes|yes|0|0" \
+check "both briefs' first line is still the one the no-review: line reads, and neither says never merge" "yes|yes|0|0" \
   "$(has "Review ${PRA}, the PR of story h1, at its head ${HEAD_SHA}, in this worktree." "$(head -1 "${p}/.swarm/briefs/review-h1.md")")|$(has "Review ${PRB}, the PR of story h2, at its head ${HEAD_SHA}, in this worktree." "$(head -1 "${p}/.swarm/briefs/review-h2.md")")|$(grep -ci 'never merge' <<< "${abrief}" || true)|$(grep -ci 'never merge' <<< "${hbrief}" || true)"
 a_review="$(cmd_in "${abrief}" "swarm.sh review h1 --head ")"; a_merge="$(cmd_in "${abrief}" "swarm.sh merge --head ")"
 h_review="$(cmd_in "${hbrief}" "swarm.sh review h2 --head ")"; h_grants="$(cmd_in "${hbrief}" "swarm.sh grants ")"; h_merge="$(cmd_in "${hbrief}" "swarm.sh merge --head ${HEAD_SHA} ")"
