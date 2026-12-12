@@ -1,0 +1,1 @@
+_plan-lines writes nothing: it reads the tab records, the plan swarms' files, the board, the lead's seen file and the agents' session logs, and asks _lead-reads label-record, which writes nothing

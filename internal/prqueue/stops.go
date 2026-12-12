@@ -1,9 +1,9 @@
 package prqueue
 
 // The lead queue's stopped: lines, rule for rule from bin/lib/lifecycle.sh's user_merges and
-// stop_lines: which review PRs wait on the user's merge (UserMerges), and the stop notes of review
-// agents that no conductor has (StopLines). Nothing runs them yet: bash's own copies stand until the
-// stop and plan lines move to Go.
+// stop_lines as the bash had them: which review PRs wait on the user's merge (UserMerges), and the stop
+// notes of review agents that no conductor has (StopLines). The binary's _stop-lines entry runs them
+// (cmd/swarm/lead_plans.go), and bash's stop_lines runs that.
 
 import (
 	"path"
@@ -59,8 +59,8 @@ var stopsUserText = regexp.MustCompile(`the user merges it|waits on the user.s m
 // Stops is what user_merges and stop_lines read.
 // Store reads the board, .swarm/ and the poll's files. Project and Board are PROJECT_DIR and BOARD,
 // each as bash holds it, and front matter is read through them as fm and get_fm read it. EventsLog is
-// events.tsv and Seen is LEAD_SEEN. Merge is the merge setting (CFG_merge). Grace is STOP_GRACE, in
-// seconds, and Now the poll's time; a note's age is Now less its mtime, in whole seconds, as perl's
+// events.tsv and Seen is LEAD_SEEN. Merge is the merge setting (CFG_merge). Grace is the stop grace,
+// in seconds, which _stop-lines reads as bash's STOP_GRACE did, and Now the poll's time; a note's age is Now less its mtime, in whole seconds, as perl's
 // time and stat give them.
 // Listed says the poll read herdr's agent list (LEAD_AGENTS_OK), and Agents is that list's bytes, as
 // `herdr agent list` printed them (LEAD_AGENTS). OwnPanes is own_panes: the panes this project opened.

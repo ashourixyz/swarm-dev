@@ -3408,64 +3408,25 @@ queue_dropped_lines() {
   ( binary_run _queue-dropped lines "${LEAD_DROPPED}" ) 2>/dev/null || grep '^queue-dropped: ' "${LEAD_SEEN}" 2>/dev/null || true
 }
 
-# STOP_GRACE: how many seconds a stop note waits before stop_lines reports it (SWARM_STOP_GRACE). The
-# review agent writes the note, then tells it a model turn later; a poll between the two would wake the
-# lead with a note its conductor is about to get, and the conductor would get it twice.
-STOP_GRACE="${SWARM_STOP_GRACE:-120}"
-
-# user_merges <story-file> — true for a story in review whose PR waits on the user's merge: under merge
-# = human with no HLD merge grant (no_agent_granted), one that costs money (costs_tag), or one swarm.sh
-# merge held for the user since its last review (a held: line, or one that ends the user merges it or
-# waits on the user's merge). An unconfirmed merge, one to check by hand or the epic guard's goes to
-# the lead, so it is not the user's. A kept story waits on its review agent or the lead, not the user.
-user_merges() {
-  local slug
-  slug="$(basename "$1" .md)"
-  [[ -z "$(get_fm "$1" kept)" ]] || return 1
-  # shellcheck disable=SC2154 # load_config assigns it with printf -v
-  if [[ "${CFG_merge}" != agent ]] && ! no_agent_granted "${slug}"; then return 0; fi
-  [[ -z "$(costs_tag "$1")" ]] || return 0
-  awk -F'\t' -v s="${slug}" "${EVENT_OUTCOME_AWK}"'
-    $3 == s && $2 == "review" && index(outcome($5), "ok") == 1 { m = "" }
-    $3 == s && $2 == "merge" { m = outcome($5) }
-    END { exit !(m ~ /^held:/ || m ~ /the user merges it|waits on the user.s merge/) }' "${EVENTS_LOG}" 2>/dev/null
-}
-
 # stop_lines — `stopped: <slug> (<the stop note>), exit: <exit>` for each review agent's stop note
 # (.swarm/reviews/<slug>.stop.md, which review_brief has it write and tell its conductor) that no
-# conductor has, once it is STOP_GRACE seconds old. Its story is on the board and not done
-# (review_agent removes the note when it starts a new agent, so one left is the newest agent's), and,
-# in review, not one whose PR waits on the user's merge (user_merges: a merge held: hand-off), which is
-# not the lead's.
-# A conductor has the note only when its tell reached one (tell's .told marker beside the note, no
-# older than it, naming the conductor) that still runs in a pane of the poll's herdr list (LEAD_AGENTS)
-# with no report written and was not started again since (its brief no newer than the marker: a new
-# start clears its inbox). A tell that failed leaves no marker, so a conductor started later, which
-# never got the note, hides nothing. A poll with no herdr list keeps the stopped: lines LEAD_SEEN has,
-# so a missed read neither drops a line nor wakes the lead with it again.
+# conductor has, once it is past the stop grace (120 seconds by default): the review agent writes the
+# note, then tells it a model turn later, and a poll between the two would wake the lead with a note its
+# conductor is about to get. Its story is on the board and not done (review_agent removes the note when
+# it starts a new agent, so one left is the newest agent's), and, in review, not one whose PR waits on the
+# user's merge (merge = human with no HLD merge grant, costs money, or a merge held: hand-off), which is
+# not the lead's. A conductor has the note only when its tell reached one (tell's .told marker beside the
+# note, no older than it, naming the conductor) that still runs in a pane of the poll's herdr list
+# (LEAD_AGENTS) with no report written and was not started again since. A poll with no herdr list keeps
+# the stopped: lines LEAD_SEEN has, so a missed read neither drops a line nor wakes the lead with it again.
+# The binary's _stop-lines entry prints them (cmd/swarm/lead_plans.go, which reads the grace; the rules
+# are internal/prqueue/stops.go's StopLines and UserMerges), given the poll's herdr list on stdin, none when
+# the poll has none, and fails when its story_conductor or conduct_epic read fails, so lead_queue fails with it.
 stop_lines() {
-  local f slug story cond note told age
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  if [[ -z "${LEAD_AGENTS_OK}" ]]; then grep '^stopped: ' "${LEAD_SEEN}" 2>/dev/null || true; return 0; fi
-  for f in "${PROJECT_DIR}"/.swarm/reviews/*.stop.md; do
-    [[ -f "${f}" ]] || continue
-    slug="${f##*/}"; slug="${slug%.stop.md}"; story="${BOARD}/stories/${slug}.md"
-    [[ -f "${story}" ]] || continue
-    case "$(fm "${story}" status)" in
-      done) continue ;;
-      review) ! user_merges "${story}" || continue ;;
-    esac
-    age="$(perl -e 'print time - (stat shift)[9]' "${f}" 2>/dev/null)" || age=0
-    (( ${age:-0} >= STOP_GRACE )) || continue
-    told="$(cat "${f%.md}.told" 2>/dev/null)" || told=""
-    if [[ -n "${told}" && ! "${f}" -nt "${f%.md}.told" && -n "$(list_field "${told}" pane_id <<< "${LEAD_AGENTS}")" \
-          && ! -f "$(conductor_report "${told}")" && ! "${PROJECT_DIR}/.swarm/briefs/conduct-$(conduct_epic "${told}").md" -nt "${f%.md}.told" ]]; then
-      continue
-    fi
-    cond="$(story_conductor "${slug}")"
-    note="$(head -1 "${f}" | tr -d '\r')"
-    echo "stopped: ${slug} (${note}), exit: act on its why as ${cond}'s review rule says, or start a conductor for the story and send it the note with swarm.sh tell <conductor> note ${f}"
-  done
+  # No stop note, on a poll that read herdr's list: no line, and no process start, as on most polls.
+  [[ -z "${LEAD_AGENTS_OK}" ]] || compgen -G "${PROJECT_DIR}/.swarm/reviews/*.stop.md" > /dev/null || return 0
+  if [[ -n "${LEAD_AGENTS_OK}" ]]; then binary_run _stop-lines <<< "${LEAD_AGENTS}"; else binary_run _stop-lines < /dev/null; fi
 }
 
 # review_idle_lines — `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close
@@ -3498,157 +3459,26 @@ review_idle_lines() {
 PLAN_START_MARGIN=60
 PLAN_START_GRACE=$(( (2 * ENV_READY_MS + 2 * HERDR_START_MS \
   + (SLOW_PROMPT_TIMEOUT_MS > 4 * PROMPT_TIMEOUT_MS ? SLOW_PROMPT_TIMEOUT_MS : 4 * PROMPT_TIMEOUT_MS)) / 1000 + PLAN_START_MARGIN ))
-# PLAN_STALL_MINUTES: how long a working plan agent's start mark, output and .partial may all stay unchanged
-# before plan_lines calls it stalled. The line names this number, never the minutes elapsed: LEAD_SEEN
-# dedupes whole lines, so a count would wake the lead every poll.
-PLAN_STALL_MINUTES=60
 
 # plan_lines — `planned: <epic> (<names> done), exit: /swarm-dev:plan-epic <epic>` for each plan swarm whose
-# agents have all written their output, and `plan-missing: <epic> <name> ended without its output, exit:
+# agents have all written their output, `plan-missing: <epic> <name> ended without its output, exit:
 # /swarm-dev:plan-epic <epic> (it starts that agent again)` for each agent of its attempt that has ended
-# without one, and `plan-stalled: <epic> <name> (output unchanged <PLAN_STALL_MINUTES> min, working), exit:
-# herdr pane close <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)` for
-# each one herdr shows working in <pane> whose start mark, output and .partial (those that exist) are all
-# PLAN_STALL_MINUTES or more old. A swarm is a tab record scope-<epic> (has_records' overflow scope-<epic>-<n> too) of an epic
-# on the board, or plan-<hld> of an HLD on it, with `/swarm-dev:plan-hld <hld>` as the exit, or a
-# .swarm/<slug>/started directory of such an epic or HLD that no record names; planned: only with a record
-# that lists an agent and no plan board PR worktree (plan_pr_open; _board-plan-<hld> for an HLD). Its agents are the record's `<pane>
-# <name>` lines and the attempt's start marks, .swarm/<epic>/started/<name> (plan_mark), newer than the
-# reference below: next_pane prunes a failed or closed pane from the record, never from the marks. The
-# planners name each agent <name>-<epic>, so two plans' agents never share a name; a plan started before
-# that names it <name> alone, and is read the same way. Each <name>, less a trailing -<epic>, writes .swarm/<epic>/<name>.json, which counts only when it is newer
-# than its planner's resume reference and parses as JSON. The reference is the epic file; for
-# split-critic the scope worktree, so a split critic counts, and can be missing, only while that exists;
-# for an HLD .swarm/<hld>/base-rev, or the HLD file on a board outside the repo. A missing
-# reference counts nothing. planned: needs every agent counted. plan-missing: names a
-# marked agent with no counted output whose mark is PLAN_START_GRACE seconds old and that the poll's
-# herdr list (LEAD_AGENTS) shows in no pane of the swarm's own tab records, or shows idle or done with no background
-# task in flight (bg_running, over its session log); a poll with no herdr list keeps the plan-missing: and
-# plan-stalled: lines LEAD_SEEN has, as stop_lines does. Board and .swarm files, one python3 for a swarm's fresh outputs' JSON,
-# one for the herdr list once an agent may have ended, and bg_running's per idle agent; no gh.
+# without one, and `plan-stalled: <epic> <name> (output unchanged 60 min, working), exit: herdr pane close
+# <pane>, then /swarm-dev:plan-epic <epic> (it starts that agent again from its .partial)` for each one herdr
+# shows working in <pane> whose start mark, output and .partial have all stayed unchanged that long. An HLD's
+# plan swarm (plan-<hld>) has `/swarm-dev:plan-hld <hld>` as its exit. An agent may be called ended only once
+# its start mark is PLAN_START_GRACE seconds old. A poll with no herdr list keeps the plan-missing: and
+# plan-stalled: lines LEAD_SEEN has, as stop_lines does. The binary's _plan-lines entry prints them
+# (cmd/swarm/lead_plans.go; the rules, and what counts as a swarm, an agent of it and its output, are
+# internal/prqueue/plans.go's PlanLines), given PLAN_START_GRACE and the poll's herdr list on stdin, none when
+# the poll has none, and fails when its label_record read fails, so lead_queue fails with it.
 plan_lines() {
-  local f label kind slug item groups="" names listed name n ref out exit done_list files rows seen bad mark started fresh
-  local live live_read hname age quiet ages st pane wt panes
-  for f in "${STATE_DIR}"/scope-?* "${STATE_DIR}"/plan-?*; do
-    [[ -f "${f}" ]] || continue
-    label="${f##*/}"
-    [[ "${label}" != *.* ]] || continue   # a codex brief copy or a temporary file, as cut_names skips
-    kind="${label%%-*}"; slug="${label#*-}"
-    item="${BOARD}/epics"; [[ "${kind}" == scope ]] || item="${BOARD}/hld"
-    if [[ ! -f "${item}/${slug}.md" && "${slug}" =~ ^(.+)-[0-9]+$ && -f "${item}/${BASH_REMATCH[1]}.md" ]]; then
-      slug="${BASH_REMATCH[1]}"   # an overflow tab of the same swarm
-    fi
-    [[ -f "${item}/${slug}.md" ]] || continue
-    groups+="${kind} ${slug}"$'\n'
-  done
-  # A plan with start marks but no tab record: its first agent's start failed before a tab opened. Its
-  # epic's (else its HLD's) swarm, unless a record already names the slug.
-  for f in "${PROJECT_DIR}"/.swarm/*/started; do
-    [[ -d "${f}" ]] || continue
-    slug="${f%/started}"; slug="${slug##*/}"
-    ! grep -qxF -e "scope ${slug}" -e "plan ${slug}" <<< "${groups}" || continue
-    if [[ -f "${BOARD}/epics/${slug}.md" ]]; then groups+="scope ${slug}"$'\n'
-    elif [[ -f "${BOARD}/hld/${slug}.md" ]]; then groups+="plan ${slug}"$'\n'; fi
-  done
-  while read -r kind slug; do
-    [[ -n "${slug}" ]] || continue
-    if [[ "${kind}" == scope ]]; then
-      wt=""; ! plan_pr_open "${slug}" || wt=1
-      exit="/swarm-dev:plan-epic ${slug}"
-    else
-      wt=""; [[ ! -e "$(worktree_for "${PROJECT_DIR}" "_board-plan-${slug}")" ]] || wt=1
-      exit="/swarm-dev:plan-hld ${slug}"
-    fi
-    listed=""; panes=""; live=""; live_read=""
-    for f in "${STATE_DIR}/${kind}-${slug}" "${STATE_DIR}/${kind}-${slug}"-*; do
-      { [[ -f "${f}" ]] && label_record "${f}" "${kind}-${slug}"; } || continue
-      listed+="$(awk 'NF == 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ { print $2 }' "${f}")"$'\n'
-      panes+=" $(awk 'NF == 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ { printf "%s ", $1 }' "${f}")"
-    done
-    names="${listed}"
-    for f in "${PROJECT_DIR}/.swarm/${slug}/started"/*; do [[ ! -f "${f}" ]] || names+="${f##*/}"$'\n'; done
-    # rows: "<n> <name> <started 0|1> <fresh 0|1>" per agent, each <n> once.
-    done_list=""; files=(); rows=""; seen=" "
-    while IFS= read -r name; do
-      [[ -n "${name}" ]] || continue
-      n="${name%-"${slug}"}"
-      [[ "${seen}" != *" ${n} "* ]] || continue
-      out="${PROJECT_DIR}/.swarm/${slug}/${n}.json"; mark="${PROJECT_DIR}/.swarm/${slug}/started/${name}"
-      if [[ "${kind}" == plan ]]; then
-        ref="${PROJECT_DIR}/.swarm/${slug}/base-rev"; [[ "${BOARD_IN_REPO}" == 1 ]] || ref="${BOARD}/hld/${slug}.md"
-      elif [[ "${n}" == split-critic ]]; then ref="$(worktree_for "${PROJECT_DIR}" "_board-scope-${slug}")"
-      else ref="${BOARD}/epics/${slug}.md"; fi
-      # -nt alone is true against a missing reference.
-      started=0; [[ ! -f "${mark}" || ! -e "${ref}" || ! "${mark}" -nt "${ref}" ]] || started=1
-      # A mark from an earlier attempt, of an agent no longer in the record, is no agent of this one.
-      [[ ${started} == 1 ]] || grep -qxF -- "${name}" <<< "${listed}" || continue
-      fresh=0; if [[ -f "${out}" && -e "${ref}" && "${out}" -nt "${ref}" ]]; then fresh=1; files+=("${out}"); fi
-      rows+="${n} ${name} ${started} ${fresh}"$'\n'; seen+="${n} "
-    done < <(awk '!seen[$0]++' <<< "${names}")
-    [[ -n "${rows}" ]] || continue
-    bad=""
-    if [[ ${#files[@]} -gt 0 ]]; then
-      # The fresh outputs that do not parse, one per line.
-      bad="$(python3 -I -c 'import json, sys
-for p in sys.argv[1:]:
-    try:
-        with open(p, encoding="utf-8") as fh:
-            json.load(fh)
-    except Exception:
-        print(p)' "${files[@]}" 2>/dev/null)" || continue
-    fi
-    out=""
-    while read -r n name started fresh; do
-      [[ -n "${n}" ]] || continue
-      if [[ ${fresh} == 1 ]] && ! grep -qxF -- "${PROJECT_DIR}/.swarm/${slug}/${n}.json" <<< "${bad}"; then
-        done_list+=", ${n}"; continue
-      fi
-      done_list="-"   # an agent without its output: no planned: line
-      [[ ${started} == 1 ]] || continue
-      # The mark's age, then the newest of the mark, the output and its .partial: how long the agent wrote nothing.
-      ages="$(perl -e 'my ($m, @o) = @ARGV; my $n = (stat $m)[9] // exit 1; my $s = $n;
-for (@o) { my $t = (stat)[9]; $n = $t if defined $t && $t > $n } print time - $s, " ", time - $n' \
-        "${PROJECT_DIR}/.swarm/${slug}/started/${name}" "${PROJECT_DIR}/.swarm/${slug}/${n}.json" \
-        "${PROJECT_DIR}/.swarm/${slug}/${n}.json.partial" 2>/dev/null)" || ages="0 0"
-      age="${ages% *}"; quiet="${ages#* }"
-      (( ${age:-0} >= PLAN_START_GRACE )) || continue
-      if [[ -z "${live_read}" ]]; then
-        live_read=1
-        [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-        # "<name> <status> <pane>" for each agent in a pane of this swarm's own tab records: another plan's
-        # agent of the same bare name (critic, lead, in a plan started before names carried the epic) says
-        # nothing about this one.
-        [[ -n "${LEAD_AGENTS_OK}" ]] \
-          && live="$(SWARM_PANES="${panes}" json "'\n'.join('%s %s %s' % (a.get('name') or '-', a.get('agent_status') or 'unknown', a.get('pane_id')) for a in d['result']['agents'] if a.get('pane_id') in e['SWARM_PANES'].split())" <<< "${LEAD_AGENTS}" 2>/dev/null)" \
-          || live_read=none
-      fi
-      if [[ "${live_read}" == none ]]; then
-        grep -F -e "plan-missing: ${slug} ${n} ended without its output, " -e "plan-stalled: ${slug} ${n} (" "${LEAD_SEEN}" 2>/dev/null || true; continue
-      fi
-      no_agent_name hname "${name}"
-      st=""; pane=""; read -r st pane <<< "$(awk -v n="${hname}" '$1 == n { print $2, $3; exit }' <<< "${live}")" || true
-      case "${st}" in
-        "") ;;   # in no pane of this swarm's records: its pane closed, it never started, or another holds the name
-        # A turn that ended with a background task in flight still waits on it (bg_running: one whose process
-        # still runs, launched less than TEST_RUN_STALLS times stall_minutes ago or a swarm.sh wait at any age).
-        idle|done) ! bg_running "${hname}" || continue ;;
-        # A turn that wrote nothing for an hour: a tell queues behind it, so only closing the pane frees the agent.
-        working)
-          if (( ${quiet:-0} >= PLAN_STALL_MINUTES * 60 )); then
-            out+="plan-stalled: ${slug} ${n} (output unchanged ${PLAN_STALL_MINUTES} min, working), exit: herdr pane close ${pane}, then ${exit} (it starts that agent again from its .partial)"$'\n'
-          fi
-          continue ;;
-        *) continue ;;
-      esac
-      out+="plan-missing: ${slug} ${n} ended without its output, exit: ${exit} (it starts that agent again)"$'\n'
-    done <<< "${rows}"
-    # While the plan's board PR worktree exists the plan is in its board PR, or about to be: no planned: line,
-    # but an agent that ended without its output is still named (/plan-hld makes the worktree before any agent).
-    # planned: needs a tab record that lists an agent: marks alone outlive a finished plan's closed tab.
-    [[ -n "${wt}" || -z "${listed//$'\n'/}" || "${done_list}" == -* || -z "${done_list}" ]] \
-      || echo "planned: ${slug} (${done_list#, } done), exit: ${exit}"
-    printf '%s' "${out}"
-  done < <(awk '!seen[$0]++' <<< "${groups}")
+  # No tab record and no start marks of a plan swarm: no line, and no process start, as on most polls.
+  compgen -G "${STATE_DIR}/scope-?*" > /dev/null || compgen -G "${STATE_DIR}/plan-?*" > /dev/null \
+    || compgen -G "${PROJECT_DIR}/.swarm/*/started" > /dev/null || return 0
+  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
+  if [[ -n "${LEAD_AGENTS_OK}" ]]; then binary_run _plan-lines --start-grace "${PLAN_START_GRACE}" <<< "${LEAD_AGENTS}"
+  else binary_run _plan-lines --start-grace "${PLAN_START_GRACE}" < /dev/null; fi
 }
 
 # Stacked children: what a parent's merge sends the stories stacked on it.
@@ -3824,6 +3654,7 @@ restack_lines() {
 # no_agent_lines', read afresh each poll, so one goes once its dependency is in review or done; a poll
 # whose check fails keeps the ones the last poll saw.
 # It fails with the entry's status, too, when pr_lines' or main_red_lines' binary entry fails.
+# So it does when stop_lines' or plan_lines' binary entry fails.
 lead_queue() {
   local f held holds
   # A read that fails (a state file or story file that cannot be read, whose die ends only its $(...))
@@ -3844,9 +3675,9 @@ lead_queue() {
   idle_warned "the idle: lines the last poll saw stand" || grep '^idle: ' "${LEAD_SEEN}" 2>/dev/null || true
   # A list it could not check (2) wakes no one; the other lines above still do.
   no_agent_lines record || true
-  stop_lines
+  stop_lines || return
   review_idle_lines
-  plan_lines
+  plan_lines || return
   stuck_lines
   # A binary entry that fails fails the queue with its status, as a die in its bash did.
   pr_lines || return
