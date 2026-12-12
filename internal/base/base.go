@@ -101,15 +101,21 @@ func Pick(in Input) (string, error) {
 	return in.fetch(strings.TrimPrefix(strings.TrimRight(r.got.Stdout, "\n"), originPrefix))
 }
 
-// fetch fetches origin's branch b into refs/remotes/origin/b, forced, quietly, and gives b, or "" and
-// the die text when the fetch fails.
+// fetch fetches origin's branch b into refs/remotes/origin/b (fetchArgs), and gives b, or "" and the
+// die text when the fetch fails.
 func (in Input) fetch(b string) (string, error) {
-	r := in.run(true, ReadFetch, "fetch", "-q", "origin", "+"+headsPrefix+b+":refs/remotes/"+originPrefix+b)
+	r := in.run(true, ReadFetch, fetchArgs(b)...)
 	_, _ = io.WriteString(in.Stdout, r.got.Stdout)
 	if !r.ok {
 		return "", errors.New(in.Dir + ": cannot fetch " + b + r.why)
 	}
 	return b, nil
+}
+
+// fetchArgs is git's arguments for a fetch of origin's branch b into refs/remotes/origin/b, forced and
+// quiet: the one fetch base_for (Pick) and fetch_branch (FetchBranch) both run.
+func fetchArgs(b string) []string {
+	return []string{"fetch", "-q", "origin", "+" + headsPrefix + b + ":refs/remotes/" + originPrefix + b}
 }
 
 // run runs git -C Dir with args under GitBound. read names a read that reaches origin: with a Report,
