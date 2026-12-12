@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # record.sh — run the bash's lead_bases on each case folder here and write what it gave into the
 # folder's want.* files, for bases_test.go to hold the Go to. Run it from the repo's root, on a tree
-# whose bin/lib still has lead_bases: bash internal/prqueue/testdata/bases/record.sh
+# whose bin/lib still has the bash's lead_base, from before lead_bases ran the binary (37d3dca1 has it):
+# bash internal/prqueue/testdata/bases/record.sh
 #
 # A case folder holds what one heads pass starts from: gh (the answer table, one `<exit> <answer
 # file, or -> <gh's arguments>` a line, the file named from this folder), memory (the run's memory,
@@ -13,6 +14,9 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd -P)"
 root="$(pwd -P)"
 [[ -f "${root}/bin/lib/lifecycle.sh" ]] || { echo "record.sh: run it from the repo's root" >&2; exit 1; }
+# Since the switch, lead_bases is a wrapper of the binary's _lead-bases, which would record the Go against itself.
+grep -q '^lead_base() {' "${root}/bin/lib/lifecycle.sh" \
+  || { echo "record.sh: bin/lib/lifecycle.sh has no lead_base, so its lead_bases runs the Go: record on a checkout of 37d3dca1" >&2; exit 1; }
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 go build -o "${work}/swarm" ./cmd/swarm

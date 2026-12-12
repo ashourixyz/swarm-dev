@@ -122,6 +122,10 @@ Repeat until a step below says stop:
      `unblock` never readies a blocked story with no dependency left. Make the edit as any board
      edit: through `swarm.sh board-pr` when the board is in the project's repo, where it is when it
      is outside.
+     The line comes only when dropping the dependency would leave the story nothing open to wait on.
+     A story that also waits on an open epic (in its own `depends_on` or its epic's), on a hand step, or on a dependency the check keeps gets no line, since dropping one dependency would start nothing.
+     So does a story under a lead hold, or one whose `stacked_on` parent still holds it.
+     `idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them` names every dependency the story can drop together: drop them all in one edit, or name in `needs:` the ones it uses.
    - `idle: <story> is ready with no build, exit: swarm.sh story --strict <story>`: the story is ready and
      an agent can build it, its build has not started, and it has been ready for `queue_minutes`.
      Its `touches` share no part with a story in review or one whose build has started.
@@ -158,6 +162,13 @@ Repeat until a step below says stop:
      step has it), nothing in its `depends_on` holds up its planning, no plan of it runs (no
      `scope-<epic>` record in `.swarm/state` and no open plan board PR), and the step above is not
      `plan-epic` for it. Plan it with the exit, beside the step.
+   - `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`: the epic is active, and `<dep>` in its `depends_on` holds its stories back for order alone.
+     No story of the epic that is not done shares a touches part with a story of `<dep>` that is not done, by the rule of the `waits on` line above, and no story's `needs:` line names `<dep>` or a story of it.
+     `<n>` counts only the stories that would start: blocked, built by an agent, with no `held_by:`, no lead hold, and nothing else open in their own `depends_on`, their `stacked_on` or the epic's.
+     A split `<dep>` gets no line, since its stories sit in its child epics, and so does a `<dep>` with no open story an agent builds, whose stories the check cannot see.
+     In one board PR, drop `<dep>` from the epic's `depends_on` and from each of its stories' that names it.
+     In the same edit, set `status: ready` only on the stories `<n>` counts that are left with no `depends_on`, since `unblock` never readies those; leave every other story's status as it is.
+     To keep the order, name `<dep>` in a story's `needs:` line with what the story uses from it, which silences the line.
    - `idle: "<project>"`: the step leaves the builders idle (`gate`, `done`, `escalated`,
      `release` or `retro`), no story is one an agent can build, and there are findings to offer: up to five
      `out-of-scope finding: <date> <kind> <PR>: <text>` or `deferred finding: ...` lines (findings
@@ -563,6 +574,10 @@ Repeat until a step below says stop:
      and builds every ready story of its own with no build yet. Act on each `also:` story once. It stays on the board, and
      `next` names it again, until its `finish-<slug>` board PR merges, so skip one you have
      already asked about or run, or whose finish PR is open.
+
+     While a conductor works, `next` names a due release or retro after the wait's why as one line: `also: retro v<x.y.z>: <why>` or `also: release ...: <why>`, the step and why the `retro v<x.y.z>` or `release` arm below would get.
+     Do that step as its arm below says, while the waits run, and keep both waits going: the conductor still needs watching.
+     With no release due, `next` prints no such line.
 
      If any `wait` here or below prints `stuck: api error` (exit 4: the agent's turn stopped on an
      API error three times in a row, and `wait` already told it to carry on each time), restart the

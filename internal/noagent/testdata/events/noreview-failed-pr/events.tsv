@@ -1,0 +1,3 @@
+2026-12-01T10:00:01Z	story	s1	-	ok
+2026-12-01T10:00:02Z	review-agent	s1	-	review-agent: review-s1 did not start for https://github.com/o/r/pull/7: herdr found no agent
+2026-12-01T10:00:03Z	tell	s1	-	ok

@@ -213,6 +213,22 @@ The
 line stays quiet when a word of the story's `needs:` line is the dependency's slug, so
 `needs: <dep> (its --flag)` keeps a dependency the check calls over-broad. The lead
 either drops the dependency or names it in `needs:` (step 1 of `/swarm-dev:swarm`).
+The line comes only when dropping the dependency would leave the story nothing open to wait on.
+A story that also waits on an open epic (in its own `depends_on` or its epic's), on a hand step, or on a dependency the check keeps gets no line, since dropping one dependency would start nothing.
+So does a story under `swarm.sh hold --lead`, or one whose `stacked_on` parent still holds it.
+A story that can drop several dependencies together gets one line naming them all: `idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them`.
+
+**`next`'s idle epic-order line.** `next` also prints `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`.
+It comes for an active epic and an open epic `<dep>` in its `depends_on`, less its `parent:`.
+No story of the epic that is not done may share a touches part with a story of `<dep>` that is not done, compared as the line above compares them.
+Each of those stories an agent builds must have `touches`, or the check cannot tell, and there is no line.
+No `needs:` line of the epic's stories may name `<dep>` or a story of it.
+`<n>` counts only the stories that would start: blocked, of a kind an agent builds, with no `held_by:`, no `swarm.sh hold --lead`, and nothing else open in their own `depends_on`, their `stacked_on` or the epic's; with none there is no line.
+A story in review in the epic's `depends_on` counts as open there, since `unblock` stacks only on a story's own dependencies.
+A split `<dep>` gets no line, since its stories sit in its child epics, which the check does not read.
+Nor does a `<dep>` with no story left open that an agent builds: one not planned yet, or one left with only an `after:` lead story, which `unblock` counts closed.
+A story in review counts as not holding a story's own `depends_on` only when both are in the same repo, since `unblock` stacks only there.
+The lead drops `<dep>` from the epic's `depends_on` and from each story's that names it, in one board PR, or names `<dep>` in a story's `needs:` line, which silences the line (step 1 of `/swarm-dev:swarm`).
 
 **`next`'s idle ready line.** `next` also prints `idle: <story> is ready with no build, exit: <exit>`
 for a story it would build (`status: ready`, a kind an agent builds, no `held_by:`, and no epic or an
@@ -1206,9 +1222,10 @@ For a conductor that herdr reads done or idle with only its own `swarm.sh` waits
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
-The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then each repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest read.
+The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then that repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest repo.
 A repo whose name `.swarm/repo-names` keeps for its origin URL has no `gh repo view` among them, as under `swarm.sh watch`.
 It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
+A read of these that the deadline cuts goes on in the background until it ends or 90 seconds pass, and its answer is kept too, so the next `next` finds it.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
 A cut read can change the step.

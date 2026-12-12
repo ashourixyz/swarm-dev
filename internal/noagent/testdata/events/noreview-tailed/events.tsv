@@ -1,0 +1,4 @@
+2026-12-01T10:00:01Z	review-agent	s1	-	ok ~~ model=opus
+2026-12-01T10:00:02Z	story	s1	-	ok ~~ model=opus
+2026-12-01T10:00:03Z	review-agent	s2	-	review-agent: review-s2's start was unclear ~~ pr=https://github.com/o/r/pull/7
+2026-12-01T10:00:04Z	tell	s2	-	ok ~~ kind=findings

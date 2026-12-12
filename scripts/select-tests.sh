@@ -59,10 +59,52 @@ gs_first() {
   printf '%s\n' "${first}"
 }
 
+# gs_union <tree> <branch> <ref> <git's output> — after git's merge of <ref> in <tree> stopped, keep
+# both sides (ours, then theirs) of each conflicted file, as swarm.sh merge does, when every one is a
+# list file that `swarm.sh _union-file` names (a .tsv file right under docs/port/, tests/nopy_list.txt,
+# tests/speed_list.txt or scripts/test-map.tsv) and every version of it is a plain file (mode 100644)
+# on both sides, as merge's base_union asks, so no write follows a symlink. Print a line naming the
+# files and return 0. Else print one line naming <ref> and the first file it cannot resolve, or git's
+# first error when no file conflicts, and return 1. Unlike merge, it keeps both sides of a hunk where a
+# side changed a line too: go build and vet read no list file, so the Go files' merge is all it checks.
+gs_union() {
+  local tree="$1" branch="$2" ref="$3" files p rc why modes
+  files="$(git -C "${tree}" diff --name-only --diff-filter=U)"
+  if [[ -z "${files}" ]]; then
+    echo "${GS_TAG}: ${branch} does not merge with ${ref}: $(gs_first "$4")" >&2; return 1
+  fi
+  while IFS= read -r p; do
+    rc=0; "${here}/../bin/swarm.sh" _union-file "${p}" || rc=$?
+    if [[ ${rc} -ne 0 ]]; then
+      why="it is not one of the list files whose conflicts swarm.sh merge keeps both sides of"
+      [[ ${rc} -eq 1 ]] || why="swarm.sh _union-file failed (exit ${rc}), so it cannot tell whether it is a list file"
+      echo "${GS_TAG}: ${branch} does not merge with ${ref}: ${p} conflicts, and ${why}" >&2; return 1
+    fi
+  done <<< "${files}"
+  while IFS= read -r p; do
+    # Each version's `<mode>:<stage>`: the base's (stage 1, none when both sides added the file), ours, theirs.
+    modes="$(git -C "${tree}" ls-files -u -- ":(literal)${p}" | awk '{ printf "%s%s:%s", (NR > 1 ? " " : ""), $1, $3 }')"
+    if [[ "${modes}" != "100644:1 100644:2 100644:3" && "${modes}" != "100644:2 100644:3" ]]; then
+      echo "${GS_TAG}: ${branch} does not merge with ${ref}: ${p} conflicts, and a side deleted it or made it no plain file (${modes})" >&2; return 1
+    fi
+    if ! git -C "${tree}" show ":2:${p}" > "${gs_scratch}/ours" 2> /dev/null \
+      || ! git -C "${tree}" show ":3:${p}" > "${gs_scratch}/theirs" 2> /dev/null; then
+      echo "${GS_TAG}: ${branch} does not merge with ${ref}: git cannot read both sides of ${p}" >&2; return 1
+    fi
+    # No base version when both sides added the file: then each side's lines are all its own.
+    git -C "${tree}" show ":1:${p}" > "${gs_scratch}/base" 2> /dev/null || : > "${gs_scratch}/base"
+    if ! git merge-file -p --union "${gs_scratch}/ours" "${gs_scratch}/base" "${gs_scratch}/theirs" > "${tree}/${p}"; then
+      echo "${GS_TAG}: ${branch} does not merge with ${ref}: git cannot keep both sides of ${p}" >&2; return 1
+    fi
+  done <<< "${files}"
+  echo "${GS_TAG}: ${branch} merged with ${ref} conflicts only in list files, so it kept both sides of $(paste -sd' ' - <<< "${files}")" >&2
+}
+
 # gs_build <branch> <ref> — merge <ref> into a scratch worktree of HEAD made outside the checkout,
-# then run go build ./... and go vet ./... there (vet type-checks the _test.go files, which build leaves
-# out). Return 0 when both pass; else print one line naming <ref> and the first error, and return 1.
-# The scratch worktree is removed either way.
+# keeping both sides of a conflict only in list files (gs_union), then run go build ./... and
+# go vet ./... there (vet type-checks the _test.go files, which build leaves out). Return 0 when both
+# pass; else print one line naming <ref> and the first error, and return 1. The scratch worktree is
+# removed either way.
 gs_build() {
   local branch="$1" ref="$2" tree out
   gs_scratch="$(mktemp -d "${TMPDIR:-/tmp}/go-siblings-check.XXXXXX")"
@@ -70,8 +112,8 @@ gs_build() {
   if ! out="$(git worktree add -q --detach "${tree}" HEAD 2>&1)"; then
     echo "${GS_TAG}: cannot make a scratch worktree of ${branch}: $(gs_first "${out}")" >&2; gs_clean; return 1
   fi
-  if ! out="$(git -C "${tree}" merge -q --no-commit --no-ff "${ref}" 2>&1)"; then
-    echo "${GS_TAG}: ${branch} does not merge with ${ref}: $(gs_first "${out}")" >&2; gs_clean; return 1
+  if ! out="$(git -C "${tree}" merge -q --no-commit --no-ff "${ref}" 2>&1)" && ! gs_union "${tree}" "${branch}" "${ref}" "${out}"; then
+    gs_clean; return 1
   fi
   if ! out="$(cd "${tree}" && go build ./... 2>&1 && go vet ./... 2>&1)"; then
     echo "${GS_TAG}: ${branch} merged with ${ref} does not build: $(gs_first "${out}")" >&2; gs_clean; return 1
@@ -85,7 +127,8 @@ gs_build() {
 # origin, then origin/main. Two stories adding different files to one Go package do not clash, so a
 # name both declare shows only once both merge; this shows it before the push. It fetches each ref
 # from origin first, then runs gs_build for it. Which refs is the binary's call. A failed
-# _go-siblings, fetch, merge or build fails it with one line naming the ref and the first error. The
+# _go-siblings, fetch, merge or build fails it with one line naming the ref and the first error, but a
+# merge whose conflicts are all in list files goes on to the build (gs_union keeps both sides). The
 # checkout and the sibling's worktree are never changed: only origin's remote-tracking refs move.
 # The build is of HEAD, so it says so when uncommitted .go changes are left out.
 go_siblings_check() {

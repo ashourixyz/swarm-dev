@@ -1,0 +1,9 @@
+2026-12-01T10:00:01Z	story	s1	-	ok
+2026-12-01T10:00:02Z	close	s1	-	ok
+2026-12-01T10:00:03Z	tell	s1	-	ok
+2026-12-01T10:00:04Z	story	s2	-	ok
+2026-12-01T10:00:05Z	close	s2	-	ok
+2026-12-01T10:00:06Z	hold	s2	-	ok (held)
+2026-12-01T10:00:07Z	story	s3	-	ok
+2026-12-01T10:00:08Z	close	s3	-	ok
+2026-12-01T10:00:09Z	tell	s3	-	tell: no pane

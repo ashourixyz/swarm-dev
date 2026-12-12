@@ -137,9 +137,9 @@ type droppedSides struct {
 // merge of base has two parents, exactly one on base, and that one is the base side, in either
 // order. merged maps a second parent on the branch of a PR merged into base to that PR's squashes
 // (the --merged pairs). A merge with neither parent on base whose second parent is in merged is a
-// stacked build's merge of its merged parent's branch: every squash must be on base, the second
-// parent is the base side, and the files of the squashes and of the base commits the first parent
-// holds (git merge-base --all) say what the base holds.
+// stacked build's merge of its merged parent's branch: every squash must be on base, and stacked
+// gives its sides. One whose second parent is not in merged stops with a *droppedOrphan, which
+// droppedStack.sides may still check against a stacked parent's squash.
 func (g droppedGit) sides(m, base string, merged map[string][]string) (droppedSides, error) {
 	r := g.run("rev-list", "--parents", "-n", "1", "--end-of-options", m)
 	if r.code != 0 {
@@ -174,18 +174,14 @@ func (g droppedGit) sides(m, base string, merged map[string][]string) (droppedSi
 					droppedShort(m), droppedShort(squash), base)
 			}
 		}
-		r := g.run("merge-base", "--all", parents[0], base)
-		if r.code != droppedGitYes && r.code != droppedGitNo {
-			return droppedSides{}, droppedStopf("cannot find the commits of %s that merge %s's first parent holds: %s",
-				base, droppedShort(m), r.errLine)
-		}
-		held := strings.Fields(string(r.stdout))
-		holds := append(append([]string{}, squashes...), held...)
-		return droppedSides{pr: parents[0], base: parents[1], holds: holds, held: held}, nil
+		return g.stacked(m, base, parents, squashes)
 	}
 	if len(on) == 0 {
-		return droppedSides{}, droppedStopf("merge %s is unchecked: neither parent is on %s, so it is not a merge of %s"+
-			" (a stacked build's merge of its parent branch?)", droppedShort(m), base, base)
+		return droppedSides{}, &droppedOrphan{
+			stop: droppedStop{why: fmt.Sprintf("merge %s is unchecked: neither parent is on %s, so it is not a merge of %s"+
+				" (a stacked build's merge of its parent branch?)", droppedShort(m), base, base)},
+			merge: m, parents: parents,
+		}
 	}
 	if len(on) == 2 {
 		return droppedSides{}, droppedStopf("merge %s is unchecked: both parents are on %s, so neither is the PR's side",
@@ -195,6 +191,21 @@ func (g droppedGit) sides(m, base string, merged map[string][]string) (droppedSi
 		return droppedSides{pr: parents[1], base: parents[0], baseFirst: true, holds: []string{parents[0]}}, nil
 	}
 	return droppedSides{pr: parents[0], base: parents[1], holds: []string{parents[1]}}, nil
+}
+
+// stacked gives the sides of merge m, with parents, as a stacked build's merge of a merged parent's
+// branch whose squashes, each on base, stand for that branch: the second parent is the base side,
+// and the files of the squashes and of the base commits the first parent holds (git merge-base
+// --all) say what the base holds.
+func (g droppedGit) stacked(m, base string, parents, squashes []string) (droppedSides, error) {
+	r := g.run("merge-base", "--all", parents[0], base)
+	if r.code != droppedGitYes && r.code != droppedGitNo {
+		return droppedSides{}, droppedStopf("cannot find the commits of %s that merge %s's first parent holds: %s",
+			base, droppedShort(m), r.errLine)
+	}
+	held := strings.Fields(string(r.stdout))
+	holds := append(append([]string{}, squashes...), held...)
+	return droppedSides{pr: parents[0], base: parents[1], holds: holds, held: held}, nil
 }
 
 // droppedAt is one path at one commit: a key of droppedReads' files.

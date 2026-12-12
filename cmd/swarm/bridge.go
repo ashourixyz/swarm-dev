@@ -124,3 +124,52 @@ func (c *call) bridgeExit(err error, script, name string) int {
 	}
 	return c.die(1, name+": bash "+script+": "+err.Error())
 }
+
+// bridgeDetached runs this binary with args in a process group of its own (signals.go's
+// signalsGroupAttr), so the kill of the caller's group at a report's deadline, within's
+// (bin/lib/merge.sh), does not reach it: report_read.go's detached form runs this way. What it prints
+// comes through pipes this process reads, never this process's own stdout and stderr: a caller that
+// reads them to their end, such as bash's $( ), stops waiting once this process is killed, while the
+// copy runs on. A nil stdout or stderr sends that output to /dev/null. It waits for the copy and
+// returns its exit code, or bridgeCutExit once ctx ends first, leaving the copy to run on: what it
+// prints after that goes to stdout and stderr still, so a caller cut there must not read them. args
+// start with the entry's name; none fails with exitUsage. A copy that cannot start, or that a signal
+// ends, fails as die() does, with exit 1. It lives here, as this is the one file of cmd/ that may
+// start a program; when the last bash form goes, it needs a file with that leave.
+func (c *call) bridgeDetached(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		return c.die(exitUsage, "bridgeDetached: no command to run")
+	}
+	// The path this binary was started by: the copy starts in the same folder, so a relative one holds.
+	self := os.Args[0]
+	// No context of exec's: its cancel would kill the copy, which must outlive ctx.
+	cmd := exec.Command(self, args...) // no-timeout: the binary itself, whose detached form bounds its own gh runs
+	cmd.SysProcAttr = signalsGroupAttr()
+	// Wrapped, so exec makes a pipe even for an *os.File: the copy must not hold the caller's own.
+	if stdout != nil {
+		cmd.Stdout = struct{ io.Writer }{stdout}
+	}
+	if stderr != nil {
+		cmd.Stderr = struct{ io.Writer }{stderr}
+	}
+	if err := cmd.Start(); err != nil {
+		return c.die(1, self+" "+args[0]+": "+err.Error())
+	}
+	// Buffered, so the goroutine ends once Wait does even when nothing waits for it.
+	waited := make(chan error, 1)
+	go func() { waited <- cmd.Wait() }()
+	var err error
+	select {
+	case err = <-waited:
+	case <-ctx.Done():
+		return bridgeCutExit
+	}
+	var exitErr *exec.ExitError
+	if err == nil {
+		return 0
+	}
+	if errors.As(err, &exitErr) && exitErr.ExitCode() >= 0 {
+		return exitErr.ExitCode()
+	}
+	return c.die(1, self+" "+args[0]+": "+err.Error())
+}

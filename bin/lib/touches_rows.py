@@ -32,20 +32,51 @@ def front(path, st_dir=None):
             out[k] = v
     return {k: v.strip() for k, v in out.items()}
 
+# quote_end(raw, i) — the index of the " that closes a quoted entry opened at raw[i]: the next "
+# outside parentheses, which take a " inside them as they take everything else, and not after a \,
+# which escapes the character after it; -1 when there is none.
+def quote_end(raw, i):
+    depth, j = 0, i + 1
+    while j < len(raw):
+        if raw[j] == "\\":
+            j += 1
+        elif raw[j] == "(":
+            depth += 1
+        elif raw[j] == ")":
+            depth = max(depth - 1, 0)
+        elif raw[j] == '"' and depth == 0:
+            return j
+        j += 1
+    return -1
+
+# split_touches(raw) — raw cut at each comma outside parentheses and quotes, the parentheses and what
+# they hold dropped. An entry that starts (past its spaces) with a " runs to the " quote_end finds:
+# its commas cut nothing and both quotes go, while an escaped \" stays as written. With no such ",
+# the opening one is text. A " inside
+# parentheses goes with them; any other " and every ' is text. internal/touchesrows' splitTouches is
+# the Go copy.
+def split_touches(raw):
+    parts, cur, depth, start, end = [], "", 0, True, -1
+    for i, c in enumerate(raw):
+        if i == end:
+            end = -1
+        elif end < 0 and start and c == '"' and quote_end(raw, i) >= 0:
+            end, start = quote_end(raw, i), False
+        elif c == "(":
+            depth, start = depth + 1, False
+        elif c == ")":
+            depth, start = max(depth - 1, 0), False
+        elif depth == 0 and c == "," and end < 0:
+            parts.append(cur); cur, start = "", True
+        elif depth == 0:
+            cur += c; start = start and c.isspace()
+    parts.append(cur)
+    return parts
+
 def entries(fm, project_dir, repos_dir):
     # A (repo, file, function) per entry of fm's touches.
     repo, project = fm.get("repo", ""), os.path.basename(project_dir)
-    raw, parts, cur, depth = fm.get("touches", "").strip().strip("[]"), [], "", 0
-    for c in raw:
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            depth = max(depth - 1, 0)
-        elif depth == 0 and c == ",":
-            parts.append(cur); cur = ""
-        elif depth == 0:
-            cur += c
-    parts.append(cur)
+    parts = split_touches(fm.get("touches", "").strip().strip("[]"))
     out = []
     for p in (p.strip() for p in parts):
         m = re.match(r"([A-Za-z0-9._-]+): (.*)", p)

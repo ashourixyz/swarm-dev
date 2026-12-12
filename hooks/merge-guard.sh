@@ -25,9 +25,12 @@
 # of the board that started the agent (SWARM_PROJECT), else of the project the merge runs in. A slug with no record
 # (a build from before the guard) and a call with no binary to ask pass. This rule alone also reads an agent's call
 # outside any swarm project, when its SWARM_PROJECT names a board: a story whose repo: is another repo.
+# In every session, the lead's too, it refuses a kill, pkill or killall that sends a stop signal (-STOP, -TSTP, -s STOP
+# or its number), since a frozen agent breaks its pane's terminal. The swarm binary's `_kill-check`
+# (cmd/swarm/kill_check.go) decides that rule and the agent's kill rules above; with no binary to ask, they pass.
 # Those rules fail open on an error of their own. Each block appends an incident line, `merge-blocked: <form>` or `guard-blocked:
 # <form>`, to the project's .swarm/events.tsv, with slug= and role= for an agent's call and version= the plugin's, unless the
-# project is the checkout the tests run from (SWARM_FORBID_PROJECT). Outside a swarm project it allows all but that rule.
+# project is the checkout the tests run from (SWARM_FORBID_PROJECT). Outside a swarm project it allows all but the rule on another story's branch.
 set -uo pipefail
 
 input="$(cat)"
@@ -36,14 +39,19 @@ input="$(cat)"
 command="${input}"
 re='"command"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)"'
 [[ ${input} =~ ${re} ]] && command="${BASH_REMATCH[1]}"   # loose-match: ok re is a fixed regex
-# Fast path: a command that never says merge, nor git, cd or a kill as a word, nor both gh and checks or make and test, not even through quotes and
-# backslashes (mer"ge, me''rge, mer\ge; JSON's \n and \t split words), has nothing to block.
-plain="$(printf '%s' "${command}" | sed 's/\\[nrt]/ /g' | tr -d "\"'\\\\")"
-word='(^|[^[:alnum:]_])(git|cd|kill|pkill|killall)([^[:alnum:]_]|$)'
+# Fast path: a command that never says merge, nor git or cd as a word, nor kill or killall at a word's end, nor both gh and checks or make and test, not even through quotes and
+# backslashes (mer"ge, me''rge, mer\ge; JSON's \n and \t, and env -S's \_, split words), has nothing to block.
+plain="$(printf '%s' "${command}" | sed 's/\\[nrtvf_]/ /g' | tr -d "\"'\\\\")"
+word='(^|[^[:alnum:]_])(git|cd)([^[:alnum:]_]|$)|kill(all)?([^[:alnum:]_]|$)'  # a kill also ends a word: env -Skill
+# env -S's \c ends its string, so kill\cx runs kill. It is read on the command with its quotes gone and its
+# backslashes kept (env -S "ki''ll\cx" is kill\cx), never on plain: splitting plain at \c would break \cd and
+# \checks, which the shell runs as cd and checks. tr strips the quotes, and only for a command plain says kill
+# in: bash 3.2's ${x//...} takes minutes on a 100 KB command.
+killc='kill(all)?\\+c'
 gh='(^|[^[:alnum:]_])gh([^[:alnum:]_]|$)'; checks='(^|[^[:alnum:]_])checks([^[:alnum:]_]|$)'
 make='(^|[^[:alnum:]_])g?make([^[:alnum:]_]|$)'; test='(^|[^[:alnum:]_])test([^[:alnum:]_]|$)'
 if [[ ${plain} == *[Mm][Ee][Rr][Gg][Ee]* ]]; then says=merge
-elif [[ ${plain} =~ ${word} ]] || [[ ${plain} =~ ${gh} && ${plain} =~ ${checks} ]] || [[ ${plain} =~ ${make} && ${plain} =~ ${test} ]]; then says=other   # loose-match: ok word, gh, checks, make and test are fixed regexes
+elif [[ ${plain} =~ ${word} ]] || { [[ ${plain} == *kill* ]] && [[ "$(printf '%s' "${command}" | tr -d "\"'")" =~ ${killc} ]]; } || [[ ${plain} =~ ${gh} && ${plain} =~ ${checks} ]] || [[ ${plain} =~ ${make} && ${plain} =~ ${test} ]]; then says=other   # loose-match: ok word, killc, gh, checks, make and test are fixed regexes
 else exit 0
 fi
 # A command that says merge fails closed: anything but the guard's own verdict refuses it. One that
@@ -70,11 +78,12 @@ OPENERS = {"do", "then", "else"}  # words that can start a line before its comma
 LEADS = OPENERS | {"while", "until", "!", "if", "elif", "{"}
 LOOPS = {"while", "until"}  # loops that poll their condition; for and select open a loop too, closed by done
 MOVES = {"checkout", "switch", "restore", "stash", "clean"}  # git subcommands that move or reset a checkout
-PATTERN_KILLS = {"pkill", "killall"}
+UNQUOTE = str.maketrans("", "", "'\"\\")  # quotes and backslashes, which env -S drops from its string
+SEPARATORS = re.compile(r"\\[_tnvfrc]")  # the escapes env -S reads as a space, \c ending its string: kill\_-STOP
+KILL_ENDS = ("kill", "killall")  # a token ending in one may run a kill, so it goes to the binary's _kill-check: /bin/kill, pkill, env -Skill
 # A leading cd with one argument, a ;, then the rest: the one form a cd refusal rewrites (cd_rewrite).
 SIMPLE_CD = re.compile(r"cd[ \t]+([^\s;&|<>()'\"\\#]+|\"[^\"\\`]*\"|'[^']*')[ \t]*;[ \t]*([^\s#].*?)[ \t]*")
 LONE_AMP = re.compile(r"(?<![&<>|])&(?![&>])")  # a & that backgrounds a command: not &&, >&, &> or |&
-BY_NAME = re.compile(r"(\$\(|`)\s*(pgrep|pidof)\b")  # kill $(pgrep ...): PIDs found by a pattern
 MAKES = {"make", "gmake"}
 WRAPPERS = {"env", "exec", "nohup", "time", "timeout"}  # commands that run the command after their options
 WRAPPER_VALUES = {"-a", "-u", "--unset", "-S", "--split-string", "-k", "--kill-after", "-s", "--signal"}  # options with a value
@@ -95,6 +104,8 @@ GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-pr
 STORY_MERGES = {"merge", "pull"}  # git subcommands that take a branch in, which _stack-allow check reads
 STACK_REFUSED = 3  # _stack-allow check's exit for a refused merge (cmd/swarm/stack_allow.go's stackAllowRefused)
 STACK_SECONDS = 10  # how long the binary's check may take before the rule lets the call through
+KILL_REFUSED = 3  # _kill-check's exit for a refused kill (cmd/swarm/kill_check.go's killCheckRefused)
+KILL_SECONDS = 10  # how long the binary's kill check may take before the rule lets the command through
 PIPES = itertools.count()
 MESSAGE = """merge-guard: blocked ({}). In a swarm project only `swarm.sh merge <PR URL>`, run alone,
 merges a PR (docs/reference.md § Merging). Text that only mentions a merge, such as a PR body, can go
@@ -345,10 +356,10 @@ def check_code(b, rest, fed):
 def guard(code, cwd, stories_only=False):
     """Raise Unsafe on a command that can lose work: a cd before ;, git checkout over a file with
     uncommitted changes, git reset --hard, restore or clean dropping work in a swarm project's main
-    checkout and, in a swarm agent's session, git moving or resetting the main checkout, a kill
-    by pattern, a CI wait of its own, a make test of the whole suite and a merge of another story's
-    branch (story_merge). With stories_only, for an agent's call outside any swarm project, only the
-    last rule runs, and a cd only moves where the commands after it run."""
+    checkout, a stop signal (kill_check) and, in a swarm agent's session, git moving or resetting the
+    main checkout, a kill by pattern (kill_check), a CI wait of its own, a make test of the whole suite
+    and a merge of another story's branch (story_merge). With stories_only, for an agent's call outside
+    any swarm project, only the last rule runs, and a cd only moves where the commands after it run."""
     home = cwd if os.environ.get("SWARM_AGENT") else None
     sh = Shell(code.strip())
     sh.parse()
@@ -367,6 +378,8 @@ def guard(code, cwd, stories_only=False):
         name = os.path.basename(args[0]) if args else ""
         if home:
             story_git(d, cmd["words"])
+        if not stories_only:
+            kill_check(d, cmd["words"], home)
         if name == "cd" and not cmd["nested"]:  # a cd in $( ) moves nothing outside it
             if cmd["end"] == ";" and not stories_only:
                 raise Unsafe("cd before ;", "If the cd fails, the rest runs where you were: use `cd <dir> || exit 1 &&`", cd_rewrite(code))
@@ -377,8 +390,6 @@ def guard(code, cwd, stories_only=False):
             continue
         elif name == "git":
             check_git(d, args[1:], home)
-        elif home and (name in PATTERN_KILLS or (name == "kill" and kills_others(args[1:]))):
-            raise Unsafe("pattern-kill", "A kill by name, of PID 0 or of a negative PID can hit another session's process: kill by PID, the one you started ($!), or with stop_test_group (tests/test_helpers.sh) in a test")
         elif home and inner and os.path.basename(inner[0]) == "gh" and gh_words(inner[1:])[:2] == ["pr", "checks"] and (LOOPS & set(loops) or any(w.startswith("--watch") for w in inner)):
             raise Unsafe("gh pr checks loop", "Wait on CI with `swarm.sh wait-pr <PR URL>` in the background: it exits on red, on a conflict and at a deadline")
         elif home and runs_suite(d, cmd["words"]):
@@ -435,15 +446,31 @@ def runs_suite(d, words):
     return "test" in targets and not value and d is not None and os.path.isfile(os.path.join(d, SELECT_TESTS))
 
 
-def kills_others(words):
-    """Whether kill <words> signals PIDs found by a pattern, or 0 or a negative PID: every process the
-    user owns, or a whole group."""
-    if words[:1] in (["-s"], ["-n"]):
-        words = words[2:]
-    elif words[:1] and words[0].startswith("-") and words[0] != "--":
-        words = words[1:]  # the signal: -9, -KILL, -s9
-    pids = words[1:] if words[:1] == ["--"] else words
-    return any(BY_NAME.search(w) or re.fullmatch(r"0|-\d+", w) for w in pids)
+def kill_check(d, words, home):
+    """Raise Unsafe when the swarm binary's `_kill-check <lead|agent> <words>` (cmd/swarm/kill_check.go)
+    refuses words, one simple command run from d, read past its assignments and LEADS (the binary reads
+    the wrappers, env and timeout among them, with their options): in every session a
+    stop signal, and in an agent's (home set) a pkill, a killall and a kill by pattern or of PID 0 or a
+    negative PID. It asks only when a word, or a part of one between spaces or SEPARATORS with its
+    quotes and backslashes dropped (env -S "'kill' -STOP 1"), ends in kill or killall (/bin/kill,
+    pkill, env -Skill).
+    With no
+    binary, a check past KILL_SECONDS, an error of the rule's own or any exit but KILL_REFUSED with a form
+    and a reason, it lets this command through and leaves the other rules to run, as story_git does."""
+    if not any(t.translate(UNQUOTE).endswith(KILL_ENDS) for w in words for t in SEPARATORS.sub(" ", w).split()):
+        return
+    b = sys.argv[3] if len(sys.argv) > 3 else ""
+    if not (b and os.path.isfile(b) and os.access(b, os.X_OK)):
+        return
+    try:
+        k = next((j for j, w in enumerate(words) if not (ASSIGNMENT.match(w) or w in LEADS)), len(words))
+        r = subprocess.run([b, "_kill-check", "agent" if home else "lead", *words[k:]], stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=KILL_SECONDS)
+    except Exception:
+        return
+    form, _, reason = r.stdout.strip().partition("\n")
+    if r.returncode == KILL_REFUSED and form and reason:
+        raise Unsafe(form, reason)
 
 
 def check_git(d, words, home):

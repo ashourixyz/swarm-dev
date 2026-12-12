@@ -137,17 +137,17 @@ func pollGQLMode(d Deps, repo string, args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var unread []string
+	var notes []string
 	if p.memo != "" && len(v.red) == 0 {
 		expect := []string{cmp.Or(p.base, got.fields[pollFieldBase]), p.n, cmp.Or(p.changed, got.fields[pollFieldChanged]), p.memo} // outcome-scan: ok the PR's changed file count from gh; this line reads no file's column
 		var red, wait []string
 		c := headCall{repo: repo, sha: sha, args: expect, runs: wf, runsRead: true}
-		if red, wait, unread, err = h.headExpected(ctx, d.Store, c); err != nil {
+		if red, wait, notes, err = h.headExpected(ctx, d.Store, c); err != nil {
 			return 0, err
 		}
 		v.red, v.wait = append(v.red, red...), append(v.wait, wait...)
 	}
-	return headVerdict(d, v, unread), nil
+	return headVerdict(d, v, notes), nil
 }
 
 // pollGQLFailed is poll's answer to err: an unpolled error printed as `error <text>`, exiting

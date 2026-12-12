@@ -222,6 +222,8 @@ lines, so a line already there wakes the lead only when it leaves and comes back
 fails keeps the lines the last poll saw and prints one `warning: the idle check failed` line
 on stderr in place of a traceback, so a check that keeps failing warns on every poll. `status` lists the same lines under its Next section, with the same
 warning when the check fails.
+The `waits on` line comes only when dropping the dependencies it names would leave the story nothing open to wait on; a story that can drop several gets one line naming them all (`idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them`).
+The lines include the order-only epic line, `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`, which goes once `<dep>` is done or no longer in the epic's `depends_on` ([reference-building.md](reference-building.md#building) gives its rule).
 The PR heads are read with gh only on a run's first read and then at most once every 5 minutes
 (`SWARM_LEAD_HEADS_EVERY`, 300 seconds). Each of those reads writes every review item's result to
 `.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call of their own; a due tick of the drive (below) reads gh in its reconcile and stalls. A PR in review
@@ -1064,6 +1066,16 @@ list, it says it did not check. It says so too when a started story is left to c
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
 
+**A conductor's wait still names a due release or retro.**
+While a conductor works, the step is `wait <conductor>`, and that step comes before the release step.
+A due release would never show, so the `wait` step runs the release step's reads too and prints what that step would name after the why, as one line.
+The line is `also: retro v<x.y.z>: <why>` or `also: release ...: <why>`: the release step and its why, joined by `: `.
+With no release due it prints no line.
+A `release-held:` line prints after the step as it does for the release step.
+When the release reads fail, `next` names no release, still prints the wait, and says the error on stderr.
+The lead does the retro or release step while the conductor's wait and `wait --lead` keep running.
+On 2026-12-12 v0.45.0 waited hours unseen behind working conductors before the user caught it.
+
 **`next` reads the release and stage tags from origin.**
 Its `release` step and its `stage v<T>` step read the `v<x.y.z>` tags with one `git ls-remote origin refs/tags/v*`, as `merge --release` reads them, never your clone's own tags.
 So a tag you made but never pushed opens no stage and makes no release due, and `next` never offers a release that the gate would refuse.
@@ -1472,6 +1484,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a held, escalated or kept story
 - a blocked story whose dependency it shares no touches with (`idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it`)
 - an epic that can start or has no plan running (`idle: epic <epic> can start, ...`, `idle: epic <epic> has no plan running, ...`), as `next` prints them (`wait --lead` takes no step of its own, so its epic lines include the one `next`'s `plan-epic` step names)
+- an active epic that waits on another epic for order only (`idle: epic <epic> waits on epic <dep> for order only: ...`), as `next` prints it
 - a ready story with no build past `queue_minutes` (`idle: <story> is ready with no build, exit: <exit>`)
 - a green PR in review that waits on you
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
