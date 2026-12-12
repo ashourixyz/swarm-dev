@@ -109,24 +109,26 @@ var repoPrefix = regexp.MustCompile(`^([A-Za-z0-9._-]+): (.*)`)
 
 // splitTouches is touches' raw text cut at each comma outside parentheses and quotes, as
 // split_touches does: the parentheses and everything inside them dropped, and a ) with no ( before
-// it read as none. An entry whose first character past its spaces is a " runs to the next ", which
-// a later " in raw must close: commas inside do not cut it, the two quotes are dropped, and the
-// closing one ends any parentheses left open inside. A " anywhere else, and every ', is text.
+// it read as none. An entry whose first character past its spaces is a " runs to the " that
+// quoteEnd finds: commas inside do not cut it, and the two quotes are dropped, while an escaped \" stays
+// as written. With no such ", the opening one is text. A " inside parentheses goes with them, a " anywhere else is text, and so is
+// every '.
 func splitTouches(raw string) []string {
 	var parts []string
 	var cur strings.Builder
-	depth, quoted, start := 0, false, true
-	lastQuote := strings.LastIndexByte(raw, '"')
+	depth, start, end := 0, true, -1
 	for i := 0; i < len(raw); {
 		r, size := utf8.DecodeRuneInString(raw[i:]) // a rune, so a space of several bytes keeps start
 		switch {
-		case r == '"' && (quoted || start && i < lastQuote):
-			quoted, depth, start = !quoted, 0, false
+		case i == end:
+			end = -1
+		case end < 0 && start && r == '"' && quoteEnd(raw, i) >= 0:
+			end, start = quoteEnd(raw, i), false
 		case r == '(':
 			depth, start = depth+1, false
 		case r == ')':
 			depth, start = max(depth-1, 0), false
-		case depth == 0 && r == ',' && !quoted:
+		case depth == 0 && r == ',' && end < 0:
 			parts = append(parts, cur.String())
 			cur.Reset()
 			start = true
@@ -137,6 +139,28 @@ func splitTouches(raw string) []string {
 		i += size
 	}
 	return append(parts, cur.String())
+}
+
+// quoteEnd is the byte index of the " that closes a quoted entry opened at raw[open]: the next "
+// outside parentheses, which take a " inside them as they take everything else, and not after a \,
+// which escapes the character after it. -1 when raw has none, as quote_end gives it.
+func quoteEnd(raw string, open int) int {
+	depth := 0
+	for i := open + 1; i < len(raw); i++ { // bytes: the four that matter are ASCII, inside no other character
+		switch raw[i] {
+		case '\\':
+			i++
+		case '(':
+			depth++
+		case ')':
+			depth = max(depth-1, 0)
+		case '"':
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return -1
 }
 
 // Entries is the (repo, file, part) of each entry in fm's touches, as entries does. The list's
