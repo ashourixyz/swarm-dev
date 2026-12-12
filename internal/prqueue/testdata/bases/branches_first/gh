@@ -1,0 +1,6 @@
+0 answers/dev-whole-refs.txt api --paginate --jq .[].ref repos/o/proj/git/matching-refs/heads/dev
+0 answers/main-refs.txt api --paginate --jq .[].ref repos/o/proj/git/matching-refs/heads/main
+1 - api --paginate --jq .[].ref repos/o/svc/git/matching-refs/heads/dev
+0 answers/main-refs.txt api --paginate --jq .[].ref repos/o/svc/git/matching-refs/heads/main
+1 - api --jq .sha repos/o/proj/commits/dev
+1 - api --jq .sha repos/o/proj/commits/main

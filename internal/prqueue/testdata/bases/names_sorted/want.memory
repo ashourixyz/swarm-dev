@@ -1,0 +1,11 @@
+svc o/svc
+other o/other
+. o/proj
+o/svc main
+o/other main
+o/proj main
+
+o/proj main	1
+o/other main	1
+o/svc main	1
+o/red main	1

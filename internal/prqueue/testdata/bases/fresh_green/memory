@@ -1,0 +1,5 @@
+. o/proj
+
+o/proj	1
+o/proj main	2
+o/else main	1

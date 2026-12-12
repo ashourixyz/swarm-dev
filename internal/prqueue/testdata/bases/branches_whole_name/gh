@@ -1,0 +1,5 @@
+0 answers/dev-refs.txt api --paginate --jq .[].ref repos/o/proj/git/matching-refs/heads/dev
+0 answers/main-refs.txt api --paginate --jq .[].ref repos/o/proj/git/matching-refs/heads/main
+0 answers/A.txt api --jq .sha repos/o/proj/commits/main
+0 answers/pending.json api --paginate repos/o/proj/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100
+0 answers/nostatus.json api --paginate repos/o/proj/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100

@@ -1,0 +1,2 @@
+api --jq .default_branch repos/o/proj
+api --jq .sha repos/o/proj/commits/main
