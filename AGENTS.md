@@ -271,6 +271,7 @@ python3 -m py_compile bin/lib/*.py scripts/select_tests.py
 make check                                  # scripts/lint over tests/*.sh and bin/lib/*.py
 gofmt -l .                                  # must print nothing
 go vet ./...
+errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
 go test ./...
 scripts/select-tests.sh --run               # before a push: the tests mapped to what the branch changed, at JOBS=4
                                             # it never runs the full suite: it names each changed file that would select every test,
@@ -295,6 +296,8 @@ CI's sharded run is the gate: `test` is the required check, and it passes when i
 On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
 When every conflict is in a list file that `swarm.sh merge` keeps both sides of, the check keeps both sides too and goes on to the build.
 A conflict in any other file fails it, naming that file.
+On a branch that changes a `.go` file, `scripts/select-tests.sh --run` then runs errcheck over `./...` at the version `.github/workflows/go.yml` pins, as go-checks does, and fails when it exits non-zero.
+With errcheck missing or at another version, it prints the `go install` line to run and fails; it installs nothing.
 On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
