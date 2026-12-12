@@ -89,6 +89,7 @@ POLL
 #   pr view <n>        head.<n>, else head; state.<n>, else OPEN; base main; one file changed; run through
 #                      the call's --jq filter; a failure while view.fail exists
 #   check-runs <sha>   <sha>.checks, else checks; a failure while <sha>.fail exists (ci_gate's read fails)
+#   reviewThreads      a PR's review threads: none open, at its head as pr view gives it
 #   default_branch     default, or a failure with none
 #   commits/<base>     base.<base>, the base's head
 #   the rest of ci_gate's reads: no merge ref yet, no workflow file, none disabled, no run, no rules and no
@@ -111,6 +112,9 @@ case "$1 $2" in
              q=""; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done
              printf '{"headRefOid":"%s","state":"%s","baseRefName":"main","changedFiles":1}\n' "${h}" "${st}" | jq -r "${q:-.}" ;;
   api*) case "$*" in
+          *reviewThreads*) n=""; for a in "$@"; do case "${a}" in number=*) n="${a#number=}" ;; esac; done
+                           printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' \
+                             "$(cat "${FX}/head.${n}" 2>/dev/null || cat "${FX}/head")" ;;
           *check-runs*) sha="${path#*/commits/}"; sha="${sha%%/*}"
                         [ ! -e "${FX}/${sha}.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
                         cat "${FX}/${sha}.checks" 2>/dev/null || cat "${FX}/checks" ;;
