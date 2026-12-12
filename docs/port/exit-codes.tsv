@@ -55,9 +55,6 @@ _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none
 _next-reads	0	printed the reads' records	bin/swarm.sh:main	none
 _next-reads	1	an unknown kind, or a SWARM_REPORT_END that is not epoch seconds; says why	bin/lib/merge.sh:next_bridge_reads	none
-_no-agent-exit	0	printed the no-agent: line's exit; a read that failed reads as no value, which never gives a restart or a merge, and says so on stderr	cmd/swarm/no_agent.go:noAgentExitCmd	cmd/swarm/no_agent_test.go
-_no-agent-exit	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentExitCmd	none
-_no-agent-exit	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentExitCmd	none
 _no-agent-granted	0	the agreed HLD over the story grants merge	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go

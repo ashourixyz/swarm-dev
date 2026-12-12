@@ -4510,20 +4510,6 @@ stories_fm() {
   return "${rc}"
 }
 
-# no_agent_exit <slug> — what the lead does for a no-agent: line, never an unpinned merge. A ready story:
-# `swarm.sh restart <slug>` (restart_build), or `swarm.sh hold <slug> <reason>`; only the hold when
-# restart would refuse it as no_agent_lines lets it through: held_by:, no worktree (a branch left), or no
-# builder in agents.tsv (a first start that failed before it was recorded). A story in review with one PR whose findings file is a pass on its
-# 40-hex head: line (review_pass): `swarm.sh merge --head <sha> <pr>` (merge refuses a head that moved
-# since, unless the move added only git's own clean merges of the base, or merges of it that leave the PR's own diff as it was, base_merges_only). With several PRs, which one head cannot pin, or no passing review, `swarm.sh review-agent
-# <slug> <pr>` for each. A story in review with no PR URL: find it by hand in the story's repo (gh pr
-# list -R <its origin> --head story/<slug>, as open_pr asks), then the review-agent exit; hold takes
-# only a ready story, so it is never that.
-# The binary's _no-agent-exit entry prints it (cmd/swarm/no_agent.go; the rule is internal/noagent's Exit). It
-# asks bash for builder_model and review_pass (_lead-reads), and reads one that fails as no value, which
-# gives the hold or the review-agent exit, never a restart or a merge, and says so on stderr.
-no_agent_exit() { binary_run _no-agent-exit "$1"; }
-
 # no_agent_granted <slug> — true when the agreed HLD over the story grants merge: the binary's
 # _no-agent-granted (cmd/swarm/no_agent.go), over the item-grants reader granted_merge runs. Under
 # merge = human the lead, not the user, merges its PR once it is reviewed, so a review agent gone
@@ -4752,7 +4738,7 @@ unsent_marker() {
 # swarm.sh close, then review-agent for each of its story's PRs; a conductor swarm.sh close, then conduct. Like no_agent_lines' marker lines, printed only with the poll's
 # herdr list (LEAD_AGENTS_OK). wait --lead reads them after resend_pass, which writes and removes markers.
 # The binary's _unsent-lines entry prints them (cmd/swarm/no_agent.go; the rule is internal/leadagents'
-# unsent.go), its ready builders' exits _no-agent-exit's.
+# unsent.go), its ready builders' exits internal/noagent's Exit.
 unsent_lines() { binary_run _unsent-lines "${LEAD_AGENTS_OK:-0}"; }
 
 # LEAD_QUIET: the kinds of wait --lead line (the text before a line's first ": ") that another command
