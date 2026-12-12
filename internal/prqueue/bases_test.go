@@ -23,6 +23,9 @@ const basesTestDir = "testdata/bases"
 // basesTestNow is the epoch second a case runs at when its folder has no now file, as record.sh's.
 const basesTestNow = "1765500000"
 
+// basesTestSlack is the most of a read's bound that may be gone when the read starts, on a slow machine.
+const basesTestSlack = 5 * time.Second
+
 // basesTestRed is merge.sh's red_names_only, then ci_data, written out here: each check's URL
 // dropped after its conclusion, trailing spaces cut, control characters but the newline dropped and
 // the first 300 characters kept.
@@ -146,10 +149,13 @@ func basesTestOptional(t *testing.T, dir, name string) (string, bool) {
 }
 
 // If Bases stopped writing a line the bash writes, kept or dropped an old line otherwise than the bash
-// (a head or CI it could not read, a red head read pending or red again, a green head under or past
-// 7200 s, a base git refuses, a repo gh could not name), cleared a red main the bash does not or on
-// another head, counted or warned otherwise, handed back other memory, or made another gh call or
-// the same in another order, its case goes red.
+// (a head or CI it could not read, a head that is no sha, an old line whose sha or epoch is none, a
+// red head read pending or red again, a green head under or past 7200 s, a base git refuses, a repo
+// gh could not name, a repo with no origin), picked another base (not the first base_branches entry
+// GitHub has, one after a read that failed, none for a list of spaces alone), named a red line's
+// checks from more than ci_gate's first line, cleared a red main the bash does not or on another
+// head, counted or warned otherwise, handed back other memory, or made another gh call or the same in
+// another order, its case goes red.
 func TestBasesAsBash(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(basesTestDir, "*", "gh"))
 	if err != nil || len(dirs) == 0 {
@@ -248,7 +254,9 @@ func TestBasesBounds(t *testing.T) {
 				"api --paginate repos/o/proj/commits/" + a + "/status?per_page=100":          tc.wantCI,
 			} {
 				left, ok := w.host.left[call]
-				if !ok || left > want || left < want-5*time.Second {
+				// At most half the bound may be gone when the read starts, so a floored second that
+				// lost its floor, which has nothing left, goes red.
+				if !ok || left > want || left < want-min(basesTestSlack, want/2) {
 					t.Errorf("%s: %v left of its bound (there: %v), want about %v", call, left, ok, want)
 				}
 			}
