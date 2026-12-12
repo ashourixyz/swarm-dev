@@ -1,8 +1,8 @@
 package main
 
-// The reads the lead's PR lines make of bash functions that other epics port stay in bash for now, and
-// the binary asks for them through one dispatch arm, `_lead-reads <kind> [args...]` (bin/lib/lifecycle.sh's
-// lead_bridge_reads), each kind in one bash start. This file has one func per kind. Each takes the
+// The reads the lead's PR and agent lines make of bash functions that other epics port stay in bash for
+// now, and the binary asks for them through one dispatch arm, `_lead-reads <kind> [args...]`
+// (bin/lib/lifecycle.sh's lead_bridge_reads), each kind in one bash start. This file has one func per kind. Each takes the
 // runner that starts the arm, so a caller can hand it the bridge's bounded form (bridgeWithin), and
 // parses the arm's records as the bash callers read the functions' output. The arm prints one record a
 // line, its key, a tab, then its value. A run that fails, or an answer that does not cover every input,
@@ -27,7 +27,21 @@ const (
 	leadReadsRedChecksKind   = "red-checks"
 	leadReadsCIDataKind      = "ci-data"
 	leadReadsClearRedKind    = "clear-red"
+	leadReadsClaudeKind      = "claude-agents"
+	leadReadsProcessKind     = "process-info"
+	leadReadsModelKind       = "builder-model"
+	leadReadsBuildKind       = "build-exists"
+	leadReadsUpgradeKind     = "upgrade"
+	leadReadsManualKind      = "manual-slug"
+	leadReadsPRHeldKind      = "pr-held"
 )
+
+// leadReadsNone is the manual-slug and pr-held answer for none: no story, no hold.
+const leadReadsNone = "-"
+
+// leadReadsManualFields is how many tab-separated fields a manual-slug answer has after its agent:
+// manual_slug's slug and is_builder's exit.
+const leadReadsManualFields = 2
 
 // leadReadsHold is the holds kind's record key.
 const leadReadsHold = "hold"
@@ -60,6 +74,13 @@ type leadReadsHeld struct {
 // leadReadsPair is one review-pass question: did <Slug>'s review pass on <Head>.
 type leadReadsPair struct {
 	Slug, Head string
+}
+
+// leadReadsManual is one manual-slug answer: the ready story whose builder the agent is (manual_slug),
+// empty for none, and whether the agent is a builder at all (is_builder).
+type leadReadsManual struct {
+	Slug    string
+	Builder bool
 }
 
 // leadReadsRead runs the arm with stdin and args, and splits what it printed into records, each of
@@ -279,4 +300,114 @@ func leadReadsClearRed(run leadReadsRunner, key, head, why string) (int, error) 
 		return 0, fmt.Errorf("_lead-reads clear-red gave exit %q", vals[0])
 	}
 	return n, nil
+}
+
+// leadReadsClaudeAgents is the claude-agents kind: what `claude agents --json` prints, read within
+// seconds (stuck_lines' read), its lines joined by LF. A read that fails or runs past seconds is an
+// error, never an empty listing.
+func leadReadsClaudeAgents(run leadReadsRunner, seconds int) (string, error) {
+	return leadReadsText(run, leadReadsClaudeKind, strconv.Itoa(seconds))
+}
+
+// leadReadsProcessInfo is the process-info kind: what `herdr pane process-info` prints for pane, read
+// within seconds (stuck_test_run's read), its lines joined by LF. A read that fails or runs past
+// seconds is an error, never an empty answer.
+func leadReadsProcessInfo(run leadReadsRunner, pane string, seconds int) (string, error) {
+	return leadReadsText(run, leadReadsProcessKind, pane, strconv.Itoa(seconds))
+}
+
+// leadReadsText runs kind with args, each of whose records is one line of a command's output, and gives
+// the lines joined by LF, as bash's $( ) holds them.
+func leadReadsText(run leadReadsRunner, kind string, args ...string) (string, error) {
+	vals, err := leadReadsRead(run, nil, kind, append([]string{kind}, args...)...)
+	if err != nil {
+		return "", err
+	}
+	return strings.Join(vals, "\n"), nil
+}
+
+// leadReadsBuilderModel is the builder-model kind: for each slug, the model of its builder's newest
+// agents.tsv line (builder_model), empty when none is on record, in their order. No slugs start no bash.
+func leadReadsBuilderModel(run leadReadsRunner, slugs []string) ([]string, error) {
+	return leadReadsNamed(run, leadReadsModelKind, nil, slugs)
+}
+
+// leadReadsBuildExists is the build-exists kind: for each slug, whether its build is in repoDir, its
+// worktree or story/<slug> branch (build_exists), in their order. No slugs start no bash.
+func leadReadsBuildExists(run leadReadsRunner, repoDir string, slugs []string) ([]bool, error) {
+	vals, err := leadReadsNamed(run, leadReadsBuildKind, []string{repoDir}, slugs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]bool, 0, len(vals))
+	for _, v := range vals {
+		b, err := leadReadsExit(leadReadsBuildKind, v)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+// leadReadsUpgrade is the upgrade kind: upgrade_holder's line, `<scope> pid <pid>, log <log>`, for the
+// upgrade running in the project, and whether one runs. More than one line is an error.
+func leadReadsUpgrade(run leadReadsRunner) (string, bool, error) {
+	vals, err := leadReadsRead(run, nil, leadReadsUpgradeKind, leadReadsUpgradeKind)
+	if err != nil {
+		return "", false, err
+	}
+	switch len(vals) {
+	case 0:
+		return "", false, nil
+	case 1:
+		return vals[0], true, nil
+	}
+	return "", false, fmt.Errorf("_lead-reads upgrade answered %d lines, not one or none", len(vals))
+}
+
+// leadReadsManualSlug is the manual-slug kind: for each agent, the ready story it builds (manual_slug)
+// and whether it is a builder (is_builder), in their order, as the Bedrock login exit needs both. No
+// agents start no bash.
+func leadReadsManualSlug(run leadReadsRunner, agents []string) ([]leadReadsManual, error) {
+	vals, err := leadReadsNamed(run, leadReadsManualKind, nil, agents)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]leadReadsManual, 0, len(vals))
+	for i, v := range vals {
+		f := strings.Split(v, "\t")
+		if len(f) != leadReadsManualFields || f[0] == "" {
+			return nil, fmt.Errorf("_lead-reads manual-slug answered %q for %s, not <slug> <exit>", v, agents[i])
+		}
+		b, err := leadReadsExit(leadReadsManualKind, f[1])
+		if err != nil {
+			return nil, err
+		}
+		m := leadReadsManual{Builder: b}
+		if f[0] != leadReadsNone {
+			m.Slug = f[0]
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// leadReadsPRHeld is the pr-held kind: for each PR URL, why it waits for the user's merge (pr_held),
+// empty for none, in their order. A PR a story that cannot be read lists gets prs_held's fail-closed
+// why, which starts with its URL. No URLs start no bash.
+func leadReadsPRHeld(run leadReadsRunner, urls []string) ([]string, error) {
+	vals, err := leadReadsNamed(run, leadReadsPRHeldKind, nil, urls)
+	if err != nil {
+		return nil, err
+	}
+	for i, v := range vals {
+		switch v {
+		case "":
+			return nil, fmt.Errorf("_lead-reads pr-held answered nothing for %s, not a why or %s", urls[i], leadReadsNone)
+		case leadReadsNone:
+			vals[i] = ""
+		}
+	}
+	return vals, nil
 }

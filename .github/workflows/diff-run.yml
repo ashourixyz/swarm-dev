@@ -1,7 +1,8 @@
 name: Differential run
 
 # tests/diff_run.sh on each PR: the base against the head, applying only the allow-list entries of
-# the head's own stories (--base), then the merge fixtures ten times, head against head (--times 10).
+# the head's own stories and its unmerged stacked parents (--base), then the merge fixtures ten
+# times, head against head (--times 10).
 # No push trigger, so it is no part of main's CI check (bin/lib/merge.sh's ci_gate main reads the
 # workflows whose `on: push` covers main). A dispatch runs one stage's allow lists from v0.31.2, for
 # the stage's exit.

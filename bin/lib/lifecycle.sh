@@ -3767,9 +3767,9 @@ main_red_fix() {
   mv "${LEAD_FIXES}.new" "${LEAD_FIXES}" 2>/dev/null || true
 }
 
-# lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR lines make of bash
-# functions that other epics port, answered for the binary in one bash start, one `<key><TAB><value>`
-# record a line (cmd/swarm/lead_reads.go reads them). Kinds:
+# lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR and agent lines make
+# of bash functions that other epics port, answered for the binary in one bash start, one
+# `<key><TAB><value>` record a line (cmd/swarm/lead_reads.go reads them). Kinds:
 #   holds                     `hold <PR URL> <what>` for each line protected_holds prints.
 #   dropped-what <entry>...   `dropped-what <exit>` for each entry: dropped_lines_what's exit, 0 for a
 #                             dropped-lines entry and 1 for any other.
@@ -3782,11 +3782,24 @@ main_red_fix() {
 #   ci-data                   `ci-data <line>` for each line of stdin, through ci_data.
 #   clear-red <key> <head> <why>  `clear-red <exit>`: clear_red_main's exit. It takes fix_main's lock and
 #                             logs main-green itself; its output is dropped, as the heads pass drops it.
-# A read that fails (protected_holds, story_conductor) dies naming it, so the binary never takes an
-# empty answer for a failed one. It writes nothing but what clear-red writes. Dies on an unknown kind or
-# a wrong count of arguments.
+#   claude-agents <seconds>   `claude-agents <line>` for each line `claude agents --json` prints, read
+#                             within <seconds> (stuck_lines' read).
+#   process-info <pane> <seconds>  `process-info <line>` for each line `herdr pane process-info --pane
+#                             <pane>` prints, read within <seconds> (stuck_test_run's read).
+#   builder-model <slug>...   `builder-model <slug> <model>` for each slug: builder_model's model, empty
+#                             with no builder on record.
+#   build-exists <repo dir> <slug>...  `build-exists <slug> <exit>` for each slug: build_exists' exit, 0
+#                             while the story's worktree or branch is there.
+#   upgrade                   `upgrade <line>`: upgrade_holder's line, and no record when no upgrade runs.
+#   manual-slug <agent>...    `manual-slug <agent> <slug> <exit>` for each agent: manual_slug's slug, or -
+#                             for none, and is_builder's exit, 0 for a builder.
+#   pr-held <PR URL>...       `pr-held <PR URL> <why>` for each URL: pr_held's why, or - for none; a PR
+#                             a story that cannot be read lists gets prs_held's fail-closed why.
+# A read that fails (protected_holds, story_conductor, claude agents, herdr's process info) or hangs past
+# its bound dies naming it, so the binary never takes an empty answer for a failed one. It writes
+# nothing but what clear-red writes. Dies on an unknown kind or a wrong count of arguments.
 lead_bridge_reads() {
-  local kind="${1:-}" line rc s
+  local kind="${1:-}" line rc s m
   shift || true
   case "${kind}" in
     holds)
@@ -3821,8 +3834,49 @@ lead_bridge_reads() {
       [[ $# -eq 3 ]] || die "_lead-reads clear-red: takes <key> <head> <why>"
       rc=0; clear_red_main "$1" "$2" "$3" </dev/null >/dev/null 2>&1 || rc=$?
       printf 'clear-red\t%s\n' "${rc}" ;;
-    *) die "_lead-reads: takes holds, dropped-what <entry>..., review-pass <slug> <head>..., conductor <slug>..., label-record <label> <file>..., red-checks, ci-data or clear-red <key> <head> <why>, not '${kind}'" ;;
+    claude-agents)
+      [[ $# -eq 1 && "$1" =~ ^[0-9]+$ ]] || die "_lead-reads claude-agents: takes <seconds>, a whole number"
+      lead_bridge_text claude-agents "$1" claude agents --json ;;
+    process-info)
+      [[ $# -eq 2 && -n "$1" && "$2" =~ ^[0-9]+$ ]] || die "_lead-reads process-info: takes <pane> <seconds>, a whole number"
+      lead_bridge_text process-info "$2" herdr pane process-info --pane "$1" ;;
+    builder-model)
+      for s in "$@"; do printf 'builder-model\t%s\t%s\n' "${s}" "$(builder_model "${s}")"; done ;;
+    build-exists)
+      [[ $# -gt 0 ]] || die "_lead-reads build-exists: takes <repo dir> <slug>..."
+      line="$1"; shift
+      for s in "$@"; do rc=0; build_exists "${line}" "${s}" || rc=$?; printf 'build-exists\t%s\t%s\n' "${s}" "${rc}"; done ;;
+    upgrade)
+      [[ $# -eq 0 ]] || die "_lead-reads upgrade: takes no arguments"
+      if line="$(upgrade_holder)"; then printf 'upgrade\t%s\n' "${line}"; fi ;;
+    manual-slug)
+      for s in "$@"; do
+        m="$(manual_slug "${s}")"; rc=0; is_builder "${s}" || rc=$?
+        printf 'manual-slug\t%s\t%s\t%s\n' "${s}" "${m:--}" "${rc}"
+      done ;;
+    pr-held)
+      [[ $# -gt 0 ]] || return 0
+      # One prs_held for every URL, so one money_walk reads their stories; the x keeps its last empty line.
+      line="$(prs_held - "$@"; echo x)"; line="${line%x}"
+      for s in "$@"; do
+        [[ "${line}" == *$'\n'* ]] || die "_lead-reads pr-held: prs_held gave no line for ${s}"
+        m="${line%%$'\n'*}"; line="${line#*$'\n'}"
+        printf 'pr-held\t%s\t%s\n' "${s}" "${m:--}"
+      done ;;
+    *) die "_lead-reads: takes holds, dropped-what <entry>..., review-pass <slug> <head>..., conductor <slug>..., label-record <label> <file>..., red-checks, ci-data, clear-red <key> <head> <why>, claude-agents <seconds>, process-info <pane> <seconds>, builder-model <slug>..., build-exists <repo dir> <slug>..., upgrade, manual-slug <agent>... or pr-held <PR URL>..., not '${kind}'" ;;
   esac
+}
+
+# lead_bridge_text <kind> <seconds> <command>... — for lead_bridge_reads: `<kind> <line>` for each line
+# the command prints, run within <seconds> with no stdin and its stderr dropped. A command that fails, or
+# that runs past <seconds> (within's 142), dies naming it, printing no record.
+lead_bridge_text() {
+  local kind="$1" secs="$2" out rc=0 l
+  shift 2
+  out="$(within "${secs}" "$@" </dev/null 2>/dev/null)" || rc=$?
+  [[ ${rc} -ne 142 ]] || die "_lead-reads ${kind}: $* gave no answer within ${secs} s"
+  [[ ${rc} -eq 0 ]] || die "_lead-reads ${kind}: $* exited ${rc}"
+  [[ -z "${out}" ]] || while IFS= read -r l; do printf '%s\t%s\n' "${kind}" "${l}"; done <<< "${out}"
 }
 
 # main_red_run <repo> <base> <sha> — swarm.sh _fix-main, which main_red_fix starts detached: CI on <base> of
@@ -5282,8 +5336,8 @@ line_holds() {
 # lead_wake records in LEAD_DIR once it prints the line, usage_warned). It reads the logs at most once every USAGE_EVERY seconds. A warning, never a gate: nothing
 # stops or slows on it. A read that fails, or takes over USAGE_WAIT seconds, warns on stderr and prints no line.
 # within execs a file, so the binary runs from binary_exe's path, with no frame: with none (exit 127), it warns too.
-# In a git checkout, binary_exe may build the binary first, outside USAGE_WAIT, as every binary_run does; an
-# installed copy never builds.
+# In a source tree (a git checkout, or a copy of one with no .git), binary_exe may build the binary first,
+# outside USAGE_WAIT, as every binary_run does; an installed copy never builds.
 usage_line() {
   local rc=0
   within "${USAGE_WAIT}" "$(binary_exe)" _usage-estimate "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \

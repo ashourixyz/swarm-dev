@@ -1,0 +1,5 @@
+2026-12-01T10:00:01Z	story	s1	-	ok
+2026-12-01T10:00:02Z	tell:findings	s1	-	tell: herdr sent it the brief
+2026-12-01T10:00:03Z	review-agent	s1	-	review-agent: s1's worktree is at abc, not the PR's head def; nothing was started: wait for its builder, then https://github.com/o/r/pull/7
+2026-12-01T10:00:04Z	story	s2	-	ok
+2026-12-01T10:00:05Z	review-agent	s2	-	review-agent: s2's worktree has uncommitted changes, so it is not the PR's head def

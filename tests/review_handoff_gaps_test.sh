@@ -15,7 +15,8 @@
 # 10. a decline the builder gave a reason for is logged with --because;
 # 11. the round cap: from round 2 (CAP_ROUND) the brief and review-agent --next send only regressions and
 #     false lines and defer the rest, and finding_rule logs a deferred finding proved real as escaped.
-# 12. the pass step closes the story's red runs (the binary's _red-runs), its check in section 1.
+# 12. the pass step closes the story's red runs (the binary's _red-runs), then marks the draft PR ready
+#     (the binary's _pr-ready) before review hands it on, its checks in section 1.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -96,8 +97,32 @@ check "1 the move of a refused pass quotes both paths for the shell, so a path w
 check "1 the pass step closes s1's red runs, then hands the PR on" yes \
   "$(has 'Next, before you hand the PR on, run `swarm.sh _red-runs s1 '"${URL}"'`.' "${sbrief}")"
 after_red="${sbrief#*_red-runs s1 "${URL}"\`}"
-check "1 the red runs close before review, not after" yes \
-  "$(has 'Then hand the PR on: run `swarm.sh review s1 --head '"${HB}"' '"${URL}"'`' "${after_red}")"
+# The builder opens its PR as a draft, and the pass marks it ready before review hands it on. If the
+# brief drops that step, runs it on another story or PR, or runs it after review (the user is handed a
+# draft), or the wording recheck's pass, which starts at "Then hand the PR on", skips it, this goes red.
+check "1 the red runs close before the PR is marked ready, then the pass hands it on" yes \
+  "$(has 'Then hand the PR on. The builder opened it as a draft, which nobody can merge, so first run `swarm.sh _pr-ready s1 '"${URL}"'`.' "${after_red}")"
+# A refusal with no pass on disk (exit 1) hands nothing on: going on would let review and merge's own
+# draft step put an unreviewed PR in your hands. A moved head (exit 5) goes on to review's refusal. If
+# the brief goes on past exit 1, or stops on exit 5, this goes red.
+check "1 _pr-ready's exit 1 stops the hand-off with a stop note, and its exit 5 goes on to review, then marks a head review took" yes \
+  "$(has 'When it exits 5 (`not marked ready:`, as the PR'"'"'s head is not '"${HB}"'), go on: review below refuses that head as moved, or takes it as adding only merges of the base to '"${HB}"'. When review takes it, run `swarm.sh _pr-ready s1 '"${URL}"'` once more at once, as review has recorded that head, and act on it as here. When it exits 1 (`not marked ready:`, as '"${ROOT}"'/a b/s1.md is missing or no pass, or the PR is not open), hand nothing on: send the conductor the stop note, as for any other refusal below, naming that line, and stop.' "${sbrief}")"
+after_ready="${after_red#*_pr-ready s1 "${URL}"\`}"
+check "1 the PR is marked ready before review, not after" yes \
+  "$(has 'Then run `swarm.sh review s1 --head '"${HB}"' '"${URL}"'`, which puts the story in review.' "${after_ready}")"
+# A workflow that runs on ready_for_review starts again on the passed head, so the agent waits for it
+# before it merges, and merge refuses a pending head or a draft it marked itself. If the brief stops
+# having the agent wait before the merge (it could merge while that run is going, where the base has
+# no rule that holds it) or after such a refusal, and merge once more, this goes red.
+check "1 the agent waits on CI on the head it marked ready, before it merges" yes \
+  "$(has 'Then merge the PR: when `_pr-ready` printed `marked ready for review: '"${URL}"' at <head>` above, first run `swarm.sh wait-pr --head <that head> '"${URL}"'` in the background and wait for it to exit: a workflow that runs when a PR is marked ready may have started again on it, and only exit 0 goes on to the merge' "${sbrief}")"
+check "1 a merge refused as not green after the PR went ready waits on wait-pr on the head it marked and runs once more" yes \
+  "$(has 'When merge refuses with `the head <sha> is not green` after `_pr-ready` marked the PR ready, a workflow that runs when a PR is marked ready may have started again on the head `_pr-ready` named: run `swarm.sh wait-pr --head <that head> '"${URL}"'` in the background, and when it exits 0, run the merge once more.' "${sbrief}")"
+# A draft merge marks itself may be at a head merge took as only merges of the base, past the reviewed
+# one, and wait-pr on the reviewed head would refuse it. If the brief stops waiting on the head the
+# refusal names, this goes red.
+check "1 a merge refused after merge marked the draft waits on the head the refusal names" yes \
+  "$(has 'When it refuses with `marked ready for review:` (the PR was still a draft, and merge marked it), run the wait-pr command that line names, on the head it names (a head merge took as adding only merges of the base), the same way, then the merge once more.' "${sbrief}")"
 check "1 the stop note goes to s1's epic conductor" yes "$(has 'tell conduct-e note '"${F%.md}"'.stop.md`' "${brief}")"
 rule="$(flat "$(lib review_rule)")"
 check "1 the conductor starts a new review on a head moved: note" yes \

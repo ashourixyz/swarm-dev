@@ -296,8 +296,8 @@ check "restart-try's no-review: lines read the same with a tail on every row as 
 check "no-agent: leaves out zzna, whose PR closed unmerged, and names zznb alone" \
   test "$(grep -c '^zz[a-z]*, exit: ' "${INLINE_PLAIN}/reads.out")|$(line_of "${INLINE_PLAIN}" zznb)" \
     = "1|zznb, exit: swarm.sh restart zznb, or swarm.sh hold zznb <reason>"
-check "no-review: names no zzra (reopened) and no zzrb (a findings round is under way)" \
-  test -z "$(line_of "${INLINE_PLAIN}" zzra)$(line_of "${INLINE_PLAIN}" zzrb)"
+check "no-review: names zzrc and zzrd of the zzr stories, not zzra (reopened) or zzrb (a findings round is under way)" \
+  test "$(grep -oE '^no-review: zzr[a-z]' "${INLINE_PLAIN}/reads.out" | paste -sd, -)" = "no-review: zzrc,no-review: zzrd"
 check "no-review: takes zzrc's PR from its brief, written before its mktemp failure" \
   test "$(line_of "${INLINE_PLAIN}" zzrc)" = "$(no_rv zzrc "${PR}/8")"
 check "no-review: takes zzrd's PR from its failed start" \

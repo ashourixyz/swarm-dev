@@ -1,0 +1,1 @@
+writes nothing: it prints why the guard refuses a kill, pkill or killall, or nothing when it passes

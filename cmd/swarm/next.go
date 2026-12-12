@@ -1061,6 +1061,7 @@ func (w *nextWire) reportDeps() next.ReportDeps {
 	return next.ReportDeps{
 		HerdrEnv: w.herdrEnv,
 		Step:     w.reportStep,
+		Prompts:  w.prompts,
 		Queued:   w.queued,
 		Running:  w.running,
 		ConductReady: func() ([]string, int) {

@@ -52,10 +52,11 @@ SHELLCHECK_FILES ?= bin/swarm.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/
 lint:
 	@shellcheck $(SHELLCHECK_FILES)
 
-# Run scripts/lint over LINT_FILES (every tests/*.sh, the helpers the tests source too, and every
-# bin/lib/*.py, for a clock read outside bin/lib/clock.py; a pattern no file matches is left out, so the
-# lint is never handed its name): it prints file:line: for each finding and fails if there is one. CI
-# runs it beside shellcheck.
-LINT_FILES ?= $(wildcard tests/*.sh bin/lib/*.py)
+# Run scripts/lint over LINT_FILES (every tests/*.sh, the helpers the tests source too; bin/'s shell
+# files, for a ' in a comment inside a quoted program or a multi-line $( ); and every bin/lib/*.py, for
+# a clock read outside bin/lib/clock.py; a pattern no file matches is left out, so the lint is never
+# handed its name): it prints file:line: for each finding and fails if there is one. CI runs it beside
+# shellcheck.
+LINT_FILES ?= $(wildcard tests/*.sh bin/swarm.sh bin/lib/*.sh bin/gh-shim/gh bin/lib/*.py)
 check:
 	@python3 scripts/lint $(LINT_FILES)

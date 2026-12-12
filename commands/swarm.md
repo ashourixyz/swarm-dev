@@ -107,6 +107,8 @@ Repeat until a step below says stop:
    A `lead-hold: <slug> (<why>): ...` line names a story you held with `swarm.sh hold --lead <slug> <why>`: no conductor starts it and no step-up runs until you run `swarm.sh hold --release <slug>`.
    To keep a story back, hold it that way, never with a bare `swarm.sh hold`, which only logs a conductor's wave.
    To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
+   A `prompt: <agent> (<kind>), exit: <exit>` line after the step's why is a stop `wait --lead` found and queued, and the agent is still stopped there, so you see it even when no `wait --lead` runs.
+   Handle it as the same line from `wait --lead`, under step 2's `wait <agent>` arm: for `(prompt)`, tell the user to answer it in the pane its exit names, with the wait when the line says `waiting <N> min`.
    Lines that
    start `idle:` come after the step and name capacity no step uses; do the step, and handle each
    one too:

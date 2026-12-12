@@ -42,6 +42,7 @@ hook_idle
 hook_stop
 hook_stop_agent
 hook_stop_kept
+lead_noagent_poll
 lead_prs_poll
 login_expired
 longest_child

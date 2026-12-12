@@ -24,7 +24,8 @@
 #   --only <slug>      apply that one story's entry alone (from any stage, or up to --stage's), to
 #                      check it against the story's own merge commit
 #   --base             tree-a is a PR's base and tree-b its head: apply only the entries of the stories
-#                      --branch names (from any stage), so a PR passes with its own entry and no other's
+#                      --branch names (from any stage), so a PR passes with its own entry and no other's,
+#                      but a stacked PR's unmerged parents' (scripts/diff-run-branches.sh names them)
 #   --branch <ref>     with --base, a head branch; story/<slug> names story <slug>, whose entry applies
 #                      when it has one, and any other ref names none (a merge group gives one per PR)
 #   SHARD=i/N          (an environment variable, as scripts/test.sh has it) run only the fixtures at
@@ -183,8 +184,8 @@ BASE="" BRANCHES=()
 STREAMS="stdout stderr exit files calls:fg"
 PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJECT"
 # PASS_BIN: passed on too, for a tree with no .git: make test's binary, where that tree's swarm.sh would
-# otherwise fetch one (binary_ensure in bin/lib/binary.sh). A git checkout's tree, as the diff-run job
-# runs, builds its own from its tree, so it gets none.
+# otherwise build one from its source, or fetch one when it has none (binary_ensure in bin/lib/binary.sh).
+# A git checkout's tree, as the diff-run job runs, builds its own from its tree, so it gets none.
 PASS_BIN=SWARMDEV_BIN
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 

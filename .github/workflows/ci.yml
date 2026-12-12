@@ -77,7 +77,7 @@ jobs:
       - name: Compile bin/lib/*.py and scripts/select_tests.py
         if: steps.gate.outputs.board_only != 'true'
         run: python3 -m py_compile bin/lib/*.py scripts/select_tests.py
-      - name: Lint the tests (make check)
+      - name: Lint the tests and bin/ (make check)
         if: steps.gate.outputs.board_only != 'true'
         run: make check
 

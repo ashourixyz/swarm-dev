@@ -1,0 +1,4 @@
+2026-12-01T10:00:01Z	review-agent	s1	-	ok
+2026-12-01T10:00:02Z	close	rv-s1	-	ok
+2026-12-01T10:00:03Z	review-agent	s2	-	review-agent: review-s2 took its brief but did not answer
+2026-12-01T10:00:04Z	close	review-s2	-	ok

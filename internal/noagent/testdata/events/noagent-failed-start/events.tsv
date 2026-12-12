@@ -1,0 +1,3 @@
+2026-12-01T10:00:01Z	story	s1	-	story: herdr found no agent
+2026-12-01T10:00:02Z	story	s2	-	ok
+2026-12-01T10:00:03Z	step-up:failed	s2	-	step-up: no worktree

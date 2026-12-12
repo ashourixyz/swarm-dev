@@ -1,0 +1,3 @@
+built s1 1
+built s2 1
+ps 9 bash swarm.sh tell s1 busy-s1

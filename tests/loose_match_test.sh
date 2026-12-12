@@ -13,7 +13,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # loose_match <file>... — one `file:line: shape: text` line per loose match in <file>s.
 loose_match() {
-  python3 - "$@" <<'EOF'
+  python3 - "$@" <<'EOF'  # quote-in-comment: ok, a Python program
 import re, sys
 OK = re.compile(r"#\s*loose-match:\s*ok\s+\S")
 GREP = re.compile(r"(?:^|[\s|;&({!`])e?grep\s+")   # fgrep is grep -F
@@ -268,7 +268,7 @@ elif [[ -n "${found}" ]]; then
   echo "${found}"; fails=$((fails + 1))
 else echo "ok   no loose match in bin/ or hooks/"; fi
 
-cat > "${tmp}/loose.sh" <<'EOF'  # grep-q-pipe: ok, loose-match's fixture text
+cat > "${tmp}/loose.sh" <<'EOF'  # grep-q-pipe: ok, loose-match's fixture text; quote-in-comment: ok, the same
 grep -qE "^${name}"$'\t' "${list}"
 [[ "${urls}" == *"${url}"* ]] && echo hit
 awk -v p="$1" '$1 ~ p { print }' "${f}"
