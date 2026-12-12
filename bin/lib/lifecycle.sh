@@ -3478,25 +3478,17 @@ restack_children() {
 # (LEAD_PRS_AT past its epoch), appends a `pushed` line, so a later pass that cannot read the PR does not
 # bring it back; a head an older pass read says nothing about a push since. Lines are only appended, never
 # rewritten, so a reconcile appending beside a poll loses none. A file whose story is off the board or done
-# goes, so a later story with its slug starts with none.
+# goes, so a later story with its slug starts with none. The binary's _restack-lines entry prints them
+# (cmd/swarm/lead_agent_lines.go; the rules are internal/leadagents/restack.go's RestackLines), given
+# LEAD_PRS_AT. With no file in RESTACK_DIR it starts no process, as on most polls.
+# A failed entry ends lead_queue's subshell (lead_wake's $(lead_queue)) with its status, so wait --lead keeps
+# LEAD_SEEN as the last good poll left it.
 restack_lines() {
-  local f child p purl url head how at now pushed
-  for f in "${RESTACK_DIR}"/*; do
-    child="${f##*/}"
-    [[ -f "${f}" && "${child}" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || continue
-    if ! open_item "${BOARD}/stories/${child}.md"; then rm -f "${f}" "${f}.nudge.md"; continue; fi
-    pushed=" $(awk '$5 == "pushed" { printf "%s ", $2 }' "${f}" 2>/dev/null) " || pushed=" "   # outcome-scan: ok .swarm/restack/<slug>
-    while read -r p purl url head how at; do
-      [[ "${how}" == lead && "${pushed}" != *" ${purl} "* ]] || continue
-      now="$(awk -v u="${url}" '$1 == "+" && $4 == u { print $5; exit }' "${LEAD_PRS}" 2>/dev/null)" || now=""
-      if [[ -n "${now}" && "${now}" != "${head}" && "${at:-0}" =~ ^[0-9]+$ ]] && (( LEAD_PRS_AT > at )); then
-        # A push since the parent merged: the child is being worked on, and its Stacked line says the rest.
-        printf '%s %s %s %s pushed %s\n' "${p}" "${purl}" "${url}" "${now}" "${LEAD_PRS_AT}" >> "${f}" 2>/dev/null || true
-        continue
-      fi
-      echo "restack: ${child} ${url} (parent ${p} merged), exit: start a builder in ${child}'s worktree to merge the base in and push, as its Stacked line in swarm.sh status says"
-    done < "${f}"
-  done
+  # The folder's name stays literal, quoted outside the glob, so a checkout path holding [ or * still
+  # finds its files.
+  set -- "${RESTACK_DIR}"/*
+  [[ -e "$1" ]] || return 0
+  binary_run _restack-lines "${LEAD_PRS_AT}" || exit
 }
 
 # lead_queue — one line per item waiting on the lead, as wait --lead prints it: `held: <slug> (<cause>)`
@@ -3954,32 +3946,23 @@ main_red_run() {
 # conductor report on disk (conductor_report) while its group still has agent work (agent_work_left), n being
 # how many stories it counts. start_conductor removes an earlier run's report, so the one on disk is the
 # newest run's. conduct-backlog.report.md is the backlog's (-), with exit `swarm.sh conduct --backlog`.
-# Reports pile up until a new conduct, so one grep of the stories' epic: lines (epic is no SET_FM_KEYS key,
-# so the file's line is fm's) skips a report whose group no story names before agent_work_left's walk; any
-# fix-main story turns the skip off, as it counts for the group whose conductor started it. No herdr or gh call.
+# Reports pile up until a new conduct, so one read of the stories' epic: lines skips a report whose group no
+# story names before agent_work_left's walk; any fix-main story turns the skip off, as it counts for the group
+# whose conductor started it. No herdr or gh call. The binary's _reported-lines entry prints them
+# (cmd/swarm/lead_agent_lines.go; the rules are internal/leadagents/reported.go's ReportedLines). With no
+# report on disk it starts no process, as on most polls.
+# A failed entry ends lead_queue's subshell (lead_wake's $(lead_queue)) with its status, so wait --lead keeps
+# LEAD_SEEN as the last good poll left it.
 reported_lines() {
-  local f epic group n run named bare fix_main=""
+  # The project's path stays literal, quoted outside the glob, so a checkout path holding [ or * still
+  # finds its reports. The Go gives no line either when the first report is no file.
   set -- "${PROJECT_DIR}"/.swarm/conduct-*.report.md
   [[ -f "$1" ]] || return 0
-  named="$(grep -h '^epic:' "${BOARD}"/stories/*.md 2>/dev/null || true)"
-  [[ -z "${named}" ]] || named="$(sed 's/^epic: *//; s/^ *$/-/' <<< "${named}" | tr '\n' ' ')"
-  named=" ${named} "
-  # A story with no epic: line is the backlog's; the README has none either.
-  bare="$(grep -L '^epic:' "${BOARD}"/stories/*.md 2>/dev/null || true)"
-  [[ "${bare//${BOARD}\/stories\/README.md/}" != *.md* ]] || named+="- "
-  ! compgen -G "${BOARD}/stories/fix-main-*.md" > /dev/null || fix_main=1
-  for f in "$@"; do
-    [[ -f "${f}" ]] || continue
-    epic="${f##*/conduct-}"; epic="${epic%.report.md}"
-    group="${epic}"; run="${epic}"
-    [[ "${epic}" != backlog ]] || { group=-; run=--backlog; }
-    [[ -n "${fix_main}" || "${named}" == *" ${group} "* ]] || continue
-    n="$(agent_work_left "${group}" count)" || continue
-    echo "reported: ${epic} (${n} stories still an agent's), exit: swarm.sh conduct ${run}"
-  done
+  binary_run _reported-lines || exit
 }
 
-# SIGN_STATUS_WAIT: how many seconds each of sign_blocked_lines' git reads of one builder's worktree may take.
+# SIGN_STATUS_WAIT: how many seconds each of unpushed_lines' git reads of one builder's worktree may take, as
+# each of the sign-blocked: line's may (internal/leadagents/sign.go's signStatusWait).
 SIGN_STATUS_WAIT=10
 
 # sign_blocked_lines — `sign-blocked: <slug>, <slug> (their signing key is locked; unsigned work in their
@@ -3990,54 +3973,21 @@ SIGN_STATUS_WAIT=10
 # worktree still holds uncommitted work (git status --porcelain), and its last commit is still the one
 # the incident names (sign_held's `unsigned work since <time>`): a builder that committed since has signed,
 # and no probe logs sign-clear for a builder that is not stalled. Each git read runs with
-# GIT_OPTIONAL_LOCKS=0, so one cut off after SIGN_STATUS_WAIT seconds leaves no index.lock to fail the
-# builder's next commit. A read that fails or is cut off says nothing: the builder stays on the line when
-# the line in LEAD_SEEN names it (sign_seen), and is left off otherwise. A worktree that is gone drops it.
+# GIT_OPTIONAL_LOCKS=0, so one cut off after 10 seconds (sign.go's signStatusWait) leaves no index.lock to
+# fail the builder's next commit. A read that fails or is cut off says nothing: the builder stays on the
+# line when the line in LEAD_SEEN names it, and is left off otherwise. A worktree that is gone drops it.
 # The slugs are sorted, so the line reads the same each poll for LEAD_SEEN. It asks no signer: the line
 # comes once a builder's stall check has run, so up to stall_minutes late. A poll with no herdr list keeps
-# the sign-blocked: line LEAD_SEEN has.
+# the sign-blocked: line LEAD_SEEN has. The binary's _sign-blocked-lines entry prints it
+# (cmd/swarm/lead_agent_lines.go; the rules are internal/leadagents/sign.go's SignBlockedLines), given the
+# poll's herdr list on stdin, none when the poll has none. With no events.tsv it starts no process.
+# A failed entry ends lead_queue's subshell (lead_wake's $(lead_queue)) with its status, so wait --lead keeps
+# LEAD_SEEN as the last good poll left it.
 sign_blocked_lines() {
-  local name slug since src wt st at slugs=""
   [[ -f "${EVENTS_LOG}" ]] || return 0
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  if [[ -z "${LEAD_AGENTS_OK}" ]]; then grep '^sign-blocked: ' "${LEAD_SEEN}" 2>/dev/null || true; return 0; fi
-  while IFS=$'\t' read -r name slug since; do
-    [[ -n "$(list_field "${name}" pane_id <<< "${LEAD_AGENTS}")" ]] || continue
-    src="$(repo_dir "$(fm "${BOARD}/stories/${slug}.md" repo 2>/dev/null)")" || continue
-    wt="$(worktree_for "${src}" "${slug}")"
-    [[ -d "${wt}" ]] || continue
-    if ! st="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" status --porcelain </dev/null 2>/dev/null)"; then
-      ! sign_seen "${slug}" || slugs+="${slug}"$'\n'
-      continue
-    fi
-    [[ -n "${st}" ]] || continue
-    if ! at="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 TZ=UTC git -C "${wt}" log -1 --format=%cd \
-          --date=format-local:%Y-%m-%dT%H:%M:%SZ </dev/null 2>/dev/null)"; then
-      ! sign_seen "${slug}" || slugs+="${slug}"$'\n'
-      continue
-    fi
-    [[ "${at}" == "${since}" ]] || continue
-    slugs+="${slug}"$'\n'
-  done < <(awk -F'\t' "${EVENT_OUTCOME_AWK}"'
-    $2 == "incident" && (o = outcome($5)) ~ /^sign-(blocked|clear): / { l[$3] = o }
-    END {
-      for (n in l) if (l[n] ~ /^sign-blocked: /) {
-        s = substr(l[n], 15); sub(/ .*/, "", s)
-        t = l[n]; sub(/^[^(]*\(unsigned work since /, "", t); sub(/\)$/, "", t)
-        print n "\t" s "\t" t
-      }
-    }' "${EVENTS_LOG}")
-  [[ -n "${slugs}" ]] || return 0
-  slugs="$(printf '%s' "${slugs}" | LC_ALL=C sort -u | paste -sd, - | sed 's/,/, /g')"
-  echo "sign-blocked: ${slugs} (their signing key is locked; unsigned work in their worktrees), exit: unlock your signing key in your shell (gpg-agent or ssh-agent), then swarm.sh tell <slug> resume <file> for each"
-}
-
-# sign_seen <slug> — true when the sign-blocked: line in LEAD_SEEN names <slug>.
-sign_seen() {
-  awk -v s="$1" 'index($0, "sign-blocked: ") == 1 {
-      l = substr($0, 15); sub(/ \(.*/, "", l); n = split(l, a, ", ")
-      for (i = 1; i <= n; i++) if (a[i] == s) f = 1
-    } END { exit !f }' "${LEAD_SEEN}" 2>/dev/null
+  if [[ -n "${LEAD_AGENTS_OK}" ]]; then binary_run _sign-blocked-lines <<< "${LEAD_AGENTS}"
+  else binary_run _sign-blocked-lines < /dev/null; fi || exit
 }
 
 # REFSPEC_MAPS_AWK: an awk program over a remote's fetch refspecs, one per line, that exits 0 when they map the
