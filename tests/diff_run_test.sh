@@ -314,7 +314,13 @@ if run 0 "${A}" "${B}" probe_lead_apart > "${ROOT}/why" && grep -qxF "same probe
   if [[ -n "$(opened a)" && -n "$(opened b)" && "$(opened a)" != "$(opened b)" ]]; then ok "fx_test_running_lead compares clean with its sides a second or more apart"
   else bad "fx_test_running_lead compares clean with its sides a second or more apart" "the sides did not start apart: opened '$(opened a)' and '$(opened b)'"; fi
 else bad "fx_test_running_lead compares clean with its sides a second or more apart" "$(cat "${ROOT}/why")"; fi
-mutate "${B}" bin/lib/lifecycle.sh 'int(opened.timestamp()))' 'int(opened.timestamp()) + 1)'
+# The opened second is the binary's (_open-story-prs), which both trees run, so b's open_story_prs wrapper adds the
+# second to each `+` row it hands on, as a later createdAt would.
+LEAD_LIST='  lead_exchange rows _open-story-prs "$(stories_fm repo)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" || return'
+# shellcheck disable=SC2016 # b's own bash expands the wrapper's variables
+mutate "${B}" bin/lib/lifecycle.sh "${LEAD_LIST}" "${LEAD_LIST}"'
+  local l o=""
+  [[ -z "${rows}" ]] || { while IFS= read -r l; do [[ "${l}" != "+ "* ]] || l="${l% *} $(( ${l##* } + 1 ))"; o+="${l}"$'"'"'\n'"'"'; done <<< "${rows%$'"'"'\n'"'"'}"; rows="${o}"; }'
 expect "fx_test_running_lead with b's PR opened a second later" test_running_lead "test_running_lead files;"
 
 # The workflow's shard list is 1 to N, each once, N being the one its SHARD names.
