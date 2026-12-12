@@ -25,6 +25,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/graph"
+	"github.com/redscaresu/swarm-dev/internal/hold"
 )
 
 // The front matter the hold rules read, and the values they compare against.
@@ -178,7 +179,9 @@ func (d HoldsDeps) ReopenedReady(file string) (bool, error) {
 // (Graph.OpenDeps) is the lead's: a word that is not a plain slug (a hand step), a story of a kind no
 // agent builds, a ready story reconcile reopened (ReopenedReady), a story on a depends_on cycle back to
 // one already walked (no merge can break it), or an agent's story that is itself LeadHeld, so a chain
-// of agent stories under a lead story waits too. An open dependency with no story file (an open epic)
+// of agent stories under a lead story waits too. A blocked story under the lead's hold (swarm.sh hold
+// --lead, until hold --release) is held, and so is one whose open depends_on is a ready story under it.
+// An open dependency with no story file (an open epic)
 // is an agent's work. A story whose deps cannot be read is not held: it stays an agent's work, so no
 // epic ends on a read that failed.
 func (d HoldsDeps) LeadHeld(file string) (bool, error) {
@@ -188,7 +191,8 @@ func (d HoldsDeps) LeadHeld(file string) (bool, error) {
 
 // AgentWorkLeft is `agent_work_left <epic>`: true while a story of <epic> (- for the stories with no
 // epic, the backlog's) of a kind an agent builds is still an agent's. That is one ready, unless
-// reconcile reopened it (ReopenedReady); one blocked and not LeadHeld; or one in review that a review
+// reconcile reopened it (ReopenedReady) or the lead holds it (swarm.sh hold --lead, until hold
+// --release: no conductor starts it); one blocked and not LeadHeld; or one in review that a review
 // agent has still to act on (ReviewAgentOwns). A fix-main story with no epic counts only for the group
 // whose conductor started it (FixMainOwner), once its build has started (OneOffStarted), in any status
 // until its PR merges; one not started yet is nobody's. It stops at the first such story.
@@ -297,12 +301,15 @@ func (d HoldsDeps) EpicHeld(file string) (bool, error) {
 	return r.epicHeld(file), r.joined()
 }
 
-// holdRun is one rule's call: the reads' errors, and events.tsv's rows, read at most once.
+// holdRun is one rule's call: the reads' errors, and events.tsv's bytes, rows and lead holds, read at
+// most once.
 type holdRun struct {
 	d          HoldsDeps
 	ready      *readyRun // the front-matter and board reads ready.go already has
 	errs       []error
+	data       []byte
 	events     [][]string
+	leads      map[string]bool
 	eventsRead bool
 }
 
@@ -381,6 +388,9 @@ func (r *holdRun) leadHeld(file, seen string) bool {
 	if r.fm(file, readyKeyStatus) != holdBlocked {
 		return false
 	}
+	if r.leadHolds(file) {
+		return true
+	}
 	deps, ok := r.storyDeps(file)
 	if !ok {
 		return false
@@ -401,7 +411,7 @@ func (r *holdRun) leadHeld(file, seen string) bool {
 		if !r.d.Graph.Reader.Store.IsFile(f) {
 			return false
 		}
-		if !r.agentKind(r.fm(f, readyKeyKind)) || r.reopened(f) {
+		if !r.agentKind(r.fm(f, readyKeyKind)) || r.reopened(f) || r.heldReady(f) {
 			continue
 		}
 		if !r.leadHeld(f, seen) {
@@ -435,7 +445,7 @@ func (r *holdRun) workLeft(epic string, count bool) int {
 			}
 			switch r.fm(f, readyKeyStatus) {
 			case readyReady:
-				if r.reopened(f) {
+				if r.reopened(f) || r.leadHolds(f) {
 					continue
 				}
 			case holdBlocked:
@@ -582,12 +592,37 @@ func (r *holdRun) epicHeld(file string) bool {
 // eventRows is events.tsv's rows (FrontEventRows), read once; a file that cannot be read has none, as
 // awk's 2>/dev/null reads it.
 func (r *holdRun) eventRows() [][]string {
+	r.readEvents()
+	return r.events
+}
+
+// leadHolds is true when the story file's slug is under the lead's hold (hold.Leads over events.tsv):
+// its last lead or released hold line is a lead one. An events.tsv that cannot be read holds nothing,
+// so the story stays an agent's work and no epic ends on a read that failed.
+func (r *holdRun) leadHolds(file string) bool {
+	r.readEvents()
+	if r.leads == nil {
+		r.leads = map[string]bool{}
+		for _, h := range hold.Leads(r.data) {
+			r.leads[h.Slug] = true
+		}
+	}
+	return r.leads[readySlug(file)]
+}
+
+// heldReady is true for a ready story under the lead's hold (leadHolds): no conductor starts it, so a
+// story blocked on it waits on the lead.
+func (r *holdRun) heldReady(file string) bool {
+	return r.fm(file, readyKeyStatus) == readyReady && r.leadHolds(file)
+}
+
+// readEvents reads events.tsv once, into data and its rows.
+func (r *holdRun) readEvents() {
 	if !r.eventsRead {
 		r.eventsRead = true
-		data, _ := r.d.Graph.Reader.Store.ReadFile(r.eventsPath())
-		r.events = FrontEventRows(data)
+		r.data, _ = r.d.Graph.Reader.Store.ReadFile(r.eventsPath())
+		r.events = FrontEventRows(r.data)
 	}
-	return r.events
 }
 
 // holdCol is awk's $<i+1>: the row's column i, or "" past its end.
