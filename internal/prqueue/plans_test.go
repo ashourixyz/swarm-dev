@@ -1,7 +1,6 @@
 package prqueue
 
 import (
-	"bufio"
 	"errors"
 	"os"
 	"path/filepath"
@@ -34,16 +33,14 @@ type plansTestEntry struct {
 // plansTestSetup reads a case's setup as record.sh's `read -r kind age path content` does.
 func plansTestSetup(t *testing.T, file string) []plansTestEntry {
 	t.Helper()
-	f, err := os.Open(file)
+	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
 	var out []plansTestEntry
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
+	for _, line := range strings.Split(string(data), "\n") {
 		// The first three words, then the rest less its outer blanks, as read gives its last name.
-		rest := sc.Text()
+		rest := line
 		var w []string
 		for len(w) < 3 {
 			rest = strings.TrimLeft(rest, " \t")
@@ -57,7 +54,7 @@ func plansTestSetup(t *testing.T, file string) []plansTestEntry {
 			continue
 		}
 		if len(w) < 3 {
-			t.Fatalf("%s: a line with no path: %q", file, sc.Text())
+			t.Fatalf("%s: a line with no path: %q", file, line)
 		}
 		age, err := strconv.ParseInt(w[1], 10, 64)
 		if err != nil {
@@ -65,9 +62,6 @@ func plansTestSetup(t *testing.T, file string) []plansTestEntry {
 		}
 		out = append(out, plansTestEntry{dir: w[0] == "d", age: age, path: w[2],
 			content: plansTestUnescape(t, strings.Trim(rest, " \t"))})
-	}
-	if err := sc.Err(); err != nil {
-		t.Fatal(err)
 	}
 	return out
 }
