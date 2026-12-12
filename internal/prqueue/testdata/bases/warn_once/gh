@@ -1,0 +1,2 @@
+1 - api --jq .sha repos/o/proj/commits/main
+1 - api --jq .sha repos/o/svc/commits/main
