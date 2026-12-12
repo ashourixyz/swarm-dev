@@ -1,8 +1,8 @@
 package main
 
-// These tests check the wiring of _no-agent-lines, _no-agent-exit, _no-agent-granted,
-// _review-restart-try and _unsent-lines: their arguments, record's events.tsv line, the bridge reads and
-// what a failed one does, and stderr in bash's order. The rules themselves are internal/noagent's and
+// These tests check the wiring of _no-agent-lines, _no-agent-granted, _review-restart-try and
+// _unsent-lines: their arguments, record's events.tsv line, the bridge reads and what a failed one
+// does, and stderr in bash's order. prompt_lines_test.go checks the no-agent exit's failed read. The rules themselves are internal/noagent's and
 // internal/leadagents', whose tests replay what bash printed; tests/no_agent_test.sh,
 // tests/wait_lead_lines_test.sh, tests/unsent_brief_test.sh and tests/events_tail_lead_test.sh drive the
 // entries through wait --lead, status and next.
@@ -176,28 +176,6 @@ func TestNoAgentLinesStderrOrder(t *testing.T) {
 	}
 }
 
-// If _no-agent-exit took a failed builder_model read for a builder on record, or said nothing of it,
-// the lead would be told to restart a story with no builder, or not know why only the hold is offered:
-// this goes red. A read that fails reads as no value, so the exit is the hold alone, and stderr names it.
-func TestNoAgentExitFailedRead(t *testing.T) {
-	root := noAgentTestProject(t, "nat-x")
-	if err := os.MkdirAll(noAgentTestWorktree(root, "nat-x"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	c, out, errs := noAgentTestCall(root, leadLinesTestHome(t, "exit 1"), "", "nat-x")
-	if code := noAgentExitCmd(c); code != 0 || out.String() != "swarm.sh hold nat-x <reason>\n" {
-		t.Errorf("a failed builder-model read: exit %d, printed %q; want 0 and the hold alone", code, out.String())
-	}
-	if !strings.Contains(errs.String(), noAgentExitEntry+": _lead-reads "+leadReadsModelKind) || !strings.Contains(errs.String(), "read as no value") {
-		t.Errorf("stderr %q does not say the builder-model read failed and was read as no value", errs.String())
-	}
-	home := leadLinesTestHome(t, `printf 'builder-model\t%s\topus\n' "$3"`)
-	c, out, _ = noAgentTestCall(root, home, "", "nat-x")
-	if code := noAgentExitCmd(c); code != 0 || out.String() != "swarm.sh restart nat-x, or swarm.sh hold nat-x <reason>\n" {
-		t.Errorf("a builder on record: exit %d, printed %q; want 0 and the restart exit", code, out.String())
-	}
-}
-
 // If _no-agent-granted answered from anything but the agreed HLD's merge grant, a review agent gone under
 // merge = human would hand its PR to the user, or leave it with no one to act: this goes red.
 func TestNoAgentGranted(t *testing.T) {
@@ -252,7 +230,7 @@ func TestNoAgentTry(t *testing.T) {
 	}
 }
 
-// If _unsent-lines printed with no herdr list, or a ready builder's exit were not _no-agent-exit's, the
+// If _unsent-lines printed with no herdr list, or a ready builder's exit were not the no-agent exit's, the
 // lead would be sent to close a pane on a poll that read none, or told to restart with no builder on
 // record: this goes red.
 func TestNoAgentUnsent(t *testing.T) {

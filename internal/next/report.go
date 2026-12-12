@@ -528,7 +528,7 @@ type reportStuck struct {
 // more turns, since only a pane read ends manual mode. A prompt stop the record first found
 // question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
 // whole periods of question_minutes it has waited, as prompt_lines words it. Without Checked every
-// queue line stays, as prompt_seen keeps them when wait --lead cannot check.
+// queue line stays, as wait --lead keeps LEAD_SEEN's when it cannot check (internal/leadprompt's promptSeen).
 func PromptLines(in PromptIn) []string {
 	stuck := reportStuckRecords(in.Stuck)
 	rows := map[[2]string]string{}

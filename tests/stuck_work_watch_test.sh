@@ -7,7 +7,7 @@
 # error while a `swarm.sh wait` naming the agent runs, which resumes it. A pane read, a herdr list or a
 # list parse that fails keeps the line from the last poll, so it neither goes nor wakes the lead again. A
 # run with no .swarm/lead/seen yet still prints it, as an alert. A pane found clear is read again only when
-# its agent's status or newest own work in its session log changed, or STUCK_RECHECK passed; a stuck one every poll; none while a
+# its agent's status or newest own work in its session log changed, or promptRecheck passed (internal/leadprompt); a stuck one every poll; none while a
 # swarm.sh command delivers the agent a prompt; and agents not read in a poll whose budget ran out go first
 # in the next. A turn that ends on the same stop, or the same stop in a new pane, wakes the lead again; a
 # write to the session log that is no work of the agent's does not, nor does an API error a wait hid once
@@ -117,7 +117,7 @@ fresh; agent blocked prompt.txt; rm -f "${P}/.swarm/lead/seen"
 check "a first read with no lead/seen yet prints the prompt: line" test "$(count "prompt: ${A} (prompt)" "$(run)")" = 1
 
 # A pane found clear is read again only when the agent's herdr status or its newest own work changed since
-# the last poll (or STUCK_RECHECK passed, below). A stuck one is read every poll, so a stop cleared with no
+# the last poll (or promptRecheck passed, below). A stuck one is read every poll, so a stop cleared with no
 # turn goes.
 fresh; agent blocked mid-command.txt; : > "${ROOT}/reads"
 mkdir -p "${ROOT}/projects/proj"; log="${ROOT}/projects/proj/session-0.jsonl"; : > "${log}"
@@ -156,14 +156,14 @@ check "and its line stays in the lead's queue" grep -qF "prompt: ${A} (prompt)" 
 kill "${WAITER}" 2>/dev/null || true; wait "${WAITER}" 2>/dev/null || true; WAITER=""
 rm -f "${P}/.swarm/agents.tsv"
 
-# A clear pane is read again after STUCK_RECHECK seconds with nothing changed, so manual mode turned on at an
+# A clear pane is read again after promptRecheck (internal/leadprompt's five minutes) with nothing changed, so manual mode turned on at an
 # idle box shows; with no session log, too, and at once when its status changes.
 fresh; agent idle empty-box.txt; : > "${ROOT}/reads"
 check "an idle agent at an empty box gives no line" test "$(count "prompt: " "$(run)")|$(reads)" = "0|1"
 cp "${FX}/manual.txt" "${ROOT}/pane.txt"
 check "with no session log and nothing changed, the next poll reads no pane" test "$(count "prompt: " "$(run)")|$(reads)" = "0|0"
 awk 'BEGIN { FS = OFS = "\t" } { $5 = 0 } 1' "${P}/.swarm/lead/stuck" > "${ROOT}/stuck" && mv "${ROOT}/stuck" "${P}/.swarm/lead/stuck"
-check "once STUCK_RECHECK has passed, the pane is read again and shows manual mode turned on" \
+check "once promptRecheck has passed, the pane is read again and shows manual mode turned on" \
   test "$(count "prompt: ${A} (manual)" "$(run)")|$(reads)" = "1|1"
 fresh; agent idle empty-box.txt; run > /dev/null; cp "${FX}/manual.txt" "${ROOT}/pane.txt"; agent blocked manual.txt
 check "a status change reads a clear pane again at once" test "$(count "prompt: ${A} (manual)" "$(run)")" = 1
@@ -307,7 +307,7 @@ agent working manual.txt; run > /dev/null
 check "a poll that sees it working keeps the mark" test -e "${P}/.swarm/lead/manual/${A}"
 agent blocked mid-command-manual.txt; run > /dev/null
 check "a read mid-command, the manual-mode footer still on, keeps the mark" test -e "${P}/.swarm/lead/manual/${A}"
-# A status change has the next poll read the pane, which it would skip for STUCK_RECHECK as last found clear.
+# A status change has the next poll read the pane, which it would skip for promptRecheck as last found clear.
 agent idle empty-box.txt; run > /dev/null
 check "a read that finds its pane out of manual mode drops the mark" test ! -e "${P}/.swarm/lead/manual/${A}"
 

@@ -883,7 +883,7 @@ dispatch() {
 # _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
 # _turn-over is the one turn_over runs: it reads a session's log and writes nothing.
 # _session-mtime is the binary's helper entry that session_mtime runs: it reads a session's logs and writes nothing.
-# _stuck-rows is the binary's helper entry that prompt_lines and question_waits run: it reads herdr's list, agents.tsv, .swarm/lead/stuck and session logs, and writes nothing.
+# _stuck-rows is the binary's helper entry that question_waits runs, and _prompt-lines in-process: it reads herdr's list, agents.tsv, .swarm/lead/stuck and session logs, and writes nothing.
 # _goal-entry is the binary's helper entry that goal_entry runs: it reads a builder's session log and writes nothing.
 # _restart-took is the one restart_took runs: it reads a session's log and writes nothing.
 # _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.

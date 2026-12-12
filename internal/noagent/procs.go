@@ -3,7 +3,7 @@ package noagent
 // procs.go is bin/lib/lifecycle.sh's readers of the process list and of a step-up marker, rule for
 // rule: no_agent_busy (Busy), resend_busy (ResendBusy, and its wait mode as ResendWaitBusy),
 // step_up_running (StepUpRunning) and step_up_closed (StepUpClosed). cmd/swarm/no_agent.go runs Busy,
-// StepUpRunning and StepUpClosed; nothing runs the resend readers yet.
+// StepUpRunning and StepUpClosed, and cmd/swarm/prompt_lines.go the resend readers.
 //
 // The process list is bytes the caller passes, as NO_AGENT_PS holds `ps -A -ww -o pid=,command=` (or
 // the poll's command-only list for resend_busy). It is only matched: a command line may hold a token,

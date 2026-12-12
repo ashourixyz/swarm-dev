@@ -1,12 +1,13 @@
 package main
 
-// no_agent.go holds five entries that bash runs (bin/lib/lifecycle.sh): _no-agent-lines is
+// no_agent.go holds four entries that bash runs (bin/lib/lifecycle.sh): _no-agent-lines is
 // no_agent_lines [record] and no_agent_from, the no-agent:, step-up failed: and no-review: lines of the
-// stories no agent works on; _no-agent-exit is no_agent_exit, what the lead does for a no-agent: line;
-// _no-agent-granted is no_agent_granted, whether the HLD over a story grants merge; _review-restart-try
+// stories no agent works on; _no-agent-granted is no_agent_granted, whether the HLD over a story grants merge; _review-restart-try
 // is review_restart_try, whether a review agent's start was cut short; and _unsent-lines is
 // unsent_lines, the unsent brief: lines. Their rules are internal/noagent's and internal/leadagents'
-// unsent.go. noAgentLines is _no-agent-lines' run, which the lead queue's entry can call in-process.
+// unsent.go. noAgentLines is _no-agent-lines' run, which the lead queue's entry can call in-process, and
+// noAgentWire's exit is no_agent_exit, what the lead does for a no-agent: line, which _unsent-lines and
+// _prompt-lines (prompt_lines.go) give a ready story's builder.
 // This file hands them their reads:
 //   - the board, events.tsv, the briefs, the reviews and the step-up markers through the store;
 //   - herdr's agent list on stdin, with whether herdr answered, own_panes, NO_AGENT_ASKS and
@@ -21,8 +22,8 @@ package main
 //     each answer kept for the run.
 //
 // A bridge read that fails makes _no-agent-lines a run that could not check: it prints no line, says
-// which read failed on stderr and exits 2, as it does when herdr's list or ps failed. _no-agent-exit and
-// _unsent-lines read a failed bridge read as no value, as bash read a function that printed nothing:
+// which read failed on stderr and exits 2, as it does when herdr's list or ps failed. The exit, and so
+// _unsent-lines, reads a failed bridge read as no value, as bash read a function that printed nothing:
 // no builder model gives the hold-only exit and no review pass the review-agent exit, never a restart
 // or a merge. They say on stderr which read failed.
 
@@ -50,7 +51,6 @@ import (
 // The entries, and the bash arm they ask for review_restart.
 const (
 	noAgentLinesEntry   = "_no-agent-lines"
-	noAgentExitEntry    = "_no-agent-exit"
 	noAgentGrantedEntry = "_no-agent-granted"
 	noAgentTryEntry     = "_review-restart-try"
 	noAgentUnsentEntry  = "_unsent-lines"
@@ -107,7 +107,6 @@ var noAgentOrigin = []string{"remote", "get-url", "origin"}
 
 func init() {
 	register(noAgentLinesEntry, entry{needsFrame: true, run: noAgentLinesCmd})
-	register(noAgentExitEntry, entry{needsFrame: true, run: noAgentExitCmd})
 	register(noAgentGrantedEntry, entry{needsFrame: true, run: noAgentGrantedCmd})
 	register(noAgentTryEntry, entry{needsFrame: true, run: noAgentTryCmd})
 	register(noAgentUnsentEntry, entry{needsFrame: true, run: noAgentUnsentCmd})
@@ -207,23 +206,6 @@ func noAgentLines(c *call, q noAgentQuery) ([]string, error) {
 	return res.Lines, nil
 }
 
-// noAgentExitCmd is the _no-agent-exit entry: `_no-agent-exit <slug>`, noagent.Exit's line, and exit 0.
-// A read that fails says why on stderr after the line is worked out, and reads as no value. Any number
-// of arguments but one exits exitUsage.
-func noAgentExitCmd(c *call) int {
-	if len(c.args) != 1 {
-		return c.die(exitUsage, noAgentExitEntry+" takes <slug>, and was given "+strconv.Quote(strings.Join(c.args, " ")))
-	}
-	x, err := newNoAgentWire(c)
-	if err != nil {
-		return c.die(1, noAgentExitEntry+": "+err.Error())
-	}
-	defer x.w.close(false)
-	line := x.exit(c.args[0])
-	x.flush(noAgentExitEntry)
-	return leadLinesPrint(c, []string{line})
-}
-
 // noAgentGrantedCmd is the _no-agent-granted entry: `_no-agent-granted <slug>`, exit 0 when the agreed
 // HLD over the story grants merge (noagent.Granted), else noAgentNotGranted. A grants: that cannot be
 // read grants nothing and says nothing, as granted_merge dropped its reader's stderr. Any number of
@@ -261,7 +243,7 @@ func noAgentTryCmd(c *call) int {
 }
 
 // noAgentUnsentCmd is the _unsent-lines entry: `_unsent-lines <listed>`, leadagents.UnsentLines' lines,
-// and exit 0. A ready builder's exit is _no-agent-exit's, whose failed reads say why on stderr. Any
+// and exit 0. A ready builder's exit is the no-agent exit's, whose failed reads say why on stderr. Any
 // other argument exits exitUsage.
 func noAgentUnsentCmd(c *call) int {
 	if len(c.args) != 1 {

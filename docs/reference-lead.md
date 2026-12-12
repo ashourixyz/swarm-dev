@@ -564,7 +564,7 @@ what its pane showed and when it was last read. A write to the log that is not t
 as a resume prompt, a compaction or Claude Code's own API error entry, leaves that time as it was. So
 does work in its Task subagents' logs: a subagent still at work would otherwise make one stop new on
 every poll. A pane last found clear is read again when the status or the work time has changed, or after 5 minutes
-(`STUCK_RECHECK`), since manual mode turned on or a dialog opened at an idle box changes neither. A pane
+(`promptRecheck` in `internal/leadprompt/prompt.go`), since manual mode turned on or a dialog opened at an idle box changes neither. A pane
 last found stuck is read every poll, since you can clear it without a turn. Agents are read oldest read
 first, so slow reads that use up one poll's budget leave the rest first in line for the next. Each
 poll's first read of its own goes even past the budget, so a loaded machine still reads one a poll.
