@@ -1,0 +1,28 @@
+f 0 proj/.swarm/e/survey.json {"summary":"s","facts":[]}\n
+f 14400 proj/docs/epics/e.md x
+f 0 proj/.swarm/state/scope-e w:p1 survey-e\nw:p2 critic\nw:p3 skeptic-a\nw:p4 skeptic-b\n
+f 0 proj/.swarm/state/scope-e-2 w:p5 skeptic-c\nw:p6 skeptic-d\nw:p7 skeptic-f\nw:p8 skeptic-h\n
+f 0 proj/.swarm/state/scope-e-3 w:p10 skeptic-k\nw:p12 skeptic-m\nw:p13 skeptic-s\nw:p14 skeptic-t\n
+f 0 proj/.swarm/state/scope-f w:p21 skeptic-l\n
+f 1800 proj/.swarm/e/started/survey-e 
+f 1800 proj/.swarm/e/started/critic 
+f 1800 proj/.swarm/e/started/skeptic-a 
+f 1800 proj/.swarm/e/started/skeptic-b 
+f 1800 proj/.swarm/e/started/skeptic-c 
+f 1800 proj/.swarm/e/started/skeptic-d 
+f 1800 proj/.swarm/e/started/skeptic-g 
+f 1800 proj/.swarm/e/started/skeptic-h 
+f 1800 proj/.swarm/e/started/skeptic-j 
+f 1800 proj/.swarm/e/started/skeptic-k 
+f 1800 proj/.swarm/e/started/skeptic-l 
+f 60 proj/.swarm/e/started/skeptic-f 
+f 21600 proj/.swarm/e/started/skeptic-i 
+f 400 proj/.swarm/e/started/skeptic-m 
+f 7200 proj/.swarm/e/started/skeptic-s 
+f 7200 proj/.swarm/e/started/skeptic-t 
+f 0 proj/.swarm/e/skeptic-a.json.partial {"findings":[]}\n
+f 0 proj/.swarm/e/skeptic-b.json.partial {"findings":[]}\n
+f 0 proj/.swarm/e/skeptic-d.json {"findings":[\n
+f 21600 proj/.swarm/e/skeptic-h.json {"findings":[]}\n
+f 7200 proj/.swarm/e/skeptic-s.json.partial {"findings":[]}\n
+f 60 proj/.swarm/e/skeptic-t.json.partial {"findings":[]}\n

@@ -1,0 +1,12 @@
+f 3600 proj/docs/epics/e.md x
+f 3600 proj/docs/epics/e-2.md x
+f 0 proj/.swarm/state/scope-e w:p1 survey-e\nw-p9 bogus\nw:p8 two words\n\tw:p7\tcritic \n
+f 0 proj/.swarm/state/scope-e-2 w:p2 critic-e-2\n
+f 0 proj/.swarm/state/scope-e-3.tmp w:p3 tmp-e\n
+f 0 proj/.swarm/state/scope-zz w:p4 zz\n
+f 0 proj/.swarm/state/scope-e-x w:p5 other-e\n
+f 7200 proj/.swarm/e/started/old-e 
+f 0 proj/.swarm/e/survey.json {}\n
+f 0 proj/.swarm/e/critic.json {}\n
+f 0 proj/.swarm/e/critic-e-2.json {}\n
+f 0 proj/.swarm/e-2/critic.json {}\n
