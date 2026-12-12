@@ -1,16 +1,18 @@
 # shellcheck shell=bash
 # diff_fixtures_large_board.sh — tests/diff_run.sh's fixtures for status --all and next on a board of
-# 500 stories across 25 epics, most of them blocked. diff_fixtures_graph.sh's board has 26 stories, so a
-# reader that starts one process per story adds only a few dozen starts there; here it adds hundreds,
-# and tests/speed_list.txt times both fixtures, so the speed run's rows show those starts. Its wall-time
-# margin alone does not fail such a reader here: status --all costs far more per story than one start.
+# 150 stories across 10 epics, most of them blocked. diff_fixtures_graph.sh's board has 26 stories, so a
+# reader that starts one process per story adds 27 starts there, under the speed run's start-count floor
+# of 50; here it adds 151, past both that floor and its 15% margin, and tests/speed_list.txt times both
+# fixtures, so such a reader fails as MORE-STARTS. The wall-time margin alone does not fail it: status
+# --all costs far more per story than one start. The board is no larger, as each story costs the speed
+# job's runs time.
 # The project has no origin and runs outside herdr, so no fixture makes a gh or herdr call: FX_CALLS
 # names none. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
-LARGE_BOARD_EPICS=25
-LARGE_BOARD_STORIES_PER_EPIC=20
+LARGE_BOARD_EPICS=10
+LARGE_BOARD_STORIES_PER_EPIC=15
 
 # large_board_item <dir> <slug> <front matter line>... — a story or epic file under <dir>.
 large_board_item() {
@@ -19,9 +21,9 @@ large_board_item() {
 }
 
 # large_board <proj> — the board, and FX_ENV with an hour for the report's reads: a git repo with no
-# commit, an empty config (merge = human), and epics lb-00 to lb-24, each active and each past the
-# first waiting on the one before it. Epic <e>'s stories are lb-<e>-01 to lb-<e>-20: 01 is done, 02 is
-# ready, and the other 18 are blocked, each for the reason its number picks:
+# commit, an empty config (merge = human), and epics lb-00 to lb-09, each active and each past the
+# first waiting on the one before it. Epic <e>'s stories are lb-<e>-01 to lb-<e>-15: 01 is done, 02 is
+# ready, and the other 13 are blocked, each for the reason its number picks:
 #   ends in 3 or 8  on the story before it, still open
 #   ends in 4       on 01, done, so only its epic's wait holds it
 #   ends in 5       on story 02 of the epic before, open (lb-00's on its own 02)
@@ -59,7 +61,7 @@ large_board() {
   FX_ENV=(SWARM_REPORT_SECONDS=3600)
 }
 
-# The large board, status --all: a waiting row for each of its 450 blocked stories.
+# The large board, status --all: a waiting row for each of its 130 blocked stories.
 fx_status_large_board() {
   large_board "${ROOT}/proj"
   FX_CWD="${ROOT}/proj"; FX_CMD=(bash "${TREE}/bin/swarm.sh" status --all)

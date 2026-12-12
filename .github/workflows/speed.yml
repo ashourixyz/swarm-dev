@@ -4,7 +4,8 @@ name: speed
 # PR's base and on the checkout, with its process starts counted. On a PR the checkout is GitHub's merge
 # commit, the head merged into the base, and the base is where that commit meets the base branch, so only
 # the PR's own change is measured, as ci.yml tests it.
-# A command the checkout runs slower than the base by the margin fails the job. No push or
+# A command the checkout runs slower than the base by the time margin, or starts more processes for
+# by the start-count margin, fails the job. No push or
 # merge_group trigger, so it is no part of main's CI.
 on:
   pull_request:

@@ -33,8 +33,12 @@
 #
 # Process starts: counted with strace -f -e trace=execve, one more run per tree after the timed ones,
 # untimed, since tracing slows a command. The count is the execve calls that succeeded, in the
-# command and every process it starts, the command's own exec included. It is reported and never
-# fails a command. strace is found on PATH, or named by SPEED_RUN_STRACE; it counts only when a probe,
+# command and every process it starts, the command's own exec included. A command fails (MORE-STARTS)
+# when tree b's count is over tree a's by more than START_MARGIN_PERCENT of tree a's count and by at
+# least START_MARGIN_FLOOR: the margin the lead set on 2026-12-12, 15% with a floor of 50 starts. A
+# reader that starts one process per story adds a few milliseconds a start, which the wall-time margin
+# misses on a large board, and a count, unlike a time, does not vary from run to run. A count that is
+# not measured fails no command here. strace is found on PATH, or named by SPEED_RUN_STRACE; it counts only when a probe,
 # strace on /usr/bin/true, counts exactly one. Where it cannot count (no strace, as on macOS, or ptrace
 # refused), each count reads `not measured`, never 0, and --require-count makes that red
 # (NOT-COUNTED).
@@ -42,13 +46,15 @@
 # A run past TIMEOUT seconds (TIMEOUT), with more than MAX_PROCS processes in its group (RUNAWAY), or
 # leaving a process in its group BOUND seconds after the command exited (STUCK) is killed and red.
 #
-# Exit 0 when no command is red, 1 when one is (SLOWER, UNKNOWN, NOT-COUNTED, TIMEOUT, RUNAWAY,
+# Exit 0 when no command is red, 1 when one is (SLOWER, MORE-STARTS, UNKNOWN, NOT-COUNTED, TIMEOUT, RUNAWAY,
 # STUCK, RUNNER-FAIL when the runner itself fails), and 2 on a bad argument, an empty list, a list that
 # names a command twice or a fixture that fails to build (BUILD-FAIL).
 set -euo pipefail
 
 MARGIN_PERCENT=20
 MARGIN_FLOOR_MS=100
+START_MARGIN_PERCENT=15
+START_MARGIN_FLOOR=50
 SPEED_SLEEP_SCALE=0.01
 SPEED_DASH_NOW=1791633600
 TIMEOUT=300
@@ -325,6 +331,14 @@ for fx in "${entries[@]}"; do
   if [[ ${gap} -ge ${MARGIN_FLOOR_MS} && $((gap * 100)) -gt $((ma * MARGIN_PERCENT)) ]]; then
     echo "SLOWER ${fx}: b's median ${mb} ms is ${gap} ms over a's ${ma} ms, past the margin (${MARGIN_PERCENT}% of a's, at least ${MARGIN_FLOOR_MS} ms)"
     result=SLOWER; [[ ${status} -eq 2 ]] || status=1
+  fi
+  if [[ "${starts_a}" =~ ^[0-9]+$ && "${starts_b}" =~ ^[0-9]+$ ]]; then
+    more=$((starts_b - starts_a))
+    if [[ ${more} -ge ${START_MARGIN_FLOOR} && $((more * 100)) -gt $((starts_a * START_MARGIN_PERCENT)) ]]; then
+      echo "MORE-STARTS ${fx}: b started ${starts_b} processes, ${more} more than a's ${starts_a}, past the margin (${START_MARGIN_PERCENT}% of a's, at least ${START_MARGIN_FLOOR})"
+      if [[ "${result}" == ok ]]; then result=MORE-STARTS; else result="${result}+MORE-STARTS"; fi
+      [[ ${status} -eq 2 ]] || status=1
+    fi
   fi
   rows+=("$(printf '%-14s %10s %10s %14s %14s  %s' "${fx}" "${ma} ms" "${mb} ms" "${starts_a}" "${starts_b}" "${result}")")
 done

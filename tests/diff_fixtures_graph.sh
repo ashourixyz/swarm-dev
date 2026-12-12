@@ -5,7 +5,7 @@
 # money_why and the readers under them) must print the same lines, write the same files and log the
 # same events on it, and tests/speed_list.txt times fx_status_board and fx_next_board. A port that
 # starts a process per story adds only a few dozen starts on this board's 26 stories, so
-# diff_fixtures_large_board.sh times the same commands on 500. fx_status_board_unreadable adds a story no one can read,
+# diff_fixtures_large_board.sh times the same commands on 150. fx_status_board_unreadable adds a story no one can read,
 # which holds every PR, so it gets a board of its own. fx_reader_graph_body runs each graph form of the
 # binary's _reader on the board directly, for tests/nopy_list.txt.
 # The project has no origin and runs outside herdr, so no fixture makes a gh or herdr call: FX_CALLS

@@ -9,7 +9,9 @@
 # (/usr/bin/true) in b's command one, where strace can count, b's row shows exactly one more process
 # start; where it cannot (no strace, or SPEED_RUN_STRACE naming none, checked on every machine), both
 # counts say `not measured`, and --require-count fails the run; a counter named by a relative path is
-# found from each command's cwd, and a count run that leaves no trace reads `not measured`. (4) An unknown list entry is red and
+# found from each command's cwd, and a count run that leaves no trace reads `not measured`. (3b) Tree b's
+# command starting at least 50 and more than 15% more processes than tree a's is MORE-STARTS, and one
+# under either edge is not, through a stand-in counter. (4) An unknown list entry is red and
 # nothing is timed; every entry of tests/speed_list.txt names a fixture. And a fixture with a step that
 # fails before it sets FX_CMD is BUILD-FAIL, never timed; and a TERM to the run while a command runs
 # leaves nothing behind, not even a child its command put in a group of its own.
@@ -128,6 +130,36 @@ if run 1 --runs 1 --require-count --list "${ROOT}/one.txt" "${A}" "${B}" > "${RO
 else bad "a counter that writes no trace leaves the counts not measured, and --require-count fails" "$(cat "${ROOT}/why")"; fi
 unset SPEED_RUN_STRACE
 unseed
+
+# (3b) The start-count margin, through a stand-in counter whose trace has <a> execs for tree a's command
+# and <b> for tree b's (the one under copies/b/), and one for the probe's /usr/bin/true. Counts fail at
+# 50 more and more than 15% more, so each pair sits on one edge. The exit is checked only where the
+# margin fails: on a busy machine the probe's time alone can pass the 100 ms floor.
+# starts_counter <a> <b> — write that counter and name it in SPEED_RUN_STRACE.
+starts_counter() {
+  cat > "${ROOT}/fake-starts" <<FAKE
+#!/bin/bash
+out=""; while [[ \$# -gt 0 && "\$1" != -- ]]; do [[ "\$1" != -o ]] || { out="\$2"; shift; }; shift; done; shift
+n=$1; [[ "\$*" != *"/copies/b/"* ]] || n=$2; [[ "\$1" != /usr/bin/true ]] || n=1
+for ((i = 0; i < n; i++)); do echo '1 execve("/x", [], []) = 0'; done > "\${out}"
+exec "\$@"
+FAKE
+  chmod +x "${ROOT}/fake-starts"
+  export SPEED_RUN_STRACE="${ROOT}/fake-starts"
+}
+for c in "100 150 fail" "100 149 pass" "1000 1150 pass" "1000 1151 fail"; do
+  read -r sa sb want <<< "${c}"
+  starts_counter "${sa}" "${sb}"
+  rc=0; run 0 --runs 1 --require-count --list "${ROOT}/one.txt" "${A}" "${B}" > "${ROOT}/why" || rc=$?
+  r="$(row speedtest_one)"
+  if [[ "${want}" == fail ]] && grep -qxF "MORE-STARTS speedtest_one: b started ${sb} processes, $((sb - sa)) more than a's ${sa}, past the margin (15% of a's, at least 50)" "${ROOT}/out" \
+    && [[ "${r}" =~ " ms ${sa} ${sb} "(SLOWER\+)?MORE-STARTS$ ]] && grep -q "^exit 1, not 0" "${ROOT}/why"; then
+    ok "${sb} process starts against ${sa} fail the start-count margin"
+  elif [[ "${want}" == pass ]] && ! grep -q '^MORE-STARTS' "${ROOT}/out" && [[ "${r}" =~ " ms ${sa} ${sb} "(ok|SLOWER)$ ]]; then
+    ok "${sb} process starts against ${sa} pass the start-count margin"
+  else bad "${sb} process starts against ${sa} ${want} the start-count margin" "exit ${rc}; row '${r}'; $(cat "${ROOT}/why")"; fi
+done
+unset SPEED_RUN_STRACE
 
 # (4) An unknown entry is red before anything is timed, and the shipped list's entries all name one.
 { sed 's/#.*//' "${A}/tests/speed_list.txt"; echo nosuch; } > "${ROOT}/unknown.txt"
