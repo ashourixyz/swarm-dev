@@ -387,8 +387,8 @@ func reviewTestLeft(t *testing.T, dir string) string {
 // reviewTestHoldsCase is TestReviewFailedReadKeepsFiles' case for a failed holds read.
 const reviewTestHoldsCase = "holds"
 
-// reviewTestFailed is the error a failing read returns in the fail-closed tests.
-var reviewTestFailed = errors.New("the read failed")
+// errReviewTestFailed is the error a failing read returns in the fail-closed tests.
+var errReviewTestFailed = errors.New("the read failed")
 
 // TestReviewFailedReadKeepsFiles checks a failed read of waiting_on_user, the holds or dropped_lines_what
 // gives Heads and ReviewLines an error and leaves the verdicts and green files as the last good pass
@@ -405,10 +405,10 @@ func TestReviewFailedReadKeepsFiles(t *testing.T) {
 		fail func(d *ReviewDeps)
 	}{
 		{"waiting", func(d *ReviewDeps) {
-			d.Waiting = func(string, bool) ([]string, error) { return nil, reviewTestFailed }
+			d.Waiting = func(string, bool) ([]string, error) { return nil, errReviewTestFailed }
 		}},
-		{reviewTestHoldsCase, func(d *ReviewDeps) { d.Holds = func() (string, error) { return "", reviewTestFailed } }},
-		{"dropped", func(d *ReviewDeps) { d.DroppedWhat = func(string) (bool, error) { return false, reviewTestFailed } }},
+		{reviewTestHoldsCase, func(d *ReviewDeps) { d.Holds = func() (string, error) { return "", errReviewTestFailed } }},
+		{"dropped", func(d *ReviewDeps) { d.DroppedWhat = func(string) (bool, error) { return false, errReviewTestFailed } }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -419,14 +419,14 @@ func TestReviewFailedReadKeepsFiles(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := Heads(d, nil); !errors.Is(err, reviewTestFailed) {
-				t.Errorf("Heads: got error %v, want %v", err, reviewTestFailed)
+			if err := Heads(d, nil); !errors.Is(err, errReviewTestFailed) {
+				t.Errorf("Heads: got error %v, want %v", err, errReviewTestFailed)
 			}
 			// ReviewLines takes the holds the queue read, so only the other two reads reach it.
 			if c.name != reviewTestHoldsCase {
 				holds := reviewTestHolds(t, d.Heads.Held, []string{protected}, false)
-				if lines, err := ReviewLines(d, holds); !errors.Is(err, reviewTestFailed) || lines != nil {
-					t.Errorf("ReviewLines: got %q and error %v, want no line and %v", lines, err, reviewTestFailed)
+				if lines, err := ReviewLines(d, holds); !errors.Is(err, errReviewTestFailed) || lines != nil {
+					t.Errorf("ReviewLines: got %q and error %v, want no line and %v", lines, err, errReviewTestFailed)
 				}
 			}
 			if got := headsTestFile(t, d.Verdicts); got != verdicts {
