@@ -1,0 +1,7 @@
+2026-12-01T10:00:01Z	story	r1	-	ok
+2026-12-01T10:00:02Z	close	r1	-	ok
+2026-12-01T10:00:03Z	review-agent	r1	-	review-agent: review-r1 did not start (try 1 of 3)
+2026-12-01T10:00:04Z	review-agent:try	r1	-	(try 2 of 3) started
+2026-12-01T10:00:05Z	story	r2	-	ok
+2026-12-01T10:00:06Z	close	r2	-	ok
+2026-12-01T10:00:07Z	review-agent	r2	-	review-agent: review-r2 did not start

@@ -1,0 +1,7 @@
+2026-12-01T10:00:01Z	story	s1	-	ok
+2026-12-01T10:00:02Z	story	r1	-	ok
+2026-12-01T10:00:03Z	close	r1	-	ok
+2026-12-01T10:00:04Z	review-agent	r1	-	review-agent: review-r1 did not start for https://github.com/o/r/pull/2 (try 1 of 3)
+2026-12-01T10:00:05Z	story	r2	-	ok
+2026-12-01T10:00:06Z	close	r2	-	ok
+2026-12-01T10:00:07Z	review-agent	r2	-	review-agent: review-r2 did not start for https://github.com/o/r/pull/3 (try 1 of 3)

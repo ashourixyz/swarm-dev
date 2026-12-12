@@ -1,0 +1,8 @@
+built r1 1
+brief r1 https://github.com/o/r/pull/2
+built r2 1
+brief r2 https://github.com/o/r/pull/3
+merge agent
+pane p1
+restarted r1 1
+record
