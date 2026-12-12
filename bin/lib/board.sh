@@ -1076,7 +1076,7 @@ costs_tags() {
 # be read. It reads the protected: line in the board-state file of each story and epic on the board,
 # entries `<PR URL> <head> <epoch seconds> <what>` joined by " | ", and never the item files, which carry
 # no protected: line. An entry is stale, and left out, when the last heads pass of wait --lead
-# (held_heads, LEAD_HELD) read the PR at another head and began after the hold: the builder pushed since,
+# (lead_heads, LEAD_HELD) read the PR at another head and began after the hold: the builder pushed since,
 # so the hold says nothing about the new head. With no such pass, or a PR it could not read, the entry
 # stands. With urls, each entry's PR URL alone, stale or not. No gh call.
 protected_holds() {

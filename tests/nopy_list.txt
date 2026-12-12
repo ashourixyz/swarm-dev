@@ -136,3 +136,8 @@ reader_graph_body python3 awk sed perl
 state_body python3 awk sed perl mkdir rmdir mktemp mv rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
+lead_events_body python3 awk sed perl curl
+lead_merged_body python3 awk sed perl curl
+heads_green_body python3 awk sed perl curl
+lead_heads_body python3 awk sed perl curl
+review_lines_body python3 awk sed perl curl

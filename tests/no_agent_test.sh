@@ -37,7 +37,7 @@ printf '#!/bin/sh\nH="%s"; LOG="%s"\n' "${H}" "${ROOT}/gh.log" > "${ROOT}/bin/gh
 cat >> "${ROOT}/bin/gh" <<'STUB'
 echo "$*" >> "${LOG}"
 case "$*" in
-  # The heads pass's read (pr_head's --json headRefOid,state,baseRefName,changedFiles) gets its fields.
+  # The heads pass's read of a PR's head (gh pr view --json headRefOid,state,baseRefName,changedFiles) gets its fields.
   "pr view"*baseRefName*) read -r _ || true; echo "${H} OPEN main 1" ;;
   "pr view"*) read -r _ || true; echo "${H}" ;;
   *check-runs*) echo '{"total_count":1,"check_runs":[{"name":"test","status":"in_progress","conclusion":null,"html_url":"u"}]}' ;;
