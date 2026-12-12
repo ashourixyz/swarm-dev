@@ -407,6 +407,9 @@ internal/faillines/** internal/findings/** cmd/swarm/findings*.go	tests/fail_lin
 # internal/reportwindow, the report window in Go, has no caller yet: CI's go-checks job runs its Go tests,
 # whose compare test runs merge.sh's report window beside it. A story that wires a caller adds that caller's tests here.
 internal/reportwindow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The _lead-reads bridge's funcs (lead_reads.go), which nothing runs yet: their Go tests, which go-checks runs,
+# run the arm, and lead_reads_test.sh drives it from outside. The Go row's tests are its floor.
+cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
