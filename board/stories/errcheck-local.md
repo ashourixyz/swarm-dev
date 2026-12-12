@@ -1,6 +1,6 @@
 ---
 kind: code
-status: ready
+status: blocked
 depends_on: [go-siblings-list-file-union]
 needs: go-siblings-list-file-union (both edit scripts/select-tests.sh)
 touches: [scripts/select-tests.sh:go checks, Makefile:check, AGENTS.md:Before you open a PR]
