@@ -4279,7 +4279,7 @@ prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || t
 # the same rule agent_env_names passes Bedrock's token on by.
 bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
-  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
+  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new readf
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
@@ -4374,25 +4374,13 @@ prompt_lines() {
         elif is_builder "${name}"; then out="tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready"
         else out="start ${name} again by the restart rule in commands/swarm.md, which closes its pane first"; fi ;;
       api-error) out="herdr agent read ${name}, then tell the user what it shows" ;;
-      # Resumed once per stop: one with no resume on record for it (wait_lead_resumed: the same own-work
-      # time and the same pane and stop, sleep_sum; a new stop after a resume ends a turn that resume
-      # started, and a stop a
-      # running wait hid has none). The line is rebuilt from that record each poll, so for the same stop
-      # it reads the same and wakes the lead once; once the resume's tell has ended without saying it sent
-      # it (wait_lead_resume_outcome), it names the tell, or, when herdr may have sent it, the pane read.
-      # An outage (a network error stop, read once the network answers) is resumed as a sleep stop is.
+      # Resumed once per stop, its exit from lead_sleep_exit, which says too whether the stop is new to
+      # the lead's queue. An outage (a network error stop, read once the network answers) is resumed as a
+      # sleep stop is.
       sleep|outage)
-        sum="$(sleep_sum "${readf}" "${pane}")" || sum=""
-        # A resume on record for this own-work time but another stop (a resumed turn that hit the error
-        # again before any work of its own) makes this stop new to the lead's queue too.
-        had=""; rc=0; [[ -n "${new}" || "${lkind}" != "${kind}" ]] || wait_lead_resumed "${name}" "${key#*:}" "${sum}" || rc=$?
-        if [[ -z "${new}" && "${lkind}" == "${kind}" ]]; then [[ ${rc} -ne 0 ]] || had=1; [[ ${rc} -ne 2 ]] || new=1; fi
-        if [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == failed ]]; then
-          out="swarm.sh tell ${name} resume <file>, since wait --lead's resume did not go (${LEAD_RESUME}/${name}.out)"
-        elif [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == unsure ]]; then
-          out="herdr agent read ${name}, then swarm.sh tell ${name} resume <file> only if it is still on the ${kind} stop, since wait --lead's resume may have reached it (${LEAD_RESUME}/${name}.out)"
-        elif [[ -n "${had}" ]] || wait_lead_resume "${name}" "${key#*:}" "${sum}" "${kind}"; then out="none, wait --lead resumed it (swarm.sh tell ${name} resume <file>)"
-        else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi ;;
+        out="$(lead_sleep_exit "${name}" "${key#*:}" "${readf}" "${pane}" "${new:-0}" "${lkind}" "${kind}")"
+        if [[ "${out%% *}" == 1 ]]; then new=1; else new=""; fi
+        out="${out#* }" ;;
       manual)
         if [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
         else out="the user turns manual mode off in pane ${pane}"; fi ;;
@@ -4503,6 +4491,58 @@ wait_lead_resume_outcome() {
   if grep -qxF "told $1" "${f}.out" 2>/dev/null || grep -qE "^(queued|replaced|warning): " "${f}.out" 2>/dev/null; then return 0; fi
   if grep -qE "herdr sent it the brief|herdr's reply to the brief could not be read|may or may not have the brief" "${f}.out" 2>/dev/null; then echo unsure
   else echo failed; fi
+}
+# lead_sleep_exit <agent> <stop> <read file> <pane> <new> <last kind> <kind> — prompt_lines' exit for
+# <agent>'s sleep or outage stop (<kind>) in <pane>, <stop> the time of its newest own work, <read file>
+# the pane read it was found in, <new> 1 when the stop is new to the lead's queue (else 0) and <last kind>
+# the kind its last record had. Prints `<new> <exit>`: <new> 1 when the stop is new, now also when a resume
+# is on record for this own-work time but another stop (a resumed turn that hit the error again before any
+# work of its own), and <exit> the line's exit.
+# Resumed once per stop: one with no resume on record for it (wait_lead_resumed: the same own-work time
+# and the same pane and stop, sleep_sum; a new stop after a resume ends a turn that resume started, and a
+# stop a running wait hid has none) is resumed now (wait_lead_resume). The line is rebuilt from that record
+# each poll, so for the same stop it reads the same and wakes the lead once; once the resume's tell has
+# ended without saying it sent it (wait_lead_resume_outcome), it names the tell, or, when herdr may have
+# sent it, the pane read.
+lead_sleep_exit() {
+  local name="$1" stop="$2" readf="$3" pane="$4" new="" lkind="$6" kind="$7" sum had rc out
+  [[ "$5" != 1 ]] || new=1
+  sum="$(sleep_sum "${readf}" "${pane}")" || sum=""
+  had=""; rc=0; [[ -n "${new}" || "${lkind}" != "${kind}" ]] || wait_lead_resumed "${name}" "${stop}" "${sum}" || rc=$?
+  if [[ -z "${new}" && "${lkind}" == "${kind}" ]]; then [[ ${rc} -ne 0 ]] || had=1; [[ ${rc} -ne 2 ]] || new=1; fi
+  if [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == failed ]]; then
+    out="swarm.sh tell ${name} resume <file>, since wait --lead's resume did not go (${LEAD_RESUME}/${name}.out)"
+  elif [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == unsure ]]; then
+    out="herdr agent read ${name}, then swarm.sh tell ${name} resume <file> only if it is still on the ${kind} stop, since wait --lead's resume may have reached it (${LEAD_RESUME}/${name}.out)"
+  elif [[ -n "${had}" ]] || wait_lead_resume "${name}" "${stop}" "${sum}" "${kind}"; then out="none, wait --lead resumed it (swarm.sh tell ${name} resume <file>)"
+  else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi
+  printf '%s %s\n' "${new:-0}" "${out}"
+}
+# lead_bridge_starts <kind> [arg...] — the _lead-starts arm: the two starts the lead's poll makes that stay
+# in bash, since each is detached and the binary's wiring starts no process outside its bridge. It answers
+# the binary in one bash start, with one `<kind><TAB><value>` record (cmd/swarm/lead_starts.go reads it).
+# Kinds:
+#   review-restart <slug> <PR URL> <try>  `review-restart <exit>`: review_restart's exit, 0 when it started
+#                             the review agent again at try <try>, 1 when it started nothing.
+#   sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>  `sleep-exit <new> <exit>`: what
+#                             lead_sleep_exit prints, its two fields parted by a tab.
+# review_restart logs its review-agent:restart line and a resume's tell its tell:resume line, as in the
+# poll; the arm logs no line of its own (bin/readonly/_lead-starts). Dies on an unknown kind, a wrong count
+# of arguments or a try that is not a whole number.
+lead_bridge_starts() {
+  local kind="${1:-}" rc line
+  shift || true
+  case "${kind}" in
+    review-restart)
+      [[ $# -eq 3 && "$3" =~ ^[0-9]+$ ]] || die "_lead-starts review-restart: takes <slug> <PR URL> <try>, a whole number"
+      rc=0; review_restart "$1" "$2" "$3" || rc=$?
+      printf 'review-restart\t%s\n' "${rc}" ;;
+    sleep-exit)
+      [[ $# -eq 7 ]] || die "_lead-starts sleep-exit: takes <agent> <stop> <read file> <pane> <new> <last kind> <kind>, got $#"
+      line="$(lead_sleep_exit "$@")"
+      printf 'sleep-exit\t%s\t%s\n' "${line%% *}" "${line#* }" ;;
+    *) die "_lead-starts: takes review-restart <slug> <PR URL> <try> or sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>, not '${kind}'" ;;
+  esac
 }
 
 # lead_agents — read `herdr agent list` once into LEAD_AGENTS, for everything in this poll that asks

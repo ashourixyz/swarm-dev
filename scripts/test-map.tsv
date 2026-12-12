@@ -432,6 +432,9 @@ internal/reportwindow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh 
 # The _lead-reads bridge's funcs (lead_reads.go), which nothing runs yet: their Go tests, which go-checks runs,
 # run the arm, and lead_reads_test.sh drives it from outside. The Go row's tests are its floor.
 cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The _lead-starts bridge's funcs (lead_starts.go), which nothing runs yet: their Go tests run the arm, and
+# lead_starts_test.sh drives it from outside. The Go row's tests are its floor.
+cmd/swarm/lead_starts*.go	tests/lead_starts_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
@@ -442,6 +445,10 @@ cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/
 # entry, which next's report_prefetch and cached_read run; next_reads_parallel_test.sh drives them through
 # next, and next_time_limit_test.sh a cut read of them. The Go row's tests are its floor.
 internal/report/reads*.go cmd/swarm/report_reads*.go	tests/next_reads_parallel_test.sh tests/next_time_limit_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A read next's deadline cuts still lands in the report cache: internal/reportcache's rules and the
+# binary's _report-read entry, whose detached copy bridge.go starts; next_reads_parallel_test.sh cuts
+# a read and finds its answer kept, and repo_name_cache_test.sh reads origins through it.
+internal/reportcache/*.go cmd/swarm/report_read.go cmd/swarm/report_read_test.go	tests/next_reads_parallel_test.sh tests/repo_name_cache_test.sh tests/next_time_limit_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The docs: the tests that name the file, always the ones that check or read the real docs, and
 # command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
