@@ -1,0 +1,6 @@
+1 swarm.sh merge https://github.com/o/r/pull/3
+2 swarm.sh status s1
+3 /x/notswarm.sh tell s1
+4 tell s1
+5 swarm.sh tell
+6 swarm.sh wait-pr

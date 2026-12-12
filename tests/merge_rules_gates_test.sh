@@ -306,7 +306,7 @@ is "hold field: a refusal that is no hold has no field" "" "$(hold_fields)"
 # though every check run there is green. If merge_pr's ci_gate head call drops those three, the refusals
 # below go green and merge reaches pr merge.
 # pr_wf — at ${H1} .github/workflows lists pr.yml, which every pull_request into main runs, beside ci.yml
-# (types [opened] alone, so not waited on). pr_run <status> [conclusion] — pr.yml's pull_request run on ${H1}.
+# (types [closed] alone, so not waited on). pr_run <status> [conclusion] — pr.yml's pull_request run on ${H1}.
 pr_wf() {
   echo '[{"name":"ci.yml","path":".github/workflows/ci.yml","type":"file"},{"name":"pr.yml","path":".github/workflows/pr.yml","type":"file"}]' > "${FX}/workflows.${H1}"
   printf 'name: pr\non:\n  pull_request:\n    branches: [main]\n' > "${FX}/wf.pr.yml"

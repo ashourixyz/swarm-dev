@@ -1,0 +1,3 @@
+2026-12-01T10:00:01Z	story	r1	-	ok
+2026-12-01T10:00:02Z	close	r1	-	ok
+2026-12-01T10:00:03Z	review-agent	r1	-	review-agent: review-r1 did not start for https://github.com/o/r/pull/1

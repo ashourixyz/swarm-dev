@@ -2,7 +2,6 @@ package review
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"testing"
 
@@ -16,20 +15,17 @@ const (
 	readyTestRel  = ".swarm/reviews/s1.md"
 	readyTestView = "pr view " + readyTestURL + " --json " + ReadyFields
 	readyTestMark = "pr ready " + readyTestURL
-	// readyTestThreads is the read of the PR's review threads, which the pass makes before it marks.
-	readyTestThreads = "api graphql -f query=" + ThreadsQuery + " -f owner=o -f name=svc -F number=10"
 )
 
 // readyTestPass is a review agent's pass of readyTestHead: nothing to fix, one point it declined.
 const readyTestPass = "head: " + readyTestHead + "\n\n## Findings\n\nnone\n\n## Handled by the review agent\n\n- codex, a.go:1: a nit (declined: nit)\n"
 
-// readyTestGh is a gh stub: it logs each call, answers gh pr view with view (or fails it with viewErr),
-// the read of the PR's review threads with threads (a page with none when it is empty, or fails it
-// with threadsErr) and gh pr ready with nothing (or fails it with readyErr), and fails any other call.
+// readyTestGh is a gh stub: it logs each call, answers gh pr view with view (or fails it with viewErr)
+// and gh pr ready with nothing (or fails it with readyErr), and fails any other call.
 type readyTestGh struct {
-	calls                         *[]string
-	view, threads                 string
-	viewErr, readyErr, threadsErr string
+	calls             *[]string
+	view              string
+	viewErr, readyErr string
 }
 
 func (h readyTestGh) Run(_ context.Context, args ...string) iface.GhResult {
@@ -41,14 +37,6 @@ func (h readyTestGh) Run(_ context.Context, args ...string) iface.GhResult {
 			return iface.GhResult{Exit: 1, Stderr: []byte(h.viewErr + "\n")}
 		}
 		return iface.GhResult{Stdout: []byte(h.view)}
-	case readyTestThreads:
-		if h.threadsErr != "" {
-			return iface.GhResult{Exit: 1, Stderr: []byte(h.threadsErr + "\n")}
-		}
-		if h.threads == "" {
-			return iface.GhResult{Stdout: []byte(threadsTestPage(readyTestHead, false))}
-		}
-		return iface.GhResult{Stdout: []byte(h.threads)}
 	case readyTestMark:
 		if h.readyErr != "" {
 			return iface.GhResult{Exit: 1, Stderr: []byte(h.readyErr + "\n")}
@@ -84,7 +72,7 @@ func TestAfterPassMarksAPassedDraftReady(t *testing.T) {
 	if done != ReadyMarked || line != want {
 		t.Errorf("AfterPass gave %d, %q; want %d, %q", done, line, ReadyMarked, want)
 	}
-	if got, w := strings.Join(calls, "\n"), readyTestView+"\n"+readyTestThreads+"\n"+readyTestMark; got != w {
+	if got, w := strings.Join(calls, "\n"), readyTestView+"\n"+readyTestMark; got != w {
 		t.Errorf("gh calls:\n%s\nwant:\n%s", got, w)
 	}
 }
@@ -190,44 +178,8 @@ func TestAfterPassLeavesAReadyPRAsItIs(t *testing.T) {
 	if want := "left as it is: " + readyTestURL + " is not a draft"; done != ReadyLeft || line != want {
 		t.Errorf("AfterPass gave %d, %q; want %d, %q", done, line, ReadyLeft, want)
 	}
-	if got, want := strings.Join(calls, "\n"), readyTestView+"\n"+readyTestThreads; got != want {
-		t.Errorf("gh calls:\n%s\nwant only:\n%s", got, want)
-	}
-}
-
-// A review bot's thread still unresolved on the PR means its review has not passed. If the pass marks
-// the draft ready all the same, leaves a ready PR as if it passed, names no thread, or reads a failed
-// read of the threads as none or as a failure to go on past (exit 3, after which the brief hands the PR
-// on and may merge it), the user or the agent could merge a PR with a bot's point still open, and a row
-// goes red. A repo with no review bot has no bot thread: its draft is marked after the one read, as before.
-func TestAfterPassHoldsOnAnOpenBotThread(t *testing.T) {
-	open := threadsTestPage(readyTestHead, false, threadsTestBot, threadsTestPerson)
-	person := threadsTestPage(readyTestHead, false, threadsTestPerson, threadsTestDone)
-	for _, tc := range []struct {
-		name string
-		gh   readyTestGh
-		done ReadyDone
-		line string
-	}{
-		{"an open bot thread holds a draft", readyTestGh{view: readyTestPR(readyTestHead, true), threads: open}, ReadyNot,
-			"not marked ready: " + readyTestURL + " is left as it is, as a review bot's thread on it is unresolved, so the review has not passed: open review-bot thread: a.go:12: _Potential issue_"},
-		{"and a ready PR", readyTestGh{view: readyTestPR(readyTestHead, false), threads: open}, ReadyNot, ""},
-		{"a failed read is no answer, and hands nothing on", readyTestGh{view: readyTestPR(readyTestHead, true), threadsErr: "HTTP 502"}, ReadyNot,
-			"not marked ready: " + readyTestURL + " is left as it is, as its review threads cannot be read, so the review has not passed: gh api graphql failed (exit 1): HTTP 502"},
-		{"and on a ready PR", readyTestGh{view: readyTestPR(readyTestHead, false), threadsErr: "HTTP 502"}, ReadyNot, ""},
-		{"a person's thread and a resolved one do not hold", readyTestGh{view: readyTestPR(readyTestHead, true), threads: person}, ReadyMarked, ""},
-		{"a repo with no review bot passes", readyTestGh{view: readyTestPR(readyTestHead, true)}, ReadyMarked, ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			done, line, calls := readyTestRun(tc.gh, readyTestPass, true)
-			if done != tc.done || (tc.line != "" && line != tc.line) {
-				t.Errorf("AfterPass gave %d, %q; want %d, %q", done, line, tc.done, tc.line)
-			}
-			marked := slices.Contains(calls, readyTestMark)
-			if marked != (tc.done == ReadyMarked) || !slices.Contains(calls, readyTestThreads) {
-				t.Errorf("gh calls %q: marked %v, want %v, after one read of the threads", calls, marked, tc.done == ReadyMarked)
-			}
-		})
+	if got := strings.Join(calls, "\n"); got != readyTestView {
+		t.Errorf("gh calls:\n%s\nwant only:\n%s", got, readyTestView)
 	}
 }
 

@@ -49,6 +49,10 @@ const (
 	stepNoAgentHead = "no-agent: "
 	stepNoAgentExit = ", exit: "
 	stepIFS         = " \t\n" // bash read's default IFS
+	// stepAlso starts the line that names the release arm's step under a conductor's wait, and
+	// stepAlsoJoin goes between that step and its why.
+	stepAlso     = "also: "
+	stepAlsoJoin = ": "
 )
 
 // StepHLD is one line of hlds_due: an HLD file due to be planned (StepDuePlan) or finished
@@ -83,7 +87,8 @@ type StepHLD struct{ Due, File string }
 //   - IsEscalated, ResetAt and ImpossibleBlock are is_escalated <file>, reset_at <slug> and
 //     impossible_block <file>;
 //   - Release is the release arm (next-release-go's): its step and why, none when it falls through,
-//     and the release-held: line (RELEASE_HELD) either way;
+//     and the release-held: line (RELEASE_HELD) either way. A conductor's wait reads it too, for its
+//     also: line;
 //   - WaitingOnUser is waiting_on_user's text.
 type StepDeps struct {
 	Board    string
@@ -134,7 +139,8 @@ type StepDeps struct {
 //   - NoAgentLines is what it read (NO_AGENT_NOW), none when it failed, and NoAgentChecked is true
 //     when it worked (NO_AGENT_CHECKED), the only time next_seen may prune;
 //   - NoAgentNamed is the no-agent: line the step named (NEXT_NO_AGENT), for next_seen to add;
-//   - Errs is the FM errors bash prints on stderr and goes on past, joined.
+//   - Errs is the FM errors bash prints on stderr and goes on past, and a failed release read under a
+//     conductor's wait, joined.
 type StepResult struct {
 	Lines          []string
 	Held           string
@@ -225,7 +231,8 @@ func (s *stepRun) noAgent() (bool, error) {
 }
 
 // conductor: inside herdr, the first of this project's conductors is collected, waited on, or waited
-// on while an epic is planned. Any status counts: only its report file says it is done.
+// on while an epic is planned. Any status counts: only its report file says it is done. A wait also
+// names a due release or retro (waitSay).
 func (s *stepRun) conductor() (bool, error) {
 	if !s.d.HerdrEnv {
 		return false, nil
@@ -243,13 +250,13 @@ func (s *stepRun) conductor() (bool, error) {
 	stop, err := s.d.ConductorStop(c)
 	switch {
 	case err == nil && stop == stepAuth:
-		s.say(wait, "auth: the conductor "+c+" stopped on an expired login; run /login, then /swarm-dev:swarm tells it to resume")
+		s.waitSay(wait, "auth: the conductor "+c+" stopped on an expired login; run /login, then /swarm-dev:swarm tells it to resume")
 		return true, nil
 	case stop == stepStuck:
-		s.say(wait, "stuck: the conductor "+c+" stopped on an API error; swarm.sh wait --until-report "+c+" resumes it")
+		s.waitSay(wait, "stuck: the conductor "+c+" stopped on an API error; swarm.sh wait --until-report "+c+" resumes it")
 		return true, nil
 	case stop == stepModel:
-		s.say(wait, "stuck: the conductor "+c+" stopped on a model error, which no resume in its session clears; swarm.sh wait --until-report "+
+		s.waitSay(wait, "stuck: the conductor "+c+" stopped on a model error, which no resume in its session clears; swarm.sh wait --until-report "+
 			c+" prints stuck: model error at once, and the restart rule starts it in a fresh session")
 		return true, nil
 	}
@@ -263,14 +270,35 @@ func (s *stepRun) conductor() (bool, error) {
 		return true, nil
 	}
 	if s.d.BetweenTurns(c) {
-		s.say(wait, "the conductor "+c+" is between turns, on its own swarm.sh wait or watch (it has not written its report); swarm.sh tell "+
+		s.waitSay(wait, "the conductor "+c+" is between turns, on its own swarm.sh wait or watch (it has not written its report); swarm.sh tell "+
 			c+" note <file> prompts it")
 	} else {
-		s.say(wait, "the conductor "+c+" is still working (it has not written its report)")
+		s.waitSay(wait, "the conductor "+c+" is still working (it has not written its report)")
 	}
 	leads, err := s.d.BlockingLeads()
 	s.say(leads...)
 	return true, err
+}
+
+// waitSay says a conductor's wait step and its why, then runs the release arm too: a due release or
+// retro would otherwise never print while any conductor works, and one or another works most of the
+// day. The arm's step and why come after the why as one line, "also: <step>: <why>", and nothing when no
+// release is due. Its release-held: line is kept as the release arm keeps it. A failed read names no
+// release and goes to stderr through Errs, so it never hides the wait: the conductor still needs
+// watching.
+func (s *stepRun) waitSay(wait, why string) {
+	s.say(wait, why)
+	lines, held, err := s.d.Release()
+	if held != "" {
+		s.res.Held = held
+	}
+	if err != nil {
+		s.errs = append(s.errs, err)
+		return
+	}
+	if len(lines) > 0 {
+		s.say(stepAlso + strings.Join(lines, stepAlsoJoin))
+	}
 }
 
 // readBuildable reads the stories an agent can build, "<epic> <slug>" each, for the three arms after

@@ -1,0 +1,7 @@
+stuck: a (prompt), exit: x
+unpushed: a (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle a && swarm.sh tell a nudge <file>, in the background
+unpushed: c (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle c && swarm.sh tell c nudge <file>, in the background
+unpushed: d (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle d && swarm.sh tell d nudge <file>, in the background
+unpushed: e (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle e && swarm.sh tell e nudge <file>, in the background
+unpushed: g (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle g && swarm.sh tell g nudge <file>, in the background
+unpushed: h (codex clean 15 min ago, nothing pushed), exit: swarm.sh wait --idle h && swarm.sh tell h nudge <file>, in the background

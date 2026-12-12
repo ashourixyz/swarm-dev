@@ -309,7 +309,7 @@ workflows() { # <name>... — .github/workflows on the merge commit: each <name>
   local w list=""
   for w in "$@"; do
     list+="${list:+,}{\"name\":\"${w}.yml\",\"path\":\".github/workflows/${w}.yml\",\"type\":\"file\"}"
-    printf 'name: %s\non:\n  pull_request:\n    types: [opened]\n  push:\n    branches: [main]   # main only\n' "${w}" > "${FX}/wf.${w}.yml"
+    printf 'name: %s\non:\n  pull_request:\n    types: [closed]\n  push:\n    branches: [main]   # main only\n' "${w}" > "${FX}/wf.${w}.yml"
   done
   echo "[${list}]" > "${FX}/workflows"
 }

@@ -518,15 +518,18 @@ echo 'package x' > "${P}/internal/x/x.go"
 echo 'package y' > "${P}/internal/y/y.go"
 printf '**\ttests/gs_fx_test.sh\n' > "${P}/scripts/test-map.tsv"
 echo 'echo ran' > "${P}/tests/gs_fx_test.sh"
+echo base_fixture > "${P}/tests/speed_list.txt"
 : > "${P}/.claude/swarm/config"
 printf '%s\n' .claude/ .swarm/ docs/ >> "${P}/.git/info/exclude"
 git -C "${P}" add -A && git -C "${P}" commit -qm base && git -C "${P}" push -q origin main 2>/dev/null
-# gs_story <slug> <file> <text> — story <slug> in review touching <file>, and its worktree with <text>
-# in <file>, committed and pushed to origin's story/<slug>.
+# gs_story <slug> <file> <text> [<row>] — story <slug> in review touching <file>, and its worktree with
+# <text> in <file> and <row> added to tests/speed_list.txt, committed and pushed to origin's story/<slug>.
 gs_story() {
   printf '%s\n' --- "status: review" "kind: code" "touches: [$2]" --- "" "# $1" > "${P}/docs/stories/$1.md"
   git -C "${P}" worktree add -q -b "story/$1" "${GS}/wt-$1" origin/main 2>/dev/null
+  mkdir -p "$(dirname "${GS}/wt-$1/$2")"
   printf '%s\n' "$3" > "${GS}/wt-$1/$2"
+  [[ -z "${4:-}" ]] || printf '%s\n' "$4" >> "${GS}/wt-$1/tests/speed_list.txt"
   git -C "${GS}/wt-$1" add -A && git -C "${GS}/wt-$1" commit -qm "$1" && git -C "${GS}/wt-$1" push -q origin "story/$1" 2>/dev/null
 }
 # gs_run <slug> — select-tests.sh --run in story <slug>'s worktree, its check's lines (or "no check"),
@@ -571,6 +574,40 @@ gs_story e internal/y/e_test.go "$(printf 'package y\n\nfunc helperT() {}')"
 check "a name two siblings' _test.go files both declare fails the check too" \
   "$(gs_run d | sed -E 's/(does not build: ).*helperT redeclared.*\|no make/\1helperT redeclared|no make/')" \
   "${TAG}: story/d merged with origin/story/e does not build: helperT redeclared|no make|rc 1"
+# h and i each add their own Go file to internal/z and a row to tests/speed_list.txt, so they conflict
+# only in that list file. A go on PATH ahead of the real one logs the list file each go build sees,
+# as build and vet never read it. If the check stops keeping both sides there, as swarm.sh merge does,
+# h fails to merge, or its build sees a list short of a side's row, and a case goes red.
+mkdir -p "${GS}/gobin"
+# shellcheck disable=SC2016 # the wrapper's own $1 and $@, expanded when it runs
+printf '#!/usr/bin/env bash\n[[ "$1" != build ]] || { echo "build:"; cat tests/speed_list.txt; } >> %q\nexec %q "$@"\n' \
+  "${GS}/seen.txt" "$(command -v go)" > "${GS}/gobin/go"
+chmod +x "${GS}/gobin/go"
+gs_story h internal/z/h.go "$(printf 'package z\n\nfunc hOnly() {}')" h_fixture
+gs_story i internal/z/i.go "$(printf 'package z\n\nfunc iOnly() {}')" i_fixture
+check "a sibling that conflicts only in tests/speed_list.txt keeps both sides of it, builds and runs the tests" "$(PATH="${GS}/gobin:${PATH}" gs_run h)" \
+  "$(printf '%s\n' "${TAG}: story/h merged with origin/story/i conflicts only in list files, so it kept both sides of tests/speed_list.txt" \
+    "${TAG}: story/h builds merged with origin/story/i" "${TAG}: story/h builds merged with origin/main")|TESTS=tests/gs_fx_test.sh|rc 0"
+check "the build merged with i sees main's row, then h's, then i's, and the build merged with main sees main's and h's" \
+  "$(paste -sd' ' - < "${GS}/seen.txt")" "build: base_fixture h_fixture i_fixture build: base_fixture h_fixture"
+rm -f "${P}/docs/stories/h.md" "${P}/docs/stories/i.md"
+# j and k both add zz/w.go, and a row to tests/speed_list.txt. The list file sorts first, so if the
+# check stops looking past it, or keeps both sides of a file that is no list file, this goes red.
+gs_story j zz/w.go "$(printf 'package w\n\nfunc jOnly() {}')" j_fixture
+gs_story k zz/w.go "$(printf 'package w\n\nfunc kOnly() {}')" k_fixture
+check "a sibling that also conflicts in a .go file fails the check, naming that file" "$(gs_run j)" \
+  "${TAG}: story/j does not merge with origin/story/k: zz/w.go conflicts, and it is not one of the list files whose conflicts swarm.sh merge keeps both sides of|no make|rc 1"
+rm -f "${P}/docs/stories/j.md" "${P}/docs/stories/k.md"
+# l and m each make tests/speed_list.txt a symlink, to their own target. If the check stops asking
+# that every version be a plain file, it writes through l's symlink and the build passes: this goes red.
+for s in l m; do
+  gs_story "${s}" "internal/v/${s}.go" "$(printf 'package v\n\nfunc %sOnly() {}' "${s}")"
+  rm "${GS}/wt-${s}/tests/speed_list.txt" && ln -s "${s}_target" "${GS}/wt-${s}/tests/speed_list.txt"
+  git -C "${GS}/wt-${s}" add -A && git -C "${GS}/wt-${s}" commit -qm "${s} link" && git -C "${GS}/wt-${s}" push -q origin "story/${s}" 2>/dev/null
+done
+check "a sibling whose list file conflicts as a symlink fails the check, naming the file" "$(gs_run l)" \
+  "${TAG}: story/l does not merge with origin/story/m: tests/speed_list.txt conflicts, and a side deleted it or made it no plain file (100644:1 120000:2 120000:3)|no make|rc 1"
+rm -f "${P}/docs/stories/l.md" "${P}/docs/stories/m.md"
 # A merge of the base with no change of the builder's own: --run runs no test and says why. Story f,
 # pushed with one file, then merges origin/main once main has moved; the conflict case comes last. If merge_only stops seeing a
 # clean merge, the first case goes red; if it waves through a commit of the builder's own, a resolved

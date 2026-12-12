@@ -1,0 +1,8 @@
+2026-12-01T10:00:01Z	story	s1	-	ok
+2026-12-01T10:00:02Z	review-agent	s1	-	ok
+2026-12-01T10:00:03Z	close	review-s1	-	ok
+2026-12-01T10:00:04Z	story	s2	-	ok
+2026-12-01T10:00:05Z	close	s2	-	ok
+2026-12-01T10:00:06Z	review-agent	rv-s2	-	ok
+2026-12-01T10:00:07Z	agent	s3	-	agent: herdr found no agent
+2026-12-01T10:00:08Z	story	s4	-	ok

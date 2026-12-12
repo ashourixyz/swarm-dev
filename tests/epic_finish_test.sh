@@ -125,7 +125,7 @@ fresh() {
   page "${FX}/${H1}.checks" check_runs "$(run test completed success)"; page "${FX}/${H1}.status" statuses
   page "${FX}/${M}.checks" check_runs "$(run test completed success)"; page "${FX}/${M}.status" statuses
   echo '[{"name":"ci.yml","path":".github/workflows/ci.yml","type":"file"}]' > "${FX}/workflows"; echo '[]' > "${FX}/workflows.${H1}"
-  printf 'name: ci\non:\n  pull_request:\n    types: [opened]\n  push:\n    branches: [main]   # main only\n' > "${FX}/wf.ci.yml"
+  printf 'name: ci\non:\n  pull_request:\n    types: [closed]\n  push:\n    branches: [main]   # main only\n' > "${FX}/wf.ci.yml"
   page "${FX}/${M}.runs" workflow_runs "$(run ci completed success "${M}")"
   item s "status: review" "prs: ${URL}"
 }

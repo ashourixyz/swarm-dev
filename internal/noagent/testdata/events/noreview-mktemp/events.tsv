@@ -1,0 +1,2 @@
+2026-12-01T10:00:01Z	review-agent	s1	-	review-agent: mktemp failed; nothing was started
+2026-12-01T10:00:02Z	review-agent	s2	-	review-agent: no worktree for s2; nothing was started

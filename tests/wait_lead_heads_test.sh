@@ -478,5 +478,60 @@ check "nor name the lead's check" bash -c "! grep -q '^main-red: .*, exit: read 
 stop
 git -C "${P}" remote remove origin; rm -f "${FX}"/base.* "${FX}/default" "${FX}"/*.status
 
+# --- The run's memory: the heads pass runs the binary for its open-PR and base reads (open_story_prs,
+# lead_bases and lead_nwo, each a bash wrapper of the binary's entry), and bash keeps what the binary hands
+# back across the run's passes (LEAD_REPOS and the rest), so each repo's owner/name costs one gh repo view a
+# run. A second repo, rx, is a later story's, with its clone under repos_dir.
+git -C "${P}" remote add origin https://github.com/o/r.git
+git init -q "${ROOT}/repos/rx"; git -C "${ROOT}/repos/rx" remote add origin https://github.com/o/rx.git
+# views <repo> — the gh repo view calls in gh's log that name o/<repo>'s origin as lead_nwo does (fix_main makes
+# one of its own, with no -q).
+views() { grep -cxF "repo view https://github.com/o/$1.git --json nameWithOwner -q .nameWithOwner" "${ROOT}/gh.log" || true; }
+fresh "repos_dir = ${ROOT}/repos"; item wl-rx "kind: code" "status: later" "repo: rx"
+echo main > "${FX}/default"; echo "${B1}" > "${FX}/base.main"; checks success "${B1}"
+lead 0
+check "a run names each repo once: one gh repo view of o/r and one of o/rx" test "$(views r)|$(views rx)" == "1|1"
+# Seen already, so the second run's polls go on, each a heads pass.
+rm -f "${ROOT}/gh.log"; again; lead 3500
+check "a second run's polls are heads passes" test "$(grep -c '^pr list -R o/r ' "${ROOT}/gh.log")" -ge 2
+check "that run makes its own repo view of each, one for all its polls" test "$(views r)|$(views rx)" == "1|1"
+# A fix-main run is a process of its own (swarm.sh _fix-main), whose memory starts empty: it names its repo
+# with its own repo view and reads that repo's head again.
+based; rm -f "${FX:?}/ps"; echo "${B1}" > "${FX}/base.main"; red_run "${B1}"; rm -f "${ROOT}/gh.log"
+lead 0
+must "the fix-main run ends" fix_done "${B1}"
+check "the fix-main run names its repo itself: a repo view beside the pass's" test "$(views r)" == 2
+check "and reads o/r's head with it, as the pass did" test "$(grep -c '^api --jq .sha repos/o/r/commits/main$' "${ROOT}/gh.log")" == 2
+check "and writes the story" test -f "${F}"
+
+# A binary whose _open-story-prs fails (a stand-in that runs the real one for everything else): the heads
+# pass keeps LEAD_PRS as the last good pass wrote it, so its conflict: and unmerged: lines stand, though the
+# PRs gh would list now are gone.
+fresh "merge = agent"; rm -rf "${P}/.swarm/reviews"; mkdir -p "${P}/.swarm/reviews"; checks success "${B1}"
+item wl-u "kind: code" "status: review" "prs: ${URL}"; item wl-c "kind: code" "status: ready"
+printf 'head: %s\n\n## Findings\n\nnone\n' "${H}" > "${P}/.swarm/reviews/wl-u.md"
+perl -e 'my $t = time - 36000; utime $t, $t, @ARGV' "${P}/.swarm/reviews/wl-u.md"
+printf '[{"url":"%s","headRefName":"story/wl-u","headRefOid":"%s","mergeable":"MERGEABLE","createdAt":"%s","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]},%s]\n' \
+  "${URL}" "${H}" "$(mins 600)" \
+  "$(printf '{"url":"https://github.com/o/r/pull/8","headRefName":"story/wl-c","headRefOid":"%s","mergeable":"CONFLICTING","createdAt":"%s","statusCheckRollup":[]}' "${H2}" "$(mins 600)")" \
+  > "${FX}/prs.json"
+lead 0
+pr_seen() { grep -E '^(conflict|unmerged): ' "${P}/.swarm/lead/seen" || true; }
+lines="$(pr_seen)"
+must "a good pass prints the conflict: and unmerged: lines" grep -q '^conflict: wl-c ' <<< "${lines}"
+must "a good pass prints the unmerged: line" grep -q '^unmerged: wl-u ' <<< "${lines}"
+cp "${P}/.swarm/lead/prs" "${ROOT}/prs.before"
+# shellcheck disable=SC2016 # the stand-in's own sh expands $1 and $@
+printf '#!/bin/sh\necho "$1" >> "%s"\n[ "$1" != _open-story-prs ] || exit 1\nexec "%s" "$@"\n' "${ROOT}/bad-bin.log" "${SWARMDEV_BIN}" > "${ROOT}/bad-bin"
+chmod +x "${ROOT}/bad-bin"
+echo '[]' > "${FX}/prs.json"; again; lead SWARMDEV_BIN="${ROOT}/bad-bin" 0
+must "the poll ran the stand-in's _open-story-prs" grep -qx _open-story-prs "${ROOT}/bad-bin.log"
+check "a poll whose _open-story-prs fails keeps the conflict: and unmerged: lines" test "$(pr_seen)" == "${lines}"
+check "and LEAD_PRS as the last good pass wrote it" cmp -s "${ROOT}/prs.before" "${P}/.swarm/lead/prs"
+again; lead 0
+check "the next pass that reads drops both" test -z "$(pr_seen)"
+rm -rf "${P}/.swarm/reviews" "${FX}/prs.json" "${ROOT}/repos"
+git -C "${P}" remote remove origin; rm -f "${FX}"/base.* "${FX}/default"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -1,0 +1,19 @@
+holds h one
+holds h two
+escalated b 1
+stuck-prs https://github.com/o/r/pull/1 https://github.com/o/r/pull/2
+out review review: line
+out idle idle: line
+out noagent noagent: line
+out stop stop: line
+out review-idle review-idle: line
+out plans plans: line
+out stuck stuck: line
+out prs prs: line
+out queue-dropped queue-dropped: line
+out restack restack: line
+out main-red main-red: line
+out reported reported: line
+out sign sign: line
+out unpushed unpushed: line
+rc plans 7

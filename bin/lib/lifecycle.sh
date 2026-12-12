@@ -3162,9 +3162,7 @@ LEAD_REPOS=""                         # "<name> <owner/repo>" per repo this run 
 LEAD_PRS_FAILS=""                     # "<name> <n>": the heads passes in a row that could not read the repo's open PRs
 LEAD_NWO=""                           # the owner/repo lead_nwo last resolved
 LEAD_BASES="${LEAD_DIR}/bases"        # each base's head and its CI as the last heads pass read them (lead_bases), for main_red_lines
-LEAD_BASE_RECHECK=7200                # seconds a base head read green is read again, for a rerun that fails on the same sha
-LEAD_BASE_OF=""                       # "<owner/repo> <base>" per repo this run resolved the base of (lead_base)
-LEAD_BASE=""                          # the base lead_base last resolved
+LEAD_BASE_OF=""                       # "<owner/repo> <base>" per repo this run resolved the base of (lead_bases)
 LEAD_FIXES="${LEAD_DIR}/fixes"        # the fix-main runs main_red_fix started for each red base head, for main_red_lines
 LEAD_FIX_TRIES=2                      # runs main_red_fix starts for a red head before its main-red: line names the lead's check
 LEAD_FIX_LOG_SECONDS=60               # how long a run's reads of the failed runs' logs may take (its SWARM_FIX_MAIN_LOG_SECONDS)
@@ -3172,195 +3170,73 @@ LEAD_FIX_SECONDS=600                  # how long a run may live before main_red_
 # What git refuses in a branch name (a space, a control character, ~ ^ : ? * [ \), as a regex held in a
 # variable, so bash 3.2 and 5 read its backslash alike.
 LEAD_REF_BAD='[[:space:][:cntrl:]~^:?*[\]'
-LEAD_BASE_FAILS=""                    # "<what>\t<n>": the heads passes in a row that could not read a base (lead_base_failed)
+LEAD_BASE_FAILS=""                    # "<what>\t<n>": the heads passes in a row that could not read a base (lead_bases)
 
-# lead_nwo <name> — set LEAD_NWO to the owner/repo of a repo a story names (<name>, `.` for the project's own):
-# LEAD_REPOS' entry, else resolved as repo_slug does (gh repo view on its origin, within LEAD_PRS_WAIT) and added
-# to LEAD_REPOS, so each costs one gh read a run. Fails 2 for a repo with no clone or no origin, 1 when gh
-# fails or answers no owner/repo. It runs in the caller's shell, which keeps LEAD_REPOS.
-lead_nwo() {
-  local src origin
-  LEAD_NWO="$(awk -v n="$1" '$1 == n { print $2; exit }' <<< "${LEAD_REPOS}")"
-  [[ -z "${LEAD_NWO}" ]] || return 0
-  if [[ "$1" == . ]]; then src="$(repo_dir "")" || return 2; else src="$(repo_dir "$1")" || return 2; fi
-  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || return 2
-  LEAD_NWO="$(within "${LEAD_PRS_WAIT}" gh repo view "${origin}" --json nameWithOwner -q .nameWithOwner </dev/null 2>/dev/null)" || LEAD_NWO=""
-  [[ "${LEAD_NWO}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { LEAD_NWO=""; return 1; }
-  LEAD_REPOS+="$1 ${LEAD_NWO}"$'\n'
+# lead_exchange <var> <entry> <input> [arg]... — run the binary's <entry> (cmd/swarm/lead_bases.go) with
+# [arg]..., handing it the run's memory and <input> on stdin: LEAD_REPOS, LEAD_PRS_FAILS, LEAD_BASE_OF and
+# LEAD_BASE_FAILS, each after the one before by a 0x1e byte, then that byte and <input>, which the
+# here-string ends with one newline. The entry prints its own output, then the memory, each value after a
+# 0x1e byte. When it exits 0, this sets the four variables to the memory it printed and <var> to its own
+# output, with builtins only, and returns 0. When it exits with another code after printing the memory (a
+# _lead-nwo that found no owner/repo), this keeps the variables and returns that code. An answer with no
+# memory at its end, as from an entry that failed or one cut short, keeps them too and returns 1. <var> is
+# empty but on 0. It runs in the caller's shell, which keeps the memory across heads passes.
+lead_exchange() {
+  local s=$'\x1e' out rest rc=0 i v=()
+  printf -v "$1" '%s' ""
+  out="$(binary_run "$2" "${@:4}" <<< "${LEAD_REPOS}${s}${LEAD_PRS_FAILS}${s}${LEAD_BASE_OF}${s}${LEAD_BASE_FAILS}${s}$3")" || rc=$?
+  # The memory is the last four values: the entry's own output may hold the byte (a gh answer can).
+  for i in 3 2 1 0; do
+    rest="${out%"${s}"*}"
+    [[ "${rest}" != "${out}" ]] || return 1
+    v[i]="${out##*"${s}"}"; out="${rest}"
+  done
+  (( rc == 0 )) || return "${rc}"
+  LEAD_REPOS="${v[0]}"; LEAD_PRS_FAILS="${v[1]}"; LEAD_BASE_OF="${v[2]}"; LEAD_BASE_FAILS="${v[3]}"
+  printf -v "$1" '%s' "${out}"
 }
 
-# open_story_prs — the heads pass's read of the open story PRs, for pr_lines to read each poll with no gh call (LEAD_PRS).
-# For each repo a story names (its repo:, `.` for the project's own), resolved once a run to its owner/name
-# (lead_nwo), it prints `= <name> <owner/repo>`, then one `gh pr list` per
-# owner/repo, each gh read bounded by LEAD_PRS_WAIT seconds (within): `+ <owner/repo> <slug> <PR URL> <head>
-# <mergeable> <checks> <opened, epoch seconds>` per open story/* PR from the repo itself, never a fork's. <checks> is green when the rollup GitHub returns
-# has at least one check run and every check run and status in it passed (success, skipped or neutral); a required
-# check that never reported is not seen, and `swarm.sh merge` runs ci_gate's full rule. A repo whose read failed or
-# timed out is `- <name>`; at LEAD_PRS_WARN_AFTER such passes in a row it warns once on stderr (open_prs_failed).
-# A repo with no clone or no origin has no PR to list and prints nothing. It runs in the caller's shell, which
-# keeps LEAD_REPOS and LEAD_PRS_FAILS across passes.
+# lead_nwo <name> — set LEAD_NWO to the owner/repo of a repo a story names (<name>, `.` for the project's own),
+# through the binary's _lead-nwo (lead_exchange): LEAD_REPOS' entry, else resolved as repo_slug does (gh repo
+# view on its origin, within LEAD_PRS_WAIT) and added to LEAD_REPOS, so each costs one gh read a run. Fails 2
+# for a repo with no clone or no origin, 1 when gh fails or answers no owner/repo, or when the binary gives no
+# answer; LEAD_NWO is then empty. It runs in the caller's shell, which keeps LEAD_REPOS.
+lead_nwo() { lead_exchange LEAD_NWO _lead-nwo "" "${LEAD_PRS_WAIT}" "$1"; }
+
+# open_story_prs — the heads pass's read of the open story PRs, for pr_lines to read each poll with no gh call
+# (LEAD_PRS), through the binary's _open-story-prs (lead_exchange, internal/prqueue/repos.go) over the repos the
+# stories name (stories_fm repo: its repo:, `.` for the project's own). Each repo, resolved once a run to its
+# owner/name (lead_nwo's rule), prints `= <name> <owner/repo>`, then one `gh pr list` per owner/repo, each gh
+# read bounded by LEAD_PRS_WAIT seconds: `+ <owner/repo> <slug> <PR URL> <head> <mergeable> <checks> <opened,
+# epoch seconds>` per open story/* PR from the repo itself, never a fork's. <checks> is green when the rollup
+# GitHub returns has at least one check run and every check run and status in it passed (success, skipped or
+# neutral); a required check that never reported is not seen, and `swarm.sh merge` runs ci_gate's full rule. A
+# repo whose read failed or timed out is `- <name>`; at LEAD_PRS_WARN_AFTER such passes in a row it warns once
+# on stderr, saying who clears it. A repo with no clone or no origin has no PR to list and prints nothing. It
+# fails, printing nothing, when the binary gives no answer, so the caller keeps LEAD_PRS as the last pass wrote
+# it. It runs in the caller's shell, which keeps LEAD_REPOS and LEAD_PRS_FAILS across passes.
 open_story_prs() {
-  local name nwo listed="" failed="" rows rc
-  while IFS= read -r name; do
-    [[ -n "${name}" ]] || continue
-    rc=0; lead_nwo "${name}" || rc=$?
-    (( rc != 2 )) || continue
-    if (( rc != 0 )); then echo "- ${name}"; open_prs_failed "${name}"; continue; fi
-    nwo="${LEAD_NWO}"
-    echo "= ${name} ${nwo}"
-    if grep -qxF "${nwo}" <<< "${failed}"; then echo "- ${name}"; open_prs_failed "${name}"; continue; fi
-    if ! grep -qxF "${nwo}" <<< "${listed}"; then
-      rows="$(within "${LEAD_PRS_WAIT}" gh pr list -R "${nwo}" --state open --limit 1000 --json url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository </dev/null 2>/dev/null \
-        | python3 -I -c '
-import datetime, json, sys
-OK = ("SUCCESS", "SKIPPED", "NEUTRAL")
-prs = json.load(sys.stdin)
-if not isinstance(prs, list):
-    sys.exit(1)
-for p in prs:
-    ref = (p.get("headRefName") or "") if isinstance(p, dict) else ""
-    # A fork PR whose branch is named story/<slug> does not belong to the story.
-    if not ref.startswith("story/") or p.get("isCrossRepository"):
-        continue
-    roll = p.get("statusCheckRollup") or []
-    green = any(c.get("__typename") == "CheckRun" for c in roll) and all(((c.get("state") or "") if c.get("__typename") == "StatusContext" else (c.get("conclusion") or "") if (c.get("status") or "") == "COMPLETED" else "").upper() in OK for c in roll)
-    opened = datetime.datetime.fromisoformat(p["createdAt"].replace("Z", "+00:00"))
-    print(ref[6:], p["url"], p["headRefOid"], p.get("mergeable") or "UNKNOWN", "green" if green else "not", int(opened.timestamp()))
-' 2>/dev/null)" || { failed+="${nwo}"$'\n'; echo "- ${name}"; open_prs_failed "${name}"; continue; }
-      listed+="${nwo}"$'\n'
-      awk -v n="${nwo}" 'NF { print "+ " n " " $0 }' <<< "${rows}"
-    fi
-    LEAD_PRS_FAILS="$(awk -v r="${name}" '$1 != r' <<< "${LEAD_PRS_FAILS}")"
-  done < <(stories_fm repo | awk -F $'\x1f' '{ r = $2; gsub(/["\047]/, "", r); if (r == "") r = "."; if (r == "." || r ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/) print r }' | sort -u)
-}
-
-# open_prs_failed <name> — count a heads pass that could not read <name>'s open PRs; the LEAD_PRS_WARN_AFTER-th
-# in a row warns on stderr, once until a read succeeds, saying who clears it.
-open_prs_failed() {
-  local n
-  n="$(awk -v r="$1" '$1 == r { print $2 }' <<< "${LEAD_PRS_FAILS}")"; n=$(( ${n:-0} + 1 ))
-  LEAD_PRS_FAILS="$(awk -v r="$1" '$1 != r' <<< "${LEAD_PRS_FAILS}")"$'\n'"$1 ${n}"
-  [[ ${n} -eq ${LEAD_PRS_WARN_AFTER} ]] || return 0
-  echo "warning: wait --lead could not read the open PRs of $([[ "$1" == . ]] && echo "the project's repo" || echo "repo $1") on ${n} heads passes in a row (gh failed or timed out), so its unmerged: and conflict: lines stand as last seen and no new one comes: check gh auth status and that gh can see the repo" >&2
-}
-
-# lead_base_failed <key> <what> — count a heads pass that could not read a base: <key> is `<owner/repo>` when it
-# could not tell the base, `<owner/repo> <base>` when it could not read the head or its CI, <what> what it could
-# not do. The LEAD_PRS_WARN_AFTER-th in a row warns on stderr, once until a read succeeds (lead_base_read).
-lead_base_failed() {
-  local n
-  n="$(awk -F'\t' -v k="$1" '$1 == k { print $2 }' <<< "${LEAD_BASE_FAILS}")"; n=$(( ${n:-0} + 1 ))
-  LEAD_BASE_FAILS="$(awk -F'\t' -v k="$1" '$1 != k' <<< "${LEAD_BASE_FAILS}")"$'\n'"$1"$'\t'"${n}"
-  [[ ${n} -eq ${LEAD_PRS_WARN_AFTER} ]] || return 0
-  echo "warning: wait --lead could not $2 on ${n} heads passes in a row (gh failed or timed out), so its main-red: line stands as last seen and no new one comes: check gh auth status, that gh can see the repo, and base_branches" >&2
-}
-
-# lead_base_read <key> — a heads pass read that base: its count of failed passes starts again.
-lead_base_read() { LEAD_BASE_FAILS="$(awk -F'\t' -v k="$1" '$1 != k' <<< "${LEAD_BASE_FAILS}")"; }
-
-# lead_base <owner/repo> — set LEAD_BASE to the repo's base as base_for picks it: the first base_branches entry
-# GitHub has, or the repo's default branch when the list is empty. Each gh read is bounded (within
-# BASE_HEAD_WAIT) and nothing is fetched, as base_for would. Resolved once a run (LEAD_BASE_OF); fails, and
-# is asked again on the next pass, when a read fails or GitHub has none of the branches. Never a guess.
-lead_base() {
-  local b refs
-  LEAD_BASE="$(awk -v r="$1" '$1 == r { print $2; exit }' <<< "${LEAD_BASE_OF}")"
-  [[ -z "${LEAD_BASE}" ]] || return 0
-  if [[ -n "${CFG_base_branches// /}" ]]; then
-    # shellcheck disable=SC2086 # branch names separated by spaces, which load_config checked
-    for b in ${CFG_base_branches}; do
-      # A ref prefix, so it also lists dev-x for dev: only the whole name counts.
-      refs="$(within "${BASE_HEAD_WAIT}" gh api --paginate --jq '.[].ref' "repos/$1/git/matching-refs/heads/${b}" </dev/null 2>/dev/null)" || return 1
-      if grep -qxF "refs/heads/${b}" <<< "${refs}"; then LEAD_BASE="${b}"; break; fi
-    done
-  else
-    LEAD_BASE="$(within "${BASE_HEAD_WAIT}" gh api --jq .default_branch "repos/$1" </dev/null 2>/dev/null)" || LEAD_BASE=""
-  fi
-  [[ -n "${LEAD_BASE}" && ! "${LEAD_BASE}" =~ ${LEAD_REF_BAD} ]] || { LEAD_BASE=""; return 1; }   # loose-match: ok LEAD_REF_BAD is a regex on purpose
-  LEAD_BASE_OF+="$1 ${LEAD_BASE}"$'\n'
+  local rows
+  lead_exchange rows _open-story-prs "$(stories_fm repo)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" || return
+  printf '%s' "${rows}"
 }
 
 # lead_bases — the heads pass's read of each base's CI, for main_red_lines to read each poll with no gh call
-# (LEAD_BASES). It covers the base (lead_base) of the project's repo and of each repo LEAD_REPOS holds, which
-# open_story_prs resolved earlier in the same pass, and the repo and base of each live red main (red_mains).
-# For each it reads the base's head (gh api, within BASE_HEAD_WAIT) and that head's CI (ci_gate base, within
-# BASE_CI_WAIT): green, red, pending (running, or no check run or status yet) or unread. It writes `<owner/repo> <base>
-# <sha> <verdict> <epoch> [<red checks>]` a base, the repo lowercased as main_key has it, <epoch> when <sha>
-# first read as <verdict>, and the checks cut by ci_data. A pending, unread or red head is read again on every
-# pass, and a green one for LEAD_BASE_RECHECK seconds, so a rerun that fails on the same sha still turns it
-# red; past that a green head's CI is read again only once the base moves. A red head read red again keeps its
-# line as first read, so a check that finishes later does not change the line and wake the lead twice. A head
-# that cannot be read, a head whose CI cannot be read (the line's own head or a new one: a failed read replaces
-# nothing), a base not resolved (its repo's lines stand, with no read of the base they name, which may be one no
-# longer), a repo gh could not name (every line no read this pass replaced stays), and a red head whose CI now reads
-# pending (a rerun under way) keep the line they had; a green head whose CI reads pending is written pending, so
-# it is read again every pass, past LEAD_BASE_RECHECK too, until the rerun concludes. Each failed read counts
-# towards a warning (lead_base_failed). A repo with no clone or no origin, which no pass can read, loses its
-# lines, as open_story_prs lists no PR for it. On a concluded head (green or red) of a base red_mains holds, it
-# runs clear_red_main, as reconcile's green_mains does on every head: that logs main-green and retires the base's
-# unstarted fix-main stories once ci_gate fixed shows the red fixed, which a head red only on checks the base
-# does not require does. It prints nothing on stdout.
+# (LEAD_BASES), through the binary's _lead-bases (lead_exchange, internal/prqueue/bases.go) over red_mains'
+# rows. It covers the base of the project's repo and of each repo LEAD_REPOS holds, which open_story_prs
+# resolved earlier in the same pass, and the repo and base of each live red main. A repo's base is the first
+# base_branches entry GitHub has, or its default branch with the list empty, resolved once a run (LEAD_BASE_OF).
+# For each base it reads the head (within BASE_HEAD_WAIT) and that head's CI (ci_gate base, within
+# BASE_CI_WAIT), and writes `<owner/repo> <base> <sha> <verdict> <epoch> [<red checks>]`: green, red, pending
+# or unread, <epoch> when <sha> first read as <verdict>, and a red line's checks cut by ci_data. A line stands as
+# last read when its head or CI cannot be read, its red head reads red or pending again, or its repo's base or
+# name cannot be told; a green head is read again for two hours, then once the base moves. Each failed read
+# counts towards a warning on stderr at LEAD_PRS_WARN_AFTER passes in a row (LEAD_BASE_FAILS). On a concluded
+# head of a base red_mains holds, it runs clear_red_main, as reconcile's green_mains does. It prints nothing on
+# stdout, and when the binary gives no answer it fails with LEAD_BASES and the memory as they were.
 lead_bases() {
-  local name nwo base todo="" reds old x sha v at head out rc nv checks line now lost="" unresolved=""
-  now="$(date +%s)"; reds="$(red_mains)"
-  while read -r name; do
-    [[ -n "${name}" ]] || continue
-    # A repo gh could not name: which of the old lines are its is unknown, so none goes this pass.
-    lead_nwo "${name}" || { [[ $? -ne 1 ]] || lost=1; continue; }
-    nwo="$(tr '[:upper:]' '[:lower:]' <<< "${LEAD_NWO}")"
-    if lead_base "${nwo}"; then todo+="${nwo} ${LEAD_BASE}"$'\n'; lead_base_read "${nwo}"
-    else
-      # Its lines stand as last read: the base they name may be one no longer, so nothing reads it.
-      unresolved+="${nwo} "
-      lead_base_failed "${nwo}" "tell the base of ${nwo}"
-    fi
-  done < <({ echo .; awk 'NF { print $1 }' <<< "${LEAD_REPOS}"; } | sort -u)
-  todo+="$(awk 'NF { print $2, $3 }' <<< "${reds}")"
-  : > "${LEAD_BASES}.new" || return 0
-  while read -r nwo base; do
-    [[ -n "${base}" ]] || continue
-    old="$(awk -v r="${nwo}" -v b="${base}" '$1 == r && $2 == b { print; exit }' "${LEAD_BASES}" 2>/dev/null)"
-    sha=""; v=""; at=""; [[ -z "${old}" ]] || read -r x x sha v at x <<< "${old}"
-    [[ "${sha}" =~ ^[0-9a-f]{40}$ && "${at}" =~ ^[0-9]+$ ]] || { sha=""; v=""; }
-    head="$(within "${BASE_HEAD_WAIT}" gh api --jq .sha "repos/${nwo}/commits/${base}" </dev/null 2>/dev/null)" || head=""
-    if [[ ! "${head}" =~ ^[0-9a-f]{40}$ ]]; then
-      [[ -z "${old}" ]] || echo "${old}" >> "${LEAD_BASES}.new"
-      lead_base_failed "${nwo} ${base}" "read CI on ${base} of ${nwo}"; continue
-    fi
-    [[ "${head}" == "${sha}" ]] || v=""
-    if [[ "${v}" == green ]] && (( now - at >= LEAD_BASE_RECHECK )); then
-      line="${old}"
-    else
-      rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${nwo}" "${head}" </dev/null 2>/dev/null)" || rc=$?
-      case ${rc} in 0) nv=green ;; 1) nv=red ;; 2) nv=pending ;; *) nv=unread ;; esac
-      if [[ "${nv}" == unread ]]; then lead_base_failed "${nwo} ${base}" "read CI on ${base} of ${nwo}"; else lead_base_read "${nwo} ${base}"; fi
-      # A CI read that fails, on the line's head or a new one, replaces nothing: the line stands as last read. A red
-      # head whose rerun is under way keeps its line too, so main-red: stands until the rerun concludes. A green one
-      # is written pending, so it is read again every pass, past LEAD_BASE_RECHECK too, until the rerun concludes.
-      if [[ "${nv}" == unread && -n "${sha}" ]] || [[ "${v}" == red && ( "${nv}" == pending || "${nv}" == red ) ]]; then
-        line="${old}"
-      else
-        [[ "${nv}" == "${v}" ]] || at="${now}"
-        checks=""; [[ "${nv}" != red ]] || checks=" $(red_names_only "${out%%$'\n'*}" | ci_data)"
-        line="${nwo} ${base} ${head} ${nv} ${at}${checks}"
-      fi
-    fi
-    echo "${line}" >> "${LEAD_BASES}.new"
-    # Concluded while a red main of the base stands: clear it as reconcile (green_mains) does, once ci_gate fixed
-    # shows this head fixed. fixed judges the required checks alone once each has a run, so a head red only on a
-    # check the base does not require clears the red too; the base's pass-found line then names that check.
-    read -r x x x v x <<< "${line}"
-    if [[ "${v}" == green || "${v}" == red ]] && awk -v k="${nwo} ${base}" '$2 " " $3 == k { f = 1 } END { exit !f }' <<< "${reds}"; then
-      clear_red_main "${nwo} ${base}" "${head}" "CI on ${base} is green at ${head:0:7}" </dev/null >/dev/null 2>&1 || true
-    fi
-  done < <(awk 'NF == 2 && !seen[$0]++' <<< "${todo}")
-  # The lines no read this pass replaced: every one when a repo could not be named (which lines are its is
-  # unknown), else those of each repo whose base could not be told. FILENAME, not FNR == NR: the new file may be empty.
-  out=""; [[ -z "${lost}${unresolved}" ]] || out="$(awk -v lost="${lost}" -v keep="${unresolved}" \
-    'FILENAME == ARGV[1] { got[$1 " " $2] = 1; next } !(($1 " " $2) in got) && (lost != "" || index(" " keep, " " $1 " "))' \
-    "${LEAD_BASES}.new" "${LEAD_BASES}" 2>/dev/null)" || out=""
-  [[ -z "${out}" ]] || echo "${out}" >> "${LEAD_BASES}.new"
-  mv "${LEAD_BASES}.new" "${LEAD_BASES}"
+  local none
+  lead_exchange none _lead-bases "$(red_mains)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" "${BASE_HEAD_WAIT}" "${BASE_CI_WAIT}" "${LEAD_BASES}"
 }
 
 # story_pr_rows — the last heads pass's LEAD_PRS joined with the board as it is now, for stuck_lines:
@@ -3899,9 +3775,9 @@ main_red_fix() {
   mv "${LEAD_FIXES}.new" "${LEAD_FIXES}" 2>/dev/null || true
 }
 
-# lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR lines make of bash
-# functions that other epics port, answered for the binary in one bash start, one `<key><TAB><value>`
-# record a line (cmd/swarm/lead_reads.go reads them). Kinds:
+# lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR and agent lines make
+# of bash functions that other epics port, answered for the binary in one bash start, one
+# `<key><TAB><value>` record a line (cmd/swarm/lead_reads.go reads them). Kinds:
 #   holds                     `hold <PR URL> <what>` for each line protected_holds prints.
 #   dropped-what <entry>...   `dropped-what <exit>` for each entry: dropped_lines_what's exit, 0 for a
 #                             dropped-lines entry and 1 for any other.
@@ -3914,11 +3790,24 @@ main_red_fix() {
 #   ci-data                   `ci-data <line>` for each line of stdin, through ci_data.
 #   clear-red <key> <head> <why>  `clear-red <exit>`: clear_red_main's exit. It takes fix_main's lock and
 #                             logs main-green itself; its output is dropped, as the heads pass drops it.
-# A read that fails (protected_holds, story_conductor) dies naming it, so the binary never takes an
-# empty answer for a failed one. It writes nothing but what clear-red writes. Dies on an unknown kind or
-# a wrong count of arguments.
+#   claude-agents <seconds>   `claude-agents <line>` for each line `claude agents --json` prints, read
+#                             within <seconds> (stuck_lines' read).
+#   process-info <pane> <seconds>  `process-info <line>` for each line `herdr pane process-info --pane
+#                             <pane>` prints, read within <seconds> (stuck_test_run's read).
+#   builder-model <slug>...   `builder-model <slug> <model>` for each slug: builder_model's model, empty
+#                             with no builder on record.
+#   build-exists <repo dir> <slug>...  `build-exists <slug> <exit>` for each slug: build_exists' exit, 0
+#                             while the story's worktree or branch is there.
+#   upgrade                   `upgrade <line>`: upgrade_holder's line, and no record when no upgrade runs.
+#   manual-slug <agent>...    `manual-slug <agent> <slug> <exit>` for each agent: manual_slug's slug, or -
+#                             for none, and is_builder's exit, 0 for a builder.
+#   pr-held <PR URL>...       `pr-held <PR URL> <why>` for each URL: pr_held's why, or - for none; a PR
+#                             a story that cannot be read lists gets prs_held's fail-closed why.
+# A read that fails (protected_holds, story_conductor, claude agents, herdr's process info) or hangs past
+# its bound dies naming it, so the binary never takes an empty answer for a failed one. It writes
+# nothing but what clear-red writes. Dies on an unknown kind or a wrong count of arguments.
 lead_bridge_reads() {
-  local kind="${1:-}" line rc s
+  local kind="${1:-}" line rc s m
   shift || true
   case "${kind}" in
     holds)
@@ -3953,8 +3842,49 @@ lead_bridge_reads() {
       [[ $# -eq 3 ]] || die "_lead-reads clear-red: takes <key> <head> <why>"
       rc=0; clear_red_main "$1" "$2" "$3" </dev/null >/dev/null 2>&1 || rc=$?
       printf 'clear-red\t%s\n' "${rc}" ;;
-    *) die "_lead-reads: takes holds, dropped-what <entry>..., review-pass <slug> <head>..., conductor <slug>..., label-record <label> <file>..., red-checks, ci-data or clear-red <key> <head> <why>, not '${kind}'" ;;
+    claude-agents)
+      [[ $# -eq 1 && "$1" =~ ^[0-9]+$ ]] || die "_lead-reads claude-agents: takes <seconds>, a whole number"
+      lead_bridge_text claude-agents "$1" claude agents --json ;;
+    process-info)
+      [[ $# -eq 2 && -n "$1" && "$2" =~ ^[0-9]+$ ]] || die "_lead-reads process-info: takes <pane> <seconds>, a whole number"
+      lead_bridge_text process-info "$2" herdr pane process-info --pane "$1" ;;
+    builder-model)
+      for s in "$@"; do printf 'builder-model\t%s\t%s\n' "${s}" "$(builder_model "${s}")"; done ;;
+    build-exists)
+      [[ $# -gt 0 ]] || die "_lead-reads build-exists: takes <repo dir> <slug>..."
+      line="$1"; shift
+      for s in "$@"; do rc=0; build_exists "${line}" "${s}" || rc=$?; printf 'build-exists\t%s\t%s\n' "${s}" "${rc}"; done ;;
+    upgrade)
+      [[ $# -eq 0 ]] || die "_lead-reads upgrade: takes no arguments"
+      if line="$(upgrade_holder)"; then printf 'upgrade\t%s\n' "${line}"; fi ;;
+    manual-slug)
+      for s in "$@"; do
+        m="$(manual_slug "${s}")"; rc=0; is_builder "${s}" || rc=$?
+        printf 'manual-slug\t%s\t%s\t%s\n' "${s}" "${m:--}" "${rc}"
+      done ;;
+    pr-held)
+      [[ $# -gt 0 ]] || return 0
+      # One prs_held for every URL, so one money_walk reads their stories; the x keeps its last empty line.
+      line="$(prs_held - "$@"; echo x)"; line="${line%x}"
+      for s in "$@"; do
+        [[ "${line}" == *$'\n'* ]] || die "_lead-reads pr-held: prs_held gave no line for ${s}"
+        m="${line%%$'\n'*}"; line="${line#*$'\n'}"
+        printf 'pr-held\t%s\t%s\n' "${s}" "${m:--}"
+      done ;;
+    *) die "_lead-reads: takes holds, dropped-what <entry>..., review-pass <slug> <head>..., conductor <slug>..., label-record <label> <file>..., red-checks, ci-data, clear-red <key> <head> <why>, claude-agents <seconds>, process-info <pane> <seconds>, builder-model <slug>..., build-exists <repo dir> <slug>..., upgrade, manual-slug <agent>... or pr-held <PR URL>..., not '${kind}'" ;;
   esac
+}
+
+# lead_bridge_text <kind> <seconds> <command>... — for lead_bridge_reads: `<kind> <line>` for each line
+# the command prints, run within <seconds> with no stdin and its stderr dropped. A command that fails, or
+# that runs past <seconds> (within's 142), dies naming it, printing no record.
+lead_bridge_text() {
+  local kind="$1" secs="$2" out rc=0 l
+  shift 2
+  out="$(within "${secs}" "$@" </dev/null 2>/dev/null)" || rc=$?
+  [[ ${rc} -ne 142 ]] || die "_lead-reads ${kind}: $* gave no answer within ${secs} s"
+  [[ ${rc} -eq 0 ]] || die "_lead-reads ${kind}: $* exited ${rc}"
+  [[ -z "${out}" ]] || while IFS= read -r l; do printf '%s\t%s\n' "${kind}" "${l}"; done <<< "${out}"
 }
 
 # main_red_run <repo> <base> <sha> — swarm.sh _fix-main, which main_red_fix starts detached: CI on <base> of
@@ -4349,7 +4279,7 @@ prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || t
 # the same rule agent_env_names passes Bedrock's token on by.
 bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
 prompt_lines() {
-  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new had readf sum rc
+  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new readf
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
   [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
   if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
@@ -4444,25 +4374,13 @@ prompt_lines() {
         elif is_builder "${name}"; then out="tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready"
         else out="start ${name} again by the restart rule in commands/swarm.md, which closes its pane first"; fi ;;
       api-error) out="herdr agent read ${name}, then tell the user what it shows" ;;
-      # Resumed once per stop: one with no resume on record for it (wait_lead_resumed: the same own-work
-      # time and the same pane and stop, sleep_sum; a new stop after a resume ends a turn that resume
-      # started, and a stop a
-      # running wait hid has none). The line is rebuilt from that record each poll, so for the same stop
-      # it reads the same and wakes the lead once; once the resume's tell has ended without saying it sent
-      # it (wait_lead_resume_outcome), it names the tell, or, when herdr may have sent it, the pane read.
-      # An outage (a network error stop, read once the network answers) is resumed as a sleep stop is.
+      # Resumed once per stop, its exit from lead_sleep_exit, which says too whether the stop is new to
+      # the lead's queue. An outage (a network error stop, read once the network answers) is resumed as a
+      # sleep stop is.
       sleep|outage)
-        sum="$(sleep_sum "${readf}" "${pane}")" || sum=""
-        # A resume on record for this own-work time but another stop (a resumed turn that hit the error
-        # again before any work of its own) makes this stop new to the lead's queue too.
-        had=""; rc=0; [[ -n "${new}" || "${lkind}" != "${kind}" ]] || wait_lead_resumed "${name}" "${key#*:}" "${sum}" || rc=$?
-        if [[ -z "${new}" && "${lkind}" == "${kind}" ]]; then [[ ${rc} -ne 0 ]] || had=1; [[ ${rc} -ne 2 ]] || new=1; fi
-        if [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == failed ]]; then
-          out="swarm.sh tell ${name} resume <file>, since wait --lead's resume did not go (${LEAD_RESUME}/${name}.out)"
-        elif [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == unsure ]]; then
-          out="herdr agent read ${name}, then swarm.sh tell ${name} resume <file> only if it is still on the ${kind} stop, since wait --lead's resume may have reached it (${LEAD_RESUME}/${name}.out)"
-        elif [[ -n "${had}" ]] || wait_lead_resume "${name}" "${key#*:}" "${sum}" "${kind}"; then out="none, wait --lead resumed it (swarm.sh tell ${name} resume <file>)"
-        else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi ;;
+        out="$(lead_sleep_exit "${name}" "${key#*:}" "${readf}" "${pane}" "${new:-0}" "${lkind}" "${kind}")"
+        if [[ "${out%% *}" == 1 ]]; then new=1; else new=""; fi
+        out="${out#* }" ;;
       manual)
         if [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
         else out="the user turns manual mode off in pane ${pane}"; fi ;;
@@ -4573,6 +4491,58 @@ wait_lead_resume_outcome() {
   if grep -qxF "told $1" "${f}.out" 2>/dev/null || grep -qE "^(queued|replaced|warning): " "${f}.out" 2>/dev/null; then return 0; fi
   if grep -qE "herdr sent it the brief|herdr's reply to the brief could not be read|may or may not have the brief" "${f}.out" 2>/dev/null; then echo unsure
   else echo failed; fi
+}
+# lead_sleep_exit <agent> <stop> <read file> <pane> <new> <last kind> <kind> — prompt_lines' exit for
+# <agent>'s sleep or outage stop (<kind>) in <pane>, <stop> the time of its newest own work, <read file>
+# the pane read it was found in, <new> 1 when the stop is new to the lead's queue (else 0) and <last kind>
+# the kind its last record had. Prints `<new> <exit>`: <new> 1 when the stop is new, now also when a resume
+# is on record for this own-work time but another stop (a resumed turn that hit the error again before any
+# work of its own), and <exit> the line's exit.
+# Resumed once per stop: one with no resume on record for it (wait_lead_resumed: the same own-work time
+# and the same pane and stop, sleep_sum; a new stop after a resume ends a turn that resume started, and a
+# stop a running wait hid has none) is resumed now (wait_lead_resume). The line is rebuilt from that record
+# each poll, so for the same stop it reads the same and wakes the lead once; once the resume's tell has
+# ended without saying it sent it (wait_lead_resume_outcome), it names the tell, or, when herdr may have
+# sent it, the pane read.
+lead_sleep_exit() {
+  local name="$1" stop="$2" readf="$3" pane="$4" new="" lkind="$6" kind="$7" sum had rc out
+  [[ "$5" != 1 ]] || new=1
+  sum="$(sleep_sum "${readf}" "${pane}")" || sum=""
+  had=""; rc=0; [[ -n "${new}" || "${lkind}" != "${kind}" ]] || wait_lead_resumed "${name}" "${stop}" "${sum}" || rc=$?
+  if [[ -z "${new}" && "${lkind}" == "${kind}" ]]; then [[ ${rc} -ne 0 ]] || had=1; [[ ${rc} -ne 2 ]] || new=1; fi
+  if [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == failed ]]; then
+    out="swarm.sh tell ${name} resume <file>, since wait --lead's resume did not go (${LEAD_RESUME}/${name}.out)"
+  elif [[ -n "${had}" ]] && [[ "$(wait_lead_resume_outcome "${name}")" == unsure ]]; then
+    out="herdr agent read ${name}, then swarm.sh tell ${name} resume <file> only if it is still on the ${kind} stop, since wait --lead's resume may have reached it (${LEAD_RESUME}/${name}.out)"
+  elif [[ -n "${had}" ]] || wait_lead_resume "${name}" "${stop}" "${sum}" "${kind}"; then out="none, wait --lead resumed it (swarm.sh tell ${name} resume <file>)"
+  else out="swarm.sh tell ${name} resume <file>, which wait --lead could not start"; fi
+  printf '%s %s\n' "${new:-0}" "${out}"
+}
+# lead_bridge_starts <kind> [arg...] — the _lead-starts arm: the two starts the lead's poll makes that stay
+# in bash, since each is detached and the binary's wiring starts no process outside its bridge. It answers
+# the binary in one bash start, with one `<kind><TAB><value>` record (cmd/swarm/lead_starts.go reads it).
+# Kinds:
+#   review-restart <slug> <PR URL> <try>  `review-restart <exit>`: review_restart's exit, 0 when it started
+#                             the review agent again at try <try>, 1 when it started nothing.
+#   sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>  `sleep-exit <new> <exit>`: what
+#                             lead_sleep_exit prints, its two fields parted by a tab.
+# review_restart logs its review-agent:restart line and a resume's tell its tell:resume line, as in the
+# poll; the arm logs no line of its own (bin/readonly/_lead-starts). Dies on an unknown kind, a wrong count
+# of arguments or a try that is not a whole number.
+lead_bridge_starts() {
+  local kind="${1:-}" rc line
+  shift || true
+  case "${kind}" in
+    review-restart)
+      [[ $# -eq 3 && "$3" =~ ^[0-9]+$ ]] || die "_lead-starts review-restart: takes <slug> <PR URL> <try>, a whole number"
+      rc=0; review_restart "$1" "$2" "$3" || rc=$?
+      printf 'review-restart\t%s\n' "${rc}" ;;
+    sleep-exit)
+      [[ $# -eq 7 ]] || die "_lead-starts sleep-exit: takes <agent> <stop> <read file> <pane> <new> <last kind> <kind>, got $#"
+      line="$(lead_sleep_exit "$@")"
+      printf 'sleep-exit\t%s\t%s\n' "${line%% *}" "${line#* }" ;;
+    *) die "_lead-starts: takes review-restart <slug> <PR URL> <try> or sleep-exit <agent> <stop> <read file> <pane> <new> <last kind> <kind>, not '${kind}'" ;;
+  esac
 }
 
 # lead_agents — read `herdr agent list` once into LEAD_AGENTS, for everything in this poll that asks
@@ -5416,8 +5386,8 @@ line_holds() {
 # lead_wake records in LEAD_DIR once it prints the line, usage_warned). It reads the logs at most once every USAGE_EVERY seconds. A warning, never a gate: nothing
 # stops or slows on it. A read that fails, or takes over USAGE_WAIT seconds, warns on stderr and prints no line.
 # within execs a file, so the binary runs from binary_exe's path, with no frame: with none (exit 127), it warns too.
-# In a git checkout, binary_exe may build the binary first, outside USAGE_WAIT, as every binary_run does; an
-# installed copy never builds.
+# In a source tree (a git checkout, or a copy of one with no .git), binary_exe may build the binary first,
+# outside USAGE_WAIT, as every binary_run does; an installed copy never builds.
 usage_line() {
   local rc=0
   within "${USAGE_WAIT}" "$(binary_exe)" _usage-estimate "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \

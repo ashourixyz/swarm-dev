@@ -5,8 +5,9 @@
 # binary_gh_path and is_ported start none either, nor does binary_present on Linux (on macOS it starts
 # one xattr). binary_path, binary_run, binary_fetch
 # and binary_ensure are swarm.sh's alone: binary_ensure reads the version with swarm.sh's plugin_version.
-# Only binary_build builds: binary_path calls it in a git checkout, and binary_ensure in an installed copy
-# whose download cannot work. Only binary_download downloads: with gh, into a folder its caller gives, and
+# Only binary_build builds: binary_path calls it in a source tree (binary_source_tree: a git checkout, or a
+# copy of the source outside the plugin cache), and binary_ensure in an installed copy whose download
+# cannot work. Only binary_download downloads: with gh, into a folder its caller gives, and
 # it checks the file against the release's checksum file. It never writes <root>/swarm. In an installed
 # copy only binary_fetch and binary_build write it: binary_fetch calls binary_download into a folder of
 # its own, checks the build attestation with binary_attest, at the commit of the release's tag, then
@@ -19,7 +20,7 @@
 # old to check the attestation, or binary_fetch's BINARY_CANNOT), it builds from the source beside it
 # instead, and says so; a download that fails its checks stops the call.
 
-# BINARY_BUILD_PATH: where a git checkout of the plugin keeps the binary built from its tree, relative to
+# BINARY_BUILD_PATH: where a source tree of the plugin keeps the binary built from its tree, relative to
 # the plugin root. It is the file `go build ./cmd/swarm` writes at the root, which .gitignore already
 # ignores, and it is outside bin/, which several tests scan file by file.
 BINARY_BUILD_PATH=swarm
@@ -27,6 +28,23 @@ BINARY_BUILD_PATH=swarm
 # rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
 # untracked file.
 BINARY_BUILD_TMP=.build-
+
+# binary_source_tree <plugin root> — true when the root builds its binary from its own tree, as a git
+# checkout does, and false when it is an installed copy, which fetches the release's checked binary.
+#   A git checkout (its .git a directory, or a worktree's file): true.
+#   A root with go.mod and cmd/swarm/ and no .git, such as a worktree copied with no .git to prove a
+#     mutation: true, unless it sits in Claude Code's plugin cache or marketplace clones (a path segment
+#     pair plugins/cache or plugins/marketplaces above it, whole segments only). An installed copy holds
+#     the same source, and Claude Code puts it at <dir>/plugins/cache/<marketplace>/<plugin>/<version>.
+#   Any other root (no go.mod, or no cmd/swarm/): false.
+# Builtins only, as binary_ensure asks it on every call.
+binary_source_tree() {
+  local root="${1%/}"
+  [[ -e "${root}/.git" ]] && return 0
+  [[ -f "${root}/go.mod" && -d "${root}/cmd/swarm" ]] || return 1
+  case "${root}/" in */plugins/cache/*|*/plugins/marketplaces/*) return 1 ;; esac
+  return 0
+}
 
 # binary_find <plugin root> — print the path of the binary to run and return 0, or print one line on
 # stderr saying why there is none and return 1. The caller passes the root: a hook its own, swarm.sh
@@ -277,7 +295,7 @@ binary_go_older() {
 }
 
 # binary_build <root> — build ./cmd/swarm from the source at <root> into <root>/BINARY_BUILD_PATH and
-# return 0, printing nothing. <root> may be a git checkout or an installed copy with no .git. go builds
+# return 0, printing nothing. <root> may be a source tree or an installed copy with no .git. go builds
 # into a file of its own beside the binary, <root>/swarm.build-<pid> (BINARY_BUILD_PATH, BINARY_BUILD_TMP
 # and the caller's PID), which is then renamed over it, so a call started at the same time never runs
 # half a file. A KILL mid-build leaves that file, which no call runs.
@@ -289,7 +307,7 @@ binary_go_older() {
 #     never tries to fetch a newer Go) is older than go.mod's by binary_go_older, the line names both and
 #     says to install go.mod's or reconnect so Go can fetch it. Otherwise, or with a GOVERSION it cannot
 #     read, the line says only that the build failed.
-# binary_path calls it in a git checkout, and binary_ensure in an installed copy whose download cannot
+# binary_path calls it in a source tree, and binary_ensure in an installed copy whose download cannot
 # work.
 binary_build() {
   local root="${1%/}" built tmp out want have
@@ -320,21 +338,23 @@ binary_build() {
   mv -f "${tmp}" "${built}" || { rm -f "${tmp}"; echo "binary: could not move the build to ${built}" >&2; return 1; }
 }
 
-# binary_path <plugin root> — binary_find, and in a git checkout with SWARMDEV_BIN unset, the binary
-# built from the checkout's tree. It prints the path to run and returns 0, or prints why there is none
-# on stderr, its first line one line of its own, and returns 1.
-#   SWARMDEV_BIN set, or the root no git checkout: binary_find's answer, unchanged. It builds nothing.
-#   A git checkout: binary_build builds ./cmd/swarm into <root>/BINARY_BUILD_PATH when there is no
-#     executable file there, or when binary_stale says the tree is newer. With no go on PATH it stops in
-#     one line of its own, naming SWARMDEV_BIN, before binary_build runs. A failed build stops with
+# binary_path <plugin root> — binary_find, and in a source tree (binary_source_tree) with SWARMDEV_BIN
+# unset, the binary built from the tree. It prints the path to run and returns 0, or prints why there is
+# none on stderr, its first line one line of its own, and returns 1.
+#   SWARMDEV_BIN set, or the root no source tree (an installed copy): binary_find's answer, unchanged.
+#     It builds nothing.
+#   A source tree, a git checkout or a copy of one with no .git: binary_build builds ./cmd/swarm into
+#     <root>/BINARY_BUILD_PATH when there is no executable file there, or when binary_stale says the tree
+#     is newer. With no go on PATH it stops in one line of its own, naming which of the two the root is
+#     and SWARMDEV_BIN, before binary_build runs. A failed build stops with
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
 # Only binary_exe calls it, for binary_run (a marked command, or a helper entry a command's bash runs:
 # require_trusted runs _require-trusted) and for usage_line's _usage-estimate, so no other command starts a find. A
 # hook that needs the binary uses binary_find, which never builds.
 binary_path() {
-  local root="${1:-}" built
-  if [[ -n "${SWARMDEV_BIN+set}" || -z "${root}" || ! -e "${root%/}/.git" ]]; then
+  local root="${1:-}" built kind
+  if [[ -n "${SWARMDEV_BIN+set}" || -z "${root}" ]] || ! binary_source_tree "${root}"; then
     binary_find "${root}"; return
   fi
   root="${root%/}"; built="${root}/${BINARY_BUILD_PATH}"
@@ -342,7 +362,8 @@ binary_path() {
     printf '%s\n' "${built}"; return 0
   fi
   if ! command -v go >/dev/null 2>&1; then
-    echo "binary: ${root} is a git checkout, which builds the ported command's binary from its tree, and go is not on PATH: install Go, or set SWARMDEV_BIN to a swarm binary" >&2
+    kind="a git checkout"; [[ -e "${root}/.git" ]] || kind="a copy of the source with no .git"
+    echo "binary: ${root} is ${kind}, which builds the ported command's binary from its tree, and go is not on PATH: install Go, or set SWARMDEV_BIN to a swarm binary" >&2
     return 1
   fi
   binary_build "${root}" || return 1
@@ -359,7 +380,7 @@ PORTED_NAME_RE='^[a-z_][a-z0-9_-]*$'
 is_ported() { [[ "$1" =~ ${PORTED_NAME_RE} && -f "${SWARM_HOME}/bin/ported/$1" ]]; }   # loose-match: ok PORTED_NAME_RE is a fixed regex
 
 # BINARY_EXE_PATH: the file binary_exe gave bin/swarm.sh's load_settings, which every call runs first, so
-# the call checks the binary (and in a git checkout builds it) once, not again at each binary_run. It is
+# the call checks the binary (and in a source tree builds it) once, not again at each binary_run. It is
 # kept only when absolute, as a cd would break a path relative to the cwd. Never exported: a nested
 # swarm.sh checks for itself. Empty in a hook that sources this file.
 BINARY_EXE_PATH=""
@@ -658,8 +679,10 @@ binary_copy_lists() {
 # naming it, so a ported command, and a helper entry that a command's bash calls, finds it. swarm.sh
 # runs it on every call but update, before it looks for a project; version prints its line and goes on.
 #   SWARMDEV_BIN set, even empty: nothing; binary_find runs that file.
-#   <root>/.git there (a git checkout): nothing; binary_path builds from the tree for a ported command.
-#   Otherwise (an installed copy): binary_present, else, for the version in
+#   A source tree (binary_source_tree: a git checkout, or a copy of the source with no .git outside the
+#     plugin cache): nothing, and no download; binary_path builds from the tree for a ported command, and
+#     rebuilds a binary older than the tree.
+#   Otherwise (an installed copy, or a root with no source): binary_present, else, for the version in
 #     <root>/.claude-plugin/plugin.json, binary_gh_unfit, then binary_fetch when gh is fit or missing.
 #     When binary_gh_unfit answers, binary_copy_lists first: a broken copy stops as binary_fetch's would.
 #     The download cannot work here when binary_gh_unfit answers (nothing is downloaded) or
@@ -678,7 +701,7 @@ binary_ensure() {
   local root="${1%/}" version why="" rc=0 tmp present=0
   [[ -z "${SWARMDEV_BIN+set}" ]] || return 0
   if [[ -z "${root}" ]]; then echo "binary: binary_ensure was given no plugin root" >&2; return 1; fi
-  [[ ! -e "${root}/.git" ]] || return 0
+  ! binary_source_tree "${root}" || return 0
   binary_present "${root}" || present=$?
   [[ "${present}" -ne 2 ]] || return 1
   if [[ "${present}" -ne 0 ]]; then
