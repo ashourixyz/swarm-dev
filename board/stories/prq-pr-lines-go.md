@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-lead-queue-prs
 port: true
-depends_on: [panes-runner-methods, lead-session-go, foundation-exit, port-next]
-needs: panes-runner-methods: AgentRunner.Processes and internal/adapter/herdr/procs.go. lead-session-go: iface.go:AgentRunner as it leaves it (shared touches part).; the epics this one waits on (foundation-exit, port-next): this epic is planned ahead of them, so every story waits until they land
+depends_on: [panes-runner-methods, lead-session-go, foundation-exit]
+needs: panes-runner-methods: AgentRunner.Processes and internal/adapter/herdr/procs.go. lead-session-go: iface.go:AgentRunner as it leaves it (shared touches part).; foundation-exit (done); on 2026-12-12 the user let this story start before port-next lands, since it needs nothing from it
 touches: [internal/prqueue/prs.go, internal/prqueue/prs_test.go, internal/prqueue/testdata/prs/, internal/iface/iface.go:AgentRunner ProcessesWide, internal/adapter/herdr/procs.go:ProcessesWide]
 estimate_lines: 290
 easy: false
