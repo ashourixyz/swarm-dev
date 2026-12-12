@@ -1,0 +1,4 @@
+stuck: x (prompt), exit: y
+unpushed: old (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle old && swarm.sh tell old nudge <file>, in the background
+sign-blocked: a (x)
+unpushed: z (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle z && swarm.sh tell z nudge <file>, in the background
