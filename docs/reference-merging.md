@@ -738,7 +738,8 @@ With no conductor working, `next` names the `conduct` (or `story`) step, and the
 swarm.sh does not read (a full path to `swarm.sh`, say) still shows why no conductor starts. Under
 `merge = human` nothing is checked.
 When the check itself cannot run (no binary, or one that fails), no conductor starts either, and the line says the check failed.
-`next` also prints the line itself, once, after any step inside herdr, when a story in review waits on a review agent and its epic, or the backlog, has no conductor: that is a conductor `next` would start ([§ The lead](reference-lead.md#the-lead)).
+`next` also prints the line itself, once, after any step inside herdr, for an epic or the backlog whose story in review waits on a review agent with no conductor running.
+That is a conductor `next` would start ([§ The lead](reference-lead.md#the-lead)).
 
 **Merge queue.** With `merge_admin` off, `merge` asks GitHub whether the base has a merge queue
 (GraphQL `repository.mergeQueue(branch:)`, which covers a ruleset's `merge_queue` rule and classic
