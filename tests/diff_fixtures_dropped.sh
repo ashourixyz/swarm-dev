@@ -38,7 +38,7 @@ files='[{"filename":"docs/stories/s.md","status":"modified"}]'
 for a in "$@"; do path="${a}"; done
 q=.; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done
 case "$1 $2" in
-  "pr view") printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":1,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s"}\n' "${st}" "${H}" "${mc}" ;;
+  "pr view") printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":1,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isDraft":false}\n' "${st}" "${H}" "${mc}" ;;
   "pr merge") want=""; prev=""; for a in "$@"; do [ "${prev}" != --match-head-commit ] || want="${a}"; prev="${a}"; done
               [ "${want}" = "${H}" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
               echo MERGED > "${FX}/state" ;;
