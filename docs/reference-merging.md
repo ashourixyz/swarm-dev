@@ -1064,6 +1064,17 @@ overwrite a change: an unstaged one, and a staged one too with `--staged --workt
 run, with your flags, lists a file, so under `-x` or `-X` an ignored file in `.swarm/` counts.
 `git clean -n` passes. Commit the changes in a board PR, or back the files up with `cp`. A clean
 main checkout and any worktree pass.
+In every session, yours included, it also refuses a `kill`, `pkill` or `killall` that sends a stop signal: `STOP`, `TSTP`, `TTIN` or `TTOU`.
+That covers `kill -STOP <pid>`, `kill -s TSTP <pid>`, `kill -SIGSTOP`, `kill --signal STOP`, `pkill -STOP` and `killall -s STOP`.
+It covers the signal's number on this machine too: `kill -17` on macOS, and `kill -19` on Linux, where 17 and 18 are CHLD and CONT.
+It reads every word of the kill for a signal, wherever it stands and past `--` too, so `kill -TERM -17` on macOS, a TERM to process group 17, is refused too: process groups that low are the system's.
+It finds the kill behind an `if` or loop condition, and behind `builtin`, `command`, `env`, `exec`, `nice`, `nohup`, `sudo`, `time`, `timeout` or `xargs`, in any order and with their options.
+Behind one of those, any later `kill`, `pkill` or `killall` word counts, so `xargs echo kill -STOP` is refused too: rephrase a command that only mentions one.
+The agent's kill rules below read the command a wrapper runs, so `command -v pkill` passes.
+Like the guard's other rules that save work, it does not read code handed to a shell: `bash -c '<code>'`, `eval` or a heredoc into `sh`.
+A stopped agent stops answering, and its pane's terminal breaks.
+The refusal names `swarm.sh hold --lead <slug> <why>`, which keeps a story from building, and `swarm.sh close <agent>`, which ends an agent.
+`kill -CONT <pid>` passes, and wakes a process already stopped.
 swarm.sh starts every Claude agent with `SWARM_AGENT` set to its name. In an agent's session the hook
 also refuses `git checkout`, `switch`, `restore`, `reset --hard`, `stash` and `clean` in the
 project's main checkout, whether the command runs there from the session's folder, after a `cd`, or
@@ -1089,10 +1100,10 @@ The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash call of a session, so the hook never sees it.
-Your own session has no `SWARM_AGENT`, so only the `cd`, `git checkout` and main checkout rules
-apply to it, and its bare `make test` passes. These
+Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge, and
 a command that says `git` or `cd` but not merge passes when the check cannot run at all.
+The swarm binary decides the kill rules (`_kill-check`): with no binary to ask, or one that cannot run, a kill passes.
 
 Every builder, review agent and conductor brief lists the forms the guard passes:
 `cd <dir> || exit 1 && <command>`, a merge run alone in its call (the brief gives its own merge

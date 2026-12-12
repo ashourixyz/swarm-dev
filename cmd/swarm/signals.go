@@ -20,6 +20,8 @@ import (
 //
 // And it holds signalsIgnorePipe, which next runs before it prints, as next_report's trap '' PIPE
 // did: a reader that stops after the step's first line leaves next exiting 0.
+//
+// And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -130,3 +132,8 @@ func signalsKillGroup(pgid int) error {
 func signalsIgnorePipe() {
 	signal.Ignore(syscall.SIGPIPE)
 }
+
+// signalsStopNumbers are the numbers of the signals whose default action stops a process (STOP, TSTP,
+// TTIN and TTOU) on the system the binary is built for. They differ by system, 17 being STOP on macOS
+// and CHLD on Linux, so they come from syscall and not from a table.
+var signalsStopNumbers = []int{int(syscall.SIGSTOP), int(syscall.SIGTSTP), int(syscall.SIGTTIN), int(syscall.SIGTTOU)}
