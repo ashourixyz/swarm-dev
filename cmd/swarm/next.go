@@ -39,7 +39,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
-	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/release"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
@@ -1281,52 +1280,24 @@ func (w *nextWire) kept(dir, age string, args []string) ([]byte, bool) {
 	return out.Bytes(), true
 }
 
-// nextCachedHost is gh through the report cache, as REPORT_CACHE_RUN's _poll-cache runs a read: a run
-// that exits 0 is kept for the next report. Each run is bound by the context Run gets.
+// nextCachedHost is gh through the report cache, as REPORT_CACHE_RUN's _report-read runs a read: in a
+// detached copy of the binary, where a run that exits 0 is kept for the next report.
 type nextCachedHost struct {
 	c        *call
 	dir, age string
 }
 
-// nextPollCut is the panic nextCachedHost's pause raises once ctx has ended: the poll cache pauses only
-// while another reader holds the read's lock, and that wait keeps to the report's deadline too.
-type nextPollCut struct{}
-
-// Run runs gh <args> through the cache, its gh and its wait on another reader's lock bound by ctx; a
-// run ctx ended is cut short.
-func (h nextCachedHost) Run(ctx context.Context, args ...string) (res iface.GhResult) {
-	defer func() {
-		if r := recover(); r != nil {
-			if _, ok := r.(nextPollCut); !ok {
-				panic(r)
-			}
-			res = iface.GhResult{CutShort: true}
-		}
-	}()
+// Run runs gh <args> through the cache and gives what it printed and its exit. Once ctx ends first,
+// the run is cut short here, and the copy reads on until the read ends or the cache's max age passes,
+// keeping an answer that exits 0, so the next report finds it.
+func (h nextCachedHost) Run(ctx context.Context, args ...string) iface.GhResult {
 	var out bytes.Buffer
-	pause := func(d time.Duration) {
-		if at, ok := ctx.Deadline(); ok {
-			d = min(d, at.Sub(clock.Real()))
-		}
-		if ctx.Err() != nil || d <= 0 {
-			panic(nextPollCut{})
-		}
-		clock.Sleep(d)
-	}
-	d := merge.PollCmd{Host: nextCtxHost{ctx: ctx}, Store: h.c.store, Pid: os.Getpid(), Pause: pause, Stdout: &out, Stderr: io.Discard}
-	code := merge.PollCache(d, append([]string{h.dir, h.age, pollSeparator, nextGhProgram}, args...))
+	code := reportReadStart(ctx, h.c, append([]string{h.dir, h.age, pollSeparator, nextGhProgram}, args...), &out, nil)
 	if ctx.Err() != nil {
+		// The copy may still write to out, so it is not read.
 		return iface.GhResult{CutShort: true}
 	}
 	return iface.GhResult{Exit: code, Stdout: out.Bytes()}
-}
-
-// nextCtxHost is gh bound by ctx, whatever context the poll cache runs it with.
-type nextCtxHost struct{ ctx context.Context }
-
-// Run runs gh with args under the host's context.
-func (h nextCtxHost) Run(_ context.Context, args ...string) iface.GhResult {
-	return gh.Host{Group: true}.Run(h.ctx, args...)
 }
 
 // nextStepWork is next_step alone, as _step prints it: the step and its why (and any lines after them),
