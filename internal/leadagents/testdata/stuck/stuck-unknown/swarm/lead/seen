@@ -1,0 +1,4 @@
+stuck: a https://github.com/o/r/pull/1 (findings pending 60 min), exit: swarm.sh tell a resume <file>
+stuck: a https://github.com/o/r/pull/9 (conflict pending 60 min), exit: swarm.sh tell a resume <file>
+idle: x
+stuck: c https://github.com/o/r/pull/3 (findings pending 60 min), exit: swarm.sh tell c resume <file>
