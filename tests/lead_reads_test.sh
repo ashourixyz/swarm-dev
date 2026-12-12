@@ -5,6 +5,10 @@
 # dropped-lines entry and a path (dropped-what), a passing and a failing review pair (review-pass), a
 # conductor, a label record, and red checks and CI lines cut by ci_data. Every kind but clear-red leaves
 # events.tsv as it was, and clear-red adds only the main-green line clear_red_main logs.
+# The agent kinds: a claude stub's listing and one that hangs past the bound, a herdr process-info stub,
+# a builder's model on record and none, a worktree and none, an upgrade running and gone, manual-slug for
+# a ready story's builder, a builder whose story is not ready and an agent that is no builder, and
+# pr-held for an unheld PR, a costs: money story's and one while a story cannot be read.
 # gh is a stub on PATH that reads every head's checks as passed.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -14,7 +18,8 @@ SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-trap 'rm -rf "${ROOT}"' EXIT
+up_pid=""
+trap '[[ -z "${up_pid}" ]] || kill "${up_pid}" 2>/dev/null || true; stop_test_group; chmod -R u+rw "${ROOT}" 2>/dev/null || true; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test's is (sleep_scale_test.sh)
 fails=0
 check() { # <name> <want> <got>
@@ -36,8 +41,13 @@ case "$*" in
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
 esac
 STUB
-printf '#!/bin/sh\nexit 1\n' > "${ROOT}/bin/herdr"
-chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr"
+# herdr answers `pane process-info --pane <pane>` from process-info-<pane>, and fails every other call.
+# claude answers `agents --json` from agents.json, after a 30 s sleep while claude.hang exists.
+# shellcheck disable=SC2016 # the stubs' $1 and $* are theirs, expanded when they run
+printf '#!/bin/sh\n[ "$1 $2 $3" = "pane process-info --pane" ] || exit 1\nexec cat "%s/process-info-$4"\n' "${ROOT}" > "${ROOT}/bin/herdr"
+# shellcheck disable=SC2016 # as above
+printf '#!/bin/sh\n[ ! -e "%s/claude.hang" ] || sleep 30\n[ "$*" = "agents --json" ] || exit 1\nexec cat "%s/agents.json"\n' "${ROOT}" "${ROOT}" > "${ROOT}/bin/claude"
+chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr" "${ROOT}/bin/claude"
 export PATH="${ROOT}/bin:${PATH}"
 
 # The project: s1 of epic e, held on PR 8 at head aaa; s2 of no epic, held on PR 9 at head bbb, which
@@ -101,6 +111,62 @@ lines="$(wc -l < "${EV}" | tr -d ' ')"
 check "clear-red for the red base, its head now green, exits 0" "$(printf 'clear-red\t0')" "$(reads clear-red "o/r main" "${R}" "CI on main is green at 3333333")"
 check "and adds one line, clear_red_main's main-green naming the red it clears" "$(( lines + 1 ))|$(printf 'main-green\t%s\to/r main %s' "${R}" "${R}")" \
   "$(wc -l < "${EV}" | tr -d ' ')|$(tail -1 "${EV}" | cut -f2,3,5 | no_version)"
+
+# --- The agent kinds. Each only reads, so events.tsv stays as it was.
+before="$(events)"
+printf '{"agents": [\n  {"name": "sb", "status": "idle"}\n]}\n' > "${ROOT}/agents.json"
+# The answered read's time is swarm.sh's own start, which a loaded machine slows: the hang's limit adds it,
+# so only the read's bound and 5 s are what the hang may take on top.
+t0="$(date +%s)"; out="$(reads claude-agents 5)"; fast=$(( $(date +%s) - t0 ))
+check "claude-agents gives claude agents --json's listing, a record a line" \
+  "$(printf 'claude-agents\t{"agents": [\nclaude-agents\t  {"name": "sb", "status": "idle"}\nclaude-agents\t]}')" "${out}"
+touch "${ROOT}/claude.hang"
+t0="$(date +%s)"; rc=0; out="$(reads claude-agents 2 2>&1)" || rc=$?; took=$(( $(date +%s) - t0 ))
+check "a claude agents --json that hangs past the bound exits 1, saying so" "1|yes" "${rc}|$([[ "${out}" == *"gave no answer within 2 s"* ]] && echo yes)"
+check "and ends within the bound plus 5 s, past swarm.sh's own start" yes "$([[ ${took} -le $(( fast + 2 + 5 )) ]] && echo yes || echo "no, ${took} s against ${fast} s for an answered read")"
+rm -f "${ROOT}/claude.hang"; rm -f "${ROOT}/agents.json"
+rc=0; out="$(reads claude-agents 5 2>/dev/null)" || rc=$?
+check "a claude agents --json that fails exits 1 and prints no record" "1|" "${rc}|${out}"
+printf 'claude --session-id x\n\nbash scripts/test.sh\n' > "${ROOT}/process-info-w:p1"
+check "process-info gives herdr's process info for the pane, its blank line too" \
+  "$(printf 'process-info\tclaude --session-id x\nprocess-info\t\nprocess-info\tbash scripts/test.sh')" "$(reads process-info w:p1 5)"
+rc=0; reads process-info w:p9 5 >/dev/null 2>&1 || rc=$?
+check "a process-info read that fails exits 1" 1 "${rc}"
+
+# sr is a ready story with a builder; sb a story in review with a builder; review-sb a review agent;
+# sn a story with no agent on record.
+printf -- '---\nkind: code\nstatus: ready\n---\n\n# sr\n' > "${P}/docs/stories/sr.md"
+printf -- '---\nkind: code\nstatus: review\n---\n\n# sb\n' > "${P}/docs/stories/sb.md"
+printf -- '---\nkind: code\nstatus: ready\n---\n\n# sn\n' > "${P}/docs/stories/sn.md"
+printf '2026-12-01\tcode\tsr\tclaude\tsonnet\thigh\tss\n2026-12-01\tcode\tsb\tclaude\tsonnet\thigh\ts1\n2026-12-02\tescalate\tsb\tclaude\topus\thigh\ts2\n2026-12-02\treview\treview-sb\tclaude\tsonnet\thigh\ts3\n' > "${P}/.swarm/agents.tsv"
+check "builder-model gives the newest line's model, and nothing for a story with no builder on record" \
+  "$(printf 'builder-model\tsb\topus\nbuilder-model\tsn\t')" "$(reads builder-model sb sn)"
+mkdir -p "${ROOT}/p-wt/sb"
+check "build-exists is 0 for a story with a worktree and 1 for one with neither a worktree nor a branch" \
+  "$(printf 'build-exists\tsb\t0\nbuild-exists\tsn\t1')" "$(reads build-exists "${P}" sb sn)"
+check "manual-slug names a ready story's builder's story, - for a builder whose story is not ready, and 1 for no builder" \
+  "$(printf 'manual-slug\tsr\tsr\t0\nmanual-slug\tsb\t-\t0\nmanual-slug\treview-sb\t-\t1')" "$(reads manual-slug sr sb review-sb)"
+
+# An upgrade: a process whose command line holds `swarm.sh upgrade`, named in upgrade.pid.
+mkdir -p "${ROOT}/fake"; printf 'sleep 60\n' > "${ROOT}/fake/swarm.sh"
+bash "${ROOT}/fake/swarm.sh" upgrade & up_pid=$!
+echo "${up_pid} e /tmp/up.log" > "${P}/.swarm/upgrade.pid"
+check "upgrade gives upgrade_holder's line while the upgrade runs" "$(printf 'upgrade\te pid %s, log /tmp/up.log' "${up_pid}")" "$(reads upgrade)"
+kill "${up_pid}" 2>/dev/null || true; wait "${up_pid}" 2>/dev/null || true; up_pid=""
+rc=0; out="$(reads upgrade)" || rc=$?
+check "and no record, exiting 0, once its pid is gone" "0|" "${rc}|${out}"
+
+U1=https://github.com/o/r/pull/11; U2=https://github.com/o/r/pull/12; U3=https://github.com/o/r/pull/13
+printf -- '---\nkind: code\nstatus: review\nprs: %s\n---\n\n# su\n' "${U1}" > "${P}/docs/stories/su.md"
+printf -- '---\nkind: code\nstatus: review\ncosts: money\nprs: %s\n---\n\n# sm\n' "${U2}" > "${P}/docs/stories/sm.md"
+check "pr-held gives - for an unheld PR and the money why for a costs: money story's" \
+  "$(printf 'pr-held\t%s\t-\npr-held\t%s\t%s' "${U1}" "${U2}" "$( cd "${P}" || exit 1 && env -u SWARM_PROJECT bash "${SWARM}" _reader money-why sm )")" "$(reads pr-held "${U1}" "${U2}")"
+printf -- '---\nkind: code\nstatus: review\nprs: %s\n---\n\n# sx\n' "${U3}" > "${P}/docs/stories/sx.md"
+chmod 000 "${P}/docs/stories/sx.md"
+check "pr-held gives the fail-closed why while a story cannot be read" \
+  "$(printf 'pr-held\t%s\t%s (a story on the board cannot be read, so whether it costs money is unknown)' "${U3}" "${U3}")" "$(reads pr-held "${U3}" 2>/dev/null)"
+chmod 644 "${P}/docs/stories/sx.md"
+check "no agent kind changes events.tsv" "${before}" "$(events)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
