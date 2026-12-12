@@ -8,11 +8,14 @@
 # mtime as they were, and so does a newer file under .swarm/ or docs/ alone. SWARMDEV_BIN set runs the
 # file it names and builds nothing. A main.go that does not compile exits non-zero with Go's error, prints
 # no word and leaves the old binary as it was. With no go on PATH the call exits 1 in one line and bash's
-# config does not run. A copy with no .git tries no build: it is an installed copy, whose swarm.sh fetches
-# the binary first (binary_ensure), and its copy has no scripts/build.sh, so the call stops with
-# binary_download's line. Installed from swarm-dev-pre, that line names swarm-dev@swarm-dev-pre, and so
-# does binary_copy_lists's when gh is too old to download. Two calls started together on a missing binary both print the word, and git
-# status is empty after.
+# config does not run. A copy with no .git, with go.mod and cmd/swarm/ and outside the plugin cache, builds
+# from its tree on its first call with no gh or curl call (stubs that log each call), rebuilds a binary
+# older than a touched .go file, and with no go names a copy with no .git. A copy with no go.mod tries no
+# build: its swarm.sh fetches the binary first (binary_ensure), and its copy has no scripts/build.sh, so
+# the call stops with binary_download's line. So does a copy in the plugin cache that has go.mod, as an
+# install does: installed from swarm-dev-pre, that line names swarm-dev@swarm-dev-pre, and so does
+# binary_copy_lists's when gh is too old to download. Two calls started together on a missing binary both
+# print the word, and git status is empty after.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -174,19 +177,51 @@ check "no go: says it in one line" \
 check "no go: bash's config did not run" "" "${out}"
 check "no go: no binary built" none "$(stamp "${B}")"
 
-# A copy with no .git: no build is tried. The fetch goes first, and stops with binary_download's line, as
-# the copy has no scripts/build.sh to name the release's files.
-N="${ROOT}/plain"; cp -R "${C}" "${N}"; rm -rf "${N}/.git"
-sw "${N}" "${FAILSTUBS}:${PATH}"
-check "no .git: exits 1" 1 "${rc}"
-check "no .git: binary_download's line" \
-  "binary: cannot tell which release files are this copy's binary: ${N}/scripts/build.sh is missing: reinstall swarm-dev (claude plugin uninstall swarm-dev@swarm-dev, then claude plugin install swarm-dev@swarm-dev)" "${err}"
-check "no .git: the go stub logged no call" 0 "$(builds failgo)"
+# Copies with no .git. gh and curl stubs first on PATH log each call and fail, so any download try shows.
+NET="${ROOT}/net"; mkdir -p "${NET}"
+for t in gh curl; do printf '#!/bin/sh\necho "$*" >> "%s/%s"\nexit 1\n' "${LOGS}" "${t}" > "${NET}/${t}"; done
+chmod +x "${NET}/gh" "${NET}/curl"
+# nets — how many calls the gh and curl stubs logged, as gh|curl.
+nets() { local t n o=""; for t in gh curl; do n=0; [[ ! -f "${LOGS}/${t}" ]] || n="$(wc -l < "${LOGS}/${t}" | tr -d ' ')"; o="${o:+${o}|}${n}"; done; echo "${o}"; }
+# bare <dir> — a copy of the checkout C with no .git and no binary.
+bare() { cp -R "${C}" "$1"; rm -rf "${1:?}/.git" "${1:?}/swarm"; }
 
-# The same copy installed from swarm-dev-pre: its reinstall hint names swarm-dev@swarm-dev-pre, both
-# from binary_download (a gh new enough to download) and from binary_copy_lists (a gh older than
-# BINARY_GH_MIN, so the download is never tried).
-PRE="${ROOT}/plugins/cache/swarm-dev-pre/swarm-dev/9.9.9"; mkdir -p "${PRE%/*}"; cp -R "${N}" "${PRE}"
+# A source copy with no .git and no binary (go.mod and cmd/swarm/, outside the plugin cache): the first
+# call builds from its tree, as a checkout does, and tries no download.
+S="${ROOT}/source"; bare "${S}"
+n="$(builds)"
+sw "${S}" "${NET}:${GOPATH_RUN}"
+check "source copy: exits 0 and prints the tree's word" "0|two|" "${rc}|${out}|${err}"
+check "source copy: go built once" $((n + 1)) "$(builds)"
+check "source copy: no gh or curl call" "0|0" "$(nets)"
+
+# Its binary older than a touched .go file: the next call rebuilds, and the new word prints.
+touch -t "${OLD}" "${S}/swarm"; main_go "${S}" four
+sw "${S}" "${NET}:${GOPATH_RUN}"
+check "source copy, main.go newer: prints four" "0|four|" "${rc}|${out}|${err}"
+check "source copy, main.go newer: go built again" $((n + 2)) "$(builds)"
+check "source copy, main.go newer: no gh or curl call" "0|0" "$(nets)"
+
+# No go on PATH: the line names a copy with no .git.
+rm -f "${S}/swarm"
+sw "${S}" "${NOGO}"
+check "source copy, no go: says it in one line" "1|swarm: binary: ${S} is a copy of the source with no .git, which builds the ported command's binary from its tree, and go is not on PATH: install Go, or set SWARMDEV_BIN to a swarm binary" "${rc}|${err}"
+
+# A copy with no go.mod: no build is tried. The fetch goes first, and stops with binary_download's line,
+# as the copy has no scripts/build.sh to name the release's files.
+N="${ROOT}/plain"; bare "${N}"; rm -f "${N}/go.mod"
+n="$(builds failgo)"
+sw "${N}" "${FAILSTUBS}:${PATH}"
+check "no go.mod: exits 1" 1 "${rc}"
+check "no go.mod: binary_download's line" \
+  "binary: cannot tell which release files are this copy's binary: ${N}/scripts/build.sh is missing: reinstall swarm-dev (claude plugin uninstall swarm-dev@swarm-dev, then claude plugin install swarm-dev@swarm-dev)" "${err}"
+check "no go.mod: the go stub logged no call" "${n}" "$(builds failgo)"
+
+# A source copy installed from swarm-dev-pre, in the plugin cache with go.mod and cmd/swarm/ as a real
+# install has: no build is tried, and the fetch goes first. Its reinstall hint names
+# swarm-dev@swarm-dev-pre, both from binary_download (a gh new enough to download) and from
+# binary_copy_lists (a gh older than BINARY_GH_MIN, so the download is never tried).
+PRE="${ROOT}/plugins/cache/swarm-dev-pre/swarm-dev/9.9.9"; mkdir -p "${PRE%/*}"; bare "${PRE}"
 PRE_FIX="reinstall swarm-dev (claude plugin uninstall swarm-dev@swarm-dev-pre, then claude plugin install swarm-dev@swarm-dev-pre)"
 for v in fit:2.99.0 old:2.0.0; do
   d="${ROOT}/gh-${v%%:*}"; mkdir -p "${d}"
@@ -196,6 +231,7 @@ for v in fit:2.99.0 old:2.0.0; do
   check "-pre copy, ${v%%:*} gh: the line names swarm-dev@swarm-dev-pre" \
     "binary: cannot tell which release files are this copy's binary: ${PRE}/scripts/build.sh is missing: ${PRE_FIX}" "${err}"
 done
+check "-pre copy: the go stub logged no call" "${n}" "$(builds failgo)"
 
 # Two calls started together on a missing binary: both print the word, and git status stays empty.
 C2="${ROOT}/co2"; checkout "${C2}" together
@@ -214,9 +250,13 @@ done
 check "together: git status is empty" "" "$(git -C "${C2}" status --porcelain)"
 check "together: no build file is left" "" "$(cd "${C2}" && find . -maxdepth 1 -name 'swarm.build-*')"
 
-# A positive control: the fail stub logs a call made through the PATH the no-.git run had.
+# Positive controls: the fail stub logs a call made through the PATH the no-go.mod run had, and the gh
+# and curl stubs log theirs through the source copy's.
 PATH="${FAILSTUBS}:${PATH}" go control > /dev/null 2>&1 || true
 check "the fail stub logs a call" 1 "$(grep -c control "${LOGS}/failgo" || true)"
+PATH="${NET}:${GOPATH_RUN}" gh control > /dev/null 2>&1 || true
+PATH="${NET}:${GOPATH_RUN}" curl control > /dev/null 2>&1 || true
+check "the gh and curl stubs log a call" "1|1" "$(nets)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

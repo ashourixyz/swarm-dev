@@ -215,6 +215,7 @@ Each version fetches its own binary once:
 Later calls find `swarm` there and check nothing again, except on macOS, where every call checks it for the quarantine mark.
 The fetch runs the real `gh`, past swarm-dev's gh-shim, and needs gh 2.68.0 or newer, logged in.
 A git checkout of swarm-dev never fetches: it builds the binary from its own tree.
+Nor does a copy of the source with no `.git` (one with `go.mod` and `cmd/swarm/`) outside Claude Code's plugin folder, such as a worktree copied to prove a mutation: it builds from its tree too, and rebuilds a `swarm` older than its Go files.
 Every call but `swarm.sh version` and `swarm.sh update` runs the binary once, to read the settings, so a checkout with no Go and no `SWARMDEV_BIN` stops there with one `binary:` line.
 With `SWARMDEV_BIN` set, swarm.sh runs that file and fetches nothing.
 

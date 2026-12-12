@@ -180,6 +180,9 @@ else
   VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${REPO}/.claude-plugin/plugin.json")"
   printf '%s\n' "${VERSION}" > "${F}/stub/version"
   P="${ROOT}/proj"; mkdir -p "${P}/.claude/swarm"; printf 'board_dir = board\n' > "${P}/.claude/swarm/config"
+  # INSTALLS: where each copy goes, laid out as Claude Code's plugin cache (<dir>/plugins/cache/<marketplace>/
+  # <plugin>/<version>), as an install with go.mod and cmd/swarm/ fetches only there (binary_source_tree).
+  INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
   # copy <dir> [marker...] — an installed copy: no .git; each marker an empty bin/ported/<name>.
   copy() {
     local d="$1" m; shift
@@ -221,7 +224,7 @@ MARK_GH
   chmod +x "${W}/gh"
   RUN_PATH="${STUBS}:${PATH}"
 
-  C1="${ROOT}/c1"; copy "${C1}" config
+  C1="${INSTALLS}/c1"; copy "${C1}" config
   sw "${C1}" "${W}:${RUN_PATH}"
   calls="$(cat "${F}/log/gh" 2>/dev/null || true)"; rm -f "${F}/log/gh"
   check "real mark, download: exits 1" 1 "${rc}"
@@ -236,7 +239,7 @@ MARK_GH
 
   # A present <copy>/swarm that carries the mark: INERT, made executable, so binary_present takes it for
   # the binary, and its refusal is the one thing that stops the call.
-  C2="${ROOT}/c2"; copy "${C2}"; inert "${C2}/swarm"; chmod +x "${C2}/swarm"
+  C2="${INSTALLS}/c2"; copy "${C2}"; inert "${C2}/swarm"; chmod +x "${C2}/swarm"
   "${REAL_XATTR}" -w "${MARK}" "${MARK_VALUE}" "${C2}/swarm"
   check "real mark, present: the file carries it, and is no program" "${MARK_VALUE}|yes" \
     "$("${REAL_XATTR}" -p "${MARK}" "${C2}/swarm")|$(is_inert "${C2}/swarm")"
@@ -247,7 +250,7 @@ MARK_GH
   check "real mark, present: nothing on stdout" "" "${out}"
   check "real mark, present: no gh call" "" "$(cat "${F}/log/gh" 2>/dev/null || true)"
   # An unmarked present <copy>/swarm, the real binary, which nothing here ever marks: config runs.
-  C3="${ROOT}/c3"; copy "${C3}"; cp "${BUILT}" "${C3}/swarm"
+  C3="${INSTALLS}/c3"; copy "${C3}"; cp "${BUILT}" "${C3}/swarm"
   sw "${C3}" "${RUN_PATH}"
   check "real mark, present, unmarked: config runs" "0|" "${rc}|${err}"
   check "real mark, present, unmarked: config prints the project's board" yes \

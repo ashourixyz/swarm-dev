@@ -375,6 +375,7 @@ Development rules for anyone, agent or person, working in this repository:
   In the copy, break the fix, run `make test TESTS=<file> JOBS=1 TEST_RUNS_LOG=`, keep the FAIL
   lines and delete the copy.
   make test in the copy builds the copy's own Go, so a fix in Go is tested there too.
+  So does any other `swarm.sh` call in the copy, which rebuilds a `./swarm` older than the copy's Go and never downloads a release binary.
   If the copy's Go does not build, the run fails before any test file starts.
   Say in the PR that you used the worktree copy. Push what is ready, and
   put further points in the PR body rather than in more pushes. Never use `git checkout` or

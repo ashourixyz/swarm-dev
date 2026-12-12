@@ -5292,8 +5292,8 @@ line_holds() {
 # lead_wake records in LEAD_DIR once it prints the line, usage_warned). It reads the logs at most once every USAGE_EVERY seconds. A warning, never a gate: nothing
 # stops or slows on it. A read that fails, or takes over USAGE_WAIT seconds, warns on stderr and prints no line.
 # within execs a file, so the binary runs from binary_exe's path, with no frame: with none (exit 127), it warns too.
-# In a git checkout, binary_exe may build the binary first, outside USAGE_WAIT, as every binary_run does; an
-# installed copy never builds.
+# In a source tree (a git checkout, or a copy of one with no .git), binary_exe may build the binary first,
+# outside USAGE_WAIT, as every binary_run does; an installed copy never builds.
 usage_line() {
   local rc=0
   within "${USAGE_WAIT}" "$(binary_exe)" _usage-estimate "${CLAUDE_PROJECTS}" --warn "${CFG_usage_warn_percent}" \
