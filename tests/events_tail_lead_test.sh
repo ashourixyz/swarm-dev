@@ -13,7 +13,7 @@
 #     `ok (reopened)`) and the no-review: line (a reopen, a findings tell, the exact mktemp failure, and the
 #     cut-short starts `(try N of M) started`, `started (try N of M)`), and `swarm.sh wait --lead 0` the
 #     sign-blocked: line (sign-blocked: and sign-clear: incidents) and the stuck: line (a findings tell).
-#     Four awk readers cut the tail through EVENT_OUTCOME_AWK, and stuck_lines in its own perl.
+#     Four awk readers cut the tail through EVENT_OUTCOME_AWK, and the stuck: lines in the binary's Go.
 #   - a tell ok row: resend_pass counts it as a delivery.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -157,8 +157,8 @@ check "stepped_up_since succeeds for zzak, stepped up, before its escalate line 
 # form a poll with record would start, and a `swarm.sh wait --lead 0` for the sign-blocked: and stuck: lines.
 # herdr is a stub that lists the agents in the project's herdr-list.json, gh one that lists the open PRs in
 # its prs.json, and ps and git are the real ones. Two code paths cut the event tail: the four awk readers
-# (no-agent, no-review, restart-try and sign-blocked) cut it through EVENT_OUTCOME_AWK, and stuck_lines in
-# its own perl.
+# (no-agent, no-review, restart-try and sign-blocked) cut it through EVENT_OUTCOME_AWK, and the stuck: lines
+# in the binary's Go (internal/leadagents' stuck.go, through internal/eventsoutcome).
 mkdir -p "${ROOT}/stubs"
 # shellcheck disable=SC2016 # the stubs' own shells expand these
 printf '#!/bin/sh\ncase "$1 $2" in\n  "agent list") cat "${HERDR_LIST}" ;;\n  *) echo '"'"'{"result":{}}'"'"' ;;\nesac\n' > "${ROOT}/stubs/herdr"

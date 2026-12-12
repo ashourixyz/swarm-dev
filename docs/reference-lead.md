@@ -353,6 +353,7 @@ whether a builder is at work or not. For each one it prints:
   reads the same on every poll and wakes the lead once. When herdr's list or Claude Code's list of sessions
   cannot be read, the PR keeps the `stuck:` line it had in `.swarm/lead/seen`. An `UNKNOWN` mergeable state
   keeps it too, but only on the same head.
+  A `SWARM_STUCK_MINUTES` that is not a whole number fails the poll, with a line on stderr that names it.
 
 A line wakes the lead once, and again only after a poll finds it gone and it comes back. Each is an alert: a run that
 starts with no `.swarm/lead/seen` prints them on its first read, since nothing else shows them. As the

@@ -1,8 +1,9 @@
 package leadagents
 
-// stuck.go is wait --lead's stuck: lines, from stuck_lines and stuck_seen in bin/lib/lifecycle.sh: a
-// builder that sits idle on findings it was told, or on a conflict, while its PR's head stays the
-// same. Nothing runs this file yet: the stuck switch wires it.
+// stuck.go is wait --lead's stuck: lines, ported from stuck_lines and stuck_seen in
+// bin/lib/lifecycle.sh: a builder that sits idle on findings it was told, or on a conflict, while its
+// PR's head stays the same. The _stuck-lines entry (cmd/swarm/lead_stuck.go) runs it; stuck_lines is
+// now that entry's wrapper, and stuck_seen is gone.
 
 import (
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// stuckReadWait is STUCK_READ_WAIT: how long the claude agents read and each herdr process-info read
+// stuckReadWait is bash's STUCK_READ_WAIT: how long the claude agents read and each herdr process-info read
 // may take.
 const stuckReadWait = 10 * time.Second
 
@@ -63,10 +64,10 @@ type StuckDeps struct {
 	Store     iface.Store
 	EventsLog string // events.tsv
 	LeadPRs   string // LEAD_PRS: the last heads pass's PR list; an empty or missing one means no line
-	PRHeads   string // LEAD_PR_HEADS: `<slug> <head> <first seen> <conflict first seen, or ->` per open story PR
+	PRHeads   string // .swarm/lead/pr-heads (bash's LEAD_PR_HEADS): `<slug> <head> <first seen> <conflict first seen, or ->` per open story PR
 	LeadSeen  string // LEAD_SEEN: the queue wait --lead's last poll read
 	Now       int64  // the poll's time, epoch seconds
-	Minutes   int    // STUCK_MINUTES, which the wiring reads from the environment (60 by default)
+	Minutes   int    // the threshold, which the wiring reads from the environment (60 by default)
 	AgentsOK  bool   // LEAD_AGENTS_OK: the poll read herdr's agent list
 	// Rows is story_pr_rows' lines: `<slug> <PR URL> <head> <mergeable> <checks> <opened> <kept>`, or
 	// `<slug> -` for a story of a repo the heads pass could not read.

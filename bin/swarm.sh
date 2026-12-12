@@ -897,7 +897,7 @@ dispatch() {
 # doctor writes nothing: it reads files and runs version and login probes.
 # stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
 # _herdr-events is the binary's helper entry that herdr_events runs: it reads herdr's event stream and writes nothing.
-# _test-running is the binary's helper entry that test_running and stuck_test_run run: it reads ps and writes nothing.
+# _test-running is the binary's helper entry that test_running runs: it reads ps and writes nothing.
 # _sign-blocked is the binary's helper entry that sign_blocked runs: it reads git and the signer programs and writes nothing.
 # _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join the binary's outcomes runs in-process.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,

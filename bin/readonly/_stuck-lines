@@ -1,0 +1,1 @@
+_stuck-lines writes .swarm/lead/pr-heads, each open story PR's head and when a poll first saw it and its conflict; it reads the board, events.tsv and the lead's files, and asks _lead-reads review-pass, claude-agents and process-info, which write nothing

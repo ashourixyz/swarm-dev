@@ -303,14 +303,14 @@ func leadReadsClearRed(run leadReadsRunner, key, head, why string) (int, error) 
 }
 
 // leadReadsClaudeAgents is the claude-agents kind: what `claude agents --json` prints, read within
-// seconds (stuck_lines' read), its lines joined by LF. A read that fails or runs past seconds is an
+// seconds (the stuck: lines' read, lead_stuck.go), its lines joined by LF. A read that fails or runs past seconds is an
 // error, never an empty listing.
 func leadReadsClaudeAgents(run leadReadsRunner, seconds int) (string, error) {
 	return leadReadsText(run, leadReadsClaudeKind, strconv.Itoa(seconds))
 }
 
 // leadReadsProcessInfo is the process-info kind: what `herdr pane process-info` prints for pane, read
-// within seconds (stuck_test_run's read), its lines joined by LF. A read that fails or runs past
+// within seconds (the stuck: lines' test-run read), its lines joined by LF. A read that fails or runs past
 // seconds is an error, never an empty answer.
 func leadReadsProcessInfo(run leadReadsRunner, pane string, seconds int) (string, error) {
 	return leadReadsText(run, leadReadsProcessKind, pane, strconv.Itoa(seconds))
