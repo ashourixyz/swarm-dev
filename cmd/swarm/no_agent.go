@@ -522,7 +522,7 @@ func (x *noAgentWire) restart(slug, url string, n int) bool {
 }
 
 // buildExists is build_exists <src> <slug>: unblock's BuildExists, over a board set up on its first
-// question. A board that cannot be set up (a bad SWARM_UNBLOCK_WAIT) has no build, as _reader
+// question. A board that cannot be set up (a bad unblock bound in the environment) has no build, as _reader
 // build-exists exits then.
 func (x *noAgentWire) buildExists(src, slug string) bool {
 	if x.board == nil {
