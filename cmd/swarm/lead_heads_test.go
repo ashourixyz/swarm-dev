@@ -291,22 +291,6 @@ func TestLeadHeadsReviewLinesFailures(t *testing.T) {
 	}
 }
 
-// If _review-items handed waiting_on_user a holds text, its rows read would weigh that in place of the
-// holds it reads itself, as pr_lines' call has it: this goes red.
-func TestLeadHeadsItemsEntry(t *testing.T) {
-	w := leadHeadsTestNew(t)
-	w.review("s", leadHeadsTestURL, "  awaiting your merge: s "+leadHeadsTestURL)
-	if code, out, errs := w.run("", "_review-items"); code != 0 || out != "- merge: s "+leadHeadsTestURL+"\n" {
-		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errs)
-	}
-	if got := w.read(w.bashLog); got != "_next-reads rows "+w.project+"/docs/stories/s.md\n" {
-		t.Errorf("bash reads %q", got)
-	}
-	if code, _, _ := w.run("", "_review-items", ""); code != exitUsage {
-		t.Errorf("an argument: exit %d, want %d", code, exitUsage)
-	}
-}
-
 // If _lead-events read the log from somewhere but the project's events.tsv, or wrote the merges or
 // offset file elsewhere than bash's .swarm/lead, a merge would force no heads pass and lead_merged
 // would not see it; if _lead-merged took a last slug with no newline, which bash's read loop leaves

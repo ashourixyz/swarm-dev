@@ -141,4 +141,3 @@ lead_merged_body python3 awk sed perl curl
 heads_green_body python3 awk sed perl curl
 lead_heads_body python3 awk sed perl curl
 review_lines_body python3 awk sed perl curl
-review_items_body python3 awk sed perl curl

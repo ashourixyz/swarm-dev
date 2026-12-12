@@ -56,9 +56,6 @@ _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	bin/lib/agents.sh:next_pane	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
 _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
-_review-items	0	printed the review items	cmd/swarm/lead_heads.go:leadHeadsItems	none
-_review-items	1	a read it needs failed; says why	cmd/swarm/lead_heads.go:leadHeadsItems	none
-_review-items	2	an argument	cmd/swarm/lead_heads.go:leadHeadsItems	none
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none

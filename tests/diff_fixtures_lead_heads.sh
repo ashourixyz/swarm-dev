@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_heads.sh — tests/diff_run.sh's body fixtures for the heads pass's entries
-# (cmd/swarm/lead_heads.go): _lead-events, _lead-merged, _heads-green, _lead-heads, _review-lines and
-# _review-items. Each runs the tree's binary with the frame set here, never through swarm.sh, whose own
+# (cmd/swarm/lead_heads.go): _lead-events, _lead-merged, _heads-green, _lead-heads and _review-lines.
+# Each runs the tree's binary with the frame set here, never through swarm.sh, whose own
 # start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar python3, awk,
 # sed, perl and curl for them. lhb_body's script runs the entry on a copy of a small project, checks its
 # exit and what it printed or wrote with bash's own tests, removes the copy, and prints the fixture's
@@ -80,9 +80,6 @@ case "${entry}" in
     printf 'green merge: s %s\n' "$4" > "${L}/heads"; printf '%s\n' "$6" > "${L}/seen"
     out="$("${bin}" _review-lines <<< "$4 $7" 2> "${R}/err")" || rc=$?
     [[ ${rc} -eq 0 && "${out}" == "$6" ]] && ok=1 ;;
-  _review-items)
-    out="$("${bin}" _review-items 2> "${R}/err")" || rc=$?
-    [[ ${rc} -eq 0 && "${out}" == "p merge: s $4" ]] && ok=1 ;;
 esac
 rm -rf "${w}"
 if [[ -z "${ok}" || -s "${R}/err" ]]; then echo "body: ${entry} failed (exit ${rc}, stdout ${out})" >&2; cat "${R}/err" >&2; rm -f "${R}/err"; exit 1; fi
@@ -115,4 +112,3 @@ fx_lead_merged_body() { lhb_body _lead-merged; }
 fx_heads_green_body() { lhb_body _heads-green; }
 fx_lead_heads_body() { lhb_body _lead-heads; }
 fx_review_lines_body() { lhb_body _review-lines; }
-fx_review_items_body() { lhb_body _review-items; }

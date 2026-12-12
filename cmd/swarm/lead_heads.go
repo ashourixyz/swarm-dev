@@ -1,15 +1,14 @@
 package main
 
 // lead_heads.go is the wiring of the heads pass and the lead queue's review lines, whose rules are
-// internal/prqueue's. bin/lib/lifecycle.sh keeps a one-line wrapper under each old name, which runs one
-// of these entries:
+// internal/prqueue's. bin/lib/lifecycle.sh keeps a one-line wrapper under each old name with a bash
+// caller left, which runs one of these entries, and lead_queue runs _review-lines:
 //
 //	_lead-events                      lead_events: fold events.tsv's new lines into the merges file
 //	_lead-merged                      lead_merged: of the slugs on stdin, the ones that merged
 //	_heads-green [--fresh] --wait <s> <PR URL>...  heads_green: whether every head is green (keep_build)
 //	_lead-heads --wait <s>            lead_heads: the heads pass, the held PRs' URLs on stdin
 //	_review-lines                     lead_queue's review loop, the queue's holds on stdin
-//	_review-items                     lead_review_items, which bash's pr_lines still reads
 //
 // The lead's files are under the frame's project, at the paths bash gave them. What bash still holds
 // comes through the bridge: protected_holds and dropped_lines_what through _lead-reads, and
@@ -36,7 +35,6 @@ func init() {
 	register(leadHeadsGreenName, entry{needsFrame: true, run: leadHeadsGreen})
 	register(leadHeadsPassName, entry{needsFrame: true, run: leadHeadsPass})
 	register(leadHeadsLinesName, entry{needsFrame: true, run: leadHeadsLines})
-	register(leadHeadsItemsName, entry{needsFrame: true, run: leadHeadsItems})
 }
 
 // The entries' names.
@@ -46,7 +44,6 @@ const (
 	leadHeadsGreenName  = "_heads-green"
 	leadHeadsPassName   = "_lead-heads"
 	leadHeadsLinesName  = "_review-lines"
-	leadHeadsItemsName  = "_review-items"
 )
 
 // The lead's files, each the project's path then one of these, as bash's LEAD_DIR names them.
@@ -333,25 +330,6 @@ func leadHeadsLines(c *call) int {
 		leadHeadsWarn(c, leadHeadsLinesName, err)
 	}
 	return leadHeadsPrint(c, lines)
-}
-
-// leadHeadsItems is the _review-items entry, lead_review_items: waiting_on_user's review items as the
-// queue weighs them, one a line, and exit 0. waiting_on_user reads the holds itself, as pr_lines' call
-// passes it none.
-func leadHeadsItems(c *call) int {
-	if len(c.args) != 0 {
-		return c.die(exitUsage, leadHeadsItemsName+" takes no argument, and was given "+strconv.Quote(strings.Join(c.args, " ")))
-	}
-	d, _, done, err := leadHeadsReview(c, prqueue.HeadsDeps{Store: c.store})
-	if err != nil {
-		return c.die(leadHeadsFailed, leadHeadsItemsName+": "+err.Error())
-	}
-	defer done()
-	items, err := prqueue.ReviewItems(d, "", false)
-	if err != nil {
-		return c.die(leadHeadsFailed, leadHeadsItemsName+": "+err.Error())
-	}
-	return leadHeadsPrint(c, items)
 }
 
 // leadHeadsPrint prints each line and a newline, and exits 0. A stdout that fails to take a line ends

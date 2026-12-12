@@ -3144,14 +3144,9 @@ lead_events() { binary_run _lead-events; }
 # .swarm/lead/merges, one a line (the binary's _lead-merged). It reads that file and board files, never gh.
 lead_merged() { binary_run _lead-merged; }
 
-# lead_review_items — waiting_on_user's review items as the lead's queue weighs them: a `kept: <slug> <PR
-# URL>... (not reviewed)` line as it is, and `<tag> merge: <slug> <PR URL>...` for a story or epic
-# awaiting a merge (the binary's _review-items). It reads files only.
-lead_review_items() { binary_run _review-items; }
-
 # lead_heads — the heads pass (the binary's _lead-heads): it reads the heads of the PRs a protected hold
 # names (protected_holds urls) to LEAD_HELD, then the holds, then the heads of each review item
-# lead_review_items lists, and writes each item's verdict to .swarm/lead/heads, `<verdict> merge: <slug>
+# waiting_on_user lists, and writes each item's verdict to .swarm/lead/heads, `<verdict> merge: <slug>
 # <PR URL>...`: green when every head is, unread when none is red but one could not be read, red
 # otherwise. wait_lead runs it on a run's first read and then at most once every LEAD_HEADS_EVERY seconds,
 # as does open_story_prs beside it, so the polls between make no gh call. A pass that fails says why on
@@ -3800,7 +3795,7 @@ restack_lines() {
 
 # lead_queue — one line per item waiting on the lead, as wait --lead prints it: `held: <slug> (<cause>)`
 # for a story with held_for:, `escalated: <slug>` for any other escalated one, then the binary's
-# _review-lines: a `kept:` line (lead_review_items), and `merge: <slug> <PR URL>...` for a review item
+# _review-lines: a `kept:` line for a story a close kept, and `merge: <slug> <PR URL>...` for a review item
 # whose verdict in .swarm/lead/heads, the last heads pass's (lead_heads), wakes the lead (green, or unread
 # while LEAD_SEEN has the line), with ` (held: changes <path>; exit: the user merges it)` after the URLs
 # of a row held for a protected path, or its dropped-lines why and exit after those of a row held for
