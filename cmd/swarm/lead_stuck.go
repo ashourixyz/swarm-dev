@@ -1,11 +1,11 @@
 package main
 
-// lead_stuck.go holds _stuck-lines, the entry bash's stuck_lines runs (bin/lib/lifecycle.sh): wait
+// lead_stuck.go holds _stuck-lines, the entry from bash's stuck_lines (bin/lib/lifecycle.sh): wait
 // --lead's stuck: lines, one for each open story PR whose builder sits idle on findings it was told, or
 // on a conflict, while the PR's head stays the same. The rules are internal/leadagents' stuck.go. With
 // --agents-ok its stdin is the poll's herdr agent list, as `herdr agent list` printed it (LEAD_AGENTS);
 // without it the poll has no list (LEAD_AGENTS_OK empty) and stdin is not read. leadStuckRun is the
-// wiring, a func the lead queue's own entry can call in-process. It hands StuckLines its reads:
+// wiring, which the lead queue's _lead-queue (lead_queue.go) calls in-process. It hands StuckLines its reads:
 //   - the lead's files under .swarm/lead/ (LEAD_PRS, LEAD_SEEN and pr-heads) and events.tsv through the
 //     store, SWARM_STUCK_MINUTES from the environment, and the time from the clock;
 //   - in-process: story_pr_rows (prqueue.StoryPRRows over next's wiring), no_agent_name
@@ -17,8 +17,8 @@ package main
 //     The claude read is made once a run, and the process info once for each pane, each only when a
 //     candidate gets that far.
 //
-// A review_pass read that fails fails the entry with exit 1, and it prints no line. So lead_queue fails
-// as a die inside it did, and wait --lead keeps LEAD_SEEN as the last good poll left it. A claude or
+// A review_pass read that fails fails the entry with exit 1, and it prints no line. So the queue fails
+// as a die inside the bash's stuck_lines did, and wait --lead keeps LEAD_SEEN as the last good poll left it. A claude or
 // process-info read that fails or runs past its bound reads as no answer and says nothing, as bash's
 // reads did with their stderr dropped.
 

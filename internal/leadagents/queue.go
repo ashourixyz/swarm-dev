@@ -2,7 +2,8 @@ package leadagents
 
 // queue.go is the lead's queue, from lead_queue in bin/lib/lifecycle.sh: the held: and escalated:
 // lines, then every producer's lines in the bash's order, each with the failure rule lead_queue
-// gives it. Nothing runs this file yet: the queue switch wires it.
+// gave it. The _lead-queue entry (cmd/swarm/lead_queue.go) runs it, and lead_queue is now that entry's
+// one-line wrapper.
 
 import (
 	"path/filepath"

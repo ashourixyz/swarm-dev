@@ -1,6 +1,6 @@
 package main
 
-// lead_agent_lines.go holds three entries that bash's lead queue runs (bin/lib/lifecycle.sh):
+// lead_agent_lines.go holds three entries from bash's lead queue (bin/lib/lifecycle.sh):
 // _reported-lines is reported_lines, the reported: line of a conductor that wrote its report while its
 // group still has agent work; _sign-blocked-lines is sign_blocked_lines, the sign-blocked: line of the
 // builders whose signing key is locked; and _restack-lines is restack_lines, the restack: line of a
@@ -19,8 +19,8 @@ package main
 //
 // No entry asks bash for anything. A read that fails is a warning on stderr, as the bash's was, and
 // the lines stand. An entry fails only when it is given the wrong arguments, cannot read its stdin or
-// cannot set up its store; the wrappers in bash then end lead_queue's subshell with its status, so
-// wait --lead keeps LEAD_SEEN as the last good poll left it.
+// cannot set up its store; the lead queue's _lead-queue (lead_queue.go), which runs each in-process,
+// then fails with its status, so wait --lead keeps LEAD_SEEN as the last good poll left it.
 
 import (
 	"errors"

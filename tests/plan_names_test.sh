@@ -3,7 +3,7 @@
 # <name>-<epic> (or <name>-<hld>) and put its brief in .swarm/briefs/<epic>/<name>.md, so a second
 # plan's agents start beside the first's. The starts below run the `swarm.sh agent` line the command
 # files themselves give, so going back to bare names there makes the second plan's starts clash here.
-# wait --lead's planned: and plan-missing: lines (plan_lines) read those names and, for a plan started
+# wait --lead's planned: and plan-missing: lines (the binary's _plan-lines) read those names and, for a plan started
 # before the rename, the bare ones. commands/swarm.md lets the lead run plan_parallel plans at once.
 # gh is a stub with no PRs; herdr a stub that opens a fresh pane per tab create or split, lists the
 # agents started (each working in its pane), refuses a start under a name already held

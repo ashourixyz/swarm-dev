@@ -1003,7 +1003,7 @@ review_agent() {
   # status decides.
   errf="$(mktemp)" || die "review-agent: mktemp failed; nothing was started"
   # An earlier agent's stop note goes aside the same way, so a stop file left is the newest agent's
-  # (stop_lines). It comes back when review_start_failed dies (no agent runs) and the new agent wrote
+  # (the lead queue's stopped: lines). It comes back when review_start_failed dies (no agent runs) and the new agent wrote
   # none, and goes for good once an agent runs: a started one, or an unclear start whose agent runs.
   # review_start_failed dies, so each try runs it in a subshell: its stdout goes out as it comes, and
   # its die line, which ends (try N of STARTS_PER_REVIEW) only for a start that ran nothing, is kept.

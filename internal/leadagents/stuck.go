@@ -2,8 +2,8 @@ package leadagents
 
 // stuck.go is wait --lead's stuck: lines, ported from stuck_lines and stuck_seen in
 // bin/lib/lifecycle.sh: a builder that sits idle on findings it was told, or on a conflict, while its
-// PR's head stays the same. The _stuck-lines entry (cmd/swarm/lead_stuck.go) runs it; stuck_lines is
-// now that entry's wrapper, and stuck_seen is gone.
+// PR's head stays the same. The _stuck-lines entry (cmd/swarm/lead_stuck.go) runs it, and the lead
+// queue's _lead-queue runs that entry's wiring in-process; the bash is gone.
 
 import (
 	"path/filepath"

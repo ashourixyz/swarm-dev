@@ -38,6 +38,10 @@ _lead-events	2	the merges or offset file could not be written; or an argument	in
 _lead-heads	0	the heads pass wrote its verdicts	cmd/swarm/lead_heads.go:leadHeadsPass	none
 _lead-heads	1	the holds, the review items or a write could not be had; says why, and the verdicts stay as the last good pass left them	cmd/swarm/lead_heads.go:leadHeadsPass	none
 _lead-heads	2	no --wait <seconds>, or an argument after it	cmd/swarm/lead_heads.go:leadHeadsPass	none
+_lead-queue	0	printed the queue's lines	cmd/swarm/lead_queue.go:leadQueue	none
+_lead-queue	1	stdin could not be read, or a read the queue needs failed (a held_for: read, a stuck: lines run, or a queue_minutes that is no number); prints the lines before it and says why	cmd/swarm/lead_queue.go:leadQueue	tests/wait_lead_agents_test.sh
+_lead-queue	1-255	the holds read failed twice, or a producer whose failure fails the queue (internal/leadagents/queue.go says which) exited non-zero: that status, after the lines printed before it	internal/leadagents/queue.go:Queue	tests/wait_lead_agents_test.sh
+_lead-queue	2	wrong arguments; says so	cmd/swarm/lead_queue.go:leadQueue	cmd/swarm/lead_queue_test.go
 _lead-merged	0	printed the merged slugs	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none

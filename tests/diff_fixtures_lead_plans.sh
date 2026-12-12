@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_plans.sh — tests/diff_run.sh's body fixtures for the binary's two entries behind
-# wait --lead's stop and plan lines (cmd/swarm/lead_plans.go): _stop-lines (stop_lines' stopped: lines)
-# and _plan-lines (plan_lines' planned:, plan-missing: and plan-stalled: lines). They are for
+# wait --lead's stop and plan lines (cmd/swarm/lead_plans.go): _stop-lines (the stopped: lines)
+# and _plan-lines (the planned:, plan-missing: and plan-stalled: lines). They are for
 # tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for them. Each runs the tree's binary
 # straight, with the frame the tree's swarm.sh hands that entry, never through swarm.sh, whose own start
 # runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). Its stdin is a herdr agent list. SWARMDEV_HOME names a

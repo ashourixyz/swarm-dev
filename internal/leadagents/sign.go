@@ -14,7 +14,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// signStatusWait is SIGN_STATUS_WAIT: how long each git read of one builder's worktree may take.
+// signStatusWait is bash's SIGN_STATUS_WAIT: how long each git read of one builder's worktree may take.
 const signStatusWait = 10 * time.Second
 
 // The words of an incident's outcome and of the line.

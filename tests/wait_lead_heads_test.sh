@@ -97,28 +97,27 @@ git -C "${P}" remote remove origin
 
 # --- Gone story case (#691): a story file a merge deletes during a poll, between the board's list and its
 # read, prints no sed: or awk: line, and the poll's other lines are as before. The race happens every
-# time: first on PATH, ${ROOT}/gone/<tool> is the real awk or sed, except that the first call naming
-# ${B}/v.md deletes it. Each tool in turn, so the poll's first awk read of v and its first
-# sed read (fm) each meet a file that is gone.
+# time: first on PATH, ${ROOT}/gone/awk is the real awk, except that the first call naming ${B}/v.md
+# deletes it, so the poll's first awk read of v meets a file that is gone. The queue's own reads of a story
+# (held_for:, is_escalated's fm) are the binary's _lead-queue's, which reads a gone story as no value and
+# starts no sed (internal/frontmatter's TestGone pins that rule).
 mkdir -p "${ROOT}/gone"
-for t in awk sed; do
-  rm -f "${ROOT}/gone"/*
-  printf '#!/bin/sh\nREAL="%s"; V="%s"\n' "$(command -v "${t}")" "${B}/v.md" > "${ROOT}/gone/${t}"
-  cat >> "${ROOT}/gone/${t}" <<'STUB'
+t="awk"
+printf '#!/bin/sh\nREAL="%s"; V="%s"\n' "$(command -v "${t}")" "${B}/v.md" > "${ROOT}/gone/${t}"
+cat >> "${ROOT}/gone/${t}" <<'STUB'
 for a in "$@"; do [ "${a}" != "${V}" ] || rm -f "${V}"; done
 exec "${REAL}" "$@"
 STUB
-  chmod +x "${ROOT}/gone/${t}"
-  fresh; lead 0   # a first run only records what it saw
-  again; held y paused; item v "kind: code" "status: ready"
-  lead PATH="${ROOT}/gone:${ROOT}/bin:${PATH}" 0
-  check "a story gone at the poll's first ${t} read of it: it went" test ! -e "${B}/v.md"
-  check "a story gone at the poll's first ${t} read of it: no sed: or awk: line" test -z "$(grep -E '(sed|awk):' "${ROOT}/out")"
-  check "a story gone at the poll's first ${t} read of it: its other lines as before" test "$(out)|$(rc)" == "held: y (paused)|0"
-done
-# A story made unreadable at that first awk read (lead_queue's held_for read) is not gone: that poll names it in
-# awk's error, whose wording differs between awks, and ends the run with that read's status, as any failed read
-# inside lead_queue does, leaving seen as the last good read left it.
+chmod +x "${ROOT}/gone/${t}"
+fresh; lead 0   # a first run only records what it saw
+again; held y paused; item v "kind: code" "status: ready"
+lead PATH="${ROOT}/gone:${ROOT}/bin:${PATH}" 0
+check "a story gone at the poll's first ${t} read of it: it went" test ! -e "${B}/v.md"
+check "a story gone at the poll's first ${t} read of it: no sed: or awk: line" test -z "$(grep -E '(sed|awk):' "${ROOT}/out")"
+check "a story gone at the poll's first ${t} read of it: its other lines as before" test "$(out)|$(rc)" == "held: y (paused)|0"
+# A story made unreadable at that first awk read is not gone: the queue's held_for read in the binary's
+# _lead-queue then fails on it, and that poll names it in the read's error and ends the run with its status,
+# as any failed read inside the queue does, leaving seen as the last good read left it.
 rm -f "${ROOT}/gone"/*
 printf '#!/bin/sh\nREAL="%s"; V="%s"\n' "$(command -v awk)" "${B}/v.md" > "${ROOT}/gone/awk"
 cat >> "${ROOT}/gone/awk" <<'STUB'
@@ -135,7 +134,7 @@ chmod 644 "${B}/v.md"
 rm -rf "${ROOT}/gone"
 
 # --- main-red cases: each heads pass reads every base's head and its CI (lead_bases), and each poll prints one
-# main-red: line per red base, from events.tsv or else from what the pass wrote (main_red_lines). The project's
+# main-red: line per red base, from events.tsv or else from what the pass wrote (_main-red-lines). The project's
 # origin is o/r here, whose default branch is main. A swarm.sh merge of a PR in o/r runs throughout (the ps
 # fixture), so no fix-main run starts (main_red_fix), except where a case takes it away.
 B1=3333333333333333333333333333333333333333; B2=4444444444444444444444444444444444444444; B3=5555555555555555555555555555555555555555

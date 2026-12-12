@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_lines.sh — tests/diff_run.sh's body fixtures for the binary's three entries behind
-# wait --lead's PR lines (cmd/swarm/lead_lines.go): _pr-lines (pr_lines' conflict: and unmerged: lines),
-# _story-pr-rows (story_pr_rows' rows, which stuck_lines reads) and _main-red-lines (main_red_lines'
+# wait --lead's PR lines (cmd/swarm/lead_lines.go): _pr-lines (the conflict: and unmerged: lines),
+# _story-pr-rows (the rows the stuck: lines read) and _main-red-lines (the
 # main-red: lines). They are for tests/nopy_test.sh, which bars python3, awk, sed, perl and curl for them.
 # Each runs the tree's binary straight, with the frame the tree's swarm.sh hands that entry, never through
 # swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub
@@ -131,7 +131,7 @@ ll_body() {
 }
 
 # _pr-lines with ll-s's PR named stuck: ll-a's unmerged: line, its exit the merge, and ll-c's conflict:
-# line. ll-s's conflict is stuck_lines' to report, and ll-k is kept. Its review_pass read asks the stub.
+# line. ll-s's conflict is the stuck: lines' to report, and ll-k is kept. Its review_pass read asks the stub.
 fx_pr_lines_body() {
   ll_project
   ll_body _pr-lines "unmerged: ll-a ${LL_URL1}, exit: swarm.sh merge --head ${LL_H1} ${LL_URL1}

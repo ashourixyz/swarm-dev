@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # review_idle_test.sh — a review agent whose turn ended with no review file and no stop note
-# (internal/stalls' ReviewIdleLines, cmd/swarm/review_idle.go, bin/lib/lifecycle.sh's review_idle_lines):
+# (internal/stalls' ReviewIdleLines, cmd/swarm/review_idle.go, the lead queue's review-idle: lines, cmd/swarm/lead_queue.go):
 # 1. swarm.sh stalls prints its review-idle: line once it has been idle past stall_minutes;
 # 2. wait --lead prints the same line, and only once over two polls; neither prints it while the
 #    session's turn is still under way, whatever herdr reads;

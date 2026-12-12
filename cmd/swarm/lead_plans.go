@@ -1,8 +1,9 @@
 package main
 
-// lead_plans.go holds two entries that bash's lead queue runs (bin/lib/lifecycle.sh): _stop-lines is
-// stop_lines, the stopped: lines of review agents' stop notes no conductor has, and _plan-lines is
-// plan_lines, the planned:, plan-missing: and plan-stalled: lines of each plan swarm. Their rules are
+// lead_plans.go holds two entries from bash's lead queue (bin/lib/lifecycle.sh), which the lead queue's
+// _lead-queue (lead_queue.go) runs in-process: _stop-lines is stop_lines, the stopped: lines of review
+// agents' stop notes no conductor has, and _plan-lines is plan_lines, the planned:, plan-missing: and
+// plan-stalled: lines of each plan swarm. Their rules are
 // internal/prqueue's (stops.go and plans.go). Each reads the poll's herdr agent list on stdin, as
 // `herdr agent list` printed it (LEAD_AGENTS), and an empty stdin as a poll with no list (LEAD_AGENTS_OK
 // empty): bash's here-string always gives at least a newline. This file hands each its reads:
@@ -17,8 +18,8 @@ package main
 //     conduct_epic through next's _next-reads fields read: each asked only when a line needs it, and
 //     each kind asked for every slug or file it may need in one bash start.
 //
-// A bridge read that fails fails the entry with exit 1, and it prints no line. So lead_queue fails as
-// a die inside it did, and wait --lead keeps LEAD_SEEN as the last good poll left it.
+// A bridge read that fails fails the entry with exit 1, and it prints no line. So the queue fails as
+// a die inside the bash's lead_queue did, and wait --lead keeps LEAD_SEEN as the last good poll left it.
 
 import (
 	"errors"

@@ -39,7 +39,7 @@ const (
 const exitReviewIdleUnread = 2
 
 func init() {
-	// bash's review_idle_lines (bin/lib/lifecycle.sh) runs it with the poll's herdr list on stdin.
+	// The lead queue's _lead-queue (lead_queue.go) runs it in-process with the poll's herdr list on stdin.
 	register("_review-idle", entry{needsFrame: true, run: func(c *call) int { return reviewIdleCmd(c, herdr.Runner{}) }})
 }
 
