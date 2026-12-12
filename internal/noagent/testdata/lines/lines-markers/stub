@@ -1,0 +1,4 @@
+merge agent
+pane p1
+closed s3 1
+ps 42 bash swarm.sh step-up stepup-s4
