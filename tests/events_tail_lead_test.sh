@@ -9,10 +9,12 @@
 #     time for some target, and the predicate succeeds for one target and fails for another. Whether a story's PR
 #     waits on the user's merge is read from outside, as swarm.sh wait --lead decides it: each target is a story
 #     in review with a stop note, and a `stopped:` line is missing exactly when the user merges it.
-#   - over rows no live log holds: no_agent_events (a reconcile `ok (reopened)`), no_review_events (a reopen,
-#     a findings tell, the exact mktemp failure), review_restart_try (`(try N of M) started`, `started (try N
-#     of M)`, a reopen) and sign_blocked_lines (sign-blocked: and sign-clear: incidents).
-#   - a tell ok row: stuck_lines counts it as a findings tell, resend_pass as a delivery.
+#   - over rows no live log holds, read from outside: swarm.sh status shows the no-agent: line (a reconcile
+#     `ok (reopened)`) and the no-review: line (a reopen, a findings tell, the exact mktemp failure, and the
+#     cut-short starts `(try N of M) started`, `started (try N of M)`), and `swarm.sh wait --lead 0` the
+#     sign-blocked: line (sign-blocked: and sign-clear: incidents) and the stuck: line (a findings tell).
+#     Four awk readers cut the tail through EVENT_OUTCOME_AWK, and stuck_lines in its own perl.
+#   - a tell ok row: resend_pass counts it as a delivery.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -150,88 +152,178 @@ step_status() ( with_lib; local rc=0; stepped_up_since "$1" "$2" || rc=$?; echo 
 check "stepped_up_since succeeds for zzak, stepped up, before its escalate line and fails after it" \
   test "$(cd "${PLAIN}" && step_status zzak 2000-01-01T00:00:00Z) $(cd "${PLAIN}" && step_status zzak 2099-01-01T00:00:00Z)" = "0 1"
 
-# --- inline rows: forms no live log holds.
+# --- inline rows: forms no live log holds, read from outside. Two stand-in projects hold them, each plain and
+# tailed: a status read (no record, so nothing starts) for the no-agent: and no-review: lines, whose restart
+# form a poll with record would start, and a `swarm.sh wait --lead 0` for the sign-blocked: and stuck: lines.
+# herdr is a stub that lists the agents in the project's herdr-list.json, gh one that lists the open PRs in
+# its prs.json, and ps and git are the real ones. Two code paths cut the event tail: the four awk readers
+# (no-agent, no-review, restart-try and sign-blocked) cut it through EVENT_OUTCOME_AWK, and stuck_lines in
+# its own perl.
+mkdir -p "${ROOT}/stubs"
+# shellcheck disable=SC2016 # the stubs' own shells expand these
+printf '#!/bin/sh\ncase "$1 $2" in\n  "agent list") cat "${HERDR_LIST}" ;;\n  *) echo '"'"'{"result":{}}'"'"' ;;\nesac\n' > "${ROOT}/stubs/herdr"
+# shellcheck disable=SC2016 # the stubs' own shells expand these
+printf '#!/bin/sh\ncase "$1 $2" in\n  "repo view") echo elt-owner/elt-repo ;;\n  "pr list") cat "${PRS_JSON}" ;;\n  *) exit 1 ;;\nesac\n' > "${ROOT}/stubs/gh"
+chmod +x "${ROOT}/stubs/herdr" "${ROOT}/stubs/gh"
+
 IN="${ROOT}/inline.tsv"
+# A repo no other test names: a wait-pr or merge on a PR URL anywhere on the machine would make a story look busy.
+PR=https://github.com/elt-owner/elt-repo/pull
 {
-  # no_agent_events: zzna's builder closed, then its PR closed unmerged (reopened), so it is left out; zznb's closed.
+  # no-agent: zzna's builder closed, then its PR closed unmerged (reopened), so it is left out; zznb's closed.
   printf '2026-10-01T00:00:%02dZ\t%s\t%s\twa:pa\t%s\n' \
     1 story zzna ok 2 close zzna ok 3 reconcile zzna 'ok (reopened)' 4 story zznb ok 5 close zznb ok
-  # no_review_events: zzra's review start before a reopen is no review; zzrb's failed start names its PR and a
-  # findings tell came after; zzrc's start failed on mktemp, after its brief.
+  # no-review: zzra's failed start, before a reopen, is no review; zzrb's failed start names its PR and a
+  # findings tell came after; zzrc's start failed on mktemp, after its brief; zzrd's names its PR and nothing
+  # came after.
   printf '2026-10-02T00:00:%02dZ\t%s\t%s\twa:pa\t%s\n' \
-    1 story zzra ok 2 review-agent zzra ok 3 reconcile zzra 'ok (reopened)' \
-    4 story zzrb ok 5 review-agent zzrb 'review-agent: https://github.com/o/r/pull/7 is not green' 6 tell zzrb ok \
-    7 story zzrc ok 8 review-agent zzrc 'review-agent: mktemp failed; nothing was started'
-  # review_restart_try: zzta's try 1 began with no outcome; zztb's restart ran try 1; zztc's try ran nothing,
-  # then an interrupt; zztd's try 2 began, then its PR closed unmerged.
+    1 story zzra ok 2 review-agent zzra "review-agent: ${PR}/5 is not green" 3 reconcile zzra 'ok (reopened)' \
+    4 story zzrb ok 5 review-agent zzrb "review-agent: ${PR}/7 is not green" 6 tell zzrb ok \
+    7 story zzrc ok 8 review-agent zzrc 'review-agent: mktemp failed; nothing was started' \
+    9 story zzrd ok 10 review-agent zzrd "review-agent: ${PR}/9 is not green"
+  # restart-try: zzta's try 1 began with no outcome; zztb's restart ran try 1; zztc's try ran nothing, then
+  # an interrupt; zztd's try 2 began, then a failed start ended it.
   printf '2026-10-03T00:00:%02dZ\t%s\t%s\twa:pa\t%s\n' \
-    1 story zzta ok 2 review-agent:try zzta '(try 1 of 3) started' \
-    3 story zztb ok 4 review-agent:restart zztb 'started (try 1 of 3)' \
-    5 story zztc ok 6 review-agent zztc 'review-agent: review-zztc did not start; it ran nothing: no pane (try 1 of 3)' \
-    7 review-agent zztc interrupted \
-    8 story zztd ok 9 review-agent:try zztd '(try 2 of 3) started' 10 reconcile zztd 'ok (reopened)'
-  # sign_blocked_lines: zzsg's builder is blocked; zzsh's was, then cleared.
+    1 story zzta ok 2 review-agent zzta "review-agent: ${PR}/20 is not green" 3 review-agent:try zzta '(try 1 of 3) started' \
+    4 story zztb ok 5 review-agent zztb "review-agent: ${PR}/22 is not green" 6 review-agent:restart zztb 'started (try 1 of 3)' \
+    7 story zztc ok 8 review-agent zztc 'review-agent: review-zztc did not start; it ran nothing: no pane (try 1 of 3)' \
+    9 review-agent zztc interrupted \
+    10 story zztd ok 11 review-agent zztd "review-agent: ${PR}/26 is not green" 12 review-agent:try zztd '(try 2 of 3) started' \
+    13 review-agent zztd "review-agent: ${PR}/26 is not green"
+} > "${IN}"
+# The wait --lead project's rows: zzsg's builder is blocked; zzsh's was, then cleared (sign-blocked:); zzst
+# was told findings (stuck:).
+LEADEV="${ROOT}/lead.tsv"
+{
   printf '2026-10-04T00:00:%02dZ\tincident\t%s\t-\t%s\n' \
     1 zzsg 'sign-blocked: zzsg (unsigned work since 2026-10-04T00:00:00Z)' \
     2 zzsh 'sign-blocked: zzsh (unsigned work since 2026-10-04T00:00:00Z)' 3 zzsh 'sign-clear: zzsh'
-} > "${IN}"
+  printf '2026-02-02T00:00:00Z\ttell\tzzst\twa:pa\tok\n'
+} > "${LEADEV}"
 
-inline_no_agent() ( with_lib; no_agent_events zzna zzna review-zzna - zznb zznb review-zznb - )
-inline_no_review() ( with_lib; no_review_events zzra review-zzra zzrb review-zzrb zzrc review-zzrc )
-inline_restart_try() (
-  with_lib
-  local s
-  for s in zzta zztb zztc zztd; do echo "${s}: $(review_restart_try "${s}")"; done
-)
-# A worktree for zzsg and zzsh with a commit at the incidents' time and a change since: unsigned work.
-WT="${ROOT}/wt"
-git init -q "${WT}"
-echo a > "${WT}/a"
-git -C "${WT}" add a
-GIT_COMMITTER_DATE=2026-10-04T00:00:00Z git -C "${WT}" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm a
-echo b > "${WT}/a"
-inline_sign() (
-  with_lib
-  LEAD_AGENTS_READ=1; LEAD_AGENTS_OK=1; LEAD_AGENTS=listed
-  list_field() { echo w:p1; }; fm() { echo r; }; repo_dir() { echo "${WT}"; }; worktree_for() { echo "${WT}"; }
-  sign_blocked_lines
-)
+# story <dir> <slug> <status> — a code story on <dir>'s board.
+story() { printf -- '---\nkind: code\nstatus: %s\n---\n\n# %s\n' "$3" "$2" > "$1/docs/stories/$2.md"; }
+# brief <dir> <slug> <PR URL> — review-agent's brief for <slug>, its first line as review_brief writes it.
+brief() {
+  mkdir -p "$1/.swarm/briefs"
+  printf 'Review %s, the PR of story %s, at its head abc, in this worktree.\n' "$3" "$2" > "$1/.swarm/briefs/review-$2.md"
+}
+# listed <dir> <name>... — herdr lists each, idle, in a pane <dir>'s project opened.
+listed() {
+  local d="$1" n list="" i=0; shift
+  mkdir -p "${d}/.swarm/state"
+  : > "${d}/.swarm/state/tab"
+  for n in "$@"; do
+    i=$((i + 1))
+    list+="${list:+,}{\"name\":\"${n}\",\"agent_status\":\"idle\",\"pane_id\":\"w:p${i}\"}"
+    echo "w:p${i} ${n}" >> "${d}/.swarm/state/tab"
+  done
+  printf '{"result":{"agents":[%s]}}\n' "${list}" > "${d}/herdr-list.json"
+}
+# in_herdr <swarm.sh arg>... — swarm.sh in the cwd project, inside herdr, over the stubs; its stderr dropped.
+in_herdr() {
+  env -u SWARM_PROJECT PATH="${ROOT}/stubs:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead HERDR_LIST="${PWD}/herdr-list.json" \
+    PRS_JSON="${PWD}/prs.json" SWARM_LEAD_POLL=1 SWARM_LEAD_HEADS_EVERY=1 SWARM_STOP_GRACE=0 \
+    bash "${REPO}/bin/swarm.sh" "$@" 2>/dev/null
+}
+
+# setup_inline <dir> — the status project: zzna and zznb ready, zznb with a builder on record and a
+# worktree, so its exit is a restart (zzna has a worktree too, or it would be left out as never built);
+# every other story in review, its builder listed, so the no-agent: line does not come before the no-review:
+# one. The briefs name each cut-short start's PR.
+setup_inline() {
+  local d="$1" s
+  echo "merge = agent" >> "${d}/.claude/swarm/config"
+  story "${d}" zzna ready; story "${d}" zznb ready
+  mkdir -p "${d}-wt/zzna" "${d}-wt/zznb"
+  printf '2026-10-01\tcode\tzznb\tclaude\tsonnet\thigh\ts-zznb\n' > "${d}/.swarm/agents.tsv"
+  for s in zzra zzrb zzrc zzrd zzta zztb zztc zztd; do story "${d}" "${s}" review; done
+  brief "${d}" zzrc "${PR}/8"; brief "${d}" zzta "${PR}/21"; brief "${d}" zztb "${PR}/23"
+  brief "${d}" zztc "${PR}/25"; brief "${d}" zztd "${PR}/27"
+  listed "${d}" zzra zzrb zzrc zzrd zzta zztb zztc zztd
+}
+# inline_reads — the No agent block of `swarm.sh status` in the cwd project, one line to a slug.
+inline_reads() { in_herdr status | sed -n '/^No agent$/,/^$/p' | sed -n 's/^  //p'; }
+
+# setup_lead <dir> — the wait --lead project: a worktree for zzsg and zzsh with a commit at the incidents'
+# time and a change since (unsigned work), their builders and zzst's live, and zzst ready with one open PR
+# whose head wait --lead first saw long ago.
+STUCK_HEAD=1111111111111111111111111111111111111111
+setup_lead() {
+  local d="$1" s w
+  git -C "${d}" remote add origin https://github.com/elt-owner/elt-repo.git
+  for s in zzsg zzsh zzst; do story "${d}" "${s}" ready; done
+  for s in zzsg zzsh; do
+    w="${d}-wt/${s}"
+    git init -q "${w}"
+    echo a > "${w}/a"
+    git -C "${w}" add a
+    GIT_COMMITTER_DATE=2026-10-04T00:00:00Z git -C "${w}" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm a
+    echo b > "${w}/a"
+  done
+  listed "${d}" zzsg zzsh zzst
+  printf '[{"url":"%s/9","headRefName":"story/zzst","headRefOid":"%s","mergeable":"MERGEABLE","createdAt":"2026-01-01T00:00:00Z","statusCheckRollup":[]}]\n' \
+    "${PR}" "${STUCK_HEAD}" > "${d}/prs.json"
+  mkdir -p "${d}/.swarm/lead"
+  echo "zzst ${STUCK_HEAD} 1700000000 -" > "${d}/.swarm/lead/pr-heads"
+}
+# lead_reads — the sign-blocked: and stuck: lines of one `swarm.sh wait --lead 0` in the cwd project.
+lead_reads() { in_herdr wait --lead 0 | grep -E '^(sign-blocked|stuck): ' || true; }
 
 pair inline "${IN}"
-check "no_agent_events leaves out the reopened story with a tail as without" \
-  same_output "${PLAIN}" "${TAILED}" inline_no_agent
-check "no_agent_events lists zznb alone untailed" \
-  test "$(cd "${PLAIN}" && inline_no_agent)" = "zznb 0 2026-10-01T00:00:05Z zznb review-zznb"
-check "no_review_events gives the same rows with a tail as without" \
-  same_output "${PLAIN}" "${TAILED}" inline_no_review
-check "no_review_events untailed: no zzra, zzrb's PR and findings round, zzrc's brief" \
-  test "$(cd "${PLAIN}" && inline_no_review)" = $'zzrb 0 https://github.com/o/r/pull/7 1 0\nzzrc 0 - 0 1'
-check "review_restart_try gives the same with a tail as without" \
-  same_output "${PLAIN}" "${TAILED}" inline_restart_try
-check "review_restart_try untailed: unclear 1, restart 2, restart 2, nothing after a reopen" \
-  test "$(cd "${PLAIN}" && inline_restart_try)" = $'zzta: unclear 1\nzztb: restart 2\nzztc: restart 2\nzztd: '
-check "sign_blocked_lines gives the same line with a tail as without" \
-  same_output "${PLAIN}" "${TAILED}" inline_sign
-check "sign_blocked_lines names zzsg alone untailed" \
-  grep -q '^sign-blocked: zzsg (their signing key is locked' <<< "$(cd "${PLAIN}" && inline_sign)"
+setup_inline "${PLAIN}"; setup_inline "${TAILED}"
+INLINE_PLAIN="${PLAIN}"; INLINE_TAILED="${TAILED}"
+pair lead "${LEADEV}"
+setup_lead "${PLAIN}"; setup_lead "${TAILED}"
+LEAD_PLAIN="${PLAIN}"; LEAD_TAILED="${TAILED}"
+# The four reads, each project's pair side by side; each writes its lines to a file the checks below read.
+(cd "${INLINE_PLAIN}" && inline_reads > reads.out) & p1=$!
+(cd "${INLINE_TAILED}" && inline_reads > reads.out) & p2=$!
+(cd "${LEAD_PLAIN}" && lead_reads > reads.out) & p3=$!
+(cd "${LEAD_TAILED}" && lead_reads > reads.out) & p4=$!
+wait "${p1}"; wait "${p2}"; wait "${p3}"; wait "${p4}"
+# line_of <project> <slug> — the line of <project>'s reads for <slug>, whichever form it takes.
+line_of() { grep -E "^(no-review: )?${2}[ ,]" "${1}/reads.out" || true; }
+# no_rv <slug> <PR URL> — the no-review: line for a story whose PR is <PR URL>.
+no_rv() { printf 'no-review: %s %s, exit: swarm.sh review-agent %s %s, or the fallback reviewer' "$1" "$2" "$1" "$2"; }
 
-# --- a tell ok row: a findings tell for stuck_lines, a delivery for resend_pass.
+check "no-agent: lines read the same with a tail on every row as without" \
+  same_output "${INLINE_PLAIN}" "${INLINE_TAILED}" grep -E '^zzn' reads.out
+check "no-review: lines read the same with a tail on every row as without" \
+  same_output "${INLINE_PLAIN}" "${INLINE_TAILED}" grep -E '^no-review: zzr' reads.out
+check "restart-try's no-review: lines read the same with a tail on every row as without" \
+  same_output "${INLINE_PLAIN}" "${INLINE_TAILED}" grep -E '^no-review: zzt' reads.out
+check "no-agent: leaves out zzna, whose PR closed unmerged, and names zznb alone" \
+  test "$(grep -c '^zz[a-z]*, exit: ' "${INLINE_PLAIN}/reads.out")|$(line_of "${INLINE_PLAIN}" zznb)" \
+    = "1|zznb, exit: swarm.sh restart zznb, or swarm.sh hold zznb <reason>"
+check "no-review: names zzrc and zzrd of the zzr stories, not zzra (reopened) or zzrb (a findings round is under way)" \
+  test "$(grep -oE '^no-review: zzr[a-z]' "${INLINE_PLAIN}/reads.out" | paste -sd, -)" = "no-review: zzrc,no-review: zzrd"
+check "no-review: takes zzrc's PR from its brief, written before its mktemp failure" \
+  test "$(line_of "${INLINE_PLAIN}" zzrc)" = "$(no_rv zzrc "${PR}/8")"
+check "no-review: takes zzrd's PR from its failed start" \
+  test "$(line_of "${INLINE_PLAIN}" zzrd)" = "$(no_rv zzrd "${PR}/9")"
+check "restart-try: zzta's try 1, begun with no outcome, may have sent the brief" \
+  test "$(line_of "${INLINE_PLAIN}" zzta)" = "no-review: zzta ${PR}/21 (try 1 of 3 was cut off mid-start and may have sent the brief), exit: check that no pane holds review-zzta (swarm.sh status, then swarm.sh tidy for an empty one), then swarm.sh review-agent zzta ${PR}/21, or the fallback reviewer"
+check "restart-try: zztb, restarted at try 1, and zztc, whose try ran nothing before an interrupt, take their briefs' PRs" \
+  test "$(line_of "${INLINE_PLAIN}" zztb)|$(line_of "${INLINE_PLAIN}" zztc)" = "$(no_rv zztb "${PR}/23")|$(no_rv zztc "${PR}/25")"
+check "restart-try: zztd, whose try 2 ended in a failed start, keeps the PR that start named, not its brief's" \
+  test "$(line_of "${INLINE_PLAIN}" zztd)" = "$(no_rv zztd "${PR}/26")"
+check "sign-blocked: lines read the same with a tail on every row as without" \
+  same_output "${LEAD_PLAIN}" "${LEAD_TAILED}" grep -E '^sign-blocked: ' reads.out
+check "stuck: lines read the same with a tail on every row as without" \
+  same_output "${LEAD_PLAIN}" "${LEAD_TAILED}" grep -E '^stuck: ' reads.out
+check "sign-blocked: names zzsg alone untailed, zzsh's being cleared" \
+  grep -qxF 'sign-blocked: zzsg (their signing key is locked; unsigned work in their worktrees), exit: unlock your signing key in your shell (gpg-agent or ssh-agent), then swarm.sh tell <slug> resume <file> for each' "${LEAD_PLAIN}/reads.out"
+check "stuck: names zzst's findings untailed, so a tailed tell ok row counts as told" \
+  grep -qxF "stuck: zzst ${PR}/9 (findings pending 60 min), exit: swarm.sh tell zzst resume <file>" "${LEAD_PLAIN}/reads.out"
+
+# --- a tell ok row: a delivery for resend_pass.
 TELL="${ROOT}/tell.tsv"
 printf '2026-02-02T00:00:00Z\ttell\tzzst\twa:pa\tok\n' > "${TELL}"
 mkdir -p "${ROOT}/bin"
 printf '#!/bin/sh\necho "an idle box"\n' > "${ROOT}/bin/herdr"
 chmod +x "${ROOT}/bin/herdr"
 
-# tell_stuck — stuck_lines over one open PR of zzst, its head first seen before the tell, the builder idle.
-tell_stuck() (
-  with_lib
-  mkdir -p "${LEAD_DIR}"; echo listed > "${LEAD_PRS}"; echo "zzst abc 1700000000 -" > "${LEAD_PR_HEADS}"
-  story_pr_rows() { echo "zzst https://github.com/o/r/pull/9 abc MERGEABLE - - -"; }
-  review_pass() { return 1; }; LEAD_AGENTS_READ=1; LEAD_AGENTS_OK=1; LEAD_AGENTS=listed
-  list_field() { echo w:p1; }; within() { return 1; }; session_state() { echo idle; }
-  bg_running() { return 1; }; stuck_test_run() { return 1; }
-  stuck_lines
-)
 # tell_resend — resend_pass for zzst, idle in w:p1 with a clear box; prints what it recorded in LEAD_RESENT.
 tell_resend() (
   with_lib
@@ -247,10 +339,6 @@ tell_resend() (
 )
 
 pair tell "${TELL}"
-check "stuck_lines counts a tailed tell ok row as told, as the untailed one" \
-  same_output "${PLAIN}" "${TAILED}" tell_stuck
-check "stuck_lines untailed gives zzst's findings stuck: line" \
-  grep -q '^stuck: zzst https://github.com/o/r/pull/9 (findings pending ' <<< "$(cd "${PLAIN}" && tell_stuck)"
 check "resend_pass counts a tailed tell ok row as delivered, as the untailed one" \
   same_output "${PLAIN}" "${TAILED}" tell_resend
 check "resend_pass untailed records the tell's delivery" \
