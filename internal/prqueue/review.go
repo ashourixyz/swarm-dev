@@ -4,8 +4,8 @@ package prqueue
 // lead_merge_shown, lead_unreported, lead_head_wakes, lead_heads and lead_queue's review loop: what
 // waits on the user's merge as the queue weighs it (ReviewItems), a held row as the queue prints it
 // (MergeShown), the heads pass that writes each item's verdict (Heads), and the queue's merge: and
-// kept: lines from those verdicts (ReviewLines). cmd/swarm/lead_heads.go's entries run them, and bash's
-// copies are gone.
+// kept: lines from those verdicts (ReviewLines). Nothing runs them yet: bash's own copies stand until
+// the heads pass moves to Go.
 
 import (
 	"strings"

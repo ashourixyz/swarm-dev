@@ -1,0 +1,4 @@
+planned: a (survey, lead done), exit: /swarm-dev:plan-epic a
+planned: b (survey, lead done), exit: /swarm-dev:plan-epic b
+planned: c (survey, critic done), exit: /swarm-dev:plan-epic c
+plan-missing: d lead ended without its output, exit: /swarm-dev:plan-epic d (it starts that agent again)

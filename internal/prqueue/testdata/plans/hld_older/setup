@@ -1,0 +1,5 @@
+f 0 proj/docs/hld/h.md x
+f 3600 proj/.swarm/h/base-rev 0123abc\n
+f 0 proj/.swarm/state/plan-h w:p3 survey-code\nw:p4 hld-lead\n
+f 0 proj/.swarm/h/survey-code.json {"summary":"s","facts":[]}\n
+f 7200 proj/.swarm/h/hld-lead.json {"epics":[]}\n

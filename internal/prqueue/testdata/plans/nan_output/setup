@@ -1,0 +1,4 @@
+f 3600 proj/docs/epics/e.md x
+f 0 proj/.swarm/state/scope-e w:p1 survey-e\nw:p2 critic\n
+f 0 proj/.swarm/e/survey.json {"summary":"s","facts":[]}\n
+f 0 proj/.swarm/e/critic.json {"score": NaN, "max": Infinity, "min": -Infinity}\n

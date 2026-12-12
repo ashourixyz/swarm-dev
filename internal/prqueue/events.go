@@ -2,8 +2,8 @@ package prqueue
 
 // The lead's merges file, rule for rule from bin/lib/lifecycle.sh's lead_events and lead_merged:
 // the build starts and merges events.tsv gained since the last poll, folded into the merges file
-// (Events), and which of a list of stories counts as merged by that file (Merged). cmd/swarm/lead_heads.go's
-// entries run them, and bash's copies are gone.
+// (Events), and which of a list of stories counts as merged by that file (Merged). Nothing runs
+// them yet: bash's own copies stand until the lead's queue moves to Go.
 
 import (
 	"bytes"

@@ -1,0 +1,8 @@
+f 60 proj/docs/epics/e.md x
+d 3600 proj-wt/_board-scope-e
+f 0 proj/.swarm/state/scope-e w:p1 survey-e\n
+f 0 proj/.swarm/e/survey.json {}\n
+f 1800 proj/.swarm/e/started/split-critic-e 
+f 3600 proj/docs/epics/f.md x
+f 0 proj/.swarm/state/scope-f w:p2 split-critic-f\n
+f 0 proj/.swarm/f/split-critic.json {}\n
