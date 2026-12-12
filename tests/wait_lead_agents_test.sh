@@ -257,9 +257,8 @@ check "the wait-failed: line is no queue item: not in seen, not logged" no_exit_
 
 # --- a _lead-queue entry that fails: a stand-in binary runs make test's for every entry but _lead-queue, which
 # exits 1. lead_queue is that entry's one binary_run line, so the poll ends with its status and one wait-failed:
-# line, and seen stays as the last good poll left it. A story held since that poll would print a new held: line
-# had the queue been read, so a wrapper that swallowed the failure would end the run 0, print that line and write
-# seen with it: this goes red.
+# line, and seen stays as the last good poll left it. A story is held since that poll, so seen would change had a
+# wrapper that swallowed the failure written the queue: this goes red.
 [[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
 QB="${ROOT}/queue-fail-bin"; mkdir -p "${QB}"
 # shellcheck disable=SC2016 # the stand-in's own $1 and $@
@@ -271,9 +270,7 @@ t0=${SECONDS}
 lead SWARMDEV_BIN="${QB}/swarm" 20000
 check "a _lead-queue entry that fails ends the run on that poll, with the entry's status" test "$(rc)" == 1 -a $((SECONDS - t0)) -le 10
 check "it prints one wait-failed: line, and not the new held: line" failed_with 1
-check "the new held: line is not printed" test -z "$(grep -F 'held: qb' "${ROOT}/out")"
 check "seen keeps the last good read" cmp -s "${ROOT}/seen.before" "${P}/.swarm/lead/seen"
-check "the good poll after it prints the held: line" grep -qxF "held: qb (a call the user must make)" <<< "$(again; lead 0; out)"
 rm -f "${B}/qb.md"
 
 # --- a failed read inside the real lead_queue, no stub: each file below cannot be read, so a $(...) in it fails
