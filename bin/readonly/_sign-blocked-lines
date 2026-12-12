@@ -1,0 +1,1 @@
+_sign-blocked-lines writes nothing: it reads events.tsv, the lead's seen file, the tab records and the board, and asks git, with no optional locks, for each blocked builder's status and last commit
