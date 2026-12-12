@@ -1157,7 +1157,7 @@ When it marks nothing, it prints `not marked ready: <PR URL> is left as it is, a
 It marks nothing while a review bot's thread on the PR is unresolved or its threads cannot be read (§ Review bots' threads), and exits 1 then, as for a file that is no pass.
 Exit 5 means the PR's head moved since the review: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
 When `review` takes it, the agent runs `_pr-ready` once more, which then finds the `base-accepted` line and marks the PR ready.
-Exit 1 means the findings file is missing, unreadable or no pass, or the PR is not open: the agent hands nothing on and sends its conductor a stop note.
+Exit 1 means the findings file is missing, unreadable or no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be read: the agent hands nothing on and sends its conductor a stop note.
 Exit 3 means a read of the PR or `gh pr ready` failed after the findings file passed, and the agent runs it once more.
 `swarm.sh merge` marks a draft ready itself once its checks have passed, since `gh pr merge` refuses a draft.
 It then stops, and the merge comes in its next run ([reference-merging.md § Merging](reference-merging.md#merging)).
