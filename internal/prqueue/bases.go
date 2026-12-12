@@ -286,7 +286,7 @@ func (r BaseReads) basesFailed(m *Memory, key, what string) {
 	n++
 	m.BaseFails = basesDrop(m.BaseFails, key) + "\n" + key + basesFailSep + strconv.Itoa(n)
 	if n == r.WarnAfter {
-		fmt.Fprintf(r.Stderr, basesWarn, what, n)
+		_, _ = fmt.Fprintf(r.Stderr, basesWarn, what, n)
 	}
 }
 
