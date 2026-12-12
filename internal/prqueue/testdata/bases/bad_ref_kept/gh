@@ -1,0 +1,4 @@
+0 answers/badref.txt api --jq .default_branch repos/o/proj
+0 answers/B.txt api --jq .sha repos/o/svc/commits/main
+0 answers/green.json api --paginate repos/o/svc/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/check-runs?per_page=100
+0 answers/nostatus.json api --paginate repos/o/svc/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/status?per_page=100

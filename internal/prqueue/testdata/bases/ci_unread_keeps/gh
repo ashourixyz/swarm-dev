@@ -1,0 +1,4 @@
+0 answers/B.txt api --jq .sha repos/o/proj/commits/main
+1 - api --paginate repos/o/proj/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/check-runs?per_page=100
+0 answers/C.txt api --jq .sha repos/o/svc/commits/main
+1 - api --paginate repos/o/svc/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100

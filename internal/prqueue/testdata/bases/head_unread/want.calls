@@ -1,0 +1,1 @@
+api --jq .sha repos/o/proj/commits/main

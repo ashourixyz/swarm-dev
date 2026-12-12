@@ -1,0 +1,4 @@
+0 answers/A.txt api --jq .sha repos/o/proj/commits/main
+0 answers/B.txt api --jq .sha repos/o/svc/commits/main
+0 answers/green.json api --paginate repos/o/svc/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/check-runs?per_page=100
+0 answers/nostatus.json api --paginate repos/o/svc/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/status?per_page=100

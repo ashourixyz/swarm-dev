@@ -1,0 +1,5 @@
+api --paginate --jq .[].ref repos/o/proj/git/matching-refs/heads/dev
+api --paginate --jq .[].ref repos/o/proj/git/matching-refs/heads/main
+api --jq .sha repos/o/proj/commits/main
+api --paginate repos/o/proj/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100
+api --paginate repos/o/proj/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100

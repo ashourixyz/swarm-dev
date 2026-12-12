@@ -1,0 +1,3 @@
+0 answers/C.txt api --jq .sha repos/o/red/commits/main
+0 answers/green.json api --paginate repos/o/red/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100
+0 answers/nostatus.json api --paginate repos/o/red/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100

@@ -1,0 +1,1 @@
+warning: wait --lead could not read CI on main of o/proj on 3 heads passes in a row (gh failed or timed out), so its main-red: line stands as last seen and no new one comes: check gh auth status, that gh can see the repo, and base_branches
