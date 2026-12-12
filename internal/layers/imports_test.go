@@ -27,7 +27,8 @@ var allowedStd = []string{
 // is wiring, named by its slash path relative to the root.
 const (
 	// bridgeFile is cmd/swarm's bridge, which runs a form of a ported command that is still bash
-	// through bin/swarm.sh. It goes when the last bash form does.
+	// through bin/swarm.sh, and starts the binary's own detached _report-read form. It goes when the
+	// last bash form does, and the detached start then needs a file of its own.
 	bridgeFile = "cmd/swarm/bridge.go"
 	// signalsFile catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its
 	// stop runs. It also gives the bridge's bounded form its process group and the group kill.

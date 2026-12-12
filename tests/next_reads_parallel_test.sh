@@ -9,13 +9,21 @@
 # queued list. A stalled list of the user's own PRs holds none of the queued: lines: r1's green,
 # mergeable PR is still queued. The cache is on here (test_helpers turns it
 # off for every other test).
+# A list cut at the deadline still lands in the cache: r1's list takes MID seconds, past a short
+# deadline, so the first next cuts it and ends without waiting for it, and its read runs on, detached,
+# and keeps its answer once it ends. A second next within 90 s prints r1's queued: line and asks gh for
+# no list at all. With .swarm/repo-names empty, r1's origin and list are read as one chain. The list of
+# the user's own PRs, when it alone is slow, is cut and kept the same way.
 # Timing holds on a loaded machine: a first run with every list fast measures what next takes besides
 # the lists (BASE), and each deadline below adds BASE to its own, so 30 s is the 30 s the lists get. One
 # after another they would need over 50 s of it.
 # gh, herdr and claude are stubs on PATH. gh logs each call to gh.log. A file slow-<repo> in ROOT
-# makes that repo's PR list sleep SLEEP, past any deadline here; slow-unlisted does that to the list of
-# the user's own PRs; fast makes every list answer at once; pr-r1 gives r1 one open, mergeable PR, #1
-# on story/s1 at SHA, whose one check run passed 40 and a half minutes before gh is asked.
+# makes that repo's PR list sleep SLEEP, past any deadline here; mid-<repo> makes it sleep MID;
+# slow-unlisted and mid-unlisted do those to the list of the user's own PRs; fast makes every other list answer at once;
+# pr-r1 gives r1 one open, mergeable PR, #1 on story/s1 at SHA, whose one check run passed 40 and a half
+# minutes before gh is asked.
+# A read cut at a deadline runs on in a detached copy of the binary, outside the test's process group,
+# so stop_fills ends each copy of this test's, and its gh stub's group, between sections and at exit.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -24,7 +32,7 @@ SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-trap 'stop_test_group; rm -rf "${ROOT}"' EXIT
+trap 'stop_fills; stop_test_group; rm -rf "${ROOT}"' EXIT
 export HOME="${ROOT}/home" TMPDIR="${ROOT}/tmp" CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root
 mkdir -p "${HOME}" "${TMPDIR}" "${ROOT}/bin" "${ROOT}/repos"
 cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${ROOT}/bin/claude"
@@ -35,9 +43,10 @@ CACHE_AGE=91     # how old the second run's answers are made: past the 90 s they
 LIMIT=30         # the default deadline the ten slow lists must fit in, read at once
 CUT_LIMIT=10     # the cut run's deadline, past what the fast lists take
 SLEEP=120        # a slow read: past every deadline here
+MID=40           # a read past the cut run's deadline that still ends within the cache's 90 s
 SHA=1111111111111111111111111111111111111111
 
-printf '#!/bin/sh\nF="%s"\nPR_SLEEP=%s\nSLEEP=%s\nSHA=%s\n' "${ROOT}" "${PR_SLEEP}" "${SLEEP}" "${SHA}" > "${ROOT}/bin/gh"
+printf '#!/bin/sh\nF="%s"\nPR_SLEEP=%s\nSLEEP=%s\nMID=%s\nSHA=%s\n' "${ROOT}" "${PR_SLEEP}" "${SLEEP}" "${MID}" "${SHA}" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'EOF'
 echo "$*" >> "$F/gh.log"
 path=""; for a in "$@"; do case "$a" in repos/*) path="${a%%\?*}" ;; esac; done
@@ -51,10 +60,12 @@ case "$1 $2" in
   "repo view") echo "o/${3##*/}"; exit 0 ;;
   "pr list")
     case " $* " in
-      *" --author @me "*) [ ! -f "$F/slow-unlisted" ] || sleep "$SLEEP"; echo '[]'; exit 0 ;;
+      *" --author @me "*)
+        if [ -f "$F/slow-unlisted" ]; then sleep "$SLEEP"; elif [ -f "$F/mid-unlisted" ]; then sleep "$MID"; fi
+        echo '[]'; exit 0 ;;
     esac
     r="$4"; r="${r#o/}"
-    if [ -f "$F/slow-$r" ]; then sleep "$SLEEP"; elif [ ! -f "$F/fast" ]; then sleep "$PR_SLEEP"; fi
+    if [ -f "$F/slow-$r" ]; then sleep "$SLEEP"; elif [ -f "$F/mid-$r" ]; then sleep "$MID"; elif [ ! -f "$F/fast" ]; then sleep "$PR_SLEEP"; fi
     [ ! -f "$F/pr-$r" ] || echo "1 $SHA story/s1"
     exit 0 ;;
 esac
@@ -86,6 +97,13 @@ for i in $(seq 1 "${REPOS}"); do
 done
 touch "${p}/.swarm/briefs/conduct-e1.md"; echo "w:7 conduct-e1" > "${p}/.swarm/state/tab"
 
+# stop_fills — end every detached read this test's next runs left going: each gh stub's process group
+# (the binary starts gh in a group of its own), then each copy reading into this project's cache.
+stop_fills() {
+  local pid
+  for pid in $(pgrep -f -- "${ROOT}/bin/gh" || true); do kill -- "-${pid}" 2>/dev/null || kill "${pid}" 2>/dev/null || true; done
+  for pid in $(pgrep -f -- "--fill ${ROOT}/" || true); do kill "${pid}" 2>/dev/null || true; done
+}
 check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
 }
@@ -156,7 +174,7 @@ check "a cut queued read: r1's green PR, ahead of r3, is still queued" \
 
 # --- The user's own PR list stalls past the deadline; r1 has a green, mergeable PR. Its queued: line
 # is still worked out, as the stalled read holds no repo's lines.
-rm -rf "${p}/.swarm/report-cache"; touch "${ROOT}/fast" "${ROOT}/slow-unlisted" "${ROOT}/pr-r1"
+stop_fills; rm -rf "${p}/.swarm/report-cache"; touch "${ROOT}/fast" "${ROOT}/slow-unlisted" "${ROOT}/pr-r1"
 nextrun "${CUT}"
 rm "${ROOT}/fast" "${ROOT}/slow-unlisted" "${ROOT}/pr-r1"
 check "a stalled unlisted read: r1's green PR is still queued" \
@@ -164,6 +182,43 @@ check "a stalled unlisted read: r1's green PR is still queued" \
 check "a stalled unlisted read: no repo's queued lines are said to be unchecked" "(none)" "$(line '^not checked')"
 check "a stalled unlisted read: the unlisted section says it was not checked" \
   "unlisted: not checked: open PRs of yours that no story or epic lists (gh pr list cut at ${CUT} s)" "$(line '^unlisted: ')"
+
+# --- r1's list, with its green, mergeable PR, takes MID seconds, past the deadline; the rest answer at
+# once. The first next cuts it and ends before it does; the read runs on and keeps its answer; and a
+# second next within 90 s prints r1's queued: line with no list call. With no name kept for r1's
+# origin, the prefetch reads its origin and its list as one chain.
+stop_fills; rm -rf "${p}/.swarm/report-cache" "${p}/.swarm/repo-names"; touch "${ROOT}/fast" "${ROOT}/mid-r1" "${ROOT}/pr-r1"
+nextrun "${CUT}"
+check "a ${MID} s list: the first next cuts r1's list and says so" \
+  "not checked: o/r1's open PRs waiting for a review (gh pr list cut at ${CUT} s) (conduct-e1)" "$(line 'o/r1')"
+check "a ${MID} s list: the first next ends before the list does" "in time" "$( (( TOOK < MID )) && echo "in time" || echo "${TOOK} s, not under ${MID} s")"
+# kept <text> — the report cache's entries that hold <text>, by name.
+kept() { grep -l -- "$1" "${p}/.swarm/report-cache/"*.json 2>/dev/null || true; }
+for _ in $(seq 1 $(( MID + 30 ))); do [[ -z "$(kept '"-R", "o/r1"')" ]] || break; sleep 1; done
+check "a ${MID} s list cut at the deadline: its answer lands in the cache" "1" "$(kept '"-R", "o/r1"' | grep -c . || true)"
+rm "${ROOT}/mid-r1"
+nextrun
+rm "${ROOT}/fast" "${ROOT}/pr-r1"
+check "a ${MID} s list cut at the deadline: a second next within 90 s asks gh for no PR list" "" "$(lists)"
+check "a ${MID} s list cut at the deadline: a second next within 90 s prints r1's queued: line" \
+  "queued: o/r1 #1 story/s1 green 40m with no review on 1111111 (conduct-e1)" "$(line '^queued: ')"
+
+# --- The list of the user's own PRs takes MID seconds, and every other list answers at once, so next
+# starts that read before its deadline, which cuts it. The read runs on and keeps its answer, and a
+# second next within 90 s asks gh for no list of the user's PRs and says nothing was not checked.
+stop_fills; rm -rf "${p}/.swarm/report-cache"; touch "${ROOT}/fast" "${ROOT}/mid-unlisted"
+nextrun "${CUT}"
+check "a ${MID} s list of your own PRs: the first next cuts it and says so" \
+  "unlisted: not checked: open PRs of yours that no story or epic lists (gh pr list cut at ${CUT} s)" "$(line '^unlisted: ')"
+for _ in $(seq 1 $(( MID + 30 ))); do [[ -z "$(kept '"@me"')" ]] || break; sleep 1; done
+check "a ${MID} s list of your own PRs cut at the deadline: its answer lands in the cache" "1" "$(kept '"@me"' | grep -c . || true)"
+rm "${ROOT}/mid-unlisted"
+nextrun
+rm "${ROOT}/fast"
+check "a ${MID} s list of your own PRs cut at the deadline: a second next within 90 s asks gh for no list of your PRs" \
+  "0" "$(grep -c -- '--author @me' "${ROOT}/gh.log" || true)"
+check "a ${MID} s list of your own PRs cut at the deadline: a second next within 90 s says nothing was not checked" \
+  "(none)" "$(line 'not checked')"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failure(s)"; exit 1; fi
 echo "all passed"
