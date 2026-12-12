@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""scripts/lint [file...] — the repo's lints: vacuous-test and grep-q-pipe over shell test files and
-python-clock over Python files (tests/*.sh and bin/lib/*.py by default; a file ending in .py gets
-python-clock, any other the two shell lints); make check runs it. It prints file:line: and the problem
-for each finding, and exits 1 when there is one.
+"""scripts/lint [file...] — the repo's lints: vacuous-test, grep-q-pipe and quote-in-comment over shell
+test files, quote-in-comment alone over bin/'s shell files, and python-clock over Python files
+(tests/*.sh, bin/swarm.sh, bin/lib/*.sh, bin/gh-shim/gh and bin/lib/*.py by default; a file ending in
+.py gets python-clock, another file under this repo's bin/ quote-in-comment, any other the three shell
+lints); make check runs it. It prints file:line: and the problem for each finding, and exits 1 when
+there is one.
 
 vacuous-test: JSON a test feeds to a hook or helper must parse, or the code it meant to exercise never
 runs and the test passes anyway (#515: a stray \\} in a hook input). Each quoted shell word and each
@@ -26,6 +28,21 @@ send grep's output to /dev/null, so grep reads to the end. A line that only quot
 doc's text a test checks for) says so in a comment on its line (or the heredoc's <<), e.g.
 "# grep-q-pipe: ok, a brief's text".
 
+quote-in-comment: a ' in a comment can end a quote that bash -n and shellcheck never see (PRs 1600,
+1820 and 1828). Inside a single-quoted program (perl -e '...', awk '...', bash -c '...') a comment is the
+program's text, so its ' ends the quote and the shell reads the rest of the program as words of its own:
+a multi-line '...' that ends inside a comment of the program is a finding there (a # at its line's
+start, or after a blank or a ; and past no open " of the program's), and so is a one-line '...' that
+does with a letter glued on after it ('{ # it's); a '"'"' or '\\'' there writes a ' on purpose and
+passes. macOS's bash 3.2 does not know comments while it looks for the ) of a $( or <(, so a ' in a
+comment inside a multi-line $( ) or <( ) (>( too) is a finding: in a "$( )" the parse fails, in a <( )
+the block fails as it runs, and in a bare $( ) it works only until someone quotes it. A ${...}'s inside
+is read too, for a $( ) in a default; a here-string, and a << in $(( )) or (( )), is no heredoc. A
+quoted heredoc's body is read as shell of its own, as grep-q-pipe reads it, since a stub's is (the gh
+shim's perl -e of PR 1600 is one); an unquoted one only for its $( ) and ${ }, which bash runs. A
+comment that must keep its ' says so at its line's end, e.g. "# quote-in-comment: ok, the fixture
+reads it", and a heredoc that is data (a fixture, an awk or Python program) says so on its << line.
+
 python-clock: bin/lib's Python reads now and today only through bin/lib/clock.py, which SWARM_DASH_NOW
 fixes, so a test can pin the day (#854, #586: a helper's own date.today() moved a CI week
 when a run crossed midnight). A date.today(), datetime.today(), datetime.now() or datetime.utcnow()
@@ -41,6 +58,23 @@ import sys
 OK_MARK = "vacuous-test: ok"
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir)
 PIPE_OK_MARK = "grep-q-pipe: ok"
+QUOTE_OK_MARK = "quote-in-comment: ok"
+BIN = os.path.realpath(os.path.join(REPO, "bin"))
+# What the lint reads with no file named: the tests, bin/'s shell files and bin/lib's Python.
+DEFAULT_FILES = (("tests", "*.sh"), ("bin", "swarm.sh"), ("bin", "lib", "*.sh"), ("bin", "gh-shim", "gh"),
+                 ("bin", "lib", "*.py"))
+SUBSTITUTIONS = ("$(", "<(")   # <( stands for >( too
+UNQUOTED_BODY = "<<"   # the frame of an unquoted heredoc body, whose $( ) and ${ } bash expands
+# A comment in a program's line: a # at the line's start or after a blank, a ; or the program's opening '.
+PROGRAM_COMMENT = re.compile(r"(?:^|(?<=[ \t;']))#", re.MULTILINE)   # the ' a program opens with too
+# A heredoc's << and - and its whole delimiter word as written (END-DOC, not END; 'EOF', \EOF, E"OF").
+HEREDOC_WORD = re.compile(r'''<<(-?)[ \t]*((?:[^\s'"`;&|()<>\\]|\\.|'[^'\n]*'|"[^"\n]*")+)''')
+QUOTING = re.compile(r'''\\(.)|['"]''')   # what bash takes off a delimiter word: its quotes and \'s
+ESCAPED_QUOTE = ("'\"'\"'", "'\\''")   # '"'"' and '\'': a ' a program's text holds on purpose
+CASE_WORD = re.compile(r'case(?=[ \t])')
+ESAC_WORD = re.compile(r'esac(?=[\s;&|)]|$)')
+# Where a command starts: the text before it on its line is blank, or ends in an operator or a keyword.
+COMMAND_START = re.compile(r'(^|[;&|({]|\b(then|do|else))[ \t]*\Z', re.MULTILINE)
 # A pipe (not ||, nor >|), a line break or \ continuation after it, then grep.
 GREP_PIPE = re.compile(r'(?<![|>])\|&?(?!\|)(?:\s|\\\n)*[ef]?grep(?=\s)')
 # One shell word: quoted parts and bare characters run together; an operator or an unclosed " ends it.
@@ -459,8 +493,195 @@ def grep_q_pipes(path, text):
     return out
 
 
+def quote_comments(text, spans, first_line=1, expanded=False):
+    """The (line, where) of each comment in shell text that holds a ' inside a quoted program or a
+    substitution: where is "'" for a multi-line single-quoted string that ends inside a comment of its
+    program (the comment's ' closed it), or the "$(" or "<(" the comment sits in. A ${...} is walked
+    as bash reads it, for a $( ) in a default. A quoted heredoc's body is read as shell of its own, as
+    a stub's is (grep-q-pipe reads it so too); an unquoted one is read for its $( ) and ${ }, which bash
+    expands. Each body is read alone, up to its delimiter line, so a ' in data never runs past it, and
+    adds to spans its (first line, last line, the line of its <<). first_line: the file line text starts
+    on; expanded: text is an unquoted body."""
+    out, i, n, pending = [], 0, len(text), []
+    stack = [UNQUOTED_BODY] if expanded else []
+
+    def line_at(pos):
+        return first_line + text.count("\n", 0, pos)
+
+    while i < n:
+        c, top = text[i], stack[-1] if stack else None
+        if top == UNQUOTED_BODY:
+            i = expanded_step(text, i, stack)
+            continue
+        if top in ("((", "a("):   # arithmetic, and a ( in it: a << is a shift, and no comment starts
+            if top == "((" and text.startswith("))", i):
+                stack.pop()
+                i += 1
+            elif text.startswith("$(", i) and not text.startswith("$((", i):
+                stack.append("$(")
+                i += 1
+            elif c == "(":
+                stack.append("a(")
+            elif c == ")":
+                stack.pop()
+            i += 1
+            continue
+        if top in ('"', "${", '"${'):   # a "...", or a ${...}: no comment starts in it
+            if c == "\\":
+                i += 1
+            elif c == '"' and top == '"':
+                stack.pop()
+            elif c == '"':
+                stack.append('"')
+            elif c == "}" and top != '"':
+                stack.pop()
+            elif text.startswith("${", i):
+                stack.append('"${' if top != "${" else "${")
+                i += 1
+            elif text.startswith("$((", i):
+                stack.append("((")
+                i += 2
+            elif text.startswith("$(", i):
+                stack.append("$(")
+                i += 1
+            elif c == "'" and top == "${":   # a quote in a bare ${...}; in a "${...}" a ' is text
+                end = text.find("'", i + 1)
+                i = n if end < 0 else end
+            elif top == "${" and text[i:i + 2] in ("<(", ">("):   # a bare default's <( ) runs, as $( ) does
+                stack.append("<(")
+                i += 1
+            elif c == "`":   # a `...` runs: read as shell
+                stack.append("`")
+            i += 1
+            continue
+        if c == "\\":
+            i += 2
+            continue
+        if c == "#" and (i == 0 or text[i - 1] in " \t\n;|&()"):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            sub = next((f for f in reversed(stack) if f in SUBSTITUTIONS), None)
+            if sub and "'" in text[i:end]:
+                out.append((line_at(i), sub))
+            i = end
+            continue
+        if c == "'" and text[i - 1:i] == "$":
+            i = skip_ansi_c(text, i + 1)
+        elif c == "'":
+            end = text.find("'", i + 1)
+            if end < 0:
+                break
+            line_start = text.rfind("\n", 0, end) + 1
+            if line_start > i and in_program_comment(text, line_start, end):
+                out.append((line_at(end), "'"))
+            elif line_start < i and text[end + 1:end + 2].isalpha() and in_program_comment(text, i + 1, end):
+                out.append((line_at(end), "'"))   # '{ # it's: a word glued on, the rest of the program
+            i = end + 1
+        elif c == '"':
+            stack.append('"')
+            i += 1
+        elif text.startswith("${", i):
+            stack.append("${")
+            i += 2
+        elif c == "`":   # a `...` runs: read as shell, to its closing `
+            if top == "`":
+                stack.pop()
+            else:
+                stack.append("`")
+            i += 1
+        elif text.startswith("$((", i) or text.startswith("((", i):
+            stack.append("((")
+            i += 3 if c == "$" else 2
+        elif text[i:i + 2] in ("$(", "<(", ">("):
+            stack.append("$(" if c == "$" else "<(")
+            i += 2
+        elif c in "()" and top == "case":   # a pattern's ) or (, or a subshell in a branch: none nests
+            i += 1
+        elif c == "(":
+            stack.append("(")
+            i += 1
+        elif c == ")":
+            if stack and top not in (UNQUOTED_BODY, "`"):   # a ) in a body or a `...` does not end it
+                stack.pop()
+            i += 1
+        elif CASE_WORD.match(text, i) and COMMAND_START.search(text, text.rfind("\n", 0, i) + 1, i):
+            stack.append("case")
+            i += 4
+        elif top == "case" and ESAC_WORD.match(text, i) and COMMAND_START.search(text, text.rfind("\n", 0, i) + 1, i):
+            stack.pop()
+            i += 4
+        elif text.startswith("<<<", i):   # a here-string, not a heredoc's <<
+            i += 3
+        elif text.startswith("<<", i) and HEREDOC_WORD.match(text, i):
+            m = HEREDOC_WORD.match(text, i)   # a quote or a \ anywhere in the word: a body bash expands nothing in
+            word = m.group(2)
+            quoted, delim = word != QUOTING.sub("", word), QUOTING.sub(lambda q: q.group(1) or "", word)
+            pending.append((len(stack), m.group(1) == "-", quoted, delim, line_at(i)))
+            i = m.end()
+        elif c == "\n" and pending and len(stack) <= pending[0][0]:   # not a line break in a $( ) after the <<
+            i += 1
+            for _, strip_tabs, quoted, delim, opener in pending:   # each body, then its delimiter line
+                body_at = i
+                while i < n:
+                    end = text.find("\n", i)
+                    end = n if end < 0 else end
+                    if (text[i:end].lstrip("\t") if strip_tabs else text[i:end]) == delim:
+                        break
+                    i = end + 1
+                body, first = text[body_at:i], line_at(body_at)
+                spans.append((first, first + body.count("\n") - 1, opener))
+                out.extend(quote_comments(body, spans, first, not quoted))
+                end = text.find("\n", i)
+                i = n if end < 0 else end + 1
+            pending = []
+        else:
+            i += 1
+    return out
+
+
+def expanded_step(text, i, stack):
+    """One step through the unquoted heredoc body on top of stack, from text[i]; the index it reaches.
+    Its text is data, but bash expands each $( ), $(( )) and ${ } in it, so each is pushed to be read
+    as bash reads it."""
+    if text[i] == "\\":
+        return i + 2
+    for opener, frame in (("$((", "(("), ("$(", "$("), ("${", '"${')):
+        if text.startswith(opener, i):
+            stack.append(frame)
+            return i + len(opener)
+    return i + 1
+
+
+def in_program_comment(text, line_start, end):
+    """Whether the ' at text[end], which closes a single-quoted string, sits in a comment of the
+    program that starts at line_start (one past no open " of the program's own, a \\" being none), and
+    is no '"'"' or '\\'' that writes a ' on purpose."""
+    if text.startswith(ESCAPED_QUOTE, end):
+        return False
+    return any(re.sub(r'\\.', "", text[line_start:m.start()]).count('"') % 2 == 0
+               for m in PROGRAM_COMMENT.finditer(text, line_start, end))
+
+
+def quote_comment_findings(path, text):
+    """The quote-in-comment findings in one file's text, each 'path:line: message', at the comment's line."""
+    lines, spans, out = text.split("\n"), [], []
+    for at, where in quote_comments(text, spans):
+        marked = [at] + [opener for first, last, opener in spans if first <= at <= last]
+        if any(QUOTE_OK_MARK in lines[k - 1].lower() for k in marked):
+            continue
+        if where == "'":
+            why = ("the ' in this comment ends the single-quoted program it sits in (perl -e, awk, bash -c),"
+                   " so the shell reads the rest of the program as its own words")
+        else:
+            why = (f"a ' in a comment inside a multi-line {where} ) can break macOS's bash 3.2, which reads it as"
+                   f" a quote in a \"$( )\" (the parse fails) and a <( ) (the block fails as it runs)")
+        out.append(f"{path}:{at}: quote-in-comment: {why}; write the comment with no '")
+    return out
+
+
 def lint_file(path):
-    """The findings in one file, vacuous-test's then grep-q-pipe's, each 'path:line: message'."""
+    """The findings in one file, vacuous-test's, grep-q-pipe's then quote-in-comment's, each
+    'path:line: message'."""
     with open(path, encoding="utf-8", errors="replace") as f:
         text = f.read()
     file_lines, found, out = text.split("\n"), [], []
@@ -478,7 +699,7 @@ def lint_file(path):
                 shown = value.replace(MARK, "0").strip().replace("\n", " ")
                 shown = shown if len(shown) <= SHOWN else shown[:SHOWN] + "..."
                 out.append(f"{path}:{start + bad[0] - 1}: vacuous-test: invalid JSON ({bad[1]}): {shown}")
-    return out + grep_q_pipes(path, text)
+    return out + grep_q_pipes(path, text) + quote_comment_findings(path, text)
 
 
 CLOCK_HELPER = os.path.join(REPO, "bin", "lib", "clock.py")
@@ -537,18 +758,36 @@ def lint_python(path):
     return sorted(out, key=lambda f: int(f.split(":")[1]))
 
 
+def lint_code(path):
+    """The quote-in-comment findings in one of bin/'s shell files, the only shell lint code gets: the
+    other two are about what a test feeds and pipes."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return quote_comment_findings(path, f.read())
+
+
+def lint_one(path):
+    """The findings in one file, by its kind: Python, a shell file under this repo's bin/, or a test's."""
+    if path.endswith(".py"):
+        return lint_python(path)
+    if os.path.realpath(path).startswith(BIN + os.sep):
+        return lint_code(path)
+    return lint_file(path)
+
+
 def main(argv):
-    paths = argv or sorted(os.path.relpath(p) for g in (("tests", "*.sh"), ("bin", "lib", "*.py"))
-                           for p in glob.glob(os.path.join(REPO, *g)))
-    findings = [f for p in paths for f in (lint_python(p) if p.endswith(".py") else lint_file(p))]
+    paths = argv or sorted(os.path.relpath(p) for g in DEFAULT_FILES for p in glob.glob(os.path.join(REPO, *g)))
+    findings = [f for p in paths for f in lint_one(p)]
     for f in findings:
         print(f)
     if findings:
-        # The shell lints' hint, when a shell file has a finding; python-clock's line says its own fix.
-        hint = (f"; a word that is not JSON on purpose says so in a comment on its line: # {OK_MARK}, <why>;"
-                f" a line that only quotes a grep -q pipe: # {PIPE_OK_MARK}, <why>"
-                if any(": python-clock: " not in f for f in findings) else "")
-        print(f"lint: {len(findings)} finding(s){hint}")
+        # Each shell lint's way out, when it has a finding; python-clock's line says its own fix.
+        hints = []
+        if any(f": {k}: " in f for f in findings for k in ("vacuous-test", "grep-q-pipe")):
+            hints.append(f"a word that is not JSON on purpose says so in a comment on its line: # {OK_MARK}, <why>;"
+                         f" a line that only quotes a grep -q pipe: # {PIPE_OK_MARK}, <why>")
+        if any(": quote-in-comment: " in f for f in findings):
+            hints.append(f"a comment that must keep its ' (one a fixture reads): # {QUOTE_OK_MARK}, <why>")
+        print(f"lint: {len(findings)} finding(s)" + "".join("; " + h for h in hints))
         return 1
     return 0
 
