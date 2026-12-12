@@ -20,6 +20,7 @@ package next
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
@@ -200,6 +201,43 @@ func (d HoldsDeps) AgentWorkLeft(epic string) (bool, error) {
 func (d HoldsDeps) AgentWorkCount(epic string) (int, error) {
 	r := d.holdRun()
 	return r.workLeft(epic, true), r.joined()
+}
+
+// ReviewStories is a "<slug> <epic>" line, - for no epic, as BoardReady gives them, for each story in
+// review that a review agent has still to act on (AgentWorkLeft's review rule, ReviewAgentOwns), in
+// board order. Only an active epic's stories and the backlog's count, of a kind an agent builds, and
+// no fix-main story with no epic: its owner's conductor counts it through AgentWorkLeft, and next names
+// it first. A conductor must run for each group named, as only a conductor starts a review agent.
+func (d HoldsDeps) ReviewStories() ([]string, error) {
+	r := d.holdRun()
+	group := map[string]string{}
+	var review []string
+	for _, f := range r.board(readyStories) {
+		if r.fm(f, readyKeyStatus) != readyReview || !r.agentKind(r.fm(f, readyKeyKind)) {
+			continue
+		}
+		e := r.fm(f, readyKeyEpic)
+		switch {
+		case e == "" && strings.HasPrefix(readySlug(f), holdFixMain):
+			continue
+		case e == "":
+			e = readyNoEpic
+		case r.quietFM(r.ready.item(readyEpics, e), readyKeyStatus) != readyActive:
+			continue
+		}
+		group[f] = e
+		review = append(review, f)
+	}
+	var owned, out []string
+	if len(review) > 0 {
+		owned = r.reviewOwns(review)
+	}
+	for _, f := range review {
+		if slices.Contains(owned, f) {
+			out = append(out, readySlug(f)+" "+group[f])
+		}
+	}
+	return out, r.joined()
 }
 
 // FixMainOwner is `fix_main_owner <slug>`: the group (an epic, or - for the backlog) whose conductor

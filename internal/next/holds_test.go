@@ -298,3 +298,37 @@ func holdsTestLines(t *testing.T, name string) []string {
 	}
 	return strings.Fields(string(b))
 }
+
+// TestReviewStories checks ReviewStories on record.sh's board, with three stories more that each own a
+// PR a review agent waits on: one in the backlog, one in a later epic and one a lead story. Under
+// merge = human only the kept and granted stories' epics count; under merge = agent every epic whose
+// review story is owned does. If ReviewStories counts an epic that is not active, a kind no agent
+// builds, a fix-main story with no epic, a story the review rule leaves to the user (several PRs,
+// costs money, a refused merge), or drops the backlog, or gives its stories out of board order, this
+// goes red.
+func TestReviewStories(t *testing.T) {
+	d := holdsTestProject(t)
+	board := d.Graph.Reader.Board
+	for name, fm := range map[string]string{
+		"bl-rev": "status: review\nkind: code\nkept: unreviewed\nprs: [https://github.com/o/r/pull/31]",
+		"lt-rev": "status: review\nkind: code\nepic: e-later\nkept: unreviewed\nprs: [https://github.com/o/r/pull/32]",
+		"ld-rev": "status: review\nkind: lead\nepic: w-ready\nkept: unreviewed\nprs: [https://github.com/o/r/pull/33]",
+	} {
+		if err := os.WriteFile(board+"/stories/"+name+".md", []byte("---\n"+fm+"\n---\n\n# "+name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for merge, want := range map[string][]string{
+		"human": {"bl-rev -", "ra-1 w-rev-again", "rg-1 w-rev-grant", "rk-1 w-rev-kept", "rx-merged w-rev-grant"},
+		"agent": {"bl-rev -", "ra-1 w-rev-again", "rg-1 w-rev-grant", "rk-1 w-rev-kept", "rn-1 w-rev-none", "rx-merged w-rev-grant", "wr-rev w-reopen"},
+	} {
+		d.Merge = merge
+		got, err := d.ReviewStories()
+		if err != nil {
+			t.Errorf("merge = %s: %v", merge, err)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("merge = %s: ReviewStories %q, want %q", merge, got, want)
+		}
+	}
+}

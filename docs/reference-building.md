@@ -1160,6 +1160,7 @@ Under `merge = agent` it refuses while Claude Code's settings have no allow rule
 Print the next step, and why on the lines after it.
 Before the step it prints its front lines from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
 While a conductor works, it also starts a conductor for any ready work that has none (§ Building).
+After any step inside herdr, it also starts one for an active epic, or the backlog, whose story in review waits on a review agent and has no conductor ([§ The lead](reference-lead.md#the-lead)).
 For a conductor that herdr reads done or idle with only its own `swarm.sh` waits live, the why after `wait <conductor>` says it is between turns and that `swarm.sh tell <conductor> note <file>` prompts it.
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
 It reads herdr's agent list once and answers every later agent list from it.

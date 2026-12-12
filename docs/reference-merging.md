@@ -935,7 +935,7 @@ when). When the PR readied no story, it prints `<url> made no story ready`; a co
 start for ready work an earlier PR made. Each group it starts no conductor for, or a board with nothing
 to start, gets a line saying why:
 
-- `no conductor started: no story is ready to build`, when no story on the board is ready.
+- `no conductor started: no story is ready to build`, when no story on the board is ready and none in review waits on a review agent.
 - `no conductor started: only fix-main stories are ready, and swarm.sh next names them first`, when
   the only ready stories are `fix-main` ones.
 - `no conductor started: conduct-<epic> runs already`, for an epic with newly ready stories whose

@@ -213,6 +213,92 @@ func TestConductReadyStartsOnceAndWritesNoEvent(t *testing.T) {
 	}
 }
 
+// conductTestReview is one case of a group in review: a cases.tsv case, ReviewStories' lines, a touch
+// and a ready file in place of the case's, whether ConductReview runs in place of ConductReady, and the lines and
+// starts it must give.
+type conductTestReview struct {
+	name, base string
+	review     []string
+	touch      string
+	ready      string
+	gaps       bool
+	want       []string
+	starts     []string
+}
+
+// TestConductReviewGroups checks that a group whose stories are all in review, waiting on a review
+// agent, gets a conductor when none runs, from ConductReady and from ConductReview, and that one whose
+// conductor runs gets none. If ReviewStories' groups are dropped from either (an epic in review with no
+// conductor waits for ever, as in the v0.31.0 retro), or ConductReview starts a ready group's conductor
+// or a group whose conductor runs, or speaks when herdr cannot list its agents, a case goes red. So
+// does a review story's state file, newer than the group's collected report, read as no change, and a
+// group in review whose own conductor runs stopped named as a stop for the run.
+func TestConductReviewGroups(t *testing.T) {
+	started := "started: conduct-e-start (swarm.sh conduct e-start)"
+	same := "no conductor for epic e-same started: no story or epic changed after <project>/.swarm/conduct-e-same.report.md, so a new one would stop as the last did; read it"
+	newer := "2026-06-01T00:00:01Z swarm/board-state/stories/rv"
+	cases := []conductTestReview{
+		{name: "ready-review-only", base: "none-ready", review: []string{"rv e-start"}, want: []string{started}, starts: []string{"e-start"}},
+		{name: "ready-say-review-only", base: "say-none-ready", review: []string{"rv e-start"}, want: []string{started}, starts: []string{"e-start"}},
+		{name: "ready-review-and-ready", base: "start-works", review: []string{"rv e-start"}, want: []string{started}, starts: []string{"e-start"}},
+		{name: "ready-review-runs", base: "none-ready", review: []string{"rv e-busy"}},
+		{name: "ready-review-outside-herdr", base: "herdr-env-unset", review: []string{"rv e-rev"},
+			want: []string{
+				"no backlog conductor started: no story or epic changed after <project>/.swarm/conduct-backlog.report.md, so a new one would stop as the last did; read it",
+				"no conductor: run swarm.sh conduct e-rev for its stories in review",
+				"no conductor: run swarm.sh conduct e-start for its ready stories",
+				"no conductor: run swarm.sh conduct e-x for its ready stories",
+			}},
+		{name: "ready-review-no-change", base: "none-ready", review: []string{"rv e-same"}, want: []string{same}},
+		{name: "ready-review-state-newer", base: "none-ready", review: []string{"rv e-same"}, touch: newer,
+			want: []string{"started: conduct-e-same (swarm.sh conduct e-same)"}, starts: []string{"e-same"}},
+		{name: "ready-review-own-stopped", base: "stop-stuck", ready: "none", review: []string{"rv e-stuck"}},
+		{name: "review-gap", base: "none-ready", review: []string{"rv e-start"}, gaps: true, want: []string{started}, starts: []string{"e-start"}},
+		{name: "review-gap-leaves-ready", base: "start-works", review: []string{"rv e-busy"}, gaps: true},
+		{name: "review-none", base: "start-works", gaps: true},
+		{name: "review-runs", base: "none-ready", review: []string{"rv e-busy", "rw e-reported"}, gaps: true},
+		{name: "review-herdr-fails", base: "herdr-fails", review: []string{"rv e-start"}, gaps: true},
+		{name: "review-stopped", base: "stop-auth", review: []string{"rv e-start"}, gaps: true,
+			want: []string{"no conductor started: conduct-e-auth stopped on an expired login, which would stop a new one too"}},
+		{name: "review-state-newer", base: "none-ready", review: []string{"rv e-same"}, touch: newer, gaps: true,
+			want: []string{"started: conduct-e-same (swarm.sh conduct e-same)"}, starts: []string{"e-same"}},
+	}
+	all := conductTestCaseMap(t)
+	for _, rc := range cases {
+		c, ok := all[rc.base]
+		if !ok {
+			t.Fatalf("%s: no case %q in cases.tsv", rc.name, rc.base)
+		}
+		if rc.ready != "" {
+			c.ready = rc.ready
+		}
+		touch := c.touch
+		if rc.touch != "" {
+			touch = rc.touch
+		}
+		root := conductTestProject(t, rc.name, touch)
+		var calls []string
+		d := conductTestDeps(t, root, c, &calls)
+		d.ReviewStories = func() ([]string, error) { return rc.review, nil }
+		var lines []string
+		var err error
+		if rc.gaps {
+			lines, _, err = d.ConductReview()
+		} else {
+			lines, _, err = d.ConductReady(conductTestSayOf(c))
+		}
+		if err != nil {
+			t.Errorf("%s: %v", rc.name, err)
+		}
+		for i, l := range lines {
+			lines[i] = strings.ReplaceAll(l, root, conductTestPathMark)
+		}
+		if !slices.Equal(lines, rc.want) || !slices.Equal(calls, rc.starts) {
+			t.Errorf("%s: lines %q and starts %q, want %q and %q", rc.name, lines, calls, rc.want, rc.starts)
+		}
+	}
+}
+
 // conductTestRows reads expected.tsv.
 func conductTestRows(t *testing.T) []conductTestRow {
 	t.Helper()
@@ -411,6 +497,7 @@ func conductTestDeps(t *testing.T, root string, c conductTestCase, calls *[]stri
 			return strings.TrimPrefix(agent, conductPrefix)
 		},
 		BoardReady:    func() ([]string, error) { return ready, nil },
+		ReviewStories: func() ([]string, error) { return nil, nil },
 		OneOffStarted: func(slug string) (bool, error) { return slices.Contains(started, slug), nil },
 		MergeRuleStop: func() (string, bool) { return c.rule, c.rule != conductTestNone && c.rule != "" },
 		Cuts: func() (int, error) {

@@ -218,6 +218,7 @@ Repeat until a step below says stop:
      close a conductor that has not reported, unless the restart rule under "More rules for the
      lead" says to.
 
+     After any step, `next` also starts the conductor of an epic (or the backlog) whose story in review waits on a review agent and has no conductor running, and prints its `started:` line after the why: handle it as below.
      `next` itself starts a conductor for ready work that has none, and prints what it did after
      the why. A `started: <conductor> (swarm.sh conduct <arg>)` line is a conductor now working:
      `wait --until-report` it too. A line that begins `no conductor started:`, `no conductor for epic <e> started:` or

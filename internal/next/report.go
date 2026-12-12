@@ -109,6 +109,9 @@ type ReportDeps struct {
 	Running func() []string
 	// ConductReady is conduct_ready: the lines it printed and its exit code.
 	ConductReady func() ([]string, int)
+	// ConductReview is ConductDeps.ConductReview: the starts for groups in review with no conductor,
+	// its lines and its exit code as ConductReady's.
+	ConductReview func() ([]string, int)
 	// Holds is lead_hold_lines: the lead-hold: lines.
 	Holds func() []string
 	// Unlisted is unlisted_prs (Unlisted, wired to the report's window).
@@ -134,6 +137,9 @@ type ReportDeps struct {
 //   - the step's first two lines: the step and its why;
 //   - after a wait step, or a no-agent step inside herdr while a conductor runs, conduct_ready's lines,
 //     and its warning when it fails (it starts conductors for ready work, so it runs after no other step);
+//   - after any other step inside herdr, ConductReview's lines and its warning when it fails: the starts
+//     for each group with a story in review that a review agent has still to act on and no conductor,
+//     as only a conductor starts that review agent;
 //   - every working conductor's queued: lines, after any step;
 //   - the step's third and later lines;
 //   - the release-held: line, the lead-hold: lines, the unlisted: lines and the skipped line;
@@ -150,9 +156,16 @@ func Report(d ReportDeps) error {
 	step := reportText(st.Lines)
 	queued := reportText(d.Queued())
 	Seen(d.Store, d.SeenFile, d.HerdrEnv, st)
-	if strings.HasPrefix(step, reportWaitStep) ||
-		(strings.HasPrefix(step, reportNoAgentStep) && d.HerdrEnv && reportText(d.Running()) != "") {
-		lines, code := d.ConductReady()
+	start := d.ConductReady
+	if !strings.HasPrefix(step, reportWaitStep) &&
+		!(strings.HasPrefix(step, reportNoAgentStep) && d.HerdrEnv && reportText(d.Running()) != "") {
+		start = nil
+		if d.HerdrEnv {
+			start = d.ConductReview
+		}
+	}
+	if start != nil {
+		lines, code := start()
 		started := reportText(lines)
 		if code != 0 {
 			started = reportJoin(started, reportStartFailed+strconv.Itoa(code)+reportStartFailedEnd)

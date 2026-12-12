@@ -66,7 +66,10 @@ func TestReport(t *testing.T) {
 					}
 					return reportLines(f[5]), rc
 				},
-				Unlisted: reportTestDep(&calls, "unlisted", f[7]),
+				// bash had no such start, so its rows have no column for it: it starts none here, and
+				// TestReportConductReview checks it.
+				ConductReview: func() ([]string, int) { return nil, 0 },
+				Unlisted:      reportTestDep(&calls, "unlisted", f[7]),
 				Skipped: func() string {
 					calls = append(calls, "skipped")
 					return f[8]
@@ -113,6 +116,58 @@ func TestReport(t *testing.T) {
 	}
 }
 
+// TestReportConductReview checks which start runs after which step: ConductReady after a wait step,
+// ConductReview after any other step inside herdr, and neither outside herdr. ConductReview's lines
+// and its warning go after the step's why, as ConductReady's do. If someone drops ConductReview (an
+// epic whose PRs wait on a review agent then gets no conductor after a plan-epic, conduct or collect
+// step), runs it outside herdr or beside ConductReady, or moves its lines, a case goes red.
+func TestReportConductReview(t *testing.T) {
+	why := "the active epic g has no stories yet"
+	started := "started: conduct-e (swarm.sh conduct e)"
+	for _, c := range []struct {
+		name, step string
+		herdr      bool
+		code       int
+		want, runs string
+	}{
+		{name: "plan-epic", step: "plan-epic g", herdr: true, want: "plan-epic g\n" + why + "\n" + started + "\nqueued: q\n", runs: "review"},
+		{name: "start-fails", step: "plan-epic g", herdr: true, code: 1,
+			want: "plan-epic g\n" + why + "\n" + started + "\nwarning: starting conductors for ready work failed (exit 1)\nqueued: q\n", runs: "review"},
+		{name: "wait", step: "wait conduct-a", herdr: true, want: "wait conduct-a\n" + why + "\nready\nqueued: q\n", runs: "ready"},
+		{name: "outside-herdr", step: "plan-epic g", want: "plan-epic g\n" + why + "\nqueued: q\n"},
+	} {
+		var runs []string
+		var out reportTestWriter
+		lines := func() []string { return nil }
+		err := Report(ReportDeps{
+			HerdrEnv: c.herdr,
+			Step:     func() (ReportStep, error) { return ReportStep{Lines: []string{c.step, why}}, nil },
+			Queued:   func() []string { return []string{"queued: q"} },
+			Running:  lines,
+			ConductReady: func() ([]string, int) {
+				runs = append(runs, "ready")
+				return []string{"ready"}, 0
+			},
+			ConductReview: func() ([]string, int) {
+				runs = append(runs, "review")
+				return []string{started}, c.code
+			},
+			Holds: lines, Unlisted: lines,
+			Skipped:    func() string { return "" },
+			Idle:       func(string) []string { return nil },
+			Bottleneck: func(string, []string) []string { return nil },
+			Store:      store.Files{}, SeenFile: filepath.Join(t.TempDir(), "next-seen"),
+			Out: &out,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := out.b.String(); got != c.want || strings.Join(runs, " ") != c.runs {
+			t.Errorf("%s: stdout %q after the starts %q, want %q after %q", c.name, got, runs, c.want, c.runs)
+		}
+	}
+}
+
 // TestReportStepFails checks that a step that fails stops the report before it reads or prints
 // anything more: if someone prints the lines after it anyway, this goes red.
 func TestReportStepFails(t *testing.T) {
@@ -122,11 +177,12 @@ func TestReportStepFails(t *testing.T) {
 	err := Report(ReportDeps{
 		Step:   func() (ReportStep, error) { return ReportStep{}, errors.New("no board") },
 		Queued: other, Running: other, Holds: other, Unlisted: other,
-		ConductReady: func() ([]string, int) { read = true; return nil, 0 },
-		Skipped:      func() string { read = true; return "" },
-		Idle:         func(string) []string { return other() },
-		Bottleneck:   func(string, []string) []string { return other() },
-		Out:          &out,
+		ConductReady:  func() ([]string, int) { read = true; return nil, 0 },
+		ConductReview: func() ([]string, int) { read = true; return nil, 0 },
+		Skipped:       func() string { read = true; return "" },
+		Idle:          func(string) []string { return other() },
+		Bottleneck:    func(string, []string) []string { return other() },
+		Out:           &out,
 	})
 	if err == nil || out.writes != 0 || read {
 		t.Errorf("Report on a failed step: err %v, %d writes, other reads %v; want the error, no write, no read", err, out.writes, read)
