@@ -78,18 +78,6 @@ check "next reads the lead stories' after: values in its own process, with no _r
   "0 0" "$(grep -c '^_reader fm-list after$' "${ROOT}/starts.one" || true) $(grep -c '^_reader fm-list after$' "${ROOT}/starts.two" || true)"
 
 # --- A list read that fails holds what the lists gate.
-# bad_bin <dir> <form>... — a swarm in <dir> that fails each of those _reader forms with a line on
-# stderr and exit 2, as a binary with no such form does, and runs make test's binary for the rest.
-bad_bin() {
-  local d="$1" forms; shift
-  forms="$(printf '"_reader %s"|' "$@")"
-  mkdir -p "${d}"
-  # shellcheck disable=SC2016 # the $1, $2 and $@ are the wrapper script's own
-  printf '#!/bin/sh\ncase "$1 $2" in %s) echo "swarm: _reader $2: made to fail" >&2; exit 2 ;; esac\nexec "%s" "$@"\n' \
-    "${forms%|}" "${SWARMDEV_BIN}" > "${d}/swarm"
-  chmod +x "${d}/swarm"
-}
-bad_bin "${ROOT}/bad" fm-list story-deps
 # plan_board <name> [<front-matter line of e-new>...] — a board whose active epic e-new has no stories:
 # next names it for planning unless a depends_on holds it. e-dep is active with one story, blocked by
 # hand, so it is open and holds an epic that waits on it (dep_holds).
@@ -160,13 +148,26 @@ check "next names e-new for planning when it waits on nothing" "plan-epic e-new"
 held_out="$(run_with "${WRAP}" held next)"
 check "next names no epic while e-new waits on an open epic" 0 "$(names_plan "${held_out}")"
 # e-new is an active epic with no stories, so next's held-deps rule reads its parent: and depends_on,
-# in its own process: no list-reader start. Its rule (internal/next's ready.go) holds an epic whose
-# lists it cannot read, as epic_holding_deps did; the binary that fails its _reader forms reaches none
-# of next's reads, so next still names no epic while e-dep holds e-new.
+# in its own process: no list-reader start.
 check "next reads e-new's lists in its own process, with no list-reader start" 0 \
   "$(grep -c -E '^_reader (story-deps|fm-list|slug-list) ' "${ROOT}/starts" || true)"
-check "with the binary's list forms failing, next names no epic while e-new waits on an open epic" 0 \
-  "$(names_plan "$(run_with "${ROOT}/bad/swarm" held next)")"
+# A read of e-new that fails is no answer: next names no epic for planning, on the board where e-new
+# waits on nothing as on the one where e-dep holds it, and says on stderr which read failed. The read
+# that fails is one next makes itself: e-new's epic file, at mode 000, whose status, parent: and
+# depends_on are all read from it. If a failed read counted as no depends_on, the free board's next
+# would name e-new. Under root a mode-000 file can still be read, so the checks are left out there.
+if [[ "$(id -u)" == 0 ]]; then
+  echo "skip with e-new's epic file unreadable, next names no epic and says why (root reads mode-000 files)"
+else
+  for b in free held; do
+    cp -R "${ROOT}/${b}" "${ROOT}/${b}-unread"; chmod 000 "${ROOT}/${b}-unread/docs/epics/e-new.md"
+    out="$(run_with "${SWARMDEV_BIN}" "${b}-unread" next)" || true   # a read that stops next's step stops next
+    chmod 644 "${ROOT}/${b}-unread/docs/epics/e-new.md"
+    check "with e-new's epic file unreadable on the ${b} board, next names no epic: no read is no answer" 0 "$(names_plan "${out}")"
+    check "with e-new's epic file unreadable on the ${b} board, next says on stderr that its read failed" yes \
+      "$(grep -qF "open ${ROOT}/${b}-unread/docs/epics/e-new.md: permission denied" "${ROOT}/err" && echo yes || echo "no: $(cat "${ROOT}/err")")"
+  done
+fi
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"
