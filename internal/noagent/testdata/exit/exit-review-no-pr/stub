@@ -1,0 +1,2 @@
+repo r1 repos/r1
+origin repos/r1 https://github.com/o/r.git
