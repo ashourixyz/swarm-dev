@@ -276,6 +276,10 @@ cmd/swarm/lead_plans*.go internal/prqueue/stops*.go internal/prqueue/plans*.go i
 # The lead queue's PR lines in Go (internal/prqueue): nothing runs them yet, so their own Go tests, over
 # testdata/ that the bash recorded, are what tests them, and go-checks runs those. The Go row's tests are its floor.
 internal/prqueue/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait --lead's stuck: lines, which bash's stuck_lines runs through the binary's _stuck-lines (lead_stuck.go): the
+# rules in internal/leadagents' stuck.go, and the recordings its Go test replays. The tests drive the entry through
+# wait --lead, and nopy_test.sh runs its body fixture. The Go row's tests are its floor.
+cmd/swarm/lead_stuck*.go internal/leadagents/stuck*.go	tests/wait_lead_heads_test.sh tests/unmerged_conflict_test.sh tests/bg_running_test.sh tests/events_tail_lead_test.sh tests/wait_lead_test.sh tests/wait_lead_agents_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The lead queue's agent lines and the queue itself in Go (internal/leadagents): nothing runs them yet, so
 # their own Go tests, over testdata/ that the bash recorded, are what tests them, and go-checks runs those.
 # The Go row's tests are its floor.
@@ -283,10 +287,11 @@ internal/leadagents/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The lead queue's prompt: lines in Go (internal/leadprompt): nothing runs them yet, so their own Go test,
 # over testdata/ that the bash recorded, is what tests them, and go-checks runs it. The Go row's tests are its floor.
 internal/leadprompt/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/panes' PlanWord, herdr's status as plan_lines reads it: only internal/prqueue's plans.go calls it,
-# which wait --lead runs through the binary's _plan-lines (lead_plans.go), so plan_lines_test.sh drives it, beside
-# its own Go test and prqueue's, which go-checks runs. The Go row's tests are its floor.
-internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/panes' PlanWord, herdr's status as plan_lines and list_field read it: internal/prqueue's plans.go and
+# cmd/swarm/lead_stuck.go call it, which wait --lead runs through the binary's _plan-lines and _stuck-lines, so
+# plan_lines_test.sh and the stuck: lines' tests drive it, beside its own Go test and prqueue's, which go-checks
+# runs. The Go row's tests are its floor.
+internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh tests/wait_lead_heads_test.sh tests/unmerged_conflict_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The board snapshot a report reads from (internal/boardsnap), which nothing runs yet: its Go test
 # (snapshot_test.go, over testdata/), which go-checks runs, holds the bash's answers, so the floor is the tests
 # that read every Go file by a glob.

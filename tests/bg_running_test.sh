@@ -26,7 +26,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${ROOT}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 HOLDER=""   # the PID of the sleep holding a task's output file open, killed on the way out
-trap '[[ -z "${HOLDER}" ]] || kill -KILL "${HOLDER}" 2>/dev/null || true; rm -rf "${ROOT}"' EXIT
+trap '[[ -z "${HOLDER}" ]] || kill -KILL "${HOLDER}" 2>/dev/null || true; stop_test_group; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 fails=0
 check() { # <name> <expected> <got>
@@ -134,6 +134,49 @@ REPORT_LINES='^(claude_projects|agents_log|events_log|sessions_dir|findings_log|
 check "alive's frame runs a binary entry under set -u, handing it the project, board and home" \
   "$(printf '%s\n' "project = ${ROOT}/proj" "board = ${ROOT}/proj/docs" "home = ${REPO}" "board_rel = docs/" "board_in_repo = 1" "arg = x")" \
   "$(alive --frame _wrapper-fixture x 2>&1 < /dev/null | grep -Ev "${REPORT_LINES}")"
+
+# A _stuck-lines entry that fails is no empty list of stuck builders. Project lp's origin is o/r, gh lists no
+# open PR there, so the heads pass leaves a PR list and stuck_lines runs the entry, and herdr lists no agent.
+# Its seen file starts empty, so the first poll prints every line, and the drive is off.
+# With a binary that runs make test's for every entry but _stuck-lines, which notes that it ran and exits 1,
+# wait --lead ends non-zero, prints its wait-failed: line alone and leaves the seen file as the last good
+# poll left it. That poll would print a new held: line had its queue been read, so a stuck_lines that
+# swallowed the failure would end 0, print that line and write it into the seen file. The good poll after
+# it prints the line.
+# shellcheck disable=SC2031 # alive's subshell may set its own SWARMDEV_BIN; this is make test's
+[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
+LP="${ROOT}/lp"; LBIN="${ROOT}/lp-bin"; LFAIL="${ROOT}/lp-fail"
+mkdir -p "${LP}/.claude/swarm" "${LP}/docs/stories" "${LP}/docs/epics" "${LP}/.swarm/lead" "${LBIN}" "${LFAIL}"
+git -C "${LP}" init -q
+git -C "${LP}" remote add origin https://github.com/o/r.git
+: > "${LP}/.claude/swarm/config"; : > "${LP}/.swarm/lead/seen"
+# shellcheck disable=SC2016 # the stubs' own $1 and $2
+printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' '  "repo view") echo o/r ;;' '  "pr list") echo "[]" ;;' '  *) exit 1 ;;' 'esac' > "${LBIN}/gh"
+# shellcheck disable=SC2016 # the stubs' own $1 and $2
+printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' '  "--version ") echo "herdr 0.9.5" ;;' \
+  '  "agent list") echo '"'"'{"result":{"agents":[]}}'"'"' ;;' '  *) echo '"'"'{"result":{}}'"'"' ;;' 'esac' > "${LBIN}/herdr"
+# shellcheck disable=SC2016,SC2031 # the stand-in's own $1 and $@; make test's SWARMDEV_BIN, as above
+printf '#!/bin/sh\n[ "$1" != _stuck-lines ] || { : > %q; echo "swarm: _stuck-lines: made to fail" >&2; exit 1; }\nexec %q "$@"\n' \
+  "${ROOT}/lp-stuck-ran" "${SWARMDEV_BIN}" > "${LFAIL}/swarm"
+chmod +x "${LBIN}/gh" "${LBIN}/herdr" "${LFAIL}/swarm"
+# lead_poll [NAME=value]... — one wait --lead 0 run in lp, its stdout, then its exit status on a line of its own.
+lead_poll() {
+  local rc=0 out
+  out="$(cd "${LP}" && env -u SWARM_PROJECT PATH="${LBIN}:${PATH}" HERDR_ENV=1 SWARM_LEAD_DRIVE=off "$@" bash "${REPO}/bin/swarm.sh" wait --lead 0 2>/dev/null)" || rc=$?
+  printf '%s\n%s\n' "${out}" "${rc}"
+}
+lp_held() { printf -- '---\nstatus: ready\nkind: code\nheld_for: %s\n---\n\n# %s\n' "$2" "$1" > "${LP}/docs/stories/$1.md"; }
+lp_held q1 "the first question"
+good="$(lead_poll)"
+check "the good poll before the failing one ends 0 and prints q1's held: line" "held: q1 (the first question)|0" "$(head -1 <<< "${good}")|$(tail -1 <<< "${good}")"
+cp "${LP}/.swarm/lead/seen" "${ROOT}/lp-seen.good"
+lp_held q2 "the second question"
+failed="$(lead_poll SWARMDEV_BIN="${LFAIL}/swarm")"
+check "a _stuck-lines that fails ends wait --lead non-zero, printing its wait-failed: line alone" \
+  "$(printf '%s\n%s' "wait-failed: exit 1, exit: swarm.sh wait --lead" 1)" "${failed}"
+check "and the entry ran on that poll" yes "$([[ -f "${ROOT}/lp-stuck-ran" ]] && echo yes || echo no)"
+check "and leaves the seen file as the last good poll left it" "$(cat "${ROOT}/lp-seen.good")" "$(cat "${LP}/.swarm/lead/seen")"
+check "the good poll after it prints q2's held: line" yes "$(grep -qxF 'held: q2 (the second question)' <<< "$(lead_poll)" && echo yes || echo no)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} check(s) failed"; exit 1; }
 echo "all bg_running checks passed"

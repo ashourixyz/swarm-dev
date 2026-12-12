@@ -85,6 +85,9 @@ _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, o
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
+_stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
+_stuck-lines	1	stdin could not be read, SWARM_STUCK_MINUTES is not a whole number, or its review_pass read (_lead-reads review-pass) failed; prints no line and says why	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go tests/bg_running_test.sh
+_stuck-lines	2	an argument other than --agents-ok; says so	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
 _target	0	printed the agent's herdr target	bin/swarm.sh:main	none
 _target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
 _tell-queue-check	0	the queued-tell check finished	bin/swarm.sh:main	none
