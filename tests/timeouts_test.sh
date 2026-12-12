@@ -37,7 +37,7 @@ export HOME="${dir}/home"   # under its own root, so parallel runs share no ~
 # untimed <file>... — one `file:line: command` per call that names no bound; a file the reader ends
 # inside a quote or $( ) in is one line too, as the reader has then misread it.
 untimed() {
-  python3 -I - "$@" <<'EOF'
+  python3 -I - "$@" <<'EOF'  # quote-in-comment: ok, a Python program
 import re, shlex, sys
 
 KEYWORD = r'(?:!|then|do|else|elif|if|while|until|\{|exec|command|time|nohup)\s+'

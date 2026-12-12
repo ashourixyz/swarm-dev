@@ -442,6 +442,19 @@ mutation_rule() {
   printf '%s' "For a code change, prove each new or changed test can fail. Before the PR opens, do it in place: back up the file you fixed with cp, break the fix, see the test fail, then restore it with cp (never git checkout, which drops uncommitted work). After the PR opens, prove it on a copy of the worktree without .git, never in place. Make the copy in a new directory outside the worktree (\`rsync -a --exclude .git <worktree>/ <copy>/\`), as a copy inside it leaves the worktree dirty too; break the fix in the copy, run the test there and delete the copy, so the worktree stays clean for its review. Either way, paste each test's FAIL line (the line the run printed, with FAIL and the test's name) into the PR body. Before \`gh pr create\`, and before each push that adds a test, write the PR body to a file, run \`${SWARM_HOME}/bin/swarm.sh fail-lines <body-file>\` in the worktree and fix every line it prints: each names a new test whose FAIL line the body lacks. Push what is ready, and put further points in the PR body rather than in more pushes."
 }
 
+# draft_rule <base> — how a builder opens its PR: as a draft, which GitHub will not merge, so nobody
+# merges it before its review passes and the review agent's pass marks it ready (the binary's
+# _pr-ready). With codex off for builders (builder_codex_off), the repo's review bot is the PR's only
+# second look, and a bot may skip a draft, so that PR opens ready, as before.
+draft_rule() {
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
+    printf '%s' "Open the PR against \`$1\`, not as a draft: with \`${CODEX_OFF}\` the repo's review bot reviews it, and a bot may skip a draft."
+    return 0
+  fi
+  printf '%s' "Open the PR against \`$1\` as a draft (\`gh pr create --draft\`): its review's pass marks it ready for review, so nobody merges it before the review ends. If gh says the repo does not support draft PRs, open it without \`--draft\`."
+}
+
 # load_rule <slug> — a builder's cap on load it starts on purpose: 4 CPUs, gone when the check ends.
 load_rule() {
   local slug="$1"
@@ -635,7 +648,7 @@ Implement ${story_ref}. Its **Done when** is the acceptance.
 Title your commit and PR with a plain description of the change.
 
 Rules: read AGENTS.md first. ${cleanup} $(merge_rule) Never touch real cloud or
-credentials. Open the PR against \`${base}\`. Before you push, for each function, command-line flag
+credentials. $(draft_rule "${base}") Before you push, for each function, command-line flag
 or error message the diff changes, re-read its header comment, error text and every README, doc, command
 or skill line that names it, and fix each one that no longer matches. $(codex_rule "${base}" "${slug}") $(review_tests_rule "${tree}") Run a long test run in the background
 (Bash run_in_background), so its end wakes you, and act on its result when it ends. $(stop_run_rule "${tree}") After the PR opens, push what is ready and put
@@ -1700,7 +1713,10 @@ follow_moved() {
 # merges, the merge's reconcile, run from this pane, retires the agent and removes its worktree, so a
 # file written after would never come. It then closes the story's red runs (the binary's _red-runs,
 # cmd/swarm/red_runs.go) before review can tell the conductor the story is done, so a red run left open
-# is recorded before the conductor's report. Then it puts the story in review pinned to <head>, the head it
+# is recorded before the conductor's report. The builder opened the PR as a draft, so the binary's
+# _pr-ready (cmd/swarm/pr_ready.go) marks it ready for review next, when the review file passes the PR's
+# head; a merge refused as not green just after, as a workflow that runs on ready_for_review started
+# again on that head, waits on wait-pr and runs once more. Then it puts the story in review pinned to <head>, the head it
 # reviewed (swarm.sh review --head, which refuses a moved head), and, under merge = agent or when
 # swarm.sh grants names merge for the PR, merges that head, pinned with swarm.sh merge --head, which
 # checks the PR is still at it; otherwise the review is the handoff to the user. A head review refuses
@@ -1721,7 +1737,7 @@ review_handoff() {
   # The move of a refused pass, each path quoted for the shell as the brief's swarm.sh is: bare, a
   # project path with a space would split it, and the pass would stay to be read as a finished review.
   aside="$(printf 'mv %q %q' "$3" "$3.prev")"
-  merge="run \`$5 merge --head $4 $2\` in the background (Bash run_in_background) and wait for it to exit. When the base gained code since $4's CI ran, it first has GitHub merge the base into the PR's branch and waits up to $((MERGE_CI_SECONDS / 60)) minutes for that new head's CI, ${MERGE_BASE_ROUNDS} rounds at most; after the merge it waits up to $((MERGE_CI_SECONDS / 60)) minutes for CI on the base, then reconciles. It merges only that head, or the head it made by merging the base in, by the literal PR number with \`--match-head-commit\`, once every check on it has passed."
+  merge="when \`_pr-ready\` printed \`marked ready for review: $2 at <head>\` above, first run \`$5 wait-pr --head <that head> $2\` in the background and wait for it to exit: a workflow that runs when a PR is marked ready may have started again on it, and only exit 0 goes on to the merge, any other exit being one of the other refusals below. Then run \`$5 merge --head $4 $2\` in the background (Bash run_in_background) and wait for it to exit. When the base gained code since $4's CI ran, it first has GitHub merge the base into the PR's branch and waits up to $((MERGE_CI_SECONDS / 60)) minutes for that new head's CI, ${MERGE_BASE_ROUNDS} rounds at most; after the merge it waits up to $((MERGE_CI_SECONDS / 60)) minutes for CI on the base, then reconciles. It merges only that head, or the head it made by merging the base in, by the literal PR number with \`--match-head-commit\`, once every check on it has passed."
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_merge}" == agent ]]; then
     next="Then merge the PR: ${merge}"
@@ -1737,7 +1753,17 @@ on, run \`$5 _red-runs $1 $2\`. It closes each open red run of the story (a PR f
 $2. A red run it cannot close, it records for the conductor's report and prints as \`not closed:\`:
 put that line in your reply, and go on whatever it exits. It runs before review, since review can
 tell the conductor its last story is done, and a record made after the conductor's report misses it.
-Then hand the PR on: run \`$5 review $1 --head $4 $2\`, which puts the story in review. ${next}
+Then hand the PR on. The builder opened it as a draft, which nobody can merge, so first run
+\`$5 _pr-ready $1 $2\`. It marks the PR ready for review when ${3} is a pass of the PR's head and the PR
+is a draft, and leaves a PR that is not a draft as it is. When it exits 5 (\`not marked ready:\`, as
+the PR's head is not $4), go on: review below refuses that head as moved, or takes it as adding only
+merges of the base to $4. When review takes it, run \`$5 _pr-ready $1 $2\` once more at once, as
+review has recorded that head, and act on it as here. When it exits 1 (\`not
+marked ready:\`, as ${3} is missing or no pass, or the PR is not open), hand nothing on: send the
+conductor the stop note, as for any other refusal below, naming that line, and stop. When it fails
+(exit 3), run it once more; a second failure goes on too, and your reply says the PR is still a
+draft. Then run \`$5 review $1 --head $4 $2\`,
+which puts the story in review. ${next}
 When review refuses because the PR's head is no longer $4 (a push since your review), that head has
 had no review, and the story is not in review. First move your pass of $4 aside, with
 \`${aside}\`, so no review file is there while you follow: a wait on you, or a review agent's
@@ -1767,6 +1793,13 @@ merge the base in and nothing is known to conflict: nudge nobody, and run \`$5 m
 with the <sha> it names, once more, in the background as before. A second such refusal is one of the
 other refusals below. A \`base merged, head moved:\` refusal is a moved
 head, as for merge's above. Any other \`base merged, <cause>:\` refusal is one of the other refusals below.
+When merge refuses with \`the head <sha> is not green\` after \`_pr-ready\` marked the PR ready, a
+workflow that runs when a PR is marked ready may have started again on the head \`_pr-ready\` named:
+run \`$5 wait-pr --head <that head> $2\` in the background, and when it exits 0, run the merge once more. When it
+refuses with \`marked ready for review:\` (the PR was still a draft, and merge marked it), run the
+wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+of the other refusals below.
 When merge refuses with \`held:\`, the user merges the PR: the review is the handoff. Send the
 conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
 Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):

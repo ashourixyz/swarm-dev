@@ -75,6 +75,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - In the docs, a new event, field, line kind, flow section, setting or command goes in as its own list item or block, at its sorted place, one sentence per line.
 - Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that extend one line clash.
 - `tests/doc_check_test.sh` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
+- Open a story PR as a draft (`gh pr create --draft`), unless the brief says codex is off: GitHub will not merge a draft, so nobody merges it before its review passes.
 - Never bump `version` in a story PR: the lead cuts releases.
 - Never hand-write a CI wait: use `swarm.sh wait-pr --head <sha> <pr-url>`.
 - The rest of the builder's rules (layers, mutation proofs, load limits) are in [Working on this repository](#working-on-this-repository).
@@ -87,6 +88,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - With `builder_codex = off`, the same holds for builders alone: the planning passes still run codex.
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
+- Before it hands a passed PR on, it marks the draft ready with `swarm.sh _pr-ready <slug> <PR URL>`, which refuses a PR whose findings file is no pass on its head.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).
 
 ### The lead
@@ -250,6 +252,8 @@ scripts/              test.sh (the make test runner), select-tests.sh and select
                       changes map to), test-map.tsv (that map), lint (make check: JSON a test feeds must
                       parse, no test pipes into grep -q, and bin/lib's Python reads now and today only
                       through bin/lib/clock.py), pre-commit, board-only.sh
+                      lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
+                      program or a multi-line $( ) or <( )
 scripts/build.sh      the release contract: builds the four swarm-<os>-<arch> binaries and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
 tests/                *_test.sh, run by make test; doc_check_test.sh checks the docs name only what swarm.sh has
@@ -268,9 +272,10 @@ Before you open a PR:
 make hooks                                  # once: the gitleaks pre-commit hook
 shellcheck bin/swarm.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
 python3 -m py_compile bin/lib/*.py scripts/select_tests.py
-make check                                  # scripts/lint over tests/*.sh and bin/lib/*.py
+make check                                  # scripts/lint over tests/*.sh, bin/'s shell files and bin/lib/*.py
 gofmt -l .                                  # must print nothing
 go vet ./...
+errcheck ./...                              # at the version .github/workflows/go.yml pins; scripts/select-tests.sh --run runs it on a .go change
 go test ./...
 scripts/select-tests.sh --run               # before a push: the tests mapped to what the branch changed, at JOBS=4
                                             # it never runs the full suite: it names each changed file that would select every test,
@@ -295,6 +300,11 @@ CI's sharded run is the gate: `test` is the required check, and it passes when i
 On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
 When every conflict is in a list file that `swarm.sh merge` keeps both sides of, the check keeps both sides too and goes on to the build.
 A conflict in any other file fails it, naming that file.
+On a branch that changes a `.go` file, `scripts/select-tests.sh --run` then runs errcheck over `./...` at the version `.github/workflows/go.yml` pins, as go-checks does, and fails when it exits non-zero.
+With errcheck missing or at another version, it prints the `go install` line to run and fails; it installs nothing.
+On a branch with merges of `origin/main` that origin does not have yet, `scripts/select-tests.sh --run` runs `swarm.sh _dropped-lines` over them, the check `swarm.sh merge` holds a PR on, and fails naming each line of `origin/main` a merge dropped.
+It also runs shellcheck over the shell files those merges changed, of the ones CI's shellcheck job checks, and fails on a `scripts/test-map.tsv` row that names a plain path the tree lacks, naming the row.
+A path that `origin/main`'s map names too, and `origin/main` lacks too, passes, as main maps some files it may yet gain, such as `go.sum`.
 On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
@@ -319,6 +329,7 @@ A fixture is an `fx_<name>` function in a `tests/diff_fixtures_<area>.sh` file, 
 The `diff-run` job (`.github/workflows/diff-run.yml`) runs `tests/diff_run.sh --base <base> <head>` on each PR, and runs the merge fixtures ten times, head against head.
 On a PR, `<base>` is where GitHub's merge commit meets the base branch, as for `speed`, so a change main gained after the PR opened does not count as the PR's.
 `--base` applies only the allow-list entry of the head's own story, `scripts/allow/stage-<n>/<slug>.md` for branch `story/<slug>`.
+A stacked PR's run also applies the entry of each parent up its `depends_on` chain whose PR has not merged and whose branch head the PR's checkout contains.
 So a port PR passes only with no difference, and a PR that changes output on purpose adds its story's entry in the same PR, naming each difference by its exact lines.
 `scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
 The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and the workflow runs the `--base` run as four shard jobs, the ten-run step in its own job, and a final job named `diff-run` that fails when any of them did.
@@ -359,6 +370,10 @@ Development rules for anyone, agent or person, working in this repository:
   Write `grep -q <pattern> <<< "$(...)"`, or drop the `-q` and send grep's output to `/dev/null`.
   `make check` fails such a line; one that only quotes the pipe (a doc's text) says
   `# grep-q-pipe: ok, <why>` on its line or its heredoc's `<<` line.
+- In bin/ and tests/ shell, write no `'` in a comment inside a single-quoted program (`perl -e '...'`, `awk '...'`, `bash -c '...'`) or a multi-line `$( )` or `<( )`.
+  In the program it ends the quote, and the shell reads the rest of the program as words; in a `"$( )"` or `<( )` macOS's bash 3.2 reads it as a quote and fails, while `bash -n` and shellcheck pass.
+  `make check` fails such a line; one that must keep it says `# quote-in-comment: ok, <why>` at its end.
+  A quoted heredoc's body is read as shell too, as a stub's is; a heredoc that is data (a fixture, an awk or Python program) says it on its `<<` line.
 - Unset `SWARM_PROJECT` for any test-like command run outside `make test` (a `swarm.sh` call by
   hand, a hook): a builder's shell exports it, and the call then reaches the real repo.
   `make test` already unsets it.

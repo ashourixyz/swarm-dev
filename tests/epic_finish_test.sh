@@ -47,7 +47,7 @@ case "$1 $2" in
   "pr view")
     st="$(cat "${FX}/state.${3##*/}" 2>/dev/null || cat "${FX}/state")"
     q=""; prev=""; for a in "$@"; do [ "${prev}" != -q ] || q="${a}"; prev="${a}"; done
-    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isCrossRepository":false}\n' \
+    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isCrossRepository":false,"isDraft":false}\n' \
       "${st}" "$(cat "${FX}/head")" "$(cat "${FX}/mergecommit")" "$(cat "${FX}/nfiles")")"
     if [ -n "${q}" ]; then printf '%s\n' "${out}" | jq -r "${q}"; else printf '%s\n' "${out}"; fi ;;
   "pr merge")

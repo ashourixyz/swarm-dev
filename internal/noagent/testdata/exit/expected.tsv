@@ -1,0 +1,86 @@
+review_brief_url	brief-no-newline	0	https://github.com/o/r/pull/2
+review_brief_url	brief-none	0	
+review_brief_url	brief-second-line	0	
+review_brief_url	brief-url	0	https://github.com/o/r/pull/1\n
+no_agent_busy	busy-merge	0	
+no_agent_busy	busy-none	1	
+no_agent_busy	busy-tell-name	0	
+no_agent_busy	busy-tell	0	
+no_agent_busy	busy-wait-pr	0	
+no_agent_exit	exit-ready-held-by	0	swarm.sh hold s1 <reason>\n
+no_agent_exit	exit-ready-no-builder	0	swarm.sh hold s1 <reason>\n
+no_agent_exit	exit-ready-no-repo	0	swarm.sh hold s1 <reason>\n
+no_agent_exit	exit-ready-no-worktree	0	swarm.sh hold s1 <reason>\n
+no_agent_exit	exit-ready-restart	0	swarm.sh restart s1, or swarm.sh hold s1 <reason>\n
+no_agent_exit	exit-review-39hex	0	swarm.sh review-agent s1 https://github.com/o/r/pull/1\n
+no_agent_exit	exit-review-no-findings	0	swarm.sh review-agent s1 https://github.com/o/r/pull/1, then swarm.sh review-agent s1 https://github.com/o/r/pull/2\n
+no_agent_exit	exit-review-no-origin	0	gh pr list -R <its repo's origin> --head story/s1, then swarm.sh review-agent s1 <PR URL>\n
+no_agent_exit	exit-review-no-pass	0	swarm.sh review-agent s1 https://github.com/o/r/pull/1\n
+no_agent_exit	exit-review-no-pr	0	gh pr list -R https://github.com/o/r.git --head story/s1, then swarm.sh review-agent s1 <PR URL>\n
+no_agent_exit	exit-review-pass	0	swarm.sh merge --head 0123456789abcdef0123456789abcdef01234567 https://github.com/o/r/pull/1\n
+no_agent_exit	exit-review-two-prs	0	swarm.sh review-agent s1 https://github.com/o/r/pull/1, then swarm.sh review-agent s1 https://github.com/o/r/pull/2\n
+no_agent_granted	granted-empty	1	
+no_agent_granted	granted-fail	1	
+no_agent_granted	granted-merge	0	
+no_agent_granted	granted-none	1	
+no_review_pr	noreviewpr-none	0	
+no_review_pr	noreviewpr-not-wrote	0	https://github.com/o/r/pull/2
+no_review_pr	noreviewpr-two	0	
+no_review_pr	noreviewpr-wrote-no-brief	0	https://github.com/o/r/pull/2
+no_review_pr	noreviewpr-wrote	0	https://github.com/o/r/pull/1
+resend_busy	resend-backlog-unset	1	
+resend_busy	resend-backlog	0	
+resend_busy	resend-builder	0	
+resend_busy	resend-conduct	0	
+resend_busy	resend-long	0	
+resend_busy	resend-next-builder	1	
+resend_busy	resend-next	0	
+resend_busy	resend-none	1	
+resend_busy	resend-review	0	
+resend_busy	resend-wait-digits	1	
+resend_busy	resend-wait-flag	1	
+resend_busy	resend-wait-tell	1	
+resend_busy	resend-wait-unset	1	
+resend_busy	resend-wait	0	
+step_up_running	stepup-alive-now	0	
+step_up_closed	stepup-alive-now	1	
+step_up_running	stepup-closed-no-newline	1	
+step_up_closed	stepup-closed-no-newline	0	
+step_up_running	stepup-closed-not-whole	1	
+step_up_closed	stepup-closed-not-whole	1	
+step_up_running	stepup-closed	0	
+step_up_closed	stepup-closed	0	
+step_up_running	stepup-dead	1	
+step_up_closed	stepup-dead	1	
+step_up_running	stepup-inner	0	
+step_up_closed	stepup-inner	1	
+step_up_running	stepup-last-pid	0	
+step_up_closed	stepup-last-pid	1	
+step_up_running	stepup-last-word	1	
+step_up_closed	stepup-last-word	1	
+step_up_running	stepup-live	0	
+step_up_closed	stepup-live	1	
+step_up_running	stepup-no-newline	1	
+step_up_closed	stepup-no-newline	1	
+step_up_running	stepup-no-pid	1	
+step_up_closed	stepup-no-pid	1	
+step_up_running	stepup-none	0	
+step_up_closed	stepup-none	2	
+step_up_running	stepup-other	1	
+step_up_closed	stepup-other	1	
+step_up_running	stepup-zeros	0	
+step_up_closed	stepup-zeros	1	
+no_agent_theirs	theirs-costs-money	0	
+pr_held	theirs-costs-money	0	s1 costs money\n
+no_agent_theirs	theirs-no-prs-money	0	
+pr_held	theirs-no-prs-money	0	
+no_agent_theirs	theirs-no-prs	1	
+pr_held	theirs-no-prs	0	
+no_agent_theirs	theirs-none	1	
+pr_held	theirs-none	0	\n\n
+no_agent_theirs	theirs-pr-money	0	
+pr_held	theirs-pr-money	0	\nb1 costs money (its costs: money)\n
+no_agent_theirs	theirs-pr-unreadable	0	
+pr_held	theirs-pr-unreadable	0	https://github.com/o/r/pull/1 (a story on the board cannot be read, so whether it costs money is unknown)\n
+no_agent_theirs	theirs-ready	1	
+pr_held	theirs-ready	0	https://github.com/o/r/pull/1 (a story on the board cannot be read, so whether it costs money is unknown)\n
