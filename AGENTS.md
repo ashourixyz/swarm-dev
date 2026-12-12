@@ -318,6 +318,7 @@ The merge commit is the head merged into the base, which GitHub checks out, so t
 Tree a is where the merge commit meets the base branch, since the event's `base.sha` stays where the branch was when the PR opened.
 Its log has one row for each command in `tests/speed_list.txt`, with each tree's median wall time and process starts.
 It fails a command the merge commit runs slower than the base by more than 20% and at least 100 ms, and a run where strace cannot count.
+It also fails a command whose merge-commit run starts more processes than the base's by more than 15% and at least 50 (MORE-STARTS), which catches a reader that starts one process per story on `tests/diff_fixtures_large_board.sh`'s 150-story board, where the wall-time margin misses it.
 A self-check step then times a copy of the merge commit with one extra exec (`/usr/bin/true` after `bin/swarm.sh`'s shebang) on the `usage` command.
 It fails unless the copy counts exactly one more process start than the merge commit.
 A run by hand (`workflow_dispatch`) takes a `base` ref, such as a tag, to time the dispatched ref against.
